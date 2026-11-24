@@ -155,7 +155,6 @@ export class Session {
   private async hello(m: { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string }): Promise<void> {
     if (this.inbox || this.opening || this.stopped) return;
     if (m.mode === 'sample' && this.deps.sampleOff) {
-      this.stopped = true;
       this.emit({ t: 'error', kind: 'off' });
       return;
     }

@@ -132,6 +132,16 @@ describe('a session', () => {
     expect(s.fetch.jevCalls).toHaveLength(0);
   });
 
+  it('serves a second hello on the socket when the first was refused', async () => {
+    const s = await sample({ ...MIA_TELL, sampleOff: true });
+    await s.session.onText(HELLO);
+    expect(s.events).toEqual([{ t: 'error', kind: 'off' }, { t: 'error', kind: 'off' }]);
+    await s.session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'always', zone: 'Europe/Helsinki' }));
+    expect(s.events.at(-1)).toEqual({ t: 'ready', v: 1, mode: 'account', listen: 'always' });
+    await s.session.onText(HELLO);
+    expect(s.events).toHaveLength(3);
+  });
+
   it('sends a draft only on send, with the draft id as the key, and says sent when the inbox does', async () => {
     const s = await sample(MIA_TELL);
     await s.session.onText(say('Tell Mia I am ten minutes late.'));

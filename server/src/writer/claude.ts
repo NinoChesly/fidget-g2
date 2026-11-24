@@ -29,8 +29,8 @@ export function anthropicClient(apiKey: string): AnthropicLike {
 }
 
 const FAILED: WriteResult = { ok: false, why: 'failed' };
-/** The longest draft and answer the Global Constraints allow; a longer one is not shown as a result. */
-export const MAX_WORDS = { tell: 16, ask: 14 } as const;
+/** A line a little over the prompt's limit is shown as written; only a runaway this long reads as failed. */
+export const MAX_WORDS = { tell: 40, ask: 40 } as const;
 const NOT_FOUND = 'not found.';
 
 function wordCount(text: string): number {

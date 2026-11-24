@@ -192,13 +192,15 @@ describe('the writer', () => {
     expect(told).toEqual(['Not', 'Not found.']);
   });
 
-  it('reads a draft over 16 words or an answer over 14 as failed', async () => {
+  it('shows a line a little over the prompt\'s limit as written, and reads one over 40 words as failed', async () => {
     const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
     const write = (job: WriteJob, text: string) => createWriter({ client: fakeClient([{ deltas: [text] }]), zone: 'UTC', hedgeMs: 0 }).write(job, () => {});
-    expect(await write(TELL, words(16))).toEqual({ ok: true, text: words(16) });
-    expect(await write(TELL, words(17))).toEqual({ ok: false, why: 'failed' });
-    expect(await write(ASK, words(14))).toEqual({ ok: true, text: words(14) });
-    expect(await write(ASK, words(15))).toEqual({ ok: false, why: 'failed' });
+    expect(await write(TELL, words(17))).toEqual({ ok: true, text: words(17) });
+    expect(await write(ASK, words(15))).toEqual({ ok: true, text: words(15) });
+    expect(await write(TELL, words(40))).toEqual({ ok: true, text: words(40) });
+    expect(await write(TELL, words(41))).toEqual({ ok: false, why: 'failed' });
+    expect(await write(ASK, words(40))).toEqual({ ok: true, text: words(40) });
+    expect(await write(ASK, words(41))).toEqual({ ok: false, why: 'failed' });
   });
 
   it('cleans a draft', () => {
