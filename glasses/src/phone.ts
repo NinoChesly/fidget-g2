@@ -165,6 +165,8 @@ export function mountPhone(root: HTMLElement, actions: PhoneActions, art: Art): 
   );
 
   root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, messages, listening, keeps));
+  // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
+  root.addEventListener('touchstart', () => undefined, { passive: true });
 
   function render(): void {
     const s = state;

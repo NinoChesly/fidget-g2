@@ -54,19 +54,18 @@ body {
 
 .fp-card {
   position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 128px;
+  height: 168px;
   border-radius: 20px;
   background: var(--card);
   overflow: hidden;
 }
 
+/* The card is a small lens: the name at the top left, Fidget on his twig in the bottom right corner. */
 .fp-card-text {
   position: relative;
   z-index: 1;
-  max-width: calc(100% - 156px);
-  padding: 20px 0 20px 20px;
+  width: calc(100% - 184px);
+  padding: 20px 0 0 20px;
 }
 
 .fp-card h1 {
@@ -74,17 +73,21 @@ body {
   font-size: 22px;
   line-height: 28px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .fp-status {
-  margin-top: 2px;
+  margin-top: 4px;
   color: var(--card-quiet);
+  font-size: 15px;
+  line-height: 20px;
+  text-wrap: balance;
 }
 
 .fp-fidget {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  right: 12px;
+  bottom: 12px;
   width: 384px;
   height: 128px;
   image-rendering: pixelated;
@@ -264,7 +267,7 @@ body {
 }
 
 .fp-choices + .fp-button {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 /* What Fidget hears and keeps */

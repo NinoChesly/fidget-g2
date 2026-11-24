@@ -210,6 +210,19 @@ describe('mountPhone', () => {
     expect(() => page.fidget('read', 1)).not.toThrow();
   });
 
+  it('keeps the card of Fidget one height for every status, with him at twice his size in hard pixels', () => {
+    const { root, page } = mount();
+    const card = section(root, 'fidget');
+    const canvas = card.querySelector('canvas') as HTMLCanvasElement;
+    expect(getComputedStyle(card).height).toBe('168px');
+    page.update({ ...base, status: 'paused' });
+    expect(getComputedStyle(card).height).toBe('168px');
+    expect([canvas.width, canvas.height]).toEqual([192, 64]);
+    const style = getComputedStyle(canvas);
+    expect([style.width, style.height, style.right, style.bottom]).toEqual(['384px', '128px', '12px', '12px']);
+    expect(style.imageRendering).toBe('pixelated');
+  });
+
   it('paints exactly one button yellow in Try it and in Your messages, and nothing else', () => {
     const { root, page } = mount();
     for (const mode of ['sample', 'account'] as const) {
