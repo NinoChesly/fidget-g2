@@ -6,11 +6,13 @@ import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
 import { createJev } from '../jev/client';
-import { onlyName } from '../jev/questions';
-import { keyterms, openScribe, type Connect, type Stt, type SttOptions } from '../stt/scribe';
+import { onlyName, type Shows } from '../jev/questions';
+import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scribe';
 import { createWriter, type AnthropicLike } from '../writer/claude';
+import { Ear } from './ear';
 import { restAfter } from './stretch';
-import { Turn, bubble, toPerson, type TurnDeps, type TurnEnd } from './turn';
+import { Talk, type TalkLine, type Voice } from './talk';
+import { Turn, bubble, toPerson, type Around, type TurnDeps, type TurnEnd } from './turn';
 
 export interface SessionDeps {
   anthropic: AnthropicLike; jevKey: string; fetch: typeof fetch;
@@ -32,12 +34,7 @@ export const DRAFT_LIFE_MS = 60_000;
 export const LENS_LIFE_MS = 30_000;
 const POLL_MS = 500;
 const POLL_FOR_MS = 5_000;
-const STT_IDLE_MS = 60_000;         // speech to text closes after a minute without audio
 const HOLD_TAIL_MS = 5_000;         // a committed line this soon after a hold ends still counts as held
-const STT_BUFFER_MAX = 200;         // frames kept while the socket opens (a few seconds of audio)
-const STT_WORKED_MS = 3_000;        // a socket open this long had worked, even if no line came
-const STT_WAIT_FIRST_MS = 2_000;    // the wait after a failed open: 2 s, then 4, 8, 16, and 30 from then on
-const STT_WAIT_MAX_MS = 30_000;
 const CHATS_SHOWN = 8;              // the recent direct chats the phone page can pick from
 const SAMPLE_PICKED = ['s_mia', 's_anna'];
 const GIST_OVER = 90;               // a new message longer than this, in characters, gets a gist
@@ -45,6 +42,8 @@ const GIST_READ_MAX = 2_000;        // the most of one message the gist is writt
 const CUTS_MAX = 3;                 // questions caught early in one stretch of speech, at most
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
+/** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
+interface Stretch { pending: Turn | null; cut: { taken: string[]; question: string; turn: Turn } | null; cuts: number }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
 
 function settled(d: Delivery): boolean {
@@ -65,7 +64,6 @@ export class Session {
   private renewed = false;
   private calls = 0;
 
-  private pending: Turn | null = null;          // a spoken line still coming in
   private readonly running = new Set<Turn>();   // lines that have ended, being judged or worked on
   private last: Turn | null = null;             // the last turn that took over, for `other`
   private readonly dead = new WeakSet<Turn>();
@@ -73,9 +71,13 @@ export class Session {
   private draft: Waiting | null = null;
   private sending = 0;
   private lens: { person: InboxPerson; at: number } | null = null;
+  private shown: { kind: 'answer' | 'incoming'; at: number } | null = null;   // what is on the lens, besides a draft
   private readonly timers = new Set<unknown>();
-  private cut: { taken: string[]; question: string; turn: Turn } | null = null;   // words of this stretch a question caught early took
-  private cuts = 0;                                                                // questions caught early in this stretch
+  private readonly stretches: Record<Voice, Stretch> = { self: { pending: null, cut: null, cuts: 0 }, other: { pending: null, cut: null, cuts: 0 } };
+
+  // the talk he follows: in memory only, never logged
+  readonly talk: Talk;
+  private readonly talkBefore = new WeakMap<Turn, TalkLine[]>();   // the talk as it was when a line ended
 
   // new messages that come to the lens
   private picked: string[] | 'all' = [];
@@ -83,20 +85,16 @@ export class Session {
   private readonly arrivals = new Map<string, Arriving>();   // the newest new message of each chat, waiting its turn
   private arriving = false;                          // a new message is being made ready for the lens
 
-  // speech to text
-  private stt: Stt | null = null;
-  private sttOpening: Uint8Array[] | null = null;   // frames that came while the socket opens
-  private sttCommit = false;                         // a hold ended while the socket opens
-  private sttGen = 0;                                // bumps on every close, so a late open is thrown away
-  private sttIdle: unknown = null;
+  // speech to text: one stream per voice
+  private voice: Voice = 'self';                     // whose voice the audio frames that come are in
+  private readonly ears: Record<Voice, Ear>;
   private holdTail: unknown = null;                  // the hold just ended; its committed line is still coming
   private holdFinal = false;                         // a whole line was heard during the current hold
-  private sttWorked = false;                         // this socket delivered a line
-  private sttOpenedAt: number | null = null;
-  private sttWait = STT_WAIT_FIRST_MS;               // the wait after the next failed open
-  private sttWaitUntil = 0;                          // no new open before this time
 
-  constructor(private readonly deps: SessionDeps) {}
+  constructor(private readonly deps: SessionDeps) {
+    this.ears = { self: this.ear('self'), other: this.ear('other') };
+    this.talk = new Talk({ now: () => this.deps.now().getTime(), set: (fn, ms) => this.timer(fn, ms), clear: (h) => this.untimer(h) });
+  }
 
   async onText(raw: string): Promise<void> {
     if (this.closed) return;
@@ -105,9 +103,14 @@ export class Session {
     if (m.t === 'hello') return this.hello(m);
     if (!this.inbox || this.stopped) return;
     switch (m.t) {
-      case 'say':
-        if (m.heard && this.offRecord) return;
-        return this.line(m.text, !m.heard);
+      case 'say': {
+        const who = m.who ?? 'self';
+        if (m.heard && (this.offRecord || !this.hears(who))) return;
+        return this.line(m.text, !m.heard, null, who, m.heard === true);
+      }
+      case 'voice':
+        this.voice = m.who;
+        return;
       case 'hold':
         return this.hold(m.on);
       case 'send':
@@ -115,6 +118,7 @@ export class Session {
       case 'drop':
         this.cancelAll();
         this.forgetDraft();
+        this.shown = null;
         this.emit({ t: 'dismiss', why: 'dropped' });
         this.calm();
         return;
@@ -125,10 +129,12 @@ export class Session {
         return;
       case 'listen':
         this.listen = m.mode;
+        this.deafen();
         this.ready();
         return;
       case 'voices':
         this.voices = m.mode;
+        this.deafen();
         this.ready();
         return;
       case 'now':
@@ -140,26 +146,21 @@ export class Session {
     }
   }
 
-  /** Audio from the glasses: the first frame opens speech to text, the rest stream into it. */
+  /** Audio from the glasses, in the voice the last `voice` named: that voice's first frame opens its speech to text, the rest stream into it. */
   onAudio(pcm: Uint8Array): void {
     if (this.closed || !this.turnDeps || this.stopped || this.offRecord) return;
+    const who = this.voice;
+    if (!this.hears(who)) return;
     if (this.listen === 'hold' && !this.holding) return;
-    this.restartIdle();
-    if (this.stt) {
-      this.stt.audio(pcm);
-    } else if (this.sttOpening) {
-      if (this.sttOpening.length < STT_BUFFER_MAX) this.sttOpening.push(pcm);
-    } else if (this.deps.now().getTime() >= this.sttWaitUntil) {
-      this.openStt(pcm);
-    }                                                 // else: waiting after a failed open, the frame is dropped
+    this.ears[who].audio(pcm);
   }
 
   close(): void {
     if (this.closed) return;
     this.life.abort();
     this.arrivals.clear();
-    this.closeStt();
-    this.clearSttWait();
+    this.closeEars();
+    this.talk.clear();
     this.cancelAll();
     this.forgetDraft();
     for (const h of this.timers) this.deps.clearTimer(h);
@@ -167,27 +168,29 @@ export class Session {
     this.closed = true;
   }
 
-  /** Speech to text calls this with the words so far, and with the whole line once it ends. */
-  async heard(text: string, final: boolean): Promise<void> {
-    if (this.closed || !this.inbox || this.stopped || this.offRecord) return;
-    const held = this.holding || this.holdTail !== null;
-    if (final) this.endHoldTail();
-    if (final && this.holding) this.holdFinal = true;
-    const said = this.uncut(text);
-    if (final) this.endStretch();
+  /** Speech to text calls this with the words so far, and with the whole line once it ends, in the voice they were heard in. */
+  async heard(text: string, final: boolean, who: Voice = 'self'): Promise<void> {
+    if (this.closed || !this.inbox || this.stopped || this.offRecord || !this.hears(who)) return;
+    const mine = who === 'self';
+    const held = mine && (this.holding || this.holdTail !== null);
+    if (final && mine) this.endHoldTail();
+    if (final && mine && this.holding) this.holdFinal = true;
+    const stretch = this.stretches[who];
+    const said = this.uncut(text, who);
+    if (final) this.endStretch(who);
     if (said === null) {                               // only words a question caught early took
-      if (final && this.pending) this.kill(this.pending);
-      if (final) this.pending = null;
+      if (final && stretch.pending) this.kill(stretch.pending);
+      if (final) stretch.pending = null;
       return;
     }
     if (!final) {
-      if (!this.pending) this.pending = this.newTurn(held, said.after);
-      this.pending.partial(said.text);
+      if (!stretch.pending) stretch.pending = this.newTurn(held, said.after, who);
+      stretch.pending.partial(said.text);
       return;
     }
-    const turn = this.pending ?? this.newTurn(held, said.after);
-    this.pending = null;
-    return this.line(said.text, held, turn);
+    const turn = stretch.pending ?? this.newTurn(held, said.after, who);
+    stretch.pending = null;
+    return this.line(said.text, held, turn, who, true);
   }
 
   // ---- hello ----
@@ -232,9 +235,28 @@ export class Session {
 
   // ---- lines ----
 
+  /** Whether Fidget may hear this voice: the wearer's always, another only for the whole conversation while always listening. */
+  private hears(who: Voice): boolean {
+    return who === 'self' || (this.voices === 'all' && this.listen === 'always');
+  }
+
+  /** Stops hearing another voice when it may no longer be heard. */
+  private deafen(): void {
+    if (this.hears('other')) return;
+    this.ears.other.close();
+    const pending = this.stretches.other.pending;
+    if (pending) this.kill(pending);
+    this.stretches.other.pending = null;
+  }
+
+  /** What the session knows around a line, when it is judged. */
+  private around(turn: Turn): Around {
+    return { talk: this.talkBefore.get(turn) ?? [], shows: this.shows() };
+  }
+
   /** A turn takes over at its first event: the other turns stop and the waiting draft goes, before the event is out. */
-  private newTurn(held: boolean, after: string | null = null): Turn {
-    const early = !held && this.deps.earlyCatch !== false && this.cuts < CUTS_MAX;
+  private newTurn(held: boolean, after: string | null = null, who: Voice = 'self'): Turn {
+    const early = !held && who === 'self' && this.deps.earlyCatch !== false && this.stretches.self.cuts < CUTS_MAX;
     const turn: Turn = new Turn({
       ...this.turnDeps!,
       emit: (e) => {
@@ -243,44 +265,51 @@ export class Session {
       },
       // A score is no event of the turn's own: it takes nothing over.
       ...(this.deps.scores ? { judged: (named: number | null) => this.emit({ t: 'judged', named }) } : {}),
-    }, { held, lens: this.lensPerson(), after, cut: early ? (words, question) => this.cutAt(turn, words, question) : null });
+    }, {
+      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn),
+      cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
+    });
     return turn;
   }
 
   /** A question caught while the wearer keeps talking: its words are a line of their own, and the words after them the next line. */
   private cutAt(turn: Turn, words: string[], question: string): void {
-    if (turn !== this.pending || this.closed) return;
-    this.pending = null;
-    this.cuts += 1;
-    this.cut = { taken: [...(this.cut?.taken ?? []), ...words], question, turn };
-    this.line(question, false, turn).catch(() => {});
+    const stretch = this.stretches.self;
+    if (turn !== stretch.pending || this.closed) return;
+    stretch.pending = null;
+    stretch.cuts += 1;
+    stretch.cut = { taken: [...(stretch.cut?.taken ?? []), ...words], question, turn };
+    this.line(question, false, turn, 'self', true).catch(() => {});
   }
 
   /** The words heard, less those a question caught early in the same stretch took; null when nothing is left. */
-  private uncut(text: string): { text: string; after: string | null } | null {
-    const cut = this.cut;
+  private uncut(text: string, who: Voice): { text: string; after: string | null } | null {
+    const stretch = this.stretches[who];
+    const cut = stretch.cut;
     if (!cut) return { text, after: null };
     const rest = restAfter(text, cut.taken);
     if (rest !== null && !cut.turn.declined) return rest === '' ? null : { text: rest, after: cut.question };
     // Speech to text changed the words the question took, or they were no question: the stretch is one line again.
-    if (cut.turn.declined) this.cuts = CUTS_MAX;
+    if (cut.turn.declined) stretch.cuts = CUTS_MAX;
     else this.kill(cut.turn);
-    this.cut = null;
-    if (this.pending) this.kill(this.pending);
-    this.pending = null;
+    stretch.cut = null;
+    if (stretch.pending) this.kill(stretch.pending);
+    stretch.pending = null;
     return { text, after: null };
   }
 
-  private endStretch(): void {
-    this.cut = null;
-    this.cuts = 0;
+  private endStretch(who: Voice): void {
+    this.stretches[who].cut = null;
+    this.stretches[who].cuts = 0;
   }
 
   private takeOver(turn: Turn): void {
     this.tookOver.add(turn);
-    if (this.pending && this.pending !== turn) {
-      this.kill(this.pending);
-      this.pending = null;
+    for (const stretch of Object.values(this.stretches)) {
+      if (stretch.pending && stretch.pending !== turn) {
+        this.kill(stretch.pending);
+        stretch.pending = null;
+      }
     }
     for (const t of this.running) {
       if (t === turn) continue;
@@ -291,15 +320,21 @@ export class Session {
     this.last = turn;
   }
 
-  /** A line that has ended. It changes nothing until its turn takes over, so a line not for Fidget leaves everything be. */
-  private async line(text: string, held: boolean, started: Turn | null = null): Promise<void> {
+  /**
+   * A line that has ended. It changes nothing until its turn takes over, so a line not for Fidget leaves everything be.
+   * A heard line, in either voice, joins the talk he follows; a typed one does not.
+   */
+  private async line(text: string, held: boolean, started: Turn | null = null, who: Voice = 'self', heard = false): Promise<void> {
+    const before = this.talk.recent();
+    if (heard && text.trim() !== '') this.talk.add(who, text.trim());
     const words = text.trim().split(/\s+/).filter(Boolean).length;
     if (words === 0 || (words < 2 && !held && !onlyName(text))) {
       if (started) this.kill(started);
       this.calm();
       return;
     }
-    const turn = started ?? this.newTurn(held);
+    const turn = started ?? this.newTurn(held, null, who);
+    this.talkBefore.set(turn, before);
     this.running.add(turn);
     const end = await turn.final(text);
     this.running.delete(turn);
@@ -317,7 +352,7 @@ export class Session {
 
   private async other(): Promise<void> {
     const turn = this.last;
-    if (!turn || this.running.has(turn) || turn === this.pending || this.dead.has(turn)) return;
+    if (!turn || this.running.has(turn) || this.isPending(turn) || this.dead.has(turn)) return;
     const stash = this.draft;
     if (stash) this.deps.clearTimer(stash.timer);
     this.draft = null;
@@ -341,11 +376,13 @@ export class Session {
         break;
       case 'answer':
         if (end.person) this.see(end.person);
+        this.show('answer');
         break;
       case 'command':
         // A command takes over too: the other turns stop and the draft goes.
         if (!this.tookOver.has(turn)) this.takeOver(turn);
         if (end.command === 'scratch') {
+          this.shown = null;
           this.emit({ t: 'dismiss', why: 'scratched' });
         } else {
           this.cancelAll();
@@ -360,12 +397,15 @@ export class Session {
 
   private setOffRecord(off: boolean): void {
     this.offRecord = off;
-    if (off) this.closeStt();
-    this.clearSttWait();
-    if (off && this.pending) {
-      this.kill(this.pending);
-      this.pending = null;
+    if (off) {
+      this.closeEars();
+      this.talk.clear();
+      for (const stretch of Object.values(this.stretches)) {
+        if (stretch.pending) this.kill(stretch.pending);
+        stretch.pending = null;
+      }
     }
+    this.clearWaits();
     this.emit({ t: 'offrecord', off });
     this.calm();
   }
@@ -384,9 +424,8 @@ export class Session {
     // The line said during the hold ends with it: ask for its text now, and treat it as held when it comes.
     // When the hold's line was already heard whole and nothing more is coming in, the next line is not held.
     this.endHoldTail();
-    if (this.pending || !this.holdFinal) this.holdTail = this.timer(() => { this.holdTail = null; }, HOLD_TAIL_MS);
-    if (this.stt) this.stt.commit();
-    else if (this.sttOpening) this.sttCommit = true;
+    if (this.stretches.self.pending || !this.holdFinal) this.holdTail = this.timer(() => { this.holdTail = null; }, HOLD_TAIL_MS);
+    this.ears.self.commit();
   }
 
   private endHoldTail(): void {
@@ -396,90 +435,32 @@ export class Session {
     this.holdTail = null;
   }
 
-  private openStt(first: Uint8Array): void {
-    const gen = this.sttGen;
-    this.sttOpening = [first];
-    this.sttCommit = false;
-    this.sttWorked = false;
-    this.sttOpenedAt = null;
-    this.calls += 1;                                   // the speech-to-text connect is an outbound call too
-    const hear = (text: string, final: boolean) => {
-      if (gen !== this.sttGen) return;
-      this.sttWorked = true;
-      this.sttWait = STT_WAIT_FIRST_MS;
-      this.heard(text, final).catch(() => {});
-    };
-    openScribe(
-      { ...this.deps.stt, key: this.deps.sttKey, keyterms: keyterms(this.turnDeps?.names ?? []) },
-      this.deps.connect,
-      {
-        partial: (text) => hear(text, false),
-        final: (text) => hear(text, true),
-        error: () => {
-          if (gen !== this.sttGen) return;
-          const opened = this.sttOpenedAt;
-          const worked = this.sttWorked || (opened !== null && this.deps.now().getTime() - opened >= STT_WORKED_MS);
-          this.closeStt();
-          // A socket that had worked and then closes is routine (the service closes one in a long silence):
-          // the next frame opens a new one at once. Only a failed open is an error, and waits.
-          if (worked) this.sttWait = STT_WAIT_FIRST_MS;
-          else this.failedOpen();
-        },
-      },
-    ).then(
-      (stt) => {
-        if (gen !== this.sttGen) { stt.close(); return; }
-        const frames = this.sttOpening ?? [];
-        const commit = this.sttCommit;
-        this.sttOpening = null;
-        this.sttCommit = false;
-        this.sttOpenedAt = this.deps.now().getTime();
-        this.stt = stt;
-        for (const pcm of frames) stt.audio(pcm);
-        if (commit) stt.commit();
-      },
-      () => {
-        if (gen !== this.sttGen) return;
-        this.closeStt();
-        this.failedOpen();
-      },
-    );
+  /** One voice's speech to text. Only the wearer's failing to open is shown as an error. */
+  private ear(who: Voice): Ear {
+    return new Ear({
+      open: (on) => openScribe(
+        { ...this.deps.stt, key: this.deps.sttKey, keyterms: keyterms(this.turnDeps?.names ?? []) },
+        this.deps.connect,
+        { partial: on.partial, final: on.final, error: () => on.error() },
+      ),
+      now: () => this.deps.now().getTime(),
+      timer: (fn, ms) => this.timer(fn, ms),
+      untimer: (h) => this.untimer(h),
+      heard: (text, final) => { this.heard(text, final, who).catch(() => {}); },
+      failed: () => { if (who === 'self') this.emit({ t: 'error', kind: 'speech' }); },
+      closed: () => this.endStretch(who),
+      counted: () => { this.calls += 1; },             // the speech-to-text connect is an outbound call too
+    });
   }
 
-  /** One error per failed open, then a wait before the next open: 2 s, 4, 8, 16, then 30. */
-  private failedOpen(): void {
-    this.emit({ t: 'error', kind: 'speech' });
-    this.sttWaitUntil = this.deps.now().getTime() + this.sttWait;
-    this.sttWait = Math.min(this.sttWait * 2, STT_WAIT_MAX_MS);
+  private closeEars(): void {
+    this.ears.self.close();
+    this.ears.other.close();
   }
 
-  private clearSttWait(): void {
-    this.sttWaitUntil = 0;
-    this.sttWait = STT_WAIT_FIRST_MS;
-  }
-
-  /** Closes speech to text, or drops it while it opens. The next audio frame opens it again. */
-  private closeStt(): void {
-    this.endStretch();
-    this.sttGen += 1;
-    this.sttOpening = null;
-    this.sttCommit = false;
-    if (this.sttIdle !== null) {
-      this.deps.clearTimer(this.sttIdle);
-      this.timers.delete(this.sttIdle);
-      this.sttIdle = null;
-    }
-    const stt = this.stt;
-    this.stt = null;
-    stt?.close();
-  }
-
-  private restartIdle(): void {
-    if (this.sttIdle !== null) {
-      this.deps.clearTimer(this.sttIdle);
-      this.timers.delete(this.sttIdle);
-    }
-    this.sttIdle = this.timer(() => { this.sttIdle = null; this.closeStt(); }, STT_IDLE_MS);
+  private clearWaits(): void {
+    this.ears.self.clearWait();
+    this.ears.other.clearWait();
   }
 
   // ---- the draft and the send ----
@@ -546,6 +527,7 @@ export class Session {
     }
     if (settled(status)) {
       this.see(d.person);
+      this.shown = null;
       this.emit({ t: 'sent', id: d.id, at: this.deps.now().toISOString(), sample: inbox.sample });
     } else {
       this.emit({ t: 'failed', id: d.id, certain: status.status === 'failed' ? status.certain : false });
@@ -595,7 +577,7 @@ export class Session {
 
   /** While a line is worked on, a draft waits or a send is out, a new message waits. */
   private busy(): boolean {
-    return this.running.size > 0 || (this.pending !== null && this.tookOver.has(this.pending)) || this.draft !== null || this.sending > 0;
+    return this.running.size > 0 || Object.values(this.stretches).some((x) => x.pending !== null && this.tookOver.has(x.pending)) || this.draft !== null || this.sending > 0;
   }
 
   /** Brings the new message that waits longest to the lens, with its gist, once nothing is going on. */
@@ -619,6 +601,7 @@ export class Session {
         return;
       }
       this.see(a.person);
+      this.show('incoming');
       this.emit({ t: 'incoming', person: toPerson(a.person, 0), message: bubble(a.message), gist });
     } finally {
       this.arriving = false;
@@ -639,6 +622,17 @@ export class Session {
 
   private see(person: InboxPerson): void {
     this.lens = { person, at: this.deps.now().getTime() };
+  }
+
+  private show(kind: 'answer' | 'incoming'): void {
+    this.shown = { kind, at: this.deps.now().getTime() };
+  }
+
+  /** What is on the lens: a draft while one waits, else an answer or a message that came in for as long as its person is, else nothing. */
+  private shows(): Shows {
+    if (this.draft) return 'draft';
+    const s = this.shown;
+    return s && this.deps.now().getTime() - s.at <= LENS_LIFE_MS ? s.kind : 'nothing';
   }
 
   private lensPerson(): InboxPerson | null {
@@ -678,7 +672,7 @@ export class Session {
 
   private maybeRenew(): void {
     if (this.renewed || this.closed || this.calls < this.deps.callBudget) return;
-    if (this.running.size > 0 || this.pending || this.draft || this.sending > 0 || this.arriving || this.arrivals.size > 0) return;
+    if (this.running.size > 0 || this.stretches.self.pending || this.stretches.other.pending || this.draft || this.sending > 0 || this.arriving || this.arrivals.size > 0) return;
     this.renewed = true;
     this.emit({ t: 'renew' });
   }
@@ -694,8 +688,8 @@ export class Session {
     this.stopped = true;
     this.life.abort();
     this.arrivals.clear();
-    this.closeStt();
-    this.clearSttWait();
+    this.closeEars();
+    this.clearWaits();
     this.cancelAll();
     this.forgetDraft();
     this.emit({ t: 'error', kind: 'off' });
@@ -704,8 +698,10 @@ export class Session {
   // ---- helpers ----
 
   private cancelAll(): void {
-    if (this.pending) this.kill(this.pending);
-    this.pending = null;
+    for (const stretch of Object.values(this.stretches)) {
+      if (stretch.pending) this.kill(stretch.pending);
+      stretch.pending = null;
+    }
     for (const t of this.running) this.kill(t);
     this.running.clear();
   }
@@ -719,6 +715,15 @@ export class Session {
     const h: unknown = this.deps.setTimer(() => { this.timers.delete(h); fn(); }, ms);
     this.timers.add(h);
     return h;
+  }
+
+  private untimer(h: unknown): void {
+    this.deps.clearTimer(h);
+    this.timers.delete(h);
+  }
+
+  private isPending(turn: Turn): boolean {
+    return this.stretches.self.pending === turn || this.stretches.other.pending === turn;
   }
 
   private sleep(ms: number): Promise<void> {

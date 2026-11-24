@@ -7,10 +7,11 @@ import { choice, noul, type Jev } from '../jev/client';
 import {
   BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, onlyName, partialQuestions, personKey, scanQuestions, scanState,
   topHits, withoutName,
-  type About, type Verb,
+  type About, type Shows, type Verb,
 } from '../jev/questions';
 import type { WriteResult, Writer } from '../writer/claude';
 import type { PromptMessage, WriteJob } from '../writer/prompts';
+import type { TalkLine, Voice } from './talk';
 import { worldHonoured } from './world';
 
 export interface TurnDeps {
@@ -28,7 +29,12 @@ export interface TurnStart {
   lens: InboxPerson | null;
   after?: string | null;
   cut?: ((words: string[], question: string) => void) | null;
+  voice?: Voice;              // whose voice the line is in: the wearer's when left out
+  around?: () => Around;      // what the session knows around the line when it is judged
 }
+
+/** What the session knows around a line: the talk just before it and what is on the lens. */
+export interface Around { talk: TalkLine[]; shows: Shows }
 
 export type TurnEnd =
   | { kind: 'draft'; id: string; person: InboxPerson; text: string }
@@ -147,8 +153,11 @@ export class Turn {
   private cutting = false;                                 // this turn's line is a question taken early
   private gaveBack = false;
 
+  private readonly voice: Voice;
+
   constructor(private readonly deps: TurnDeps, private readonly start: TurnStart) {
     this.after = start.after ?? null;
+    this.voice = start.voice ?? 'self';
   }
 
   /** A question taken early that the judge did not read as a question: its words belong to the stretch again. */
@@ -211,7 +220,8 @@ export class Turn {
     if (!person) return;
     this.picked = person;
     this.readOf(person.chat);
-    if (this.start.held || (noul(answers.for_fidget) ?? 0) >= BAR.early) {
+    // Another voice never shows a catch.
+    if (this.start.held || (this.voice === 'self' && (noul(answers.for_fidget) ?? 0) >= BAR.early)) {
       this.emitCatch(null);
       this.emitPerson(person);
     }
@@ -282,7 +292,7 @@ export class Turn {
 
     const after = this.after;
     const questions = after ? { ...judgeQuestions(options), continues: continuesQuestion(after) } : judgeQuestions(options);
-    const judging = this.deps.jev.ask(lineState(line, this.deps.now(), this.deps.zone, lens), questions);
+    const judging = this.deps.jev.ask(lineState(line, this.deps.now(), this.deps.zone, lens, this.start.around?.()), questions);
     if (this.picked && looksLikeQuestion(line)) {
       const chat = this.picked.chat;
       this.early = { chat, question: line, hits: kept(this.scan(chat, line)) };
@@ -290,6 +300,7 @@ export class Turn {
     const { answers } = await judging;
     this.check();
     this.deps.judged?.(noul(answers.named));
+    if (this.voice === 'other') return NOTHING;   // another voice is heard and followed, and does nothing more
     if (after && (noul(answers.continues) ?? 0) >= BAR.judge) {
       // The line carries on the question taken just before it: the whole stretch is asked again.
       this.after = null;

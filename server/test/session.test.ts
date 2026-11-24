@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { DRAFT_LIFE_MS, LENS_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import { InboxError, type Delivery } from '../src/inbox/types';
@@ -736,5 +736,176 @@ describe('a question caught while the wearer keeps talking', () => {
     await flush();
     expect(cutCalls(off.fetch)).toHaveLength(0);
     expect(off.events.some((e) => e.t === 'answer')).toBe(false);
+  });
+});
+
+describe('two voices', () => {
+  const voice = (who: 'self' | 'other') => JSON.stringify({ t: 'voice', who });
+  const heardSay = (text: string, who: 'self' | 'other') => JSON.stringify({ t: 'say', text, heard: true, who });
+  const talkOf = (f: ReturnType<typeof jevFetch>) => judgeCalls(f).at(-1)?.state.talk;
+
+  it('opens one speech stream per voice, each by its own first frame, and sends each frame to its own', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame(4));
+    await flush();
+    expect(s.connect.opened).toHaveLength(1);
+    await s.session.onText(voice('other'));
+    s.session.onAudio(frame(5));
+    await flush();
+    expect(s.connect.opened).toHaveLength(2);
+    s.session.onAudio(frame(6));
+    await s.session.onText(voice('self'));
+    s.session.onAudio(frame(7));
+    const sizes = (i: number) => chunks(s.connect.opened[i].sock).map((c) => atob(c.audio_base_64).length);
+    expect(sizes(0)).toEqual([4, 7]);
+    expect(sizes(1)).toEqual([5, 6]);
+  });
+
+  it('gives each stream its own life: the quiet one closes after a minute, the other stays', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    await s.session.onText(voice('other'));
+    s.session.onAudio(frame());
+    await flush();
+    await s.session.onText(voice('self'));
+    for (let t = 0; t < 4; t += 1) {
+      await s.clock.advance(20_000);
+      s.session.onAudio(frame());
+    }
+    expect(s.connect.opened[0].sock.closed).toBe(0);
+    expect(s.connect.opened[1].sock.closed).toBe(1);
+  });
+
+  it('a failed open of the other voice shows no error, and one of the wearer\'s does', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(voice('other'));
+    s.session.onAudio(frame());
+    await flush();
+    s.connect.opened[0].sock.message({ message_type: 'auth_error', error: 'x' });
+    await flush();
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([]);
+    await s.session.onText(voice('self'));
+    s.session.onAudio(frame());
+    await flush();
+    s.connect.opened[1].sock.message({ message_type: 'auth_error', error: 'x' });
+    await flush();
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([{ t: 'error', kind: 'speech' }]);
+  });
+
+  it('a hold ends only the wearer\'s stream', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(voice('other'));
+    s.session.onAudio(frame());
+    await s.session.onText(voice('self'));
+    await s.session.onText('{"t":"hold","on":true}');
+    s.session.onAudio(frame());
+    await flush();
+    await s.session.onText('{"t":"hold","on":false}');
+    expect(chunks(s.connect.opened[0].sock).map((c) => c.commit)).toEqual([false]);
+    expect(chunks(s.connect.opened[1].sock).map((c) => c.commit)).toEqual([false, true]);
+  });
+
+  it('with only the wearer\'s voice, or hold to talk, nothing in another voice leaves', async () => {
+    const mine = await sample({ ...MIA_TELL, hello: HELLO.replace('"picked":[]', '"picked":[],"voices":"mine"') });
+    await mine.session.onText(voice('other'));
+    mine.session.onAudio(frame());
+    await mine.session.heard('How far away is the moon?', true, 'other');
+    await mine.session.onText(heardSay('How far away is the moon?', 'other'));
+    await flush();
+    expect(mine.connect.opened).toHaveLength(0);
+    expect(mine.session.talk.size).toBe(0);
+
+    const hold = await sample({ ...MIA_TELL, hello: HELLO.replace('always', 'hold') });
+    await hold.session.onText('{"t":"hold","on":true}');
+    await hold.session.onText(voice('other'));
+    hold.session.onAudio(frame());
+    await flush();
+    expect(hold.connect.opened).toHaveLength(0);
+  });
+
+  it('closes the other voice\'s stream when it may no longer hear it', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(voice('other'));
+    s.session.onAudio(frame());
+    await flush();
+    await s.session.onText('{"t":"voices","mode":"mine"}');
+    expect(s.connect.opened[0].sock.closed).toBe(1);
+  });
+
+  it('every heard line carries its voice into the talk, a typed one with who too, and a plain typed line stays out', async () => {
+    const s = await sample({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' } });
+    s.session.onAudio(frame());
+    await flush();
+    s.connect.opened[0].sock.message({ message_type: 'committed_transcript', text: 'Have you seen the new bridge?' });
+    await flush();
+    await s.session.onText(voice('other'));
+    s.session.onAudio(frame());
+    await flush();
+    s.connect.opened[1].sock.message({ message_type: 'committed_transcript', text: 'Not yet, is it finished?' });
+    await flush();
+    await s.session.onText(heardSay('It opened in May.', 'self'));
+    await s.session.onText(say('Tell Mia I am late.'));
+    await s.clock.advance(2_000);
+    await s.session.onText(heardSay('Who built it?', 'other'));
+    expect(s.session.talk.recent().map((l) => [l.who, l.text])).toEqual([
+      ['self', 'Have you seen the new bridge?'], ['other', 'Not yet, is it finished?'], ['self', 'It opened in May.'], ['other', 'Who built it?'],
+    ]);
+    expect(talkOf(s.fetch)).toBe([
+      'Said just before, oldest first:',
+      '- 2 s before, the viewer: «Have you seen the new bridge?»',
+      '- 2 s before, someone else: «Not yet, is it finished?»',
+      '- 2 s before, the viewer: «It opened in May.»',
+    ].join('\n'));
+  });
+
+  it('tells the judge what is on the lens: nothing, a draft or an answer', async () => {
+    const s = await sample({ ...MIA_TELL });
+    const shows = () => judgeCalls(s.fetch).at(-1)?.state.shows;
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    expect(shows()).toBe('The lens is dark.');
+    await s.session.onText(say('Tell Mia I am twenty minutes late.', true));
+    expect(shows()).toBe('A draft message waits on the lens.');
+    await s.session.onText('{"t":"drop"}');
+    s.script.judge = { for_fidget: 0.2, verb: 'ask', person: 'none', about: 'world' };
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    expect(shows()).toBe('An answer from the assistant is on the lens.');
+    await s.clock.advance(LENS_LIFE_MS + 1);
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    expect(shows()).toBe('The lens is dark.');
+  });
+
+  it('forgets the talk when the session closes and when the wearer goes off the record', async () => {
+    const s = await sample({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' } });
+    await s.session.heard('Have you seen the new bridge?', true);
+    await s.session.heard('Not yet.', true, 'other');
+    expect(s.session.talk.size).toBe(2);
+    await s.session.onText('{"t":"record","off":true}');
+    expect(s.session.talk.size).toBe(0);
+    await s.session.onText('{"t":"record","off":false}');
+    await s.session.heard('It opened in May.', true);
+    await s.session.heard('Who built it?', true, 'other');
+    expect(talkOf(s.fetch)).toBe('Said just before, oldest first:\n- 0 s before, the viewer: «It opened in May.»');
+    s.session.close();
+    expect(s.session.talk.size).toBe(0);
+  });
+
+  it('writes nothing of what it hears to a log', async () => {
+    const said: unknown[] = [];
+    const spies = (['log', 'info', 'warn', 'error', 'debug', 'trace'] as const).map((m) => vi.spyOn(console, m).mockImplementation((...a) => { said.push(a); }));
+    try {
+      const s = await sample({ ...MIA_TELL, judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' } });
+      s.session.onAudio(frame());
+      await flush();
+      s.connect.opened[0].sock.message({ message_type: 'committed_transcript', text: 'Tell Mia I am ten minutes late.' });
+      await s.session.heard('Is that the new bridge?', true, 'other');
+      await s.session.onText(heardSay('Who built it?', 'other'));
+      await flush();
+      await s.session.onText('{"t":"record","off":true}');
+      s.session.close();
+      expect(said).toEqual([]);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 });

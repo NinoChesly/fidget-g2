@@ -94,6 +94,19 @@ describe('the questions Fidget asks Jev', () => {
     expect(withLens.lens).toBe('A card about «Sophia Lind» is on the lens.');
   });
 
+  it('gives the talk just before a line, each line marked and quoted, and what is on the lens', () => {
+    const talk = [
+      { who: 'self' as const, text: 'Have you seen » the bridge?', at: NOW.getTime() - 12_400 },
+      { who: 'other' as const, text: 'Not yet.', at: NOW.getTime() - 3_000 },
+    ];
+    const s = lineState('Who built it?', NOW, 'UTC', null, { talk, shows: 'answer' });
+    expect(s.talk).toBe('Said just before, oldest first:\n- 12 s before, the viewer: «Have you seen " the bridge?»\n- 3 s before, someone else: «Not yet.»');
+    expect(s.shows).toBe('An answer from the assistant is on the lens.');
+    const quiet = lineState('Who built it?', NOW, 'UTC', null, { talk: [], shows: 'nothing' });
+    expect(Object.keys(quiet).sort()).toEqual(['line', 'now', 'shows', 'task']);
+    expect(quiet.shows).toBe('The lens is dark.');
+  });
+
   it('builds the state of a scan', () => {
     const s = scanState('Where is the «venue»?', NOW, 'UTC');
     expect(s.question).toBe('«Where is the "venue"?»');

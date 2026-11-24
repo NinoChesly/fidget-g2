@@ -312,3 +312,13 @@ describe('a tap on a dark lens', () => {
     expect(s.events.slice(-2).map((e) => e.t)).toEqual(['answer', 'incoming']);
   });
 });
+
+describe('what the judge is told is on the lens', () => {
+  it('a message that came in, for as long as its person is on the lens', async () => {
+    const s = await rig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' } });
+    await s.clock.advance(20_000);
+    expect(of(s.events, 'incoming')).toHaveLength(1);
+    await s.session.onText(JSON.stringify({ t: 'say', text: 'Nice, the window table.', heard: true }));
+    expect(judgeCalls(s.fetch).at(-1)?.state.shows).toBe('A new message that came in is on the lens.');
+  });
+});
