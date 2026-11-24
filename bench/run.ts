@@ -2,7 +2,10 @@
 //
 //   npm run bench -w bench -- [--typed] [--audio] [--url ws://127.0.0.1:8787/session] [--repeat 3] [--tag name]
 //   npm run bench -w bench -- --account --lines <file.json>     (the key comes from CHESLY_API_KEY)
+//   npm run bench -w bench -- --scenes [--kind friend,tv] [--half tune|held|all] [--parallel 1] [--quiet 5000] [--url ...] [--tag name]
 //
+// Scenes: plays the scenes of a conversation in scenes.ts (see conversation.ts) and writes results/<date>-scenes[-tag].json
+// and .md, the report: counts per kind for the tuning half and the held-back half apart, the times, the bar, every miss.
 // Typed: sends each line, and the typed-only lines, as a typed sentence, times the first `words` and the `draft` or `answer`.
 // Audio: streams each line's WAV at real time in 100 ms frames, then 3 s of silence, and times the
 // heard sentence, the first `words` and the `draft` or `answer` from the last voiced frame.
@@ -18,8 +21,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { ClientMessage, Person, ServerEvent } from '@fidget/shared';
+import type { Person, ServerEvent } from '@fidget/shared';
+import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
 import { ABOUT_FIDGET, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED, type Line, type RunOn } from './lines.ts';
+import { isKind, pick, playAll, report, tally, type PlayOptions } from './conversation.ts';
+import { KIND_NAMES, SCENES } from './scenes.ts';
 import { summarize } from './stats.ts';
 
 const HERE = import.meta.dirname;
@@ -30,12 +36,10 @@ const SILENCE_FRAMES = 3000 / FRAME_MS;
 const VOICED_RMS = 500; // of 32 768: a frame louder than this is speech
 const LINE_TIMEOUT_MS = 20_000;
 const QUIET_MS = 4_000; // a not-for-Fidget line is over after this long with no event
-const OPEN_TRIES = 6;
-const OPEN_RETRY_MS = 10_000; // the server lets one address open 60 sessions a minute
+const SCENE_QUIET_MS = 5_000; // a scene is over after this long with no event, and at least this long after its last line
+const SCENE_TAIL_MAX_MS = 20_000; // and at most this long after its last line
 
 type Mode = 'typed' | 'audio';
-type Hello = Extract<ClientMessage, { t: 'hello' }>;
-interface Logged { at: number; e: ServerEvent }
 
 interface LineRun {
   id: string;
@@ -55,125 +59,9 @@ interface RunOnRun extends LineRun {
   fromQuestion: { firstWords: number | null; done: number | null }; // from the end of the question inside the stretch
 }
 
-// ---------- the session ----------
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-class Client {
-  readonly log: Logged[] = [];
-  closed = false;
-  private wake: (() => void)[] = [];
-  private readonly ws: WebSocket;
-
-  private constructor(ws: WebSocket) {
-    this.ws = ws;
-    ws.addEventListener('message', (m) => {
-      if (typeof m.data !== 'string') return;
-      let e: ServerEvent;
-      try {
-        e = JSON.parse(m.data) as ServerEvent;
-      } catch {
-        return;
-      }
-      this.log.push({ at: performance.now(), e });
-      this.poke();
-    });
-    ws.addEventListener('close', () => {
-      this.closed = true;
-      this.poke();
-    });
-  }
-
-  static async open(url: string, hello: Hello): Promise<Client> {
-    let last: unknown = null;
-    for (let i = 0; i < OPEN_TRIES; i += 1) {
-      if (i > 0) await sleep(OPEN_RETRY_MS);
-      try {
-        return await Client.openOnce(url, hello);
-      } catch (err) {
-        last = err;
-      }
-    }
-    throw new Error(`could not open a session at ${url}: ${String(last)}`);
-  }
-
-  private static async openOnce(url: string, hello: Hello): Promise<Client> {
-    const ws = new WebSocket(url);
-    ws.binaryType = 'arraybuffer';
-    await new Promise<void>((resolve, reject) => {
-      ws.addEventListener('open', () => resolve(), { once: true });
-      ws.addEventListener('error', () => reject(new Error('refused')), { once: true });
-    });
-    const c = new Client(ws);
-    c.send(hello);
-    const ready = await c.waitFor((e) => e.t === 'ready' || e.t === 'error', 0, 10_000);
-    if (ready?.e.t !== 'ready') {
-      c.close();
-      throw new Error(ready ? `error ${(ready.e as { kind: string }).kind}` : 'no ready');
-    }
-    return c;
-  }
-
-  get renewed(): boolean {
-    return this.log.some((l) => l.e.t === 'renew');
-  }
-
-  send(m: ClientMessage): void {
-    if (!this.closed) this.ws.send(JSON.stringify(m));
-  }
-
-  sendAudio(bytes: Uint8Array): void {
-    if (!this.closed) this.ws.send(bytes);
-  }
-
-  close(): void {
-    this.closed = true;
-    try {
-      this.ws.close();
-    } catch {
-      // already closing
-    }
-    this.poke();
-  }
-
-  /** The first logged event from index `from` on that matches, or null on a timeout, a close, or `quietMs` with no event. */
-  async waitFor(match: (e: ServerEvent) => boolean, from: number, timeoutMs: number, quietMs?: number): Promise<Logged | null> {
-    const started = performance.now();
-    const deadline = started + timeoutMs;
-    let seen = from;
-    for (;;) {
-      for (; seen < this.log.length; seen += 1) if (match(this.log[seen].e)) return this.log[seen];
-      const now = performance.now();
-      // With no event since `from`, the quiet time counts from the call: a line that is not for Fidget may emit nothing at all.
-      const lastAt = this.log.length > from ? this.log[this.log.length - 1].at : started;
-      if (this.closed || now >= deadline) return null;
-      if (quietMs !== undefined && now - lastAt >= quietMs) return null;
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(done, Math.min(deadline - now, quietMs ?? Infinity));
-        function done() {
-          clearTimeout(timer);
-          resolve();
-        }
-        this.wake.push(done);
-      });
-    }
-  }
-
-  private poke(): void {
-    const w = this.wake;
-    this.wake = [];
-    for (const f of w) f();
-  }
-}
-
 // ---------- judging a result ----------
 
 const ENDS = new Set<ServerEvent['t']>(['draft', 'answer', 'notfound', 'dismiss', 'error']);
-
-function hasWord(text: string, word: string): boolean {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
-}
 
 function judge(line: Line, end: ServerEvent | null): Pick<LineRun, 'right' | 'why' | 'got'> {
   const got: LineRun['got'] = { kind: null, person: null, text: null };
@@ -474,13 +362,40 @@ function printTotals(mode: Mode, t: ReturnType<typeof totals>): void {
   show('whole line', t.done);
 }
 
-function resultFile(mode: Mode, tag: string | undefined): string {
+/** A new result file's path without its extension: results/<UTC date>-<name>[-<tag>][-<n>]. */
+function resultBase(name: Mode | 'scenes', tag: string | undefined): string {
   const dir = join(HERE, 'results');
   mkdirSync(dir, { recursive: true });
-  const base = `${new Date().toISOString().slice(0, 10)}-${mode}${tag ? `-${tag.replace(/[^\w.-]/g, '_')}` : ''}`;
-  let file = join(dir, `${base}.json`);
-  for (let i = 2; existsSync(file); i += 1) file = join(dir, `${base}-${i}.json`);
+  const base = join(dir, `${new Date().toISOString().slice(0, 10)}-${name}${tag ? `-${tag.replace(/[^\w.-]/g, '_')}` : ''}`);
+  let file = base;
+  for (let i = 2; existsSync(`${file}.json`); i += 1) file = `${base}-${i}`;
   return file;
+}
+
+/** Plays the scenes of a conversation and writes the raw results and the report next to each other. */
+async function runScenes(url: string, repeat: number, tag: string | undefined, o: { kinds: string | undefined; half: string; parallel: string; quiet: string }): Promise<void> {
+  const named = o.kinds === undefined ? null : o.kinds.split(',').map((k) => k.trim());
+  const kinds = named === null ? null : named.filter(isKind);
+  if (named !== null && kinds?.length !== named.length) throw new Error(`--kind takes some of: ${Object.keys(KIND_NAMES).join(', ')}`);
+  if (o.half !== 'tune' && o.half !== 'held' && o.half !== 'all') throw new Error('--half must be tune, held or all');
+  const parallel = Number(o.parallel);
+  const quietMs = Number(o.quiet);
+  if (!Number.isInteger(parallel) || parallel < 1) throw new Error('--parallel must be a whole number of 1 or more');
+  if (!Number.isInteger(quietMs) || quietMs < 500) throw new Error('--quiet must be a whole number of ms, 500 or more');
+  const picked = pick(SCENES, kinds, o.half);
+  const scenes = Array.from({ length: repeat }, () => picked).flat();
+  const lines = scenes.reduce((n, s) => n + s.lines.length, 0);
+  console.log(`\nscenes against ${url}: ${scenes.length} scenes, ${lines} lines, ${parallel} at a time, quiet after ${quietMs} ms`);
+  const options: PlayOptions = { url, quietMs, tailMaxMs: SCENE_TAIL_MAX_MS, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+  const results = await playAll(scenes, options, parallel, (r) => process.stdout.write(r.error ? 'e' : r.lines.every((l) => l.ok) ? '.' : 'x'));
+  process.stdout.write('\n');
+  const at = new Date().toISOString();
+  const text = report(results, { url, at, quietMs });
+  const base = resultBase('scenes', tag);
+  writeFileSync(`${base}.json`, `${JSON.stringify({ at, url, quietMs, parallel, results, tally: tally(results) }, null, 2)}\n`);
+  writeFileSync(`${base}.md`, text);
+  console.log(text);
+  console.log(`Wrote ${base}.json and ${base}.md`);
 }
 
 // ---------- the run ----------
@@ -506,6 +421,11 @@ async function main(): Promise<void> {
       tag: { type: 'string' },
       account: { type: 'boolean', default: false },
       lines: { type: 'string' },
+      scenes: { type: 'boolean', default: false },
+      kind: { type: 'string' },
+      half: { type: 'string', default: 'all' },
+      parallel: { type: 'string', default: '1' },
+      quiet: { type: 'string', default: String(SCENE_QUIET_MS) },
     },
   });
   const repeat = Number(values.repeat);
@@ -525,6 +445,8 @@ async function main(): Promise<void> {
     printTotals('typed', totals(runs));
     return;
   }
+
+  if (values.scenes) return runScenes(url, repeat, values.tag, { kinds: values.kind, half: values.half, parallel: values.parallel, quiet: values.quiet });
 
   const modes: Mode[] = [];
   if (values.typed || !values.audio) modes.push('typed');
@@ -584,7 +506,7 @@ async function main(): Promise<void> {
       console.log(`Thinking aloud: ${thinking.caught} of ${thinking.of} lines caught (should be 0).`);
     }
 
-    const file = resultFile(mode, values.tag);
+    const file = `${resultBase(mode, values.tag)}.json`;
     const result = { at: new Date().toISOString(), url, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, worldUnnamed, aboutFidget, runOn, thinking, runs };
     writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
     console.log(`Wrote ${file}`);

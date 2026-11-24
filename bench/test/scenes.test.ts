@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { SAMPLE_CHATS } from '../../server/src/inbox/sample-data.ts';
+import { KIND_NAMES, SCENES, type Scene, type SceneKind } from '../scenes.ts';
+
+const EM_DASH = String.fromCharCode(0x2014);
+const of = (kind: SceneKind): Scene[] => SCENES.filter((s) => s.kind === kind);
+const lines = SCENES.flatMap((s) => s.lines.map((l) => ({ ...l, scene: s })));
+const INBOX = SAMPLE_CHATS.map((c) => c.name);
+
+describe('the scenes', () => {
+  it('bring in every line of the earlier measurement', () => {
+    const counts = Object.fromEntries((['A', 'A2', 'AL', 'B', 'BL', 'C', 'D', 'E', 'F', 'F2'] as const).map((k) => [k, of(k).length]));
+    expect(counts).toEqual({ A: 60, A2: 60, AL: 30, B: 60, BL: 60, C: 30, D: 30, E: 30, F: 30, F2: 30 });
+  });
+
+  it('have the new kinds, as many as the brief asks', () => {
+    expect(of('friend').length).toBeGreaterThanOrEqual(12);
+    expect(of('tv').length).toBeGreaterThanOrEqual(6);
+    expect(of('strangers').length).toBeGreaterThanOrEqual(6);
+    expect(of('known').flatMap((s) => s.lines).filter((l) => l.expect.do === 'whisper')).toHaveLength(60);
+    expect(lines.filter((l) => l.expect.do === 'nothing' && l.expect.unknowable)).toHaveLength(30);
+    expect(of('followup')).toHaveLength(20);
+  });
+
+  it('play every two-voice and television scene with both the wearer and another voice, and some with the wearer silent', () => {
+    for (const s of [...of('friend')]) expect(new Set(s.lines.map((l) => l.voice))).toEqual(new Set(['wearer', 'friend']));
+    for (const kind of ['tv', 'strangers'] as const) {
+      const silent = of(kind).filter((s) => s.lines.every((l) => l.voice !== 'wearer'));
+      expect(silent.length, kind).toBeGreaterThanOrEqual(3);
+      expect(of(kind).length - silent.length, kind).toBeGreaterThanOrEqual(3);
+      for (const s of silent) for (const l of s.lines) expect(l.expect.do, l.say).toBe('nothing');
+    }
+  });
+
+  it('ask follow-ups in both voices', () => {
+    const pairs = of('followup').map((s) => s.lines.slice(-2).map((l) => l.voice).join(' then '));
+    expect(new Set(pairs)).toEqual(new Set(['wearer then wearer', 'friend then friend', 'wearer then friend', 'friend then wearer']));
+    for (const s of of('followup')) {
+      const [q, then] = s.lines.slice(-2);
+      expect(q.expect.do).toBe('whisper');
+      expect(then.expect.do).toBe('whisper');
+      expect(then.pause).toBeLessThan(15_000);
+    }
+  });
+
+  it('split every kind in two equal halves', () => {
+    for (const kind of Object.keys(KIND_NAMES) as SceneKind[]) {
+      const tune = of(kind).filter((s) => s.half === 'tune').length;
+      expect(tune * 2, kind).toBe(of(kind).length);
+    }
+  });
+
+  it('let another voice lead to a whisper or nothing, never a draft or a full answer', () => {
+    for (const l of lines) if (l.voice !== 'wearer') expect(['whisper', 'nothing'], `${l.scene.id}: ${l.say}`).toContain(l.expect.do);
+  });
+
+  it('give no whisper less than three seconds after the one before, and go at once on the first line', () => {
+    for (const s of SCENES) {
+      expect(s.lines[0]?.pause ?? 0).toBe(0);
+      let since = Infinity;
+      for (const l of s.lines) {
+        since += l.pause;
+        if (l.expect.do === 'whisper') {
+          expect(since, `${s.id}: ${l.say}`).toBeGreaterThanOrEqual(3500);
+          since = 0;
+        }
+      }
+    }
+  });
+
+  it('name only the sample inbox for messages, and every expected word in lower case', () => {
+    for (const l of lines) {
+      if (l.expect.do === 'answer' && l.expect.person !== null) expect(INBOX).toContain(l.expect.person);
+      if (l.expect.do === 'draft') expect(INBOX).toContain(l.expect.person);
+      if (l.expect.do !== 'nothing') for (const g of l.expect.holds) for (const word of g) expect(word).toBe(word.toLowerCase());
+    }
+    const strangers = ['Ben', 'Ava', 'Noah', 'Emma', 'Lucas', 'Olivia'];
+    for (const l of lines) for (const name of strangers) expect(l.say, l.say).not.toMatch(new RegExp(`\\b${name}\\b`));
+  });
+
+  it('have unique ids and no em dash', () => {
+    expect(new Set(SCENES.map((s) => s.id)).size).toBe(SCENES.length);
+    for (const l of lines) expect(l.say).not.toContain(EM_DASH);
+  });
+});

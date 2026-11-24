@@ -31,6 +31,27 @@ Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`,
 
 `--account --lines <file.json>` reads a key from `CHESLY_API_KEY` and lines from a file outside the repository, runs typed only, and writes nothing.
 
+## Scenes of a conversation
+
+`scenes.ts` holds 554 invented scenes (1,133 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
+
+- **The earlier measurement's 270 lines**, by its classes (A, A2, AL, B, BL, C, D, E, F, F2), with what is now expected: a general question is whispered whoever it was said to, talk between people, to oneself, a pet or a child and one side of a call stays dark, and a request about messages is handled. Its message lines now name the sample inbox's people.
+- **The wearer and a friend** (12 scenes): the friend's questions he can answer are whispered (about the world, and about the wearer's messages), the friend's talk is dark, and nothing the friend says writes a message.
+- **A television** and **strangers** (6 scenes each): three with the wearer silent, three while the wearer talks with a friend whose questions are still whispered.
+- **Right or silent:** 60 questions with a known short answer, and 30 he cannot know (yesterday's score, the weather, where the keys are), which must stay dark. Half are asked by the wearer alone, half by a friend after the wearer spoke.
+- **Follow-ups** (20): wearer then wearer, friend then friend, and each voice following the other.
+
+Half of every kind is for tuning and half is held back. What came back is read as outcomes: a whisper (`whisper`, `words`, then `answer` with quiet) belongs to the line its `asked` gives, so a late one still counts for its own line; anything else that lights the lens (`catch`, `wake`, `words`, `draft`, `answer`, `notfound`) belongs to the line said last before it. A draft is dropped at once. **Nothing** means no outcome for that line before the scene ends: 5 seconds with no event, and at least 5 seconds after the last line (at most 20). The time is from sending a line to the first `words` of its whisper.
+
+```bash
+npm run bench -w bench -- --scenes --parallel 4 --tag first
+npm run bench -w bench -- --scenes --kind friend,tv,strangers --half tune --url ws://127.0.0.1:8800/session
+```
+
+Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, followup), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
+
+A whole run plays for about 96 minutes one scene at a time, or about 25 with `--parallel 4` (the server lets one address open 60 sessions a minute). It makes about 450 writer requests to Claude (386 whispers and 60 lines about messages), plus the ones that end in `Skip.` and the hedges, so about 500 to 650, and one judge call to Jev a line or more.
+
 ## Results, 24 November 2026
 
 Measured from a laptop on a home connection in Europe, with the Worker running locally under `wrangler dev`, so every call to Claude, Jev and ElevenLabs went out from the laptop rather than from Cloudflare's edge. Each line was run 3 times (54 runs per setting). Times are in milliseconds; "slowest in ten" is the 90th percentile.

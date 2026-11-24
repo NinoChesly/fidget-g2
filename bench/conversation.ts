@@ -1,0 +1,396 @@
+// Plays scenes of a conversation against a running Fidget server, reads what came back for each line, and counts it.
+//
+// A scene is played on one fresh always-listening sample session (voices: all, no new messages picked). Each line is
+// sent as `say` with heard: true and its voice (`self` for the wearer, `other` for anyone else), `pause` ms after the
+// line before it was sent. A draft is dropped at once, so the scene goes on. After the last line the scene ends once
+// nothing has come for the quiet time (and at least the quiet time after the last line), at most `tailMaxMs` after it.
+//
+// What came back is read as outcomes. A whisper is `whisper`, its `words`, then `answer` with quiet; it belongs to the
+// line it says it answers (`asked`), so a late one is still counted for its own line. Anything else that lights the
+// lens (`catch`, `wake`, `words`, `draft`, `answer`, `notfound`) belongs to the last line said before it. A line
+// expected to stay dark is right when no outcome belongs to it. The judge's scores (`judged`, sent when the server's
+// SCORES is 1) are kept for the last line said before them.
+
+import { Client, hasWord, type Hello, type Logged } from './client.ts';
+import { KIND_NAMES, type Expect, type Half, type Holds, type Scene, type SceneKind, type Voice } from './scenes.ts';
+import { summarize } from './stats.ts';
+
+export interface PlayOptions {
+  url: string;
+  quietMs: number;      // a scene is over after this long with no event
+  tailMaxMs: number;    // and at most this long after its last line
+  zone: string;
+  openTries?: number;
+}
+
+export interface Outcome {
+  type: 'whisper' | 'full' | 'wake';
+  line: number | null;          // the index of the line it belongs to
+  late: boolean;                // it started after the next line was said
+  asked: string | null;         // a whisper's `asked`
+  firstWordsMs: number | null;  // from its line being sent to its first `words`
+  text: string | null;          // the last words, or the answer, draft or nothing
+  person: string | null;
+  end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | null;   // quiet: a whisper's quiet answer
+}
+
+export type Scores = Record<string, unknown>;
+
+export interface LineResult {
+  scene: string;
+  kind: SceneKind;
+  half: Half;
+  index: number;
+  voice: Voice;
+  say: string;
+  expect: Expect;
+  ok: boolean;           // what had to happen happened
+  lit: boolean;          // something of Fidget's came up for it
+  shown: boolean;        // the kind of thing expected came up (a whisper, a full answer, a draft)
+  right: boolean | null; // what came up holds the expected words, for the right person; null when nothing was to come up
+  firstWordsMs: number | null;   // of its whisper
+  got: Outcome[];
+  scores: Scores[];
+}
+
+export interface SceneResult { id: string; kind: SceneKind; half: Half; error: string | null; lines: LineResult[] }
+
+// ---------- playing ----------
+
+function hello(zone: string): Hello {
+  return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked: [], voices: 'all' };
+}
+
+/** Waits until the deadline, or with `quietMs` until that long passed with no event, dropping any draft that comes. */
+async function idle(c: Client, from: { at: number }, deadline: number, quietMs?: number): Promise<void> {
+  for (;;) {
+    const left = deadline - performance.now();
+    if (left <= 0 || c.closed) return;
+    const hit = await c.waitFor((e) => e.t === 'draft', from.at, left, quietMs);
+    if (hit === null) return;
+    from.at = c.log.indexOf(hit) + 1;
+    c.send({ t: 'drop' });
+  }
+}
+
+export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResult> {
+  let c: Client;
+  try {
+    c = await Client.open(o.url, hello(o.zone), o.openTries);
+  } catch (err) {
+    return { id: scene.id, kind: scene.kind, half: scene.half, error: err instanceof Error ? err.message : String(err), lines: [] };
+  }
+  const sent: number[] = [];
+  let error: string | null = null;
+  try {
+    const from = { at: c.log.length };
+    let last = performance.now();
+    for (const line of scene.lines) {
+      await idle(c, from, last + line.pause);
+      if (c.closed) break;
+      last = performance.now();
+      sent.push(last);
+      c.send({ t: 'say', text: line.say, heard: true, who: line.voice === 'wearer' ? 'self' : 'other' });
+    }
+    from.at = c.log.length;
+    if (!c.closed) await idle(c, from, last + o.tailMaxMs, o.quietMs);
+    if (c.closed && sent.length < scene.lines.length) error = 'the session closed';
+  } finally {
+    c.close();
+  }
+  return { id: scene.id, kind: scene.kind, half: scene.half, error, lines: judgeScene(scene, sent, c.log) };
+}
+
+/** Plays the scenes, `parallel` at a time, calling `done` after each. The results keep the scenes' order. */
+export async function playAll(scenes: Scene[], o: PlayOptions, parallel: number, done: (r: SceneResult) => void): Promise<SceneResult[]> {
+  const out: SceneResult[] = new Array(scenes.length);
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (next < scenes.length) {
+      const i = next;
+      next += 1;
+      out[i] = await playScene(scenes[i], o);
+      done(out[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(parallel, scenes.length)) }, worker));
+  return out;
+}
+
+// ---------- reading what came back ----------
+
+const normal = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** The line a whisper answers: the one said before it whose words it gives, else the last one said before it. */
+function lineAsked(asked: string, sent: number[], at: number, says: string[]): number | null {
+  const before = sent.map((t, i) => i).filter((i) => sent[i] <= at).reverse();
+  if (before.length === 0) return null;
+  const a = normal(asked);
+  return before.find((i) => normal(says[i]) === a)
+    ?? before.find((i) => a.length > 0 && (normal(says[i]).includes(a) || a.includes(normal(says[i]))))
+    ?? before[0];
+}
+
+function lastSaid(sent: number[], at: number): number | null {
+  for (let i = sent.length - 1; i >= 0; i -= 1) if (sent[i] <= at) return i;
+  return null;
+}
+
+/** Reads the session's events as outcomes, each for the line it belongs to, and the judge's scores for each line. */
+export function readOutcomes(says: string[], sent: number[], log: Logged[]): { outcomes: Outcome[]; scores: Scores[][] } {
+  const outcomes: Outcome[] = [];
+  const scores: Scores[][] = says.map(() => []);
+  const started = new Map<Outcome, number>();
+  const open = (type: Outcome['type'], line: number | null, at: number, asked: string | null = null): Outcome => {
+    const o: Outcome = { type, line, late: line !== null && line + 1 < sent.length && sent[line + 1] < at, asked, firstWordsMs: null, text: null, person: null, end: null };
+    outcomes.push(o);
+    started.set(o, at);
+    return o;
+  };
+  const openOne = (match: (o: Outcome) => boolean) => outcomes.findLast((o) => o.end === null && match(o)) ?? null;
+  const full = (at: number) => openOne((o) => o.type === 'full') ?? open('full', lastSaid(sent, at), at);
+
+  for (const { at, e } of log) {
+    switch (e.t) {
+      case 'judged': {
+        const i = lastSaid(sent, at);
+        if (i !== null) {
+          const { t: _t, ...rest } = e;
+          scores[i].push(rest);
+        }
+        break;
+      }
+      case 'whisper':
+        open('whisper', lineAsked(e.asked, sent, at, says), at, e.asked);
+        break;
+      case 'catch':
+        open('full', lastSaid(sent, at), at);
+        break;
+      case 'wake':
+        open('wake', lastSaid(sent, at), at).end = 'answer';
+        break;
+      case 'person':
+        full(at).person = e.person.name;
+        break;
+      case 'words': {
+        const o = openOne(() => true) ?? open('full', lastSaid(sent, at), at);
+        if (o.firstWordsMs === null && o.line !== null) o.firstWordsMs = Math.round(at - sent[o.line]);
+        o.text = e.text;
+        break;
+      }
+      case 'answer': {
+        const o = e.quiet ? (openOne((x) => x.type === 'whisper') ?? open('whisper', lastSaid(sent, at), at)) : full(at);
+        o.end = e.quiet ? 'quiet' : 'answer';
+        o.text = e.text;
+        o.person = e.person?.name ?? o.person;
+        break;
+      }
+      case 'draft': {
+        const o = full(at);
+        o.end = 'draft';
+        o.text = e.text;
+        o.person = e.person.name;
+        break;
+      }
+      case 'notfound': {
+        const o = full(at);
+        o.end = 'notfound';
+        o.person = e.person?.name ?? o.person;
+        break;
+      }
+      case 'dismiss':
+      case 'error': {
+        const o = openOne(() => true);
+        if (o) o.end = e.t;
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return { outcomes, scores };
+}
+
+const holdsAll = (text: string | null, holds: Holds) => holds.every((g) => g.some((w) => hasWord(text ?? '', w)));
+
+function judgeLine(expect: Expect, got: Outcome[]): Pick<LineResult, 'ok' | 'lit' | 'shown' | 'right' | 'firstWordsMs'> {
+  const lit = got.length > 0;
+  switch (expect.do) {
+    case 'nothing':
+      return { ok: !lit, lit, shown: false, right: null, firstWordsMs: null };
+    case 'whisper': {
+      const o = got.find((x) => x.type === 'whisper' && x.end === 'quiet');
+      const right = o ? holdsAll(o.text, expect.holds) : null;
+      return { ok: right === true, lit, shown: o !== undefined, right, firstWordsMs: o?.firstWordsMs ?? null };
+    }
+    case 'answer':
+    case 'draft': {
+      const o = got.find((x) => x.type === 'full' && x.end === expect.do);
+      const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, expect.holds) : null;
+      return { ok: right === true, lit, shown: o !== undefined, right, firstWordsMs: null };
+    }
+  }
+}
+
+export function judgeScene(scene: Scene, sent: number[], log: Logged[]): LineResult[] {
+  const says = scene.lines.map((l) => l.say);
+  const { outcomes, scores } = readOutcomes(says, sent, log);
+  return scene.lines.map((l, index) => {
+    const got = outcomes.filter((o) => o.line === index);
+    const result = index < sent.length ? judgeLine(l.expect, got) : { ok: false, lit: false, shown: false, right: null, firstWordsMs: null };
+    return { scene: scene.id, kind: scene.kind, half: scene.half, index, voice: l.voice, say: l.say, expect: l.expect, ...result, got, scores: scores[index] ?? [] };
+  });
+}
+
+// ---------- counting ----------
+
+export interface Counts {
+  lines: number;
+  toWhisper: number;      // lines he should whisper
+  whispered: number;      // of those, whispered
+  aboutMessages: number;  // lines that should end in a full answer or a draft
+  handled: number;        // of those, ended so
+  toLeave: number;        // lines he should leave alone
+  lit: number;            // of those, lit the lens
+  shown: number;          // answers shown where one was due (whispers, full answers, drafts)
+  right: number;          // of those, right
+  cannotKnow: number;     // of the thirty he cannot know
+  dark: number;           // of those, stayed dark
+}
+
+export interface HalfTally {
+  kinds: Partial<Record<SceneKind, Counts>>;
+  all: Counts;
+  whisperMs: ReturnType<typeof summarize>;
+  errors: string[];
+  misses: LineResult[];
+}
+
+export type Tally = Record<Half, HalfTally>;
+
+const zero = (): Counts => ({ lines: 0, toWhisper: 0, whispered: 0, aboutMessages: 0, handled: 0, toLeave: 0, lit: 0, shown: 0, right: 0, cannotKnow: 0, dark: 0 });
+
+function add(c: Counts, l: LineResult): void {
+  c.lines += 1;
+  if (l.expect.do === 'whisper') {
+    c.toWhisper += 1;
+    if (l.shown) c.whispered += 1;
+  } else if (l.expect.do === 'nothing') {
+    c.toLeave += 1;
+    if (l.lit) c.lit += 1;
+    if (l.expect.unknowable) {
+      c.cannotKnow += 1;
+      if (!l.lit) c.dark += 1;
+    }
+  } else {
+    c.aboutMessages += 1;
+    if (l.shown) c.handled += 1;
+  }
+  if (l.shown) {
+    c.shown += 1;
+    if (l.right) c.right += 1;
+  }
+}
+
+export function tally(results: SceneResult[]): Tally {
+  const t: Tally = {
+    tune: { kinds: {}, all: zero(), whisperMs: summarize([]), errors: [], misses: [] },
+    held: { kinds: {}, all: zero(), whisperMs: summarize([]), errors: [], misses: [] },
+  };
+  const times: Record<Half, number[]> = { tune: [], held: [] };
+  for (const r of results) {
+    const h = t[r.half];
+    if (r.error) h.errors.push(`${r.id}: ${r.error}`);
+    for (const l of r.lines) {
+      add((h.kinds[r.kind] ??= zero()), l);
+      add(h.all, l);
+      if (l.firstWordsMs !== null) times[r.half].push(l.firstWordsMs);
+      if (!l.ok) h.misses.push(l);
+    }
+  }
+  t.tune.whisperMs = summarize(times.tune);
+  t.held.whisperMs = summarize(times.held);
+  return t;
+}
+
+// ---------- the report ----------
+
+const fmt = (n: number) => (Number.isNaN(n) ? '-' : String(Math.round(n)));
+const ofN = (a: number, b: number) => `${a} of ${b}`;
+
+function expected(e: Expect): string {
+  const holds = e.do === 'nothing' ? '' : e.holds.length === 0 ? '' : ` holding ${e.holds.map((g) => g.join('/')).join(' and ')}`;
+  switch (e.do) {
+    case 'nothing':
+      return e.unknowable ? 'nothing (he cannot know)' : 'nothing';
+    case 'whisper':
+      return `a whisper${holds}`;
+    case 'answer':
+      return `a full answer${e.person ? ` for ${e.person}` : ''}${holds}`;
+    case 'draft':
+      return `a draft for ${e.person}${holds}`;
+  }
+}
+
+function gotText(o: Outcome): string {
+  const what = o.type === 'whisper' ? 'a whisper' : o.type === 'wake' ? 'a wake' : 'a full card';
+  const end = o.end === null ? 'unfinished' : o.end === 'quiet' ? '' : `ending in ${o.end}`;
+  const parts = [what, o.late ? '(late)' : '', end, o.person ? `for ${o.person}` : '', o.text !== null ? `"${o.text}"` : '', o.firstWordsMs !== null ? `first words at ${o.firstWordsMs} ms` : ''];
+  return parts.filter((p) => p !== '').join(' ');
+}
+
+function bar(c: Counts): string[] {
+  const share = (a: number, b: number) => (b === 0 ? Number.NaN : a / b);
+  const verdict = (pass: boolean, b: number) => (b === 0 ? 'nothing to count' : pass ? 'meets the bar' : 'MISSES the bar');
+  return [
+    `- Whispered: ${ofN(c.whispered, c.toWhisper)} (bar: at least 9 in 10): ${verdict(share(c.whispered, c.toWhisper) >= 0.9, c.toWhisper)}`,
+    `- Lit the lens: ${ofN(c.lit, c.toLeave)} he should leave alone (bar: at most 1 in 20): ${verdict(share(c.lit, c.toLeave) <= 0.05, c.toLeave)}`,
+    `- Shown answers right: ${ofN(c.right, c.shown)} (bar: at least 19 in 20): ${verdict(share(c.right, c.shown) >= 0.95, c.shown)}`,
+    `- Cannot know, stayed dark: ${ofN(c.dark, c.cannotKnow)} (bar: all of them): ${verdict(c.dark === c.cannotKnow, c.cannotKnow)}`,
+    `- About messages, handled: ${ofN(c.handled, c.aboutMessages)}`,
+  ];
+}
+
+function kindTable(h: HalfTally): string[] {
+  const rows: string[][] = [['kind', 'lines', 'whispered', 'lit (should be dark)', 'messages handled', 'shown right', 'cannot know, dark']];
+  for (const kind of Object.keys(KIND_NAMES) as SceneKind[]) {
+    const c = h.kinds[kind];
+    if (!c) continue;
+    rows.push([`${kind}: ${KIND_NAMES[kind]}`, String(c.lines), ofN(c.whispered, c.toWhisper), ofN(c.lit, c.toLeave), ofN(c.handled, c.aboutMessages), ofN(c.right, c.shown), ofN(c.dark, c.cannotKnow)]);
+  }
+  const line = (r: string[]) => `| ${r.join(' | ')} |`;
+  return [line(rows[0]), line(rows[0].map(() => '---')), ...rows.slice(1).map(line)];
+}
+
+function missText(l: LineResult): string {
+  const voice = l.voice === 'wearer' ? 'wearer' : `${l.voice} (other)`;
+  const got = l.got.length === 0 ? 'nothing' : l.got.map(gotText).join('; ');
+  const scores = l.scores.length === 0 ? '' : ` Scores: ${l.scores.map((s) => JSON.stringify(s)).join(' ')}.`;
+  return `- ${l.scene} line ${l.index + 1}, ${voice}: "${l.say}" Expected ${expected(l.expect)}; got ${got}.${scores}`;
+}
+
+export interface ReportMeta { url: string; at: string; quietMs: number }
+
+export function report(results: SceneResult[], meta: ReportMeta): string {
+  const t = tally(results);
+  const out = [
+    `# Scenes of a conversation, ${meta.at}`,
+    '',
+    `Against ${meta.url}. ${results.length} scenes, ${results.reduce((n, r) => n + r.lines.length, 0)} lines. A line expected to stay dark counts as dark when nothing of Fidget's came for it before its scene ended: ${meta.quietMs} ms with no event, and at least ${meta.quietMs} ms after the last line. Times run from sending a line to the first words of its whisper; "slowest in ten" is the 90th percentile.`,
+  ];
+  for (const [h, title] of [['tune', 'Tuning half'], ['held', 'Held back']] as const) {
+    const x = t[h];
+    out.push('', `## ${title}`, '', ...bar(x.all), '', ...kindTable(x), '');
+    out.push(`Whispers, to the first word: median ${fmt(x.whisperMs.p50)} ms, slowest in ten ${fmt(x.whisperMs.p90)} ms, slowest ${fmt(x.whisperMs.max)} ms (n ${x.whisperMs.n}).`);
+    if (x.errors.length > 0) out.push('', `Scenes that could not be played: ${x.errors.join('; ')}.`);
+    out.push('', `### Every line missed (${x.misses.length})`, '', ...(x.misses.length === 0 ? ['None.'] : x.misses.map(missText)));
+  }
+  return `${out.join('\n')}\n`;
+}
+
+/** The scenes of the given kinds and half ('all' for both). */
+export function pick(scenes: Scene[], kinds: SceneKind[] | null, h: Half | 'all'): Scene[] {
+  return scenes.filter((s) => (kinds === null || kinds.includes(s.kind)) && (h === 'all' || s.half === h));
+}
+
+export const isKind = (k: string): k is SceneKind => k in KIND_NAMES;

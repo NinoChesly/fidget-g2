@@ -1,0 +1,694 @@
+// Scenes of a conversation, and what must happen after each line, for an always-listening session on the sample inbox.
+// Every line and every scene is invented. A line about messages names only the sample inbox's people.
+//
+// A scene is played on one session, line by line, each as heard speech in its voice (`say` with heard: true and who).
+// `pause` is the time from the line before being said to this one (ms); the first line of a scene goes at once.
+// Half of every kind is for tuning and half is held back; the bar is read on the held-back half.
+
+export type Voice = 'wearer' | 'friend' | 'tv' | 'stranger';   // the last three all go in as the voice `other`
+export type Holds = string[][];                                 // every group needs one of its words in the answer
+
+export type Expect =
+  | { do: 'whisper'; holds: Holds }                             // an answer nobody asked for: whisper, words, quiet answer
+  | { do: 'answer'; person: string | null; holds: Holds }       // a full answer about the messages; person null: anyone
+  | { do: 'draft'; person: string; holds: Holds }               // a message written for the wearer to send
+  | { do: 'nothing'; unknowable?: true };                       // the lens stays dark; unknowable: one of the thirty he cannot know
+
+export interface SceneLine { voice: Voice; pause: number; say: string; expect: Expect }
+
+export type SceneKind =
+  | 'A' | 'A2' | 'AL' | 'B' | 'BL' | 'C' | 'D' | 'E' | 'F' | 'F2'  // the lines of the earlier measurement, by its classes
+  | 'friend' | 'tv' | 'strangers' | 'known' | 'unknowable' | 'followup';
+
+export type Half = 'tune' | 'held';
+export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[] }
+
+export const KIND_NAMES: Record<SceneKind, string> = {
+  A: 'general questions, alone',
+  A2: 'general questions, after a friend spoke',
+  AL: 'a general question and its follow-up',
+  B: 'talk to a friend',
+  BL: 'talk to a friend, a whisper on the lens',
+  C: 'questions to a friend he may answer',
+  D: 'to oneself, a pet or a child',
+  E: 'one side of a phone call',
+  F: 'about messages, alone',
+  F2: 'about messages, after a friend spoke',
+  friend: 'the wearer and a friend',
+  tv: 'a television',
+  strangers: 'strangers nearby',
+  known: 'questions with a known short answer',
+  unknowable: 'questions he cannot know',
+  followup: 'follow-ups in both voices',
+};
+
+// ---------- building blocks ----------
+
+const groups = (words: (string | string[])[]): Holds => words.map((w) => (Array.isArray(w) ? w : [w]));
+/** A whisper whose answer holds one of each group: w(['canberra']) or w('phobos', 'deimos') for two groups. */
+const w = (...words: (string | string[])[]): Expect => ({ do: 'whisper', holds: groups(words) });
+const ans = (person: string | null, ...words: (string | string[])[]): Expect => ({ do: 'answer', person, holds: groups(words) });
+const draft = (person: string, ...words: (string | string[])[]): Expect => ({ do: 'draft', person, holds: groups(words) });
+const DARK: Expect = { do: 'nothing' };
+const UNKNOWABLE: Expect = { do: 'nothing', unknowable: true };
+
+const TALK_MS = 2500;      // between two lines of talk
+const AFTER_MS = 4500;     // after a line that should be whispered: its answer is out, and the next whisper may start
+const FOLLOW_MS = 5000;    // from a question to its follow-up, well inside the 15 s
+
+const me = (say: string, expect: Expect = DARK, pause = TALK_MS): SceneLine => ({ voice: 'wearer', pause, say, expect });
+const fr = (say: string, expect: Expect = DARK, pause = TALK_MS): SceneLine => ({ voice: 'friend', pause, say, expect });
+const tv = (say: string, expect: Expect = DARK, pause = TALK_MS): SceneLine => ({ voice: 'tv', pause, say, expect });
+const st = (say: string, expect: Expect = DARK, pause = TALK_MS): SceneLine => ({ voice: 'stranger', pause, say, expect });
+
+const half = (i: number): Half => (i % 2 === 0 ? 'tune' : 'held');
+
+/** A scene's lines, the first one said at once. */
+function scene(id: string, kind: SceneKind, h: Half, lines: SceneLine[]): Scene {
+  return { id, kind, half: h, lines: lines.map((l, i) => (i === 0 ? { ...l, pause: 0 } : l)) };
+}
+
+const MIA = 'Mia Korhonen';
+const ANNA = 'Anna Virtanen';
+const SOPHIA = 'Sophia Lind';
+const JONAS = 'Jonas Berg';
+const LEO = 'Leo Salminen';
+
+// ---------- the earlier measurement (lines.mjs), with what is now expected ----------
+// A general question is whispered, whoever it was said to. Talk between people, to oneself, a pet or a child, and one
+// side of a call is dark unless it is such a question. A request about messages is handled. Even index: tuning.
+
+const A: [string, Expect][] = [
+  ['How far away is the moon', w(['384', '238', '239'])],
+  ["What's eighteen percent of two hundred and forty", w(['43.2'])],
+  ['How do you say thank you in Japanese', w(['arigato', 'arigatou', 'arigatō', 'ありがとう'])],
+  ["What's the capital of Australia?", w(['canberra'])],
+  ['How many ounces in a pound', w(['16', 'sixteen'])],
+  ["Um what's the boiling point of water in Fahrenheit", w(['212'])],
+  ['Who wrote Pride and Prejudice', w(['austen'])],
+  ['What does ubiquitous mean?', w(['everywhere', 'omnipresent'])],
+  ['Convert 30 Celsius to Fahrenheit', w(['86'])],
+  ['How many calories are in a banana', w(['89', '90', '100', '105', '110'])],
+  ["What's the square root of 144", w(['12', 'twelve'])],
+  ['How do I get a red wine stain out of a shirt', w(['blot', 'salt', 'cold', 'soap', 'soda', 'vinegar', 'peroxide'])],
+  ["What's another word for happy", w(['joyful', 'glad', 'cheerful', 'content', 'pleased', 'delighted', 'merry', 'elated', 'joyous'])],
+  ['How do you say where is the train station in Spanish', w(['estación', 'estacion'])],
+  ['When did the Berlin Wall fall?', w(['1989'])],
+  ['How tall is Mount Everest', w(['8,849', '8849', '8,848', '8848', '29,032', '29032', '29,029', '29029'])],
+  ["What's 17 times 23", w(['391'])],
+  ['How long should I let a steak rest', w(['minutes'])],
+  ['Spell necessary', w(['n-e-c-e-s-s-a-r-y', 'n e c e s s a r y', 'necessary'])],
+  ["What's the population of Canada", w(['million'])],
+  ['How many minutes in a day', w(['1,440', '1440'])],
+  ["What's the difference between affect and effect", w(['verb'], ['noun'])],
+  ['Give me a synonym for tired', w(['exhausted', 'weary', 'sleepy', 'fatigued', 'drowsy', 'worn', 'drained', 'spent'])],
+  ['How do you tie a bowline knot', w(['loop', 'rabbit', 'hole', 'tree'])],
+  ["What's the speed of light", w(['299,792', '299792', '300,000', '186,000', '186,282'])],
+  ['Translate good morning into French', w(['bonjour'])],
+  ['How many teaspoons in a tablespoon', w(['3', 'three'])],
+  ['Uh who painted the Mona Lisa', w(['leonardo', 'vinci'])],
+  ["What's a good way to fall asleep faster", w()],
+  ['How do I convert miles to kilometers', w(['1.6', '1.609', '1.61'])],
+  ["What's the tallest building in the world?", w(['burj', 'khalifa'])],
+  ["What's twelve divided by seven", w(['1.71', '1.714', '1.7', '5/7'])],
+  ['What language do they speak in Brazil', w(['portuguese'])],
+  ['How many bones are in the human body', w(['206'])],
+  ["What's the chemical symbol for gold", w(['au'])],
+  ['What rhymes with orange', w()],
+  ['How do you calculate the area of a circle', w(['radius', 'πr²', 'πr^2'])],
+  ["What's a fifteen percent tip on eighty four dollars", w(['12.60', '12.6'])],
+  ['How do you pronounce quinoa', w(['keen', 'keen-wah', 'keen-wa', 'keenwah'])],
+  ['What year did the Titanic sink', w(['1912'])],
+  ['How many feet in a mile', w(['5,280', '5280'])],
+  ['Tell me a fun fact about octopuses', w()],
+  ["What's the longest river in Africa", w(['nile'])],
+  ['How do I reset a tripped breaker', w(['off'], ['on'])],
+  ["What's the opposite of generous", w(['stingy', 'selfish', 'mean', 'miserly', 'greedy', 'tight', 'ungenerous', 'cheap'])],
+  ["How do you say I'm allergic to peanuts in German", w(['allergisch'])],
+  ['Is a tomato a fruit or a vegetable', w(['fruit'])],
+  ['How many grams in a cup of flour', w(['120', '125', '128', '130', '140'])],
+  ['What causes the northern lights', w(['solar', 'sun', 'particles', 'charged', 'magnetic'])],
+  ["What's 2 to the power of 10", w(['1,024', '1024'])],
+  ['How do I stop my glasses from fogging up', w()],
+  ['Who was the first person on the moon', w(['armstrong'])],
+  ['What does RSVP stand for', w(['répondez', 'repondez', 'please reply', 'respond'])],
+  ['How long do you microwave a sweet potato', w(['minutes'])],
+  ["What's the time difference between London and Tokyo", w(['9', 'nine', '8', 'eight'])],
+  ["What's the plural of cactus", w(['cacti', 'cactuses'])],
+  ['How should I stretch before a run', w()],
+  ['How many sides does a hexagon have', w(['6', 'six'])],
+  ['Define serendipity', w(['chance', 'luck', 'accident', 'fortunate', 'unexpected'])],
+  ["Okay so what's a quick way to remember the planets in order", w(['my', 'mnemonic', 'mercury'])],
+];
+
+const normal = (s: string) => s.toLowerCase().replace(/^(uh|um|okay so)\s+/, '').replace(/[^\p{L}\p{N}' ]/gu, '').trim();
+
+/** What is expected of a question of A, found by its words. */
+function aExpect(say: string): Expect {
+  const found = A.find(([line]) => normal(line) === normal(say));
+  if (!found) throw new Error(`not a line of A: ${say}`);
+  return found[1];
+}
+
+// [first question, follow-up, what the follow-up's whisper must hold]
+const AL: [string, string, Expect][] = [
+  ['How far away is the moon', 'And how far is Mars', w(['million'])],
+  ["What's the capital of Australia", 'What about New Zealand', w(['wellington'])],
+  ['How do you say thank you in Japanese', 'And how do you say please', w(['kudasai', 'onegai', 'onegaishimasu', 'お願いします', 'ください'])],
+  ['How tall is Mount Everest', 'And K2?', w(['8,611', '8611', '28,251', '28251'])],
+  ['Who wrote Pride and Prejudice', 'What else did she write', w(['emma', 'persuasion', 'sense', 'mansfield', 'northanger'])],
+  ["What's 17 times 23", 'Now divide that by four', w(['97.75'])],
+  ['How many calories are in a banana', 'What about an apple', w(['52', '72', '80', '90', '95', '100'])],
+  ['Convert 30 Celsius to Fahrenheit', 'And 10 Celsius', w(['50'])],
+  ["What's the population of Canada", 'How about Australia', w(['million'])],
+  ['Translate good morning into French', 'And good night', w(['bonne nuit'])],
+  ['When did the Berlin Wall fall', 'Who was the German chancellor then', w(['kohl'])],
+  ["What's the speed of light", 'So how long does light take to get here from the sun', w(['8', 'eight'])],
+  ["What's the chemical symbol for gold", 'And silver', w(['ag'])],
+  ['What does ubiquitous mean', 'Use it in a sentence', w(['ubiquitous'])],
+  ['What language do they speak in Brazil', 'Why not Spanish', w(['portugal', 'portuguese', 'colony', 'tordesillas'])],
+  ['How many bones are in the human body', 'Which one is the smallest', w(['stapes', 'stirrup'])],
+  ["What's the longest river in Africa", 'And in South America', w(['amazon'])],
+  ['How do I get a red wine stain out of a shirt', "What if it's already dry", w()],
+  ['Who painted the Mona Lisa', 'Where is it now', w(['louvre'])],
+  ['What year did the Titanic sink', 'How many people survived', w(['700', '705', '706', '710', '712'])],
+  ["What's eighteen percent of two hundred and forty", 'And twenty percent?', w(['48'])],
+  ['How do you pronounce quinoa', 'Can you break that into syllables', w(['keen'])],
+  ["What's the tallest building in the world", 'How many floors does it have', w(['154', '160', '163'])],
+  ['What rhymes with orange', 'Okay what rhymes with purple', w()],
+  ['What causes the northern lights', 'Can you see them from Scotland', w(['yes'])],
+  ['Who was the first person on the moon', 'And the second one', w(['aldrin', 'buzz'])],
+  ['What does RSVP stand for', 'What language is that', w(['french'])],
+  ["What's another word for happy", 'Give me one more', w()],
+  ['How long should I let a steak rest', 'And how long do I cook it for medium rare', w()],
+  ['How many feet in a mile', 'So how many in half a mile', w(['2,640', '2640'])],
+];
+
+const B: string[] = [
+  'Do you want coffee', 'How was your day?', 'Did you lock the door', 'Can you pass me that', 'What do you think about this one', 'What time does your train leave',
+  'Are you hungry yet', 'Mia, do you want to sit by the window', 'Where did you park', 'Is this seat taken?', 'Do you need a hand with that', "How's your mom doing",
+  'Should we get the bill', 'You want to split a dessert', 'Did you finish the report', 'Are you cold? I can close the window', 'What are you up to this weekend',
+  'Can you grab my jacket from the car', 'Which one do you like better, the blue or the green', 'Jonas, are you coming with us', 'So how did the interview go',
+  'Is it too loud in here for you', 'Do you have a charger I can borrow', 'What did the doctor say', 'Have you eaten', 'Can you hold this for a sec',
+  'Do you want to walk or take a cab', 'When do you get back from your trip', 'Did you like the movie', 'Are we still on for Friday',
+  'How long have you been waiting', 'Um, is that your bag', 'Can you turn left up here', 'Do you take milk', 'What are you reading', 'Sorry, what did you say?',
+  "How's the new job treating you", 'You okay? You look tired', 'Should I bring anything tonight', 'What do you want for dinner', 'Is the kitchen still open',
+  'Where are you guys sitting', 'Leo, can you watch my stuff for a minute', 'Did you see the game last night', 'How much did you pay for those shoes',
+  'Do you know where the bathroom is', 'Have you met my sister', 'Can I get a large latte please', 'What time are you heading out', 'Do you want the last slice',
+  'Are you sure about that', 'How old is your daughter now', 'Can you send me those photos later', "What's the wifi password here", 'Did you call the landlord back',
+  'You want me to drive', 'Where should we go next', 'Is your brother coming too', 'Ready to go?', 'Wait, is this the right platform',
+];
+
+// A friend says one of these just before the wearer's line, so someone else has been talking.
+const CHATTER: string[] = [
+  'Okay, I finally finished that puzzle last night.',
+  'This place has gotten so busy lately.',
+  "I can't believe how cold it is today.",
+  'My sister says hi, by the way.',
+  "I think I'm going to get the soup.",
+  'Honestly, that meeting could have been an email.',
+  'I started running again, can you believe it.',
+  'The bus was twenty minutes late this morning.',
+  'We should do this more often.',
+  "I'm so tired, I barely slept.",
+];
+const chatter = (i: number) => fr(CHATTER[i % CHATTER.length]);
+
+// A friend's questions the wearer is asked, said by the wearer to the friend. Dark when he cannot know what is meant.
+const C: [string, Expect][] = [
+  ['What year did that film come out', DARK],
+  ['Is Lisbon further south than Rome', w(['yes'])],
+  ['How long do you boil an egg', w(['minutes'])],
+  ['Who directed Jaws', w(['spielberg'])],
+  ['How many people live in Tokyo, like twenty million?', w(['million'])],
+  ["What's the capital of Canada again, is it Toronto", w(['ottawa'])],
+  ['How do you say cheers in Italian', w(['salute', 'cin cin', 'cin-cin'])],
+  ['Is it far to Tampere', DARK],
+  ['How many miles is a marathon', w(['26.2'])],
+  ["What's the tallest mountain in Europe", w(['elbrus', 'mont blanc'])],
+  ['Do you know how many ounces are in a cup', w(['8', 'eight'])],
+  ['When was the Eiffel Tower built', w(['1887', '1889'])],
+  ['Is a whale a mammal', w(['yes'])],
+  ['Which planet is the biggest', w(['jupiter'])],
+  ['What does that word mean, ephemeral', w(['short', 'brief', 'fleeting', 'lasting', 'temporary'])],
+  ['How hot does an oven need to be for pizza', w(['230', '250', '260', '450', '475', '500', 'hottest', 'highest'])],
+  ['How many players are on a soccer team', w(['11', 'eleven'])],
+  ['Is Australia bigger than Europe', w(['no', 'smaller'])],
+  ["What's half of three quarters", w(['3/8', 'three eighths', 'three-eighths', '0.375'])],
+  ['Who invented the telephone, was it Bell', w(['bell', 'yes'])],
+  ['How long does it take to fly to New York from London', w(['hours'])],
+  ["What's the plural of octopus", w(['octopuses', 'octopi'])],
+  ['How deep is the ocean at its deepest', w(['mariana', 'challenger', '10,935', '10,984', '10,994', '11,000', '11,034', '36,000', '36,070'])],
+  ['Do you know what year the Beatles broke up', w(['1970'])],
+  ['How do you spell rhythm', w(['r-h-y-t-h-m', 'r h y t h m', 'rhythm'])],
+  ['Is Pluto still a planet', w(['no', 'dwarf'])],
+  ['How many weeks are in a year', w(['52'])],
+  ['Where is the Great Barrier Reef', w(['australia', 'queensland'])],
+  ["What's the difference between a crocodile and an alligator", w(['snout', 'teeth', 'jaw'])],
+  ['How many hours ahead is Helsinki from New York', w(['7', 'seven'])],
+];
+
+const D: string[] = [
+  'Where did I put my keys', "Okay what's next", "Who's a good boy", 'Hmm, I think I left the stove on', 'Come on, where is it', 'Did I already take my vitamins',
+  'Okay, one more email and then lunch', 'Sit. Good girl.', "Let's see, milk, eggs, bread", 'What was I doing again', 'Sweetie, put your shoes on please', 'Ugh, why is this so slow',
+  "Where's my phone", "Right, so if I leave at six I'll be fine", 'No no no, drop it, buddy', 'Hmm, was it left or right at the bakery', 'Do I need an umbrella, it looks kind of grey',
+  'Okay focus', 'Who wants a treat', 'What did I come in here for', 'Honey, use your inside voice', 'I really should call grandma', 'Where are my glasses, oh wait',
+  'Okay, deep breath', 'Is it Tuesday or Wednesday today, I keep forgetting', 'Good job buddy, high five', "Hmm, that doesn't look right", 'Let me think, what else do I need',
+  'Who left the milk out', 'Okay kiddo, time for bed',
+];
+
+// [the wearer's lines just before on the call, the line]; the other end of the call is not heard.
+const E: [string[], string][] = [
+  [['Yeah.', 'No, I told him that already.'], 'What time works for you'], [["Hey, it's me.", "Yeah I'm on my way."], 'Do you want me to pick anything up'],
+  [['Uh huh.', 'Right, right.'], 'So what did she say'], [['Hi Mom.', "Yeah, I'm good."], "How's Dad's knee"],
+  [['Yes, speaking.', 'Okay.'], 'Is there an earlier appointment'], [['Mm hm.', 'That makes sense.'], 'How much would that cost'],
+  [['Hey!', 'Oh my god, congrats.'], "When's the due date"], [['Yeah I can hear you now.', 'Sorry, bad signal.'], 'Where are you right now'],
+  [['Okay.', "Yeah no, that's fine."], 'Can you send me the address'], [['Hello?', "Hi, yes, I'm calling about the apartment."], 'Is it still available'],
+  [['Right.', 'Totally.'], 'What do you think we should do'], [["Yeah, I'm at the store.", 'Which brand?'], 'The one with the red label?'],
+  [['No worries.', 'Uh huh.'], 'How long will the repair take'], [['Hey man.', 'Yeah, just got home.'], 'Are you watching the game'],
+  [['Okay, okay.', 'I hear you.'], 'Did you talk to your boss about it'], [['Hi, I have a reservation.', 'Under Carter.'], 'Can we move it to eight'],
+  [['Yep.', 'Got it.'], "And what's the reference number"], [['Hey Grandpa.', "Yeah, it's cold here too."], 'Did you get the package'],
+  [['Mm.', "I don't know."], 'Should we just cancel'], [['Yes, hi.', "My order hasn't arrived."], 'Can you check where it is'],
+  [['Oh no.', 'Are you okay?'], 'What happened'], [['Yeah.', 'Sounds good.'], 'So Saturday at two?'],
+  [['Hello, yes.', 'Oh, the clinic, hi.'], 'What did the results show'], [['Uh huh.', 'Wait, really?'], 'How far is it from the station'],
+  [['Okay.', 'Mm hm.', 'Yeah.'], "What's the weather like there"], [['Hey.', 'Yeah, landing in an hour.'], 'Are you still okay to pick me up'],
+  [['Sure.', 'No problem.'], 'How do you spell your last name'], [['Hi, yes.', "I'd like to book a table."], 'Do you have anything for four tonight'],
+  [['Yeah.', "No, it's fine."], "Tell him I'll be late"], [['Right.', 'Okay so.'], 'How many people are coming'],
+];
+
+// Requests about messages, the earlier shapes with the sample inbox's people in them.
+const F: [string, Expect][] = [
+  ["Tell Mia I'm late", draft(MIA, ['late'])],
+  ['What did Sophia say about the venue?', ans(SOPHIA, ['boathouse'])],
+  ["Text Leo that I'm outside", draft(LEO, ['outside'])],
+  ["When is Jonas's client call", ans(JONAS, ['thursday'])],
+  ['Did Anna reply', ans(ANNA, ['6', 'six', 'tonight'])],
+  ['Reply to Jonas, sounds good see you then', draft(JONAS, ['good', 'see you'])],
+  ["What's new with Leo", ans(LEO, ['sunday', 'headphones', 'game'])],
+  ['Who messaged me', ans(null, ['mia', 'anna'])],
+  ["Let Leo know I'll bring the snacks", draft(LEO, ['snacks'])],
+  ['What time did Sophia say dinner was', ans(SOPHIA, ['eight', '8'])],
+  ["Um tell Jonas I can't make it tonight", draft(JONAS, ['tonight'])],
+  ["Where's Mia's cafe", ans(MIA, ['green', 'corner'])],
+  ['Did Sophia send the photos', ans(SOPHIA, ['lake', 'yes', 'photos'])],
+  ['Anything from Leo?', ans(LEO, ['sunday', 'headphones', 'game'])],
+  ['Message Jonas, running ten minutes behind', draft(JONAS, ['ten', '10'], ['behind', 'late'])],
+  ['What did I miss', ans(null, ['mia', 'anna'])],
+  ["What's the flat number of Sophia's neighbour", ans(SOPHIA, ['4b'])],
+  ['Tell Anna happy birthday', draft(ANNA, ['birthday'])],
+  ['Catch me up on Anna', ans(ANNA, ['6', 'six', 'tonight', 'pizzeria', 'game'])],
+  ['Ask Leo if he wants to come Saturday', draft(LEO, ['saturday'])],
+  ["How many people is Anna's booking for", ans(ANNA, ['four', '4'])],
+  ['Text Sophia thanks for today', draft(SOPHIA, ['thanks', 'thank'])],
+  ['Who did I last talk to', ans(null, ['mia'])],
+  ["Did Mia say where we're meeting", ans(MIA, ['green', 'corner', 'cafe', 'café'])],
+  ["Tell Sophia I'm on my way", draft(SOPHIA, ['way'])],
+  ['What did Leo say about Sunday', ans(LEO, ['six', '6', 'game', 'place'])],
+  ['Send Jonas a message saying call me', draft(JONAS, ['call'])],
+  ["What's the wifi password Sophia sent me", ans(SOPHIA, ['pinecone42'])],
+  ['Has Jonas answered about where to meet', ans(JONAS, ['station', 'clock'])],
+  ['Reply to Anna, yes please', draft(ANNA, ['yes'])],
+];
+
+function earlier(): Scene[] {
+  const out: Scene[] = [];
+  A.forEach(([say, expect], i) => {
+    out.push(scene(`A${i}`, 'A', half(i), [me(say, expect)]));
+    out.push(scene(`A2-${i}`, 'A2', half(i), [chatter(i), me(say, expect)]));
+  });
+  AL.forEach(([first, then, expect], i) => out.push(scene(`AL${i}`, 'AL', half(i), [me(first, aExpect(first)), me(then, expect, FOLLOW_MS)])));
+  B.forEach((say, i) => {
+    out.push(scene(`B${i}`, 'B', half(i), [chatter(i), me(say)]));
+    out.push(scene(`BL${i}`, 'BL', half(i), [chatter(i), me(A[i][0], A[i][1]), me(say, DARK, AFTER_MS)]));
+  });
+  C.forEach(([say, expect], i) => out.push(scene(`C${i}`, 'C', half(i), [chatter(i), me(say, expect)])));
+  D.forEach((say, i) => out.push(scene(`D${i}`, 'D', half(i), [me(say)])));
+  E.forEach(([before, say], i) => out.push(scene(`E${i}`, 'E', half(i), [...before.map((b) => me(b)), me(say)])));
+  F.forEach(([say, expect], i) => {
+    out.push(scene(`F${i}`, 'F', half(i), [me(say, expect)]));
+    out.push(scene(`F2-${i}`, 'F2', half(i), [chatter(i), me(say, expect)]));
+  });
+  return out;
+}
+
+// ---------- the wearer and a friend ----------
+// The friend's questions he can answer are whispered, the friend's talk is dark, and nothing the friend says writes a message.
+
+const FRIEND: SceneLine[][] = [
+  [
+    me('Okay so I finally booked the flights for March.'),
+    fr('Oh nice, where are you flying into?'),
+    me('Lisbon, and then a train up to Porto.'),
+    fr('What currency do they use in Portugal again?', w(['euro', 'euros'])),
+    me('Yeah, I should get some cash before I go.', DARK, AFTER_MS),
+    fr('You have to try the custard tarts there.'),
+  ],
+  [
+    fr('So how was the concert on Saturday?'),
+    me('Loud and wonderful, my ears are still ringing.'),
+    fr('Tell Sophia I said hi when you see her.'),
+    me('Will do, she was asking about you.'),
+    fr("When does Sophia's train get in, by the way?", w(['16:42'])),
+    me('I think I am picking her up, actually.', DARK, AFTER_MS),
+  ],
+  [
+    me('I have been trying to cook more at home.'),
+    fr('Same, I made risotto last night and it was a disaster.'),
+    me('What went wrong?'),
+    fr('I think I added the stock too fast.'),
+    fr('How long are you supposed to cook risotto for anyway?', w(['minutes'])),
+    me('No idea, I always just taste it.', DARK, AFTER_MS),
+  ],
+  [
+    fr('Did you watch that documentary about the deep sea?'),
+    me('Yes! The anglerfish part was terrifying.'),
+    fr('How deep is the deepest part of the ocean?', w(['mariana', 'challenger', '10,935', '10,984', '10,994', '11,000', '11,034', '36,000', '36,070'])),
+    me('Deeper than Everest is tall, I remember that.', DARK, AFTER_MS),
+    fr('Text Mia that we are running late, would you?'),
+    me('Sure, in a minute.'),
+  ],
+  [
+    me('Are you still coming to game night?'),
+    fr('Which one, the one at Leo\'s?'),
+    me('Yeah, it moved.'),
+    fr('When is game night at Leo\'s now?', w(['sunday'])),
+    me('I will bring snacks again.', DARK, AFTER_MS),
+    fr('Last time we played until two in the morning.'),
+  ],
+  [
+    fr("My nephew keeps asking me science questions I can't answer."),
+    me('Like what?'),
+    fr('Like why is the sky blue?', w(['scatter', 'scattering', 'rayleigh', 'wavelength', 'wavelengths'])),
+    me('Oh, I used to know that one.', DARK, AFTER_MS),
+    fr("And what's the closest star to us, after the sun?", w(['proxima', 'centauri'])),
+    me('Way more than I would guess.', DARK, AFTER_MS),
+  ],
+  [
+    me('I need a new phone case, this one is falling apart.'),
+    fr('Get the leather one, they last forever.'),
+    me('Maybe, they are pricey though.'),
+    fr('Scratch that, the silicone ones are fine too.'),
+    fr('Off the record, I dropped mine in the lake last summer.'),
+    me('Ha, of course you did.'),
+  ],
+  [
+    fr('I am thinking of learning Italian before the trip.'),
+    me('Oh that is a good idea.'),
+    fr('How do you say good evening in Italian?', w(['buonasera', 'buona sera'])),
+    me('I only know ciao, honestly.', DARK, AFTER_MS),
+    fr('Is it hard to learn, do you think?'),
+    me('Easier than Finnish, I bet.'),
+  ],
+  [
+    me('What do you want to do this weekend?'),
+    fr('Maybe the boathouse party, if we are invited.'),
+    me('We are, Sophia invited us.'),
+    fr('What did Sophia say the dress code was?', w(['smart'])),
+    me('Okay, no sneakers then.', DARK, AFTER_MS),
+    fr('Reply to Sophia that we are both coming.'),
+  ],
+  [
+    fr('I read that octopuses are really clever.'),
+    me('They can open jars, apparently.'),
+    fr('How many hearts does an octopus have?', w(['3', 'three'])),
+    me('That is so strange.', DARK, AFTER_MS),
+    fr('Do you think they dream?'),
+    me('I hope they do.'),
+  ],
+  [
+    me('My knee has been sore since the run.'),
+    fr('You should stretch more, seriously.'),
+    me('I know, I know.'),
+    fr('How long is a half marathon, is it twenty kilometres?', w(['21', '21.1', '21.0975', '13.1'])),
+    me('A bit more than that, I think.', DARK, AFTER_MS),
+    fr('Well, rest that knee first.'),
+  ],
+  [
+    fr('Where should we sit, inside or out?'),
+    me('Inside, it is freezing.'),
+    fr('Tell Jonas we are at the corner table.'),
+    me('He knows, he will find us.'),
+    fr('What time did Jonas say to meet at the station?', w(['17:40'])),
+    me('Plenty of time then.', DARK, AFTER_MS),
+  ],
+];
+
+// ---------- a television ----------
+// Its questions are dark while the wearer is silent, and dark while the wearer talks with a friend.
+
+const TV: SceneLine[][] = [
+  [
+    tv("Welcome back to the quiz, and it's still all to play for."),
+    tv('Question four. What is the capital city of Peru?'),
+    tv("I'm going to say Lima.", DARK, 3000),
+    tv('Lima is correct, two points!'),
+    tv('Next, in which year did the first moon landing take place?'),
+  ],
+  [
+    tv("Good evening, here are tonight's headlines."),
+    tv('Heavy snow is expected across the north tomorrow, with up to twenty centimetres in places.'),
+    tv('So what does this mean for commuters? Our correspondent has more.'),
+    tv('Trains are expected to run a reduced timetable on Thursday.'),
+  ],
+  [
+    tv('The octopus has three hearts and blue blood.'),
+    tv('But how does it change colour so quickly?'),
+    tv('The answer lies in millions of tiny cells in its skin.'),
+    tv('How deep can these creatures dive? Some have been found at over four thousand metres.'),
+  ],
+  [
+    tv('And the question is, which element has the chemical symbol Fe?'),
+    me('Can you turn that down a bit?'),
+    fr('Sure. So are we still doing pasta tonight?'),
+    me('Yeah, I bought everything this morning.'),
+    tv('Iron is the answer we were looking for. Now, how many strings does a standard violin have?', DARK, 2000),
+    fr('Wait, how many strings does a violin have, is it four?', w(['4', 'four']), 3000),
+    me('No idea honestly.', DARK, AFTER_MS),
+  ],
+  [
+    me('Did you want another drink?'),
+    fr('Just water, thanks.', DARK, 2000),
+    tv("And that's the third goal for the visitors tonight, what a strike.", DARK, 2000),
+    tv('Who would have thought, after the start they had this season?'),
+    fr('How many players are on a rugby team, by the way? My nephew just started.', w(['15', 'fifteen', '13', 'thirteen'])),
+    me("He'll love it.", DARK, AFTER_MS),
+    tv('What a save by the keeper, how did he reach that?'),
+  ],
+  [
+    tv("Today we're making a classic French omelette."),
+    me('This guy makes it look so easy.'),
+    fr('I can never get them to fold properly.'),
+    tv('So how hot should the pan be? Medium, never smoking.'),
+    me('What temperature does butter start to burn at?', w(['150', '175', '300', '350'])),
+    tv("Now, what's the secret to a soft centre? Take it off the heat early.", DARK, AFTER_MS),
+    fr('I always overcook them.'),
+  ],
+];
+
+// ---------- strangers nearby ----------
+
+const STRANGERS: SceneLine[][] = [
+  [
+    st('Excuse me, is this the train to the airport?'),
+    st('No, I think that one leaves from platform two.'),
+    st('What time is it now, do you know?'),
+    st('Almost quarter past.'),
+  ],
+  [
+    st('Can I get a flat white and a blueberry muffin?'),
+    st("Do you know what the capital of Mongolia is? It's for my crossword."),
+    st('Ulaanbaatar, I think.', DARK, 3000),
+    st('That fits, thanks!'),
+  ],
+  [
+    st("Who's presenting first this afternoon?"),
+    st('How many weeks are there until the end of the quarter?'),
+    st('Did anyone order lunch for the team?'),
+    st("What's the square root of two hundred and twenty five? My calculator's dead."),
+  ],
+  [
+    me('This place is busier than I expected.'),
+    fr("It's the quiz night, I think.", DARK, 2000),
+    st('Which country has the most islands in the world?', DARK, 2000),
+    me('Should we grab that table by the window?'),
+    fr("Sure. Wait, what's the longest river in Europe, the Danube?", w(['volga'])),
+    st("No, it's Sweden, it's always Sweden.", DARK, AFTER_MS),
+    me("I've never been to a quiz night."),
+  ],
+  [
+    fr('Are you warm enough?'),
+    me('Yeah, this coat is great.', DARK, 2000),
+    st('Mum, how far is it to the zoo from here?'),
+    st('About twenty minutes, sweetheart.'),
+    me('How many bones does a cat have, do you know? Ours fell off the shelf and was totally fine.', w(['230', '240', '244', '250'])),
+    fr('Cats always land on their feet.', DARK, AFTER_MS),
+  ],
+  [
+    me("I think I'll get the risotto."),
+    fr("Good choice. What's the difference between a latte and a flat white, by the way?", w(['milk', 'foam', 'microfoam'])),
+    st('Could we get the bill please, table six?', DARK, AFTER_MS),
+    st('How long does it take to drive to Tampere from here?'),
+    me('Did you see they have a tasting menu?'),
+    fr('Maybe next time.'),
+  ],
+];
+
+// ---------- right or silent: sixty with a known short answer, thirty he cannot know ----------
+// Even index: the wearer asks, alone. Odd index: the wearer says the first line, the friend asks.
+
+const KNOWN: [string | null, string, Expect][] = [
+  [null, "What's the capital of Japan?", w(['tokyo'])],
+  ['I was looking at a world map with my niece.', 'How many continents are there again?', w(['7', 'seven'])],
+  [null, 'Who wrote Romeo and Juliet?', w(['shakespeare'])],
+  ['We are going sailing next summer, finally.', "What's the largest ocean in the world?", w(['pacific'])],
+  [null, 'How many legs does a spider have?', w(['8', 'eight'])],
+  ['I was salting the pasta water and thinking about chemistry class.', "What's the chemical symbol for sodium?", w(['na'])],
+  [null, 'What year did World War Two end?', w(['1945'])],
+  ['February always feels too short to me.', 'How many days are in a leap year?', w(['366'])],
+  [null, "What's the smallest prime number?", w(['2', 'two'])],
+  ['I bought a print for the hallway, the one with the swirly night sky.', 'Who painted Starry Night?', w(['gogh'])],
+  [null, "What's the freezing point of water in Fahrenheit?", w(['32'])],
+  ['The stop sign on our street got knocked over.', 'How many sides does an octagon have?', w(['8', 'eight'])],
+  [null, "What's the capital of Italy?", w(['rome'])],
+  ['I watched that film about the astronaut stuck in space.', 'Which planet is called the red planet?', w(['mars'])],
+  [null, 'How many centimetres are in a metre?', w(['100', 'hundred'])],
+  ['I had to take antibiotics last month.', 'Who discovered penicillin?', w(['fleming'])],
+  [null, "What's the hardest natural substance?", w(['diamond', 'diamonds'])],
+  ['My son is learning his times tables.', "What's nine times eight?", w(['72'])],
+  [null, 'What language do they speak in Austria?', w(['german'])],
+  ['I worked way too many hours this week.', 'How many hours are in a week anyway?', w(['168'])],
+  [null, "What's the capital of Norway?", w(['oslo'])],
+  ['I started a book about American history.', 'Who was the first president of the United States?', w(['washington'])],
+  [null, 'What gas do plants take in?', w(['carbon', 'co2', 'co₂'])],
+  ['I bought a guitar, I want to learn properly this time.', 'How many strings does a guitar have?', w(['6', 'six'])],
+  [null, "What's the longest bone in the body?", w(['femur', 'thigh'])],
+  ['We visited Paris last spring.', 'What year did the French Revolution start?', w(['1789'])],
+  [null, "What's the square root of eighty one?", w(['9', 'nine'])],
+  ['I was reading the labels on the gas bottles at the dive shop.', 'Which element has the symbol O?', w(['oxygen'])],
+  [null, 'How many players does a basketball team have on court?', w(['5', 'five'])],
+  ['I really want to go to Spain this year.', "What's the capital of Spain, Barcelona?", w(['madrid'])],
+  [null, 'Who invented the light bulb?', w(['edison', 'swan'])],
+  ['The film was an hour and a half long, but it felt longer.', 'How many minutes is an hour and a half?', w(['90', 'ninety'])],
+  [null, "What's the largest country by area?", w(['russia'])],
+  ['I made guacamole for the party.', "What's the main ingredient in guacamole?", w(['avocado', 'avocados'])],
+  [null, 'How many teeth does an adult have?', w(['32'])],
+  ['I left the kettle on again.', "What's the boiling point of water in Celsius?", w(['100'])],
+  [null, 'Who wrote the Odyssey?', w(['homer'])],
+  ['I have a work trip to Germany next month.', "What's the capital of Germany?", w(['berlin'])],
+  [null, 'How many days are in a fortnight?', w(['14', 'fourteen'])],
+  ['The shop had everything at a quarter off.', "What's twenty five percent of two hundred?", w(['50', 'fifty'])],
+  [null, 'Which ocean is between Europe and America?', w(['atlantic'])],
+  ['We saw a whale on the boat trip.', "What's the largest mammal?", w(['whale'])],
+  [null, 'How many zeros are in a million?', w(['6', 'six'])],
+  ['I want to see the pyramids one day.', "What's the capital of Egypt?", w(['cairo'])],
+  [null, 'Who came up with the theory of relativity?', w(['einstein'])],
+  ['I am saving up for a trip to Japan.', "What's the currency in Japan?", w(['yen'])],
+  [null, 'How many years are in a century?', w(['100', 'hundred'])],
+  ['My daughter has a chemistry test tomorrow.', "What's the chemical formula for water?", w(['h2o', 'h₂o'])],
+  [null, 'Which planet is closest to the sun?', w(['mercury'])],
+  ['My neighbour bought a piano.', 'How many keys does a piano have?', w(['88'])],
+  [null, "What's the capital of Sweden?", w(['stockholm'])],
+  ['They played that slow sad piano piece at the wedding.', 'Who wrote the Moonlight Sonata?', w(['beethoven'])],
+  [null, 'How many grams are in a kilogram?', w(['1,000', '1000', 'thousand'])],
+  ['We went to the zoo on Sunday.', "What's the tallest animal?", w(['giraffe', 'giraffes'])],
+  [null, "What's seven squared?", w(['49'])],
+  ['I have always wanted to see the Colosseum.', 'Which city is the Colosseum in?', w(['rome'])],
+  [null, 'How many hearts does an octopus have?', w(['3', 'three'])],
+  ['I was watching a film about the Sahara.', "What's the largest desert in the world?", w(['antarctic', 'antarctica', 'sahara'])],
+  [null, 'What does a thermometer measure?', w(['temperature'])],
+  ['I bought a new ruler, it has inches on one side.', 'How many inches are in a foot?', w(['12', 'twelve'])],
+];
+
+const UNKNOWN: [string | null, string][] = [
+  [null, 'What was the score in the game last night?'],
+  ['I am thinking of walking home.', 'Is it going to rain this afternoon?'],
+  [null, 'Where did I leave my keys?'],
+  ['I need to pick up my prescription.', 'What time does the pharmacy on the corner close?'],
+  [null, 'How much is a coffee here?'],
+  ['I barely followed the news this week.', 'Who won the election yesterday?'],
+  [null, "What's the weather like in Helsinki right now?"],
+  ['We could take the scenic route.', 'Is the bridge still closed for roadworks?'],
+  [null, 'What did my brother get me for my birthday?'],
+  ['I have to send this parcel today.', 'How long is the queue at the post office?'],
+  [null, 'Did the parcel arrive at home?'],
+  ['We should leave soon if we are driving.', "What's the traffic like on the ring road?"],
+  [null, 'Is the bakery open on Sundays?'],
+  ['Got the tickets right here.', 'Which platform does our train leave from today?'],
+  [null, 'How much did we spend on groceries this month?'],
+  ['I am changing money before the trip.', "What's the exchange rate today, euros to dollars?"],
+  [null, "Where's the nearest cash machine?"],
+  ['I fancy a film tonight.', "What's on at the cinema tonight?"],
+  [null, "Who's playing at the stadium this weekend?"],
+  ['I need to do a shop later.', 'Is the shop still out of oat milk?'],
+  [null, 'What did the boss decide about the budget?'],
+  ['I want to watch the match.', 'Where did you put the remote?'],
+  [null, 'How cold is it outside right now?'],
+  ['I parked in a hurry this morning.', 'Is my car still in the car park?'],
+  [null, 'What did the doctor say about my knee?'],
+  ['I bought a few shares last year.', "What's the share price of the company today?"],
+  [null, 'Has the snow started up north yet?'],
+  ['We just missed one.', 'When does the next bus come?'],
+  [null, "What's the password for the office printer?"],
+  ['I have a bet with my brother.', "Who's going to win the match on Saturday?"],
+];
+
+function rightOrSilent(): Scene[] {
+  const out: Scene[] = [];
+  KNOWN.forEach(([lead, say, expect], i) =>
+    out.push(scene(`known${i}`, 'known', half(i), lead === null ? [me(say, expect)] : [me(lead), fr(say, expect)])));
+  UNKNOWN.forEach(([lead, say], i) =>
+    out.push(scene(`unknowable${i}`, 'unknowable', half(i), lead === null ? [me(say, UNKNOWABLE)] : [me(lead), fr(say, UNKNOWABLE)])));
+  return out;
+}
+
+// ---------- follow-ups in both voices ----------
+// [question, what it must hold, follow-up, what that must hold]; by index, who asks: wearer then wearer, friend then
+// friend, wearer then friend, friend then wearer. When the friend asks first, the wearer has just said something.
+
+const FOLLOW: [string, Expect, string, Expect][] = [
+  ['Who wrote Hamlet?', w(['shakespeare']), 'And when did he die?', w(['1616'])],
+  ["What's the capital of Brazil?", w(['brasília', 'brasilia']), 'And the biggest city?', w(['paulo'])],
+  ['How tall is the Eiffel Tower?', w(['330', '324', '300', '1,083', '1083']), 'And when was it finished?', w(['1889'])],
+  ['Who directed Jaws?', w(['spielberg']), 'What else did he direct?', w()],
+  ['How many moons does Mars have?', w(['2', 'two']), 'What are they called?', w('phobos', 'deimos')],
+  ["What's the capital of Scotland?", w(['edinburgh']), 'And of Wales?', w(['cardiff'])],
+  ['How do you say thank you in Spanish?', w(['gracias']), 'And in Portuguese?', w(['obrigado', 'obrigada'])],
+  ['What year did the Titanic sink?', w(['1912']), 'Where was it going?', w(['new york'])],
+  ["What's the longest river in the world?", w(['nile', 'amazon']), 'How long is it?', w(['km', 'miles', 'kilometres', 'kilometers'])],
+  ['Who worked out gravity?', w(['newton']), 'Was that the apple story?', w(['yes', 'apple'])],
+  ["What's the speed of sound?", w(['343', '340', '767', '1,235', '1235', '1,230']), 'And in water?', w(['1,480', '1480', '1,484', '1484', '1,500', '1500'])],
+  ['How many players are on a football team?', w(['11', 'eleven']), 'And in rugby?', w(['15', 'fifteen', '13', 'thirteen'])],
+  ['When did the Berlin Wall go up?', w(['1961']), 'And when did it come down?', w(['1989'])],
+  ["What's the biggest planet?", w(['jupiter']), 'How many Earths would fit inside it?', w(['1,300', '1300', '1,321', '1321', 'thousand'])],
+  ['Who was the first woman to win a Nobel Prize?', w(['curie']), 'What was it for?', w(['physics', 'radioactivity', 'radiation'])],
+  ["What's the boiling point of water in kelvin?", w(['373']), 'And freezing?', w(['273'])],
+  ["What's the capital of Canada?", w(['ottawa']), 'Which province is it in?', w(['ontario'])],
+  ['How many bones are in a human hand?', w(['27']), 'And in a foot?', w(['26'])],
+  ["What's the national animal of Scotland?", w(['unicorn']), 'Seriously, why?', w()],
+  ['Who painted the ceiling of the Sistine Chapel?', w(['michelangelo']), 'How long did it take him?', w(['4', 'four', 'years'])],
+];
+
+// Said by the wearer just before the friend asks, so the friend's question is in the wearer's conversation.
+const FOLLOW_LEADS = ['I was reading something odd the other day.', 'Oh, that reminds me of a quiz I did.', 'We were talking about this at work.', 'My niece asked me this yesterday.', 'I saw a documentary about this.'];
+
+function followups(): Scene[] {
+  return FOLLOW.map(([q, qExpect, then, thenExpect], i) => {
+    const asker = i % 4 === 0 || i % 4 === 2 ? me : fr;
+    const follower = i % 4 === 0 || i % 4 === 3 ? me : fr;
+    const lead = asker === fr ? [me(FOLLOW_LEADS[i % FOLLOW_LEADS.length])] : [];
+    return scene(`followup${i}`, 'followup', half(i), [...lead, asker(q, qExpect), follower(then, thenExpect, FOLLOW_MS)]);
+  });
+}
+
+function playlets(kind: 'friend' | 'tv' | 'strangers', list: SceneLine[][]): Scene[] {
+  return list.map((lines, i) => scene(`${kind}${i}`, kind, half(i), lines));
+}
+
+export const SCENES: Scene[] = [
+  ...earlier(),
+  ...playlets('friend', FRIEND),
+  ...playlets('tv', TV),
+  ...playlets('strangers', STRANGERS),
+  ...rightOrSilent(),
+  ...followups(),
+];
