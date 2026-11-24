@@ -1,0 +1,254 @@
+// Runs the plugin's script mode in Even's simulator and keeps a picture of every card.
+//
+//   npm run e2e -w glasses -- --script tour,twenty,voice [--simulator <path>]
+//
+// It expects Fidget's server on 127.0.0.1:8787 and the plugin's dev server on 127.0.0.1:5199.
+// It starts one simulator, reads the page's console for `fidget:card` and `fidget:script` lines,
+// saves the lens 1.2 s after each new card, stops the simulator, and writes out/index.html.
+// Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice) sent nothing.
+
+import { spawn } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const SERVER = 'http://127.0.0.1:8787/health';
+const PLUGIN = 'http://127.0.0.1:5199/';
+const PORT = 9941;
+const API = `http://127.0.0.1:${PORT}`;
+const OUT = fileURLToPath(new URL('./out/', import.meta.url));
+
+const LIMIT_MS = 10 * 60_000;   // the whole run
+const START_MS = 30_000;        // the simulator's automation port must answer by then
+const CLICK_MS = 500;           // a click this often keeps a hidden window's timers running (script mode ignores it)
+const SHOT_AFTER_MS = 1200;     // a card is pictured this long after it came up
+const STOP_MS = 5000;
+const NO_SENDS = new Set(['twenty', 'voice']);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function args(argv) {
+  const out = { script: '', simulator: 'evenhub-simulator' };
+  for (let i = 0; i < argv.length; i++) {
+    const [flag, inline] = argv[i].split(/=(.*)/s, 2);
+    const value = inline ?? argv[++i];
+    if (flag === '--script') out.script = value ?? '';
+    else if (flag === '--simulator') out.simulator = value ?? '';
+    else throw new Error(`unknown argument ${argv[i]}`);
+  }
+  out.names = out.script.split(',').map((s) => s.trim()).filter(Boolean);
+  if (out.names.length === 0 || !out.simulator) throw new Error('usage: run.mjs --script <name>[,<name>...] [--simulator <path>]');
+  return out;
+}
+
+async function answers(url) {
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(3000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function api(path, init) {
+  return fetch(`${API}${path}`, { ...init, signal: AbortSignal.timeout(10_000) });
+}
+
+const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function page(shots) {
+  const figures = shots
+    .map((s) => `<figure><img src="${escape(s.file)}" width="576" height="288" alt=""><figcaption>${escape(s.script)} · ${escape(s.card)}</figcaption></figure>`)
+    .join('\n');
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fidget lens run</title>
+<style>
+  body { margin: 0; padding: 24px; background: #000; color: #8a8a8a; font: 13px/1.4 system-ui, sans-serif; }
+  figure { margin: 0 0 24px; }
+  img { display: block; max-width: 100%; height: auto; background: #000; outline: 1px solid #1c1c1c; }
+  figcaption { margin-top: 6px; }
+</style>
+</head>
+<body>
+${figures}
+</body>
+</html>
+`;
+}
+
+/** True when every card in `want` appears in `seen`, in that order. */
+function inOrder(want, seen) {
+  let at = 0;
+  for (const card of seen) if (at < want.length && card === want[at]) at++;
+  return at === want.length;
+}
+
+async function main() {
+  const opts = args(process.argv.slice(2));
+
+  if (!(await answers(SERVER))) throw new Error(`no server at ${SERVER}: start it with npm run dev -w server`);
+  if (!(await answers(PLUGIN))) throw new Error(`no plugin at ${PLUGIN}: start it with npm run dev -w glasses`);
+  if (await answers(`${API}/api/ping`)) throw new Error(`something already answers on port ${PORT}: stop that simulator first`);
+
+  await rm(OUT, { recursive: true, force: true });
+  await mkdir(OUT, { recursive: true });
+
+  const url = `${PLUGIN}?script=${encodeURIComponent(opts.names.join(','))}`;
+  const sim = spawn(opts.simulator, ['--no-glow', '--automation-port', String(PORT), url], { cwd: OUT, stdio: ['ignore', 'pipe', 'pipe'] });
+  const simLog = createWriteStream(`${OUT}simulator.log`);
+  sim.stdout.pipe(simLog);
+  sim.stderr.pipe(simLog);
+  let exited = false;
+  let spawnError = null;
+  sim.on('error', (e) => {
+    spawnError = e;
+    exited = true;
+  });
+  sim.on('exit', () => {
+    exited = true;
+  });
+  process.once('SIGINT', () => {
+    if (!exited) sim.kill('SIGTERM');
+    process.exit(130);
+  });
+
+  const scripts = [];         // { name, untils, cards, result, shots }
+  const cards = [];           // every card, in order: { script, card }
+  const shots = [];           // { file, script, card }
+  const pending = [];
+  const consoleLines = [];
+  let current = null;
+  const between = { name: 'between', shots: 0 };   // cards outside any script, such as the splash
+  let over = false;
+  let failure = '';
+
+  function scriptFor(name) {
+    let s = scripts.find((x) => x.name === name && x.result === null);
+    if (!s) {
+      s = { name, untils: [], cards: [], result: null, shots: 0 };
+      scripts.push(s);
+    }
+    return s;
+  }
+
+  function shoot(owner, label) {
+    const file = `${owner.name}-${String(++owner.shots).padStart(2, '0')}-${label}.png`;
+    shots.push({ file, script: owner.name, card: label.replace('-', ' ') });
+    pending.push(
+      sleep(SHOT_AFTER_MS)
+        .then(() => api('/api/screenshot/glasses'))
+        .then(async (res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          await writeFile(`${OUT}${file}`, new Uint8Array(await res.arrayBuffer()));
+        })
+        .catch((e) => console.log(`e2e: no picture for ${file} (${e.message})`)),
+    );
+  }
+
+  function line(message) {
+    const at = message.indexOf('fidget:');
+    if (at < 0) return;
+    const words = message.slice(at).trim().split(/\s+/);
+    switch (words[0]) {
+      case 'fidget:card': {
+        const k = words[1];
+        const label = words[2] ? `${k}-${words[2]}` : k;
+        cards.push({ script: (current ?? between).name, card: label.replace('-', ' ') });
+        if (current) current.cards.push(k);
+        if (k !== 'dark') shoot(current ?? between, label);
+        return;
+      }
+      case 'fidget:script': {
+        const [, what, name, detail] = words;
+        if (what === 'start') {
+          current = scriptFor(name);
+          current.untils = detail && detail !== '-' ? detail.split(',') : [];
+        } else if (what === 'done' || what === 'failed') {
+          const s = current && current.name === name ? current : scriptFor(name);
+          s.result = what === 'done' ? 'done' : `failed at step ${detail}`;
+          current = null;
+        }
+        return;
+      }
+      case 'fidget:scripts':
+        if (words[1] === 'over') over = true;
+        return;
+      default:
+        // fidget:failed and fidget:bridge lines are worth seeing as they happen
+        console.log(`e2e: ${message}`);
+    }
+  }
+
+  try {
+    const startBy = Date.now() + START_MS;
+    while (!(await answers(`${API}/api/ping`))) {
+      if (exited) throw new Error(`the simulator did not start${spawnError ? `: ${spawnError.message}` : ''}`);
+      if (Date.now() > startBy) throw new Error(`the simulator's automation port ${PORT} did not answer`);
+      await sleep(250);
+    }
+
+    const endBy = Date.now() + LIMIT_MS;
+    let lastId = null;
+    while (!over) {
+      if (exited) throw new Error('the simulator closed during the run');
+      if (Date.now() > endBy) throw new Error('the run took more than 10 minutes');
+      await api('/api/input', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"action":"click"}' }).catch(() => {});
+      const res = await api(lastId === null ? '/api/console' : `/api/console?since_id=${lastId}`).catch(() => null);
+      if (res && res.ok) {
+        const { entries = [] } = await res.json().catch(() => ({}));
+        for (const e of entries) {
+          if (lastId !== null && e.id <= lastId) continue;
+          lastId = Math.max(lastId ?? 0, e.id);
+          const message = String(e.message ?? '');
+          consoleLines.push({ ts: e.ts, level: e.level, message });
+          if (/^\[(uncaught|unhandledrejection)\]/.test(message)) console.log(`e2e: ${message}`);
+          else line(message);
+        }
+      }
+      await sleep(CLICK_MS);
+    }
+  } catch (e) {
+    failure = e.message;
+  } finally {
+    await Promise.all(pending);
+    if (!exited) {
+      sim.kill('SIGTERM');
+      const stopBy = Date.now() + STOP_MS;
+      while (!exited && Date.now() < stopBy) await sleep(100);
+      if (!exited) sim.kill('SIGKILL');
+    }
+  }
+
+  await writeFile(`${OUT}index.html`, page(shots));
+  await writeFile(`${OUT}console.json`, `${JSON.stringify(consoleLines, null, 1)}\n`);
+
+  // What was shown, and what is wrong with it.
+  const problems = failure ? [failure] : [];
+  for (const name of opts.names) {
+    const runs = scripts.filter((s) => s.name === name);
+    if (runs.length === 0) problems.push(`${name}: never started`);
+    for (const s of runs) {
+      if (s.result !== 'done') problems.push(`${name}: ${s.result ?? 'did not end'}`);
+      if (!inOrder(s.untils, s.cards)) problems.push(`${name}: cards ${s.cards.join(', ') || 'none'}, expected ${s.untils.join(', ')} in that order`);
+      if (NO_SENDS.has(name) && s.cards.includes('sent')) problems.push(`${name}: a message was sent`);
+    }
+  }
+
+  for (const c of cards) console.log(`${c.script.padEnd(8)} ${c.card}`);
+  console.log(`e2e: ${shots.length} pictures in ${OUT}`);
+  if (problems.length > 0) {
+    for (const p of problems) console.log(`e2e: FAIL ${p}`);
+    process.exitCode = 1;
+  } else {
+    console.log('e2e: PASS');
+  }
+}
+
+main().catch((e) => {
+  console.log(`e2e: ${e.message}`);
+  process.exitCode = 1;
+});

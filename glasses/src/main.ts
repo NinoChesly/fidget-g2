@@ -1,0 +1,159 @@
+// The app put together. The phone page comes first, so it shows even where no glasses ever
+// answer (a plain browser); everything else waits for the Even bridge.
+
+import { art } from './art';
+import { realBridge } from './bridge';
+import { createClock } from './clock';
+import { SERVER_URL } from './config';
+import { createController, type Controller } from './controller';
+import { createEars } from './ears';
+import { mountPhone } from './phone';
+import { createRenderer, pretextMeasure } from './renderer';
+import { motionFor, screenFor } from './screens';
+import { pcmOf, playScripts, speak, type ScriptsHost } from './script';
+import { openSession, type Session } from './session';
+import { createStage } from './stage';
+import type { Card } from './types';
+
+/** 'YYYY-MM-DD' for a moment, in the given time zone. */
+function dayIn(zone: string, at: number): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/** What is logged for a card: its kind, and a draft's state. Never its text. */
+function cardLine(card: Card): string {
+  return card.k === 'draft' ? `fidget:card ${card.k} ${card.state}` : `fidget:card ${card.k}`;
+}
+
+/** The scripts named in the address (?script=tour,twenty), or none. */
+function scriptNames(): string[] {
+  const asked = new URLSearchParams(location.search).get('script') ?? '';
+  return asked.split(',').map((name) => name.trim()).filter((name) => name !== '');
+}
+
+async function main(): Promise<void> {
+  let controller: Controller | null = null;
+  const phone = mountPhone(
+    document.getElementById('app') ?? document.body,
+    {
+      say: (text) => controller?.say(text),
+      setKey: (key) => void controller?.setKey(key),
+      setListen: (mode) => void controller?.setListen(mode),
+      setRecord: (off) => controller?.setRecord(off),
+    },
+    art,
+  );
+
+  const bridge = await realBridge();
+
+  const names = scriptNames();
+  const scripted = names.length > 0;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const clock = createClock();
+  const renderer = createRenderer(bridge, art, pretextMeasure);
+
+  const stage = createStage({
+    show(screen) {
+      void renderer.show(screen);
+      const f = screen.fidget;
+      if (f === null) phone.fidget('idle', 0);
+      else phone.fidget(f.pose, f.frame);
+    },
+    clock,
+    screen: (card) => screenFor(card, { now: new Date(clock.now()), zone, ...ctl.at() }),
+    motion: motionFor,
+    frames: art.frames,
+  });
+
+  // The session opens only after start(), so the controller writes through this until then.
+  let session: Session | null = null;
+  let ready = false;
+
+  const ears = createEars({
+    mic: bridge.mic,
+    out: (pcm) => session?.audio(pcm),
+    clock,
+    onMic: (ok) => ctl.micOk(ok),
+  });
+
+  let logged = '';
+  const ctl = createController({
+    set(card) {
+      stage.set(card);
+      const line = cardLine(card);
+      if (line !== logged) {
+        logged = line;
+        console.log(line);
+      }
+    },
+    settled: stage.settled,
+    redraw() {
+      renderer.reset();
+      stage.redraw();
+    },
+    session: {
+      send: (msg) => session?.send(msg) ?? false,
+      reconnect: () => session?.reconnect(),
+    },
+    hear: ears.want,
+    store: { get: bridge.get, set: bridge.set },
+    clock,
+    today: () => dayIn(zone, clock.now()),
+    zone,
+    exit: () => void bridge.exit(),
+    phone: phone.update,
+    scripted,
+  });
+  controller = ctl;
+
+  // A stalled page's timers catch up on anything that arrives from the glasses.
+  bridge.onInput((input) => {
+    clock.poke();
+    ctl.input(input);
+  });
+  bridge.onAudio((pcm, role) => {
+    clock.poke();
+    if (!scripted) ears.frame(pcm, role);   // in script mode the ears hear the script's sentences instead
+  });
+
+  await ctl.start();
+
+  session = openSession({
+    url: SERVER_URL,
+    hello: ctl.hello,
+    socket: (url) => new WebSocket(url),
+    clock,
+    onEvent(e) {
+      clock.poke();
+      if (e.t === 'ready') ready = true;
+      ctl.event(e);
+    },
+    onLink(up) {
+      if (!up) ready = false;
+      ctl.link(up);
+    },
+  });
+
+  if (!scripted) return;
+  const host: ScriptsHost = {
+    say: ctl.say,
+    input: ctl.input,
+    card: ctl.card,
+    settled: stage.settled,
+    async speak(id) {
+      const res = await fetch(`/fixtures/${encodeURIComponent(id)}.wav`);
+      if (!res.ok) throw new Error(`fidget:script no fixture ${id}`);
+      await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => ears.frame(frame, 'self'), clock);
+    },
+    ready: () => ready,
+    record: () => ctl.at().record,
+    setRecord: ctl.setRecord,
+  };
+  await playScripts(names, host, clock, (line) => console.log(line));
+}
+
+main().catch((e: unknown) => {
+  console.error('fidget:failed', e instanceof Error ? e.message : String(e));
+});

@@ -1,0 +1,44 @@
+# A scripted run in the simulator
+
+`run.mjs` plays the app's script mode in Even's simulator and keeps a picture of every card the lens showed. It has no dependencies.
+
+## Run it
+
+Start the server and the plugin, each in its own terminal, from the repository's root:
+
+```
+npm run dev -w server
+VITE_FIDGET_URL=ws://127.0.0.1:8787/session npm run dev -w glasses
+```
+
+Then:
+
+```
+npm run e2e -w glasses -- --script tour,twenty,voice
+```
+
+`--simulator <path>` names the simulator to start; without it, `evenhub-simulator` is taken from the PATH. One simulator window opens for the length of the run and closes at the end.
+
+## What it does
+
+1. Checks that the server answers on `http://127.0.0.1:8787/health` and the plugin on `http://127.0.0.1:5199/`, and that nothing already holds port 9941.
+2. Starts the simulator from `glasses/e2e/out/` with `--no-glow --automation-port 9941 http://127.0.0.1:5199/?script=<names>`.
+3. Every 500 ms it sends a click (script mode ignores clicks from the glasses; they keep a hidden window's timers running) and reads the page's console.
+4. 1.2 s after each new card it saves the lens as `out/<script>-<n>-<card>.png`. Cards outside a script, such as the splash, are saved as `between-<n>-<card>.png`. A dark lens is not saved.
+5. Once the console says `fidget:scripts over`, or after 10 minutes, it stops the simulator, writes `out/index.html` (the pictures in order on a black ground), `out/console.json` and `out/simulator.log`, and prints the cards in order.
+
+It exits 1 when a script failed or never ended, when a script's cards do not include its `until` cards in order, or when a `sent` card appeared in `twenty` or `voice`.
+
+## The console lines it reads
+
+| Line | Logged by |
+|---|---|
+| `fidget:card <kind>` or `fidget:card draft <state>` | the app, on every change of card |
+| `fidget:script start <name> <until cards, comma separated>` | the app, as a script begins |
+| `fidget:script done <name>` | the app, when every step of the script came |
+| `fidget:script failed <name> <step>` | the app; steps count from 1, and 0 means the script never began (an unknown name, or no server ready within 30 seconds) |
+| `fidget:scripts over` | the app, after the last script |
+
+## The scripts
+
+They are in `glasses/src/script.ts`. `tour` is the sample inbox's shot list, and its one tap sends a message to the sample inbox. `twenty` says every line of `bench/lines.ts`, then "Scratch that." after a draft and "Off the record.", and never taps. `voice` plays one tell and one ask from `bench/fixtures` to the app as the wearer's voice, and never taps. Before each script the app waits for the lens to go dark, puts the wearer back on the record if needed, and waits 2 more seconds.

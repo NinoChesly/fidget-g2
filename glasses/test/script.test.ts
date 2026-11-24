@@ -1,0 +1,299 @@
+import { describe, expect, it } from 'vitest';
+import { LINES } from '../../bench/lines';
+import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptsHost, type Step } from '../src/script';
+import type { Card, Input } from '../src/types';
+import { fakeClock } from './fake-clock';
+
+type FakeClock = ReturnType<typeof fakeClock>;
+
+const MIA = { name: 'Mia Korhonen', network: 'telegram', chat: 'c1', others: 0 };
+
+async function flush(): Promise<void> {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+}
+
+/** Moves the fake clock on in small steps, letting the script's promises run between them. */
+async function run(clock: FakeClock, ms: number, step = 10): Promise<void> {
+  for (let t = 0; t < ms; t += step) {
+    clock.advance(step);
+    await flush();
+  }
+}
+
+/** A controller that plays a tell when it is told one, and a send after a tap. */
+function fakeHost(clock: FakeClock) {
+  let card: Card = { k: 'dark' };
+  let settled = false;
+  let record = false;
+  const said: { text: string; at: number }[] = [];
+  const inputs: { i: Input; from: string; at: number }[] = [];
+  const spoken: string[] = [];
+  const host: ScriptsHost = {
+    say(text) {
+      said.push({ text, at: clock.now() });
+      clock.after(500, () => {
+        card = { k: 'catch', kind: 'tell', heard: text, person: MIA, step: null };
+      });
+      clock.after(1500, () => {
+        settled = false;
+        card = { k: 'draft', id: 'd1', person: MIA, text: 'Running ten minutes late.', state: 'waiting' };
+      });
+      clock.after(2000, () => {
+        settled = true;
+      });
+    },
+    input(i, from) {
+      inputs.push({ i, from, at: clock.now() });
+      if (i.t === 'tap' && card.k === 'draft') {
+        const d = card;
+        card = { ...d, state: 'window' };
+        clock.after(2000, () => {
+          card = { k: 'sent', person: MIA, text: d.text, at: '2026-11-24T12:00:00Z', sample: true, count: 0 };
+        });
+      }
+      if (i.t === 'down' && card.k === 'draft') card = { k: 'gone', text: card.text, why: 'dropped' };
+    },
+    card: () => card,
+    settled: () => settled,
+    async speak(id) {
+      spoken.push(id);
+    },
+    ready: () => true,
+    record: () => record,
+    setRecord(off) {
+      record = off;
+      card = { k: 'dark' };
+    },
+  };
+  return {
+    host,
+    said,
+    inputs,
+    spoken,
+    set(next: Card, isSettled = true) {
+      card = next;
+      settled = isSettled;
+    },
+    offRecord() {
+      record = true;
+    },
+  };
+}
+
+describe('runScript', () => {
+  it('says, waits for the card to count, taps as the script, rests, and ends done', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    const log: string[] = [];
+    const steps: Step[] = [{ say: "Tell Mia I'm ten minutes late." }, { until: 'draft' }, { rest: 2500 }, { tap: true }, { until: 'sent' }, { rest: 1000 }];
+    let result: boolean | null = null;
+    void runScript(steps, fake.host, clock, (l) => log.push(l), 'tour').then((r) => (result = r));
+    await run(clock, 4000);
+    expect(fake.said.map((s) => s.text)).toEqual(["Tell Mia I'm ten minutes late."]);
+    // the draft is up at 1500 but counts only once settled, at 2000; the rest then holds the tap back 2500 ms
+    expect(fake.inputs).toEqual([]);
+    await run(clock, 1000);
+    expect(fake.inputs).toHaveLength(1);
+    expect(fake.inputs[0].i).toEqual({ t: 'tap' });
+    expect(fake.inputs[0].from).toBe('script');
+    expect(fake.inputs[0].at).toBeGreaterThanOrEqual(4500);
+    expect(fake.inputs[0].at).toBeLessThan(4600);
+    await run(clock, 2400);
+    expect(result).toBeNull();   // still resting after the sent card
+    await run(clock, 1100);
+    expect(result).toBe(true);
+    expect(log).toEqual(['fidget:script start tour draft,sent', 'fidget:script done tour']);
+  });
+
+  it('fails an until that never comes after 30 seconds, with its step number', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    const log: string[] = [];
+    let result: boolean | null = null;
+    void runScript([{ say: 'Where did Jonas say to meet?' }, { until: 'answer' }, { tap: true }], fake.host, clock, (l) => log.push(l), 'tour').then((r) => (result = r));
+    await run(clock, 29_900, 100);
+    expect(result).toBeNull();
+    await run(clock, 300, 100);
+    expect(result).toBe(false);
+    expect(log).toEqual(['fidget:script start tour answer', 'fidget:script failed tour 2']);
+    expect(fake.inputs).toEqual([]);
+  });
+
+  it('does not count the card that was up before the sentence was said', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    fake.set({ k: 'draft', id: 'd0', person: MIA, text: 'An older draft.', state: 'waiting' });
+    let result: boolean | null = null;
+    void runScript([{ say: "Tell Mia I'm ten minutes late." }, { until: 'draft' }], fake.host, clock, () => {}, 'twenty').then((r) => (result = r));
+    await run(clock, 1000);
+    expect(result).toBeNull();
+    await run(clock, 1200);
+    expect(result).toBe(true);
+  });
+
+  it('swipes as a down from the script', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    fake.set({ k: 'draft', id: 'd1', person: MIA, text: 'Running late.', state: 'waiting' });
+    let result: boolean | null = null;
+    void runScript([{ swipe: true }, { until: 'gone' }], fake.host, clock, () => {}, 'tour').then((r) => (result = r));
+    await run(clock, 100);
+    expect(fake.inputs.map((x) => [x.i, x.from])).toEqual([[{ t: 'down' }, 'script']]);
+    expect(result).toBe(true);
+  });
+
+  it('fails a speak whose sound cannot be read', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    fake.host.speak = () => Promise.reject(new Error('no fixture'));
+    const log: string[] = [];
+    let result: boolean | null = null;
+    void runScript([{ speak: 'tell-mia-late' }, { until: 'draft' }], fake.host, clock, (l) => log.push(l), 'voice').then((r) => (result = r));
+    await run(clock, 50);
+    expect(result).toBe(false);
+    expect(log).toEqual(['fidget:script start voice draft', 'fidget:script failed voice 1']);
+  });
+});
+
+describe('playScripts', () => {
+  it('waits for the server, plays the scripts in turn with the lens dark for 2 seconds before each, then says it is over', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    let ready = false;
+    fake.host.ready = () => ready;
+    const log: string[] = [];
+    let over = false;
+    void playScripts(['one', 'nope', 'two'], fake.host, clock, (l) => log.push(l), {
+      one: [{ say: 'First.' }, { until: 'draft' }],
+      two: [{ say: 'Second.' }],
+    }).then(() => (over = true));
+    await run(clock, 1000);
+    expect(fake.said).toEqual([]);
+    ready = true;
+    await run(clock, 1990);
+    expect(fake.said).toEqual([]);
+    await run(clock, 100);
+    expect(fake.said.map((s) => s.text)).toEqual(['First.']);
+    // the tell it started keeps a draft up; the next script waits for the lens to go dark
+    await run(clock, 5000);
+    expect(fake.said).toHaveLength(1);
+    fake.set({ k: 'dark' });
+    const darkAt = clock.now();
+    await run(clock, 2200);
+    expect(fake.said.map((s) => s.text)).toEqual(['First.', 'Second.']);
+    expect(fake.said[1].at - darkAt).toBeGreaterThanOrEqual(2000);
+    await run(clock, 3000);
+    expect(over).toBe(true);
+    expect(log).toEqual([
+      'fidget:script start one draft',
+      'fidget:script done one',
+      'fidget:script failed nope 0',
+      'fidget:script start two -',
+      'fidget:script done two',
+      'fidget:scripts over',
+    ]);
+  });
+
+  it('puts the wearer back on the record before the next script', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    fake.offRecord();
+    const log: string[] = [];
+    void playScripts(['one'], fake.host, clock, (l) => log.push(l), { one: [{ rest: 10 }] });
+    await run(clock, 2200);
+    expect(fake.host.record()).toBe(false);
+    expect(log).toContain('fidget:script done one');
+  });
+
+  it('fails every script when the server never answers', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    fake.host.ready = () => false;
+    const log: string[] = [];
+    void playScripts(['tour', 'voice'], fake.host, clock, (l) => log.push(l));
+    await run(clock, 30_200, 100);
+    expect(log).toEqual(['fidget:script failed tour 0', 'fidget:script failed voice 0', 'fidget:scripts over']);
+  });
+});
+
+describe('speak', () => {
+  it('feeds the sound as frames of 3,200 bytes every 100 ms, then 1.5 seconds of silence', async () => {
+    const clock = fakeClock();
+    const pcm = new Uint8Array(7000).fill(7);
+    const fed: { n: number; at: number; zeros: boolean }[] = [];
+    let done = false;
+    void speak(pcm, (f) => fed.push({ n: f.length, at: clock.now(), zeros: f.every((b) => b === 0) }), clock).then(() => (done = true));
+    await run(clock, 1800);
+    expect(fed.slice(0, 3)).toEqual([
+      { n: 3200, at: 0, zeros: false },
+      { n: 3200, at: 100, zeros: false },
+      { n: 600, at: 200, zeros: false },
+    ]);
+    const tail = fed.slice(3);
+    expect(tail).toHaveLength(15);
+    expect(tail.every((f) => f.n === 3200 && f.zeros)).toBe(true);
+    expect(tail[14].at).toBe(1700);
+    expect(done).toBe(true);
+  });
+});
+
+describe('pcmOf', () => {
+  function wav(chunks: [string, number][], data: number[]): Uint8Array {
+    const parts: number[] = [...'RIFF'].map((c) => c.charCodeAt(0)).concat([0, 0, 0, 0], [...'WAVE'].map((c) => c.charCodeAt(0)));
+    const chunk = (id: string, body: number[]) => {
+      const n = body.length;
+      parts.push(...[...id].map((c) => c.charCodeAt(0)), n & 255, (n >> 8) & 255, 0, 0, ...body);
+      if (n % 2) parts.push(0);
+    };
+    for (const [id, size] of chunks) chunk(id, new Array<number>(size).fill(0));
+    chunk('data', data);
+    return new Uint8Array(parts);
+  }
+
+  it('finds the samples behind the extra chunks that macOS writes', () => {
+    const file = wav([['JUNK', 28], ['fmt ', 16], ['FLLR', 7]], [1, 2, 3, 4]);
+    expect([...pcmOf(file)]).toEqual([1, 2, 3, 4]);
+  });
+
+  it('skips a plain 44-byte header when the file is not a RIFF file it can walk', () => {
+    const raw = new Uint8Array(50).fill(9);
+    expect(pcmOf(raw)).toHaveLength(6);
+  });
+});
+
+describe('SCRIPTS', () => {
+  const says = (steps: Step[]) => steps.flatMap((s) => ('say' in s ? [s.say] : []));
+  const untils = (steps: Step[]) => steps.flatMap((s) => ('until' in s ? [s.until] : []));
+
+  it('tour is the shot list', () => {
+    expect(SCRIPTS.tour).toEqual([
+      { say: "Tell Mia I'm ten minutes late." }, { until: 'draft' }, { rest: 2500 }, { tap: true }, { until: 'sent' }, { rest: 3500 },
+      { say: 'What did Sophia say about the venue?' }, { until: 'answer' }, { rest: 3000 },
+      { say: "Tell her I'll be there at seven." }, { until: 'draft' }, { rest: 2000 }, { swipe: true }, { until: 'gone' }, { rest: 3000 },
+      { say: 'Where did Jonas say to meet?' }, { until: 'answer' }, { rest: 2500 }, { tap: true }, { until: 'source' }, { rest: 3000 },
+    ]);
+  });
+
+  it('twenty says every bench line, then scratches a draft and goes off the record, and never taps', () => {
+    const steps = SCRIPTS.twenty;
+    expect(steps.some((s) => 'tap' in s || 'swipe' in s)).toBe(false);
+    const spoken = says(steps);
+    expect(spoken).toHaveLength(LINES.length + 2);
+    expect([...spoken.slice(0, LINES.length)].sort()).toEqual(LINES.map((l) => l.say).sort());
+    expect(spoken.slice(-2)).toEqual(['Scratch that.', 'Off the record.']);
+    // each sentence is followed by the card it should give, and the scratch follows a draft
+    const expected = spoken.slice(0, LINES.length).map((s) => (LINES.find((l) => l.say === s)!.kind === 'tell' ? 'draft' : 'answer'));
+    expect(untils(steps)).toEqual([...expected, 'gone', 'offrecord']);
+    expect(expected.at(-1)).toBe('draft');
+    steps.forEach((s, i) => {
+      if ('say' in s) expect(steps[i + 1]).toHaveProperty('until');
+    });
+  });
+
+  it('voice speaks one tell and one ask from the bench fixtures, and never taps', () => {
+    const steps = SCRIPTS.voice;
+    const tell = LINES.find((l) => l.kind === 'tell')!;
+    const ask = LINES.find((l) => l.kind === 'ask')!;
+    expect(steps).toEqual([{ speak: tell.id }, { until: 'draft' }, { speak: ask.id }, { until: 'answer' }]);
+  });
+});

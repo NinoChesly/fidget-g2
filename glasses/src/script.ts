@@ -1,0 +1,180 @@
+// Script mode: the app plays sentences to itself, as a wearer would, so a run in the simulator
+// can be watched and filmed without anyone talking. Only the script's own input acts in this
+// mode, and only a tap written into a script ever starts a send.
+
+import { LINES, type Line } from '../../bench/lines';
+import type { Clock } from './clock';
+import type { Card, Input } from './types';
+
+export type Step = { say: string } | { speak: string } | { until: Card['k'] } | { tap: true } | { swipe: true } | { rest: number };
+
+/** What a script drives: the controller, the stage's settled() and the ears. */
+export interface ScriptHost {
+  say(text: string): void;
+  input(i: Input, from: 'script'): void;
+  card(): Card;
+  settled(): boolean;
+  speak(id: string): Promise<void>;   // a fixture from bench/fixtures, played to the ears as the wearer's voice
+}
+
+/** What a run of several scripts also needs: whether the server is ready, and the record. */
+export interface ScriptsHost extends ScriptHost {
+  ready(): boolean;
+  record(): boolean;                   // true when off the record
+  setRecord(off: boolean): void;
+}
+
+export const UNTIL_MS = 30_000;        // an until that has not come by then fails the script
+export const GAP_MS = 2000;            // the lens is dark this long before each script
+const DARK_MS = 90_000;                // the longest wait for the lens to go dark between scripts
+const POLL_MS = 50;
+
+export const SPEAK_FRAME_BYTES = 3200; // 100 ms of 16 kHz, 16-bit, mono
+export const SPEAK_FRAME_MS = 100;
+export const SPEAK_TAIL_MS = 1500;     // silence after the sentence, so speech to text hears it end
+const WAV_HEADER = 44;
+
+// ---- the scripts
+
+const expected = (line: Line): Step => ({ until: line.kind === 'tell' ? 'draft' : 'answer' });
+
+/** The bench's lines as they are in bench/lines.ts, with the last tell moved to the end so "Scratch that." follows a draft. */
+function twenty(): Step[] {
+  const tell = [...LINES].reverse().find((line) => line.kind === 'tell');
+  const lines = tell === undefined ? LINES : [...LINES.filter((line) => line !== tell), tell];
+  return [
+    ...lines.flatMap((line): Step[] => [{ say: line.say }, expected(line)]),
+    { say: 'Scratch that.' }, { until: 'gone' },
+    { say: 'Off the record.' }, { until: 'offrecord' },
+  ];
+}
+
+function voice(): Step[] {
+  const tell = LINES.find((line) => line.kind === 'tell');
+  const ask = LINES.find((line) => line.kind === 'ask');
+  return [tell, ask].flatMap((line): Step[] => (line === undefined ? [] : [{ speak: line.id }, expected(line)]));
+}
+
+export const SCRIPTS: Record<string, Step[]> = {
+  // The sample inbox, and the owner's shot list.
+  tour: [
+    { say: "Tell Mia I'm ten minutes late." }, { until: 'draft' }, { rest: 2500 }, { tap: true }, { until: 'sent' }, { rest: 3500 },
+    { say: 'What did Sophia say about the venue?' }, { until: 'answer' }, { rest: 3000 },
+    { say: "Tell her I'll be there at seven." }, { until: 'draft' }, { rest: 2000 }, { swipe: true }, { until: 'gone' }, { rest: 3000 },
+    { say: 'Where did Jonas say to meet?' }, { until: 'answer' }, { rest: 2500 }, { tap: true }, { until: 'source' }, { rest: 3000 },
+  ],
+  twenty: twenty(),
+  voice: voice(),
+};
+
+// ---- waiting by the clock
+
+function pause(clock: Clock, ms: number): Promise<void> {
+  return new Promise((resolve) => clock.after(ms, resolve));
+}
+
+/** Resolves true once `ok()` holds, or false when `ms` have passed without it. */
+function waitFor(clock: Clock, ok: () => boolean, ms: number): Promise<boolean> {
+  const end = clock.now() + ms;
+  return new Promise((resolve) => {
+    const check = (): void => {
+      if (ok()) resolve(true);
+      else if (clock.now() >= end) resolve(false);
+      else clock.after(Math.min(POLL_MS, end - clock.now()), check);
+    };
+    check();
+  });
+}
+
+/** Whether the card an until waits for is up: a new card of that kind, and a draft or an answer only once it is complete and shown. */
+function counts(k: Card['k'], c: ScriptHost, before: Card): boolean {
+  const card = c.card();
+  if (card === before || card.k !== k) return false;
+  if (card.k === 'draft') return card.state === 'waiting' && c.settled();
+  if (card.k === 'answer') return card.source !== null && c.settled();
+  return true;
+}
+
+// ---- playing
+
+/** Plays one script. Logs `fidget:script done <name>`, or `fidget:script failed <name> <step>` with the step counted from 1. */
+export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log: (line: string) => void, name = ''): Promise<boolean> {
+  const named = (what: string, ...rest: (string | number)[]) => ['fidget:script', what, ...(name ? [name] : []), ...rest].join(' ');
+  const untils = steps.flatMap((s) => ('until' in s ? [s.until] : []));
+  log(named('start', untils.length > 0 ? untils.join(',') : '-'));
+
+  let before = c.card();   // the card that was up when the latest sentence began; an until never counts it
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i];
+    let ok = true;
+    if ('say' in step) {
+      before = c.card();
+      c.say(step.say);
+    } else if ('speak' in step) {
+      before = c.card();
+      ok = await c.speak(step.speak).then(() => true, () => false);
+    } else if ('until' in step) {
+      const mark = before;
+      ok = await waitFor(clock, () => counts(step.until, c, mark), UNTIL_MS);
+    } else if ('tap' in step) {
+      c.input({ t: 'tap' }, 'script');
+    } else if ('swipe' in step) {
+      c.input({ t: 'down' }, 'script');
+    } else {
+      await pause(clock, step.rest);
+    }
+    if (!ok) {
+      log(named('failed', i + 1));
+      return false;
+    }
+  }
+  log(named('done'));
+  return true;
+}
+
+/** Plays scripts one after another, once the server is ready, each after 2 seconds of a dark lens on the record. */
+export async function playScripts(names: string[], c: ScriptsHost, clock: Clock, log: (line: string) => void, scripts: Record<string, Step[]> = SCRIPTS): Promise<void> {
+  const ready = await waitFor(clock, () => c.ready(), UNTIL_MS);
+  for (const name of names) {
+    const steps = Object.hasOwn(scripts, name) ? scripts[name] : undefined;
+    if (!ready || steps === undefined) {
+      log(`fidget:script failed ${name} 0`);
+      continue;
+    }
+    if (c.record()) c.setRecord(false);
+    await waitFor(clock, () => c.card().k === 'dark', DARK_MS);
+    await pause(clock, GAP_MS);
+    await runScript(steps, c, clock, log, name);
+  }
+  log('fidget:scripts over');
+}
+
+// ---- a spoken sentence
+
+/** The samples of a WAV: its data chunk, found by walking the chunks (macOS's say writes JUNK and FLLR ones); otherwise all after a 44-byte header. */
+export function pcmOf(wav: Uint8Array): Uint8Array {
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  const id = (at: number) => String.fromCharCode(...wav.subarray(at, at + 4));
+  if (wav.length >= 12 && id(0) === 'RIFF' && id(8) === 'WAVE') {
+    for (let at = 12; at + 8 <= wav.length; ) {
+      const size = view.getUint32(at + 4, true);
+      const body = at + 8;
+      if (id(at) === 'data') return wav.subarray(body, Math.min(body + size, wav.length));
+      at = body + size + (size % 2);
+    }
+  }
+  return wav.subarray(Math.min(WAV_HEADER, wav.length));
+}
+
+/** Feeds the samples as frames of 3,200 bytes every 100 ms, then 1.5 seconds of silence. Each frame is due by the clock, so a late timer catches up. */
+export async function speak(pcm: Uint8Array, feed: (frame: Uint8Array) => void, clock: Clock): Promise<void> {
+  const frames: Uint8Array[] = [];
+  for (let at = 0; at < pcm.length; at += SPEAK_FRAME_BYTES) frames.push(pcm.slice(at, at + SPEAK_FRAME_BYTES));
+  for (let ms = 0; ms < SPEAK_TAIL_MS; ms += SPEAK_FRAME_MS) frames.push(new Uint8Array(SPEAK_FRAME_BYTES));
+  const start = clock.now();
+  for (let i = 0; i < frames.length; i++) {
+    const wait = start + i * SPEAK_FRAME_MS - clock.now();
+    if (wait > 0) await pause(clock, wait);
+    feed(frames[i]);
+  }
+}
