@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { MeterCore } from '../src/meter';
+
+describe('MeterCore', () => {
+  it('lets an address open 60 sessions a minute and refuses the 61st', () => {
+    const m = new MeterCore({ opensPerMinute: 60, jevPerDay: 100 });
+    for (let i = 0; i < 60; i += 1) expect(m.open('1.2.3.4', 1000 + i)).toBe(true);
+    expect(m.open('1.2.3.4', 2000)).toBe(false);
+    expect(m.open('5.6.7.8', 2000)).toBe(true);
+    expect(m.open('1.2.3.4', 62_000)).toBe(true);
+  });
+
+  it('adds up Jev tokens for the day and stops at the cap', () => {
+    const m = new MeterCore({ opensPerMinute: 60, jevPerDay: 100 });
+    expect(m.jev(60, '2026-11-25')).toEqual({ allowed: true, total: 60 });
+    expect(m.jev(60, '2026-11-25')).toEqual({ allowed: false, total: 120 });
+    expect(m.jev(10, '2026-11-26')).toEqual({ allowed: true, total: 10 });
+    m.restore('2026-11-27', 95);
+    expect(m.jev(10, '2026-11-27')).toEqual({ allowed: false, total: 105 });
+  });
+});
