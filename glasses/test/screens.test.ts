@@ -558,3 +558,43 @@ describe('the home card', () => {
     expect(motionFor({ k: 'home', text: '', state })).toEqual(motion);
   });
 });
+
+describe('a new message', () => {
+  const short = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:28:00Z', text: 'I got us the table by the window.' };
+  const long = { ...short, text: 'So the venue called back: they can do Saturday after all, but only if we confirm the headcount by noon tomorrow and pay the deposit this week.' };
+  const gist = 'She needs the headcount by noon tomorrow.';
+
+  it('is titled with who wrote, with the open bubble and the network, and the hint to answer', () => {
+    const s = screen({ k: 'incoming', person: mia, message: short, gist: null });
+    expect([s.title.text, s.title.mark, s.title.markLevel, s.right.text, s.right.level]).toEqual([`${M}Mia`, 'bubble', 4, 'Telegram', 1]);
+    expect(s.hint).toBe('say your answer  ·  swipe: later');
+    expect(s.title.text).toBe(`${M}Mia`);
+    expect(screen({ k: 'incoming', person: sophias, message: short, gist: null }).title.text).toBe(`${M}Sophia Lind`);
+  });
+
+  it('shows the message as a bright card on the left, three lines at most, its time under it, and no words above', () => {
+    const s = screen({ k: 'incoming', person: mia, message: short, gist: null });
+    expect(s.words.full).toBe('');
+    expect(s.chat).toEqual({
+      cards: [{ text: short.text, mine: false, level: 4, border: 15, lines: 3, keep: 1 }],
+      source: 0,
+      time: { text: '14:28', level: 1 },
+    });
+  });
+
+  it('puts the gist above as plain words at level 4, and the card dim on two lines at most', () => {
+    const s = screen({ k: 'incoming', person: mia, message: long, gist });
+    expect(s.words).toEqual({ text: gist, full: gist, level: 4, pace: 0 });
+    expect(s.chat?.cards).toEqual([{ text: long.text, mine: false, level: 2, border: 3, lines: 2, keep: 1 }]);
+    expect(s.chat?.time).toEqual({ text: '14:28', level: 1 });
+  });
+
+  it('dims when it is leaving, and a tap keeps it', () => {
+    const s = screen({ k: 'incoming', person: mia, message: long, gist, leaving: true });
+    expect([s.title.level, s.words.level, s.chat?.cards[0].level, s.chat?.cards[0].border, s.hint]).toEqual([3, 3, 1, 3, 'tap: keep it']);
+  });
+
+  it('Fidget holds up the message', () => {
+    expect(motionFor({ k: 'incoming', person: mia, message: short, gist: null })).toEqual({ pose: 'todo', frames: [0, 1, 0, 1, 0], ms: 430, loop: false, arrive: 'idle' });
+  });
+});

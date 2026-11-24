@@ -71,16 +71,14 @@ async function gallery(): Promise<void> {
 async function main(): Promise<void> {
   if (new URLSearchParams(location.search).get('gallery') === '1') return gallery();
   let controller: Controller | null = null;
-  const phone = mountPhone(
-    document.getElementById('app') ?? document.body,
-    {
-      say: (text) => controller?.say(text),
-      setKey: (key) => void controller?.setKey(key),
-      setListen: (mode) => void controller?.setListen(mode),
-      setRecord: (off) => controller?.setRecord(off),
-    },
-    art,
-  );
+  const actions = {
+    say: (text: string) => controller?.say(text),
+    setKey: (key: string | null) => void controller?.setKey(key),
+    setListen: (mode: 'always' | 'hold') => void controller?.setListen(mode),
+    setRecord: (off: boolean) => controller?.setRecord(off),
+    setPicked: (picked: string[] | 'all') => controller?.setPicked(picked),
+  };
+  const phone = mountPhone(document.getElementById('app') ?? document.body, actions, art);
 
   const bridge = await realBridge();
 

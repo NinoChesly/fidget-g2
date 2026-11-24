@@ -14,6 +14,7 @@ const TYPED = 22;   // ms a letter, for what Fidget writes
 const BRIGHT_BORDER = 15;   // the source message's card
 const DIM_BORDER = 3;       // the other cards
 const SOURCE_LINES = 3;
+const GIST_LINES = 2;   // a long message's card, under its gist
 const BAR = '━';
 /** Three dim bars where the home card's words will be, as long as three lines of words might run. */
 export const BARS = [26, 22, 13].map((n) => BAR.repeat(n)).join(' ');
@@ -127,6 +128,21 @@ function homeCopy(card: Extract<Card, { k: 'home' }>, at: At): Copy {
   }
 }
 
+/** A new message as a card in the chat look: bright on three lines, or dim on two under its gist. */
+function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
+  const gist = card.gist === null ? '' : plain(card.gist);
+  const lit = gist === '';
+  const chat: Chat = {
+    cards: [{ text: plain(card.message.text), mine: false, level: lit ? 4 : 2, border: lit ? BRIGHT_BORDER : DIM_BORDER, lines: lit ? SOURCE_LINES : GIST_LINES, keep: 1 }],
+    source: 0,
+    time: line(clock(card.message.at, at.zone), 1),
+  };
+  return {
+    title: who(card.person), mark: 'bubble', right: net(card.person), words: gist, wordsLevel: lit ? 0 : 4, pace: 0,
+    hint: `say your answer${DOT}swipe: later`, chat,
+  };
+}
+
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
   const others = card.person.others > 0;
   const base = { title: `To ${who(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED };
@@ -195,6 +211,8 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         hint: card.person.others > 0 ? `tap: the message${DOT}up: another chat` : 'tap: the message',
       };
     }
+    case 'incoming':
+      return incomingCopy(card, at);
     case 'source':
       return {
         title: who(card.person), mark: 'bulb', right: net(card.person), words: '', wordsLevel: 0, pace: 0,
@@ -322,6 +340,8 @@ export function motionFor(card: Card): Motion | null {
       return card.source === null ? move('read', [0, 1], 320, true) : move('back', [0, 1, 0, 1, 0, 1, 0], 450, false);
     case 'source':
       return move('read', [0, 1, 0, 1, 0], 430, false);
+    case 'incoming':
+      return move('todo', [0, 1, 0, 1, 0], 430, false, 'idle');
     case 'gone':
       if (card.why === 'scratched' || card.why === 'dropped') return move('toss', [0, 1], 360, false);
       if (card.why === 'expired') return move('sleep', [0, 1], 430, false);

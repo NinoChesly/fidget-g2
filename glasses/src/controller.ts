@@ -8,7 +8,7 @@ import type { Clock } from './clock';
 import type { Hearing } from './ears';
 import type { PhoneState, PhoneStatus } from './phone';
 import type { Hello, Session } from './session';
-import { MENU, type Card, type Input } from './types';
+import { MENU, type Card, type Input, type TrailEntry } from './types';
 
 export const WINDOW_MS = 2000;
 export const HOLD_END_MS = 350;      // the end of a hold is sent this long after the release, so the last word's audio arrives first
@@ -40,7 +40,15 @@ const NOT_FOUND = 'not found.';
 
 type Draft = Extract<Card, { k: 'draft' }>;
 type Home = Extract<Card, { k: 'home' }>;
-type Reading = Extract<Card, { k: 'answer' | 'source' }> | Home;
+type Reading = Extract<Card, { k: 'answer' | 'source' | 'incoming' }> | Home;
+type Picked = string[] | 'all';
+
+/** What the phone page is told: its state, the recent people and who of them is picked, and today's trail, newest first. */
+export interface PhoneView extends PhoneState {
+  people: { chat: string; name: string; network: string; picked: boolean }[];
+  everyone: boolean;
+  trail: TrailEntry[];
+}
 type Press = 'tap' | 'up' | 'down';
 type Listen = 'always' | 'hold';
 
@@ -53,7 +61,7 @@ export interface ControllerDeps {
   hear: (state: Hearing) => void;                                              // the ears
   store: { get(key: string): Promise<string>; set(key: string, value: string): Promise<void> };
   clock: Clock; today: () => string; zone: string;                             // today: 'YYYY-MM-DD' in the device's zone
-  exit: () => void; phone: (state: PhoneState) => void; scripted: boolean;
+  exit: () => void; phone: (state: PhoneView) => void; scripted: boolean;
   fits?: (text: string) => boolean;                                            // whether the lens shows a draft whole; every draft fits without it
   onLens?: (card: Extract<Card, { k: 'source' }>) => string[];                 // the words of a message view's cards as the lens shows them; every message whole without it
 }
@@ -63,8 +71,21 @@ export interface Controller {
   event(e: ServerEvent): void; link(up: boolean): void; micOk(ok: boolean): void;
   input(i: Input, from?: 'glasses' | 'script'): void;
   say(text: string): void; setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
+  setPicked(picked: Picked): void;                   // whose new messages may come to the lens, from the phone page
   hello(): Hello; at(): { listen: Listen; record: boolean }; card(): Card;
   shown(): void;                                     // the stage has shown the card that is up whole
+}
+
+/** Who the wearer picked, as stored: 'all', or a list of chat ids; null for anything else. */
+function pickedOf(stored: string): Picked | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    return null;
+  }
+  if (value === 'all') return 'all';
+  return Array.isArray(value) && value.every((id) => typeof id === 'string') ? value : null;
 }
 
 export function createController(deps: ControllerDeps): Controller {
@@ -96,6 +117,10 @@ export function createController(deps: ControllerDeps): Controller {
   let micRefused = false;
   let nohearUntil = -Infinity;
   let keyProblem: PhoneState['keyProblem'] = 'none';
+  let people: PhoneView['people'] = [];
+  let picked: Picked | null = null;     // what the wearer picked; null leaves it to the server
+  let everyone = false;                 // every direct chat may reach the lens
+  let trail: TrailEntry[] = [];
 
   // Today's sends.
   let sentDay = '';
@@ -139,7 +164,7 @@ export function createController(deps: ControllerDeps): Controller {
       lastHearing = h;
       deps.hear(hearing);
     }
-    const phone: PhoneState = { status: status(), mode, listen, record, keyProblem };
+    const phone: PhoneView = { status: status(), mode, listen, record, keyProblem, people, everyone, trail };
     const p = JSON.stringify(phone);
     if (p !== lastPhone) {
       lastPhone = p;
@@ -176,7 +201,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** How long the wearer has to read an answer, a message view or the home card: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */
   function readMs(c: Reading): number {
-    const texts = c.k === 'answer' || c.k === 'home' ? [c.text] : deps.onLens?.(c) ?? (c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text]);
+    const texts = c.k === 'incoming' ? [c.message.text, c.gist ?? ''] : c.k === 'answer' || c.k === 'home' ? [c.text] : deps.onLens?.(c) ?? (c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text]);
     const letters = texts.reduce((sum, text) => sum + text.replace(/\s+/g, ' ').trim().length, 0);
     return Math.min(READ.most, Math.max(READ.least, READ.base + READ.letter * letters));
   }
@@ -201,7 +226,7 @@ export function createController(deps: ControllerDeps): Controller {
   function isRead(c: Card): c is Reading {
     if (c.k === 'answer') return c.source !== null;
     if (c.k === 'home') return c.state === 'done' || c.state === 'none';
-    return c.k === 'source';
+    return c.k === 'source' || c.k === 'incoming';
   }
 
   /** The next thing that happens to the card that is up, by the clock. */
@@ -237,6 +262,7 @@ export function createController(deps: ControllerDeps): Controller {
         if (c.source === null) return { at: wordsAt + WRITING_QUIET_MS, run: expire };
         return reading(c);
       case 'source':
+      case 'incoming':
         return reading(c);
       case 'home':
         if (c.state === 'waiting') return { at: wordsAt + NOW_QUIET_MS, run: () => show({ ...c, state: 'none' }) };
@@ -381,6 +407,19 @@ export function createController(deps: ControllerDeps): Controller {
     show({ k: 'answer', person: e.person, text: e.text, source: e.source });
   }
 
+  /** The recent direct chats for the phone page, and who of them may reach the lens. */
+  function chats(e: Extract<ServerEvent, { t: 'chats' }>): void {
+    people = e.people.map((p) => ({ chat: p.chat, name: p.name, network: p.network, picked: false }));
+    mark(e.picked);
+  }
+
+  /** Marks who is picked on the phone page's people. */
+  function mark(who: Picked): void {
+    people = people.map((p) => ({ ...p, picked: who === 'all' || who.includes(p.chat) }));
+    everyone = who === 'all';
+    changed();
+  }
+
   /** A tap on a dark lens: the home card at once, and `now` asks the server who is waiting. */
   function wake(): void {
     nowOpen = ready && session.send({ t: 'now' });
@@ -518,6 +557,10 @@ export function createController(deps: ControllerDeps): Controller {
         return goRecord(e.off);
       case 'error':
         return error(e);
+      case 'incoming':
+        return show({ k: 'incoming', person: e.person, message: e.message, gist: e.gist });
+      case 'chats':
+        return chats(e);
       default:
         return;   // an event this build does not know
     }
@@ -630,6 +673,10 @@ export function createController(deps: ControllerDeps): Controller {
         return;
       case 'home':
         return pressHome(c, p);
+      case 'incoming':
+        // What the wearer says next answers it; a tap only keeps it, and a swipe leaves it for later.
+        if (p === 'tap') return c.leaving === true ? keep(c) : undefined;
+        return dark();
       case 'splash':
         return;
       default:
@@ -717,15 +764,27 @@ export function createController(deps: ControllerDeps): Controller {
     mode = key ? 'account' : 'sample';
     keyProblem = 'none';
     notSetup = false;
+    // Another inbox has other chats: who was picked goes, and the server says who is picked there.
+    picked = null;
+    people = [];
+    everyone = false;
     changed();
     session.reconnect();
-    await store.set('fidget.key', key);
+    await Promise.all([store.set('fidget.key', key), store.set('fidget.picked', '')]);
+  }
+
+  function setPicked(next: Picked): void {
+    picked = next === 'all' ? 'all' : [...next];
+    mark(picked);
+    session.send({ t: 'people', picked });
+    void store.set('fidget.picked', JSON.stringify(picked));
   }
 
   async function start(): Promise<void> {
     const read = (k: string): Promise<string> => store.get(k).catch(() => '');
     const day = deps.today();
-    const [storedKey, storedListen, storedCount] = await Promise.all([read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`)]);
+    const [storedKey, storedListen, storedCount, storedPicked] = await Promise.all([read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked')]);
+    picked = pickedOf(storedPicked);
     key = storedKey.trim();
     mode = key ? 'account' : 'sample';
     listen = storedListen === 'hold' ? 'hold' : 'always';
@@ -752,7 +811,11 @@ export function createController(deps: ControllerDeps): Controller {
     setKey,
     setListen,
     setRecord,
-    hello: () => (key ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone } : { mode: 'sample', listen, zone: deps.zone }),
+    hello: () => {
+      const base: Hello = key ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone } : { mode: 'sample', listen, zone: deps.zone };
+      return picked === null ? base : { ...base, picked };
+    },
+    setPicked,
     at: () => ({ listen, record }),
     card: () => card,
     shown() {

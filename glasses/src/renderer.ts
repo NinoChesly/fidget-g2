@@ -86,6 +86,7 @@ const TITLE = { y: 5, w: 330, h: 30, cut: 324 };
 const RIGHT = { end: 568, y: 5, h: 30, slack: 6, cut: 200 };
 const WIDE = { w: 560, cut: 556 };
 const WORDS_LINES = 4;
+const ABOVE_CARDS_LINES = 2;   // words above a chat's cards, such as a new message's gist
 const ROW = 30;
 const HINT = { y: 258, w: 360, cut: 356, level: 1 as Level };
 const FIDGET = { x: 376, y: 218, w: 192, h: 64 };
@@ -153,8 +154,8 @@ function cardLines(measure: Measure, text: string, most: number): string[] {
   return out.length === 0 ? [''] : out;
 }
 
-/** The cards that fit between y 44 and y 212, the ones least worth keeping given way, in their order, with their lines as the lens shows them. */
-function keptCards(chat: Chat, measure: Measure, time: string) {
+/** The cards that fit between `top` and y 212, the ones least worth keeping given way, in their order, with their lines as the lens shows them. */
+function keptCards(chat: Chat, measure: Measure, time: string, top: number) {
   const room = CARD_INSET + measure.width(INDENT);
   const cards = chat.cards.map((card, i) => {
     const lines = cardLines(measure, card.text, card.lines);
@@ -164,26 +165,26 @@ function keptCards(chat: Chat, measure: Measure, time: string) {
   const height = (shown: typeof cards) =>
     shown.reduce((sum, c) => sum + c.h + (c.i === chat.source && time !== '' ? TIME.room : 0), 0) + CARD.gap * (shown.length - 1);
   let shown = [...cards].sort((a, b) => b.card.keep - a.card.keep).slice(0, CARD.most);
-  while (shown.length > 1 && height(shown) > CARD.bottom - CARD.top) shown = shown.slice(0, -1);
+  while (shown.length > 1 && height(shown) > CARD.bottom - top) shown = shown.slice(0, -1);
   return shown.sort((a, b) => a.i - b.i);
 }
 
 /** The words of each card a message view keeps on the lens, as they are cut and without the …, in their order. */
 export function chatOnLens(chat: Chat, measure: Measure): string[] {
   const time = fit(measure, chat.time.text, WIDE.cut, 1);
-  return keptCards(chat, measure, time).map((c) => {
+  return keptCards(chat, measure, time, CARD.top).map((c) => {
     const text = c.lines.join(' ');
     return text.endsWith(CUT) ? text.slice(0, -CUT.length) : text;
   });
 }
 
-/** The cards between y 44 and y 212, the ones least worth keeping given way, and the time line under the source card. */
-function layChat(chat: Chat, measure: Measure): Box<TextBox>[] {
+/** The cards between `top` and y 212, the ones least worth keeping given way, and the time line under the source card. */
+function layChat(chat: Chat, measure: Measure, top: number): Box<TextBox>[] {
   const room = CARD_INSET + measure.width(INDENT);
   const time = fit(measure, chat.time.text, WIDE.cut, 1);
-  const shown = keptCards(chat, measure, time);
+  const shown = keptCards(chat, measure, time, top);
   const boxes: Box<TextBox>[] = [];
-  let y = CARD.top;
+  let y = top;
   for (const [n, c] of shown.entries()) {
     const x = c.card.mine ? RIGHT.end - c.w : EDGE;
     boxes.push({
@@ -242,7 +243,14 @@ function lay(screen: Screen, measure: Measure): Drawn {
     texts.push({ id: 2, name: 'right', x: RIGHT.end - rightWidth, y: RIGHT.y, w: rightWidth + RIGHT.slack, h: RIGHT.h, text: right, level: screen.right.level });
   }
   if (screen.chat) {
-    texts.push(...layChat(screen.chat, measure));
+    let top = CARD.top;
+    if (screen.words.full !== '') {
+      const above = Math.max(1, measure.lines(fit(measure, screen.words.full, WIDE.cut, ABOVE_CARDS_LINES), WIDE.cut));
+      const text = shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, ABOVE_CARDS_LINES);
+      texts.push({ id: 3, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * above + 3, text, level: screen.words.level });
+      top = BODY + LINE * above + 3 + CARD.gap;
+    }
+    texts.push(...layChat(screen.chat, measure, top));
   } else {
     texts.push(
       { id: 3, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * lines + 3, text: shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, WORDS_LINES), level: screen.words.level },

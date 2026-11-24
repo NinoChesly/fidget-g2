@@ -1,4 +1,4 @@
-import type { Person, Source } from '@fidget/shared';
+import type { Bubble, Person, Source } from '@fidget/shared';
 
 export type Level = 0 | 1 | 2 | 3 | 4;
 export type Mark = 'bubble' | 'sent' | 'bulb' | null;       // an open bubble, a full bubble, a lightbulb
@@ -35,6 +35,7 @@ export type Card =
   | { k: 'failed'; person: Person; text: string; certain: boolean }
   | { k: 'answer'; person: Person; text: string; source: Source | null; leaving?: boolean }   // source is null while it is being written; leaving: its time to read is nearly over
   | { k: 'source'; person: Person; text: string; source: Source; leaving?: boolean }
+  | { k: 'incoming'; person: Person; message: Bubble; gist: string | null; leaving?: boolean }   // a new message from someone picked; gist: what they want, when the message is long
   | { k: 'notfound'; person: Person | null; heard: string }
   | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
   | { k: 'offrecord' }

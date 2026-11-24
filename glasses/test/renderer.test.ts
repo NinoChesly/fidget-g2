@@ -455,6 +455,30 @@ describe('a message view', () => {
     ]);
   });
 
+  it('puts words above the cards when it has them, and lays the cards 6 px under them', async () => {
+    const r = recorder();
+    const gist = 'She needs the headcount by noon tomorrow.';
+    const chat: Chat = { cards: [card('So the venue called back.', { lines: 2 })], source: 0, time: { text: '14:28', level: 1 } };
+    await createRenderer(r.bridge, art, measure).show({ ...chatScreen(chat), words: { text: gist, full: gist, level: 4, pace: 0 } });
+    const texts = r.pages()[0].texts;
+    expect(texts.map((b) => b.name)).toEqual(['title', 'right', 'words', 'card1', 'time', 'hint']);
+    expect(texts[2]).toEqual({ id: 3, name: 'words', x: 8, y: 44, w: 560, h: 30, text: gist, level: 4, z: 4 });
+    expect(texts[3]).toMatchObject({ y: 80, h: 37 });
+    expect(texts[4]).toMatchObject({ y: 117, text: '14:28' });
+  });
+
+  it('gives a two-line gist two lines, and keeps the cards above y 212', async () => {
+    const r = recorder();
+    const gist = Array.from({ length: 12 }, () => 'word').join(' ') + ' ' + Array.from({ length: 4 }, () => 'more').join(' ');
+    const chat: Chat = { cards: [card(Array.from({ length: 30 }, () => 'long').join(' '), { lines: 2 })], source: 0, time: { text: '14:28', level: 1 } };
+    await createRenderer(r.bridge, art, measure).show({ ...chatScreen(chat), words: { text: gist, full: gist, level: 4, pace: 0 } });
+    const texts = r.pages()[0].texts;
+    expect(texts.find((b) => b.name === 'words')).toMatchObject({ y: 44, h: 57 });
+    const card1 = texts.find((b) => b.name === 'card1')!;
+    expect(card1).toMatchObject({ y: 107, h: 64 });
+    expect(card1.text.split('\n')).toHaveLength(2);
+  });
+
   it('shows all four when they fit, and never more than eight text boxes', async () => {
     const texts = await laid({ ...thread, time: { text: '', level: 0 } });
     expect(cards(texts).map((b) => b.text)).toEqual(['  Are we still on?', '  Yes.', '  By the north gate at ten.', '  Bring a coat.']);

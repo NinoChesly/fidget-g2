@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Person, ServerEvent, Source } from '@fidget/shared';
-import { createController, HOLD_END_MS, WINDOW_MS } from '../src/controller';
+import { createController, HOLD_END_MS, WINDOW_MS, type PhoneView } from '../src/controller';
 import type { Hearing } from '../src/ears';
-import type { PhoneState } from '../src/phone';
 import { MENU, type Card, type Input } from '../src/types';
 import { fakeClock } from './fake-clock';
 
@@ -18,6 +17,9 @@ const ANSWER = 'By the station clock, at 17:40.';
 const TODAY = '2026-11-24';
 const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always' };
 const NOBODY = 'Nobody is waiting on you.';
+const TABLE = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:28:00Z', text: 'I got us the table by the window.' };
+const INCOMING: ServerEvent = { t: 'incoming', person: mia, message: TABLE, gist: null };
+const CHATS: ServerEvent = { t: 'chats', people: [mia, { ...anna, others: 0 }], picked: ['c-mia'] };
 const WAITING = 'Mia wants to know if you are still coming at six.';
 
 function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[] } = {}) {
@@ -25,7 +27,7 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
   const cards: Card[] = [];
   const written: ClientMessage[] = [];
   const hearing: Hearing[] = [];
-  const phones: PhoneState[] = [];
+  const phones: PhoneView[] = [];
   const store = new Map(Object.entries(opts.stored ?? {}));
   const h = {
     clock,
@@ -258,6 +260,10 @@ describe('only a tap on a settled waiting draft sends', () => {
     ...(['chesly_key', 'chesly_plan', 'chesly_down', 'send_limit', 'speech', 'engine', 'off'] as const).map(
       (kind): [string, (h: H) => void] => [`error ${kind}`, ev({ t: 'error', kind, retryIn: 40 })],
     ),
+    ['incoming', ev(INCOMING)],
+    ['incoming with a gist', ev({ t: 'incoming', person: anna, message: TABLE, gist: 'She has a table.' })],
+    ['chats', ev(CHATS)],
+    ['chats, everyone', ev({ ...CHATS, picked: 'all' })],
     ['renew', ev({ t: 'renew' })],
     ['new_thing', ev({ t: 'new_thing' })],
   ];
@@ -297,6 +303,8 @@ describe('only a tap on a settled waiting draft sends', () => {
     ['record on', (h) => h.c.setRecord(false)],
     ['listen hold', (h) => void h.c.setListen('hold')],
     ['key', (h) => void h.c.setKey('ck_live_0123456789abcdef')],
+    ['picked', (h) => h.c.setPicked(['c-mia'])],
+    ['picked everyone', (h) => h.c.setPicked('all')],
   ];
 
   // Each brings a freshly booted controller to one card kind (or one state of a draft).
@@ -363,6 +371,12 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.clock.advance(55_000);
     })],
     ['offrecord', after((h) => h.c.event({ t: 'offrecord', off: true }))],
+    ['incoming', after((h) => h.c.event(INCOMING))],
+    ['incoming leaving', after((h) => {
+      h.c.event(INCOMING);
+      h.c.shown();
+      h.clock.advance(6000);
+    })],
     ['home waiting', after((h) => h.c.input({ t: 'tap' }))],
     ['home writing', after((h) => {
       h.c.input({ t: 'tap' });
@@ -408,7 +422,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 2);
     // Every card kind was reached (a draft in each state but the window, which has its own tests).
     expect([...seen].sort()).toEqual(
-      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'notfound', 'offrecord', 'sent', 'source', 'splash'].sort(),
+      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'sent', 'source', 'splash'].sort(),
     );
   });
 
@@ -1591,5 +1605,94 @@ describe('a tap on a dark lens', () => {
     expect(h.card().k).toBe('dark');
     h.c.input({ t: 'tap' }, 'script');
     expect(h.card().k).toBe('home');
+  });
+});
+
+describe('a new message', () => {
+  it('comes to the lens as a card', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    expect(h.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist: null });
+  });
+
+  it('stays for the time to read its message and its gist, then dims, a tap keeps it, and a swipe closes it', async () => {
+    const h = await ready();
+    const gist = 'She needs the headcount by noon.';
+    h.c.event({ ...INCOMING, gist } as ServerEvent);
+    h.c.input({ t: 'tap' });
+    expect(h.card().k).toBe('incoming');
+    h.c.shown();
+    const read = 6000 + 60 * (TABLE.text.length + gist.length);
+    h.clock.advance(read - 2001);
+    expect(h.card()).not.toHaveProperty('leaving');
+    h.clock.advance(1);
+    expect(h.card()).toMatchObject({ k: 'incoming', leaving: true });
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist });
+    for (const t of ['up', 'down'] as const) {
+      const g = await ready();
+      g.c.event(INCOMING);
+      g.c.input({ t });
+      expect(g.card().k).toBe('dark');
+      expect(g.written).toEqual([]);
+    }
+  });
+
+  it('gives way to a hold, so the wearer can answer', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.input({ t: 'hold', on: true });
+    expect(h.card()).toMatchObject({ k: 'catch', kind: null });
+  });
+});
+
+describe('who can reach the lens', () => {
+  it('tells the phone page the recent people and who is picked', async () => {
+    const h = await ready();
+    expect(h.phone()).toMatchObject({ people: [], everyone: false });
+    h.c.event(CHATS);
+    expect(h.phone()).toMatchObject({
+      people: [
+        { chat: 'c-mia', name: 'Mia Korhonen', network: 'telegram', picked: true },
+        { chat: 'c-anna', name: 'Anna Berg', network: 'telegram', picked: false },
+      ],
+      everyone: false,
+    });
+    h.c.event({ ...CHATS, picked: 'all' } as ServerEvent);
+    expect(h.phone()).toMatchObject({ everyone: true, people: [{ picked: true }, { picked: true }] });
+  });
+
+  it('writes and keeps what the wearer picks, shows it at once, and says it in the next hello', async () => {
+    const h = await ready();
+    h.c.event(CHATS);
+    h.c.setPicked(['c-anna']);
+    expect(h.written).toEqual([{ t: 'people', picked: ['c-anna'] }]);
+    expect(h.phone()).toMatchObject({ people: [{ picked: false }, { picked: true }], everyone: false });
+    expect(h.c.hello()).toMatchObject({ picked: ['c-anna'] });
+    h.c.setPicked('all');
+    expect(h.phone()).toMatchObject({ everyone: true });
+    await Promise.resolve();
+    expect(h.store.get('fidget.picked')).toBe('"all"');
+    const g = harness({ stored: { 'fidget.picked': '["c-mia","c-anna"]' } });
+    await g.c.start();
+    expect(g.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: ['c-mia', 'c-anna'] });
+  });
+
+  it('leaves who is picked to the server until the wearer picks, and forgets it with a new key', async () => {
+    const h = await ready();
+    expect(h.c.hello()).not.toHaveProperty('picked');
+    h.c.setPicked(['c-mia']);
+    await h.c.setKey('ck_live_0123456789abcdef');
+    expect(h.c.hello()).not.toHaveProperty('picked');
+    expect(h.store.get('fidget.picked')).toBe('');
+    expect(h.phone()).toMatchObject({ people: [], everyone: false });
+  });
+
+  it('ignores a stored pick it cannot read', async () => {
+    for (const stored of ['nonsense', '[1,2]', '{"a":1}', '"some"']) {
+      const h = harness({ stored: { 'fidget.picked': stored } });
+      await h.c.start();
+      expect(h.c.hello()).not.toHaveProperty('picked');
+    }
   });
 });

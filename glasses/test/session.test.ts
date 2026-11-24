@@ -116,6 +116,15 @@ describe('openSession', () => {
     expect(t.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC' });
   });
 
+  it('puts who is picked in the hello when the wearer picked', () => {
+    const t = setup({ mode: 'sample', listen: 'always', zone: 'UTC', picked: ['s_mia'] });
+    t.last().open();
+    expect(t.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC', picked: ['s_mia'] });
+    const u = setup({ mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC', picked: 'all' });
+    u.last().open();
+    expect(u.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC', picked: 'all' });
+  });
+
   it('passes events on to onEvent', () => {
     const t = setup();
     t.last().open();
