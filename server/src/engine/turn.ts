@@ -1,0 +1,338 @@
+// One turn: a spoken or typed line becomes a draft, an answer, a command or nothing.
+// Every event goes through emit(), which goes quiet for good once cancel() is called.
+
+import type { Person, ServerEvent } from '@fidget/shared';
+import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
+import { choice, noul, type Jev } from '../jev/client';
+import {
+  BAR, candidateNames, judgeQuestions, lineState, partialQuestions, personKey, scanQuestions, scanState, topHits, type Verb,
+} from '../jev/questions';
+import type { WriteResult, Writer } from '../writer/claude';
+import type { PromptMessage, WriteJob } from '../writer/prompts';
+
+export interface TurnDeps { inbox: Inbox; jev: Jev; writer: Writer; emit: (e: ServerEvent) => void; now: () => Date; zone: string; names: string[]; newId: () => string }
+
+export type TurnEnd =
+  | { kind: 'draft'; id: string; person: InboxPerson; text: string }
+  | { kind: 'answer'; person: InboxPerson }
+  | { kind: 'command'; command: 'scratch' | 'off_record' }
+  | { kind: 'nothing' };
+
+export function toPerson(p: InboxPerson, others: number): Person {
+  return { name: p.name, network: p.network, chat: p.chat, others };
+}
+
+const NOTHING: TurnEnd = { kind: 'nothing' };
+const VERBS: readonly Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
+const QUESTION_WORDS = new Set(['what', 'when', 'where', 'which', 'who', 'did', 'does', 'do', 'is', 'are', 'was', 'how', 'has', 'have']);
+const READ = 100;
+const TELL_READ = 10;
+const TELL_RECENT = 8;
+const SHORT_TEXT = 40;
+
+/** A turn was cancelled: unwinds the work without an event. */
+class Cancelled extends Error {}
+
+function wordsOf(text: string): string[] {
+  return text.trim().split(/\s+/).filter(Boolean);
+}
+
+function looksLikeQuestion(text: string): boolean {
+  const first = (wordsOf(text)[0] ?? '').toLowerCase().replace(/[^\p{L}]/gu, '');
+  return text.trim().endsWith('?') || QUESTION_WORDS.has(first);
+}
+
+/** Words after the first that start with a capital letter, as written: maybe a name the list does not hold. */
+function capitalWords(text: string): string[] {
+  return wordsOf(text).slice(1)
+    .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''))
+    .filter((w) => /^\p{Lu}\p{L}+$/u.test(w));
+}
+
+function newestFirst(people: InboxPerson[]): InboxPerson[] {
+  return [...people].sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
+}
+
+function prompt(m: InboxMessage): PromptMessage {
+  return { from: m.from, text: m.text, at: m.at, mine: m.mine };
+}
+
+/** Keeps a promise from being reported as unhandled while nobody awaits it yet. */
+function kept<T>(p: Promise<T>): Promise<T> {
+  p.catch(() => {});
+  return p;
+}
+
+export class Turn {
+  private readonly ctrl = new AbortController();
+  private cancelled = false;
+  private caught = false;                                  // a catch has been emitted
+  private shown: string | null = null;                     // the chat of the person last emitted
+  private picking: Promise<void> | null = null;            // a pick from a partial line, in flight
+  private picked: InboxPerson | null = null;
+  private matched: InboxPerson[] = [];                     // everyone the line may mean, newest first
+  private reads = new Map<string, Promise<InboxMessage[]>>();   // newest 100 of a chat, read once
+  private early: { chat: string; question: string; hits: Promise<{ hits: InboxMessage[]; read: InboxMessage[] }> } | null = null;
+  private ended = false;                                   // final() has been called: partial lines no longer count
+  private line = '';
+  private verb: 'ask' | 'tell' | null = null;
+  private current: InboxPerson | null = null;
+  private last: TurnEnd = NOTHING;
+
+  constructor(private readonly deps: TurnDeps, private readonly start: { held: boolean; lens: InboxPerson | null }) {}
+
+  /** The words so far. May find the person and start reading their chat before the line ends. */
+  partial(text: string): void {
+    if (this.cancelled || this.ended) return;
+    if (this.caught) this.emit({ t: 'heard', text, final: false });
+    if (this.picking || this.picked) return;
+    const candidates = candidateNames(text, this.deps.names);
+    if (candidates.length === 0) return;
+    this.picking = this.pickEarly(text, candidates).catch(() => {}).finally(() => { this.picking = null; });
+  }
+
+  async final(text: string): Promise<TurnEnd> {
+    this.ended = true;
+    const end = await this.guard(() => this.run(text));
+    this.last = end;
+    return end;
+  }
+
+  /** The same line, for the next person who matched, wrapping around. */
+  async other(): Promise<TurnEnd> {
+    if (this.cancelled || !this.verb || !this.current || this.matched.length < 2) return this.last;
+    const at = this.matched.findIndex((p) => p.chat === this.current!.chat);
+    const next = this.matched[(at + 1) % this.matched.length];
+    const verb = this.verb;
+    const end = await this.guard(() => this.deliver(next, verb));
+    this.last = end;
+    return end;
+  }
+
+  cancel(): void {
+    this.cancelled = true;
+    this.ctrl.abort();
+  }
+
+  // ---- the steps ----
+
+  private async pickEarly(text: string, candidates: string[]): Promise<void> {
+    const people = await this.lookup(candidates.map((n) => n.split(/\s+/)[0]));
+    if (this.cancelled || people.length === 0 || this.picked) return;
+    const { answers } = await this.deps.jev.ask(lineState(text, this.deps.now(), this.deps.zone, this.start.lens), partialQuestions(people));
+    if (this.cancelled || this.picked) return;
+    const person = this.choose(people, answers.person);
+    if (!person) return;
+    this.picked = person;
+    this.matched = people;
+    this.readOf(person.chat);
+    if (this.start.held || (noul(answers.for_fidget) ?? 0) >= BAR.early) {
+      this.emitCatch(null);
+      this.emitPerson(person);
+    }
+  }
+
+  private async run(text: string): Promise<TurnEnd> {
+    const line = text.trim();
+    const count = wordsOf(line).length;
+    if (count === 0 || (count < 2 && !this.start.held)) return this.notForFidget();
+    if (this.picking) await this.picking;
+    this.check();
+    this.line = line;
+
+    this.emit({ t: 'heard', text: line, final: true });
+    if (this.start.held && !this.caught) {
+      this.emitCatch(null);
+      if (!this.picked) this.emit({ t: 'step', step: 'finding' });
+    }
+
+    if (!this.picked) {
+      const candidates = candidateNames(line, this.deps.names);
+      const queries = candidates.length > 0 ? candidates.map((n) => n.split(/\s+/)[0]) : capitalWords(line);
+      this.matched = queries.length > 0 ? await this.lookup(queries) : [];
+      this.check();
+    }
+
+    const judging = this.deps.jev.ask(lineState(line, this.deps.now(), this.deps.zone, this.start.lens), judgeQuestions(this.matched));
+    if (this.picked && looksLikeQuestion(line)) {
+      const chat = this.picked.chat;
+      this.early = { chat, question: line, hits: kept(this.scan(chat, line)) };
+    }
+    const { answers } = await judging;
+    this.check();
+
+    const forFidget = noul(answers.for_fidget) ?? 0;
+    if (!this.start.held && forFidget < BAR.judge) return this.notForFidget();
+    const said = choice(answers.verb);
+    const verb: Verb = said && said.p >= BAR.pick && VERBS.includes(said.choice as Verb) ? (said.choice as Verb) : 'none';
+    if (verb === 'scratch' || verb === 'off_record') return { kind: 'command', command: verb };
+    if (verb === 'none') return this.notForFidget();
+
+    const person = this.choose(this.matched, answers.person) ?? this.picked ?? newestFirst(this.matched)[0] ?? this.start.lens;
+    if (!person) {
+      this.emitCatch(verb);
+      this.emit({ t: 'notfound', person: null });
+      return NOTHING;
+    }
+    this.verb = verb;
+    return this.deliver(person, verb);
+  }
+
+  /** Steps 5 to 8: show the person, then write the draft or find and write the answer. */
+  private async deliver(person: InboxPerson, verb: 'ask' | 'tell'): Promise<TurnEnd> {
+    this.current = person;
+    this.emitCatch(verb);
+    this.emitPerson(person);
+    return verb === 'tell' ? this.tell(person) : this.ask(person);
+  }
+
+  private async tell(person: InboxPerson): Promise<TurnEnd> {
+    this.emit({ t: 'step', step: 'writing' });
+    const read = this.reads.get(person.chat) ?? this.deps.inbox.messages(person.chat, TELL_READ);
+    const recent = (await read).slice(0, TELL_RECENT).reverse().map(prompt);
+    this.check();
+    const job: WriteJob = { kind: 'tell', said: this.line, to: person.name, network: person.network, recent };
+    const result = await this.write(job);
+    if (!result.ok) return this.failed(result.why, person);
+    const id = this.deps.newId();
+    this.emit({ t: 'draft', id, person: this.personEvent(person), text: result.text });
+    return { kind: 'draft', id, person, text: result.text };
+  }
+
+  private async ask(person: InboxPerson): Promise<TurnEnd> {
+    this.emit({ t: 'step', step: 'reading' });
+    const early = this.early?.chat === person.chat && this.early.question === this.line ? this.early.hits : null;
+    let { hits, read } = await (early ?? this.scan(person.chat, this.line));
+    this.check();
+    if (hits.length === 0) {
+      this.emit({ t: 'step', step: 'further' });
+      const oldest = read.at(-1);
+      const older = oldest ? await this.deps.inbox.messages(person.chat, READ, oldest.at) : [];
+      this.check();
+      read = older;
+      hits = await this.scanMessages(older, person);
+      this.check();
+    }
+    if (hits.length === 0) {
+      this.emit({ t: 'notfound', person: this.personEvent(person) });
+      return NOTHING;
+    }
+
+    this.emit({ t: 'step', step: 'writing' });
+    const chosen = new Map<string, InboxMessage>();
+    for (const hit of hits) {
+      const before = read[read.indexOf(hit) + 1];
+      if (before) chosen.set(before.id, before);
+      chosen.set(hit.id, hit);
+    }
+    const messages = [...chosen.values()].sort((a, b) => a.at.localeCompare(b.at)).map(prompt);
+    const result = await this.write({ kind: 'ask', question: this.line, who: person.name, network: person.network, messages });
+    if (!result.ok) return this.failed(result.why, person);
+
+    const best = hits[0];
+    const before = read[read.indexOf(best) + 1];
+    this.emit({
+      t: 'answer', text: result.text, person: this.personEvent(person),
+      source: {
+        from: best.from, network: person.network, at: best.at, text: best.text,
+        ...(before && best.text.trim().length < SHORT_TEXT ? { before: { from: before.from, text: before.text } } : {}),
+      },
+    });
+    return { kind: 'answer', person };
+  }
+
+  // ---- helpers ----
+
+  /** Looks the queries up in parallel; everyone found, once each, newest first. */
+  private async lookup(queries: string[]): Promise<InboxPerson[]> {
+    const found = await Promise.all([...new Set(queries)].map((q) => this.deps.inbox.people(q)));
+    const byChat = new Map<string, InboxPerson>();
+    for (const p of found.flat()) if (!byChat.has(p.chat)) byChat.set(p.chat, p);
+    return newestFirst([...byChat.values()]);
+  }
+
+  /** The person a choice answer picks at the bar or over, if it is one of these people. */
+  private choose(people: InboxPerson[], answer: unknown): InboxPerson | null {
+    const c = choice(answer);
+    if (!c || c.p < BAR.pick || c.choice === 'none') return null;
+    return people.find((p) => personKey(p) === c.choice) ?? null;
+  }
+
+  private readOf(chat: string): Promise<InboxMessage[]> {
+    let read = this.reads.get(chat);
+    if (!read) {
+      read = kept(this.deps.inbox.messages(chat, READ));
+      this.reads.set(chat, read);
+    }
+    return read;
+  }
+
+  private async scan(chat: string, question: string): Promise<{ hits: InboxMessage[]; read: InboxMessage[] }> {
+    const read = await this.readOf(chat);
+    const person = this.matched.find((p) => p.chat === chat) ?? this.picked ?? this.start.lens;
+    return { hits: await this.scanMessages(read, person, question), read };
+  }
+
+  private async scanMessages(messages: InboxMessage[], person: InboxPerson | null, question = this.line): Promise<InboxMessage[]> {
+    if (messages.length === 0) return [];
+    const { answers } = await this.deps.jev.ask(scanState(question, this.deps.now(), this.deps.zone), scanQuestions(messages, person?.name ?? '', this.deps.zone));
+    return topHits(answers, messages);
+  }
+
+  private write(job: WriteJob): Promise<WriteResult> {
+    return this.deps.writer.write(job, (soFar) => this.emit({ t: 'words', text: soFar }), this.ctrl.signal);
+  }
+
+  private failed(why: 'declined' | 'notfound' | 'failed', person: InboxPerson): TurnEnd {
+    this.check();
+    if (why === 'declined') this.emit({ t: 'dismiss', why: 'declined' });
+    else if (why === 'notfound') this.emit({ t: 'notfound', person: this.personEvent(person) });
+    else this.emit({ t: 'error', kind: 'engine' });
+    return NOTHING;
+  }
+
+  private notForFidget(): TurnEnd {
+    if (this.caught) this.emit({ t: 'dismiss', why: 'not_for_fidget' });
+    return NOTHING;
+  }
+
+  private personEvent(p: InboxPerson): Person {
+    return toPerson(p, this.matched.filter((m) => m.chat !== p.chat).length);
+  }
+
+  private emitCatch(kind: 'tell' | 'ask' | null): void {
+    this.caught = true;
+    this.emit({ t: 'catch', kind });
+  }
+
+  private emitPerson(p: InboxPerson): void {
+    if (this.shown === p.chat) return;
+    this.shown = p.chat;
+    this.emit({ t: 'person', person: this.personEvent(p) });
+  }
+
+  private emit(e: ServerEvent): void {
+    if (!this.cancelled) this.deps.emit(e);
+  }
+
+  private check(): void {
+    if (this.cancelled) throw new Cancelled();
+  }
+
+  /** Runs a step, and turns what it throws into one event and an end of nothing. */
+  private async guard(step: () => Promise<TurnEnd>): Promise<TurnEnd> {
+    try {
+      const end = await step();
+      return this.cancelled ? NOTHING : end;
+    } catch (err) {
+      if (this.cancelled || err instanceof Cancelled) return NOTHING;
+      if (err instanceof InboxError) {
+        const kind = err.kind === 'key' || err.kind === 'scope' ? 'chesly_key' : err.kind === 'plan' ? 'chesly_plan' : 'chesly_down';
+        this.emit({ t: 'error', kind });
+      } else {
+        this.emit({ t: 'error', kind: 'engine' });   // a JevError, or anything unexpected
+      }
+      return NOTHING;
+    }
+  }
+}

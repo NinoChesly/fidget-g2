@@ -1,0 +1,228 @@
+// Shared fakes for the engine's tests: a scripted Jev, a scripted writer, a recording inbox and an event recorder.
+// Nothing here touches the network.
+
+import type { ServerEvent } from '@fidget/shared';
+import type { Delivery, Inbox, InboxMessage, InboxPerson } from '../src/inbox/types';
+import { createSampleInbox } from '../src/inbox/sample';
+import { SAMPLE_CHATS } from '../src/inbox/sample-data';
+import type { Jev, JevQuestion } from '../src/jev/client';
+import type { Verb } from '../src/jev/questions';
+import { quoted } from '../src/quote';
+import type { AnthropicLike, StreamLike, WriteResult, Writer } from '../src/writer/claude';
+import type { WriteJob } from '../src/writer/prompts';
+
+export const NOW = new Date('2026-11-24T16:00:00Z');
+export const ZONE = 'Europe/Helsinki';
+/** The sample inbox's six names, in the order of the plan's table. */
+export const NAMES = ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin'];
+
+/** Lets every pending promise callback run. */
+export const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+// ---- events ----
+
+export function recorder(): { events: ServerEvent[]; emit: (e: ServerEvent) => void } {
+  const events: ServerEvent[] = [];
+  return { events, emit: (e) => { events.push(e); } };
+}
+
+// ---- Jev ----
+
+/** Person values are chat ids ('s_mia') or 'none'. Scan maps a message text to its score; the rest score 0.1. */
+export interface JevScript {
+  partial?: { for_fidget: number; person: string };
+  judge?: { for_fidget: number; verb: Verb; person: string };
+  scan?: Record<string, number>;
+  holdJudge?: boolean;   // the judge call waits for release()
+  throws?: Error;        // every call rejects with this
+  tokens?: number;       // tokens reported per call (default 100)
+}
+
+const P = 0.95;
+const pick = (key: string) => ({ choice: key, confidence: P, probabilities: { [key]: P } });
+
+function personAnswer(question: JevQuestion | undefined, chat: string | undefined) {
+  const key = (chat ?? 'none').replace(/\W/g, '_');
+  const offered = question?.type === 'choice' && key in question.criteria;
+  return pick(offered ? key : 'none');
+}
+
+/** What a scripted Jev answers to one call, read from the keys of the questions it is asked. */
+export function jevAnswers(script: JevScript, questions: Record<string, JevQuestion>): Record<string, unknown> {
+  if ('m0' in questions) {
+    const out: Record<string, unknown> = {};
+    for (const [key, q] of Object.entries(questions)) {
+      const own = q.instructions.split(' (Just before it,')[0];   // the message itself, not the one before it
+      const hit = Object.entries(script.scan ?? {}).find(([text]) => own.includes(quoted(text)));
+      out[key] = { noul: hit ? hit[1] : 0.1 };
+    }
+    return out;
+  }
+  if ('verb' in questions) {
+    const j = script.judge ?? { for_fidget: 0.1, verb: 'none' as Verb, person: 'none' };
+    return { for_fidget: { noul: j.for_fidget }, verb: pick(j.verb), person: personAnswer(questions.person, j.person) };
+  }
+  const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
+  return { for_fidget: { noul: p.for_fidget }, person: personAnswer(questions.person, p.person) };
+}
+
+export interface JevCall { state: Record<string, unknown>; questions: Record<string, JevQuestion> }
+
+export function scriptedJev(script: JevScript): Jev & { calls: JevCall[]; release(): void } {
+  const calls: JevCall[] = [];
+  let open: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { open = resolve; });
+  return {
+    calls,
+    release: () => open(),
+    async ask(state, questions) {
+      calls.push({ state, questions });
+      if (script.throws) throw script.throws;
+      if (script.holdJudge && 'verb' in questions) await gate;
+      return { answers: jevAnswers(script, questions), tokens: script.tokens ?? 100 };
+    },
+  };
+}
+
+/** A fetch that answers Jev's endpoint from a script, for code that builds its own Jev client. Other URLs go to `other`. */
+export function jevFetch(script: JevScript, other?: typeof fetch): typeof fetch & { jevCalls: JevCall[] } {
+  const jevCalls: JevCall[] = [];
+  const f = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!url.startsWith('https://api.typesafe.ai/')) {
+      if (!other) throw new Error(`jevFetch: unexpected ${url}`);
+      return other(input, init);
+    }
+    const body = JSON.parse(String(init?.body)) as JevCall;
+    jevCalls.push({ state: body.state, questions: body.questions });
+    if (script.throws) return new Response(null, { status: 503 });
+    const json = { model: 'jev-latest', answers: jevAnswers(script, body.questions), usage: { input_tokens: script.tokens ?? 100 } };
+    return new Response(JSON.stringify(json), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  return Object.assign(f as typeof fetch, { jevCalls });
+}
+
+// ---- the writer ----
+
+/** words: the line as it grows; the last one is the result. hold: the write waits for release(), even after an abort. */
+export interface WriteScript { words?: string[]; result?: WriteResult; hold?: boolean }
+
+function resultOf(job: WriteJob, s: WriteScript): WriteResult {
+  if (s.result) return s.result;
+  const text = s.words?.at(-1);
+  if (!text) return { ok: false, why: 'failed' };
+  if (job.kind === 'ask' && /^not found\.?$/i.test(text.trim())) return { ok: false, why: 'notfound' };
+  return { ok: true, text };
+}
+
+/** One script for every job, or one per job in order (the last one repeats). */
+export function scriptedWriter(scripts: WriteScript | WriteScript[] = {}): Writer & { jobs: WriteJob[]; release(): void } {
+  const list = Array.isArray(scripts) ? scripts : [scripts];
+  const jobs: WriteJob[] = [];
+  let waiting: (() => void)[] = [];
+  return {
+    jobs,
+    release: () => { const w = waiting; waiting = []; w.forEach((go) => go()); },
+    async write(job, onWords) {
+      const s = list[Math.min(jobs.length, list.length - 1)] ?? {};
+      jobs.push(job);
+      if (s.hold) await new Promise<void>((resolve) => waiting.push(resolve));
+      for (const w of s.words ?? []) onWords(w);
+      return resultOf(job, s);
+    },
+  };
+}
+
+/** An Anthropic client whose streams write the given lines, one per request (the last one repeats). */
+export function fakeAnthropic(lines: { words: string[]; stop?: string }[]): AnthropicLike & { calls: Record<string, unknown>[] } {
+  const calls: Record<string, unknown>[] = [];
+  return {
+    calls,
+    beta: {
+      messages: {
+        stream(params, options): StreamLike {
+          const line = lines[Math.min(calls.length, lines.length - 1)] ?? { words: [] };
+          calls.push(params);
+          const signal = options?.signal;
+          return {
+            async *[Symbol.asyncIterator]() {
+              let sent = '';
+              for (const w of line.words) {
+                if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+                yield { type: 'content_block_delta', delta: { type: 'text_delta', text: w.slice(sent.length) } };
+                sent = w;
+              }
+            },
+            finalMessage: async () => ({ stop_reason: line.stop ?? 'end_turn' }),
+          };
+        },
+      },
+    },
+  };
+}
+
+// ---- the inbox ----
+
+export interface InboxScript {
+  plant?: { chat: string; text: string };                 // one more message from the other person, the newest in the chat
+  fail?: { people?: Error; messages?: Error; send?: Error };
+  deliveries?: Delivery[];                                // delivery() answers these in order, then the last one again
+}
+
+export interface RecordingInbox extends Inbox {
+  reads: { chat: string; limit: number; before?: string }[];
+  queries: string[];
+  sends: { chat: string; text: string; key: string }[];
+}
+
+/** The sample inbox, recording what is asked of it, with an optional planted message and scripted failures. */
+export function recordingInbox(now: () => Date, script: InboxScript = {}): RecordingInbox {
+  const base = createSampleInbox(now);
+  const reads: RecordingInbox['reads'] = [];
+  const queries: string[] = [];
+  const sends: RecordingInbox['sends'] = [];
+  const deliveries = [...(script.deliveries ?? [])];
+  return {
+    sample: true,
+    reads,
+    queries,
+    sends,
+    async people(query) {
+      queries.push(query);
+      if (script.fail?.people) throw script.fail.people;
+      return base.people(query);
+    },
+    names: () => base.names(),
+    async messages(chat, limit, before) {
+      reads.push(before === undefined ? { chat, limit } : { chat, limit, before });
+      if (script.fail?.messages) throw script.fail.messages;
+      const plant = script.plant;
+      if (!plant || plant.chat !== chat) return base.messages(chat, limit, before);
+      const planted: InboxMessage = {
+        id: `${chat}_planted`, mine: false, from: SAMPLE_CHATS.find((c) => c.chat === chat)?.name ?? '', text: plant.text,
+        at: new Date(now().getTime() - 60_000).toISOString(),
+      };
+      const rest = await base.messages(chat, limit, before);
+      const fits = before === undefined || planted.at < before;
+      return (fits ? [planted, ...rest] : rest).slice(0, Math.min(limit, 100));
+    },
+    async send(chat, text, key) {
+      sends.push({ chat, text, key });
+      if (script.fail?.send) throw script.fail.send;
+      return base.send(chat, text, key);
+    },
+    async delivery(id) {
+      if (deliveries.length > 1) return deliveries.shift()!;
+      if (deliveries.length === 1) return deliveries[0];
+      return base.delivery(id);
+    },
+  };
+}
+
+/** A sample person by chat id, as the sample inbox would give it. */
+export async function samplePerson(chat: string): Promise<InboxPerson> {
+  const c = SAMPLE_CHATS.find((x) => x.chat === chat);
+  const found = c && (await createSampleInbox(() => NOW).people(c.name)).find((p) => p.chat === chat);
+  if (!found) throw new Error(`no sample person ${chat}`);
+  return found;
+}
