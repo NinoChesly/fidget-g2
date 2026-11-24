@@ -1,0 +1,141 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createCheslyInbox } from '../src/inbox/chesly';
+import { fake } from './fake-fetch';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('the Chesly inbox', () => {
+  it('is not the sample', () => {
+    expect(createCheslyInbox({ key: 'k', fetch: fake([]).fetch }).sample).toBe(false);
+  });
+
+  it('asks for direct chats by name and keeps only people', async () => {
+    const { fetch, calls } = fake([{ status: 200, json: { chats: [
+      { id: 'chat_a', network: 'telegram', name: 'Mia Korhonen', type: 'dm', last_message_at: '2026-11-24T10:00:00Z', is_archived: false, is_message_request: false },
+      { id: 'chat_b', network: 'telegram', name: 'Mia fans', type: 'group', last_message_at: null, is_archived: false, is_message_request: false },
+      { id: 'chat_c', network: 'slack', name: 'Mia Old', type: 'dm', last_message_at: null, is_archived: true, is_message_request: false },
+    ], next_cursor: null } }]);
+    const people = await createCheslyInbox({ key: 'ck_live_x', fetch }).people('Mia');
+    expect(calls[0].url).toBe('https://api.chesly.app/v1/chats?q=Mia&sort=recent&limit=10');
+    expect(calls[0].headers.authorization).toBe('Bearer ck_live_x');
+    expect(people).toEqual([{ name: 'Mia Korhonen', network: 'telegram', chat: 'chat_a', lastAt: '2026-11-24T10:00:00Z' }]);
+  });
+
+  it('drops message requests and encodes the query', async () => {
+    const { fetch, calls } = fake([{ status: 200, json: { chats: [
+      { id: 'chat_r', network: 'whatsapp', name: 'Ann Stranger', type: 'dm', last_message_at: null, is_archived: false, is_message_request: true },
+    ], next_cursor: null } }]);
+    expect(await createCheslyInbox({ key: 'k', fetch, base: 'https://example.test' }).people('Ann & co')).toEqual([]);
+    expect(calls[0].url).toBe('https://example.test/v1/chats?q=Ann+%26+co&sort=recent&limit=10');
+  });
+
+  it('lists the names of recent direct chats', async () => {
+    const { fetch, calls } = fake([{ status: 200, json: { chats: [
+      { id: 'chat_a', network: 'telegram', name: 'Mia Korhonen', type: 'dm', last_message_at: '2026-11-24T10:00:00Z', is_archived: false, is_message_request: false },
+      { id: 'chat_b', network: 'telegram', name: 'Mia fans', type: 'group', last_message_at: null, is_archived: false, is_message_request: false },
+      { id: 'chat_d', network: 'discord', name: 'Leo Salminen', type: 'dm', last_message_at: '2026-11-21T10:00:00Z', is_archived: false, is_message_request: false },
+    ], next_cursor: null } }]);
+    expect(await createCheslyInbox({ key: 'k', fetch }).names()).toEqual(['Mia Korhonen', 'Leo Salminen']);
+    expect(calls[0].url).toBe('https://api.chesly.app/v1/chats?sort=recent&limit=50');
+  });
+
+  it('reads messages, skipping deleted and empty ones, and pages with before', async () => {
+    const { fetch, calls } = fake([{ status: 200, json: { messages: [
+      { id: 'm3', text: 'See you there', sent_at: '2026-11-20T09:00:00Z', deleted: false, sender: { name: 'Mia Korhonen', is_me: false } },
+      { id: 'm2', text: 'gone', sent_at: '2026-11-20T08:00:00Z', deleted: true, sender: { name: 'Mia Korhonen', is_me: false } },
+      { id: 'm1b', text: null, sent_at: '2026-11-20T07:30:00Z', deleted: false, sender: { name: 'Mia Korhonen', is_me: false } },
+      { id: 'm1c', text: '', sent_at: '2026-11-20T07:20:00Z', deleted: false, sender: { name: 'Mia Korhonen', is_me: false } },
+      { id: 'm1', text: 'On my way', sent_at: '2026-11-20T07:00:00Z', deleted: false, sender: { name: 'Me', is_me: true } },
+    ], next_cursor: null } }]);
+    const messages = await createCheslyInbox({ key: 'k', fetch }).messages('chat_a', 500, '2026-11-20T10:00:00Z');
+    expect(calls[0].url).toBe('https://api.chesly.app/v1/chats/chat_a/messages?limit=100&before=2026-11-20T10%3A00%3A00Z');
+    expect(calls[0].method).toBe('GET');
+    expect(messages).toEqual([
+      { id: 'm3', mine: false, from: 'Mia Korhonen', text: 'See you there', at: '2026-11-20T09:00:00Z' },
+      { id: 'm1', mine: true, from: 'Me', text: 'On my way', at: '2026-11-20T07:00:00Z' },
+    ]);
+  });
+
+  it('reads the first page without before', async () => {
+    const { fetch, calls } = fake([{ status: 200, json: { messages: [], next_cursor: null } }]);
+    expect(await createCheslyInbox({ key: 'k', fetch }).messages('chat/a', 20)).toEqual([]);
+    expect(calls[0].url).toBe('https://api.chesly.app/v1/chats/chat%2Fa/messages?limit=20');
+  });
+
+  it('sends with the idempotency key and a JSON body', async () => {
+    const { fetch, calls } = fake([{ status: 201, json: { id: 'msg_1', delivery: { status: 'queued', error: null } } }]);
+    const out = await createCheslyInbox({ key: 'k', fetch }).send('chat_a', 'I owe you $20 "soon"', 'draft-1');
+    expect(calls[0].url).toBe('https://api.chesly.app/v1/chats/chat_a/messages');
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].headers['idempotency-key']).toBe('draft-1');
+    expect(calls[0].headers['content-type']).toBe('application/json');
+    expect(JSON.parse(calls[0].body)).toEqual({ text: 'I owe you $20 "soon"' });
+    expect(out).toEqual({ id: 'msg_1', delivery: { status: 'queued', certain: true } });
+  });
+
+  it('reads a null delivery as sent', async () => {
+    const { fetch } = fake([{ status: 201, json: { id: 'msg_2', delivery: null } }]);
+    expect(await createCheslyInbox({ key: 'k', fetch }).send('chat_a', 'hi', 'draft-2'))
+      .toEqual({ id: 'msg_2', delivery: { status: 'sent', certain: true } });
+  });
+
+  it('reads an uncertain failure', async () => {
+    const { fetch, calls } = fake([{ status: 200, json: { id: 'msg_1', delivery: { status: 'failed', error: { code: 'timeout', certain: false } } } }]);
+    expect(await createCheslyInbox({ key: 'k', fetch }).delivery('msg_1')).toEqual({ status: 'failed', certain: false });
+    expect(calls[0].url).toBe('https://api.chesly.app/v1/messages/msg_1');
+  });
+
+  it('reads a certain failure and a delivered message', async () => {
+    const { fetch } = fake([
+      { status: 200, json: { id: 'msg_1', delivery: { status: 'failed', error: { code: 'rejected', certain: true } } } },
+      { status: 200, json: { id: 'msg_1', delivery: { status: 'delivered', error: null } } },
+    ]);
+    const inbox = createCheslyInbox({ key: 'k', fetch });
+    expect(await inbox.delivery('msg_1')).toEqual({ status: 'failed', certain: true });
+    expect(await inbox.delivery('msg_1')).toEqual({ status: 'delivered', certain: true });
+  });
+
+  it.each([
+    [401, 'invalid_api_key', 'key'], [402, 'api_plan_required', 'plan'], [403, 'insufficient_scope', 'scope'],
+    [429, 'send_limit_reached', 'limit'], [409, 'message_request', 'refused'], [503, 'upstream_unavailable', 'down'],
+    [429, 'rate_limited', 'limit'], [404, 'chat_not_found', 'refused'], [422, 'text_too_long', 'refused'],
+    [400, 'unsupported_chat', 'refused'], [418, 'something_else', 'refused'], [500, 'internal', 'down'],
+  ])('turns %i %s into %s', async (status, code, kind) => {
+    const { fetch } = fake([{ status, json: { type: 'about:blank', title: 'x', status, code } }]);
+    await expect(createCheslyInbox({ key: 'k', fetch }).send('chat_a', 'hi', 'draft-1')).rejects.toMatchObject({ kind });
+  });
+
+  it('carries retry_after on a limit', async () => {
+    const { fetch } = fake([{ status: 429, json: { status: 429, code: 'send_limit_reached', retry_after: 12 } }]);
+    await expect(createCheslyInbox({ key: 'k', fetch }).send('chat_a', 'hi', 'draft-1'))
+      .rejects.toMatchObject({ kind: 'limit', retryIn: 12 });
+  });
+
+  it('maps an error without a body by its status', async () => {
+    const { fetch } = fake([{ status: 401 }, { status: 502 }]);
+    const inbox = createCheslyInbox({ key: 'k', fetch });
+    await expect(inbox.people('Mia')).rejects.toMatchObject({ kind: 'key' });
+    await expect(inbox.people('Mia')).rejects.toMatchObject({ kind: 'down' });
+  });
+
+  it('turns a thrown fetch into down', async () => {
+    const { fetch } = fake([{ throws: true }]);
+    await expect(createCheslyInbox({ key: 'k', fetch }).messages('chat_a', 10)).rejects.toMatchObject({ kind: 'down' });
+  });
+
+  it('turns six seconds of silence into down', async () => {
+    vi.useFakeTimers();
+    const { fetch } = fake([{ hangs: true }]);
+    const pending = createCheslyInbox({ key: 'k', fetch }).messages('chat_a', 10);
+    const settled = expect(pending).rejects.toMatchObject({ kind: 'down' });
+    await vi.advanceTimersByTimeAsync(6000);
+    await settled;
+  });
+
+  it('turns a garbled answer into down', async () => {
+    const { fetch } = fake([{ status: 200, json: { nothing: true } }]);
+    await expect(createCheslyInbox({ key: 'k', fetch }).people('Mia')).rejects.toMatchObject({ kind: 'down' });
+  });
+});
