@@ -1,0 +1,460 @@
+// The bench: talks to a running Fidget server over its WebSocket and times each line.
+//
+//   npm run bench -w bench -- [--typed] [--audio] [--url ws://127.0.0.1:8787/session] [--repeat 3] [--tag name]
+//   npm run bench -w bench -- --account --lines <file.json>     (the key comes from CHESLY_API_KEY)
+//
+// Typed: sends each line as a typed sentence, times the first `words` and the `draft` or `answer`.
+// Audio: streams each line's WAV at real time in 100 ms frames, then 3 s of silence, and times the
+// heard sentence, the first `words` and the `draft` or `answer` from the last voiced frame.
+// Not for Fidget (typed runs only): says 40 lines meant for someone else and counts those that caught.
+// Every line run opens a fresh sample session. A `renew` closes the session and opens a new one.
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import type { ClientMessage, Person, ServerEvent } from '@fidget/shared';
+import { LINES, NOT_FOR_FIDGET, type Line } from './lines.ts';
+import { summarize } from './stats.ts';
+
+const HERE = import.meta.dirname;
+const SAMPLE_RATE = 16_000;
+const FRAME_MS = 100;
+const FRAME_BYTES = (SAMPLE_RATE * 2 * FRAME_MS) / 1000; // 16-bit mono
+const SILENCE_FRAMES = 3000 / FRAME_MS;
+const VOICED_RMS = 500; // of 32 768: a frame louder than this is speech
+const LINE_TIMEOUT_MS = 20_000;
+const QUIET_MS = 4_000; // a not-for-Fidget line is over after this long with no event
+const OPEN_TRIES = 6;
+const OPEN_RETRY_MS = 10_000; // the server lets one address open 60 sessions a minute
+
+type Mode = 'typed' | 'audio';
+type Hello = Extract<ClientMessage, { t: 'hello' }>;
+interface Logged { at: number; e: ServerEvent }
+
+interface LineRun {
+  id: string;
+  repeat: number;
+  mode: Mode;
+  right: boolean;
+  why: string | null; // what was wrong, null when right
+  got: { kind: 'ask' | 'tell' | null; person: string | null; text: string | null };
+  ms: { heard: number | null; firstWords: number | null; done: number | null };
+}
+
+// ---------- the session ----------
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+class Client {
+  readonly log: Logged[] = [];
+  closed = false;
+  private wake: (() => void)[] = [];
+  private readonly ws: WebSocket;
+
+  private constructor(ws: WebSocket) {
+    this.ws = ws;
+    ws.addEventListener('message', (m) => {
+      if (typeof m.data !== 'string') return;
+      let e: ServerEvent;
+      try {
+        e = JSON.parse(m.data) as ServerEvent;
+      } catch {
+        return;
+      }
+      this.log.push({ at: performance.now(), e });
+      this.poke();
+    });
+    ws.addEventListener('close', () => {
+      this.closed = true;
+      this.poke();
+    });
+  }
+
+  static async open(url: string, hello: Hello): Promise<Client> {
+    let last: unknown = null;
+    for (let i = 0; i < OPEN_TRIES; i += 1) {
+      if (i > 0) await sleep(OPEN_RETRY_MS);
+      try {
+        return await Client.openOnce(url, hello);
+      } catch (err) {
+        last = err;
+      }
+    }
+    throw new Error(`could not open a session at ${url}: ${String(last)}`);
+  }
+
+  private static async openOnce(url: string, hello: Hello): Promise<Client> {
+    const ws = new WebSocket(url);
+    ws.binaryType = 'arraybuffer';
+    await new Promise<void>((resolve, reject) => {
+      ws.addEventListener('open', () => resolve(), { once: true });
+      ws.addEventListener('error', () => reject(new Error('refused')), { once: true });
+    });
+    const c = new Client(ws);
+    c.send(hello);
+    const ready = await c.waitFor((e) => e.t === 'ready' || e.t === 'error', 0, 10_000);
+    if (ready?.e.t !== 'ready') {
+      c.close();
+      throw new Error(ready ? `error ${(ready.e as { kind: string }).kind}` : 'no ready');
+    }
+    return c;
+  }
+
+  get renewed(): boolean {
+    return this.log.some((l) => l.e.t === 'renew');
+  }
+
+  send(m: ClientMessage): void {
+    if (!this.closed) this.ws.send(JSON.stringify(m));
+  }
+
+  sendAudio(bytes: Uint8Array): void {
+    if (!this.closed) this.ws.send(bytes);
+  }
+
+  close(): void {
+    this.closed = true;
+    try {
+      this.ws.close();
+    } catch {
+      // already closing
+    }
+    this.poke();
+  }
+
+  /** The first logged event from index `from` on that matches, or null on a timeout, a close, or `quietMs` with no event. */
+  async waitFor(match: (e: ServerEvent) => boolean, from: number, timeoutMs: number, quietMs?: number): Promise<Logged | null> {
+    const deadline = performance.now() + timeoutMs;
+    let seen = from;
+    for (;;) {
+      for (; seen < this.log.length; seen += 1) if (match(this.log[seen].e)) return this.log[seen];
+      const now = performance.now();
+      const lastAt = this.log.length > from ? this.log[this.log.length - 1].at : null;
+      if (this.closed || now >= deadline) return null;
+      if (quietMs !== undefined && lastAt !== null && now - lastAt >= quietMs) return null;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(done, Math.min(deadline - now, quietMs ?? Infinity));
+        function done() {
+          clearTimeout(timer);
+          resolve();
+        }
+        this.wake.push(done);
+      });
+    }
+  }
+
+  private poke(): void {
+    const w = this.wake;
+    this.wake = [];
+    for (const f of w) f();
+  }
+}
+
+// ---------- judging a result ----------
+
+const ENDS = new Set<ServerEvent['t']>(['draft', 'answer', 'notfound', 'dismiss', 'error']);
+
+function hasWord(text: string, word: string): boolean {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
+}
+
+function judge(line: Line, end: ServerEvent | null): Pick<LineRun, 'right' | 'why' | 'got'> {
+  const got: LineRun['got'] = { kind: null, person: null, text: null };
+  if (end === null) return { right: false, why: 'timeout', got };
+  let person: Person | null = null;
+  if (end.t === 'draft') {
+    got.kind = 'tell';
+    got.text = end.text;
+    person = end.person;
+  } else if (end.t === 'answer') {
+    got.kind = 'ask';
+    got.text = end.text;
+    person = end.person;
+  } else if (end.t === 'notfound') {
+    person = end.person;
+  } else if (end.t === 'error') {
+    return { right: false, why: `error ${end.kind}`, got };
+  } else if (end.t === 'dismiss') {
+    return { right: false, why: `dismiss ${end.why}`, got };
+  }
+  got.person = person?.name ?? null;
+  if (got.kind !== line.kind) return { right: false, why: `kind ${got.kind ?? end.t}`, got };
+  if (got.person !== line.person) return { right: false, why: `person ${got.person ?? 'none'}`, got };
+  const missing = line.holds.find((group) => !group.some((w) => hasWord(got.text ?? '', w)));
+  if (missing) return { right: false, why: `missing ${missing.join('/')}`, got };
+  return { right: true, why: null, got };
+}
+
+// ---------- the audio ----------
+
+/** The PCM samples of a 16 kHz, 16-bit, mono WAV, walking its chunks (say writes JUNK and FLLR ones). */
+function readPcm(file: string): Uint8Array {
+  const buf = readFileSync(file);
+  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') throw new Error(`${file}: not a WAV`);
+  let fmtOk = false;
+  for (let at = 12; at + 8 <= buf.length; ) {
+    const id = buf.toString('ascii', at, at + 4);
+    const size = buf.readUInt32LE(at + 4);
+    const body = at + 8;
+    if (id === 'fmt ') {
+      fmtOk = buf.readUInt16LE(body) === 1 && buf.readUInt16LE(body + 2) === 1 && buf.readUInt32LE(body + 4) === SAMPLE_RATE && buf.readUInt16LE(body + 14) === 16;
+      if (!fmtOk) throw new Error(`${file}: not PCM, 16 kHz, 16-bit, mono`);
+    }
+    if (id === 'data') {
+      if (!fmtOk) throw new Error(`${file}: data before fmt`);
+      return new Uint8Array(buf.buffer, buf.byteOffset + body, Math.min(size, buf.length - body));
+    }
+    at = body + size + (size % 2);
+  }
+  throw new Error(`${file}: no data chunk`);
+}
+
+function frames(pcm: Uint8Array): Uint8Array[] {
+  const out: Uint8Array[] = [];
+  for (let at = 0; at < pcm.length; at += FRAME_BYTES) {
+    const frame = new Uint8Array(FRAME_BYTES); // the last one is padded with silence
+    frame.set(pcm.subarray(at, Math.min(at + FRAME_BYTES, pcm.length)));
+    out.push(frame);
+  }
+  return out;
+}
+
+function rms(frame: Uint8Array): number {
+  const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+  let sum = 0;
+  for (let i = 0; i < frame.length; i += 2) sum += view.getInt16(i, true) ** 2;
+  return Math.sqrt(sum / (frame.length / 2));
+}
+
+// ---------- one line ----------
+
+function sampleHello(listen: Hello['listen']): Hello {
+  return { t: 'hello', v: 1, mode: 'sample', listen, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+}
+
+function firstAfter(c: Client, from: number, t: ServerEvent['t'], extra: (e: ServerEvent) => boolean = () => true): Logged | null {
+  return c.log.slice(from).find((l) => l.e.t === t && extra(l.e)) ?? null;
+}
+
+const since = (l: Logged | null, t0: number) => (l === null ? null : Math.round(l.at - t0));
+
+async function runTyped(url: string, hello: Hello, line: Line, repeat: number): Promise<LineRun> {
+  const c = await Client.open(url, hello);
+  try {
+    const t0 = performance.now();
+    c.send({ t: 'say', text: line.say });
+    const end = await c.waitFor((e) => ENDS.has(e.t), 0, LINE_TIMEOUT_MS);
+    return {
+      id: line.id,
+      repeat,
+      mode: 'typed',
+      ...judge(line, end?.e ?? null),
+      ms: { heard: null, firstWords: since(firstAfter(c, 0, 'words'), t0), done: end && (end.e.t === 'draft' || end.e.t === 'answer') ? since(end, t0) : null },
+    };
+  } finally {
+    c.close();
+  }
+}
+
+async function runAudio(url: string, line: Line, repeat: number): Promise<LineRun> {
+  const voiced = frames(readPcm(join(HERE, 'fixtures', `${line.id}.wav`)));
+  let lastVoiced = voiced.length - 1;
+  while (lastVoiced > 0 && rms(voiced[lastVoiced]) < VOICED_RMS) lastVoiced -= 1;
+  const all = [...voiced, ...Array.from({ length: SILENCE_FRAMES }, () => new Uint8Array(FRAME_BYTES))];
+
+  const c = await Client.open(url, sampleHello('always'));
+  try {
+    const start = performance.now();
+    let tEnd = start;
+    for (let i = 0; i < all.length && !c.closed; i += 1) {
+      const due = start + i * FRAME_MS;
+      const wait = due - performance.now();
+      if (wait > 0) await sleep(wait);
+      c.sendAudio(all[i]);
+      if (i === lastVoiced) tEnd = performance.now();
+    }
+    const left = LINE_TIMEOUT_MS - (performance.now() - tEnd);
+    const end = await c.waitFor((e) => ENDS.has(e.t), 0, Math.max(left, 0));
+    return {
+      id: line.id,
+      repeat,
+      mode: 'audio',
+      ...judge(line, end?.e ?? null),
+      ms: {
+        heard: since(firstAfter(c, 0, 'heard', (e) => e.t === 'heard' && e.final), tEnd),
+        firstWords: since(firstAfter(c, 0, 'words'), tEnd),
+        done: end && (end.e.t === 'draft' || end.e.t === 'answer') ? since(end, tEnd) : null,
+      },
+    };
+  } finally {
+    c.close();
+  }
+}
+
+/** Says each line with heard: true on an always-listening session and counts the lines that caught. */
+async function runNotForFidget(url: string): Promise<{ caught: number; of: number; lines: string[] }> {
+  const caughtLines: string[] = [];
+  let c: Client | null = null;
+  try {
+    for (const say of NOT_FOR_FIDGET) {
+      if (c === null || c.closed || c.renewed) {
+        c?.close();
+        c = await Client.open(url, sampleHello('always'));
+      }
+      const from = c.log.length;
+      c.send({ t: 'say', text: say, heard: true });
+      await c.waitFor((e) => ENDS.has(e.t), from, LINE_TIMEOUT_MS, QUIET_MS);
+      if (firstAfter(c, from, 'catch')) caughtLines.push(say);
+      if (firstAfter(c, from, 'draft')) {
+        const mark = c.log.length;
+        c.send({ t: 'drop' });
+        await c.waitFor((e) => e.t === 'dismiss', mark, 5_000);
+      }
+    }
+  } finally {
+    c?.close();
+  }
+  return { caught: caughtLines.length, of: NOT_FOR_FIDGET.length, lines: caughtLines };
+}
+
+// ---------- the report ----------
+
+const fmt = (n: number) => (Number.isNaN(n) ? '-' : String(Math.round(n)));
+
+function present(values: (number | null)[]): number[] {
+  return values.filter((v): v is number => v !== null);
+}
+
+function table(mode: Mode, runs: LineRun[]): string {
+  const rows: string[][] = [['line', 'right', ...(mode === 'audio' ? ['heard p50', 'p90'] : []), 'first word p50', 'p90', 'whole line p50', 'p90', 'wrong']];
+  const ids = [...new Set(runs.map((r) => r.id))];
+  for (const id of ids) {
+    const mine = runs.filter((r) => r.id === id);
+    const h = summarize(present(mine.map((r) => r.ms.heard)));
+    const w = summarize(present(mine.map((r) => r.ms.firstWords)));
+    const d = summarize(present(mine.map((r) => r.ms.done)));
+    rows.push([
+      id,
+      `${mine.filter((r) => r.right).length}/${mine.length}`,
+      ...(mode === 'audio' ? [fmt(h.p50), fmt(h.p90)] : []),
+      fmt(w.p50),
+      fmt(w.p90),
+      fmt(d.p50),
+      fmt(d.p90),
+      [...new Set(mine.filter((r) => !r.right).map((r) => r.why))].join(', '),
+    ]);
+  }
+  const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
+  return rows.map((r) => r.map((cell, i) => cell.padEnd(widths[i])).join('  ').trimEnd()).join('\n');
+}
+
+function totals(runs: LineRun[]) {
+  return {
+    runs: runs.length,
+    right: runs.filter((r) => r.right).length,
+    heard: summarize(present(runs.map((r) => r.ms.heard))),
+    firstWords: summarize(present(runs.map((r) => r.ms.firstWords))),
+    done: summarize(present(runs.map((r) => r.ms.done))),
+  };
+}
+
+function printTotals(mode: Mode, t: ReturnType<typeof totals>): void {
+  console.log(`\n${t.right} of ${t.runs} line runs right (kind, person and holds).`);
+  const from = mode === 'audio' ? 'from the end of speech' : 'from the typed line';
+  const show = (name: string, s: { n: number; p50: number; p90: number; max: number }) =>
+    console.log(`  ${name.padEnd(16)} median ${fmt(s.p50)} ms, slowest in ten ${fmt(s.p90)} ms, max ${fmt(s.max)} ms (n ${s.n})`);
+  console.log(`Times ${from}:`);
+  if (mode === 'audio') show('heard sentence', t.heard);
+  show('first word', t.firstWords);
+  show('whole line', t.done);
+}
+
+function resultFile(mode: Mode, tag: string | undefined): string {
+  const dir = join(HERE, 'results');
+  mkdirSync(dir, { recursive: true });
+  const base = `${new Date().toISOString().slice(0, 10)}-${mode}${tag ? `-${tag.replace(/[^\w.-]/g, '_')}` : ''}`;
+  let file = join(dir, `${base}.json`);
+  for (let i = 2; existsSync(file); i += 1) file = join(dir, `${base}-${i}.json`);
+  return file;
+}
+
+// ---------- the run ----------
+
+function readAccountLines(file: string): Line[] {
+  const raw: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const ok = (l: unknown): l is Line => {
+    const x = l as Line;
+    return typeof x === 'object' && x !== null && typeof x.id === 'string' && typeof x.say === 'string' && (x.kind === 'ask' || x.kind === 'tell') &&
+      typeof x.person === 'string' && Array.isArray(x.holds) && x.holds.every((g) => Array.isArray(g) && g.every((w) => typeof w === 'string'));
+  };
+  if (!Array.isArray(raw) || !raw.every(ok)) throw new Error('--lines must hold a JSON array of { id, say, kind, person, holds }');
+  return raw;
+}
+
+async function main(): Promise<void> {
+  const { values } = parseArgs({
+    options: {
+      typed: { type: 'boolean', default: false },
+      audio: { type: 'boolean', default: false },
+      url: { type: 'string', default: 'ws://127.0.0.1:8787/session' },
+      repeat: { type: 'string', default: '1' },
+      tag: { type: 'string' },
+      account: { type: 'boolean', default: false },
+      lines: { type: 'string' },
+    },
+  });
+  const repeat = Number(values.repeat);
+  if (!Number.isInteger(repeat) || repeat < 1) throw new Error('--repeat must be a whole number of 1 or more');
+  const url = values.url;
+
+  if (values.account) {
+    // The owner's own account: typed lines only, nothing written into the repository, no text printed.
+    const key = process.env.CHESLY_API_KEY ?? '';
+    if (!/^ck_live_\S{16,}$/.test(key)) throw new Error('--account needs a Chesly key in CHESLY_API_KEY');
+    if (!values.lines) throw new Error('--account needs --lines <file.json> from outside the repository');
+    const lines = readAccountLines(values.lines);
+    const hello: Hello = { t: 'hello', v: 1, mode: 'account', cheslyKey: key, listen: 'hold', zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+    const runs: LineRun[] = [];
+    for (let r = 1; r <= repeat; r += 1) for (const line of lines) runs.push(await runTyped(url, hello, line, r));
+    console.log(table('typed', runs));
+    printTotals('typed', totals(runs));
+    return;
+  }
+
+  const modes: Mode[] = [];
+  if (values.typed || !values.audio) modes.push('typed');
+  if (values.audio) modes.push('audio');
+
+  for (const mode of modes) {
+    console.log(`\n${mode} bench against ${url}, ${LINES.length} lines, ${repeat} repeat(s)`);
+    const runs: LineRun[] = [];
+    for (let r = 1; r <= repeat; r += 1) {
+      for (const line of LINES) {
+        const run = mode === 'typed' ? await runTyped(url, sampleHello('hold'), line, r) : await runAudio(url, line, r);
+        runs.push(run);
+        process.stdout.write(run.right ? '.' : 'x');
+      }
+    }
+    process.stdout.write('\n');
+    console.log(table(mode, runs));
+    const t = totals(runs);
+    printTotals(mode, t);
+
+    let notForFidget: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
+    if (mode === 'typed') {
+      notForFidget = await runNotForFidget(url);
+      console.log(`Not for Fidget: ${notForFidget.caught} of ${notForFidget.of} lines caught (should be 0).`);
+    }
+
+    const file = resultFile(mode, values.tag);
+    const result = { at: new Date().toISOString(), url, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, runs };
+    writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
+    console.log(`Wrote ${file}`);
+  }
+}
+
+main().catch((err: unknown) => {
+  console.error(`bench: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});
