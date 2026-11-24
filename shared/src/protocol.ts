@@ -4,8 +4,8 @@
 export const PROTOCOL_VERSION = 1;
 
 export type ClientMessage =
-  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all' }
-  | { t: 'say'; text: string; heard?: boolean }   // a typed sentence; heard: true sends it through the judge like speech
+  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine' }
+  | { t: 'say'; text: string; heard?: boolean; who?: 'self' | 'other' }   // a typed sentence; heard: true sends it through the judge like speech; who: whose voice a heard line is in; without it, the wearer's
   | { t: 'hold'; on: boolean }
   | { t: 'send'; draft: string }
   | { t: 'drop' }
@@ -13,21 +13,25 @@ export type ClientMessage =
   | { t: 'record'; off: boolean }
   | { t: 'listen'; mode: 'always' | 'hold' }
   | { t: 'people'; picked: string[] | 'all' }     // whose new messages may come to the lens: chat ids, or every direct chat
-  | { t: 'now' };                                  // a tap on a dark lens: who is waiting on the wearer
+  | { t: 'now' }                                   // a tap on a dark lens: who is waiting on the wearer
+  | { t: 'voice'; who: 'self' | 'other' }         // the audio frames that follow are in this voice
+  | { t: 'voices'; mode: 'all' | 'mine' }          // whose voices Fidget may hear
+  | { t: 'hush' };                                 // no whispers for five minutes
 
 export interface Person { name: string; network: string; chat: string; others: number }
 export interface Bubble { from: string; mine: boolean; at: string; text: string }
 export interface Source { from: string; network: string; at: string; text: string; mine: boolean; thread: Bubble[]; hit: number }   // thread: up to four messages of the chat in time order; the source message is thread[hit]
 
 export type ServerEvent =
-  | { t: 'ready'; v: 1; mode: 'sample' | 'account'; listen: 'always' | 'hold' }
+  | { t: 'ready'; v: 1; mode: 'sample' | 'account'; listen: 'always' | 'hold'; voices: 'all' | 'mine' }
   | { t: 'heard'; text: string; final: boolean }  // what the wearer said; the lens shows it only inside a catch
   | { t: 'catch'; kind: 'tell' | 'ask' | null }
   | { t: 'person'; person: Person }
   | { t: 'step'; step: 'finding' | 'reading' | 'further' | 'writing' }
   | { t: 'words'; text: string }                  // the line so far, cumulative
   | { t: 'draft'; id: string; person: Person; text: string }
-  | { t: 'answer'; text: string; person: Person | null; source: Source | null }   // both null when the answer is not about one chat
+  | { t: 'whisper'; asked: string }               // an answer nobody asked him for is on its way: its `words` follow, then `answer` with quiet
+  | { t: 'answer'; text: string; person: Person | null; source: Source | null; quiet?: boolean }   // both null when the answer is not about one chat; quiet: a whisper
   | { t: 'notfound'; person: Person | null }       // null: no person could be told from the line
   | { t: 'sending'; id: string }
   | { t: 'sent'; id: string; at: string; sample: boolean }
@@ -52,6 +56,14 @@ function isListen(x: unknown): x is 'always' | 'hold' {
   return x === 'always' || x === 'hold';
 }
 
+function isVoices(x: unknown): x is 'all' | 'mine' {
+  return x === 'all' || x === 'mine';
+}
+
+function isWho(x: unknown): x is 'self' | 'other' {
+  return x === 'self' || x === 'other';
+}
+
 function stringOf(x: unknown, min: number, max: number): string | null {
   return typeof x === 'string' && x.length >= min && x.length <= max ? x : null;
 }
@@ -72,7 +84,8 @@ function hello(m: Fields): ClientMessage | null {
   if (zone === null) return null;
   const picked = m.picked === undefined ? undefined : pickedOf(m.picked);
   if (picked === null) return null;
-  const pick = picked === undefined ? {} : { picked };
+  if (m.voices !== undefined && !isVoices(m.voices)) return null;
+  const pick = { ...(picked === undefined ? {} : { picked }), ...(m.voices === undefined ? {} : { voices: m.voices }) };
   const key = typeof m.cheslyKey === 'string' && CHESLY_KEY.test(m.cheslyKey) ? m.cheslyKey : null;
   if (m.mode === 'account') {
     if (key === null) return null;
@@ -99,7 +112,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const text = f.text.trim();
       if (text.length === 0 || text.length > SAY_MAX) return null;
       if (f.heard !== undefined && typeof f.heard !== 'boolean') return null;
-      return typeof f.heard === 'boolean' ? { t: 'say', text, heard: f.heard } : { t: 'say', text };
+      if (typeof f.heard !== 'boolean') return { t: 'say', text };
+      // Whose voice counts only for a heard line.
+      if (f.heard !== true || f.who === undefined) return { t: 'say', text, heard: f.heard };
+      return isWho(f.who) ? { t: 'say', text, heard: true, who: f.who } : null;
     }
     case 'hold':
       return typeof f.on === 'boolean' ? { t: 'hold', on: f.on } : null;
@@ -121,6 +137,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'now':
       return { t: 'now' };
+    case 'voice':
+      return isWho(f.who) ? { t: 'voice', who: f.who } : null;
+    case 'voices':
+      return isVoices(f.mode) ? { t: 'voices', mode: f.mode } : null;
+    case 'hush':
+      return { t: 'hush' };
     default:
       return null;
   }

@@ -93,7 +93,7 @@ describe('a session', () => {
     expect(s.fetch.jevCalls).toHaveLength(0);
     await s.session.onText(HELLO);
     expect(s.events.map((e) => e.t)).toEqual(['ready', 'chats']);
-    expect(s.events[0]).toEqual({ t: 'ready', v: 1, mode: 'sample', listen: 'always' });
+    expect(s.events[0]).toEqual({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' });
     await s.session.onText(HELLO.replace('always', 'hold'));
     expect(s.events).toHaveLength(2);
   });
@@ -112,7 +112,7 @@ describe('a session', () => {
     expect(s.events).toEqual([{ t: 'error', kind: 'off' }, { t: 'error', kind: 'off' }]);
     await s.session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'always', zone: 'Europe/Helsinki' }));
     expect(s.events.slice(2).map((e) => e.t)).toEqual(['ready', 'chats']);
-    expect(s.events[2]).toEqual({ t: 'ready', v: 1, mode: 'account', listen: 'always' });
+    expect(s.events[2]).toEqual({ t: 'ready', v: 1, mode: 'account', listen: 'always', voices: 'all' });
     await s.session.onText(HELLO);
     expect(s.events).toHaveLength(4);
   });
@@ -308,7 +308,14 @@ describe('a session', () => {
   it('changes the listening mode and says ready again', async () => {
     const s = await sample(MIA_TELL);
     await s.session.onText('{"t":"listen","mode":"hold"}');
-    expect(s.events.at(-1)).toEqual({ t: 'ready', v: 1, mode: 'sample', listen: 'hold' });
+    expect(s.events.at(-1)).toEqual({ t: 'ready', v: 1, mode: 'sample', listen: 'hold', voices: 'all' });
+  });
+
+  it('takes whose voices it may hear from hello, and changes it and says ready again', async () => {
+    const s = await sample({ ...MIA_TELL, hello: HELLO.replace('"picked":[]', '"picked":[],"voices":"mine"') });
+    expect(s.events[0]).toEqual({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'mine' });
+    await s.session.onText('{"t":"voices","mode":"all"}');
+    expect(s.events.at(-1)).toEqual({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' });
   });
 
   it('asks for a new session once the call budget is used and nothing is waiting', async () => {

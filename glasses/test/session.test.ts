@@ -52,7 +52,7 @@ class FakeSocket implements WebSocketLike {
   }
 }
 
-const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always' };
+const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' };
 
 function setup(hello: Hello = { mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' }) {
   const clock = fakeClock(1_000);

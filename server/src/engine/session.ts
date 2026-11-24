@@ -57,6 +57,7 @@ export class Session {
   private opening = false;
   private mode: 'sample' | 'account' = 'sample';
   private listen: 'always' | 'hold' = 'always';
+  private voices: 'all' | 'mine' = 'all';          // whose voices Fidget may hear
   private holding = false;
   private offRecord = false;
   private stopped = false;             // the sample inbox's daily cap was reached
@@ -124,7 +125,11 @@ export class Session {
         return;
       case 'listen':
         this.listen = m.mode;
-        this.emit({ t: 'ready', v: PROTOCOL_VERSION, mode: this.mode, listen: this.listen });
+        this.ready();
+        return;
+      case 'voices':
+        this.voices = m.mode;
+        this.ready();
         return;
       case 'now':
         return this.now();
@@ -209,7 +214,8 @@ export class Session {
       this.mode = m.mode;
       this.listen = m.listen;
       this.picked = m.picked ?? (sample ? SAMPLE_PICKED : []);
-      this.emit({ t: 'ready', v: PROTOCOL_VERSION, mode: this.mode, listen: this.listen });
+      this.voices = m.voices ?? 'all';
+      this.ready();
     } catch (err) {
       this.emit({ t: 'error', kind: err instanceof InboxError ? cheslyKind(err) : 'chesly_down' });
       return;
@@ -218,6 +224,10 @@ export class Session {
     }
     this.watch(this.inbox);
     await this.chats();
+  }
+
+  private ready(): void {
+    this.emit({ t: 'ready', v: PROTOCOL_VERSION, mode: this.mode, listen: this.listen, voices: this.voices });
   }
 
   // ---- lines ----

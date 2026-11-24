@@ -16,7 +16,7 @@ const source: Source = {
 const DRAFT = 'Running ten minutes late, sorry!';
 const ANSWER = 'By the station clock, at 17:40.';
 const TODAY = '2026-11-24';
-const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always' };
+const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' };
 const NOBODY = 'Nobody is waiting on you.';
 const TABLE = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:28:00Z', text: 'I got us the table by the window.' };
 const INCOMING: ServerEvent = { t: 'incoming', person: mia, message: TABLE, gist: null };
@@ -234,7 +234,7 @@ describe('only a tap on a settled waiting draft sends', () => {
 
   const EVENTS: [string, (h: H) => void][] = [
     ['ready', ev(READY)],
-    ['ready hold', ev({ t: 'ready', v: 1, mode: 'account', listen: 'hold' })],
+    ['ready hold', ev({ t: 'ready', v: 1, mode: 'account', listen: 'hold', voices: 'all' })],
     ['heard partial', ev({ t: 'heard', text: 'Tell', final: false })],
     ['heard final', ev({ t: 'heard', text: 'Tell Mia yes.', final: true })],
     ['catch null', ev({ t: 'catch', kind: null })],
@@ -1517,7 +1517,7 @@ describe('settings', () => {
     expect(h.c.at().listen).toBe('hold');
     expect([h.restyles, h.redraws]).toEqual([1, 0]);
     expect(h.phone().status).toBe('hold');
-    h.c.event({ t: 'ready', v: 1, mode: 'sample', listen: 'hold' });
+    h.c.event({ t: 'ready', v: 1, mode: 'sample', listen: 'hold', voices: 'all' });
     expect(h.restyles).toBe(1);
     h.c.input({ t: 'menu', id: MENU.listen });
     expect(h.written.at(-1)).toEqual({ t: 'listen', mode: 'always' });
@@ -1526,7 +1526,7 @@ describe('settings', () => {
 
   it('shows the card again when the server changes the listening mode', async () => {
     const h = await ready();
-    h.c.event({ t: 'ready', v: 1, mode: 'sample', listen: 'hold' });
+    h.c.event({ t: 'ready', v: 1, mode: 'sample', listen: 'hold', voices: 'all' });
     expect(h.c.at().listen).toBe('hold');
     expect([h.restyles, h.redraws]).toEqual([1, 0]);
   });
@@ -1561,7 +1561,7 @@ describe('settings', () => {
 
   it('takes the inbox mode from ready', async () => {
     const h = await ready();
-    h.c.event({ t: 'ready', v: 1, mode: 'account', listen: 'always' });
+    h.c.event({ t: 'ready', v: 1, mode: 'account', listen: 'always', voices: 'all' });
     expect(h.phone().mode).toBe('account');
   });
 

@@ -43,4 +43,31 @@ describe('parseClientMessage', () => {
   it('takes a tap on a dark lens', () => {
     expect(parseClientMessage('{"t":"now","x":1}')).toEqual({ t: 'now' });
   });
+  it('takes whose voices Fidget may hear on hello, and leaves it out when it is not given', () => {
+    const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC' };
+    expect(parseClientMessage(JSON.stringify({ ...hello, voices: 'mine' }))).toEqual({ ...hello, voices: 'mine' });
+    expect(parseClientMessage(JSON.stringify({ ...hello, voices: 'all' }))).toEqual({ ...hello, voices: 'all' });
+    expect(parseClientMessage(JSON.stringify(hello))).toEqual(hello);
+    for (const voices of ['everyone', null, 1]) expect(parseClientMessage(JSON.stringify({ ...hello, voices }))).toBeNull();
+  });
+  it('keeps whose voice a heard line is in, only for a heard line', () => {
+    expect(parseClientMessage('{"t":"say","text":"How far is the moon?","heard":true,"who":"other"}')).toEqual({ t: 'say', text: 'How far is the moon?', heard: true, who: 'other' });
+    expect(parseClientMessage('{"t":"say","text":"Hi","heard":true,"who":"self"}')).toEqual({ t: 'say', text: 'Hi', heard: true, who: 'self' });
+    expect(parseClientMessage('{"t":"say","text":"Hi","heard":false,"who":"other"}')).toEqual({ t: 'say', text: 'Hi', heard: false });
+    expect(parseClientMessage('{"t":"say","text":"Hi","who":"other"}')).toEqual({ t: 'say', text: 'Hi' });
+    expect(parseClientMessage('{"t":"say","text":"Hi","heard":true,"who":"tv"}')).toBeNull();
+  });
+  it('takes the voice the next audio frames are in', () => {
+    expect(parseClientMessage('{"t":"voice","who":"other"}')).toEqual({ t: 'voice', who: 'other' });
+    expect(parseClientMessage('{"t":"voice","who":"self","x":1}')).toEqual({ t: 'voice', who: 'self' });
+    for (const raw of ['{"t":"voice"}', '{"t":"voice","who":"them"}']) expect(parseClientMessage(raw)).toBeNull();
+  });
+  it('takes whose voices Fidget may hear', () => {
+    expect(parseClientMessage('{"t":"voices","mode":"mine"}')).toEqual({ t: 'voices', mode: 'mine' });
+    expect(parseClientMessage('{"t":"voices","mode":"all"}')).toEqual({ t: 'voices', mode: 'all' });
+    for (const raw of ['{"t":"voices"}', '{"t":"voices","mode":"some"}']) expect(parseClientMessage(raw)).toBeNull();
+  });
+  it('takes a hush', () => {
+    expect(parseClientMessage('{"t":"hush","for":5}')).toEqual({ t: 'hush' });
+  });
 });
