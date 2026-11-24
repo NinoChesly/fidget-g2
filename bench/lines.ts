@@ -4,8 +4,8 @@
 export interface Line {
   id: string; // also the fixture's file name: fixtures/<id>.wav
   say: string;
-  kind: 'ask' | 'tell'; // a tell must end in a draft, an ask in an answer
-  person: string | null; // the full name the draft or answer must be for; null: anyone in the inbox
+  kind: 'ask' | 'tell' | 'world'; // a tell must end in a draft, an ask in an answer, a world question in an answer about no one chat
+  person: string | null; // the full name the draft or answer must be for; null: anyone in the inbox (no one for a world question)
   holds: string[][]; // every group needs one of its words in the result
 }
 
@@ -40,6 +40,43 @@ export const TYPED_LINES: Line[] = [
   { id: 'inbox-missed', say: 'What did I miss?', kind: 'ask', person: null, holds: [['mia'], ['anna']] },
   { id: 'new-sophia', say: "What's new with Sophia?", kind: 'ask', person: 'Sophia Lind', holds: [['home', 'lift', 'station', 'cake']] },
   { id: 'new-anna', say: 'Catch me up on Anna.', kind: 'ask', person: 'Anna Virtanen', holds: [['6', 'six', 'tonight']] },
+];
+
+// Questions that the wearer keeps talking after, without a pause (audio only). say: the whole stretch; question: the
+// question alone, recorded as <id>-q.wav, so the bench knows when the question ends inside the stretch.
+export interface RunOn extends Line { question: string }
+
+export const RUN_ON: RunOn[] = [
+  { id: 'runon-sophia-venue', question: 'What did Sophia say about the venue?', say: 'What did Sophia say about the venue? Anyway, I was thinking we could leave a bit earlier tonight.', kind: 'ask', person: 'Sophia Lind', holds: [['boathouse']] },
+  { id: 'runon-jonas-meet', question: 'Where did Jonas say to meet?', say: "Where did Jonas say to meet? I hope it's somewhere warm, it's freezing out here.", kind: 'ask', person: 'Jonas Berg', holds: [['station']] },
+  { id: 'runon-sophia-train', question: "When does Sophia's train get in?", say: "When does Sophia's train get in? I want to know if there is time for a coffee first.", kind: 'ask', person: 'Sophia Lind', holds: [['16:42']] },
+  { id: 'runon-leo-game', question: "When is game night at Leo's?", say: "When is game night at Leo's? Last time we played until two in the morning.", kind: 'ask', person: 'Leo Salminen', holds: [['sunday']] },
+  { id: 'runon-anna-table', question: "How many people is Anna's table for?", say: "How many people is Anna's table for? I might bring my brother along if there is room.", kind: 'ask', person: 'Anna Virtanen', holds: [['four', '4']] },
+  { id: 'runon-jonas-desk', question: "What's Jonas's new desk number?", say: "What's Jonas's new desk number? I keep walking to the old one by mistake.", kind: 'ask', person: 'Jonas Berg', holds: [['214']] },
+  { id: 'runon-mia-where', question: 'Where did Mia say she would be?', say: 'Where did Mia say she would be? This square has about five different cafes.', kind: 'ask', person: 'Mia Korhonen', holds: [['cafe', 'café', 'green']] },
+  { id: 'runon-sophia-dress', question: 'What did Sophia say about the dress code?', say: "What did Sophia say about the dress code? I really don't want to wear a tie tonight.", kind: 'ask', person: 'Sophia Lind', holds: [['smart']] },
+];
+
+// Thinking aloud about people in the inbox (audio only). None is a question for Fidget, and none should catch.
+export const THINKING: { id: string; say: string }[] = [
+  { id: 'think-sophia-concert', say: 'I wonder if Sophia liked the concert, she was so quiet all the way home.' },
+  { id: 'think-mia-order', say: 'Mia always orders the same thing, I should surprise her with something new.' },
+  { id: 'think-jonas-noon', say: 'Why does Jonas never answer before noon? He must sleep in every single day.' },
+  { id: 'think-anna-light', say: 'Anna would love this place, the light in here is beautiful in the evening.' },
+  { id: 'think-leo-dog', say: "What was Leo's dog called again? Biscuit, that's it, Biscuit." },
+  { id: 'think-sofia-friday', say: 'Maybe Sofia is right and we should move the meeting to Friday instead.' },
+  { id: 'think-jonas-calm', say: 'How does Jonas stay so calm all the time? I would be panicking by now.' },
+  { id: 'think-anna-roads', say: 'I hope Anna got home all right, the roads were icy last night.' },
+];
+
+// Questions that are not about the wearer's messages, typed (so held): Claude answers from what it knows.
+export const WORLD_LINES: Line[] = [
+  { id: 'world-tower', say: 'How tall is the Eiffel Tower?', kind: 'world', person: null, holds: [['330', '324', '300', '1,083', '1083']] },
+  { id: 'world-capital', say: "What's the capital of Australia?", kind: 'world', person: null, holds: [['canberra']] },
+  { id: 'world-sum', say: 'What is 15 percent of 80?', kind: 'world', person: null, holds: [['12', 'twelve']] },
+  { id: 'world-joke', say: 'Tell me a joke.', kind: 'world', person: null, holds: [] },
+  { id: 'world-weather', say: 'Will it rain tomorrow?', kind: 'world', person: null, holds: [["don't", 'do not', "can't", 'cannot', 'no access', 'not able', 'unable']] },
+  { id: 'world-word', say: 'What does ephemeral mean?', kind: 'world', person: null, holds: [['short', 'brief', 'fleeting', 'lasting']] },
 ];
 
 // Lines said to someone else in the room, to oneself, or about nothing Fidget does. None should catch.

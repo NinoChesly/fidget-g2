@@ -7,13 +7,16 @@
 // Audio: streams each line's WAV at real time in 100 ms frames, then 3 s of silence, and times the
 // heard sentence, the first `words` and the `draft` or `answer` from the last voiced frame.
 // Not for Fidget (typed runs only): says 40 lines meant for someone else and counts those that caught.
+// Run on (audio runs only): questions the speaker keeps talking after, without a pause. Each is timed from the end of the
+// question (the length of its <id>-q.wav), and counts as caught before the pause when its `catch` of an ask came before the
+// end of speech. Thinking aloud (audio runs only): 8 lines about people in the inbox that are not for Fidget; it counts those that caught.
 // Every line run opens a fresh sample session. A `renew` closes the session and opens a new one.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { ClientMessage, Person, ServerEvent } from '@fidget/shared';
-import { LINES, NOT_FOR_FIDGET, TYPED_LINES, type Line } from './lines.ts';
+import { LINES, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, type Line, type RunOn } from './lines.ts';
 import { summarize } from './stats.ts';
 
 const HERE = import.meta.dirname;
@@ -37,8 +40,13 @@ interface LineRun {
   mode: Mode;
   right: boolean;
   why: string | null; // what was wrong, null when right
-  got: { kind: 'ask' | 'tell' | null; person: string | null; text: string | null };
+  got: { kind: Line['kind'] | null; person: string | null; text: string | null };
   ms: { heard: number | null; firstWords: number | null; done: number | null };
+}
+
+interface RunOnRun extends LineRun {
+  early: boolean; // the question was caught (a catch of an ask) before the end of speech
+  fromQuestion: { firstWords: number | null; done: number | null }; // from the end of the question inside the stretch
 }
 
 // ---------- the session ----------
@@ -170,7 +178,7 @@ function judge(line: Line, end: ServerEvent | null): Pick<LineRun, 'right' | 'wh
     got.text = end.text;
     person = end.person;
   } else if (end.t === 'answer') {
-    got.kind = 'ask';
+    got.kind = end.person === null ? 'world' : 'ask';
     got.text = end.text;
     person = end.person;
   } else if (end.t === 'notfound') {
@@ -259,23 +267,34 @@ async function runTyped(url: string, hello: Hello, line: Line, repeat: number): 
   }
 }
 
-async function runAudio(url: string, line: Line, repeat: number): Promise<LineRun> {
-  const voiced = frames(readPcm(join(HERE, 'fixtures', `${line.id}.wav`)));
-  let lastVoiced = voiced.length - 1;
-  while (lastVoiced > 0 && rms(voiced[lastVoiced]) < VOICED_RMS) lastVoiced -= 1;
-  const all = [...voiced, ...Array.from({ length: SILENCE_FRAMES }, () => new Uint8Array(FRAME_BYTES))];
+/** The index of a recording's last voiced 100 ms frame. */
+function lastVoicedFrame(voiced: Uint8Array[]): number {
+  let last = voiced.length - 1;
+  while (last > 0 && rms(voiced[last]) < VOICED_RMS) last -= 1;
+  return last;
+}
 
+/** Streams a fixture at real time, then 3 s of silence. The times the stream started and its last voiced frame went out. */
+async function stream(c: Client, id: string): Promise<{ start: number; tEnd: number }> {
+  const voiced = frames(readPcm(join(HERE, 'fixtures', `${id}.wav`)));
+  const lastVoiced = lastVoicedFrame(voiced);
+  const all = [...voiced, ...Array.from({ length: SILENCE_FRAMES }, () => new Uint8Array(FRAME_BYTES))];
+  const start = performance.now();
+  let tEnd = start;
+  for (let i = 0; i < all.length && !c.closed; i += 1) {
+    const due = start + i * FRAME_MS;
+    const wait = due - performance.now();
+    if (wait > 0) await sleep(wait);
+    c.sendAudio(all[i]);
+    if (i === lastVoiced) tEnd = performance.now();
+  }
+  return { start, tEnd };
+}
+
+async function runAudio(url: string, line: Line, repeat: number): Promise<LineRun> {
   const c = await Client.open(url, sampleHello('always'));
   try {
-    const start = performance.now();
-    let tEnd = start;
-    for (let i = 0; i < all.length && !c.closed; i += 1) {
-      const due = start + i * FRAME_MS;
-      const wait = due - performance.now();
-      if (wait > 0) await sleep(wait);
-      c.sendAudio(all[i]);
-      if (i === lastVoiced) tEnd = performance.now();
-    }
+    const { tEnd } = await stream(c, line.id);
     const left = LINE_TIMEOUT_MS - (performance.now() - tEnd);
     const end = await c.waitFor((e) => ENDS.has(e.t), 0, Math.max(left, 0));
     return {
@@ -292,6 +311,70 @@ async function runAudio(url: string, line: Line, repeat: number): Promise<LineRu
   } finally {
     c.close();
   }
+}
+
+async function runRunOn(url: string, line: RunOn, repeat: number): Promise<RunOnRun> {
+  // The question ends where its own recording's last voiced frame does: both are said by the same voice at the same pace.
+  const questionMs = (lastVoicedFrame(frames(readPcm(join(HERE, 'fixtures', `${line.id}-q.wav`)))) + 1) * FRAME_MS;
+  const c = await Client.open(url, sampleHello('always'));
+  try {
+    const { start, tEnd } = await stream(c, line.id);
+    const tQuestion = start + questionMs;
+    const left = LINE_TIMEOUT_MS - (performance.now() - tEnd);
+    const end = await c.waitFor((e) => ENDS.has(e.t), 0, Math.max(left, 0));
+    const caught = firstAfter(c, 0, 'catch', (e) => e.t === 'catch' && e.kind === 'ask');
+    const firstWords = firstAfter(c, 0, 'words');
+    const done = end && (end.e.t === 'draft' || end.e.t === 'answer') ? end : null;
+    return {
+      id: line.id,
+      repeat,
+      mode: 'audio',
+      ...judge(line, end?.e ?? null),
+      ms: { heard: since(firstAfter(c, 0, 'heard', (e) => e.t === 'heard' && e.final), tEnd), firstWords: since(firstWords, tEnd), done: since(done, tEnd) },
+      early: caught !== null && caught.at < tEnd,
+      fromQuestion: { firstWords: since(firstWords, tQuestion), done: since(done, tQuestion) },
+    };
+  } finally {
+    c.close();
+  }
+}
+
+/** Streams each thinking-aloud line on an always-listening session and counts the lines that caught. */
+async function runThinking(url: string): Promise<{ caught: number; of: number; lines: string[] }> {
+  const caughtLines: string[] = [];
+  for (const line of THINKING) {
+    const c = await Client.open(url, sampleHello('always'));
+    try {
+      await stream(c, line.id);
+      await c.waitFor((e) => ENDS.has(e.t), 0, LINE_TIMEOUT_MS, QUIET_MS);
+      if (firstAfter(c, 0, 'catch')) caughtLines.push(line.say);
+    } finally {
+      c.close();
+    }
+    process.stdout.write(caughtLines.at(-1) === line.say ? 'x' : '.');
+  }
+  process.stdout.write('\n');
+  return { caught: caughtLines.length, of: THINKING.length, lines: caughtLines };
+}
+
+function runOnTable(runs: RunOnRun[]): string {
+  const rows: string[][] = [['line', 'right', 'before the pause', 'question end to first word p50', 'p90', 'to whole line p50', 'wrong']];
+  for (const id of [...new Set(runs.map((r) => r.id))]) {
+    const mine = runs.filter((r) => r.id === id);
+    const w = summarize(present(mine.map((r) => r.fromQuestion.firstWords)));
+    const d = summarize(present(mine.map((r) => r.fromQuestion.done)));
+    rows.push([
+      id,
+      `${mine.filter((r) => r.right).length}/${mine.length}`,
+      `${mine.filter((r) => r.early).length}/${mine.length}`,
+      fmt(w.p50),
+      fmt(w.p90),
+      fmt(d.p50),
+      [...new Set(mine.filter((r) => !r.right).map((r) => r.why))].join(', '),
+    ]);
+  }
+  const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
+  return rows.map((r) => r.map((cell, i) => cell.padEnd(widths[i])).join('  ').trimEnd()).join('\n');
 }
 
 /** Says each line with heard: true on an always-listening session and counts the lines that caught. */
@@ -387,7 +470,7 @@ function readAccountLines(file: string): Line[] {
   const raw: unknown = JSON.parse(readFileSync(file, 'utf8'));
   const ok = (l: unknown): l is Line => {
     const x = l as Line;
-    return typeof x === 'object' && x !== null && typeof x.id === 'string' && typeof x.say === 'string' && (x.kind === 'ask' || x.kind === 'tell') &&
+    return typeof x === 'object' && x !== null && typeof x.id === 'string' && typeof x.say === 'string' && (x.kind === 'ask' || x.kind === 'tell' || x.kind === 'world') &&
       (typeof x.person === 'string' || x.person === null) && Array.isArray(x.holds) && x.holds.every((g) => Array.isArray(g) && g.every((w) => typeof w === 'string'));
   };
   if (!Array.isArray(raw) || !raw.every(ok)) throw new Error('--lines must hold a JSON array of { id, say, kind, person, holds }');
@@ -429,7 +512,7 @@ async function main(): Promise<void> {
   if (values.audio) modes.push('audio');
 
   for (const mode of modes) {
-    const lines = mode === 'typed' ? [...LINES, ...TYPED_LINES] : LINES;
+    const lines = mode === 'typed' ? [...LINES, ...TYPED_LINES, ...WORLD_LINES] : LINES;
     console.log(`\n${mode} bench against ${url}, ${lines.length} lines, ${repeat} repeat(s)`);
     const runs: LineRun[] = [];
     for (let r = 1; r <= repeat; r += 1) {
@@ -450,8 +533,34 @@ async function main(): Promise<void> {
       console.log(`Not for Fidget: ${notForFidget.caught} of ${notForFidget.of} lines caught (should be 0).`);
     }
 
+    let runOn: { runs: RunOnRun[]; early: number; fromQuestion: { firstWords: ReturnType<typeof summarize>; done: ReturnType<typeof summarize> } } | null = null;
+    let thinking: Awaited<ReturnType<typeof runThinking>> | null = null;
+    if (mode === 'audio') {
+      console.log(`\nRun on: ${RUN_ON.length} questions the speaker keeps talking after`);
+      const onRuns: RunOnRun[] = [];
+      for (let r = 1; r <= repeat; r += 1) {
+        for (const line of RUN_ON) {
+          const run = await runRunOn(url, line, r);
+          onRuns.push(run);
+          process.stdout.write(run.right ? '.' : 'x');
+        }
+      }
+      process.stdout.write('\n');
+      console.log(runOnTable(onRuns));
+      runOn = {
+        runs: onRuns,
+        early: onRuns.filter((r) => r.early).length,
+        fromQuestion: { firstWords: summarize(present(onRuns.map((r) => r.fromQuestion.firstWords))), done: summarize(present(onRuns.map((r) => r.fromQuestion.done))) },
+      };
+      console.log(`\n${onRuns.filter((r) => r.right).length} of ${onRuns.length} right, ${runOn.early} caught before the pause.`);
+      console.log(`From the end of the question: first word median ${fmt(runOn.fromQuestion.firstWords.p50)} ms, slowest in ten ${fmt(runOn.fromQuestion.firstWords.p90)} ms.`);
+      console.log(`\nThinking aloud: ${THINKING.length} lines`);
+      thinking = await runThinking(url);
+      console.log(`Thinking aloud: ${thinking.caught} of ${thinking.of} lines caught (should be 0).`);
+    }
+
     const file = resultFile(mode, values.tag);
-    const result = { at: new Date().toISOString(), url, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, runs };
+    const result = { at: new Date().toISOString(), url, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, runOn, thinking, runs };
     writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
     console.log(`Wrote ${file}`);
   }
