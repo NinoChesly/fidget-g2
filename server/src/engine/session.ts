@@ -6,6 +6,7 @@ import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
 import { createJev } from '../jev/client';
+import { keyterms, openScribe, type Connect, type Stt, type SttOptions } from '../stt/scribe';
 import { createWriter, type AnthropicLike } from '../writer/claude';
 import { Turn, type TurnDeps, type TurnEnd } from './turn';
 
@@ -16,6 +17,7 @@ export interface SessionDeps {
   newId: () => string;
   sampleOff: boolean; callBudget: number; hedgeMs: number;
   jevAllowed: (tokens: number) => Promise<boolean>;       // the sample inbox's daily Jev cap; true in account mode
+  connect: Connect; sttKey: string; stt: Omit<SttOptions, 'key' | 'keyterms'>;
   /** A test seam: builds the inbox instead of the sample or Chesly one. `fetch` is the session's counted fetch. */
   makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string }, counted: typeof fetch) => Inbox;
 }
@@ -24,6 +26,9 @@ export const DRAFT_LIFE_MS = 60_000;
 export const LENS_LIFE_MS = 30_000;
 const POLL_MS = 500;
 const POLL_FOR_MS = 5_000;
+const STT_IDLE_MS = 60_000;         // speech to text closes after a minute without audio
+const HOLD_TAIL_MS = 5_000;         // a committed line this soon after a hold ends still counts as held
+const STT_BUFFER_MAX = 200;         // frames kept while the socket opens (a few seconds of audio)
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
 
@@ -53,6 +58,14 @@ export class Session {
   private lens: { person: InboxPerson; at: number } | null = null;
   private readonly timers = new Set<unknown>();
 
+  // speech to text
+  private stt: Stt | null = null;
+  private sttOpening: Uint8Array[] | null = null;   // frames that came while the socket opens
+  private sttCommit = false;                         // a hold ended while the socket opens
+  private sttGen = 0;                                // bumps on every close, so a late open is thrown away
+  private sttIdle: unknown = null;
+  private holdTail: unknown = null;                  // the hold just ended; its committed line is still coming
+
   constructor(private readonly deps: SessionDeps) {}
 
   async onText(raw: string): Promise<void> {
@@ -66,8 +79,7 @@ export class Session {
         if (m.heard && this.offRecord) return;
         return this.line(m.text, !m.heard);
       case 'hold':
-        this.holding = m.on;
-        return;
+        return this.hold(m.on);
       case 'send':
         return this.send(m.draft);
       case 'drop':
@@ -88,11 +100,23 @@ export class Session {
     }
   }
 
-  /** Audio from the glasses. Task 8 wires speech to text in here. */
-  onAudio(_pcm: Uint8Array): void {}
+  /** Audio from the glasses: the first frame opens speech to text, the rest stream into it. */
+  onAudio(pcm: Uint8Array): void {
+    if (this.closed || !this.turnDeps || this.stopped || this.offRecord) return;
+    if (this.listen === 'hold' && !this.holding) return;
+    this.restartIdle();
+    if (this.stt) {
+      this.stt.audio(pcm);
+    } else if (this.sttOpening) {
+      if (this.sttOpening.length < STT_BUFFER_MAX) this.sttOpening.push(pcm);
+    } else {
+      this.openStt(pcm);
+    }
+  }
 
   close(): void {
     if (this.closed) return;
+    this.closeStt();
     this.cancelAll();
     this.forgetDraft();
     for (const h of this.timers) this.deps.clearTimer(h);
@@ -103,7 +127,8 @@ export class Session {
   /** Speech to text calls this with the words so far, and with the whole line once it ends. */
   async heard(text: string, final: boolean): Promise<void> {
     if (this.closed || !this.inbox || this.stopped || this.offRecord) return;
-    const held = this.holding;
+    const held = this.holding || this.holdTail !== null;
+    if (final) this.endHoldTail();
     if (!final) {
       if (!this.pending) this.pending = this.newTurn(held);
       this.pending.partial(text);
@@ -211,11 +236,98 @@ export class Session {
 
   private setOffRecord(off: boolean): void {
     this.offRecord = off;
+    if (off) this.closeStt();
     if (off && this.pending) {
       this.kill(this.pending);
       this.pending = null;
     }
     this.emit({ t: 'offrecord', off });
+  }
+
+  // ---- speech to text ----
+
+  private hold(on: boolean): void {
+    const was = this.holding;
+    this.holding = on;
+    if (on) {
+      this.endHoldTail();
+      return;
+    }
+    if (!was) return;
+    // The line said during the hold ends with it: ask for its text now, and treat it as held when it comes.
+    this.endHoldTail();
+    this.holdTail = this.timer(() => { this.holdTail = null; }, HOLD_TAIL_MS);
+    if (this.stt) this.stt.commit();
+    else if (this.sttOpening) this.sttCommit = true;
+  }
+
+  private endHoldTail(): void {
+    if (this.holdTail === null) return;
+    this.deps.clearTimer(this.holdTail);
+    this.timers.delete(this.holdTail);
+    this.holdTail = null;
+  }
+
+  private openStt(first: Uint8Array): void {
+    const gen = this.sttGen;
+    this.sttOpening = [first];
+    this.sttCommit = false;
+    const hear = (text: string, final: boolean) => {
+      if (gen !== this.sttGen) return;
+      this.heard(text, final).catch(() => {});
+    };
+    openScribe(
+      { ...this.deps.stt, key: this.deps.sttKey, keyterms: keyterms(this.turnDeps?.names ?? []) },
+      this.deps.connect,
+      {
+        partial: (text) => hear(text, false),
+        final: (text) => hear(text, true),
+        error: () => {
+          if (gen !== this.sttGen) return;
+          this.closeStt();
+          this.emit({ t: 'error', kind: 'speech' });
+        },
+      },
+    ).then(
+      (stt) => {
+        if (gen !== this.sttGen) { stt.close(); return; }
+        const frames = this.sttOpening ?? [];
+        const commit = this.sttCommit;
+        this.sttOpening = null;
+        this.sttCommit = false;
+        this.stt = stt;
+        for (const pcm of frames) stt.audio(pcm);
+        if (commit) stt.commit();
+      },
+      () => {
+        if (gen !== this.sttGen) return;
+        this.closeStt();
+        this.emit({ t: 'error', kind: 'speech' });
+      },
+    );
+  }
+
+  /** Closes speech to text, or drops it while it opens. The next audio frame opens it again. */
+  private closeStt(): void {
+    this.sttGen += 1;
+    this.sttOpening = null;
+    this.sttCommit = false;
+    if (this.sttIdle !== null) {
+      this.deps.clearTimer(this.sttIdle);
+      this.timers.delete(this.sttIdle);
+      this.sttIdle = null;
+    }
+    const stt = this.stt;
+    this.stt = null;
+    stt?.close();
+  }
+
+  private restartIdle(): void {
+    if (this.sttIdle !== null) {
+      this.deps.clearTimer(this.sttIdle);
+      this.timers.delete(this.sttIdle);
+    }
+    this.sttIdle = this.timer(() => { this.sttIdle = null; this.closeStt(); }, STT_IDLE_MS);
   }
 
   // ---- the draft and the send ----
@@ -338,6 +450,7 @@ export class Session {
   private stop(): void {
     if (this.stopped || this.closed) return;
     this.stopped = true;
+    this.closeStt();
     this.cancelAll();
     this.forgetDraft();
     this.emit({ t: 'error', kind: 'off' });

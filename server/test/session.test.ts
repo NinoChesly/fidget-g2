@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { DRAFT_LIFE_MS, LENS_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import { InboxError, type Delivery } from '../src/inbox/types';
+import { keyterms, scribeUrl, type SocketLike } from '../src/stt/scribe';
 import {
-  NOW, fakeAnthropic, jevFetch, recorder, recordingInbox, settle,
+  NAMES, NOW, fakeAnthropic, jevFetch, recorder, recordingInbox, settle,
   type InboxScript, type JevScript, type RecordingInbox,
 } from './fakes';
 
@@ -35,12 +36,44 @@ function fakeClock(start: Date) {
   };
 }
 
+// ---- a speech-to-text socket that records what it is sent ----
+
+type Listener = (e: { data?: unknown }) => void;
+
+function fakeSocket() {
+  const listeners: Record<string, Listener[]> = {};
+  const sock = {
+    sent: [] as string[],
+    closed: 0,
+    send(data: string) { sock.sent.push(data); },
+    close() { sock.closed += 1; },
+    addEventListener(type: 'message' | 'close' | 'error', fn: Listener) { (listeners[type] ??= []).push(fn); },
+    fire(type: 'message' | 'close' | 'error', data?: unknown) { for (const fn of listeners[type] ?? []) fn({ data }); },
+    message(obj: unknown) { sock.fire('message', JSON.stringify(obj)); },
+  };
+  return sock satisfies SocketLike & Record<string, unknown>;
+}
+
+function fakeConnect() {
+  const opened: { url: string; headers: Record<string, string>; sock: ReturnType<typeof fakeSocket> }[] = [];
+  const connect = async (url: string, headers: Record<string, string>) => {
+    const sock = fakeSocket();
+    opened.push({ url, headers, sock });
+    return sock;
+  };
+  return Object.assign(connect, { opened });
+}
+
+const STT = { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 } as const;
+const frame = (n = 4) => new Uint8Array(n).fill(7);
+const chunks = (sock: { sent: string[] }) => sock.sent.map((x) => JSON.parse(x) as { audio_base_64: string; commit: boolean });
+
 // ---- the rig ----
 
 type Line = { words: string[]; hold?: boolean };
 type Options = JevScript & InboxScript & {
   words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number;
-  jevAllowed?: (tokens: number) => Promise<boolean>; hello?: boolean;
+  jevAllowed?: (tokens: number) => Promise<boolean>; hello?: boolean | string;
 };
 
 const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki"}';
@@ -56,6 +89,7 @@ async function sample(given: Options) {
   const { events, emit } = recorder();
   const fetch = jevFetch(script);
   const anthropic = fakeAnthropic(script.lines ?? [{ words: script.words ?? [] }]);
+  const connect = fakeConnect();
   let inbox: RecordingInbox | null = null;
   let n = 0;
   const deps: SessionDeps = {
@@ -64,11 +98,12 @@ async function sample(given: Options) {
     sampleOff: script.sampleOff ?? false, callBudget: script.callBudget ?? 100, hedgeMs: 60_000,
     jevAllowed: script.jevAllowed ?? (async () => true),
     makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
+    connect, sttKey: 'ek_test', stt: STT,
   };
   const session = new Session(deps);
-  if (script.hello !== false) await session.onText(HELLO);
+  if (script.hello !== false) await session.onText(typeof script.hello === 'string' ? script.hello : HELLO);
   return {
-    session, events, clock, fetch, anthropic, script,
+    session, events, clock, fetch, anthropic, script, connect,
     get inboxSends() { return inbox?.sends ?? []; },
   };
 }
@@ -311,5 +346,111 @@ describe('a session', () => {
     await s.session.onText('{"t":"hold","on":true}');
     await s.session.heard('Tell Mia I am on my way.', true);
     expect(drafts(s.events)).toHaveLength(1);
+  });
+  it('opens speech on the first audio frame, with the names as hints, and runs a turn on the committed text', async () => {
+    const early = await sample({ ...MIA_TELL, hello: false });
+    early.session.onAudio(frame());
+    await flush();
+    expect(early.connect.opened).toHaveLength(0);              // nothing before hello
+
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    s.session.onAudio(frame());                                 // arrives while the socket is still opening
+    await flush();
+    expect(s.connect.opened).toHaveLength(1);
+    const { url, headers, sock } = s.connect.opened[0];
+    expect(url).toBe(scribeUrl({ ...STT, keyterms: keyterms(NAMES) }));
+    expect(url).toContain('keyterms=Mia&keyterms=Mia+Korhonen');
+    expect(headers).toEqual({ 'xi-api-key': 'ek_test' });
+    s.session.onAudio(frame());
+    expect(chunks(sock)).toEqual([0, 1, 2].map(() => ({ message_type: 'input_audio_chunk', audio_base_64: 'BwcHBw==', commit: false, sample_rate: 16000 })));
+
+    sock.message({ message_type: 'partial_transcript', text: 'Tell Mia I am' });
+    sock.message({ message_type: 'committed_transcript', text: 'Tell Mia I am ten minutes late.' });
+    await flush();
+    expect(drafts(s.events)).toHaveLength(1);
+    expect(drafts(s.events)[0]).toMatchObject({ text: 'Running ten minutes late, sorry!', person: { chat: 's_mia' } });
+    expect(judgeCalls(s.fetch).length).toBeGreaterThan(0);
+    expect(s.connect.opened).toHaveLength(1);
+  });
+
+  it('commits when a hold ends', async () => {
+    const s = await sample({ judge: { for_fidget: 0.2, verb: 'tell', person: 's_mia' }, words: ['On my way.'] });
+    await s.session.onText('{"t":"hold","on":true}');
+    s.session.onAudio(frame());
+    await flush();
+    const { sock } = s.connect.opened[0];
+    expect(chunks(sock).map((c) => c.commit)).toEqual([false]);
+    await s.session.onText('{"t":"hold","on":false}');
+    expect(chunks(sock).map((c) => c.commit)).toEqual([false, true]);
+    expect(chunks(sock).at(-1)!.audio_base_64).toBe('');
+    // the committed text comes back after the hold ended, and still counts as a held line
+    sock.message({ message_type: 'committed_transcript', text: 'Tell Mia I am on my way.' });
+    await flush();
+    expect(drafts(s.events)).toHaveLength(1);
+    await s.session.onText('{"t":"hold","on":false}');        // no hold was on: nothing more to commit
+    expect(chunks(sock)).toHaveLength(2);
+  });
+
+  it('hears nothing outside a hold when always listening is off', async () => {
+    const s = await sample({ ...MIA_TELL, hello: HELLO.replace('always', 'hold') });
+    s.session.onAudio(frame());
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(0);
+    await s.session.onText('{"t":"hold","on":true}');
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(1);
+    expect(chunks(s.connect.opened[0].sock)).toHaveLength(1);
+    await s.session.onText('{"t":"hold","on":false}');
+    s.session.onAudio(frame());
+    expect(chunks(s.connect.opened[0].sock).map((c) => c.commit)).toEqual([false, true]);
+  });
+
+  it('closes speech after a minute of no audio and while off the record', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    await flush();
+    const first = s.connect.opened[0].sock;
+    await s.clock.advance(59_000);
+    s.session.onAudio(frame());
+    await s.clock.advance(59_000);
+    expect(first.closed).toBe(0);                               // each frame starts the minute again
+    await s.clock.advance(1_000);
+    expect(first.closed).toBe(1);
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([]);
+
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(2);
+    const second = s.connect.opened[1].sock;
+    await s.session.onText('{"t":"record","off":true}');
+    expect(second.closed).toBe(1);
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(2);                   // off the record: no audio leaves
+    await s.session.onText('{"t":"record","off":false}');
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(3);
+    s.session.close();
+    expect(s.connect.opened[2].sock.closed).toBe(1);
+  });
+
+  it('reports a speech error once, closes it, and opens again on the next frame', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    await flush();
+    const { sock } = s.connect.opened[0];
+    sock.message({ message_type: 'auth_error', error: 'bad key' });
+    sock.fire('close');
+    await flush();
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([{ t: 'error', kind: 'speech' }]);
+    expect(sock.closed).toBe(1);
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(2);
+    expect(chunks(s.connect.opened[1].sock)).toHaveLength(1);
   });
 });
