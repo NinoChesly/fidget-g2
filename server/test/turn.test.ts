@@ -538,6 +538,14 @@ describe('a question about anything', () => {
     expect(writer.jobs[0]).toMatchObject({ kind: 'chat', question: 'How far away is the moon?' });
   });
 
+  it("tells whoever asks how surely each judged line spoke to him by name", async () => {
+    const { deps, events } = rig({ judge: { ...worldJudge(), named: 0.4 } });
+    const named: (number | null)[] = [];
+    await new Turn({ ...deps, judged: (p) => named.push(p) }, start()).final('Fidget is a funny name for an assistant.');
+    expect(named).toEqual([0.4]);
+    expect(events).toEqual([]);
+  });
+
   it('leaves a line heard while listening that talks about Fidget, not to him, as not for Fidget', async () => {
     const { deps, events } = rig({ judge: { ...worldJudge(), named: 0.4 } });
     expect(await new Turn(deps, start()).final('Fidget is a funny name for an assistant.')).toEqual({ kind: 'nothing' });
@@ -564,12 +572,12 @@ describe('a question about anything', () => {
     expect(await new Turn(deps, start()).final('Fidget, tell Mia I am running late.')).toMatchObject({ kind: 'draft' });
   });
 
-  it('his name alone asks who is waiting, as a tap on a dark lens does, with no heard line', async () => {
+  it('his name alone wakes the lens and asks who is waiting, as a tap on a dark lens does, with no heard line', async () => {
     for (const [line, held] of [['Fidget.', false], ['Hey Fidget', true]] as const) {
       const { deps, events, writer, jev } = rig({ words: ['Mia is waiting on you.'] });
       expect(await new Turn(deps, start({ held })).final(line)).toMatchObject({ kind: 'answer', person: { chat: 's_mia' } });
-      expect(kinds(events)).toEqual(['catch', 'step', 'step', 'words', 'answer']);
-      expect(events[0]).toEqual({ t: 'catch', kind: 'ask' });
+      expect(kinds(events)).toEqual(['wake', 'catch', 'step', 'step', 'words', 'answer']);
+      expect(events[1]).toEqual({ t: 'catch', kind: 'ask' });
       expect(writer.jobs[0]).toMatchObject({ kind: 'inbox', question: 'Who is waiting on me, and what do they want?' });
       expect(jev.calls).toHaveLength(0);
     }
@@ -578,7 +586,7 @@ describe('a question about anything', () => {
   it('his name alone with nobody waiting says so without writing', async () => {
     const { deps, events, writer } = rig({ empty: true });
     expect(await new Turn(deps, start()).final('Fidget?')).toEqual({ kind: 'answer', person: null });
-    expect(events).toEqual([{ t: 'catch', kind: 'ask' }, { t: 'step', step: 'reading' }, { t: 'words', text: 'Nobody is waiting on you.' }, { t: 'answer', text: 'Nobody is waiting on you.', person: null, source: null }]);
+    expect(events).toEqual([{ t: 'wake' }, { t: 'catch', kind: 'ask' }, { t: 'step', step: 'reading' }, { t: 'words', text: 'Nobody is waiting on you.' }, { t: 'answer', text: 'Nobody is waiting on you.', person: null, source: null }]);
     expect(writer.jobs).toHaveLength(0);
   });
 

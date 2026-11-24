@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Person, ServerEvent, Source } from '@fidget/shared';
-import { createController, HOLD_END_MS, WINDOW_MS, type PhoneView } from '../src/controller';
+import { createController, HOLD_END_MS, WINDOW_MS } from '../src/controller';
 import type { Hearing } from '../src/ears';
+import type { PhoneState } from '../src/phone';
 import { MENU, type Card, type Input, type TrailEntry } from '../src/types';
 import { fakeClock } from './fake-clock';
 
@@ -27,7 +28,7 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
   const cards: Card[] = [];
   const written: ClientMessage[] = [];
   const hearing: Hearing[] = [];
-  const phones: PhoneView[] = [];
+  const phones: PhoneState[] = [];
   const store = new Map(Object.entries(opts.stored ?? {}));
   const h = {
     clock,
@@ -475,6 +476,37 @@ describe('only a tap on a settled waiting draft sends', () => {
 });
 
 describe('script mode', () => {
+  it('a stored key is not used while a script plays', async () => {
+    const KEY = 'ck_live_0123456789abcdef';
+    const kept: TrailEntry = { at: '2026-11-24T08:00:00Z', said: 'What did I miss?', who: null, net: null, text: 'Nothing new.', kind: 'answer' };
+    const stored = { 'fidget.key': KEY, 'fidget.picked': '["c-real"]', 'fidget.trail': TODAY, [`fidget.trail.${TODAY}`]: JSON.stringify([kept]) };
+    const h = await ready({ scripted: true, stored });
+    // The sample inbox, nobody picked until a script picks, and no trail of the wearer's own.
+    expect(h.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: [] });
+    expect(h.phone()).toMatchObject({ mode: 'sample', scripted: true, trail: [] });
+    await h.c.setKey(KEY);
+    expect(h.c.hello()).toMatchObject({ mode: 'sample' });
+    expect(h.c.hello()).not.toHaveProperty('cheslyKey');
+    expect(h.phone()).toMatchObject({ mode: 'sample' });
+    expect(h.reconnects).toBe(0);
+    // What a script picks and the trail it leaves are not stored over the wearer's own.
+    h.c.setPicked(['c-mia']);
+    expect(h.written.at(-1)).toEqual({ t: 'people', picked: ['c-mia'] });
+    expect(h.c.hello()).toMatchObject({ mode: 'sample', picked: ['c-mia'] });
+    h.c.event(INCOMING);
+    expect(h.phone().trail).toHaveLength(1);
+    h.c.clearTrail();
+    await Promise.resolve();
+    expect(h.store.get('fidget.picked')).toBe('["c-real"]');
+    expect(h.store.get(`fidget.trail.${TODAY}`)).toBe(JSON.stringify([kept]));
+    expect(h.store.get('fidget.key')).toBe(KEY);
+  });
+
+  it('tells the phone page when no script plays', async () => {
+    const h = await ready();
+    expect(h.phone()).toMatchObject({ scripted: false });
+  });
+
   it('ignores a tap from the glasses on a draft and acts on one from the script', async () => {
     const h = await ready({ scripted: true });
     waiting(h);
@@ -1634,6 +1666,32 @@ describe('a tap on a dark lens', () => {
     expect(h.card()).toMatchObject({ leaving: true });
     lasts(h, 2000, 'home');
     expect(h.written).toEqual([{ t: 'now' }]);
+  });
+
+  it('shows the same home card when his name alone wakes it, and types who is waiting there, without asking again', async () => {
+    const h = await ready();
+    h.c.event({ t: 'wake' });
+    expect(h.card()).toEqual({ k: 'home', text: '', state: 'waiting' });
+    h.c.event({ t: 'catch', kind: 'ask' });
+    h.c.event({ t: 'step', step: 'reading' });
+    expect(h.card()).toEqual({ k: 'home', text: '', state: 'waiting' });
+    h.c.event({ t: 'words', text: 'Mia wants' });
+    expect(h.card()).toEqual({ k: 'home', text: 'Mia wants', state: 'writing' });
+    h.c.event({ t: 'answer', text: WAITING, person: mia, source });
+    expect(h.card()).toEqual({ k: 'home', text: WAITING, state: 'done' });
+    expect(h.written).toEqual([]);
+    expect(h.phone().trail).toMatchObject([{ said: 'Who is waiting on me?', text: WAITING, kind: 'answer' }]);
+    h.c.input({ t: 'tap' });
+    expect(h.card().k).toBe('dark');
+    expect(h.written).toEqual([]);
+  });
+
+  it('ends the line his name started when the home card is closed before its answer', async () => {
+    const h = await ready();
+    h.c.event({ t: 'wake' });
+    h.c.input({ t: 'down' });
+    expect(h.card().k).toBe('dark');
+    expect(h.written).toEqual([{ t: 'drop' }]);
   });
 
   it('does not wake on a tap from the glasses in script mode', async () => {

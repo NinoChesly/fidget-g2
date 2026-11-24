@@ -23,10 +23,11 @@ function dayIn(zone: string, at: number): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** What is logged for a card: its kind, and a draft's or the home card's state or a card that is leaving. Never its text. */
+/** What is logged for a card: its kind, and a draft's or the home card's state, which exchange of today is up, or a card that is leaving. Never its text. */
 function cardLine(card: Card): string {
   if ('leaving' in card && card.leaving === true) return `fidget:card ${card.k} leaving`;
   if (card.k === 'draft' || card.k === 'home') return `fidget:card ${card.k} ${card.state}`;
+  if (card.k === 'today') return `fidget:card today ${card.i}`;
   return `fidget:card ${card.k}`;
 }
 
@@ -189,6 +190,7 @@ async function main(): Promise<void> {
       if (!res.ok) throw new Error(`fidget:script no fixture ${id}`);
       await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => ears.frame(frame, 'self'), clock);
     },
+    pick: ctl.setPicked,
     ready: () => ready,
     record: () => ctl.at().record,
     setRecord: ctl.setRecord,

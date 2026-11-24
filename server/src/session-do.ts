@@ -76,6 +76,7 @@ export class SessionDO extends DurableObject<Env> {
       sttKey: env.ELEVENLABS_API_KEY,
       stt: sttFrom(env),
       earlyCatch: env.EARLY_CATCH !== '0',
+      scores: env.SCORES === '1',
     });
 
     // Never awaited one after another: a `send` or `drop` must not wait behind a running turn.

@@ -337,8 +337,12 @@ body {
   filter: brightness(0.94);
 }
 
-.fp-choices + .fp-button {
+.fp-choices + .fp-note {
   margin-top: 8px;
+}
+
+.fp-choices + .fp-note + .fp-button {
+  margin-top: 12px;
 }
 
 /* What Fidget hears and keeps */

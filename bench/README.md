@@ -25,7 +25,7 @@ npm run bench -w bench -- --typed --repeat 3
 npm run bench -w bench -- --audio --repeat 3 --tag vad03
 ```
 
-Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`, `--tag name` (added to the result file's name). Results go to `results/<UTC date>-<mode>[-<tag>].json`. To try a speech setting, start the server with `npx wrangler dev --var STT_STRATEGY:vad --var STT_SILENCE_SECS:0.3` from `server/`.
+Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`, `--tag name` (added to the result file's name). Results go to `results/<UTC date>-<mode>[-<tag>].json`. To try a speech setting, start the server with `npx wrangler dev --var STT_STRATEGY:vad --var STT_SILENCE_SECS:0.3` from `server/`. To keep the judge's score for whether each line spoke to Fidget by name, start it with `--var SCORES:1`: every line in the result file then has its `named` score (the lines that should not catch keep theirs in `scores`), so its numbers can be studied. Without it the scores are null.
 
 `bash make-fixtures.sh` writes the WAV of any line that has none, with macOS's Samantha voice at 16 kHz, 16-bit, mono. The WAVs are committed, so the bench runs anywhere.
 

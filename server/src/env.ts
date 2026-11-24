@@ -15,6 +15,7 @@ export interface Env {
   STT_SILENCE_SECS: string;
   HEDGE_MS: string;
   EARLY_CATCH: string;
+  SCORES: string;
   ANTHROPIC_API_KEY: string;
   TYPESAFE_API_KEY: string;
   ELEVENLABS_API_KEY: string;

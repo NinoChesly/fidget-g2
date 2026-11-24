@@ -48,13 +48,6 @@ type Home = Extract<Card, { k: 'home' }>;
 type Today = Extract<Card, { k: 'today' }>;
 type Reading = Extract<Card, { k: 'answer' | 'source' | 'incoming' }> | Home | Today;
 type Picked = string[] | 'all';
-
-/** What the phone page is told: its state, the recent people and who of them is picked, and today's trail, newest first. */
-export interface PhoneView extends PhoneState {
-  people: { chat: string; name: string; network: string; picked: boolean }[];
-  everyone: boolean;
-  trail: TrailEntry[];
-}
 type Press = 'tap' | 'up' | 'down';
 type Listen = 'always' | 'hold';
 
@@ -67,7 +60,7 @@ export interface ControllerDeps {
   hear: (state: Hearing) => void;                                              // the ears
   store: { get(key: string): Promise<string>; set(key: string, value: string): Promise<void> };
   clock: Clock; today: () => string; zone: string;                             // today: 'YYYY-MM-DD' in the device's zone
-  exit: () => void; phone: (state: PhoneView) => void; scripted: boolean;
+  exit: () => void; phone: (state: PhoneState) => void; scripted: boolean;   // scripted: a script plays, so the sample inbox is used and nothing of the wearer's is read or stored
   fits?: (text: string) => boolean;                                            // whether the lens shows a draft whole; every draft fits without it
   onLens?: (card: Extract<Card, { k: 'source' }>) => string[];                 // the words of a message view's cards as the lens shows them; every message whole without it
 }
@@ -117,6 +110,7 @@ function pickedOf(stored: string): Picked | null {
 
 export function createController(deps: ControllerDeps): Controller {
   const { clock, session, store } = deps;
+  const keeps = !deps.scripted;   // the wearer's key, picks and trail are read and stored only when no script plays
 
   let card: Card = { k: 'dark' };
 
@@ -145,7 +139,7 @@ export function createController(deps: ControllerDeps): Controller {
   let micRefused = false;
   let nohearUntil = -Infinity;
   let keyProblem: PhoneState['keyProblem'] = 'none';
-  let people: PhoneView['people'] = [];
+  let people: PhoneState['people'] = [];
   let picked: Picked | null = null;     // what the wearer picked; null leaves it to the server
   let everyone = false;                 // every direct chat may reach the lens
   let trail: TrailEntry[] = [];         // today's, newest first
@@ -194,7 +188,7 @@ export function createController(deps: ControllerDeps): Controller {
       lastHearing = h;
       deps.hear(hearing);
     }
-    const phone: PhoneView = { status: status(), mode, listen, record, keyProblem, people, everyone, trail };
+    const phone: PhoneState = { status: status(), mode, listen, record, keyProblem, people, everyone, trail, scripted: deps.scripted };
     const p = JSON.stringify(phone);
     if (p !== lastPhone) {
       lastPhone = p;
@@ -330,11 +324,11 @@ export function createController(deps: ControllerDeps): Controller {
   function keepTrail(kind: TrailEntry['kind'], saidText: string, person: Person | null, text: string): void {
     const day = deps.today();
     if (day !== trailDay) {
-      if (trailDay !== '') void store.set(`fidget.trail.${trailDay}`, '');
+      if (trailDay !== '' && keeps) void store.set(`fidget.trail.${trailDay}`, '');
       trail = [];
       trailDay = day;
     }
-    if (trailMarked !== day) {
+    if (trailMarked !== day && keeps) {
       trailMarked = day;
       void store.set('fidget.trail', day);
     }
@@ -343,7 +337,7 @@ export function createController(deps: ControllerDeps): Controller {
       who: person?.name ?? null, net: person?.network ?? null, text, kind,
     };
     trail = [entry, ...trail].slice(0, TRAIL_MOST);
-    void store.set(`fidget.trail.${day}`, JSON.stringify(trail));
+    if (keeps) void store.set(`fidget.trail.${day}`, JSON.stringify(trail));
     changed();
   }
 
@@ -375,7 +369,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   function clearTrail(): void {
     trail = [];
-    if (trailDay !== '') void store.set(`fidget.trail.${trailDay}`, '');
+    if (trailDay !== '' && keeps) void store.set(`fidget.trail.${trailDay}`, '');
     changed();
     if (card.k === 'today') showToday(0);
   }
@@ -547,9 +541,14 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** A tap on a dark lens: the home card at once, and `now` asks the server who is waiting. */
   function wake(): void {
-    nowOpen = ready && session.send({ t: 'now' });
+    home(ready && session.send({ t: 'now' }));
+  }
+
+  /** The home card with bars while who is waiting is being asked (open), or with none. */
+  function home(open: boolean): void {
+    nowOpen = open;
     wordsAt = clock.now();
-    show({ k: 'home', text: '', state: nowOpen ? 'waiting' : 'none' });
+    show({ k: 'home', text: '', state: open ? 'waiting' : 'none' });
   }
 
   /** The wearer is done with the home card: a `now` still being worked on ends, so its answer does not light the lens again. */
@@ -686,6 +685,8 @@ export function createController(deps: ControllerDeps): Controller {
         return show({ k: 'incoming', person: e.person, message: e.message, gist: e.gist });
       case 'chats':
         return chats(e);
+      case 'wake':
+        return home(true);   // his name alone: the server is already asking who is waiting
       default:
         return;   // an event this build does not know
     }
@@ -890,6 +891,8 @@ export function createController(deps: ControllerDeps): Controller {
 
   async function setKey(next: string | null): Promise<void> {
     key = (next ?? '').trim();
+    // While a script plays the key is only kept for later: the session stays on the sample inbox.
+    if (!keeps) return store.set('fidget.key', key);
     mode = key ? 'account' : 'sample';
     keyProblem = 'none';
     notSetup = false;
@@ -906,7 +909,7 @@ export function createController(deps: ControllerDeps): Controller {
     picked = next === 'all' ? 'all' : [...next];
     mark(picked);
     session.send({ t: 'people', picked });
-    void store.set('fidget.picked', JSON.stringify(picked));
+    if (keeps) void store.set('fidget.picked', JSON.stringify(picked));
   }
 
   async function start(): Promise<void> {
@@ -915,13 +918,14 @@ export function createController(deps: ControllerDeps): Controller {
     const [storedKey, storedListen, storedCount, storedPicked, storedTrail, marked] = await Promise.all([
       read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked'), read(`fidget.trail.${day}`), read('fidget.trail'),
     ]);
-    picked = pickedOf(storedPicked);
+    // A script plays on the sample inbox with nobody picked, whatever the wearer stored, and leaves the wearer's trail alone.
+    picked = keeps ? pickedOf(storedPicked) : [];
     trailDay = day;
-    trailMarked = marked;
-    trail = marked === day ? trailOf(storedTrail) : [];
-    if (marked !== '' && marked !== day) void store.set(`fidget.trail.${marked}`, '');
+    trailMarked = keeps ? marked : day;
+    trail = keeps && marked === day ? trailOf(storedTrail) : [];
+    if (keeps && marked !== '' && marked !== day) void store.set(`fidget.trail.${marked}`, '');
     key = storedKey.trim();
-    mode = key ? 'account' : 'sample';
+    mode = key && keeps ? 'account' : 'sample';
     listen = storedListen === 'hold' ? 'hold' : 'always';
     sentDay = day;
     const n = Number.parseInt(storedCount, 10);
@@ -947,7 +951,7 @@ export function createController(deps: ControllerDeps): Controller {
     setListen,
     setRecord,
     hello: () => {
-      const base: Hello = key ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone } : { mode: 'sample', listen, zone: deps.zone };
+      const base: Hello = key && keeps ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone } : { mode: 'sample', listen, zone: deps.zone };
       return picked === null ? base : { ...base, picked };
     },
     setPicked,

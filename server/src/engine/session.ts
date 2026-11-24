@@ -24,6 +24,8 @@ export interface SessionDeps {
   makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string }, counted: typeof fetch) => Inbox;
   /** Whether a question is caught while the wearer keeps talking (true when left out). */
   earlyCatch?: boolean;
+  /** Whether each judged line's score for his name goes out as a `judged` event, for the bench (false when left out). */
+  scores?: boolean;
 }
 
 export const DRAFT_LIFE_MS = 60_000;
@@ -229,6 +231,8 @@ export class Session {
         if (!this.tookOver.has(turn)) this.takeOver(turn);
         this.emit(e);
       },
+      // A score is no event of the turn's own: it takes nothing over.
+      ...(this.deps.scores ? { judged: (named: number | null) => this.emit({ t: 'judged', named }) } : {}),
     }, { held, lens: this.lensPerson(), after, cut: early ? (words, question) => this.cutAt(turn, words, question) : null });
     return turn;
   }

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Writes one WAV per bench line with macOS's own voice (and a second, <id>-q.wav, of a run-on line's question alone): PCM, 16 kHz, 16-bit little-endian, mono.
+# The bench types its world lines; their WAVs are for the simulator's scripts, which speak one during a hold.
 # A WAV that already exists is kept, so adding a line adds one file. Pass --force to write them all again.
 # Needs macOS (say) and Node 22.18 or later (it reads lines.ts directly).
 set -euo pipefail
@@ -21,8 +22,8 @@ while IFS=$'\t' read -r id line; do
     made=$((made + 1))
   fi
 done < <(node --input-type=module -e "
-  const { LINES, NAMED, RUN_ON, THINKING } = await import(process.argv[1]);
-  for (const l of [...LINES, ...NAMED, ...THINKING]) console.log(l.id + '\t' + l.say);
+  const { LINES, NAMED, RUN_ON, THINKING, WORLD_LINES } = await import(process.argv[1]);
+  for (const l of [...LINES, ...NAMED, ...THINKING, ...WORLD_LINES]) console.log(l.id + '\t' + l.say);
   for (const l of RUN_ON) console.log(l.id + '\t' + l.say + '\n' + l.id + '-q\t' + l.question);
 " "$here/lines.ts")
 

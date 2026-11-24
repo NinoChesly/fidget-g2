@@ -1,21 +1,20 @@
 // Runs the plugin's script mode in Even's simulator and keeps a picture of every card.
 //
-//   npm run e2e -w glasses -- --script tour,twenty,voice [--film] [--simulator <path>]
+//   npm run e2e -w glasses -- --script incoming,tour,today,anything,twenty,voice [--film] [--simulator <path>]
 //   npm run e2e -w glasses -- --gallery [--plugin-port 5318] [--automation-port 9943]
 //
-// It expects Fidget's server on 127.0.0.1:8787 and the plugin's dev server on 127.0.0.1:5317 (or --plugin-port).
+// It expects Fidget's server on 127.0.0.1:8787 (or --server-port) and the plugin's dev server on 127.0.0.1:5317 (or --plugin-port).
 // With --gallery it plays the gallery of cards (?gallery=1), which needs no server.
 // It starts one simulator, reads the page's console for `fidget:card` and `fidget:script` lines,
 // saves the lens 1.2 s after each new card (and at 3.5 s while it is still up), stops the simulator, and writes out/index.html.
 // With --film it also films the lens as often as the simulator answers, into out/film/, and saves the phone page once.
-// Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice) sent nothing.
+// Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice, today, anything) sent nothing.
 
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-const SERVER = 'http://127.0.0.1:8787/health';
 const OUT = fileURLToPath(new URL('./out/', import.meta.url));
 
 const LIMIT_MS = 10 * 60_000;   // the whole run
@@ -24,12 +23,12 @@ const CLICK_MS = 500;           // a click this often keeps a hidden window's ti
 const SHOT_AFTER_MS = 1200;     // a card is pictured this long after it came up
 const LATER_MS = 3500;          // and again this long after, when it is still up, so its hint is seen too
 const STOP_MS = 5000;
-const NO_SENDS = new Set(['twenty', 'voice']);
+const NO_SENDS = new Set(['twenty', 'voice', 'today', 'anything']);
 const FILM_MS = 100;            // with --film, a picture of the lens this often, or as often as the simulator answers
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const USAGE = 'usage: run.mjs (--script <name>[,<name>...] | --gallery) [--film] [--simulator <path>] [--plugin-port <port>] [--automation-port <port>]';
+const USAGE = 'usage: run.mjs (--script <name>[,<name>...] | --gallery) [--film] [--simulator <path>] [--plugin-port <port>] [--automation-port <port>] [--server-port <port>]';
 
 function port(value) {
   const n = Number(value);
@@ -38,7 +37,7 @@ function port(value) {
 }
 
 function args(argv) {
-  const out = { script: '', simulator: 'evenhub-simulator', film: false, gallery: false, pluginPort: 5317, automationPort: 9941 };
+  const out = { script: '', simulator: 'evenhub-simulator', film: false, gallery: false, pluginPort: 5317, automationPort: 9941, serverPort: 8787 };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--film' || argv[i] === '--gallery') {
       out[argv[i].slice(2)] = true;
@@ -50,6 +49,7 @@ function args(argv) {
     else if (flag === '--simulator') out.simulator = value ?? '';
     else if (flag === '--plugin-port') out.pluginPort = port(value);
     else if (flag === '--automation-port') out.automationPort = port(value);
+    else if (flag === '--server-port') out.serverPort = port(value);
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   out.names = out.gallery ? ['gallery'] : out.script.split(',').map((s) => s.trim()).filter(Boolean);
@@ -137,6 +137,7 @@ async function main() {
   const opts = args(process.argv.slice(2));
   const PLUGIN = `http://127.0.0.1:${opts.pluginPort}/`;
   const PORT = opts.automationPort;
+  const SERVER = `http://127.0.0.1:${opts.serverPort}/health`;
   API = `http://127.0.0.1:${PORT}`;
 
   if (!opts.gallery && !(await answers(SERVER))) throw new Error(`no server at ${SERVER}: start it with npm run dev -w server`);

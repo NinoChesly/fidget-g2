@@ -29,6 +29,8 @@
     "STT_SILENCE_SECS": "0.3",
     "HEDGE_MS": "900",
     // "0" turns off catching a question while the wearer keeps talking (the bench compares the two).
-    "EARLY_CATCH": "1"
+    "EARLY_CATCH": "1",
+    // "1" sends the judge's score for his name with each judged line, so the bench can keep it.
+    "SCORES": "0"
   }
 }

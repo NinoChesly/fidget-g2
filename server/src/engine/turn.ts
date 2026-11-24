@@ -11,8 +11,12 @@ import {
 } from '../jev/questions';
 import type { WriteResult, Writer } from '../writer/claude';
 import type { PromptMessage, WriteJob } from '../writer/prompts';
+import { worldHonoured } from './world';
 
-export interface TurnDeps { inbox: Inbox; jev: Jev; writer: Writer; emit: (e: ServerEvent) => void; now: () => Date; zone: string; names: string[]; newId: () => string }
+export interface TurnDeps {
+  inbox: Inbox; jev: Jev; writer: Writer; emit: (e: ServerEvent) => void; now: () => Date; zone: string; names: string[]; newId: () => string;
+  judged?: (named: number | null) => void;   // the judge's score for his name, for each line judged whole
+}
 
 /**
  * How a turn starts. held: the wearer held the temple or typed the line. lens: the person on the lens.
@@ -247,7 +251,10 @@ export class Turn {
     if (count === 0 || (count < 2 && !this.start.held && !onlyName(line))) return this.notForFidget();
     if (this.picking) await this.picking;
     this.check();
-    if (onlyName(line)) return this.whoIsWaiting();
+    if (onlyName(line)) {
+      this.emit({ t: 'wake' });
+      return this.whoIsWaiting();
+    }
     this.line = line;
     this.asked = withoutName(line);
 
@@ -281,6 +288,7 @@ export class Turn {
     }
     const { answers } = await judging;
     this.check();
+    this.deps.judged?.(noul(answers.named));
     if (after && (noul(answers.continues) ?? 0) >= BAR.judge) {
       // The line carries on the question taken just before it: the whole stretch is asked again.
       this.after = null;
@@ -301,7 +309,7 @@ export class Turn {
     const chosen = this.choose(options, answers.person);
     // A question about anything is honoured for a held or typed line, or one that speaks to Fidget by name,
     // and a tell to someone the line names stays a tell.
-    if ((this.start.held || toFidget) && aboutOf(answers.about) === 'world' && (verb !== 'tell' || (!chosen && this.matched.length === 0))) return this.chat();
+    if (aboutOf(answers.about) === 'world' && worldHonoured({ answers, held: this.start.held }) && (verb !== 'tell' || (!chosen && this.matched.length === 0))) return this.chat();
     if (verb === 'none') return this.notForFidget();
     if (verb === 'ask') this.about = aboutOf(answers.about);
     if (this.about === 'world') return this.notForFidget();

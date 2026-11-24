@@ -37,6 +37,8 @@ export type ServerEvent =
   | { t: 'error'; kind: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off'; retryIn?: number }
   | { t: 'incoming'; person: Person; message: Bubble; gist: string | null }       // a new message from someone picked; gist: one line, when the message is long
   | { t: 'chats'; people: Person[]; picked: string[] | 'all' }                    // the recent direct chats and who is picked, for the phone page
+  | { t: 'wake' }                                 // his name alone: the lens does what a tap on a dark lens does, and who is waiting follows
+  | { t: 'judged'; named: number | null }          // how surely a judged line spoke to Fidget by name; only when the server's SCORES is 1, for the bench
   | { t: 'renew' };                                // open a new session; this one is near its limits
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;

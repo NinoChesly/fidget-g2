@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LINES } from '../../bench/lines';
 import { createRenderer, pretextMeasure } from '../src/renderer';
@@ -31,7 +33,11 @@ function fakeHost(clock: FakeClock) {
   const inputs: { i: Input; from: string; at: number }[] = [];
   const spoken: string[] = [];
   const shown: { card: Card; at: number }[] = [];
+  const picks: (string[] | 'all')[] = [];
   const host: ScriptsHost = {
+    pick(picked) {
+      picks.push(picked);
+    },
     show(next) {
       shown.push({ card: next, at: clock.now() });
       card = next;
@@ -78,6 +84,7 @@ function fakeHost(clock: FakeClock) {
     inputs,
     spoken,
     shown,
+    picks,
     set(next: Card, isSettled = true) {
       card = next;
       settled = isSettled;
@@ -163,6 +170,54 @@ describe('runScript', () => {
     await run(clock, 100);
     expect(fake.inputs.map((x) => [x.i, x.from])).toEqual([[{ t: 'down' }, 'script']]);
     expect(result).toBe(true);
+  });
+
+  it('swipes up and holds as the script, and picks who can reach the lens', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    let result: boolean | null = null;
+    void runScript([{ up: true }, { hold: true }, { hold: false }, { pick: ['s_mia'] }, { pick: [] }], fake.host, clock, () => {}, 'today').then((r) => (result = r));
+    await run(clock, 100);
+    expect(fake.inputs.map((x) => [x.i, x.from])).toEqual([[{ t: 'up' }, 'script'], [{ t: 'hold', on: true }, 'script'], [{ t: 'hold', on: false }, 'script']]);
+    expect(fake.picks).toEqual([['s_mia'], []]);
+    expect(result).toBe(true);
+  });
+
+  it('fails a pick step where nothing can pick', async () => {
+    const clock = fakeClock(0);
+    const { pick: _, ...host } = fakeHost(clock).host;
+    const log: string[] = [];
+    void runScript([{ pick: 'all' }], host, clock, (l) => log.push(l), 'incoming');
+    await run(clock, 100);
+    expect(log.at(-1)).toBe('fidget:script failed incoming 1');
+  });
+
+  it('does not count the card that was up when the script last pressed', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    fake.set({ k: 'today', entry: null, i: 0, n: 0 });
+    let result: boolean | null = null;
+    void runScript([{ up: true }, { until: 'today' }], fake.host, clock, () => {}, 'today').then((r) => (result = r));
+    await run(clock, 31_000, 100);
+    expect(result).toBe(false);
+  });
+
+  it('counts the home card once who is waiting is answered, or once no answer is coming, and shown', async () => {
+    for (const [card, settled, counts] of [
+      [{ k: 'home', text: '', state: 'waiting' }, true, false],
+      [{ k: 'home', text: 'Mia wants', state: 'writing' }, true, false],
+      [{ k: 'home', text: 'Nobody is waiting on you.', state: 'done' }, false, false],
+      [{ k: 'home', text: 'Nobody is waiting on you.', state: 'done' }, true, true],
+      [{ k: 'home', text: '', state: 'none' }, true, true],
+    ] as const) {
+      const clock = fakeClock();
+      const fake = fakeHost(clock);
+      let result: boolean | null = null;
+      void runScript([{ tap: true }, { until: 'home' }], fake.host, clock, () => {}, 'today').then((r) => (result = r));
+      fake.set(card, settled);
+      await run(clock, 31_000, 100);
+      expect(result).toBe(counts);
+    }
   });
 
   it('puts a card on the stage directly', async () => {
@@ -335,6 +390,39 @@ describe('SCRIPTS', () => {
     steps.forEach((s, i) => {
       if ('say' in s) expect(steps[i + 1]).toHaveProperty('until');
     });
+  });
+
+  it('incoming picks Mia, waits for her new message, answers it with a typed line and sends it, sees her answer come, then picks nobody', () => {
+    expect(SCRIPTS.incoming).toEqual([
+      { pick: ['s_mia'] }, { until: 'incoming' }, { rest: 3000 },
+      { say: "Tell her we're five minutes away." }, { until: 'draft' }, { rest: 2000 }, { tap: true }, { until: 'sent' },
+      { until: 'incoming' }, { rest: 4000 }, { swipe: true }, { pick: [] },
+    ]);
+  });
+
+  it("today taps the dark lens, walks today's trail up and back down to the home card, and closes it", () => {
+    expect(SCRIPTS.today).toEqual([
+      { tap: true }, { until: 'home' }, { rest: 3000 },
+      { up: true }, { until: 'today' }, { rest: 2500 }, { up: true }, { rest: 2500 }, { up: true }, { rest: 2500 },
+      { swipe: true }, { rest: 2500 }, { swipe: true }, { rest: 2500 }, { swipe: true }, { until: 'home' }, { rest: 2500 },
+      { tap: true }, { until: 'dark' },
+    ]);
+    expect(SCRIPTS.today.some((s) => 'say' in s || 'speak' in s)).toBe(false);
+  });
+
+  it('anything holds for a question about the world, asks Fidget by name spoken and typed, and wakes him with his name alone', () => {
+    expect(SCRIPTS.anything).toEqual([
+      { hold: true }, { speak: 'world-tower' }, { hold: false }, { until: 'answer' }, { rest: 3000 },
+      { speak: 'named-moon' }, { until: 'answer' }, { rest: 3000 },
+      { say: "Fidget, what's the capital of Canada?" }, { until: 'answer' }, { rest: 3000 },
+      { say: 'Hey Fidget' }, { until: 'home' }, { rest: 3000 },
+    ]);
+    expect(SCRIPTS.anything.some((s) => 'tap' in s)).toBe(false);
+  });
+
+  it('has a fixture for every sentence a script speaks', () => {
+    const ids = Object.values(SCRIPTS).flat().flatMap((s) => ('speak' in s ? [s.speak] : []));
+    for (const id of ids) expect(existsSync(new URL(`../../bench/fixtures/${id}.wav`, import.meta.url)), id).toBe(true);
   });
 
   it('voice speaks one tell and one ask from the bench fixtures, and never taps', () => {

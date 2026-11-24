@@ -8,6 +8,7 @@ export interface PhoneState {
   people: { chat: string; name: string; network: string; picked: boolean }[];   // the recent direct chats
   everyone: boolean;
   trail: TrailEntry[];   // newest first
+  scripted: boolean;     // a script plays: the sample inbox is used, whatever key is saved
 }
 export interface PhoneActions {
   say(text: string): void; setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setRecord(off: boolean): void;
@@ -43,13 +44,16 @@ const TRY_SAMPLE = [
   'Where did Jonas say to meet?',
   'Who did I talk to last?',
   "What's new with Anna?",
+  'Fidget, how far away is the moon?',
 ];
-const TRY_ACCOUNT = ['Who did I talk to last?', 'What did I miss?'];
+const TRY_ACCOUNT = ['Who did I talk to last?', 'What did I miss?', 'Fidget, how far away is the moon?'];
 const SAMPLE_PEOPLE = 'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.';
 
 const PICTURE = { w: 192, h: 64 };
 
 const REACH = 'Only their new messages light the lens. Everything else waits for you to ask.';
+const NEEDS_NAME = { always: 'Messages need no name. For anything else, say Fidget first.', hold: 'Hold your temple and say anything.' } as const;
+const SCRIPT_PLAYS = 'A script is playing, so Fidget uses the sample inbox, whatever key is saved.';
 const NOTHING_TODAY = 'Nothing yet today.';
 
 export function keyLooksRight(key: string): boolean {
@@ -136,6 +140,7 @@ export function mountPhone(
   const keyField = textField('Paste a Chesly API key', 'password', 'done');
   const keyButton = el('button', { class: 'fp-button fp-primary', type: 'button' }, 'Use my messages');
   const sampleAlert = el('p', { class: 'fp-alert', role: 'alert' });
+  const scriptNote = el('p', { class: 'fp-note' }, SCRIPT_PLAYS);
   let keyLooksWrong = false;
   const useKey = (): void => {
     const key = keyField.value.trim();
@@ -161,6 +166,7 @@ export function mountPhone(
     'div',
     { 'data-mode': 'sample' },
     el('p', { class: 'fp-lead' }, 'Fidget is using a sample inbox. Nothing you send here goes anywhere.'),
+    scriptNote,
     el('p', { class: 'fp-people' }, SAMPLE_PEOPLE),
     keyField,
     keyButton,
@@ -181,14 +187,19 @@ export function mountPhone(
     const b = el('button', { class: 'fp-choice', type: 'button', role: 'radio', 'aria-checked': 'false' }, label);
     b.addEventListener('click', () => {
       if (b.getAttribute('aria-checked') === 'true') return;
-      always.setAttribute('aria-checked', String(mode === 'always'));
-      hold.setAttribute('aria-checked', String(mode === 'hold'));
+      showListen(mode);
       actions.setListen(mode);
     });
     return b;
   };
   const always = choice('always', 'Always listen');
   const hold = choice('hold', 'Hold to talk only');
+  const needsName = el('p', { class: 'fp-note' }, NEEDS_NAME.always);
+  function showListen(mode: 'always' | 'hold'): void {
+    always.setAttribute('aria-checked', String(mode === 'always'));
+    hold.setAttribute('aria-checked', String(mode === 'hold'));
+    needsName.textContent = NEEDS_NAME[mode];
+  }
   const recordButton = el('button', { class: 'fp-button', type: 'button' }, 'Go off the record');
   recordButton.addEventListener('click', () => actions.setRecord(!(state?.record ?? false)));
   const listening = el(
@@ -196,6 +207,7 @@ export function mountPhone(
     { class: 'fp-section', 'data-section': 'listening' },
     el('h2', { id: 'fp-listening' }, 'Listening'),
     el('div', { class: 'fp-choices', role: 'radiogroup', 'aria-labelledby': 'fp-listening' }, always, hold),
+    needsName,
     recordButton,
   );
 
@@ -257,9 +269,8 @@ export function mountPhone(
     accountAlert.textContent = problem;
     accountAlert.hidden = !problem;
 
-    const listen = s?.listen ?? 'always';
-    always.setAttribute('aria-checked', String(listen === 'always'));
-    hold.setAttribute('aria-checked', String(listen === 'hold'));
+    scriptNote.hidden = s?.scripted !== true;
+    showListen(s?.listen ?? 'always');
     recordButton.textContent = s?.record ? 'Listen again' : 'Go off the record';
 
     renderPeople();

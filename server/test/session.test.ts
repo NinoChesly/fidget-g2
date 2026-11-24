@@ -44,7 +44,7 @@ const chunks = (sock: { sent: string[] }) => sock.sent.map((x) => JSON.parse(x) 
 
 type Line = { words: string[]; hold?: boolean };
 type Options = JevScript & InboxScript & {
-  words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number; earlyCatch?: boolean;
+  words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number; earlyCatch?: boolean; scores?: boolean;
   jevAllowed?: (tokens: number) => Promise<boolean>; hello?: boolean | string;
 };
 
@@ -68,7 +68,7 @@ async function sample(given: Options) {
   const deps: SessionDeps = {
     anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
     newId: () => { n += 1; return `d${n}`; },
-    sampleOff: script.sampleOff ?? false, callBudget: script.callBudget ?? 100, hedgeMs: 60_000, earlyCatch: script.earlyCatch ?? true,
+    sampleOff: script.sampleOff ?? false, callBudget: script.callBudget ?? 100, hedgeMs: 60_000, earlyCatch: script.earlyCatch ?? true, scores: script.scores ?? false,
     jevAllowed: script.jevAllowed ?? (async () => true),
     makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
     connect, sttKey: 'ek_test', stt: STT,
@@ -536,6 +536,22 @@ describe('a session', () => {
     expect(s.events).toHaveLength(mark);
     await s.session.onText(send(d1.id));
     expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
+  });
+
+  it("says the judge's score for his name only when scores are on, and a line not for Fidget still leaves the waiting draft", async () => {
+    const off = await sample(MIA_TELL);
+    await off.session.onText(say('Tell Mia I am ten minutes late.'));
+    expect(kinds(off.events)).not.toContain('judged');
+    const s = await sample({ ...MIA_TELL, scores: true });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d1 = drafts(s.events)[0];
+    expect(s.events.filter((e) => e.t === 'judged')).toEqual([{ t: 'judged', named: 0.1 }]);
+    const mark = s.events.length;
+    s.script.judge = { for_fidget: 0.2, verb: 'tell', person: 's_leo', named: 0.3 };
+    await s.session.heard('Leo, pass me that salt please.', true);
+    expect(s.events.slice(mark)).toEqual([{ t: 'judged', named: 0.3 }]);
+    await s.session.onText(send(d1.id));
+    expect(kinds(s.events.slice(mark + 1))).toEqual(['sending', 'sent']);
   });
 
   it('a spoken line whose judge fails leaves the waiting draft', async () => {

@@ -16,7 +16,7 @@ const fakeArt: Art = {
 // Vitest leaves CSS imports empty, so the sheet is read from disk for the one test that needs the cascade.
 const css = readFileSync(fileURLToPath(import.meta.url).replace(/test\/phone\.test\.ts$/, 'src/phone.css'), 'utf8');
 
-const base: PhoneState = { status: 'listening', mode: 'sample', listen: 'always', record: false, keyProblem: 'none', people: [], everyone: false, trail: [] };
+const base: PhoneState = { status: 'listening', mode: 'sample', listen: 'always', record: false, keyProblem: 'none', people: [], everyone: false, trail: [], scripted: false };
 
 const PEOPLE: PhoneState['people'] = [
   { chat: 's_mia', name: 'Mia Korhonen', network: 'telegram', picked: true },
@@ -127,7 +127,7 @@ describe('mountPhone', () => {
     expect(actions.say).not.toHaveBeenCalled();
   });
 
-  it('offers five things to try on the sample inbox and two on your own messages, in order, after the note', () => {
+  it('offers six things to try on the sample inbox and three on your own messages, in order, after the note, the last one asked of Fidget by name', () => {
     const { root, page } = mount();
     const tryIt = section(root, 'try');
     const chips = () => [...tryIt.querySelectorAll<HTMLButtonElement>('.fp-chip')].filter(shown).map((b) => b.textContent);
@@ -137,12 +137,13 @@ describe('mountPhone', () => {
       'Where did Jonas say to meet?',
       'Who did I talk to last?',
       "What's new with Anna?",
+      'Fidget, how far away is the moon?',
     ];
     expect(chips()).toEqual(sample);
     page.update(base);
     expect(chips()).toEqual(sample);
     page.update({ ...base, mode: 'account' });
-    expect(chips()).toEqual(['Who did I talk to last?', 'What did I miss?']);
+    expect(chips()).toEqual(['Who did I talk to last?', 'What did I miss?', 'Fidget, how far away is the moon?']);
     page.update(base);
     expect(chips()).toEqual(sample);
     expect(visibleText(tryIt)).toEqual(['Say it', 'Or just say it with your glasses on.', ...sample]);
@@ -278,6 +279,30 @@ describe('mountPhone', () => {
     page.update({ ...base, record: true, status: 'offrecord' });
     button(listening, 'Listen again').click();
     expect(actions.setRecord).toHaveBeenCalledWith(false);
+  });
+
+  it('says under the listening choices what needs his name, following the choice', () => {
+    const { root, page } = mount();
+    const listening = section(root, 'listening');
+    const note = () => visibleText(listening).filter((t) => t !== 'Always listen' && t !== 'Hold to talk only' && t !== 'Go off the record');
+    page.update(base);
+    expect(note()).toEqual(['Messages need no name. For anything else, say Fidget first.']);
+    page.update({ ...base, listen: 'hold' });
+    expect(note()).toEqual(['Hold your temple and say anything.']);
+    button(listening, 'Always listen').click();
+    expect(note()).toEqual(['Messages need no name. For anything else, say Fidget first.']);
+    const order = [...listening.children].map((c) => c.className || c.tagName.toLowerCase());
+    expect(order).toEqual(['h2', 'fp-choices', 'fp-note', 'fp-button']);
+  });
+
+  it('says the sample inbox is used while a script plays, whatever key is saved', () => {
+    const { root, page } = mount();
+    const messages = section(root, 'messages');
+    const SCRIPT = 'A script is playing, so Fidget uses the sample inbox, whatever key is saved.';
+    page.update(base);
+    expect(visibleText(messages)).not.toContain(SCRIPT);
+    page.update({ ...base, scripted: true });
+    expect(visibleText(messages)).toContain(SCRIPT);
   });
 
   it('does not throw when there is no canvas to draw Fidget on', () => {

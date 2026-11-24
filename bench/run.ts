@@ -12,6 +12,8 @@
 // question (the length of its <id>-q.wav), and counts as caught before the pause when its `catch` of an ask came before the
 // end of speech. Thinking aloud (audio runs only): 8 lines about people in the inbox that are not for Fidget; it counts those that caught.
 // Every line run opens a fresh sample session. A `renew` closes the session and opens a new one.
+// Every line keeps the judge's score for whether it spoke to Fidget by name (`named`), when the server runs with SCORES=1
+// (npx wrangler dev --var SCORES:1); otherwise it is null.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,7 +45,10 @@ interface LineRun {
   why: string | null; // what was wrong, null when right
   got: { kind: Line['kind'] | null; person: string | null; text: string | null };
   ms: { heard: number | null; firstWords: number | null; done: number | null };
+  named: number | null; // the judge's score for his name, the last one of the line; null without SCORES=1
 }
+
+interface Scored { say: string; named: number | null }
 
 interface RunOnRun extends LineRun {
   early: boolean; // the question was caught (a catch of an ask) before the end of speech
@@ -250,6 +255,12 @@ function firstAfter(c: Client, from: number, t: ServerEvent['t'], extra: (e: Ser
 
 const since = (l: Logged | null, t0: number) => (l === null ? null : Math.round(l.at - t0));
 
+/** The judge's last score for his name from index `from` on, or null when the server sent none. */
+function namedAfter(c: Client, from: number): number | null {
+  const last = c.log.slice(from).findLast((l) => l.e.t === 'judged');
+  return last?.e.t === 'judged' ? last.e.named : null;
+}
+
 async function runTyped(url: string, hello: Hello, line: Line, repeat: number): Promise<LineRun> {
   const c = await Client.open(url, hello);
   try {
@@ -262,6 +273,7 @@ async function runTyped(url: string, hello: Hello, line: Line, repeat: number): 
       mode: 'typed',
       ...judge(line, end?.e ?? null),
       ms: { heard: null, firstWords: since(firstAfter(c, 0, 'words'), t0), done: end && (end.e.t === 'draft' || end.e.t === 'answer') ? since(end, t0) : null },
+      named: namedAfter(c, 0),
     };
   } finally {
     c.close();
@@ -308,6 +320,7 @@ async function runAudio(url: string, line: Line, repeat: number): Promise<LineRu
         firstWords: since(firstAfter(c, 0, 'words'), tEnd),
         done: end && (end.e.t === 'draft' || end.e.t === 'answer') ? since(end, tEnd) : null,
       },
+      named: namedAfter(c, 0),
     };
   } finally {
     c.close();
@@ -334,6 +347,7 @@ async function runRunOn(url: string, line: RunOn, repeat: number): Promise<RunOn
       ms: { heard: since(firstAfter(c, 0, 'heard', (e) => e.t === 'heard' && e.final), tEnd), firstWords: since(firstWords, tEnd), done: since(done, tEnd) },
       early: caught !== null && caught.at < tEnd,
       fromQuestion: { firstWords: since(firstWords, tQuestion), done: since(done, tQuestion) },
+      named: namedAfter(c, 0),
     };
   } finally {
     c.close();
@@ -341,21 +355,23 @@ async function runRunOn(url: string, line: RunOn, repeat: number): Promise<RunOn
 }
 
 /** Streams each thinking-aloud line on an always-listening session and counts the lines that caught. */
-async function runThinking(url: string): Promise<{ caught: number; of: number; lines: string[] }> {
+async function runThinking(url: string): Promise<{ caught: number; of: number; lines: string[]; scores: Scored[] }> {
   const caughtLines: string[] = [];
+  const scores: Scored[] = [];
   for (const line of THINKING) {
     const c = await Client.open(url, sampleHello('always'));
     try {
       await stream(c, line.id);
       await c.waitFor((e) => ENDS.has(e.t), 0, LINE_TIMEOUT_MS, QUIET_MS);
       if (firstAfter(c, 0, 'catch')) caughtLines.push(line.say);
+      scores.push({ say: line.say, named: namedAfter(c, 0) });
     } finally {
       c.close();
     }
     process.stdout.write(caughtLines.at(-1) === line.say ? 'x' : '.');
   }
   process.stdout.write('\n');
-  return { caught: caughtLines.length, of: THINKING.length, lines: caughtLines };
+  return { caught: caughtLines.length, of: THINKING.length, lines: caughtLines, scores };
 }
 
 function runOnTable(runs: RunOnRun[]): string {
@@ -379,8 +395,9 @@ function runOnTable(runs: RunOnRun[]): string {
 }
 
 /** Says each line with heard: true on an always-listening session and counts the lines that caught. */
-async function runNotForFidget(url: string, lines: string[]): Promise<{ caught: number; of: number; lines: string[] }> {
+async function runNotForFidget(url: string, lines: string[]): Promise<{ caught: number; of: number; lines: string[]; scores: Scored[] }> {
   const caughtLines: string[] = [];
+  const scores: Scored[] = [];
   let c: Client | null = null;
   try {
     for (const say of lines) {
@@ -392,6 +409,7 @@ async function runNotForFidget(url: string, lines: string[]): Promise<{ caught: 
       c.send({ t: 'say', text: say, heard: true });
       await c.waitFor((e) => ENDS.has(e.t), from, LINE_TIMEOUT_MS, QUIET_MS);
       if (firstAfter(c, from, 'catch')) caughtLines.push(say);
+      scores.push({ say, named: namedAfter(c, from) });
       if (firstAfter(c, from, 'draft')) {
         const mark = c.log.length;
         c.send({ t: 'drop' });
@@ -401,7 +419,7 @@ async function runNotForFidget(url: string, lines: string[]): Promise<{ caught: 
   } finally {
     c?.close();
   }
-  return { caught: caughtLines.length, of: lines.length, lines: caughtLines };
+  return { caught: caughtLines.length, of: lines.length, lines: caughtLines, scores };
 }
 
 // ---------- the report ----------

@@ -12,7 +12,7 @@ Not sent yet.
 tap: send  ·  swipe: drop it                      (Fidget)
 ```
 
-The lens stays dark until there is something for you. There is no inbox on it and nothing to scroll.
+The lens stays dark until there is something for you: an answer, a draft, or a new message from someone you picked. A tap wakes it and shows who is waiting on you. There is no inbox on it.
 
 Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026).
 
@@ -39,8 +39,16 @@ Fidget starts on an invented sample inbox, so there is nothing to sign in to. Th
 - `Who did I talk to last?`, `What's in my inbox?`, `Who wrote to me today?` or `What did I miss?` These name nobody, so Fidget reads your most recent chats.
 - `What's new with Sophia?` or `Catch me up on Anna.` Fidget reads that person's newest messages and says what is new.
 - `Scratch that.` drops what is on the lens. `Off the record.` stops the listening, and a tap starts it again.
+- `Fidget` or `Hey Fidget`, and nothing else, does what a tap on the dark lens does: it says who is waiting on you and what they want, or that nobody is.
+- `Fidget, how far away is the moon?` Fidget answers other things too, in a sentence or two. While he listens all the time, say his name first, so that talk around you stays yours. A question about your messages needs no name, and nor does a line you type or say while holding your temple.
 
-An answer, or a message you opened from it, stays long enough to read: from 8 to 25 seconds, by its length. Near the end it dims and says "tap: keep it". A tap keeps it up for that time again.
+You do not have to stop after a question. Fidget catches it while you keep talking, and answers.
+
+New messages come to you. Twenty seconds in, Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Say it, and it goes to her as any draft does. On the sample inbox Mia and Anna can reach the lens, and whoever you send to answers a few seconds later. Choose who can reach it under "Who can reach your lens" on the phone page. A new message waits while Fidget is working on something for you, so it never cuts in.
+
+A tap on the dark lens shows Fidget with who is waiting on you. From there, swipe up for Today: what you said and what came back, one exchange at a time, with up for older and down for newer. The phone page shows the same list under "Today".
+
+An answer, a message you opened from it, or a new message stays long enough to read: from 8 to 25 seconds, by its length. Near the end it dims and says "tap: keep it". A tap keeps it up for that time again.
 
 In the simulator a click is a tap, and up and down are the two swipes. A send on the sample inbox goes nowhere.
 
@@ -134,6 +142,7 @@ From the phone page:
 - Your words go to a speech service and are not stored.
 - A few messages go to an AI to write one line, and are not stored.
 - Nothing is sent until you tap, and you get two seconds to stop it.
+- Today's trail stays on this phone and is gone tomorrow.
 
 The server stores no sound, no transcript and no message. The one thing it writes down is a daily count of Jev's use by the sample inbox, so that the sample inbox cannot use up the credit.
 
@@ -141,7 +150,7 @@ The server stores no sound, no transcript and no message. The one thing it write
 
 Fidget reads and sends real messages through the Chesly API. Make a key at web.chesly.app/api/keys and paste it on the phone page under "Your messages". The key needs a Chesly API plan. It stays on the phone and goes to the server with each session, which does not store it.
 
-Fidget sends only to chats you already have. With your own messages, the examples on the phone page are two that fit any inbox: "Who did I talk to last?" and "What did I miss?".
+Fidget sends only to chats you already have. With your own messages, the examples on the phone page are three that fit any inbox: "Who did I talk to last?", "What did I miss?" and "Fidget, how far away is the moon?". Nobody's new messages reach the lens until you pick them under "Who can reach your lens", which lists your eight most recent direct chats.
 
 ## What existed before 23 November
 

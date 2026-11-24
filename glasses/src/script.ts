@@ -7,11 +7,15 @@ import { LINES, type Line } from '../../bench/lines';
 import type { Clock } from './clock';
 import type { Card, Input, TrailEntry } from './types';
 
-export type Step = { say: string } | { speak: string } | { until: Card['k'] } | { tap: true } | { swipe: true } | { rest: number } | { show: Card };
+export type Step =
+  | { say: string } | { speak: string } | { until: Card['k'] } | { rest: number } | { show: Card }
+  | { tap: true } | { swipe: true } | { up: true } | { hold: boolean }   // input as the script; a swipe is a swipe down
+  | { pick: string[] | 'all' };                                            // whose new messages may reach the lens
 
 /** What a script drives: the controller, the stage's settled() and the ears. */
 export interface ScriptHost {
   show?(card: Card): void;             // puts a card on the stage directly; only the gallery, which has no controller, can
+  pick?(picked: string[] | 'all'): void;   // who may reach the lens, as the phone page picks; only a script with a controller can
   say(text: string): void;
   input(i: Input, from: 'script'): void;
   card(): Card;
@@ -50,6 +54,28 @@ function twenty(): Step[] {
     { say: 'Off the record.' }, { until: 'offrecord' }, { rest: 4000 },
   ];
 }
+
+// Mia's new message comes twenty seconds after the session is ready, once, so this script must be the first one played.
+const incoming: Step[] = [
+  { pick: ['s_mia'] }, { until: 'incoming' }, { rest: 3000 },
+  { say: "Tell her we're five minutes away." }, { until: 'draft' }, { rest: 2000 }, { tap: true }, { until: 'sent' },
+  { until: 'incoming' }, { rest: 4000 }, { swipe: true }, { pick: [] },
+];
+
+// The walk needs three exchanges in today's trail: play it after scripts that leave them.
+const today: Step[] = [
+  { tap: true }, { until: 'home' }, { rest: 3000 },
+  { up: true }, { until: 'today' }, { rest: 2500 }, { up: true }, { rest: 2500 }, { up: true }, { rest: 2500 },
+  { swipe: true }, { rest: 2500 }, { swipe: true }, { rest: 2500 }, { swipe: true }, { until: 'home' }, { rest: 2500 },
+  { tap: true }, { until: 'dark' },
+];
+
+const anything: Step[] = [
+  { hold: true }, { speak: 'world-tower' }, { hold: false }, { until: 'answer' }, { rest: 3000 },
+  { speak: 'named-moon' }, { until: 'answer' }, { rest: 3000 },
+  { say: "Fidget, what's the capital of Canada?" }, { until: 'answer' }, { rest: 3000 },
+  { say: 'Hey Fidget' }, { until: 'home' }, { rest: 3000 },
+];
 
 function voice(): Step[] {
   const tell = LINES.find((line) => line.kind === 'tell');
@@ -141,6 +167,9 @@ export const SCRIPTS: Record<string, Step[]> = {
   ],
   twenty: twenty(),
   voice: voice(),
+  incoming,
+  today,
+  anything,
   gallery: gallery(),
 };
 
@@ -163,13 +192,26 @@ function waitFor(clock: Clock, ok: () => boolean, ms: number): Promise<boolean> 
   });
 }
 
-/** Whether the card an until waits for is up: a new card of that kind, and a draft or an answer only once it is complete (an answer with its source, or done with none) and shown. */
+/**
+ * Whether the card an until waits for is up: a new card of that kind, and a draft, an answer or the home card only once it is
+ * complete (an answer with its source, or done with none; the home card with its answer, or with none coming) and shown.
+ */
 function counts(k: Card['k'], c: ScriptHost, before: Card): boolean {
   const card = c.card();
   if (card === before || card.k !== k) return false;
   if (card.k === 'draft') return card.state === 'waiting' && c.settled();
   if (card.k === 'answer') return (card.source !== null || card.done === true) && c.settled();
+  if (card.k === 'home') return (card.state === 'done' || card.state === 'none') && c.settled();
   return true;
+}
+
+/** The input a step gives as the script, or null for a step that is not input. */
+function inputOf(step: Step): Input | null {
+  if ('tap' in step) return { t: 'tap' };
+  if ('swipe' in step) return { t: 'down' };
+  if ('up' in step) return { t: 'up' };
+  if ('hold' in step) return { t: 'hold', on: step.hold };
+  return null;
 }
 
 // ---- playing
@@ -180,11 +222,15 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
   const untils = steps.flatMap((s) => ('until' in s ? [s.until] : []));
   log(named('start', untils.length > 0 ? untils.join(',') : '-'));
 
-  let before = c.card();   // the card that was up when the latest sentence began; an until never counts it
+  let before = c.card();   // the card that was up when the latest sentence began or the latest input went in; an until never counts it
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
+    const input = inputOf(step);
     let ok = true;
-    if ('say' in step) {
+    if (input !== null) {
+      before = c.card();
+      c.input(input, 'script');
+    } else if ('say' in step) {
       before = c.card();
       c.say(step.say);
     } else if ('speak' in step) {
@@ -193,14 +239,13 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
     } else if ('until' in step) {
       const mark = before;
       ok = await waitFor(clock, () => counts(step.until, c, mark), UNTIL_MS);
-    } else if ('tap' in step) {
-      c.input({ t: 'tap' }, 'script');
-    } else if ('swipe' in step) {
-      c.input({ t: 'down' }, 'script');
     } else if ('show' in step) {
       if (c.show === undefined) ok = false;
       else c.show(step.show);
-    } else {
+    } else if ('pick' in step) {
+      if (c.pick === undefined) ok = false;
+      else c.pick(step.pick);
+    } else if ('rest' in step) {
       await pause(clock, step.rest);
     }
     if (!ok) {

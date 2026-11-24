@@ -14,7 +14,7 @@ VITE_FIDGET_URL=ws://127.0.0.1:8787/session npm run dev -w glasses
 Then:
 
 ```
-npm run e2e -w glasses -- --script tour,twenty,voice
+npm run e2e -w glasses -- --script incoming,tour,today,anything,twenty,voice
 ```
 
 `--simulator <path>` names the simulator to start; without it, `evenhub-simulator` is taken from the PATH. `npx` does not put it there, so install it once first:
@@ -27,7 +27,7 @@ One simulator window opens for the length of the run and closes at the end.
 
 `--film` also films the lens, to judge the motion frame by frame (see below).
 
-`--gallery` plays the gallery of cards in place of a script: the app opens with `?gallery=1`, puts a set of cards on the lens one after another with no server, no phone page and no microphone, and the run needs only the plugin. `--plugin-port <port>` and `--automation-port <port>` move the plugin's address (5317 without it) and the simulator's automation port (9941 without it), so a run can go on beside another simulator:
+`--gallery` plays the gallery of cards in place of a script: the app opens with `?gallery=1`, puts a set of cards on the lens one after another with no server, no phone page and no microphone, and the run needs only the plugin. `--plugin-port <port>` and `--automation-port <port>` move the plugin's address (5317 without it) and the simulator's automation port (9941 without it), and `--server-port <port>` the server whose health is checked (8787 without it), so a run can go on beside another simulator:
 
 ```
 npx vite --host 127.0.0.1 --port 5318 --strictPort   # in glasses/
@@ -36,7 +36,7 @@ node glasses/e2e/run.mjs --gallery --plugin-port 5318 --automation-port 9943
 
 ## What it does
 
-1. Checks that the server answers on `http://127.0.0.1:8787/health` (not for the gallery) and the plugin on `http://127.0.0.1:5317/`, and that nothing already holds port 9941.
+1. Checks that the server answers on `http://127.0.0.1:8787/health` (or `--server-port`; not for the gallery) and the plugin on `http://127.0.0.1:5317/`, and that nothing already holds port 9941.
 2. Starts the simulator from `glasses/e2e/out/` with `--no-glow --automation-port 9941 http://127.0.0.1:5317/?script=<names>` (or `?gallery=1`).
 3. Every 500 ms it sends a click (script mode ignores clicks from the glasses; they keep a hidden window's timers running) and reads the page's console.
 4. 1.2 s after each new card it saves the lens as `out/<script>-<n>-<card>.png`, and again at 3.5 s as `out/<script>-<n>-<card>-later.png` when no other card has come by then, so the hint of a card that stays is seen too. Cards outside a script, such as the splash, are saved as `between-<n>-<card>.png`. A dark lens is not saved.
@@ -44,13 +44,13 @@ node glasses/e2e/run.mjs --gallery --plugin-port 5318 --automation-port 9943
 
 With `--film` it also asks for the lens as often as the simulator answers, aiming at one picture every 100 ms, for the whole run. Each picture is saved as `out/film/<script>-<ms>.png`, where `<ms>` is the time since that script began (by the page's own clock, padded to six digits so the files sort in order; pictures before the first script are `between-<ms>.png`). A picture's time is the middle of its request. `out/film.json` lists every picture with its time and how long the simulator took to give it, and every `fidget:card` and `fidget:script` line with its time. It also saves the phone page once, 4 seconds in, as `out/phone.png`.
 
-It exits 1 when a script failed or never ended, when a script's cards do not include its `until` cards in order, or when a `sent` card appeared in `twenty` or `voice`.
+It exits 1 when a script failed or never ended, when a script's cards do not include its `until` cards in order, or when a `sent` card appeared in `twenty`, `voice`, `today` or `anything`.
 
 ## The console lines it reads
 
 | Line | Logged by |
 |---|---|
-| `fidget:card <kind>`, `fidget:card draft <state>` or `fidget:card <answer or source> leaving` | the app, on every change of card |
+| `fidget:card <kind>`, `fidget:card <draft or home> <state>`, `fidget:card today <i>` or `fidget:card <kind> leaving` | the app, on every change of card |
 | `fidget:script start <name> <until cards, comma separated>` | the app, as a script begins |
 | `fidget:script done <name>` | the app, when every step of the script came |
 | `fidget:script failed <name> <step>` | the app; steps count from 1, and 0 means the script never began (an unknown name, or no server ready within 30 seconds) |
@@ -58,4 +58,4 @@ It exits 1 when a script failed or never ended, when a script's cards do not inc
 
 ## The scripts
 
-They are in `glasses/src/script.ts`. `tour` is the sample inbox's shot list, and its one tap sends a message to the sample inbox. `twenty` says every line of `bench/lines.ts`, then "Scratch that." after a draft and "Off the record.", and never taps. `voice` plays one tell and one ask from `bench/fixtures` to the app as the wearer's voice, and never taps. Before each script the app waits for the lens to go dark, puts the wearer back on the record if needed, and waits 2 more seconds. `gallery` is played only with `--gallery`: an answer, its message view with a thread of four, a message view with only the wearer's own message, a long message that is cut, a message view that is leaving, and the catch for a question about the whole inbox; then new messages that come to the lens (short, long and cut, long with its gist, and leaving), answers that are not about one chat (short, long, one that needs something live, and leaving), the home card a tap on a dark lens shows (its bars, nobody waiting, three people waiting, and leaving), and today's trail from the newest to the oldest, and empty.
+They are in `glasses/src/script.ts`. `tour` is the sample inbox's shot list, and its one tap sends a message to the sample inbox. `twenty` says every line of `bench/lines.ts`, then "Scratch that." after a draft and "Off the record.", and never taps. `voice` plays one tell and one ask from `bench/fixtures` to the app as the wearer's voice, and never taps. `incoming` lets Mia's messages reach the lens, waits for her new one, answers it with a typed line and sends it, sees her answer come, then lets nobody reach the lens again; her message comes 20 seconds after the session is ready, so `incoming` must be the first script of a run. `today` taps the dark lens, waits for who is waiting, walks today's trail up two and back down to the home card, and closes it; it needs three exchanges in the trail, so it comes after scripts that leave them. `anything` holds while it plays a question about the world, asks Fidget by name spoken and then typed, and wakes him with his name alone; it never taps. While a script plays, the app uses the sample inbox whatever key is saved, starts with nobody picked, and reads and stores none of the wearer's picks or trail. Before each script the app waits for the lens to go dark, puts the wearer back on the record if needed, and waits 2 more seconds. `gallery` is played only with `--gallery`: an answer, its message view with a thread of four, a message view with only the wearer's own message, a long message that is cut, a message view that is leaving, and the catch for a question about the whole inbox; then new messages that come to the lens (short, long and cut, long with its gist, and leaving), answers that are not about one chat (short, long, one that needs something live, and leaving), the home card a tap on a dark lens shows (its bars, nobody waiting, three people waiting, and leaving), and today's trail from the newest to the oldest, and empty.
