@@ -10,6 +10,7 @@ export interface At { now: Date; zone: string; listen: 'always' | 'hold'; record
 const MARK_ROOM = '      ';   // six spaces are as wide as a 20 px mark and its two spaces
 const CORNER = '└  ';
 const DOT = '  ·  ';
+const TYPED = 22;   // ms a letter, for what Fidget writes
 
 /** What a card says, before it is laid out as lines. Lines left out are empty. */
 interface Copy {
@@ -20,6 +21,7 @@ interface Copy {
   words: string;
   wordsLevel: Level;
   pace: number;
+  by?: 'word' | 'letter';   // what Fidget writes is typed letter by letter; what people said comes in words
   under?: Line;
   step?: Line;
   hint?: string;
@@ -82,7 +84,7 @@ function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
 
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
   const others = card.person.others > 0;
-  const base = { title: `To ${who(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: 150 };
+  const base = { title: `To ${who(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED, by: 'letter' as const };
   switch (card.state) {
     case 'writing':
       return base;
@@ -136,7 +138,7 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         under: line(card.certain ? 'It did not go. Say it again.' : 'It may have gone. Check the chat.', 4), hint: 'swipe: close',
       };
     case 'answer': {
-      const base = { title: 'Found it', mark: 'bulb' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: 170 };
+      const base = { title: 'Found it', mark: 'bulb' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED, by: 'letter' as const };
       if (card.source === null) return base;
       const said = when(card.source.at, at.now, at.zone);
       const name = from(card.source, card.person);
@@ -192,7 +194,7 @@ function darkFor(at: Pick<At, 'listen' | 'record'>): Screen {
   return {
     title: { text: '', level: 0, mark: null, markLevel: 0 },
     right: line('', 0),
-    words: { text: '', level: 0, full: '', pace: 0 },
+    words: { text: '', level: 0, full: '', pace: 0, by: 'word' },
     under: line('', 0),
     step: line('', 0),
     hint: '',
@@ -213,7 +215,7 @@ export function screenFor(card: Card, at: At): Screen {
   return {
     title: { text: c.mark === null ? c.title : MARK_ROOM + c.title, level: 4, mark: c.mark, markLevel: c.markLevel ?? 4 },
     right: c.right ?? line('', 0),
-    words: { ...line(words, c.wordsLevel), full: words, pace: c.pace },
+    words: { ...line(words, c.wordsLevel), full: words, pace: c.pace, by: c.by ?? 'word' },
     under: c.under ?? line('', 0),
     step: c.step ?? line('', 0),
     hint: c.hint ?? '',

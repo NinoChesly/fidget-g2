@@ -1,5 +1,6 @@
 // The stage: turns each card into screens over time, as the approved demo moved.
-// Lights come on in three steps, words arrive at reading pace, the lines under them follow,
+// Lights come on in three steps, what people said arrives word by word at reading pace, what Fidget
+// writes is typed letter by letter, the lines under them follow,
 // Fidget plays his frames, and the lens fades out in three steps. Every moment is computed
 // from the clock; a timer only wakes the stage, so a stalled one catches up on the next wake.
 
@@ -9,11 +10,13 @@ import type { Card, Dim, Level, Line, Motion, PoseName, Screen } from './types';
 const LIGHT_STEP_2 = 90;            // title and mark at 2, the right label on, Fidget at dim 1
 const LIGHT_STEP_3 = 190;           // title and mark at their own levels, Fidget at dim 0
 const LIGHT_TO_WORDS = 430;         // the card's own motion and its first word (a card with no pace shows its words with the third step)
-const CUT_TO_WORDS = 140;           // a card that cuts in stands this long before its first word (a card with no pace is whole at once)
+const CUT_TO_WORDS = 140;           // a card that cuts in stands this long before its first word (a typed one shows its first letter at once, one with no pace is whole)
 const AFTER_COMMA = 130;
 const AFTER_STOP = 260;             // after '.', '?' or '!'
 const LONG_WORD = 40;               // a word over 8 letters
 const LONG_LETTERS = 8;
+const LETTER_AFTER_COMMA = 70;      // what Fidget types: after a comma
+const LETTER_AFTER_STOP = 140;      // and after '.', '?' or '!'
 const UNDER_AFTER_WORDS = 260;
 const HINT_AFTER_UNDER = 340;
 const FADE_STEP = 90;
@@ -24,39 +27,57 @@ const NAMED: Named[] = ['title', 'right', 'under', 'step'];
 
 interface Reveal {
   full: string;
-  words: string[];
-  ends: number[];            // where each word ends in `full`, so revealed text keeps its own spacing
+  by: 'word' | 'letter';
+  units: string[];           // the words, or the letters (a space is a letter too)
+  ends: number[];            // where each unit ends in `full`, so revealed text keeps its own spacing
   pace: number;
-  shown: number;             // words shown so far
+  shown: number;             // units shown so far
   lastAt: number | null;     // when the last of them came
   nextAt: number;            // when the next one comes (or the reveal ends, for an empty text)
   doneAt: number | null;     // when every word was shown
 }
 
-function reveal(full: string, pace: number, at: number): Reveal {
-  const words: string[] = [];
+function reveal(words: Screen['words'], at: number): Reveal {
+  const units: string[] = [];
   const ends: number[] = [];
-  for (const m of full.matchAll(/\S+/g)) {
-    words.push(m[0]);
+  for (const m of words.full.matchAll(words.by === 'letter' ? /[\s\S]/gu : /\S+/g)) {
+    units.push(m[0]);
     ends.push((m.index ?? 0) + m[0].length);
   }
-  return { full, words, ends, pace, shown: 0, lastAt: null, nextAt: at, doneAt: null };
+  return { full: words.full, by: words.by, units, ends, pace: words.pace, shown: 0, lastAt: null, nextAt: at, doneAt: null };
 }
 
-function revealed(r: Reveal): string {
-  if (r.shown >= r.words.length) return r.full;
-  return r.shown === 0 ? '' : r.full.slice(0, r.ends[r.shown - 1]);
+/** The text of the first `count` units. A typed line does not draw a space on its own: it comes with the letter after it. */
+function upTo(r: Reveal, count: number): string {
+  if (count >= r.units.length) return r.full;
+  if (count === 0) return '';
+  const text = r.full.slice(0, r.ends[count - 1]);
+  return r.by === 'letter' ? text.trimEnd() : text;
 }
 
-/** How long a word stays before the next one comes. */
-function wordMs(word: string, pace: number): number {
-  if (pace === 0) return 0;
+const revealed = (r: Reveal): string => upTo(r, r.shown);
+
+/** The pause a word earns by how it ends: after a comma, or after '.', '?' or '!'. */
+function pauseAfter(word: string, comma: number, stop: number): number {
   const end = word.replace(/["'’”)\]]+$/u, '').slice(-1);
-  let ms = pace;
-  if (end === ',') ms += AFTER_COMMA;
-  if (end === '.' || end === '?' || end === '!') ms += AFTER_STOP;
-  if ((word.match(/\p{L}/gu) ?? []).length > LONG_LETTERS) ms += LONG_WORD;
-  return ms;
+  if (end === ',') return comma;
+  if (end === '.' || end === '?' || end === '!') return stop;
+  return 0;
+}
+
+/** How long unit i stays before the next one comes. */
+function unitMs(r: Reveal, i: number): number {
+  if (r.pace === 0) return 0;
+  if (r.by === 'word') {
+    const word = r.units[i];
+    const long = (word.match(/\p{L}/gu) ?? []).length > LONG_LETTERS ? LONG_WORD : 0;
+    return r.pace + pauseAfter(word, AFTER_COMMA, AFTER_STOP) + long;
+  }
+  // A letter pauses only where its word ends, so '16.42' runs on and '16.42,' waits.
+  const next = r.full.charAt(r.ends[i]);
+  if (next !== '' && !/\s/u.test(next)) return r.pace;
+  const word = r.full.slice(0, r.ends[i]).split(/\s/u).pop() ?? '';
+  return r.pace + pauseAfter(word, LETTER_AFTER_COMMA, LETTER_AFTER_STOP);
 }
 
 /** One step down to dark: above 2 a line drops to its level minus 2, 3, then 4; at 2 or under it loses one a step. */
@@ -87,7 +108,7 @@ export function createStage(deps: {
 
   // A lit card.
   let lightFrom: number | null = null;      // when its lights began to come on; null for a card that cut in
-  let words = reveal('', 0, 0);
+  let words = reveal({ text: '', level: 0, full: '', pace: 0, by: 'word' }, 0);
   let wordsAt = 0;                          // when its words begin
   let statusAt = 0;                         // when a catch's under and step lines may show
   let underAfter = UNDER_AFTER_WORDS;       // how long after the last word the under and step lines come
@@ -111,15 +132,15 @@ export function createStage(deps: {
     if (phase !== 'lit') return;
     while (words.doneAt === null && words.nextAt <= t) {
       const at = words.nextAt;
-      if (words.shown < words.words.length) {
-        words.shown = words.pace === 0 ? words.words.length : words.shown + 1;
+      if (words.shown < words.units.length) {
+        words.shown = words.pace === 0 ? words.units.length : words.shown + 1;
         words.lastAt = at;
       }
-      if (words.shown >= words.words.length) {
+      if (words.shown >= words.units.length) {
         words.doneAt = at;
         break;
       }
-      words.nextAt = at + wordMs(words.words[words.shown - 1], words.pace);
+      words.nextAt = at + unitMs(words, words.shown - 1);
     }
     if (words.doneAt !== null) {
       if (t >= words.doneAt + underAfter) underOn = true;
@@ -127,23 +148,23 @@ export function createStage(deps: {
     }
   }
 
-  /** New text on the same card: go on from the words already shown when it starts with them, else start over. */
+  /** New text on the same card: go on from what is already shown when it starts with it, else start over. */
   function rewrite(next: Screen['words'], t: number): void {
     const old = words;
     const shownText = old.shown === 0 ? '' : old.full.slice(0, old.ends[old.shown - 1]);
-    const fresh = reveal(next.full, next.pace, 0);
-    const keep = next.full.startsWith(shownText) && fresh.words.length >= old.shown;
+    const fresh = reveal(next, 0);
+    const keep = next.by === old.by && next.full.startsWith(shownText) && fresh.units.length >= old.shown;
     words = { ...fresh, shown: keep ? old.shown : 0, lastAt: keep ? old.lastAt : null, nextAt: old.nextAt, doneAt: old.doneAt };
-    if (keep && words.shown >= words.words.length && old.doneAt !== null) return;
+    if (keep && words.shown >= words.units.length && old.doneAt !== null) return;
     words.doneAt = null;
     if (t < wordsAt) words.nextAt = wordsAt;
-    else if (words.shown > 0 && words.lastAt !== null) words.nextAt = Math.max(t, words.lastAt + wordMs(words.words[words.shown - 1], words.pace));
+    else if (words.shown > 0 && words.lastAt !== null) words.nextAt = Math.max(t, words.lastAt + unitMs(words, words.shown - 1));
     else words.nextAt = t;
   }
 
   /** Fresh words and lines for a card, its words beginning at `at`, its under and step lines `after` ms past its last word. */
   function begin(s: Screen, at: number, status: number, after = UNDER_AFTER_WORDS): void {
-    words = reveal(s.words.full, s.words.pace, at);
+    words = reveal(s.words, at);
     wordsAt = at;
     statusAt = status;
     underAfter = after;
@@ -311,6 +332,7 @@ export function createStage(deps: {
         } else {
           lightFrom = null;
           if (s.words.pace === 0) begin(s, t, t, 0);
+          else if (s.words.by === 'letter') begin(s, t, t);
           else begin(s, t + CUT_TO_WORDS, t);
           if (!sameMotion(motion, m)) {
             motion = m;

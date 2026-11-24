@@ -47,6 +47,32 @@ export function fit(measure: Measure, text: string, width: number, maxLines: num
   return kept > 0 ? ended(upTo(kept)) : CUT;
 }
 
+/**
+ * Words that are still appearing, broken into lines where the whole text breaks, so a word being typed
+ * never starts at the end of one line and jumps to the next when it no longer fits.
+ * Once the shown text reaches the whole text's cut, the cut text is shown.
+ */
+function shownWords(measure: Measure, shown: string, full: string, width: number, maxLines: number): string {
+  const whole = fit(measure, full, width, maxLines);
+  if (shown === full || shown === whole) return whole;
+  const body = whole === full ? full : whole.slice(0, -CUT.length);
+  if (!body.startsWith(shown)) return full.startsWith(shown) ? whole : fit(measure, shown, width, maxLines);
+  let out = '';
+  let from = 0;
+  let lines = 1;
+  for (const m of body.matchAll(/(\s*)(\S+)/gu)) {
+    const start = (m.index ?? 0) + m[1].length;
+    if (start >= shown.length) break;
+    const needs = measure.lines(body.slice(0, start + m[2].length), width);
+    if (needs > lines && m[1] !== '') {
+      out += `${shown.slice(from, m.index)}\n`;
+      from = start;
+    }
+    lines = needs;
+  }
+  return out + shown.slice(from);
+}
+
 const EDGE = 8;
 const LINE = 27;
 const BODY = 44;
@@ -84,7 +110,7 @@ function lay(screen: Screen, measure: Measure): Drawn {
     texts.push({ id: 2, name: 'right', x: RIGHT.end - rightWidth, y: RIGHT.y, w: rightWidth + RIGHT.slack, h: RIGHT.h, text: right, level: screen.right.level });
   }
   texts.push(
-    { id: 3, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * lines + 3, text: fit(measure, screen.words.text, WIDE.cut, 4), level: screen.words.level },
+    { id: 3, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * lines + 3, text: shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, 4), level: screen.words.level },
     { id: 4, name: 'under', x: EDGE, y: BODY + LINE * lines + 6, w: WIDE.w, h: ROW, text: one(screen.under.text, WIDE.cut), level: screen.under.level },
     { id: 5, name: 'step', x: EDGE, y: BODY + LINE * (lines + 1) + 6, w: WIDE.w, h: ROW, text: one(screen.step.text, WIDE.cut), level: screen.step.level },
     { id: 7, name: 'hint', x: EDGE, y: HINT.y, w: HINT.w, h: ROW, text: one(screen.hint, HINT.cut), level: HINT.level },

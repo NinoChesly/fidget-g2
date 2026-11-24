@@ -19,6 +19,8 @@ npm run e2e -w glasses -- --script tour,twenty,voice
 
 `--simulator <path>` names the simulator to start; without it, `evenhub-simulator` is taken from the PATH. One simulator window opens for the length of the run and closes at the end.
 
+`--film` also films the lens, to judge the motion frame by frame (see below).
+
 ## What it does
 
 1. Checks that the server answers on `http://127.0.0.1:8787/health` and the plugin on `http://127.0.0.1:5317/`, and that nothing already holds port 9941.
@@ -26,6 +28,8 @@ npm run e2e -w glasses -- --script tour,twenty,voice
 3. Every 500 ms it sends a click (script mode ignores clicks from the glasses; they keep a hidden window's timers running) and reads the page's console.
 4. 1.2 s after each new card it saves the lens as `out/<script>-<n>-<card>.png`, and again at 3.5 s as `out/<script>-<n>-<card>-later.png` when no other card has come by then, so the hint of a card that stays is seen too. Cards outside a script, such as the splash, are saved as `between-<n>-<card>.png`. A dark lens is not saved.
 5. Once the console says `fidget:scripts over`, or after 10 minutes, it stops the simulator, writes `out/index.html` (the pictures in order on a black ground), `out/console.json` and `out/simulator.log`, and prints the cards in order.
+
+With `--film` it also asks for the lens as often as the simulator answers, aiming at one picture every 100 ms, for the whole run. Each picture is saved as `out/film/<script>-<ms>.png`, where `<ms>` is the time since that script began (by the page's own clock, padded to six digits so the files sort in order; pictures before the first script are `between-<ms>.png`). A picture's time is the middle of its request. `out/film.json` lists every picture with its time and how long the simulator took to give it, and every `fidget:card` and `fidget:script` line with its time. It also saves the phone page once, 4 seconds in, as `out/phone.png`.
 
 It exits 1 when a script failed or never ended, when a script's cards do not include its `until` cards in order, or when a `sent` card appeared in `twenty` or `voice`.
 

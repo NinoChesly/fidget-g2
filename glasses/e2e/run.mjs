@@ -1,15 +1,16 @@
 // Runs the plugin's script mode in Even's simulator and keeps a picture of every card.
 //
-//   npm run e2e -w glasses -- --script tour,twenty,voice [--simulator <path>]
+//   npm run e2e -w glasses -- --script tour,twenty,voice [--film] [--simulator <path>]
 //
 // It expects Fidget's server on 127.0.0.1:8787 and the plugin's dev server on 127.0.0.1:5317.
 // It starts one simulator, reads the page's console for `fidget:card` and `fidget:script` lines,
 // saves the lens 1.2 s after each new card (and at 3.5 s while it is still up), stops the simulator, and writes out/index.html.
+// With --film it also films the lens as often as the simulator answers, into out/film/, and saves the phone page once.
 // Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice) sent nothing.
 
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const SERVER = 'http://127.0.0.1:8787/health';
@@ -25,12 +26,17 @@ const SHOT_AFTER_MS = 1200;     // a card is pictured this long after it came up
 const LATER_MS = 3500;          // and again this long after, when it is still up, so its hint is seen too
 const STOP_MS = 5000;
 const NO_SENDS = new Set(['twenty', 'voice']);
+const FILM_MS = 100;            // with --film, a picture of the lens this often, or as often as the simulator answers
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function args(argv) {
-  const out = { script: '', simulator: 'evenhub-simulator' };
+  const out = { script: '', simulator: 'evenhub-simulator', film: false };
   for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--film') {
+      out.film = true;
+      continue;
+    }
     const [flag, inline] = argv[i].split(/=(.*)/s, 2);
     const value = inline ?? argv[++i];
     if (flag === '--script') out.script = value ?? '';
@@ -38,7 +44,7 @@ function args(argv) {
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   out.names = out.script.split(',').map((s) => s.trim()).filter(Boolean);
-  if (out.names.length === 0 || !out.simulator) throw new Error('usage: run.mjs --script <name>[,<name>...] [--simulator <path>]');
+  if (out.names.length === 0 || !out.simulator) throw new Error('usage: run.mjs --script <name>[,<name>...] [--film] [--simulator <path>]');
   return out;
 }
 
@@ -81,6 +87,34 @@ ${figures}
 `;
 }
 
+/**
+ * Names each film picture `<script>-<ms>.png`, by the script that was playing and the ms since it began
+ * (`between-<ms>` before the first, counted from the first picture), and writes out/film.json.
+ */
+async function nameFilm(film, starts, consoleLines) {
+  const first = film.length > 0 ? film[0].at : 0;
+  const owner = (at) => {
+    let s = null;
+    for (const x of starts) if (Number.isFinite(x.ts) && x.ts <= at) s = x;
+    return s ?? { name: 'between', ts: first };
+  };
+  const pictures = [];
+  for (const f of film) {
+    const s = owner(f.at);
+    const ms = f.at - s.ts;
+    const file = `film/${s.name}-${String(ms).padStart(6, '0')}.png`;
+    await rename(`${OUT}${f.file}`, `${OUT}${file}`);
+    pictures.push({ file, script: s.name, ms, at: f.at, took: f.took });
+  }
+  const cards = consoleLines
+    .filter((l) => /fidget:(card|script)/.test(l.message))
+    .map((l) => {
+      const s = owner(Number(l.ts));
+      return { at: Number(l.ts), script: s.name, ms: Number(l.ts) - s.ts, line: l.message.slice(l.message.indexOf('fidget:')) };
+    });
+  await writeFile(`${OUT}film.json`, `${JSON.stringify({ starts, pictures, cards }, null, 1)}\n`);
+}
+
 /** True when every card in `want` appears in `seen`, in that order. */
 function inOrder(want, seen) {
   let at = 0;
@@ -97,6 +131,7 @@ async function main() {
 
   await rm(OUT, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
+  if (opts.film) await mkdir(`${OUT}film/`);
 
   const url = `${PLUGIN}?script=${encodeURIComponent(opts.names.join(','))}`;
   const sim = spawn(opts.simulator, ['--no-glow', '--automation-port', String(PORT), url], { cwd: OUT, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -125,7 +160,10 @@ async function main() {
   let current = null;
   const between = { name: 'between', shots: 0 };   // cards outside any script, such as the splash
   let over = false;
+  let stopped = false;          // the run has ended, however it ended
   let failure = '';
+  const film = [];            // { file, at, took }: every picture of the film, at the middle of its request
+  const starts = [];          // { name, ts }: when each script began, by the page's clock
 
   function scriptFor(name) {
     let s = scripts.find((x) => x.name === name && x.result === null);
@@ -185,6 +223,7 @@ async function main() {
       case 'fidget:script': {
         const [, what, name, detail] = words;
         if (what === 'start') {
+          starts.push({ name, ts });
           current = scriptFor(name);
           current.untils = detail && detail !== '-' ? detail.split(',') : [];
         } else if (what === 'done' || what === 'failed') {
@@ -203,6 +242,39 @@ async function main() {
     }
   }
 
+  // The film: a picture of the lens as often as the simulator answers, named for now by its own time.
+  async function filmLens(done) {
+    while (!done()) {
+      const sentAt = Date.now();
+      try {
+        const res = await api('/api/screenshot/glasses');
+        if (res.ok) {
+          const png = new Uint8Array(await res.arrayBuffer());
+          const took = Date.now() - sentAt;
+          const at = sentAt + Math.round(took / 2);
+          const file = `film/raw-${at}.png`;
+          await writeFile(`${OUT}${file}`, png);
+          film.push({ file, at, took });
+        }
+      } catch {
+        // a picture the simulator did not give is a gap in the film, nothing more
+      }
+      await sleep(Math.max(0, FILM_MS - (Date.now() - sentAt)));
+    }
+  }
+
+  // The phone page, once, after the app has had time to draw it.
+  async function phonePicture() {
+    await sleep(4000);
+    try {
+      const res = await api('/api/screenshot/webview');
+      if (!res.ok) throw new Error(String(res.status));
+      await writeFile(`${OUT}phone.png`, new Uint8Array(await res.arrayBuffer()));
+    } catch (e) {
+      console.log(`e2e: no picture of the phone page (${e.message})`);
+    }
+  }
+
   try {
     const startBy = Date.now() + START_MS;
     while (!(await answers(`${API}/api/ping`))) {
@@ -210,6 +282,8 @@ async function main() {
       if (Date.now() > startBy) throw new Error(`the simulator's automation port ${PORT} did not answer`);
       await sleep(250);
     }
+
+    if (opts.film) pending.push(filmLens(() => over || exited || stopped), phonePicture());
 
     const endBy = Date.now() + LIMIT_MS;
     let lastId = null;
@@ -234,6 +308,7 @@ async function main() {
   } catch (e) {
     failure = e.message;
   } finally {
+    stopped = true;
     await Promise.all(pending);
     if (!exited) {
       sim.kill('SIGTERM');
@@ -246,6 +321,7 @@ async function main() {
   shots.sort((a, b) => a.order - b.order || a.at - b.at);   // in the order the cards came
   await writeFile(`${OUT}index.html`, page(shots));
   await writeFile(`${OUT}console.json`, `${JSON.stringify(consoleLines, null, 1)}\n`);
+  if (opts.film) await nameFilm(film, starts, consoleLines);
 
   // What was shown, and what is wrong with it.
   const problems = failure ? [failure] : [];

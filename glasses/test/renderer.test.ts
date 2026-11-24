@@ -83,7 +83,7 @@ function screen(over: Partial<Screen> = {}): Screen {
   return {
     title: { text: '      Message', level: 4, mark: 'bubble', markLevel: 4 },
     right: { text: 'Telegram', level: 1 },
-    words: { text: 'tell Mia I am late', full: 'tell Mia I am late', level: 4, pace: 165 },
+    words: { text: 'tell Mia I am late', full: 'tell Mia I am late', level: 4, pace: 165, by: 'word' },
     under: { text: '', level: 2 },
     step: { text: '', level: 2 },
     hint: '',
@@ -247,7 +247,7 @@ describe('createRenderer', () => {
     await renderer.show(
       screen({
         title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 },
-        words: { text: 'Running late.', full: 'Running late.', level: 4, pace: 150 },
+        words: { text: 'Running late.', full: 'Running late.', level: 4, pace: 22, by: 'letter' },
         fidget: { pose: 'read', frame: 0, dim: 0 },
       }),
     );
@@ -268,7 +268,7 @@ describe('createRenderer', () => {
     await renderer.show(screen());
     r.clear();
     const long = 'tell Mia I am running about ten minutes late because the train stopped';
-    await renderer.show(screen({ words: { text: 'tell Mia', full: long, level: 4, pace: 165 } }));
+    await renderer.show(screen({ words: { text: 'tell Mia', full: long, level: 4, pace: 165, by: 'word' } }));
     const pages = r.pages();
     expect(pages).toHaveLength(1);
     const words = pages[0].texts.find((t) => t.name === 'words');
@@ -276,6 +276,31 @@ describe('createRenderer', () => {
     expect(pages[0].texts.find((t) => t.name === 'under')).toMatchObject({ y: 44 + 54 + 6 });
     expect(pages[0].texts.find((t) => t.name === 'step')).toMatchObject({ y: 44 + 81 + 6 });
     expect(r.calls.filter((c) => c.c === 'picture')).toHaveLength(2);
+  });
+
+  it('breaks words still being typed where the whole text breaks, so a word never starts on one line and jumps to the next', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    const first = 'x'.repeat(65);
+    const full = `${first} running late`;
+    const words = () =>
+      r.calls.flatMap((c): { name: string; text: string }[] => (c.c === 'page' ? c.page.texts : c.c === 'text' ? [c] : []))
+        .filter((t) => t.name === 'words')
+        .map((t) => t.text);
+
+    await renderer.show(screen({ words: { text: `${first} run`, full, level: 4, pace: 22, by: 'letter' } }));
+    await renderer.show(screen({ words: { text: `${first} running l`, full, level: 4, pace: 22, by: 'letter' } }));
+    await renderer.show(screen({ words: { text: full, full, level: 4, pace: 22, by: 'letter' } }));
+    expect(words()).toEqual([`${first}\nrun`, `${first}\nrunning l`, full]);
+  });
+
+  it('shows a typed text that has reached the cut of a long text as the cut text', async () => {
+    const r = recorder();
+    const full = Array.from({ length: 24 }, () => 'extraordinarily').join(' ');
+    const whole = fit(measure, full, 556, 4);
+    const past = full.slice(0, whole.length + 5);
+    await createRenderer(r.bridge, art, measure).show(screen({ words: { text: past, full, level: 4, pace: 22, by: 'letter' } }));
+    expect(r.pages()[0].texts.find((t) => t.name === 'words')?.text).toBe(whole);
   });
 
   it('places the right label by its width', async () => {
@@ -303,7 +328,7 @@ describe('createRenderer', () => {
     const text = Array.from({ length: 24 }, () => 'extraordinarily').join(' ') + ' and then some more words';
     expect(measure.lines(text, 556)).toBeGreaterThanOrEqual(6);
     await createRenderer(r.bridge, art, measure).show(
-      screen({ words: { text, full: text, level: 4, pace: 150 }, under: { text: 'Not sent yet.', level: 2 } }),
+      screen({ words: { text, full: text, level: 4, pace: 22, by: 'letter' }, under: { text: 'Not sent yet.', level: 2 } }),
     );
     const texts = r.pages()[0].texts;
     const words = texts.find((t) => t.name === 'words')!;

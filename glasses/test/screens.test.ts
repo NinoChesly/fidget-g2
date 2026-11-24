@@ -260,28 +260,29 @@ describe('how Fidget moves', () => {
 
 describe('pace, flash and the mark level', () => {
   const p = mia;
-  const cards: [Card, number][] = [
-    [{ k: 'splash' }, 0],
-    [{ k: 'catch', kind: 'tell', heard: 'x', person: p, step: null }, 165],
-    [{ k: 'draft', id: null, person: p, text: 'x', state: 'writing' }, 150],
-    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'waiting' }, 150],
-    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'window' }, 150],
-    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'stopped' }, 150],
-    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'sending' }, 150],
-    [{ k: 'sent', person: p, text: 'x', at: '2026-11-24T14:32:00Z', sample: false, count: 1 }, 0],
-    [{ k: 'failed', person: p, text: 'x', certain: false }, 0],
-    [{ k: 'answer', person: p, text: 'x', source: null }, 170],
-    [{ k: 'answer', person: p, text: 'x', source: said }, 170],
-    [{ k: 'source', person: p, text: 'x', source: said }, 170],
-    [{ k: 'notfound', person: p, heard: 'x' }, 0],
-    [{ k: 'gone', text: 'x', why: 'scratched', person: mia }, 0],
-    [{ k: 'offrecord' }, 0],
-    [{ k: 'error', kind: 'engine' }, 0],
-    [{ k: 'dark' }, 0],
+  const cards: [Card, number, 'word' | 'letter'][] = [
+    [{ k: 'splash' }, 0, 'word'],
+    [{ k: 'catch', kind: 'tell', heard: 'x', person: p, step: null }, 165, 'word'],
+    [{ k: 'draft', id: null, person: p, text: 'x', state: 'writing' }, 22, 'letter'],
+    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'waiting' }, 22, 'letter'],
+    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'window' }, 22, 'letter'],
+    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'stopped' }, 22, 'letter'],
+    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'sending' }, 22, 'letter'],
+    [{ k: 'sent', person: p, text: 'x', at: '2026-11-24T14:32:00Z', sample: false, count: 1 }, 0, 'word'],
+    [{ k: 'failed', person: p, text: 'x', certain: false }, 0, 'word'],
+    [{ k: 'answer', person: p, text: 'x', source: null }, 22, 'letter'],
+    [{ k: 'answer', person: p, text: 'x', source: said }, 22, 'letter'],
+    [{ k: 'source', person: p, text: 'x', source: said }, 170, 'word'],
+    [{ k: 'notfound', person: p, heard: 'x' }, 0, 'word'],
+    [{ k: 'gone', text: 'x', why: 'scratched', person: mia }, 0, 'word'],
+    [{ k: 'offrecord' }, 0, 'word'],
+    [{ k: 'error', kind: 'engine' }, 0, 'word'],
+    [{ k: 'dark' }, 0, 'word'],
   ];
 
-  it.each(cards)('the pace of %o is %i', (card, pace) => {
+  it.each(cards)('the pace of %o is %i a %s', (card, pace, by) => {
     expect(screen(card).words.pace).toBe(pace);
+    expect(screen(card).words.by).toBe(by);
   });
 
   it("flashes a catch's right label for 300 ms", () => {
@@ -340,7 +341,7 @@ describe('the menu and the dark lens', () => {
     expect(DARK).toEqual({
       title: { text: '', level: 0, mark: null, markLevel: 0 },
       right: { text: '', level: 0 },
-      words: { text: '', level: 0, full: '', pace: 0 },
+      words: { text: '', level: 0, full: '', pace: 0, by: 'word' },
       under: { text: '', level: 0 },
       step: { text: '', level: 0 },
       hint: '',

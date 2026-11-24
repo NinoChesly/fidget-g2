@@ -37,7 +37,7 @@ function screen(card: Card): Screen {
   const blank: Screen = {
     title: { text: '', level: 4, mark: null, markLevel: 4 },
     right: { text: '', level: 1 },
-    words: { text: '', full: '', level: 4, pace: 0 },
+    words: { text: '', full: '', level: 4, pace: 0, by: 'word' },
     under: { text: '', level: 2 },
     step: { text: '', level: 2 },
     hint: '',
@@ -50,7 +50,7 @@ function screen(card: Card): Screen {
         ...blank,
         title: { text: '      Message', level: 4, mark: 'bubble', markLevel: 4 },
         right: { text: card.person ? NET : '', level: 1, flash: 300 },
-        words: { text: card.heard, full: card.heard, level: 4, pace: 165 },
+        words: { text: card.heard, full: card.heard, level: 4, pace: 165, by: 'word' },
         under: card.person
           ? { text: `└  ${card.person.name}, on ${NET}`, level: 1 }
           : { text: card.step === 'finding' ? '└  finding them…' : '', level: 2 },
@@ -61,7 +61,7 @@ function screen(card: Card): Screen {
         ...blank,
         title: { text: '      To Ada', level: 4, mark: 'bubble', markLevel: 4 },
         right: { text: NET, level: 1 },
-        words: { text: card.text, full: card.text, level: 4, pace: 150 },
+        words: { text: card.text, full: card.text, level: 4, pace: 22, by: 'letter' },
         under: { text: card.state === 'waiting' ? 'Not sent yet.' : card.state === 'window' ? 'Sending. Swipe to stop.' : '', level: card.state === 'window' ? 4 : 2 },
         hint: card.state === 'waiting' ? 'tap: send  ·  swipe: drop it' : '',
       };
@@ -70,7 +70,7 @@ function screen(card: Card): Screen {
         ...blank,
         title: { text: '      Sent to Ada', level: 4, mark: 'sent', markLevel: 4 },
         right: { text: NET, level: 1 },
-        words: { text: card.text, full: card.text, level: 2, pace: 0 },
+        words: { text: card.text, full: card.text, level: 2, pace: 0, by: 'word' },
         under: { text: '14:32. That makes 3 sent today.', level: 2, flash: 2000 },
       };
     case 'failed':
@@ -78,7 +78,7 @@ function screen(card: Card): Screen {
         ...blank,
         title: { text: '      Not sure', level: 4, mark: 'bubble', markLevel: 4 },
         right: { text: NET, level: 1 },
-        words: { text: card.text, full: card.text, level: 2, pace: 0 },
+        words: { text: card.text, full: card.text, level: 2, pace: 0, by: 'word' },
         under: { text: 'It may have gone. Check the chat.', level: 4 },
         hint: 'swipe: close',
       };
@@ -87,7 +87,7 @@ function screen(card: Card): Screen {
         ...blank,
         title: { text: '      Scratched', level: 4, mark: 'bubble', markLevel: 1 },
         right: { text: card.person ? NET : '', level: 1 },
-        words: { text: card.text, full: card.text, level: 2, pace: 0 },
+        words: { text: card.text, full: card.text, level: 2, pace: 0, by: 'word' },
         under: { text: 'Gone. Nothing was sent.', level: 4 },
       };
     case 'notfound':
@@ -95,14 +95,32 @@ function screen(card: Card): Screen {
         ...blank,
         title: { text: '      Not found', level: 4, mark: 'bulb', markLevel: 4 },
         right: { text: card.person ? NET : '', level: 1 },
-        words: { text: card.heard, full: card.heard, level: 2, pace: 0 },
+        words: { text: card.heard, full: card.heard, level: 2, pace: 0, by: 'word' },
         under: { text: 'Nothing about that from Ada.', level: 4 },
+      };
+    case 'answer':
+      return {
+        ...blank,
+        title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 },
+        right: { text: NET, level: 1 },
+        words: { text: card.text, full: card.text, level: 4, pace: 22, by: 'letter' },
+        under: { text: card.source ? 'Ada, today at 14:05.' : '', level: 2 },
+        hint: card.source ? 'tap: the message' : '',
+      };
+    case 'source':
+      return {
+        ...blank,
+        title: { text: '      Ada wrote', level: 4, mark: 'bulb', markLevel: 4 },
+        right: { text: NET, level: 1 },
+        words: { text: card.text, full: card.text, level: 4, pace: 170, by: 'word' },
+        under: { text: 'Today at 14:05.', level: 2 },
+        hint: 'tap: back',
       };
     case 'offrecord':
       return {
         ...blank,
         title: { text: 'Off the record', level: 4, mark: null, markLevel: 4 },
-        words: { text: 'Not listening.', full: 'Not listening.', level: 4, pace: 0 },
+        words: { text: 'Not listening.', full: 'Not listening.', level: 4, pace: 0, by: 'word' },
         under: { text: 'Tap to listen again.', level: 2 },
       };
     default:
@@ -233,22 +251,94 @@ describe('lighting up from dark', () => {
 });
 
 describe('a cut', () => {
-  it('shows the new card at once with no words, the first word 140 ms later and the second 150 ms after that', () => {
+  it('types a draft from its first letter with the cut, a letter every 22 ms, 70 ms more after a comma and 140 ms more after a full stop', () => {
     const { clock, shown, stage, settle } = setup();
-    settle(catchCard('Tell Ada see you at eight'));
-    stage.set(draft('See you at eight', 'writing'));
+    settle(catchCard('Tell Ada yes ok go'));
+    stage.set(draft('Yes, ok. Go', 'writing'));
 
     expect(shown).toHaveLength(1);
     expect(shown[0].t).toBe(10_000);
     expect(shown[0].s.title).toMatchObject({ text: '      To Ada', level: 4, markLevel: 4 });
-    expect(shown[0].s.words).toMatchObject({ text: '', full: 'See you at eight' });
+    expect(shown[0].s.words).toMatchObject({ text: 'Y', full: 'Yes, ok. Go' });
     expect(shown[0].s.fidget).toEqual({ pose: 'read', frame: 0, dim: 0 });
+
+    clock.advance(1000);
+    // The space after a pause takes its own 22 ms, and is not drawn on its own.
+    expect(wordsOverTime(shown)).toEqual([
+      [10_000, 'Y'],
+      [10_022, 'Ye'],
+      [10_044, 'Yes'],
+      [10_066, 'Yes,'],
+      [10_180, 'Yes, o'],
+      [10_202, 'Yes, ok'],
+      [10_224, 'Yes, ok.'],
+      [10_408, 'Yes, ok. G'],
+      [10_430, 'Yes, ok. Go'],
+    ]);
+  });
+
+  it('pauses only after punctuation that ends a word', () => {
+    const { clock, shown, stage, settle } = setup();
+    settle(catchCard('Tell Ada the time'));
+    stage.set(draft('At 16.42, ok', 'writing'));
+    clock.advance(1000);
+    const at = new Map(wordsOverTime(shown).map(([t, text]) => [text, t]));
+    expect(at.get('At 16.')).toBe(10_110);
+    expect(at.get('At 16.4')).toBe(10_132);
+    expect(at.get('At 16.42,')).toBe(10_176);
+    expect(at.get('At 16.42, o')).toBe(10_290);
+  });
+
+  it('shows every letter that is due in one screen when the clock comes late', () => {
+    let now = 10_000;
+    const wakes: { at: number; fn: () => void }[] = [];
+    const shown: { t: number; s: Screen }[] = [];
+    const stage = createStage({
+      show: (s) => shown.push({ t: now, s: structuredClone(s) }),
+      clock: {
+        now: () => now,
+        after(ms, fn) {
+          const w = { at: now + ms, fn };
+          wakes.push(w);
+          return () => {
+            const i = wakes.indexOf(w);
+            if (i >= 0) wakes.splice(i, 1);
+          };
+        },
+      },
+      screen,
+      motion,
+      frames,
+    });
+    stage.set(catchCard('Tell Ada abc'));
+    now = 20_000;
+    for (let i = 0; i < 5 && wakes.length > 0; i++) wakes.splice(0).forEach((w) => w.fn());
+    stage.set(draft('abcdefghijkl', 'writing'));
+    expect(shown[shown.length - 1].s.words.text).toBe('a');
+    const before = shown.length;
+
+    // The timer that should have woken at 22 ms wakes at 110 ms: five letters are due, and they come in one screen.
+    now += 110;
+    wakes.splice(0).forEach((w) => w.fn());
+    expect(shown.length).toBe(before + 1);
+    expect(shown[shown.length - 1].s.words.text).toBe('abcdef');
+  });
+
+  it('shows a source with no words at the cut, its first word 140 ms later and the second 170 ms after that', () => {
+    const { clock, shown, stage, settle } = setup();
+    const source = { from: 'Ada Lind', network: 'telegram', text: 'Meet at the north gate', at: '2026-11-24T14:05:00Z' };
+    settle({ k: 'answer', person: ada, text: 'At the north gate.', source });
+    stage.set({ k: 'source', person: ada, text: 'Meet at the north gate', source });
+
+    expect(shown).toHaveLength(1);
+    expect(shown[0].s.title).toMatchObject({ text: '      Ada wrote', level: 4 });
+    expect(shown[0].s.words).toMatchObject({ text: '', full: 'Meet at the north gate' });
 
     clock.advance(1000);
     expect(wordsOverTime(shown).slice(0, 3)).toEqual([
       [10_000, ''],
-      [10_140, 'See'],
-      [10_290, 'See you'],
+      [10_140, 'Meet'],
+      [10_310, 'Meet at'],
     ]);
   });
 
@@ -310,11 +400,11 @@ describe('a cut', () => {
     const { clock, shown, stage } = setup();
     stage.set(draft('one two three four five six', 'waiting'));
     clock.advance(700);
-    expect(shown[shown.length - 1].s.words.text).toBe('one two');
+    expect(shown[shown.length - 1].s.words.text).toBe('one two three');
     const from = shown.length;
     stage.set(sent('All done here'));
     clock.advance(5000);
-    for (const { s } of shown.slice(from)) expect(s.words.text).not.toContain('three');
+    for (const { s } of shown.slice(from)) expect(s.words.text).not.toContain('four');
   });
 
   it('fades what was shown, not the rest of the reveal, when the lens goes dark mid-sentence', () => {
@@ -325,70 +415,116 @@ describe('a cut', () => {
     stage.set({ k: 'dark' });
     clock.advance(5000);
     const after = shown.slice(from);
-    expect(after.slice(0, 3).map((x) => x.s.words.text)).toEqual(['one two', 'one two', 'one two']);
+    expect(after.slice(0, 3).map((x) => x.s.words.text)).toEqual(['one two three', 'one two three', 'one two three']);
     expect(after[3].s).toEqual(screen({ k: 'dark' }));
   });
 });
 
 describe('words at reading pace', () => {
+  const source = { from: 'Ada Lind', network: 'telegram', text: '', at: '2026-11-24T14:05:00Z' };
+  const said = (text: string): Card => ({ k: 'source', person: ada, text, source: { ...source, text } });
+
   it('pauses after a comma and a full stop, then brings the under line 260 ms after the last word and the hint 340 ms after that', () => {
     const { clock, shown, stage } = setup();
-    stage.set(draft('Yes, running late. Sorry!', 'waiting'));
-    clock.advance(1529);
+    stage.set(said('Yes, running late. Sorry!'));
+    clock.advance(1589);
     expect(wordsOverTime(shown)).toEqual([
       [0, ''],
       [430, 'Yes,'],
-      [710, 'Yes, running'],
-      [860, 'Yes, running late.'],
-      [1270, 'Yes, running late. Sorry!'],
+      [730, 'Yes, running'],
+      [900, 'Yes, running late.'],
+      [1330, 'Yes, running late. Sorry!'],
     ]);
     expect(shown[shown.length - 1].s.under.text).toBe('');
     expect(stage.settled()).toBe(false);
 
     clock.advance(1);
-    expect(shown[shown.length - 1].s.under).toMatchObject({ text: 'Not sent yet.', level: 2 });
+    expect(shown[shown.length - 1].s.under).toMatchObject({ text: 'Today at 14:05.', level: 2 });
     expect(shown[shown.length - 1].s.hint).toBe('');
-    expect(firstTime(shown, (s) => s.under.text !== '')).toBe(1530);
+    expect(firstTime(shown, (s) => s.under.text !== '')).toBe(1590);
 
     clock.advance(339);
     expect(stage.settled()).toBe(false);
     expect(shown[shown.length - 1].s.hint).toBe('');
     clock.advance(1);
-    expect(shown[shown.length - 1].s.hint).toBe('tap: send  ·  swipe: drop it');
-    expect(firstTime(shown, (s) => s.hint !== '')).toBe(1870);
+    expect(shown[shown.length - 1].s.hint).toBe('tap: back');
+    expect(firstTime(shown, (s) => s.hint !== '')).toBe(1930);
     expect(stage.settled()).toBe(true);
   });
 
   it('gives a word over 8 letters 40 ms more', () => {
     const { clock, shown, stage } = setup();
-    stage.set(draft('Absolutely fine', 'waiting'));
+    stage.set(said('Absolutely fine'));
     clock.advance(1000);
     expect(wordsOverTime(shown).slice(1)).toEqual([
       [430, 'Absolutely'],
-      [620, 'Absolutely fine'],
+      [640, 'Absolutely fine'],
     ]);
   });
 
-  it('goes on from the words already shown when a text grows, and does not restart the motion', () => {
+  it('types a waiting draft with its pauses, then its under line 260 ms after the last letter and its hint 340 ms after that', () => {
+    const { clock, shown, stage } = setup();
+    stage.set(draft('Yes, running late. Sorry!', 'waiting'));
+    clock.advance(1427);
+    const at = new Map(wordsOverTime(shown).map(([t, text]) => [text, t]));
+    expect(at.get('Y')).toBe(430);
+    expect(at.get('Yes,')).toBe(496);
+    expect(at.get('Yes, r')).toBe(610);
+    expect(at.get('Yes, running')).toBe(742);
+    expect(at.get('Yes, running late.')).toBe(874);
+    expect(at.get('Yes, running late. S')).toBe(1058);
+    expect(at.get('Yes, running late. Sorry!')).toBe(1168);
+    // nothing new between a pause's punctuation and the next letter
+    expect(wordsOverTime(shown).filter(([t]) => (t > 496 && t < 610) || (t > 874 && t < 1058))).toEqual([]);
+    expect(shown[shown.length - 1].s.under.text).toBe('');
+    expect(stage.settled()).toBe(false);
+
+    clock.advance(1);
+    expect(firstTime(shown, (s) => s.under.text !== '')).toBe(1428);
+    expect(shown[shown.length - 1].s.under).toMatchObject({ text: 'Not sent yet.', level: 2 });
+    expect(shown[shown.length - 1].s.hint).toBe('');
+    clock.advance(339);
+    expect(stage.settled()).toBe(false);
+    clock.advance(1);
+    expect(firstTime(shown, (s) => s.hint !== '')).toBe(1768);
+    expect(shown[shown.length - 1].s.hint).toBe('tap: send  ·  swipe: drop it');
+    expect(stage.settled()).toBe(true);
+  });
+
+  it('goes on from the letters already shown when a text grows, and does not restart the motion', () => {
     const { clock, shown, stage } = setup();
     stage.set(draft('See you', 'writing'));
     clock.advance(1000);
-    expect(wordsOverTime(shown).slice(1)).toEqual([
-      [430, 'See'],
-      [580, 'See you'],
+    expect(wordsOverTime(shown).slice(1, 3)).toEqual([
+      [430, 'S'],
+      [452, 'Se'],
     ]);
+    expect(firstTime(shown, (s) => s.words.text === 'See you')).toBe(562);
     const from = shown.length;
     stage.set(draft('See you at eight tonight', 'writing'));
     clock.advance(1000);
     const after = shown.slice(from);
-    expect(wordsOverTime(after)).toEqual([
-      [1000, 'See you at'],
-      [1150, 'See you at eight'],
-      [1300, 'See you at eight tonight'],
+    // The longer text is laid out at once; the space is typed unseen, and the next letter 22 ms later.
+    expect(wordsOverTime(after).slice(0, 3)).toEqual([
+      [1000, 'See you'],
+      [1022, 'See you a'],
+      [1044, 'See you at'],
     ]);
+    expect(after[0].s.words.full).toBe('See you at eight tonight');
+    expect(firstTime(after, (s) => s.words.text === 'See you at eight tonight')).toBe(1352);
     for (const { s } of after) expect(s.words.text.startsWith('See you')).toBe(true);
     // The read loop began at 430 and changes every 320 ms: at 1000 it is on its second frame.
     expect(after[0].s.fidget).toEqual({ pose: 'read', frame: 1, dim: 0 });
+  });
+
+  it('has a draft of five words whole within a second of its first letter', () => {
+    const { clock, shown, stage, settle } = setup();
+    settle(catchCard('Tell Ada I am late'));
+    stage.set(draft("I'm ten minutes late, sorry.", 'writing'));
+    clock.advance(2000);
+    const whole = firstTime(shown, (s) => s.words.text === "I'm ten minutes late, sorry.");
+    expect(whole).toBeDefined();
+    expect((whole ?? Infinity) - 10_000).toBeLessThan(1000);
   });
 
   it('starts over when the new text does not begin with what was shown', () => {
