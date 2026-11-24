@@ -91,8 +91,8 @@ const ROW = 30;
 const HINT = { y: 258, w: 360, cut: 356, level: 1 as Level };
 const FIDGET = { x: 376, y: 218, w: 192, h: 64 };
 const MARK = { x: 8, y: 9, w: 20, h: 20 };
-// The home card, whose boxes the dark page also holds: the line under the title, then a words box of four lines whatever its text.
-const HOME = { lead: BODY, words: BODY + LINE + 8 };
+// The home card, whose boxes the dark page also holds: the line under the title, then, a little apart from it, a words box of four lines whatever its text.
+const HOME = { lead: BODY, words: BODY + ROW + 12 };
 
 // A message view's cards, as in the chat look the owner chose: a 1 px border with 6 px corners and 4 px of padding,
 // so a one-line card is 37 px tall; two spaces before every line give the room inside, the same on both sides.

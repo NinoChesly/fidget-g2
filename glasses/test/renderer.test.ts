@@ -607,7 +607,7 @@ describe('the home card and the dark page', () => {
         texts: [
           { id: 1, name: 'title', x: 8, y: 5, w: 330, h: 30, text: '', level: 0, z: 1, capture: true },
           { id: 4, name: 'lead', x: 8, y: 44, w: 560, h: 30, text: '', level: 0, z: 2 },
-          { id: 3, name: 'words', x: 8, y: 79, w: 560, h: 111, text: '', level: 0, z: 3 },
+          { id: 3, name: 'words', x: 8, y: 86, w: 560, h: 111, text: '', level: 0, z: 3 },
           { id: 7, name: 'hint', x: 8, y: 258, w: 360, h: 30, text: '', level: 1, z: 4 },
         ],
         pictures: [{ id: 20, name: 'fidget', x: 376, y: 218, w: 192, h: 64, z: 0 }],
