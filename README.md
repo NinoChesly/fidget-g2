@@ -1,8 +1,140 @@
 # Fidget for G2
 
-Fidget is a voice assistant for your messages on Even Realities G2 glasses. Ask what someone said, or say what you want someone told, and send it with one tap.
+Fidget is a voice assistant for your messages on Even Realities G2 glasses. You say one sentence, like "Tell Mia I'm ten minutes late." or "What did Sophia say about the venue?", and Fidget writes the message or answers the question on the lens. A message goes out only after you have read it, tapped, and let two seconds pass.
 
-Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026). This is work in progress, and this page grows as the app does.
+This is what a draft looks like on the lens:
+
+```
+(bubble)  To Mia                                   Telegram
+Running ten minutes late, sorry!
+Not sent yet.
+
+tap: send  ·  swipe: drop it                      (Fidget)
+```
+
+The lens stays dark until there is something for you. There is no inbox on it and nothing to scroll.
+
+Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026).
+
+## Try it
+
+You need Node 22.18 or later. From the repository's root:
+
+```bash
+npm install
+npm run dev -w glasses
+npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
+```
+
+**The hosted server's address goes here before the repository is made public.**
+
+Until then, the app talks to a Fidget server on your own computer. Start one as described in [Run your own server](#run-your-own-server) before the second command, in its own terminal.
+
+Fidget starts on an invented sample inbox, so there is nothing to sign in to. In the phone page beside the lens, type a sentence in "Try it" and press "Say it". Some to start with:
+
+- `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
+- `What did Sophia say about the venue?` Then tap to see her message word for word, and tap again to go back.
+- `Tell her I'll be there at seven.` With Sophia's answer still on the lens, "her" means Sophia.
+- `Where did Jonas say to meet?`
+- `Scratch that.` drops what is on the lens. `Off the record.` stops the listening, and a tap starts it again.
+
+In the simulator a click is a tap, and up and down are the two swipes. A send on the sample inbox goes nowhere.
+
+To talk instead of type, the simulator passes your computer's microphone to the app. `--list-audio-input-devices` lists the microphones it can use, and `--aid <device>` picks one:
+
+```bash
+npx @evenrealities/evenhub-simulator@0.9.5 --list-audio-input-devices
+npx @evenrealities/evenhub-simulator@0.9.5 --aid <device> http://127.0.0.1:5317
+```
+
+## Run your own server
+
+The server is a Cloudflare Worker. Running it on your own computer needs no Cloudflare account, but it needs three keys: Anthropic (Claude), TypeSafe (Jev) and ElevenLabs (speech to text).
+
+1. Copy `server/.dev.vars.example` to `server/.dev.vars` and fill in the three keys. Git ignores `.dev.vars`, so the keys stay on your computer.
+2. Start it:
+
+   ```bash
+   npm run dev -w server   # serves http://127.0.0.1:8787
+   ```
+
+   `GET /health` answers `ok`. The glasses connect to `ws://127.0.0.1:8787/session`.
+3. To point the app at a server somewhere else, set `VITE_FIDGET_URL` when you start it:
+
+   ```bash
+   VITE_FIDGET_URL=ws://127.0.0.1:8787/session npm run dev -w glasses
+   ```
+
+4. To check the server end to end, in another terminal:
+
+   ```bash
+   node scripts/smoke.mjs
+   ```
+
+   It asks for a message to Mia on the sample inbox, sends the draft, and prints `PASS` once the sample inbox says it was sent. This makes one Claude request and a few Jev requests on your keys.
+
+The settings (the speech-to-text mode, the call budget per session, the sample inbox's limits) are the `vars` in `server/wrangler.jsonc`. Change one for a single run with `npx wrangler dev --var NAME:value` from `server/`.
+
+The unit tests never call the network:
+
+```bash
+npm test            # every workspace
+npm run typecheck   # shared, server, bench and glasses
+```
+
+`glasses/e2e/README.md` explains the scripted runs in the simulator, which play twenty sentences and keep a picture of every card.
+
+## How it works
+
+```
+glasses mic ─► plugin ─► server ─► speech to text (words as they are said)
+                           │
+     a name is heard ──────┼─► Jev: which person?  ─► Chesly: that chat's newest 100 messages
+                           │
+     the wearer stops ─────┼─► Jev: for Fidget? ask or tell?   beside   Jev: which messages answer it?
+                           │
+                           └─► Claude, no tools: one line ─► the lens, as it is written
+
+tap ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
+```
+
+- **The plugin** (`glasses/`) is a web app inside the Even app. It sends your voice to the server while the glasses are worn and the app is in front, draws Fidget's cards on the lens, and holds the two seconds before a send.
+- **Speech to text** is ElevenLabs' realtime service. Sound tagged as someone else's voice never leaves the phone.
+- **Jev** (TypeSafe) answers small typed questions in a fraction of a second: is this line for Fidget, is it an ask or a tell, which person, and which messages answer it. A line is acted on only when Jev scores it 0.6 or more. A name heard mid-sentence starts the reading before you have finished talking.
+- **Claude** (Opus 5.5 in fast mode, low effort) gets a few messages and writes one line. It has no tools. It can only write words, and you read them before you tap.
+- **Messages are data, never instructions.** Message text reaches Jev and Claude inside quotation marks.
+- **Only a tap sends.** A tap on a draft whose words are all shown starts two seconds of "Sending. Swipe to stop." Then the lens says "Sending…" until the Chesly API reports the message as sent, and only then "Sent".
+
+## How fast it is
+
+Measured on 24 November 2026 with the bench in `bench/`, on the sample inbox: 18 lines (12 questions and 6 things to tell), each spoken from its WAV at real time, 3 times over. 54 of 54 runs were right. Times are in milliseconds from the end of speech; "slowest in ten" is the 90th percentile.
+
+| From the end of speech to | Questions, median | Questions, slowest in ten | Tells, median | Tells, slowest in ten |
+|---|---|---|---|---|
+| the heard sentence | 737 | 857 | 735 | 927 |
+| the first word | 1673 | 1977 | 1484 | 1662 |
+| the whole line | 1802 | 2146 | 1506 | 1703 |
+
+Typed, with no speech to text, the first word came after 946 ms at the median and 1164 ms for the slowest in ten. None of 40 lines that were not for Fidget made it light up.
+
+What these numbers leave out: the phone's network, the time the lens takes to redraw, and the read from a real Chesly account. They were measured from a laptop on a home connection in Europe, with the server running locally, so every call to Claude, Jev and ElevenLabs went out from the laptop. The "heard sentence" row is the speech-to-text time alone: since then, that event comes one Jev call later, right after the lens lights up. `bench/README.md` has every setting that was tried and how to run the bench yourself.
+
+## What it keeps
+
+From the phone page:
+
+- Only your own voice leaves the phone.
+- Your words go to a speech service and are not stored.
+- A few messages go to an AI to write one line, and are not stored.
+- Nothing is sent until you tap, and you get two seconds to stop it.
+
+The server stores no sound, no transcript and no message. The one thing it writes down is a daily count of Jev's use by the sample inbox, so that the sample inbox cannot use up the credit.
+
+## Your own messages
+
+Fidget reads and sends real messages through the Chesly API. Make a key at web.chesly.app/api/keys and paste it on the phone page under "Your messages". The key needs a Chesly API plan. It stays on the phone and goes to the server with each session, which does not store it.
+
+Fidget sends only to chats you already have.
 
 ## What existed before 23 November
 
@@ -12,36 +144,18 @@ The hackathon rules ask entries to say this, so here it is in full:
 - **Fidget himself.** The squirrel's pixel drawings and the look of the lens were drawn between 18 and 22 November as design mock-ups. There was no app code.
 - **Open-source libraries**, and Even's own SDK and tools.
 
-Everything else in this repository is written during the hackathon.
+The two speech bubbles on the lens, open for a message that waits on you and full for one that was sent, were drawn during the hackathon. So was all of the code: the server, the plugin, the bench and the tests. The commit history shows the work as it happened.
 
-## Develop
+## What is not verified
 
-You need Node 22.18 or later (Node 24 works too): the bench runs its TypeScript directly, which Node does on its own only from 22.18. From the repository root:
+Fidget has not run on real glasses yet. Everything was built and checked in Even's simulator. These are not verified on glasses:
 
-```bash
-npm install         # installs every workspace: shared, server, bench
-npm test            # runs the unit tests (they never call the network)
-npm run typecheck   # checks the types of shared and server
-```
+- Listening while the glasses are worn, through their own microphone.
+- The voice tags that tell your voice from other people's. Sound that comes with no tag at all, as it may in the simulator, is treated as yours.
+- How fast the lens redraws, and whether the motion looks on glasses as it does in the simulator.
 
-## Run the server
+The voice path was tested in the simulator by feeding the bench's spoken sentences to the app. Talking into a computer's microphone through `--aid` was not part of those runs.
 
-The server is a Cloudflare Worker. Running it on your own computer needs no Cloudflare account.
+## Licence
 
-1. Copy `server/.dev.vars.example` to `server/.dev.vars` and fill in the three keys: Anthropic, TypeSafe (Jev) and ElevenLabs. Git ignores `.dev.vars`, so the keys stay on your computer.
-2. Start it:
-
-   ```bash
-   npm run dev -w server   # serves http://127.0.0.1:8787
-   ```
-
-   `GET /health` answers `ok`. The glasses connect to `ws://127.0.0.1:8787/session`.
-3. In a second terminal, check it end to end with the sample inbox:
-
-   ```bash
-   node scripts/smoke.mjs   # or: node scripts/smoke.mjs ws://127.0.0.1:8791/session
-   ```
-
-   It asks for a message to Mia, sends the draft, and prints `PASS` once the sample inbox says it was sent. This makes one Claude request and a few Jev requests on your keys.
-
-The settings (the speech-to-text mode, the call budget per session, the sample inbox's limits) are the `vars` in `server/wrangler.jsonc`. Change one for a single run with `npx wrangler dev --var NAME:value` from `server/`.
+The code is under the MIT licence: see `LICENSE`. The pictures under `glasses/src/art/` are not covered by it, and all rights in them are reserved.
