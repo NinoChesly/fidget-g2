@@ -287,3 +287,53 @@ describe('a turn', () => {
     expect(b.events.at(-1)).toEqual({ t: 'error', kind: 'engine' });
   });
 });
+
+describe('the thread around a source', () => {
+  const answerOf = (events: ServerEvent[]) => {
+    const e = events.at(-1);
+    if (e?.t !== 'answer') throw new Error(`no answer: ${e?.t}`);
+    return e.source;
+  };
+  const texts = (thread: { text: string }[]) => thread.map((b) => b.text);
+
+  it('in the middle of a chat: two before, the source, one after, in time order', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_jonas' }, scan: { 'Meet by the station clock at 17:40': 0.95 }, words: ['By the station clock, at 17:40.'] });
+    await new Turn(deps, start()).final('Where did Jonas say to meet?');
+    const source = answerOf(events);
+    expect(texts(source.thread)).toEqual(['Right by it', 'Where should we meet before the match?', 'Meet by the station clock at 17:40', 'See you there']);
+    expect(source.hit).toBe(2);
+    expect(source.mine).toBe(false);
+    expect(source.thread[source.hit]).toEqual({ from: 'Jonas Berg', mine: false, at: source.at, text: source.text });
+    expect(source.thread.map((b) => b.mine)).toEqual([false, true, false, true]);
+    expect(source.thread.map((b) => b.at)).toEqual([...source.thread.map((b) => b.at)].sort());
+    expect('before' in source).toBe(false);
+  });
+
+  it('at the start of a chat: nothing before it', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_jonas' }, scan: { 'Morning, quick sync today?': 0.95 }, words: ['He asked for a quick sync.'] });
+    await new Turn(deps, start()).final('What did Jonas ask first?');
+    const source = answerOf(events);
+    expect(texts(source.thread)).toEqual(['Morning, quick sync today?', 'Sure, after lunch']);
+    expect(source.hit).toBe(0);
+  });
+
+  it('at the end of a chat: nothing after it', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_mia' }, scan: { 'Are you on your way?': 0.95 }, words: ['She asked if you are on your way.'] });
+    await new Turn(deps, start()).final('What did Mia ask?');
+    const source = answerOf(events);
+    expect(texts(source.thread)).toEqual(["I'm wearing the yellow coat, you can't miss me", 'They have cinnamon buns today', 'Are you on your way?']);
+    expect(source.hit).toBe(2);
+  });
+
+  it('squeezes spaces and line breaks and cuts each text to 280 characters', async () => {
+    const long = `Line one\n\n  line   two ${'x'.repeat(400)}`;
+    const { deps, events } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_leo' }, plant: { chat: 's_leo', text: long }, scan: { [long]: 0.95 }, words: ['A long one.'] });
+    await new Turn(deps, start()).final('What did Leo write last?');
+    const source = answerOf(events);
+    const hit = source.thread[source.hit];
+    expect(source.hit).toBe(2);
+    expect(hit.text).toHaveLength(280);
+    expect(hit.text.startsWith('Line one line two xxx')).toBe(true);
+    expect(source.thread).toHaveLength(3);
+  });
+});

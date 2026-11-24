@@ -152,9 +152,10 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       const s = card.source;
       const said = when(s.at, at.now, at.zone);
       let step = line('', 0);
-      if (s.before !== undefined) {
-        const name = firstName(s.before.from);
-        const text = plain(s.before.text);
+      const before = s.hit > 0 && s.text.trim().length < 40 ? s.thread[s.hit - 1] : undefined;
+      if (before !== undefined) {
+        const name = firstName(before.from);
+        const text = plain(before.text);
         step = line(name === '' ? text : `${name}: ${text}`, 1);
       }
       return {

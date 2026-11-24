@@ -328,7 +328,7 @@ describe('a cut', () => {
 
   it('shows a source with no words at the cut, its first word 140 ms later and the second 170 ms after that', () => {
     const { clock, shown, stage, settle } = setup();
-    const source = { from: 'Ada Lind', network: 'telegram', text: 'Meet at the north gate', at: '2026-11-24T14:05:00Z' };
+    const source = { from: 'Ada Lind', network: 'telegram', text: 'Meet at the north gate', at: '2026-11-24T14:05:00Z', mine: false, thread: [], hit: 0 };
     settle({ k: 'answer', person: ada, text: 'At the north gate.', source });
     stage.set({ k: 'source', person: ada, text: 'Meet at the north gate', source });
 
@@ -346,7 +346,7 @@ describe('a cut', () => {
 
   it('shows an answer whole when the wearer comes back to it from its source', () => {
     const { clock, shown, stage, settle } = setup();
-    const source = { from: 'Ada Lind', network: 'telegram', text: 'Meet at the north gate', at: '2026-11-24T14:05:00Z' };
+    const source = { from: 'Ada Lind', network: 'telegram', text: 'Meet at the north gate', at: '2026-11-24T14:05:00Z', mine: false, thread: [], hit: 0 };
     const answer: Card = { k: 'answer', person: ada, text: 'At the north gate.', source };
     settle(answer);
     stage.set({ k: 'source', person: ada, text: 'Meet at the north gate', source });
@@ -443,7 +443,7 @@ describe('a cut', () => {
 });
 
 describe('words at reading pace', () => {
-  const source = { from: 'Ada Lind', network: 'telegram', text: '', at: '2026-11-24T14:05:00Z' };
+  const source = { from: 'Ada Lind', network: 'telegram', text: '', at: '2026-11-24T14:05:00Z', mine: false, thread: [], hit: 0 };
   const said = (text: string): Card => ({ k: 'source', person: ada, text, source: { ...source, text } });
 
   it('pauses after a comma and a full stop, then brings the under line 260 ms after the last word and the hint 340 ms after that', () => {
@@ -562,7 +562,7 @@ describe('words at reading pace', () => {
   it('reveals only what the lens can show, and brings the under line 260 ms after the cut', () => {
     const text = 'one two three four five six seven';
     const { clock, shown, stage, settle } = setup((full) => (full === text ? 'one two three'.length : full.length));
-    const source = { from: 'Ada Lind', network: 'telegram', text, at: '2026-11-24T14:05:00Z' };
+    const source = { from: 'Ada Lind', network: 'telegram', text, at: '2026-11-24T14:05:00Z', mine: false, thread: [], hit: 0 };
     settle({ k: 'answer', person: ada, text: 'At the north gate.', source });
     stage.set({ k: 'source', person: ada, text, source });
     clock.advance(2000);

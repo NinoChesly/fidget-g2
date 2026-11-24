@@ -14,7 +14,8 @@ export type ClientMessage =
   | { t: 'listen'; mode: 'always' | 'hold' };
 
 export interface Person { name: string; network: string; chat: string; others: number }
-export interface Source { from: string; network: string; at: string; text: string; before?: { from: string; text: string } }
+export interface Bubble { from: string; mine: boolean; at: string; text: string }
+export interface Source { from: string; network: string; at: string; text: string; mine: boolean; thread: Bubble[]; hit: number }   // thread: up to four messages of the chat in time order; the source message is thread[hit]
 
 export type ServerEvent =
   | { t: 'ready'; v: 1; mode: 'sample' | 'account'; listen: 'always' | 'hold' }

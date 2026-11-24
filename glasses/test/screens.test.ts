@@ -13,7 +13,7 @@ const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'c1', oth
 const mias: Person = { ...mia, others: 1 };
 const sophia: Person = { name: 'Sophia Lind', network: 'slack', chat: 'c2', others: 0 };
 const sophias: Person = { ...sophia, others: 2 };
-const said: Source = { from: 'Sophia Lind', network: 'slack', at: '2026-11-23T21:14:00Z', text: 'By the station clock, at 17:40.' };
+const said: Source = { from: 'Sophia Lind', network: 'slack', at: '2026-11-23T21:14:00Z', text: 'By the station clock, at 17:40.', mine: false, thread: [], hit: 0 };
 
 type L = [string, Level];
 interface Row {
@@ -174,7 +174,9 @@ describe('a catch shows its progress in the under and step lines', () => {
 });
 
 describe('a source and the message before it', () => {
-  const base: Source = { from: 'Jonas Berg', network: 'discord', at: '2026-11-20T09:12:00Z', text: 'By the north gate.' };
+  const base: Source = { from: 'Jonas Berg', network: 'discord', at: '2026-11-20T09:12:00Z', text: 'By the north gate.', mine: false, thread: [], hit: 0 };
+  const hit = { from: 'Jonas Berg', mine: false, at: base.at, text: base.text };
+  base.thread = [hit];
   const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'c3', others: 0 };
 
   it('without before, the step line is empty', () => {
@@ -185,7 +187,7 @@ describe('a source and the message before it', () => {
   });
 
   it('with before, the step line shows who wrote it and what', () => {
-    const s = screen({ k: 'source', person: jonas, text: 'At the north gate.', source: { ...base, before: { from: 'Sophia Lind', text: 'Where do we meet?' } } });
+    const s = screen({ k: 'source', person: jonas, text: 'At the north gate.', source: { ...base, thread: [{ from: 'Sophia Lind', mine: false, at: '2026-11-20T09:10:00Z', text: 'Where do we meet?' }, hit], hit: 1 } });
     expect([s.step.text, s.step.level]).toEqual(['Sophia: Where do we meet?', 1]);
   });
 });

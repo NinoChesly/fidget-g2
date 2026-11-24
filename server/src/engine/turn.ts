@@ -1,7 +1,7 @@
 // One turn: a spoken or typed line becomes a draft, an answer, a command or nothing.
 // Every event goes through emit(), which goes quiet for good once cancel() is called.
 
-import type { Person, ServerEvent } from '@fidget/shared';
+import type { Bubble, Person, ServerEvent, Source } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { choice, noul, type Jev } from '../jev/client';
 import {
@@ -28,7 +28,9 @@ const QUESTION_WORDS = new Set(['what', 'when', 'where', 'which', 'who', 'did', 
 const READ = 100;
 const TELL_READ = 10;
 const TELL_RECENT = 8;
-const SHORT_TEXT = 40;
+const THREAD_BEFORE = 2;
+const THREAD_AFTER = 1;
+const BUBBLE_MAX = 280;
 
 /** A turn was cancelled: unwinds the work without an event. */
 class Cancelled extends Error {}
@@ -61,6 +63,20 @@ function newestFirst(people: InboxPerson[]): InboxPerson[] {
 
 function prompt(m: InboxMessage): PromptMessage {
   return { from: m.from, text: m.text, at: m.at, mine: m.mine };
+}
+
+function bubble(m: InboxMessage): Bubble {
+  const text = Array.from(m.text.replace(/\s+/g, ' ').trim()).slice(0, BUBBLE_MAX).join('').trimEnd();
+  return { from: m.from, mine: m.mine, at: m.at, text };
+}
+
+/** The source of an answer, with up to two messages before it and one after it, from the chat as it was read (newest first). */
+function sourceOf(m: InboxMessage, network: string, read: InboxMessage[]): Source {
+  const i = read.indexOf(m);
+  const older = i < 0 ? [] : read.slice(i + 1, i + 1 + THREAD_BEFORE).reverse();
+  const newer = i < 0 ? [] : read.slice(Math.max(0, i - THREAD_AFTER), i).reverse();
+  const thread = [...older, m, ...newer].map(bubble);
+  return { from: m.from, network, at: m.at, text: m.text, mine: m.mine, thread, hit: older.length };
 }
 
 /** Keeps a promise from being reported as unhandled while nobody awaits it yet. */
@@ -245,15 +261,7 @@ export class Turn {
     const result = await this.write({ kind: 'ask', question: this.line, who: person.name, network: person.network, messages });
     if (!result.ok) return this.failed(result.why, person);
 
-    const best = hits[0];
-    const before = read[read.indexOf(best) + 1];
-    this.emit({
-      t: 'answer', text: result.text, person: this.personEvent(person),
-      source: {
-        from: best.from, network: person.network, at: best.at, text: best.text,
-        ...(before && best.text.trim().length < SHORT_TEXT ? { before: { from: before.from, text: before.text } } : {}),
-      },
-    });
+    this.emit({ t: 'answer', text: result.text, person: this.personEvent(person), source: sourceOf(hits[0], person.network, read) });
     return { kind: 'answer', person };
   }
 
