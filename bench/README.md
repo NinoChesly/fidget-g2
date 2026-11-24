@@ -1,0 +1,73 @@
+# The bench
+
+The bench times Fidget's engine from the end of a spoken sentence to the first word on the lens, and checks that the result is right.
+
+## What it measures
+
+For each of the 18 lines in `lines.ts` (12 questions and 6 things to tell), on a fresh session against the invented sample inbox:
+
+- **Typed:** the line goes in as text. The clock starts when it is sent and stops at the first `words` event and at the `draft` or `answer`.
+- **Audio:** the line's WAV from `fixtures/` is streamed as 100 ms frames at real time, then 3 seconds of silence. The clock starts at the last voiced frame (the end of speech) and stops at the `heard` sentence, the first `words`, and the `draft` or `answer`. This includes live speech to text.
+- **Right or wrong:** a tell must end in a draft and a question in an answer, for the right person, and the text must hold the expected words.
+- **Not for Fidget:** 40 lines said to someone nearby, to oneself, or about nothing Fidget does, said as heard speech on an always-listening session. None of them should catch.
+
+What it does not measure: the phone's network, the time the lens takes to redraw, and a real account's read from the Chesly API. The `--account` mode below covers the last one, for the owner only.
+
+## How to run it
+
+Start the server first (see the main README), then:
+
+```bash
+npm run bench -w bench -- --typed --repeat 3
+npm run bench -w bench -- --audio --repeat 3 --tag vad03
+```
+
+Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`, `--tag name` (added to the result file's name). Results go to `results/<UTC date>-<mode>[-<tag>].json`. To try a speech setting, start the server with `npx wrangler dev --var STT_STRATEGY:vad --var STT_SILENCE_SECS:0.3` from `server/`.
+
+`bash make-fixtures.sh` writes the WAV of any line that has none, with macOS's Samantha voice at 16 kHz, 16-bit, mono. The WAVs are committed, so the bench runs anywhere.
+
+`--account --lines <file.json>` reads a key from `CHESLY_API_KEY` and lines from a file outside the repository, runs typed only, and writes nothing.
+
+## Results, 24 November 2026
+
+Measured from a laptop on a home connection in Europe, with the Worker running locally under `wrangler dev`, so every call to Claude, Jev and ElevenLabs went out from the laptop rather than from Cloudflare's edge. Each line was run 3 times (54 runs per setting). Times are in milliseconds; "slowest in ten" is the 90th percentile.
+
+### The chosen setting: `vad`, 0.3 s of silence, `scribe_v2_realtime`, hedge at 900 ms
+
+54 of 54 runs right (`results/2026-11-24-audio-vad03.json`).
+
+| From the end of speech to | Questions, median | Questions, slowest in ten | Tells, median | Tells, slowest in ten |
+|---|---|---|---|---|
+| the heard sentence | 737 | 857 | 735 | 927 |
+| the first word | 1673 | 1977 | 1484 | 1662 |
+| the whole line | 1802 | 2146 | 1506 | 1703 |
+
+All 54 together: heard sentence 735 median and 879 slowest in ten, first word 1590 and 1958, whole line 1663 and 2105.
+
+### The three speech settings
+
+| Setting | Right | Heard, median | First word, median | First word, slowest in ten |
+|---|---|---|---|---|
+| `vad`, 0.5 s | 53 of 54 | 924 | 1767 | 2058 |
+| `vad`, 0.3 s (chosen) | 54 of 54 | 735 | 1590 | 1958 |
+| `turn_prediction`, `scribe_v3_live` | 49 of 54 | 1908 | 2735 | 3059 |
+
+The service accepted all three settings. Turn prediction waited about a second longer before it committed a sentence, and five of its questions ended as "not found", so it was left out. The 0.3 s setting is now in `server/wrangler.jsonc`.
+
+### Typed, and the hedge
+
+The hedge starts a second request to Claude when the first has written nothing after `HEDGE_MS`, and keeps whichever writes first.
+
+| Typed, to the first word | Right | Median | Slowest in ten | Slowest |
+|---|---|---|---|---|
+| Hedge at 900 ms | 54 of 54 | 946 | 1164 | 1275 |
+| Hedge off (`HEDGE_MS` 0) | 54 of 54 | 1035 | 1927 | 7607 |
+
+The hedge cuts the slow tail sharply, so it stays at 900 ms. With it on, questions took 1027 median and 1172 slowest in ten to the first word, and tells 707 and 854.
+
+Not for Fidget: 0 of the 40 lines caught.
+
+## What the runs changed
+
+- Binary frames reached the session object as `Blob`, not `ArrayBuffer`, under the Worker's compatibility date, so no audio reached speech to text. The session object now sets `binaryType` to `arraybuffer`.
+- Questions that ask for a fact without saying "said" or "wrote" ("What's the wifi password at Sophia's cabin?") were judged as not for Fidget. The judge's wording in `server/src/jev/questions.ts` now says that such questions, possessives included, are for it. The bench's expectations did not change.

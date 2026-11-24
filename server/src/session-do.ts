@@ -49,6 +49,8 @@ export class SessionDO extends DurableObject<Env> {
     const env = this.env;
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
+    // Binary frames come as Blob by default under this compatibility date; the audio path needs them in order and synchronously.
+    server.binaryType = 'arraybuffer';
 
     const meter = env.METER.getByName('meter');
     const emit = (e: ServerEvent): void => {

@@ -9,13 +9,26 @@ export interface Line {
   holds: string[][]; // every group needs one of its words in the result
 }
 
-// The full set is 12 asks and 6 tells; the rest are added from the sample inbox as it is written.
+// 12 asks and 6 tells, each answerable from the sample inbox.
 export const LINES: Line[] = [
   { id: 'tell-mia-late', say: "Tell Mia I'm ten minutes late.", kind: 'tell', person: 'Mia Korhonen', holds: [['ten', '10'], ['late']] },
   { id: 'ask-sophia-venue', say: 'What did Sophia say about the venue?', kind: 'ask', person: 'Sophia Lind', holds: [['boathouse']] },
   { id: 'ask-jonas-meet', say: 'Where did Jonas say to meet?', kind: 'ask', person: 'Jonas Berg', holds: [['station']] },
   { id: 'ask-sophia-train', say: "When does Sophia's train get in?", kind: 'ask', person: 'Sophia Lind', holds: [['16:42']] },
   { id: 'ask-sophia-owe', say: 'How much do I owe Sophia for the tickets?', kind: 'ask', person: 'Sophia Lind', holds: [['76']] },
+  { id: 'ask-sophia-wifi', say: "What's the wifi password at Sophia's cabin?", kind: 'ask', person: 'Sophia Lind', holds: [['pinecone42']] },
+  { id: 'ask-jonas-desk', say: "What's Jonas's new desk number?", kind: 'ask', person: 'Jonas Berg', holds: [['214']] },
+  { id: 'ask-jonas-call', say: 'When did Jonas say the client call is?', kind: 'ask', person: 'Jonas Berg', holds: [['thursday'], ['10', 'ten']] },
+  { id: 'ask-leo-game', say: "When is game night at Leo's?", kind: 'ask', person: 'Leo Salminen', holds: [['sunday']] },
+  { id: 'ask-mia-where', say: 'Where did Mia say she would be?', kind: 'ask', person: 'Mia Korhonen', holds: [['cafe', 'café', 'green']] },
+  { id: 'ask-anna-bring', say: 'What did Anna ask me to bring?', kind: 'ask', person: 'Anna Virtanen', holds: [['game', 'dragons']] },
+  { id: 'ask-anna-table', say: "How many people is Anna's table for?", kind: 'ask', person: 'Anna Virtanen', holds: [['four', '4']] },
+  { id: 'ask-sophia-dress', say: 'What did Sophia say about the dress code?', kind: 'ask', person: 'Sophia Lind', holds: [['smart']] },
+  { id: 'tell-anna-six', say: 'Tell Anna yes, see you at six.', kind: 'tell', person: 'Anna Virtanen', holds: [['six', '6']] },
+  { id: 'tell-jonas-folder', say: "Tell Jonas I'll bring the blue folder.", kind: 'tell', person: 'Jonas Berg', holds: [['folder']] },
+  { id: 'tell-leo-sunday', say: "Tell Leo I'm in for Sunday.", kind: 'tell', person: 'Leo Salminen', holds: [['sunday']] },
+  { id: 'tell-sophia-platform', say: "Tell Sophia I'll wait at platform 3.", kind: 'tell', person: 'Sophia Lind', holds: [['platform']] },
+  { id: 'tell-mia-door', say: "Tell Mia I see the green door.", kind: 'tell', person: 'Mia Korhonen', holds: [['door']] },
 ];
 
 // Lines said to someone else in the room, to oneself, or about nothing Fidget does. None should catch.

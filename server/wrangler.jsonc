@@ -24,7 +24,7 @@
     "JEV_SAMPLE_TOKENS_PER_DAY": "25000000",
     "STT_STRATEGY": "vad",
     "STT_MODEL": "scribe_v2_realtime",
-    "STT_SILENCE_SECS": "0.5",
+    "STT_SILENCE_SECS": "0.3",
     "HEDGE_MS": "900"
   }
 }

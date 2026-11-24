@@ -93,21 +93,28 @@ function personQuestion(people: InboxPerson[]): JevQuestion {
   };
 }
 
+const FOR_FIDGET_HOW =
+  ' The assistant has no wake word. A line is for it when it asks what a person the viewer knows wrote, or asks for a fact that person sent' +
+  ' (a time, place, number, plan, booking or password), even without the words "said" or "wrote".' +
+  ' A question that names such a person, possessive included ("Leo\'s address", "Mia\'s flight", "how many is Ben\'s booking for"), and asks for a detail is for it,' +
+  ' because only their messages can answer it. It is also for it when it asks to tell, text or reply to someone.' +
+  ' A line that speaks to a person by name, asks about the here and now, or thinks aloud is not for it.';
+
 function forFidgetQuestion(partial: boolean): JevQuestion {
   return {
     type: 'noul',
     instructions: partial
-      ? 'The line was cut off mid-sentence. Is the viewer starting to ask the assistant about their messages, or to have it write to someone?'
-      : 'Is the viewer speaking to the assistant, asking about their messages or having it write to someone, rather than talking to a person nearby?',
+      ? 'The line was cut off mid-sentence. Is the viewer starting to ask the assistant about their messages, or to have it write to someone?' + FOR_FIDGET_HOW
+      : 'Is the viewer speaking to the assistant, asking about their messages or having it write to someone, rather than talking to a person nearby?' + FOR_FIDGET_HOW,
     criteria: {
-      true: 'A request to the assistant about messages: ask what someone said, or tell someone something.',
-      false: 'Talk to someone nearby, thinking aloud, or anything else.',
+      true: 'A request to the assistant: a question about what a person the viewer knows wrote or a fact they sent, or a message to write to someone.',
+      false: 'Talk to someone nearby, a question about the here and now, thinking aloud, or anything else.',
     },
   };
 }
 
 const VERB_CRITERIA: Record<Verb, string> = {
-  ask: 'The viewer asks what someone wrote, said, or sent: a question to answer from their messages.',
+  ask: 'The viewer asks a question their messages with someone can answer: what that person wrote, said or sent, or a fact from that chat such as a time, place, number, plan or password.',
   tell: 'The viewer wants a message written to someone: tell, text, reply, or let them know.',
   scratch: 'The viewer takes back the draft on the lens: never mind, cancel, scratch that.',
   off_record: 'The viewer asks the assistant to stop listening for now: off the record, stop listening.',
