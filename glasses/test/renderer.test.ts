@@ -252,11 +252,12 @@ describe('createRenderer', () => {
       }),
     );
     expect(r.calls.filter((c) => c.c === 'page')).toEqual([]);
+    // what leaves the lens goes first, so no moment shows the new title over the old card's lines
     expect(r.calls).toEqual([
-      { c: 'text', id: 1, name: 'title', text: '      To Mia', level: 4 },
-      { c: 'text', id: 3, name: 'words', text: 'Running late.', level: 4 },
       { c: 'text', id: 4, name: 'under', text: '', level: 2 },
       { c: 'text', id: 5, name: 'step', text: '', level: 2 },
+      { c: 'text', id: 1, name: 'title', text: '      To Mia', level: 4 },
+      { c: 'text', id: 3, name: 'words', text: 'Running late.', level: 4 },
       { c: 'picture', id: 20, name: 'fidget', png: 'pose read 0 0' },
     ]);
   });

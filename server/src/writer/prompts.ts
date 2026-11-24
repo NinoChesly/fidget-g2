@@ -81,7 +81,8 @@ export function clean(text: string): string {
   let out = text
     .replace(EMOJI, '')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    .replace(/^[:;,\-–]+\s*/u, '');   // what an emoji at the start leaves behind, as in "🚆: 16:42"
   for (const [open, close] of WRAPS) {
     if (out.length >= 2 && out.startsWith(open) && out.endsWith(close)) {
       const inner = out.slice(1, -1);

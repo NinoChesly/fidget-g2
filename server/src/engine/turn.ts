@@ -37,6 +37,12 @@ function wordsOf(text: string): string[] {
   return text.trim().split(/\s+/).filter(Boolean);
 }
 
+/** "Scratch that" or "Off the record" and nothing else: a command, which never shows a catch first. */
+function plainCommand(text: string): boolean {
+  const said = wordsOf(text.toLowerCase().replace(/[^\p{L}\s]/gu, ' ')).join(' ');
+  return said === 'scratch that' || said === 'off the record';
+}
+
 function looksLikeQuestion(text: string): boolean {
   const first = (wordsOf(text)[0] ?? '').toLowerCase().replace(/[^\p{L}]/gu, '');
   return text.trim().endsWith('?') || QUESTION_WORDS.has(first);
@@ -144,7 +150,7 @@ export class Turn {
 
     // What was heard goes to the lens only inside a catch: at once when one is already out.
     if (this.caught) this.showFinal();
-    if (this.start.held && !this.caught) {
+    if (this.start.held && !this.caught && !plainCommand(line)) {
       this.emitCatch(null);
       if (!this.picked) this.emit({ t: 'step', step: 'finding' });
     }

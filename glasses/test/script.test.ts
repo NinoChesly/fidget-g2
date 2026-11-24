@@ -285,6 +285,8 @@ describe('SCRIPTS', () => {
     const expected = spoken.slice(0, LINES.length).map((s) => (LINES.find((l) => l.say === s)!.kind === 'tell' ? 'draft' : 'answer'));
     expect(untils(steps)).toEqual([...expected, 'gone', 'offrecord']);
     expect(expected.at(-1)).toBe('draft');
+    // the last two cards stay up a while, so a run in the simulator sees them before the next script
+    expect(steps.slice(-6)).toEqual([{ say: 'Scratch that.' }, { until: 'gone' }, { rest: 3000 }, { say: 'Off the record.' }, { until: 'offrecord' }, { rest: 4000 }]);
     steps.forEach((s, i) => {
       if ('say' in s) expect(steps[i + 1]).toHaveProperty('until');
     });

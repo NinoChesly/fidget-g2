@@ -215,6 +215,8 @@ describe('the writer', () => {
     expect(clean('hi 👨‍👩‍👧')).toBe('hi');
     expect(clean('go 🏴󠁧󠁢󠁳󠁣󠁴󠁿 now')).toBe('go now');
     expect(clean('क्‍ष')).toBe('क्‍ष');   // a joiner inside a word of another script stays
+    expect(clean('🚆: 16:42 at platform 3.')).toBe('16:42 at platform 3.');   // what a dropped emoji leaves in front goes with it
+    expect(clean('⏰ - Thursday at 10.')).toBe('Thursday at 10.');
   });
 
   it('stops when the caller aborts', async () => {

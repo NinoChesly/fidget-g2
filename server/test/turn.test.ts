@@ -204,6 +204,20 @@ describe('a turn', () => {
     }
   });
 
+  it('a held or typed scratch that or off the record comes without a catch', async () => {
+    for (const verb of ['scratch', 'off_record'] as const) {
+      const { deps, events } = rig({ judge: { for_fidget: 0.95, verb, person: 'none' } });
+      expect(await new Turn(deps, start({ held: true })).final(verb === 'scratch' ? 'Scratch that.' : 'Off the record.')).toEqual({ kind: 'command', command: verb });
+      expect(events).toEqual([]);
+    }
+  });
+
+  it('a held line that only starts like a command still shows its catch at once', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 's_mia' }, words: ['Scratch the plan, sorry!'] });
+    await new Turn(deps, start({ held: true })).final('Tell Mia to scratch that plan.');
+    expect(kinds(events).slice(0, 3)).toEqual(['catch', 'heard', 'step']);
+  });
+
   it('emits nothing after cancel', async () => {
     const { deps, events, writer } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, writes: [{ hold: true, words: ['On my', 'On my way.'] }] });
     const turn = new Turn(deps, start());

@@ -4,7 +4,7 @@
 //
 // It expects Fidget's server on 127.0.0.1:8787 and the plugin's dev server on 127.0.0.1:5317.
 // It starts one simulator, reads the page's console for `fidget:card` and `fidget:script` lines,
-// saves the lens 1.2 s after each new card, stops the simulator, and writes out/index.html.
+// saves the lens 1.2 s after each new card (and at 3.5 s while it is still up), stops the simulator, and writes out/index.html.
 // Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice) sent nothing.
 
 import { spawn } from 'node:child_process';
@@ -22,6 +22,7 @@ const LIMIT_MS = 10 * 60_000;   // the whole run
 const START_MS = 30_000;        // the simulator's automation port must answer by then
 const CLICK_MS = 500;           // a click this often keeps a hidden window's timers running (script mode ignores it)
 const SHOT_AFTER_MS = 1200;     // a card is pictured this long after it came up
+const LATER_MS = 3500;          // and again this long after, when it is still up, so its hint is seen too
 const STOP_MS = 5000;
 const NO_SENDS = new Set(['twenty', 'voice']);
 
@@ -118,7 +119,7 @@ async function main() {
 
   const scripts = [];         // { name, untils, cards, result, shots }
   const cards = [];           // every card, in order: { script, card }
-  const shots = [];           // { file, script, card }
+  const shots = [];           // { file, script, card, order, at }
   const pending = [];
   const consoleLines = [];
   let current = null;
@@ -135,21 +136,39 @@ async function main() {
     return s;
   }
 
-  function shoot(owner, label) {
-    const file = `${owner.name}-${String(++owner.shots).padStart(2, '0')}-${label}.png`;
-    shots.push({ file, script: owner.name, card: label.replace('-', ' ') });
+  let seq = 0;                // how many cards have come so far
+
+  // A picture is timed from the moment the page logged its card, not from when the console was read.
+  // A later picture is kept only when no other card came around it: the console is read every 500 ms.
+  function picture(file, script, card, order, from, after, later) {
     pending.push(
-      sleep(SHOT_AFTER_MS)
-        .then(() => api('/api/screenshot/glasses'))
-        .then(async (res) => {
+      sleep(Math.max(0, from + after - Date.now()))
+        .then(async () => {
+          if (later && seq !== order) return;
+          const res = await api('/api/screenshot/glasses');
           if (!res.ok) throw new Error(String(res.status));
-          await writeFile(`${OUT}${file}`, new Uint8Array(await res.arrayBuffer()));
+          const png = new Uint8Array(await res.arrayBuffer());
+          if (later) {
+            await sleep(CLICK_MS + 500);
+            if (seq !== order) return;
+          }
+          await writeFile(`${OUT}${file}`, png);
+          shots.push({ file, script, card, order, at: after });
         })
         .catch((e) => console.log(`e2e: no picture for ${file} (${e.message})`)),
     );
   }
 
-  function line(message) {
+  function shoot(owner, label, ts) {
+    const name = `${owner.name}-${String(++owner.shots).padStart(2, '0')}-${label}`;
+    const card = label.replace('-', ' ');
+    const now = Date.now();
+    const from = Number.isFinite(ts) && Math.abs(ts - now) < 60_000 ? ts : now;   // the page's own time, when it is plausible
+    picture(`${name}.png`, owner.name, card, seq, from, SHOT_AFTER_MS, false);
+    picture(`${name}-later.png`, owner.name, `${card}, later`, seq, from, LATER_MS, true);
+  }
+
+  function line(message, ts) {
     const at = message.indexOf('fidget:');
     if (at < 0) return;
     const words = message.slice(at).trim().split(/\s+/);
@@ -157,9 +176,10 @@ async function main() {
       case 'fidget:card': {
         const k = words[1];
         const label = words[2] ? `${k}-${words[2]}` : k;
+        seq++;
         cards.push({ script: (current ?? between).name, card: label.replace('-', ' ') });
         if (current) current.cards.push(k);
-        if (k !== 'dark') shoot(current ?? between, label);
+        if (k !== 'dark') shoot(current ?? between, label, ts);
         return;
       }
       case 'fidget:script': {
@@ -206,7 +226,7 @@ async function main() {
           const message = String(e.message ?? '');
           consoleLines.push({ ts: e.ts, level: e.level, message });
           if (/^\[(uncaught|unhandledrejection)\]/.test(message)) console.log(`e2e: ${message}`);
-          else line(message);
+          else line(message, Number(e.ts));
         }
       }
       await sleep(CLICK_MS);
@@ -223,6 +243,7 @@ async function main() {
     }
   }
 
+  shots.sort((a, b) => a.order - b.order || a.at - b.at);   // in the order the cards came
   await writeFile(`${OUT}index.html`, page(shots));
   await writeFile(`${OUT}console.json`, `${JSON.stringify(consoleLines, null, 1)}\n`);
 

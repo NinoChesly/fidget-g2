@@ -140,10 +140,13 @@ export function createRenderer(
       if (next.fidget) await fidgetPicture(next);
       return;
     }
-    for (const box of next.page.texts) {
+    const changed = next.page.texts.filter((box) => {
       const old = before.page.texts.find((b) => b.id === box.id);
-      if (!old || old.text !== box.text || old.level !== box.level) await bridge.text(box.id, box.name, box.text, box.level);
-    }
+      return !old || old.text !== box.text || old.level !== box.level;
+    });
+    // The boxes that empty go first: between calls the lens shows the old card thinning out, never a new title over old lines.
+    const ordered = [...changed.filter((box) => box.text === ''), ...changed.filter((box) => box.text !== '')];
+    for (const box of ordered) await bridge.text(box.id, box.name, box.text, box.level);
     if (next.fidget && next.fidget !== before.fidget) await fidgetPicture(next);
     if (next.mark && next.mark !== before.mark) await markPicture(next);
   }

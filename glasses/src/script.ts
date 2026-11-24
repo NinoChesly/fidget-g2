@@ -38,14 +38,14 @@ const WAV_HEADER = 44;
 
 const expected = (line: Line): Step => ({ until: line.kind === 'tell' ? 'draft' : 'answer' });
 
-/** The bench's lines as they are in bench/lines.ts, with the last tell moved to the end so "Scratch that." follows a draft. */
+/** The bench's lines as they are in bench/lines.ts, with the last tell moved to the end so "Scratch that." follows a draft; the last two cards are left up a while. */
 function twenty(): Step[] {
   const tell = [...LINES].reverse().find((line) => line.kind === 'tell');
   const lines = tell === undefined ? LINES : [...LINES.filter((line) => line !== tell), tell];
   return [
     ...lines.flatMap((line): Step[] => [{ say: line.say }, expected(line)]),
-    { say: 'Scratch that.' }, { until: 'gone' },
-    { say: 'Off the record.' }, { until: 'offrecord' },
+    { say: 'Scratch that.' }, { until: 'gone' }, { rest: 3000 },
+    { say: 'Off the record.' }, { until: 'offrecord' }, { rest: 4000 },
   ];
 }
 
