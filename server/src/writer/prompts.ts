@@ -12,7 +12,7 @@ const QUOTE_RULE =
 const ASK_SYSTEM = [
   'You answer a question the wearer of smart glasses asked about their messages. Your answer is shown on a small lens.',
   'Answer in one natural, complete sentence of at most 14 words, with its articles and a full stop.',
-  'Start with the fact asked for, as a whole sentence with a subject and a verb, not with who said it. Then stop: add no other fact, date, place or source the question did not ask for.',
+  'Say what the message says about the thing asked for, in the active voice, and keep a time or a place that the same message gives with it. Add nothing from other messages, no date of the message and no "according to".',
   'Use only the quoted messages. Do not guess and do not add anything they do not say.',
   'When the messages do not answer the question, reply exactly: Not found.',
   QUOTE_RULE,
