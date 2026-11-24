@@ -14,6 +14,9 @@ const TYPED = 22;   // ms a letter, for what Fidget writes
 const BRIGHT_BORDER = 15;   // the source message's card
 const DIM_BORDER = 3;       // the other cards
 const SOURCE_LINES = 3;
+const BAR = '━';
+/** Three dim bars where the home card's words will be, as long as three lines of words might run. */
+export const BARS = [26, 22, 13].map((n) => BAR.repeat(n)).join(' ');
 
 /** What a card says, before it is laid out as lines. Lines left out are empty. */
 interface Copy {
@@ -28,6 +31,8 @@ interface Copy {
   step?: Line;
   hint?: string;
   chat?: Chat;
+  lead?: Line;
+  home?: boolean;
 }
 
 const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> = {
@@ -108,6 +113,20 @@ function chatFor(s: Source, at: At): Chat {
   return { cards, source: hit, time: line(capital(said), 1) };
 }
 
+function homeCopy(card: Extract<Card, { k: 'home' }>, at: At): Copy {
+  const lead = at.record ? 'Off the record.' : at.listen === 'hold' ? 'Hold to talk.' : 'Listening.';
+  const hint = `up: today${DOT}tap: ${at.record ? 'listen again' : 'close'}`;
+  const base = { title: 'Fidget', mark: null, lead: line(lead, 2), hint, home: true };
+  switch (card.state) {
+    case 'waiting':
+      return { ...base, words: BARS, wordsLevel: 1, pace: 0 };
+    case 'none':
+      return { ...base, words: '', wordsLevel: 0, pace: 0 };
+    default:
+      return { ...base, words: card.text, wordsLevel: 4, pace: TYPED };
+  }
+}
+
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
   const others = card.person.others > 0;
   const base = { title: `To ${who(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED };
@@ -145,6 +164,8 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
   switch (card.k) {
     case 'splash':
       return { title: 'Fidget', mark: null, words: "Say it. I'll handle it.", wordsLevel: 2, pace: 0 };
+    case 'home':
+      return homeCopy(card, at);
     case 'catch':
       return catchCopy(card);
     case 'draft':
@@ -217,10 +238,12 @@ function darkFor(at: Pick<At, 'listen' | 'record'>): Screen {
     hint: '',
     fidget: null,
     menu: menuFor(at),
+    lead: line('', 0),
+    home: true,
   };
 }
 
-/** The dark lens: every line empty, no Fidget, and the menu of an always-listening wearer who is on the record. */
+/** The dark lens: laid out as the home card with every line empty, no Fidget, and the menu of an always-listening wearer who is on the record. */
 export const DARK: Screen = darkFor({ listen: 'always', record: false });
 
 const dimmer = (level: Level): Level => Math.max(0, level - 1) as Level;
@@ -243,6 +266,7 @@ function leaving(s: Screen): Screen {
     hint: 'tap: keep it',
     fidget: s.fidget && { ...s.fidget, dim: 1 },
     ...(chat === undefined ? {} : { chat }),
+    ...(s.lead === undefined ? {} : { lead: down(s.lead) }),
   };
 }
 
@@ -262,8 +286,10 @@ export function screenFor(card: Card, at: At): Screen {
     fidget: { pose: motion.pose, frame: motion.frames[0] ?? 0, dim: 0 },
     menu: menuFor(at),
     ...(c.chat === undefined ? {} : { chat: c.chat }),
+    ...(c.lead === undefined ? {} : { lead: c.lead }),
+    ...(c.home === true ? { home: true } : {}),
   };
-  return (card.k === 'answer' || card.k === 'source') && card.leaving === true ? leaving(screen) : screen;
+  return 'leaving' in card && card.leaving === true ? leaving(screen) : screen;
 }
 
 function move(pose: PoseName, frames: number[], ms: number, loop: boolean, arrive?: PoseName): Motion {
@@ -277,6 +303,11 @@ export function motionFor(card: Card): Motion | null {
       return null;
     case 'splash':
       return move('wave', [0, 1], 330, true);
+    case 'home':
+      if (card.state === 'waiting') return move('dig', [0, 1, 0, 1, 0, 1, 0], 250, false, 'idle');
+      if (card.state === 'writing') return move('read', [0, 1, 0, 1, 0, 1, 0], 320, false);
+      if (card.state === 'done') return move('now', [0, 1, 0, 1, 0], 430, false);
+      return move('idle', [0], 430, false);
     case 'catch':
       if (card.step === null) return move('catch', [0, 1, 2], 190, false, 'hears');
       if (card.step === 'writing') return move('read', [0, 1], 320, true, 'hears');

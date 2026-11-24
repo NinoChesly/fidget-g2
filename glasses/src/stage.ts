@@ -1,5 +1,5 @@
 // The stage: turns each card into screens over time, as the approved demo moved.
-// Lights come on in three steps, what the wearer said shows as it is heard, a message view arrives whole,
+// Lights come on in three steps (the line under the title comes with the second), what the wearer said shows as it is heard, a message view arrives whole,
 // what Fidget writes is typed letter by letter, the lines under them follow, Fidget plays his frames, and the lens fades out in three steps. Every moment is computed
 // from the clock; a timer only wakes the stage, so a stalled one catches up on the next wake.
 
@@ -244,6 +244,8 @@ export function createStage(deps: {
       fidget: fidgetAt(b, t, e),
       menu: b.menu,
       ...chatAt(b.chat, (l) => Math.min(cap, l) as Level),
+      ...(b.lead === undefined ? {} : { lead: { text: e < LIGHT_STEP_2 ? '' : b.lead.text, level: Math.min(cap, b.lead.level) as Level } }),
+      ...(b.home === true ? { home: true } : {}),
     };
   }
 
@@ -260,6 +262,7 @@ export function createStage(deps: {
       hint: '',
       fidget: from.fidget && { ...from.fidget, dim: step as Dim },
       ...chatAt(from.chat, (l) => stepDown(l, step)),
+      ...(from.lead === undefined ? {} : { lead: down(from.lead) }),
     };
   }
 

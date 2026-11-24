@@ -70,6 +70,8 @@ function sourceOf(thread: Bubble[], hit: number, network: string): Source {
   return { from: b.from, network, at: b.at, text: b.text, mine: b.mine, thread, hit };
 }
 
+const WHO_WAITS = 'Mia wants to know if you are still coming at six. Jonas asked where to meet on Saturday, and Sophia needs the plan for the coat room by Friday.';
+
 function gallery(): Step[] {
   const meet = sourceOf([
     theirs('Jonas Berg', 52, 'Are we still on for Saturday?'),
@@ -91,6 +93,14 @@ function gallery(): Step[] {
     { show: { k: 'source', person: sophia, text: 'They want a plan for the coat room by Friday.', source: venue } }, { rest: 4000 },
     { show: { ...view, leaving: true } }, { rest: 4000 },
     { show: { k: 'catch', kind: 'ask', heard: "What's in my inbox?", person: null, step: 'reading' } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // A tap on the dark lens: the home card, its bars, then who is waiting, short and long.
+    { show: { k: 'home', text: '', state: 'waiting' } }, { rest: 3000 },
+    { show: { k: 'home', text: 'Nobody is waiting on you.', state: 'done' } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'home', text: '', state: 'waiting' } }, { rest: 2000 },
+    { show: { k: 'home', text: WHO_WAITS, state: 'done' } }, { rest: 8000 },
+    { show: { k: 'home', text: WHO_WAITS, state: 'done', leaving: true } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }

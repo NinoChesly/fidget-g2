@@ -28,6 +28,7 @@ const READ = { base: 6000, letter: 60, least: 8000, most: 25_000, leaving: 2000 
 const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for it
 const CATCH_QUIET_MS = 2500;         // a catch no server event has reached, after it was shown or the hold ended
 const WRITING_QUIET_MS = 8000;       // a draft or an answer being written, after its last words
+const NOW_QUIET_MS = 8000;           // the home card's bars, when no words have come since the tap
 const DRAFT_LIFE_MS = 55_000;        // a waiting draft, after its draft event (the server lets it go at 60)
 const STOPPED_MS = 1500;             // a stopped draft waits again after this
 const RESULT_MS = 12_000;            // a send with no result after this is not sure
@@ -38,7 +39,8 @@ const SPEECH_AFTER_HOLD_MS = 5000;   // a speech error is shown this long after 
 const NOT_FOUND = 'not found.';
 
 type Draft = Extract<Card, { k: 'draft' }>;
-type Reading = Extract<Card, { k: 'answer' | 'source' }>;
+type Home = Extract<Card, { k: 'home' }>;
+type Reading = Extract<Card, { k: 'answer' | 'source' }> | Home;
 type Press = 'tap' | 'up' | 'down';
 type Listen = 'always' | 'hold';
 
@@ -85,6 +87,7 @@ export function createController(deps: ControllerDeps): Controller {
   let said = '';                        // the heard text of the latest catch
   let again = false;                    // `other` was written; the next catch shows what was said
   let flight: { id: string; person: Person; text: string; at: number } | null = null;
+  let nowOpen = false;                  // `now` was written and its answer has not come
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -171,9 +174,9 @@ export function createController(deps: ControllerDeps): Controller {
     show({ k: 'catch', kind, heard, person: null, step: null });
   }
 
-  /** How long the wearer has to read an answer or a message view: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */
+  /** How long the wearer has to read an answer, a message view or the home card: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */
   function readMs(c: Reading): number {
-    const texts = c.k === 'answer' ? [c.text] : deps.onLens?.(c) ?? (c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text]);
+    const texts = c.k === 'answer' || c.k === 'home' ? [c.text] : deps.onLens?.(c) ?? (c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text]);
     const letters = texts.reduce((sum, text) => sum + text.replace(/\s+/g, ' ').trim().length, 0);
     return Math.min(READ.most, Math.max(READ.least, READ.base + READ.letter * letters));
   }
@@ -189,7 +192,16 @@ export function createController(deps: ControllerDeps): Controller {
   /** The same card at full, its time to read starting now. */
   function keep(c: Reading): void {
     readAt = clock.now();
-    show(c.k === 'answer' ? { k: 'answer', person: c.person, text: c.text, source: c.source } : { k: 'source', person: c.person, text: c.text, source: c.source }, true);
+    const full = { ...c };
+    delete full.leaving;
+    show(full, true);
+  }
+
+  /** Whether a card waits for the lens to show it whole before its time to read runs. */
+  function isRead(c: Card): c is Reading {
+    if (c.k === 'answer') return c.source !== null;
+    if (c.k === 'home') return c.state === 'done' || c.state === 'none';
+    return c.k === 'source';
   }
 
   /** The next thing that happens to the card that is up, by the clock. */
@@ -225,6 +237,10 @@ export function createController(deps: ControllerDeps): Controller {
         if (c.source === null) return { at: wordsAt + WRITING_QUIET_MS, run: expire };
         return reading(c);
       case 'source':
+        return reading(c);
+      case 'home':
+        if (c.state === 'waiting') return { at: wordsAt + NOW_QUIET_MS, run: () => show({ ...c, state: 'none' }) };
+        if (c.state === 'writing') return { at: wordsAt + WRITING_QUIET_MS, run: expire };
         return reading(c);
       case 'error':
         if (c.kind === 'offline') return null;
@@ -290,6 +306,9 @@ export function createController(deps: ControllerDeps): Controller {
   // ---- server events
 
   function catchEvent(kind: 'tell' | 'ask' | null): void {
+    // The line `now` asked for is the home card's own: it stays, and its words are typed in place of the bars.
+    if (kind !== null && nowOpen && card.k === 'home') return;
+    nowOpen = false;
     if (kind === null) {
       said = '';
       freshCatch(null, '', true);
@@ -316,6 +335,11 @@ export function createController(deps: ControllerDeps): Controller {
 
   function words(text: string): void {
     const c = card;
+    if (c.k === 'home' && nowOpen) {
+      wordsAt = clock.now();
+      show({ k: 'home', text, state: 'writing' });
+      return;
+    }
     if (c.k === 'catch') {
       if (c.person === null || c.kind === null) return;
       if (c.kind === 'ask' && NOT_FOUND.startsWith(text.toLowerCase())) {
@@ -344,6 +368,38 @@ export function createController(deps: ControllerDeps): Controller {
     }
     draftAt = clock.now();
     show({ k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting' });
+  }
+
+  function answerEvent(e: Extract<ServerEvent, { t: 'answer' }>): void {
+    if (nowOpen && card.k === 'home') {
+      nowOpen = false;
+      show({ k: 'home', text: e.text, state: 'done' });
+      return;
+    }
+    nowOpen = false;
+    if (e.person === null || e.source === null) return;
+    show({ k: 'answer', person: e.person, text: e.text, source: e.source });
+  }
+
+  /** A tap on a dark lens: the home card at once, and `now` asks the server who is waiting. */
+  function wake(): void {
+    nowOpen = ready && session.send({ t: 'now' });
+    wordsAt = clock.now();
+    show({ k: 'home', text: '', state: nowOpen ? 'waiting' : 'none' });
+  }
+
+  /** The wearer is done with the home card: a `now` still being worked on ends, so its answer does not light the lens again. */
+  function closeNow(): void {
+    if (nowOpen) session.send({ t: 'drop' });
+    nowOpen = false;
+  }
+
+  function pressHome(c: Home, p: Press): void {
+    if (p === 'tap' && c.leaving === true) return keep(c);
+    if (p === 'up') return;
+    closeNow();
+    if (p === 'tap' && record) return setRecord(false);
+    dark();
   }
 
   function dismiss(why: Extract<ServerEvent, { t: 'dismiss' }>['why']): void {
@@ -447,7 +503,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'draft':
         return draftEvent(e);
       case 'answer':
-        return e.person ? show({ k: 'answer', person: e.person, text: e.text, source: e.source }) : undefined;   // an answer about no one chat: the lens work shows it
+        return answerEvent(e);
       case 'notfound':
         return show({ k: 'notfound', person: e.person, heard: said });
       case 'sending':
@@ -570,8 +626,10 @@ export function createController(deps: ControllerDeps): Controller {
         if (p === 'tap') setRecord(false);
         return;
       case 'dark':
-        if (p === 'tap' && record) setRecord(false);
+        if (p === 'tap') wake();
         return;
+      case 'home':
+        return pressHome(c, p);
       case 'splash':
         return;
       default:
@@ -592,6 +650,7 @@ export function createController(deps: ControllerDeps): Controller {
       if (cancelHoldEnd !== null) writeHoldEnd();
       held = true;
       changed();
+      if (card.k === 'home') closeNow();
       session.send({ t: 'hold', on: true });
       const busy = card.k === 'draft' || card.k === 'answer' || card.k === 'source' || card.k === 'catch';
       if (!busy && !record && ready) {
@@ -697,7 +756,7 @@ export function createController(deps: ControllerDeps): Controller {
     at: () => ({ listen, record }),
     card: () => card,
     shown() {
-      if (readAt !== null || (card.k !== 'answer' && card.k !== 'source') || (card.k === 'answer' && card.source === null)) return;
+      if (readAt !== null || !isRead(card)) return;
       readAt = clock.now();
       schedule();
     },

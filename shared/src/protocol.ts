@@ -35,9 +35,9 @@ export type ServerEvent =
   | { t: 'dismiss'; why: 'not_for_fidget' | 'scratched' | 'dropped' | 'declined' }
   | { t: 'offrecord'; off: boolean }
   | { t: 'error'; kind: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off'; retryIn?: number }
-  | { t: 'renew' }
   | { t: 'incoming'; person: Person; message: Bubble; gist: string | null }       // a new message from someone picked; gist: one line, when the message is long
-  | { t: 'chats'; people: Person[]; picked: string[] | 'all' };                   // the recent direct chats and who is picked, for the phone page                                // open a new session; this one is near its limits
+  | { t: 'chats'; people: Person[]; picked: string[] | 'all' }                    // the recent direct chats and who is picked, for the phone page
+  | { t: 'renew' };                                // open a new session; this one is near its limits
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;
 const SAY_MAX = 300;

@@ -130,6 +130,15 @@ function stand(card: Card): Screen {
           time: { text: 'Today at 14:05', level: 1 },
         },
       };
+    case 'home':
+      return {
+        ...blank,
+        title: { text: 'Fidget', level: 4, mark: null, markLevel: 4 },
+        lead: { text: 'Listening.', level: 2 },
+        words: { text: card.text, full: card.text, level: 4, pace: 22 },
+        hint: 'up: today  ·  tap: close',
+        home: true,
+      };
     case 'offrecord':
       return {
         ...blank,
@@ -793,5 +802,33 @@ describe('redraw', () => {
     settle(draft('See you at eight', 'waiting'));
     stage.redraw();
     expect(shown).toHaveLength(1);
+  });
+});
+
+describe('the line under the title', () => {
+  const home: Card = { k: 'home', text: 'Mia is waiting.', state: 'done' };
+
+  it('comes on with the right label at 90 ms, at level 2, and steps down with the rest when the lens goes dark', () => {
+    const { clock, shown, stage } = setup();
+    stage.set(home);
+    clock.advance(190);
+    expect(shown.map((x) => [x.t, x.s.title.text, x.s.lead])).toEqual([
+      [0, 'Fidget', { text: '', level: 1 }],
+      [90, 'Fidget', { text: 'Listening.', level: 2 }],
+      [190, 'Fidget', { text: 'Listening.', level: 2 }],
+    ]);
+    clock.advance(10_000);
+    shown.length = 0;
+    stage.set({ k: 'dark' });
+    clock.advance(1000);
+    expect(shown.slice(0, 3).map((x) => x.s.lead?.level)).toEqual([1, 0, 0]);
+  });
+
+  it('is the first thing to change after the title, so a wake writes the title alone first', () => {
+    const { clock, shown, stage } = setup();
+    stage.set(home);
+    clock.advance(0);
+    const [first] = shown;
+    expect([first.s.title.text, first.s.lead?.text, first.s.words.text, first.s.hint]).toEqual(['Fidget', '', '', '']);
   });
 });

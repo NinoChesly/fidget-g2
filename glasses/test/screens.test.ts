@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Person, Source } from '@fidget/shared';
-import { DARK, motionFor, screenFor } from '../src/screens';
+import { BARS, DARK, motionFor, screenFor } from '../src/screens';
 import { clock, firstName, networkName, when } from '../src/words';
 import type { Card, ErrorKind, Level, Mark, Motion, PoseName, Screen } from '../src/types';
 import { MENU } from '../src/types';
@@ -440,7 +440,7 @@ describe('the menu and the dark lens', () => {
     expect(names(screenFor({ k: 'draft', id: 'd1', person: mia, text: 'x', state: 'waiting' }, at))).toEqual(expected);
   });
 
-  it('DARK is every line empty, no Fidget, and the menu of an always-listening wearer on the record', () => {
+  it('DARK is laid out as the home card with every line empty, no Fidget, and the menu of an always-listening wearer on the record', () => {
     expect(DARK).toEqual({
       title: { text: '', level: 0, mark: null, markLevel: 0 },
       right: { text: '', level: 0 },
@@ -450,6 +450,8 @@ describe('the menu and the dark lens', () => {
       hint: '',
       fidget: null,
       menu: [{ id: MENU.record, name: 'Off the record' }, { id: MENU.listen, name: 'Hold to talk only' }],
+      lead: { text: '', level: 0 },
+      home: true,
     });
     expect(screenFor({ k: 'dark' }, AT)).toEqual(DARK);
   });
@@ -500,5 +502,59 @@ describe('words', () => {
     expect(screen({ k: 'answer', person: sophia, text: 'x', source: { ...said, at: '' } }).under.text).toBe('Sophia.');
     expect(screen({ k: 'source', person: sophia, text: 'x', source: { ...said, at: '' } }).chat?.time.text).toBe('');
     expect(screen({ k: 'sent', person: mia, text: 'x', at: '', sample: false, count: 2 }).under.text).toBe('That makes 2 sent today.');
+  });
+});
+
+describe('the home card', () => {
+  const home = (state: Extract<Card, { k: 'home' }>['state'], text = '', at: Parameters<typeof screenFor>[1] = AT) => screenFor({ k: 'home', text, state }, at);
+  const WHO = 'Mia wants to know if you are still coming at six.';
+
+  it('is titled Fidget with no mark and no network, laid out as the dark page', () => {
+    const s = home('waiting');
+    expect([s.title.text, s.title.level, s.title.mark, s.right.text]).toEqual(['Fidget', 4, null, '']);
+    expect(s.home).toBe(true);
+    expect(screenFor({ k: 'dark' }, AT).home).toBe(true);
+    expect([s.under.text, s.step.text]).toEqual(['', '']);
+  });
+
+  it.each([
+    ['always', false, 'Listening.', 'up: today  ·  tap: close'],
+    ['hold', false, 'Hold to talk.', 'up: today  ·  tap: close'],
+    ['always', true, 'Off the record.', 'up: today  ·  tap: listen again'],
+    ['hold', true, 'Off the record.', 'up: today  ·  tap: listen again'],
+  ] as const)('listening %s, off the record %s: says %s under the title, and its hint', (listen, record, lead, hint) => {
+    const s = home('done', WHO, { ...AT, listen, record });
+    expect(s.lead).toEqual({ text: lead, level: 2 });
+    expect(s.hint).toBe(hint);
+  });
+
+  it('shows three dim bars where the words will be while it waits, whole at once', () => {
+    const s = home('waiting');
+    expect(BARS.split(' ')).toHaveLength(3);
+    expect(new Set(BARS.replace(/ /g, ''))).toEqual(new Set(['━']));
+    expect(s.words).toEqual({ text: BARS, full: BARS, level: 1, pace: 0 });
+  });
+
+  it('types the words at 22 ms a letter as they come, at level 4', () => {
+    expect(home('writing', 'Mia wants')).toMatchObject({ words: { text: 'Mia wants', full: 'Mia wants', level: 4, pace: 22 } });
+    expect(home('done', WHO)).toMatchObject({ words: { text: WHO, level: 4, pace: 22 } });
+  });
+
+  it('shows no words and no bars when no answer is coming', () => {
+    expect(home('none').words).toEqual({ text: '', full: '', level: 0, pace: 0 });
+  });
+
+  it('dims every line when it is leaving, and a tap keeps it', () => {
+    const s = screenFor({ k: 'home', text: WHO, state: 'done', leaving: true }, AT);
+    expect([s.title.level, s.lead?.level, s.words.level, s.hint, s.fidget?.dim]).toEqual([3, 1, 3, 'tap: keep it', 1]);
+  });
+
+  it.each([
+    ['waiting', { pose: 'dig', frames: [0, 1, 0, 1, 0, 1, 0], ms: 250, loop: false, arrive: 'idle' }],
+    ['writing', { pose: 'read', frames: [0, 1, 0, 1, 0, 1, 0], ms: 320, loop: false }],
+    ['done', { pose: 'now', frames: [0, 1, 0, 1, 0], ms: 430, loop: false }],
+    ['none', { pose: 'idle', frames: [0], ms: 430, loop: false }],
+  ] as const)('Fidget, %s', (state, motion) => {
+    expect(motionFor({ k: 'home', text: '', state })).toEqual(motion);
   });
 });

@@ -90,6 +90,8 @@ const ROW = 30;
 const HINT = { y: 258, w: 360, cut: 356, level: 1 as Level };
 const FIDGET = { x: 376, y: 218, w: 192, h: 64 };
 const MARK = { x: 8, y: 9, w: 20, h: 20 };
+// The home card, whose boxes the dark page also holds: the line under the title, then a words box of four lines whatever its text.
+const HOME = { lead: BODY, words: BODY + LINE + 8 };
 
 // A message view's cards, as in the chat look the owner chose: a 1 px border with 6 px corners and 4 px of padding,
 // so a one-line card is 37 px tall; two spaces before every line give the room inside, the same on both sides.
@@ -208,7 +210,22 @@ interface Drawn {
   screen: Screen;
 }
 
+/** The home card's boxes, the same for every text, so the dark page, the home card and its words are writes into one page. */
+function layHome(screen: Screen, measure: Measure): { texts: Box<TextBox>[]; pictures: Box<PictureBox>[] } {
+  const lead = screen.lead ?? { text: '', level: 0 };
+  return {
+    pictures: [{ id: 20, name: 'fidget', ...FIDGET }],
+    texts: [
+      { id: 1, name: 'title', x: EDGE, y: TITLE.y, w: TITLE.w, h: TITLE.h, text: fit(measure, screen.title.text, TITLE.cut, 1), level: screen.title.level, capture: true },
+      { id: 4, name: 'lead', x: EDGE, y: HOME.lead, w: WIDE.w, h: ROW, text: fit(measure, lead.text, WIDE.cut, 1), level: lead.level },
+      { id: 3, name: 'words', x: EDGE, y: HOME.words, w: WIDE.w, h: LINE * WORDS_LINES + 3, text: shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, WORDS_LINES), level: screen.words.level },
+      { id: 7, name: 'hint', x: EDGE, y: HINT.y, w: HINT.w, h: ROW, text: fit(measure, screen.hint, HINT.cut, 1), level: HINT.level },
+    ],
+  };
+}
+
 function lay(screen: Screen, measure: Measure): Drawn {
+  if (screen.home === true) return drawn(screen, layHome(screen, measure));
   const one = (text: string, width: number) => fit(measure, text, width, 1);
   const lines = Math.max(1, measure.lines(fit(measure, screen.words.full, WIDE.cut, WORDS_LINES), WIDE.cut));
   const right = one(screen.right.text, RIGHT.cut);
@@ -234,7 +251,11 @@ function lay(screen: Screen, measure: Measure): Drawn {
     );
   }
   texts.push({ id: 7, name: 'hint', x: EDGE, y: HINT.y, w: HINT.w, h: ROW, text: one(screen.hint, HINT.cut), level: HINT.level });
+  return drawn(screen, { texts, pictures });
+}
 
+/** A screen's boxes as a page, stacked, with what its pictures show. */
+function drawn(screen: Screen, { texts, pictures }: { texts: Box<TextBox>[]; pictures: Box<PictureBox>[] }): Drawn {
   // stacking without gaps: pictures lowest, from 0; a page with no picture starts at 1
   let z = pictures.length > 0 ? 0 : 1;
   const page: Page = {

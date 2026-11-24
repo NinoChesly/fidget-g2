@@ -552,3 +552,64 @@ describe('a message view', () => {
   });
 });
 
+
+describe('the home card and the dark page', () => {
+  const dark = (): Screen => screen({
+    title: { text: '', level: 0, mark: null, markLevel: 0 },
+    right: { text: '', level: 0 },
+    words: { text: '', full: '', level: 0, pace: 0 },
+    under: { text: '', level: 0 },
+    step: { text: '', level: 0 },
+    fidget: null,
+    lead: { text: '', level: 0 },
+    home: true,
+  });
+  const home = (words: string, level: Level, over: Partial<Screen> = {}): Screen => ({
+    ...dark(),
+    title: { text: 'Fidget', level: 4, mark: null, markLevel: 4 },
+    lead: { text: 'Listening.', level: 2 },
+    words: { text: words, full: words, level, pace: 0 },
+    hint: 'up: today  ·  tap: close',
+    fidget: { pose: 'now', frame: 0, dim: 0 },
+    ...over,
+  });
+
+  it('lays the title, the line under it, four lines of words, the hint and Fidget, empty on the dark page', async () => {
+    const r = recorder();
+    await createRenderer(r.bridge, art, measure).show(dark());
+    expect(r.calls).toEqual([{
+      c: 'page',
+      page: {
+        texts: [
+          { id: 1, name: 'title', x: 8, y: 5, w: 330, h: 30, text: '', level: 0, z: 1, capture: true },
+          { id: 4, name: 'lead', x: 8, y: 44, w: 560, h: 30, text: '', level: 0, z: 2 },
+          { id: 3, name: 'words', x: 8, y: 79, w: 560, h: 111, text: '', level: 0, z: 3 },
+          { id: 7, name: 'hint', x: 8, y: 258, w: 360, h: 30, text: '', level: 1, z: 4 },
+        ],
+        pictures: [{ id: 20, name: 'fidget', x: 376, y: 218, w: 192, h: 64, z: 0 }],
+        menu: MENU,
+      },
+    }]);
+  });
+
+  it('wakes from the dark page with writes alone: the title first, and no page', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(dark());
+    r.clear();
+    await renderer.show({ ...dark(), title: { text: 'Fidget', level: 1, mark: null, markLevel: 1 }, fidget: { pose: 'idle', frame: 0, dim: 2 } });
+    expect(r.calls).toEqual([
+      { c: 'text', id: 1, name: 'title', text: 'Fidget', level: 1 },
+      { c: 'picture', id: 20, name: 'fidget', png: 'pose idle 0 2' },
+    ]);
+  });
+
+  it('keeps its page through bars, words of one line and of four, and the dark page again', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(dark());
+    for (const s of [home('━━━━ ━━━ ━━', 1), home('Mia', 4), home(Array.from({ length: 80 }, () => 'word').join(' '), 4), dark()]) await renderer.show(s);
+    expect(r.pages()).toHaveLength(1);
+    expect(r.calls.filter((c) => c.c === 'text' && c.id === 3).at(-2)).toMatchObject({ text: expect.stringMatching(/…$/u) });
+  });
+});

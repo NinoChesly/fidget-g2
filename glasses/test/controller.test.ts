@@ -17,6 +17,8 @@ const DRAFT = 'Running ten minutes late, sorry!';
 const ANSWER = 'By the station clock, at 17:40.';
 const TODAY = '2026-11-24';
 const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always' };
+const NOBODY = 'Nobody is waiting on you.';
+const WAITING = 'Mia wants to know if you are still coming at six.';
 
 function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[] } = {}) {
   const clock = fakeClock(0);
@@ -239,6 +241,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     ['draft d1', ev({ t: 'draft', id: 'd1', person: mia, text: DRAFT })],
     ['draft d2', ev({ t: 'draft', id: 'd2', person: anna, text: 'On my way.' })],
     ['answer', ev({ t: 'answer', text: ANSWER, person: mia, source })],
+    ['answer about nobody', ev({ t: 'answer', text: NOBODY, person: null, source: null })],
     ['notfound', ev({ t: 'notfound', person: mia })],
     ['notfound nobody', ev({ t: 'notfound', person: null })],
     ['sending d1', ev({ t: 'sending', id: 'd1' })],
@@ -360,6 +363,21 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.clock.advance(55_000);
     })],
     ['offrecord', after((h) => h.c.event({ t: 'offrecord', off: true }))],
+    ['home waiting', after((h) => h.c.input({ t: 'tap' }))],
+    ['home writing', after((h) => {
+      h.c.input({ t: 'tap' });
+      h.c.event({ t: 'words', text: 'Mia wants' });
+    })],
+    ['home done', after((h) => {
+      h.c.input({ t: 'tap' });
+      h.c.event({ t: 'answer', text: WAITING, person: mia, source });
+    })],
+    ['home leaving', after((h) => {
+      h.c.input({ t: 'tap' });
+      h.c.event({ t: 'answer', text: NOBODY, person: null, source: null });
+      h.c.shown();
+      h.clock.advance(6000);
+    })],
     ['error', after((h) => h.c.event({ t: 'error', kind: 'engine' }))],
     ['error offline', after((h) => {
       h.c.link(false);
@@ -390,7 +408,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 2);
     // Every card kind was reached (a draft in each state but the window, which has its own tests).
     expect([...seen].sort()).toEqual(
-      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'notfound', 'offrecord', 'sent', 'source', 'splash'].sort(),
+      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'notfound', 'offrecord', 'sent', 'source', 'splash'].sort(),
     );
   });
 
@@ -941,7 +959,7 @@ describe('input on each card', () => {
     }
   });
 
-  it('listens again at a tap on off the record, or on a dark lens while off the record', async () => {
+  it('listens again at a tap on off the record, or on the home card a tap on a dark lens shows while off the record', async () => {
     const h = await ready();
     h.c.event({ t: 'offrecord', off: true });
     h.c.input({ t: 'up' });
@@ -957,16 +975,21 @@ describe('input on each card', () => {
     g.c.input({ t: 'down' });
     expect(g.written).toEqual([]);
     g.c.input({ t: 'tap' });
-    expect(g.written).toEqual([{ t: 'record', off: false }]);
+    expect(g.card()).toEqual({ k: 'home', text: '', state: 'waiting' });
+    expect(g.c.at().record).toBe(true);
+    g.c.event({ t: 'answer', text: NOBODY, person: null, source: null });
+    g.c.input({ t: 'tap' });
+    expect(g.written).toEqual([{ t: 'now' }, { t: 'record', off: false }]);
+    expect(g.c.at().record).toBe(false);
   });
 
-  it('does nothing at a press on a dark lens or the splash', async () => {
+  it('does nothing at a press on the splash, or at a swipe on a dark lens', async () => {
     const h = harness();
     await boot(h);
     for (const t of ['tap', 'up', 'down'] as const) h.c.input({ t });
     expect(h.card().k).toBe('splash');
     h.clock.advance(1500);
-    for (const t of ['tap', 'up', 'down'] as const) h.c.input({ t });
+    for (const t of ['up', 'down'] as const) h.c.input({ t });
     expect(h.card().k).toBe('dark');
     expect(h.written).toEqual([]);
   });
@@ -1452,5 +1475,121 @@ describe('settings', () => {
     h.c.event(READY);
     expect(h.written).toEqual([{ t: 'record', off: true }, { t: 'record', off: true }]);
     expect(h.ears().record).toBe(true);
+  });
+});
+
+describe('a tap on a dark lens', () => {
+  it('shows the home card with bars at once, and asks who is waiting', async () => {
+    const h = await ready();
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'home', text: '', state: 'waiting' });
+    expect(h.written).toEqual([{ t: 'now' }]);
+  });
+
+  it('shows the home card with no bars when it cannot ask', async () => {
+    const h = await ready();
+    h.writable = false;
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'home', text: '', state: 'none' });
+    const g = harness();
+    await g.c.start();
+    g.clock.advance(1500);
+    g.c.input({ t: 'tap' });
+    expect(g.card()).toEqual({ k: 'home', text: '', state: 'none' });
+    expect(g.written).toEqual([]);
+  });
+
+  it('types the words in place of the bars as they come, and keeps them at the answer, whoever it is about', async () => {
+    const h = await ready();
+    h.c.input({ t: 'tap' });
+    h.c.event({ t: 'catch', kind: 'ask' });
+    h.c.event({ t: 'step', step: 'writing' });
+    expect(h.card()).toEqual({ k: 'home', text: '', state: 'waiting' });
+    h.c.event({ t: 'words', text: 'Mia wants' });
+    expect(h.card()).toEqual({ k: 'home', text: 'Mia wants', state: 'writing' });
+    h.c.event({ t: 'person', person: mia });
+    h.c.event({ t: 'words', text: 'Mia wants to know' });
+    expect(h.card()).toEqual({ k: 'home', text: 'Mia wants to know', state: 'writing' });
+    h.c.event({ t: 'answer', text: WAITING, person: mia, source });
+    expect(h.card()).toEqual({ k: 'home', text: WAITING, state: 'done' });
+  });
+
+  it('says nobody is waiting in the same place', async () => {
+    const h = await ready();
+    h.c.input({ t: 'tap' });
+    h.c.event({ t: 'answer', text: NOBODY, person: null, source: null });
+    expect(h.card()).toEqual({ k: 'home', text: NOBODY, state: 'done' });
+  });
+
+  it('gives way to a catch that starts while it waits, and to a hold, which ends its line first', async () => {
+    const h = await ready();
+    h.c.input({ t: 'tap' });
+    h.c.event({ t: 'catch', kind: null });
+    expect(h.card().k).toBe('catch');
+    const g = await ready();
+    g.c.input({ t: 'tap' });
+    g.c.input({ t: 'hold', on: true });
+    expect(g.card().k).toBe('catch');
+    expect(g.written).toEqual([{ t: 'now' }, { t: 'drop' }, { t: 'hold', on: true }]);
+  });
+
+  it('closes at a tap or a swipe down, ending a line still being worked on', async () => {
+    for (const t of ['tap', 'down'] as const) {
+      const h = await ready();
+      h.c.input({ t: 'tap' });
+      h.c.input({ t });
+      expect(h.card().k).toBe('dark');
+      expect(h.written).toEqual([{ t: 'now' }, { t: 'drop' }]);
+      const g = await ready();
+      g.c.input({ t: 'tap' });
+      g.c.event({ t: 'answer', text: NOBODY, person: null, source: null });
+      g.c.input({ t });
+      expect(g.card().k).toBe('dark');
+      expect(g.written).toEqual([{ t: 'now' }]);
+    }
+  });
+
+  it('takes the bars away when no words come within 8 s, and its time to read runs from there', async () => {
+    const h = await ready();
+    h.c.input({ t: 'tap' });
+    h.clock.advance(7999);
+    expect(h.card()).toEqual({ k: 'home', text: '', state: 'waiting' });
+    h.clock.advance(1);
+    expect(h.card()).toEqual({ k: 'home', text: '', state: 'none' });
+    h.c.shown();
+    h.clock.advance(6000);
+    expect(h.card()).toMatchObject({ k: 'home', leaving: true });
+    lasts(h, 2000, 'home');
+  });
+
+  it('goes dark 8 s after the last words of an answer that stops coming', async () => {
+    const h = await ready();
+    h.c.input({ t: 'tap' });
+    h.c.event({ t: 'words', text: 'Mia wants' });
+    lasts(h, 8000, 'home');
+  });
+
+  it('stays for the time to read once its words are shown whole, then dims, and a tap keeps it', async () => {
+    const h = await ready();
+    h.c.input({ t: 'tap' });
+    h.c.event({ t: 'answer', text: WAITING, person: mia, source });
+    const read = 6000 + 60 * WAITING.length;
+    h.c.shown();
+    h.clock.advance(read - 2000);
+    expect(h.card()).toEqual({ k: 'home', text: WAITING, state: 'done', leaving: true });
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'home', text: WAITING, state: 'done' });
+    h.clock.advance(read - 2000);
+    expect(h.card()).toMatchObject({ leaving: true });
+    lasts(h, 2000, 'home');
+    expect(h.written).toEqual([{ t: 'now' }]);
+  });
+
+  it('does not wake on a tap from the glasses in script mode', async () => {
+    const h = await ready({ scripted: true });
+    h.c.input({ t: 'tap' });
+    expect(h.card().k).toBe('dark');
+    h.c.input({ t: 'tap' }, 'script');
+    expect(h.card().k).toBe('home');
   });
 });

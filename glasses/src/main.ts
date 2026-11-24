@@ -23,10 +23,10 @@ function dayIn(zone: string, at: number): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** What is logged for a card: its kind, and a draft's state or a card that is leaving. Never its text. */
+/** What is logged for a card: its kind, and a draft's or the home card's state or a card that is leaving. Never its text. */
 function cardLine(card: Card): string {
-  if (card.k === 'draft') return `fidget:card ${card.k} ${card.state}`;
-  if ((card.k === 'answer' || card.k === 'source') && card.leaving === true) return `fidget:card ${card.k} leaving`;
+  if ('leaving' in card && card.leaving === true) return `fidget:card ${card.k} leaving`;
+  if (card.k === 'draft' || card.k === 'home') return `fidget:card ${card.k} ${card.state}`;
   return `fidget:card ${card.k}`;
 }
 

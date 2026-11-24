@@ -17,7 +17,9 @@ export interface Screen {
   hint: string;
   fidget: { pose: PoseName; frame: number; dim: Dim } | null;
   menu: { id: number; name: string }[];
-  chat?: Chat;   // a message view: the chat as cards, in place of the words, under and step lines
+  chat?: Chat;   // a message view: the chat as cards, in place of the under and step lines, and in place of the words when they are empty
+  lead?: Line;   // a line right under the title, above the words: the home card's state
+  home?: boolean;   // laid out as the home card, whose boxes the dark page also holds, so a wake is a write and not a redraw
 }
 
 export interface Motion { pose: PoseName; frames: number[]; ms: number; loop: boolean; arrive?: PoseName }   // the frames Fidget shows in order and how long each stays; arrive: the pose he shows while the lights come on
@@ -26,6 +28,7 @@ export type ErrorKind = 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_lim
 export type Card =
   | { k: 'dark' }
   | { k: 'splash' }
+  | { k: 'home'; text: string; state: 'waiting' | 'writing' | 'done' | 'none'; leaving?: boolean }   // waiting: bars where the words will be; none: no answer is coming
   | { k: 'catch'; kind: 'tell' | 'ask' | null; heard: string; person: Person | null; step: 'finding' | 'reading' | 'further' | 'writing' | null }
   | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending' }   // id is null while it is being written
   | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number }
@@ -64,3 +67,5 @@ export interface Art {
   pose(pose: PoseName, frame: number, dim: Dim): Uint8Array;       // a 192 x 64 greyscale PNG; frame wraps around
   mark(mark: 'bubble' | 'sent' | 'bulb', level: Level): Uint8Array;   // a 20 x 20 greyscale PNG
 }
+
+export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'dropped' | 'notfound' | 'incoming' }
