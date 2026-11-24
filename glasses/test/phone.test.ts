@@ -404,9 +404,9 @@ describe('mountPhone', () => {
     const turns = [...today.querySelectorAll<HTMLElement>('li')];
     expect(turns.map((li) => visibleText(li))).toEqual([
       [clock(TRAIL[0].at, ZONE), "“What's new with Anna?”", 'She is in for six and asks if you can bring the cake.'],
-      [clock(TRAIL[1].at, ZONE), 'From Mia: I got us the table by the window.'],
+      [clock(TRAIL[1].at, ZONE), 'Mia: I got us the table by the window.'],
       [clock(TRAIL[2].at, ZONE), "“Tell Mia I'm ten minutes late.”", "Sent to Mia: I'm ten minutes late."],
-      [clock(TRAIL[3].at, ZONE), '“Tell Leo the game is off.”', 'Not sent: The game is off.'],
+      [clock(TRAIL[3].at, ZONE), '“Tell Leo the game is off.”', 'Not sent to Leo: The game is off.'],
       [clock(TRAIL[4].at, ZONE), '“What did Sofia say about the boat?”', 'Nothing about that from Sofia.'],
       [clock(TRAIL[5].at, ZONE), '“Who did I talk to last?”', 'Jonas, about where to meet.'],
     ]);
@@ -425,11 +425,12 @@ describe('mountPhone', () => {
   });
 });
 
+// Each text as the controller keeps it: ready to show, the same on the lens and on the phone.
 const TRAIL: TrailEntry[] = [
   { at: '2026-11-25T16:42:00.000Z', said: "What's new with Anna?", who: 'Anna Virtanen', net: 'telegram', text: 'She is in for six and asks if you can bring the cake.', kind: 'answer' },
-  { at: '2026-11-25T16:30:00.000Z', said: '', who: 'Mia Korhonen', net: 'telegram', text: 'I got us the table by the window.', kind: 'incoming' },
-  { at: '2026-11-25T16:12:00.000Z', said: "Tell Mia I'm ten minutes late.", who: 'Mia Korhonen', net: 'telegram', text: "I'm ten minutes late.", kind: 'sent' },
-  { at: '2026-11-25T15:05:00.000Z', said: 'Tell Leo the game is off.', who: 'Leo Salminen', net: 'discord', text: 'The game is off.', kind: 'dropped' },
-  { at: '2026-11-25T11:20:00.000Z', said: 'What did Sofia say about the boat?', who: 'Sofia Marin', net: 'slack', text: '', kind: 'notfound' },
+  { at: '2026-11-25T16:30:00.000Z', said: '', who: 'Mia Korhonen', net: 'telegram', text: 'Mia: I got us the table by the window.', kind: 'incoming' },
+  { at: '2026-11-25T16:12:00.000Z', said: "Tell Mia I'm ten minutes late.", who: 'Mia Korhonen', net: 'telegram', text: "Sent to Mia: I'm ten minutes late.", kind: 'sent' },
+  { at: '2026-11-25T15:05:00.000Z', said: 'Tell Leo the game is off.', who: 'Leo Salminen', net: 'discord', text: 'Not sent to Leo: The game is off.', kind: 'dropped' },
+  { at: '2026-11-25T11:20:00.000Z', said: 'What did Sofia say about the boat?', who: 'Sofia Marin', net: 'slack', text: 'Nothing about that from Sofia.', kind: 'notfound' },
   { at: '2026-11-25T08:01:00.000Z', said: 'Who did I talk to last?', who: null, net: null, text: 'Jonas, about where to meet.', kind: 'answer' },
 ];

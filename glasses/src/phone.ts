@@ -52,24 +52,6 @@ const PICTURE = { w: 192, h: 64 };
 const REACH = 'Only their new messages light the lens. Everything else waits for you to ask.';
 const NOTHING_TODAY = 'Nothing yet today.';
 
-/** What came back in one exchange of today, as the phone page reads it. */
-function cameBack(turn: TrailEntry): string {
-  const who = turn.who === null ? '' : firstName(turn.who);
-  switch (turn.kind) {
-    case 'sent':
-      return who ? `Sent to ${who}: ${turn.text}` : `Sent: ${turn.text}`;
-    case 'incoming':
-      return who ? `From ${who}: ${turn.text}` : turn.text;
-    case 'dropped':
-      return turn.text ? `Not sent: ${turn.text}` : 'Nothing was sent.';
-    case 'notfound':
-      if (turn.text) return turn.text;
-      return who ? `Nothing about that from ${who}.` : "I didn't catch who.";
-    case 'answer':
-      return turn.text;
-  }
-}
-
 export function keyLooksRight(key: string): boolean {
   return /^ck_live_\S{16,}$/.test(key.trim());
 }
@@ -322,7 +304,7 @@ export function mountPhone(
             'div',
             { class: 'fp-turn-text' },
             ...(turn.said ? [el('p', { class: 'fp-turn-said' }, `\u201c${turn.said}\u201d`)] : []),
-            el('p', { class: 'fp-turn-back' }, cameBack(turn)),
+            el('p', { class: 'fp-turn-back' }, turn.text),
           ),
         ),
       ),
