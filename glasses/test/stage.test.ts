@@ -50,7 +50,7 @@ function screen(card: Card): Screen {
         ...blank,
         title: { text: '      Message', level: 4, mark: 'bubble', markLevel: 4 },
         right: { text: card.person ? NET : '', level: 1, flash: 300 },
-        words: { text: card.heard, full: card.heard, level: 4, pace: 165, by: 'word' },
+        words: { text: card.heard, full: card.heard, level: 4, pace: 0, by: 'word' },
         under: card.person
           ? { text: `└  ${card.person.name}, on ${NET}`, level: 1 }
           : { text: card.step === 'finding' ? '└  finding them…' : '', level: 2 },
@@ -173,7 +173,7 @@ beforeEach(() => {
 });
 
 describe('lighting up from dark', () => {
-  it('takes three steps at 0, 90 and 190 ms, then starts the motion and the words at 430 ms', () => {
+  it('takes three steps at 0, 90 and 190 ms, shows what was heard whole with the third, then starts the motion at 430 ms', () => {
     const { clock, shown, stage } = setup();
     stage.set(catchCard('Tell Ada I am late'));
     clock.advance(430);
@@ -194,11 +194,12 @@ describe('lighting up from dark', () => {
 
     expect(c.title).toMatchObject({ level: 4, markLevel: 4 });
     expect(c.right).toMatchObject({ text: NET, level: 1 });
-    expect(c.words.text).toBe('');
+    expect(c.words.text).toBe('Tell Ada I am late');
+    expect(c.under).toMatchObject({ text: '└  Ada Lind, on Telegram', level: 1 });
     expect(c.fidget).toEqual({ pose: 'hears', frame: 2, dim: 0 });
 
     expect(d.fidget).toEqual({ pose: 'catch', frame: 0, dim: 0 });
-    expect(d.words.text).toBe('Tell');
+    expect(d.words.text).toBe('Tell Ada I am late');
     expect(d.under).toMatchObject({ text: '└  Ada Lind, on Telegram', level: 1 });
   });
 
@@ -588,14 +589,26 @@ describe('words at reading pace', () => {
 
   it('starts over when the new text does not begin with what was shown', () => {
     const { clock, shown, stage } = setup();
-    stage.set(catchCard('Tell Ada'));
+    stage.set(said('Tell Ada'));
     clock.advance(1000);
     const from = shown.length;
-    stage.set(catchCard('Ask Ada'));
+    stage.set(said('Ask Ada'));
     clock.advance(1000);
     expect(wordsOverTime(shown.slice(from))).toEqual([
       [1000, 'Ask'],
-      [1165, 'Ask Ada'],
+      [1170, 'Ask Ada'],
+    ]);
+  });
+
+  it('shows what was heard whole at once, and grows it as new partial lines come', () => {
+    const { clock, shown, stage, settle } = setup();
+    settle(catchCard('Tell Ada'));
+    stage.set(catchCard('Tell Ada I am'));
+    stage.set(catchCard('Tell Ada I am late'));
+    clock.advance(1000);
+    expect(wordsOverTime(shown)).toEqual([
+      [10_000, 'Tell Ada I am'],
+      [10_000, 'Tell Ada I am late'],
     ]);
   });
 
@@ -665,7 +678,6 @@ describe('Fidget', () => {
     const dig = shown.filter((x) => x.s.fidget?.pose === 'dig').map((x) => [x.t, x.s.fidget?.frame]);
     expect(dig).toEqual([
       [430, 0],
-      [595, 0],
       [680, 1],
       [930, 0],
       [1180, 1],
@@ -679,8 +691,8 @@ describe('Fidget', () => {
     const poses = shown.map((x) => `${x.s.fidget?.pose} ${x.s.fidget?.frame}`).filter((p, i, all) => i === 0 || p !== all[i - 1]);
     expect(poses).toEqual(['hears 0', 'hears 1', 'hears 2', 'catch 0', 'catch 1', 'catch 2']);
     expect(firstTime(shown, (s) => s.fidget?.frame === 2 && s.fidget.pose === 'catch')).toBe(810);
-    // The last word, 'late', comes at 1090; after it nothing moves.
-    expect(shown[shown.length - 1].t).toBe(1090);
+    // What was heard is whole from 190 ms: after the last frame nothing moves.
+    expect(shown[shown.length - 1].t).toBe(810);
   });
 
   it('restarts the motion when it changes', () => {

@@ -1,6 +1,6 @@
 // The stage: turns each card into screens over time, as the approved demo moved.
-// Lights come on in three steps, what people said arrives word by word at reading pace, what Fidget
-// writes is typed letter by letter, the lines under them follow,
+// Lights come on in three steps, what the wearer said shows as it is heard, what other people wrote
+// arrives word by word at reading pace, what Fidget writes is typed letter by letter, the lines under them follow,
 // Fidget plays his frames, and the lens fades out in three steps. Every moment is computed
 // from the clock; a timer only wakes the stage, so a stalled one catches up on the next wake.
 

@@ -79,7 +79,7 @@ function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
     else if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
   }
   const right = p === null ? '' : networkName(p.network);
-  return { title, mark, right: line(right, 1, 300), words: card.heard, wordsLevel: 4, pace: 165, under, step };
+  return { title, mark, right: line(right, 1, 300), words: card.heard, wordsLevel: 4, pace: 0, under, step };
 }
 
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {

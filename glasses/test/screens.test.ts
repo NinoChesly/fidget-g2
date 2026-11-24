@@ -262,7 +262,7 @@ describe('pace, flash and the mark level', () => {
   const p = mia;
   const cards: [Card, number, 'word' | 'letter'][] = [
     [{ k: 'splash' }, 0, 'word'],
-    [{ k: 'catch', kind: 'tell', heard: 'x', person: p, step: null }, 165, 'word'],
+    [{ k: 'catch', kind: 'tell', heard: 'x', person: p, step: null }, 0, 'word'],
     [{ k: 'draft', id: null, person: p, text: 'x', state: 'writing' }, 22, 'letter'],
     [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'waiting' }, 22, 'letter'],
     [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'window' }, 22, 'letter'],
