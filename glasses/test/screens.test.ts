@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Person, Source } from '@fidget/shared';
-import { BARS, DARK, motionFor, screenFor } from '../src/screens';
+import { DARK, motionFor, screenFor } from '../src/screens';
 import { clock, firstName, networkName, when } from '../src/words';
 import type { Card, ErrorKind, Level, Mark, Motion, PoseName, Screen, TrailEntry } from '../src/types';
 import { MENU } from '../src/types';
@@ -215,10 +215,10 @@ describe('a message view', () => {
   it('shows the thread as cards, the source message bright and up to three lines, the others dim and one line', () => {
     const chat = view(source).chat;
     expect(chat?.cards).toEqual([
-      { text: 'Are we still on for Friday?', mine: false, level: 2, border: 3, lines: 1, keep: 1 },
-      { text: 'Yes. Where do we meet?', mine: true, level: 2, border: 3, lines: 1, keep: 3 },
+      { text: 'Are we still on for Friday?', mine: false, level: 2, border: 6, lines: 1, keep: 1 },
+      { text: 'Yes. Where do we meet?', mine: true, level: 2, border: 6, lines: 1, keep: 3 },
       { text: 'By the north gate, at ten.', mine: false, level: 4, border: 15, lines: 3, keep: 4 },
-      { text: 'Bring a coat.', mine: false, level: 2, border: 3, lines: 1, keep: 2 },
+      { text: 'Bring a coat.', mine: false, level: 2, border: 6, lines: 1, keep: 2 },
     ]);
     expect(chat?.source).toBe(2);
   });
@@ -269,10 +269,11 @@ describe('a card that is leaving', () => {
   ];
   const source: Source = { from: 'Jonas Berg', network: 'discord', at: '2026-11-24T14:05:00Z', text: 'By the north gate.', mine: false, thread, hit: 1 };
 
-  it('an answer: every line one level dimmer, Fidget one step dimmer, and the hint tap: keep it', () => {
+  it('an answer: every line one level dimmer but never below 1, the mark as it was, Fidget one step dimmer, and the hint tap: keep it', () => {
     const s = screen({ k: 'answer', person: jonas, text: 'At the north gate.', source, leaving: true });
+    expect(s.leaving).toBe(true);
     expect(read(s)).toEqual(row({
-      title: [`${M}Found it`, 3], mark: 'bulb', markLevel: 3, right: ['Discord', 0], words: ['At the north gate.', 3],
+      title: [`${M}Found it`, 3], mark: 'bulb', markLevel: 4, right: ['Discord', 1], words: ['At the north gate.', 3],
       under: ['Jonas, today at 14:05.', 1], hint: 'tap: keep it', pose: 'back',
     }));
     expect(s.fidget?.dim).toBe(1);
@@ -282,9 +283,9 @@ describe('a card that is leaving', () => {
   it('a message view: its cards and its time one level dimmer, their borders as they were', () => {
     const full = screen({ k: 'source', person: jonas, text: 'x', source });
     const s = screen({ k: 'source', person: jonas, text: 'x', source, leaving: true });
-    expect([s.title.level, s.title.markLevel, s.right.level, s.hint, s.fidget?.dim]).toEqual([3, 3, 0, 'tap: keep it', 1]);
-    expect(s.chat?.cards.map((c) => [c.level, c.border])).toEqual([[1, 3], [3, 15]]);
-    expect(s.chat?.time).toEqual({ text: 'Today at 14:05', level: 0 });
+    expect([s.title.level, s.title.markLevel, s.right.level, s.hint, s.fidget?.dim]).toEqual([3, 4, 1, 'tap: keep it', 1]);
+    expect(s.chat?.cards.map((c) => [c.level, c.border])).toEqual([[1, 6], [3, 15]]);
+    expect(s.chat?.time).toEqual({ text: 'Today at 14:05', level: 1 });
     expect(s.chat?.cards.map((c) => c.text)).toEqual(full.chat?.cards.map((c) => c.text));
   });
 
@@ -440,7 +441,7 @@ describe('the menu and the dark lens', () => {
     expect(names(screenFor({ k: 'draft', id: 'd1', person: mia, text: 'x', state: 'waiting' }, at))).toEqual(expected);
   });
 
-  it('DARK is laid out as the home card with every line empty, no Fidget, and the menu of an always-listening wearer on the record', () => {
+  it('DARK has every line empty, no Fidget, and the menu of an always-listening wearer on the record', () => {
     expect(DARK).toEqual({
       title: { text: '', level: 0, mark: null, markLevel: 0 },
       right: { text: '', level: 0 },
@@ -450,8 +451,7 @@ describe('the menu and the dark lens', () => {
       hint: '',
       fidget: null,
       menu: [{ id: MENU.record, name: 'Off the record' }, { id: MENU.listen, name: 'Hold to talk only' }],
-      lead: { text: '', level: 0 },
-      home: true,
+      dark: true,
     });
     expect(screenFor({ k: 'dark' }, AT)).toEqual(DARK);
   });
@@ -509,11 +509,9 @@ describe('the home card', () => {
   const home = (state: Extract<Card, { k: 'home' }>['state'], text = '', at: Parameters<typeof screenFor>[1] = AT) => screenFor({ k: 'home', text, state }, at);
   const WHO = 'Mia wants to know if you are still coming at six.';
 
-  it('is titled Fidget with no mark and no network, laid out as the dark page', () => {
+  it('is titled Fidget with no mark and no network', () => {
     const s = home('waiting');
     expect([s.title.text, s.title.level, s.title.mark, s.right.text]).toEqual(['Fidget', 4, null, '']);
-    expect(s.home).toBe(true);
-    expect(screenFor({ k: 'dark' }, AT).home).toBe(true);
     expect([s.under.text, s.step.text]).toEqual(['', '']);
   });
 
@@ -528,11 +526,11 @@ describe('the home card', () => {
     expect(s.hint).toBe(hint);
   });
 
-  it('shows three dim bars where the words will be while it waits, whole at once', () => {
+  it('shows three dim bars where the words will be while it waits, and no words', () => {
     const s = home('waiting');
-    expect(BARS.split(' ')).toHaveLength(3);
-    expect(new Set(BARS.replace(/ /g, ''))).toEqual(new Set(['━']));
-    expect(s.words).toEqual({ text: BARS, full: BARS, level: 1, pace: 0 });
+    expect(s.bars).toEqual([1, 1, 1]);
+    expect(s.words).toEqual({ text: '', full: '', level: 0, pace: 0 });
+    for (const state of ['writing', 'done', 'none'] as const) expect(home(state, WHO).bars).toBeUndefined();
   });
 
   it('types the words at 22 ms a letter as they come, at level 4', () => {
@@ -550,8 +548,8 @@ describe('the home card', () => {
   });
 
   it.each([
-    ['waiting', { pose: 'dig', frames: [0, 1, 0, 1, 0, 1, 0], ms: 250, loop: false, arrive: 'idle' }],
-    ['writing', { pose: 'read', frames: [0, 1, 0, 1, 0, 1, 0], ms: 320, loop: false }],
+    ['waiting', { pose: 'now', frames: [0], ms: 430, loop: false }],
+    ['writing', { pose: 'now', frames: [0], ms: 430, loop: false }],
     ['done', { pose: 'now', frames: [0, 1, 0, 1, 0], ms: 430, loop: false }],
     ['none', { pose: 'idle', frames: [0], ms: 430, loop: false }],
   ] as const)('Fidget, %s', (state, motion) => {
@@ -585,17 +583,17 @@ describe('a new message', () => {
   it('puts the gist above as plain words at level 4, and the card dim on two lines at most', () => {
     const s = screen({ k: 'incoming', person: mia, message: long, gist });
     expect(s.words).toEqual({ text: gist, full: gist, level: 4, pace: 0 });
-    expect(s.chat?.cards).toEqual([{ text: long.text, mine: false, level: 2, border: 3, lines: 2, keep: 1 }]);
+    expect(s.chat?.cards).toEqual([{ text: long.text, mine: false, level: 2, border: 6, lines: 2, keep: 1 }]);
     expect(s.chat?.time).toEqual({ text: '14:28', level: 1 });
   });
 
   it('dims when it is leaving, and a tap keeps it', () => {
     const s = screen({ k: 'incoming', person: mia, message: long, gist, leaving: true });
-    expect([s.title.level, s.words.level, s.chat?.cards[0].level, s.chat?.cards[0].border, s.hint]).toEqual([3, 3, 1, 3, 'tap: keep it']);
+    expect([s.title.level, s.words.level, s.chat?.cards[0].level, s.chat?.cards[0].border, s.hint]).toEqual([3, 3, 1, 6, 'tap: keep it']);
   });
 
-  it('Fidget holds up the message', () => {
-    expect(motionFor({ k: 'incoming', person: mia, message: short, gist: null })).toEqual({ pose: 'todo', frames: [0, 1, 0, 1, 0], ms: 430, loop: false, arrive: 'idle' });
+  it('Fidget reads it, still', () => {
+    expect(motionFor({ k: 'incoming', person: mia, message: short, gist: null })).toEqual({ pose: 'read', frames: [0], ms: 430, loop: false });
   });
 });
 
@@ -645,7 +643,7 @@ describe('today', () => {
     expect(s.words.full).toBe('');
     expect(s.chat).toEqual({
       cards: [
-        { text: "Tell Mia I'm ten minutes late.", mine: true, level: 2, border: 3, lines: 1, keep: 1 },
+        { text: "Tell Mia I'm ten minutes late.", mine: true, level: 2, border: 6, lines: 1, keep: 1 },
         { text: 'Sent to Mia: Running ten minutes late, sorry!', mine: false, level: 4, border: 15, lines: 3, keep: 2 },
       ],
       source: 1,
@@ -670,8 +668,8 @@ describe('today', () => {
     expect([s.title.level, s.chat?.cards.map((c) => c.level), s.hint]).toEqual([3, [1, 3], 'tap: keep it']);
   });
 
-  it('Fidget reads the trail, and rests on an empty one', () => {
-    expect(motionFor({ k: 'today', entry: entry(), i: 1, n: 1 })).toEqual({ pose: 'read', frames: [0, 1, 0, 1, 0], ms: 430, loop: false });
+  it('Fidget reads the trail, still, and rests on an empty one', () => {
+    expect(motionFor({ k: 'today', entry: entry(), i: 1, n: 1 })).toEqual({ pose: 'read', frames: [0], ms: 430, loop: false });
     expect(motionFor({ k: 'today', entry: null, i: 0, n: 0 })).toEqual({ pose: 'idle', frames: [0], ms: 430, loop: false });
   });
 });

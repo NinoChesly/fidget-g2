@@ -70,9 +70,25 @@ describe('art', () => {
     const files = readdirSync(root, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => `${entry.parentPath.slice(root.length)}/${entry.name}`.replace(/^\/+/, ''));
-    const strays = files.filter((file) => !/^(poses|marks)\/[a-z]+-\d+(-\d)?\.png$/.test(file) && file !== 'index.ts' && file !== 'README.md');
+    const strays = files.filter((file) => !/^((poses|marks)\/[a-z]+-\d+(-\d)?|meter\/[1-5]{3}|blank\/(mark|meter))\.png$/.test(file) && file !== 'index.ts' && file !== 'README.md');
     expect(strays).toEqual([]);
     expect(files.filter((file) => file.startsWith('poses/'))).toHaveLength(35 * 4);
     expect(files.filter((file) => file.startsWith('marks/'))).toHaveLength(3 * 5);
+    expect(files.filter((file) => file.startsWith('meter/'))).toHaveLength(125);
+  });
+
+  it('has the meter at every three levels, as small 40 x 20 greyscale PNGs', () => {
+    for (const frame of ['111', '135', '555', '521']) {
+      const png = art.meter(frame);
+      expect(header(png), frame).toEqual({ w: 40, h: 20, depth: 8, colour: 0 });
+      expect(png.length, frame).toBeLessThan(120);
+    }
+    expect(art.meter('111')).not.toEqual(art.meter('112'));
+    expect(() => art.meter('116')).toThrow();
+  });
+
+  it('has the mark and the meter blank, all black', () => {
+    expect(header(art.blank('mark'))).toEqual({ w: 20, h: 20, depth: 8, colour: 0 });
+    expect(header(art.blank('meter'))).toEqual({ w: 40, h: 20, depth: 8, colour: 0 });
   });
 });

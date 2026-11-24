@@ -100,6 +100,7 @@ const kept = (minutes: number, kind: TrailEntry['kind'], said: string, text: str
   ({ at: ago(minutes), said, who: who?.name ?? null, net: who?.network ?? null, text, kind });
 
 const VENUE_CALLED = 'The venue called back. They can do Saturday after all, but only if we confirm the headcount by noon tomorrow and pay the deposit this week, otherwise it goes to the wedding party that asked after us.';
+const LONG_DRAFT = "Running about twenty minutes late, the train stopped outside the station and nobody knows for how long. Start without me and order me the soup, I'll be there as soon as it moves again, and if it takes longer I will call you from the platform before eight.";
 const WHO_WAITS = 'Mia wants to know if you are still coming at six. Jonas asked where to meet on Saturday, and Sophia needs the plan for the coat room by Friday.';
 
 function gallery(): Step[] {
@@ -153,6 +154,29 @@ function gallery(): Step[] {
     { show: { k: 'today', entry: kept(48, 'notfound', 'What did Sophia say about the boat?', 'Nothing about that from Sophia.', sophia), i: 1, n: 5, leaving: true } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
     { show: { k: 'today', entry: null, i: 0, n: 0 } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // The shared page: a hold, a tell from its catch to sent, a long question and a draft as long as the lens takes,
+    // a send that may not have gone, a scratched draft, not found, an error and off the record.
+    { show: { k: 'catch', kind: null, heard: '', person: null, step: null } }, { rest: 2000 },
+    { show: { k: 'catch', kind: 'tell', heard: "Tell Mia I'm ten minutes late.", person: null, step: null } }, { rest: 1500 },
+    { show: { k: 'catch', kind: 'tell', heard: "Tell Mia I'm ten minutes late.", person: mia, step: 'writing' } }, { rest: 2500 },
+    { show: { k: 'draft', id: null, person: mia, text: 'Running ten minutes late, sorry!', state: 'writing' } }, { rest: 2000 },
+    { show: { k: 'draft', id: 'gallery-draft', person: mia, text: 'Running ten minutes late, sorry!', state: 'waiting' } }, { rest: 3000 },
+    { show: { k: 'draft', id: 'gallery-draft', person: mia, text: 'Running ten minutes late, sorry!', state: 'window' } }, { rest: 2000 },
+    { show: { k: 'draft', id: 'gallery-draft', person: mia, text: 'Running ten minutes late, sorry!', state: 'sending' } }, { rest: 1500 },
+    { show: { k: 'sent', person: mia, text: 'Running ten minutes late, sorry!', at: ago(0), sample: true, count: 0 } }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'catch', kind: 'ask', heard: 'What did Sophia say about the venue, the caterer and whether the florist can come over on Thursday after lunch?', person: sophia, step: 'reading' } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'draft', id: 'gallery-long', person: mia, text: LONG_DRAFT, state: 'waiting' } }, { rest: 6000 },
+    { show: { k: 'failed', person: mia, text: LONG_DRAFT, certain: false } }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'gone', text: "I'll be there at seven.", why: 'scratched', person: mia } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'notfound', person: sophia, heard: 'What did Sophia say about the boat?' } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'error', kind: 'chesly_down' } }, { rest: 3000 },
+    { show: { k: 'offrecord' } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }

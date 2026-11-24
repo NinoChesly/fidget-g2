@@ -18,9 +18,15 @@ export interface Screen {
   fidget: { pose: PoseName; frame: number; dim: Dim } | null;
   menu: { id: number; name: string }[];
   chat?: Chat;   // a message view: the chat as cards, in place of the under and step lines, and in place of the words when they are empty
-  lead?: Line;   // a line right under the title, above the words: the home card's state
-  home?: boolean;   // laid out as the home card, whose boxes the dark page also holds, so a wake is a write and not a redraw
+  lead?: Line;   // the home card's state, on the words row; its words then stand on the rows under it
+  bars?: [Level, Level, Level];   // three bars where the home card's words will be, while they load
+  dark?: true;   // the dark lens, reached by a page, which empties every picture
+  leaving?: true;   // its time to read is nearly over: `tap: keep it` goes first, and the dims follow
+  typing?: true;    // the words still have letters to come: Fidget waits
+  eye?: Glow[];     // lines whose change of level only draws the eye (a light-up step, a flash, a pulse): they go after the mark
 }
+
+export type Glow = 'title' | 'right' | 'under' | 'step';
 
 export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'dropped' | 'notfound' | 'incoming' }   // one exchange of today, kept on the phone
 
@@ -70,5 +76,7 @@ export interface Art {
   frames(pose: PoseName): number;                                  // how many frames the pose has
   pose(pose: PoseName, frame: number, dim: Dim): Uint8Array;       // a 192 x 64 greyscale PNG; frame wraps around
   mark(mark: 'bubble' | 'sent' | 'bulb', level: Level): Uint8Array;   // a 20 x 20 greyscale PNG
+  meter(frame: string): Uint8Array;                                // a 40 x 20 PNG: '111' to '555', the last three tenths' levels
+  blank(box: 'mark' | 'meter'): Uint8Array;                        // that box all black
 }
 

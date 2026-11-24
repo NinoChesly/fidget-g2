@@ -1,13 +1,14 @@
 // Runs the plugin's script mode in Even's simulator and keeps a picture of every card.
 //
-//   npm run e2e -w glasses -- --script incoming,tour,today,anything,twenty,voice [--film] [--simulator <path>]
-//   npm run e2e -w glasses -- --gallery [--plugin-port 5318] [--automation-port 9943]
+//   npm run e2e -w glasses -- --script incoming,tour,today,anything,twenty,voice [--film] [--lane] [--simulator <path>]
+//   npm run e2e -w glasses -- --gallery [--lane] [--plugin-port 5318] [--automation-port 9943]
 //
 // It expects Fidget's server on 127.0.0.1:8787 (or --server-port) and the plugin's dev server on 127.0.0.1:5317 (or --plugin-port).
 // With --gallery it plays the gallery of cards (?gallery=1), which needs no server.
 // It starts one simulator, reads the page's console for `fidget:card` and `fidget:script` lines,
 // saves the lens 1.2 s after each new card (and at 3.5 s while it is still up), stops the simulator, and writes out/index.html.
 // With --film it also films the lens as often as the simulator answers, into out/film/, and saves the phone page once.
+// With --lane the app paces its writes as real glasses would (?lane=1), and out/lane.txt holds the lane's log.
 // Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice, today, anything) sent nothing.
 
 import { spawn } from 'node:child_process';
@@ -28,7 +29,7 @@ const FILM_MS = 100;            // with --film, a picture of the lens this often
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const USAGE = 'usage: run.mjs (--script <name>[,<name>...] | --gallery) [--film] [--simulator <path>] [--plugin-port <port>] [--automation-port <port>] [--server-port <port>]';
+const USAGE = 'usage: run.mjs (--script <name>[,<name>...] | --gallery) [--film] [--lane] [--simulator <path>] [--plugin-port <port>] [--automation-port <port>] [--server-port <port>]';
 
 function port(value) {
   const n = Number(value);
@@ -37,9 +38,9 @@ function port(value) {
 }
 
 function args(argv) {
-  const out = { script: '', simulator: 'evenhub-simulator', film: false, gallery: false, pluginPort: 5317, automationPort: 9941, serverPort: 8787 };
+  const out = { script: '', simulator: 'evenhub-simulator', film: false, gallery: false, lane: false, pluginPort: 5317, automationPort: 9941, serverPort: 8787 };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--film' || argv[i] === '--gallery') {
+    if (argv[i] === '--film' || argv[i] === '--gallery' || argv[i] === '--lane') {
       out[argv[i].slice(2)] = true;
       continue;
     }
@@ -118,7 +119,7 @@ async function nameFilm(film, starts, consoleLines) {
     pictures.push({ file, script: s.name, ms, at: f.at, took: f.took });
   }
   const cards = consoleLines
-    .filter((l) => /fidget:(card|script)/.test(l.message))
+    .filter((l) => /fidget:(card|script|lane)/.test(l.message))
     .map((l) => {
       const s = owner(Number(l.ts));
       return { at: Number(l.ts), script: s.name, ms: Number(l.ts) - s.ts, line: l.message.slice(l.message.indexOf('fidget:')) };
@@ -148,7 +149,8 @@ async function main() {
   await mkdir(OUT, { recursive: true });
   if (opts.film) await mkdir(`${OUT}film/`);
 
-  const url = opts.gallery ? `${PLUGIN}?gallery=1` : `${PLUGIN}?script=${encodeURIComponent(opts.names.join(','))}`;
+  const lane = opts.lane ? '&lane=1' : '';
+  const url = opts.gallery ? `${PLUGIN}?gallery=1${lane}` : `${PLUGIN}?script=${encodeURIComponent(opts.names.join(','))}${lane}`;
   const sim = spawn(opts.simulator, ['--no-glow', '--automation-port', String(PORT), url], { cwd: OUT, stdio: ['ignore', 'pipe', 'pipe'] });
   const simLog = createWriteStream(`${OUT}simulator.log`);
   sim.stdout.pipe(simLog);
@@ -251,6 +253,10 @@ async function main() {
       case 'fidget:scripts':
         if (words[1] === 'over') over = true;
         return;
+      case 'fidget:lane':
+        // the lane's log goes to out/lane.txt; only what must never happen is shown as it happens
+        if (words[1] === 'held-redraw' || words[1] === 'repeat') console.log(`e2e: ${message}`);
+        return;
       default:
         // fidget:failed and fidget:bridge lines are worth seeing as they happen
         console.log(`e2e: ${message}`);
@@ -336,6 +342,10 @@ async function main() {
   shots.sort((a, b) => a.order - b.order || a.at - b.at);   // in the order the cards came
   await writeFile(`${OUT}index.html`, page(shots));
   await writeFile(`${OUT}console.json`, `${JSON.stringify(consoleLines, null, 1)}\n`);
+  if (opts.lane) {
+    const laneLines = consoleLines.filter((l) => /fidget:(lane|card|script)/.test(l.message)).map((l) => `${l.ts} ${l.message.slice(l.message.indexOf('fidget:'))}`);
+    await writeFile(`${OUT}lane.txt`, `${laneLines.join('\n')}\n`);
+  }
   if (opts.film) await nameFilm(film, starts, consoleLines);
 
   // What was shown, and what is wrong with it.

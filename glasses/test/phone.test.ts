@@ -11,6 +11,8 @@ const fakeArt: Art = {
   frames: () => 2,
   pose: () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
   mark: () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+  meter: () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+  blank: () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
 };
 
 // Vitest leaves CSS imports empty, so the sheet is read from disk for the one test that needs the cascade.

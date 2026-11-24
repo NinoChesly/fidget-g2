@@ -1,5 +1,6 @@
 import { getTextWidth, measureTextWrap } from '@evenrealities/pretext';
-import type { Art, Bridge, Chat, Level, Mark, Page, PictureBox, Screen, TextBox } from './types';
+import type { LaneNotes, Writer } from './lane';
+import type { Art, Chat, Dim, Level, Line, Page, PoseName, Screen, TextBox } from './types';
 
 export interface Measure { width(text: string): number; lines(text: string, width: number): number }
 
@@ -80,19 +81,29 @@ function shownWords(measure: Measure, shown: string, full: string, width: number
 }
 
 const EDGE = 8;
+const END = 568;           // everything on the lens ends by here
 const LINE = 27;
 const BODY = 44;
+const ROW = 30;
 const TITLE = { y: 5, w: 330, h: 30, cut: 324 };
-const RIGHT = { end: 568, y: 5, h: 30, slack: 6, cut: 200 };
+// The network or `{i} of {n}` in a fixed box, pushed right with spaces of 5 px: a text over 200 px would wrap out of
+// sight, so its spaces are rounded down, and the box stands 4 px right of x 368 so the ink ends between x 564 and 569.
+const RIGHT = { x: 372, y: 5, w: 200, h: 30, cut: 200 };
 const WIDE = { w: 560, cut: 556 };
 const WORDS_LINES = 4;
 const ABOVE_CARDS_LINES = 2;   // words above a chat's cards, such as a new message's gist
-const ROW = 30;
+// The under, step and more boxes all stand at y 50 and are tall enough for six rows of 27 px: each pushes its line
+// down to its row with empty rows before it, so a line moves with a text write, never with a new page.
+const LINES = { y: 50, h: 165 };
 const HINT = { y: 258, w: 360, cut: 356, level: 1 as Level };
-const FIDGET = { x: 376, y: 218, w: 192, h: 64 };
-const MARK = { x: 8, y: 9, w: 20, h: 20 };
-// The home card, whose boxes the dark page also holds: the line under the title, then, a little apart from it, a words box of four lines whatever its text.
-const HOME = { lead: BODY, words: BODY + ROW + 12 };
+const HOME_LINES = 4;      // the home card's words, on the rows under its state
+const BAR = '▄';           // a band 11 px tall, 20 px a glyph, with no gap between glyphs
+const BARS = [22, 18, 11];
+const FIDGET = { id: 20, name: 'fidget', x: 376, y: 218, w: 192, h: 64 };
+const MARK = { id: 21, name: 'mark', x: 8, y: 9, w: 20, h: 20 };
+const METER = { id: 22, name: 'meter', x: 528, y: 9, w: 40, h: 20 };
+const ID = { title: 1, right: 2, words: 3, under: 4, step: 5, more: 6, hint: 7 } as const;
+const AT_REST = '111';     // the meter's five dots
 
 // A message view's cards, as in the chat look the owner chose: a 1 px border with 6 px corners and 4 px of padding,
 // so a one-line card is 37 px tall; two spaces before every line give the room inside, the same on both sides.
@@ -100,8 +111,6 @@ const CARD = { border: 1, radius: 6, padding: 4, widest: 442, gap: 6, top: BODY,
 const CARD_INSET = CARD.border + CARD.padding;
 const INDENT = '  ';
 const TIME = { room: 27, slack: 6 };   // the time line under the source card takes one line before the next card's gap
-
-type Box<T> = Omit<T, 'z'>;
 
 /** A greedy wrap at spaces, each line at most the widest a card holds; a word wider than that stays on a line of its own. */
 function wrap(measure: Measure, words: string[]): string[] {
@@ -179,14 +188,14 @@ export function chatOnLens(chat: Chat, measure: Measure): string[] {
 }
 
 /** The cards between `top` and y 212, the ones least worth keeping given way, and the time line under the source card. */
-function layChat(chat: Chat, measure: Measure, top: number): Box<TextBox>[] {
+function layChat(chat: Chat, measure: Measure, top: number): Omit<TextBox, 'z'>[] {
   const room = CARD_INSET + measure.width(INDENT);
   const time = fit(measure, chat.time.text, WIDE.cut, 1);
   const shown = keptCards(chat, measure, time, top);
-  const boxes: Box<TextBox>[] = [];
+  const boxes: Omit<TextBox, 'z'>[] = [];
   let y = top;
   for (const [n, c] of shown.entries()) {
-    const x = c.card.mine ? RIGHT.end - c.w : EDGE;
+    const x = c.card.mine ? END - c.w : EDGE;
     boxes.push({
       id: 8 + n, name: `card${n + 1}`, x, y, w: c.w, h: c.h,
       text: c.lines.map((l) => INDENT + l).join('\n'), level: c.card.level,
@@ -195,7 +204,7 @@ function layChat(chat: Chat, measure: Measure, top: number): Box<TextBox>[] {
     y += c.h;
     if (c.i === chat.source && time !== '') {
       const w = Math.ceil(measure.width(time));
-      boxes.push({ id: 6, name: 'time', x: c.card.mine ? RIGHT.end - room - w : EDGE + room, y, w: w + TIME.slack, h: ROW, text: time, level: chat.time.level });
+      boxes.push({ id: 6, name: 'time', x: c.card.mine ? END - room - w : EDGE + room, y, w: w + TIME.slack, h: ROW, text: time, level: chat.time.level });
       y += TIME.room;
     }
     y += CARD.gap;
@@ -203,154 +212,342 @@ function layChat(chat: Chat, measure: Measure, top: number): Box<TextBox>[] {
   return boxes;
 }
 
-interface Drawn {
-  page: Page;
-  layout: string;            // every box's id, place, size and stacking, and the menu: when it changes, the page is sent whole
-  fidget: string | null;     // what Fidget's picture shows
-  mark: string | null;       // what the mark's picture shows
+/** The newest words of a text that fit one line of `width`, cut at the start with …. */
+function tail(measure: Measure, text: string, width: number): string {
+  if (measure.width(text) <= width) return text;
+  const words = text.split(' ').filter((w) => w !== '');
+  for (let i = 1; i < words.length; i++) {
+    const shown = `${CUT}${words.slice(i).join(' ')}`;
+    if (measure.width(shown) <= width) return shown;
+  }
+  return fit(measure, `${CUT}${words.at(-1) ?? ''}`, width, 1);
+}
+
+/** A label pushed to the right end of its fixed box with spaces. */
+function pushedRight(measure: Measure, text: string): string {
+  const shown = fit(measure, text, RIGHT.cut, 1);
+  if (shown === '') return '';
+  return ' '.repeat(Math.max(0, Math.floor((RIGHT.w - measure.width(shown)) / measure.width(' ')))) + shown;
+}
+
+/** Empty rows that push a line down to row `n` of its box. */
+const rows = (n: number): string => ' \n'.repeat(n);
+
+const blank = (text: string): boolean => text.trim() === '';
+
+type Text = Omit<TextBox, 'z'>;
+
+/** What the stage wants on the lens, laid out. */
+interface Want {
+  layout: string;            // 'shared', or the chat look's boxes: when it changes, a page is needed
+  texts: Text[];             // in the order the eye reads them, which is also their stacking
+  menu: Page['menu'];
+  fidget: string | null;     // what Fidget's picture shows, as `${pose} ${frame} ${dim}`
+  mark: string | null;       // what the mark shows, as `${mark} ${level}`
   screen: Screen;
 }
 
-/** The home card's boxes, the same for every text, so the dark page, the home card and its words are writes into one page. */
-function layHome(screen: Screen, measure: Measure): { texts: Box<TextBox>[]; pictures: Box<PictureBox>[] } {
-  const lead = screen.lead ?? { text: '', level: 0 };
-  return {
-    pictures: [{ id: 20, name: 'fidget', ...FIDGET }],
-    texts: [
-      { id: 1, name: 'title', x: EDGE, y: TITLE.y, w: TITLE.w, h: TITLE.h, text: fit(measure, screen.title.text, TITLE.cut, 1), level: screen.title.level, capture: true },
-      { id: 4, name: 'lead', x: EDGE, y: HOME.lead, w: WIDE.w, h: ROW, text: fit(measure, lead.text, WIDE.cut, 1), level: lead.level },
-      { id: 3, name: 'words', x: EDGE, y: HOME.words, w: WIDE.w, h: LINE * WORDS_LINES + 3, text: shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, WORDS_LINES), level: screen.words.level },
-      { id: 7, name: 'hint', x: EDGE, y: HINT.y, w: HINT.w, h: ROW, text: fit(measure, screen.hint, HINT.cut, 1), level: HINT.level },
-    ],
-  };
-}
-
-function lay(screen: Screen, measure: Measure): Drawn {
-  if (screen.home === true) return drawn(screen, layHome(screen, measure));
+/** The shared page: dark, the splash, home, every catch, draft, sent card and answer, each as text in the same boxes. */
+function layShared(screen: Screen, measure: Measure): Text[] {
   const one = (text: string, width: number) => fit(measure, text, width, 1);
+  const box = (id: number, name: string, y: number, h: number, w: number, text: string, level: Level): Text => ({ id, name, x: EDGE, y, w, h, text, level });
+  const title: Text = { ...box(ID.title, 'title', TITLE.y, TITLE.h, TITLE.w, one(screen.title.text, TITLE.cut), screen.title.level), capture: true };
+  const right: Text = { id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level };
+  const line = (id: number, name: string, row: number, l: Line): Text =>
+    box(id, name, LINES.y, LINES.h, WIDE.w, l.text === '' ? '' : rows(row) + one(l.text, WIDE.cut), l.level);
+  const hint = box(ID.hint, 'hint', HINT.y, ROW, HINT.w, one(screen.hint, HINT.cut), HINT.level);
+  const wordsBox = (text: string, level: Level) => box(ID.words, 'words', BODY, LINE * WORDS_LINES + 3, WIDE.w, text, level);
+
+  if (screen.lead !== undefined) {
+    // The home card: its state on the words row, then its words, or three bars where they will be, on the rows under it.
+    const bars = screen.bars;
+    const answer = screen.words.full === '' ? '' : rows(1) + shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, HOME_LINES);
+    const bar = (i: number): string => (bars === undefined ? '' : rows(i + 1) + BAR.repeat(BARS[i]));
+    return [
+      title,
+      right,
+      wordsBox(one(screen.lead.text, WIDE.cut), screen.lead.level),
+      box(ID.under, 'under', LINES.y, LINES.h, WIDE.w, bars === undefined ? answer : bar(0), bars === undefined ? screen.words.level : bars[0]),
+      box(ID.step, 'step', LINES.y, LINES.h, WIDE.w, bar(1), bars?.[1] ?? 0),
+      box(ID.more, 'more', LINES.y, LINES.h, WIDE.w, bar(2), bars?.[2] ?? 0),
+      hint,
+    ];
+  }
   const lines = Math.max(1, measure.lines(fit(measure, screen.words.full, WIDE.cut, WORDS_LINES), WIDE.cut));
-  const right = one(screen.right.text, RIGHT.cut);
-  const rightWidth = Math.ceil(measure.width(right));
-
-  const pictures: Box<PictureBox>[] = [];
-  if (screen.fidget) pictures.push({ id: 20, name: 'fidget', ...FIDGET });
-  if (screen.title.mark) pictures.push({ id: 21, name: 'mark', ...MARK });
-
-  const texts: Box<TextBox>[] = [
-    { id: 1, name: 'title', x: EDGE, y: TITLE.y, w: TITLE.w, h: TITLE.h, text: one(screen.title.text, TITLE.cut), level: screen.title.level, capture: true },
+  return [
+    title,
+    right,
+    wordsBox(shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, WORDS_LINES), screen.words.level),
+    line(ID.under, 'under', lines, screen.under),
+    line(ID.step, 'step', lines + 1, screen.step),
+    box(ID.more, 'more', LINES.y, LINES.h, WIDE.w, '', 0),
+    hint,
   ];
-  if (right !== '') {
-    texts.push({ id: 2, name: 'right', x: RIGHT.end - rightWidth, y: RIGHT.y, w: rightWidth + RIGHT.slack, h: RIGHT.h, text: right, level: screen.right.level });
-  }
-  if (screen.chat) {
-    let top = CARD.top;
-    if (screen.words.full !== '') {
-      const above = Math.max(1, measure.lines(fit(measure, screen.words.full, WIDE.cut, ABOVE_CARDS_LINES), WIDE.cut));
-      const text = shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, ABOVE_CARDS_LINES);
-      texts.push({ id: 3, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * above + 3, text, level: screen.words.level });
-      top = BODY + LINE * above + 3 + CARD.gap;
-    }
-    texts.push(...layChat(screen.chat, measure, top));
-  } else {
-    texts.push(
-      { id: 3, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * lines + 3, text: shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, WORDS_LINES), level: screen.words.level },
-      { id: 4, name: 'under', x: EDGE, y: BODY + LINE * lines + 6, w: WIDE.w, h: ROW, text: one(screen.under.text, WIDE.cut), level: screen.under.level },
-      { id: 5, name: 'step', x: EDGE, y: BODY + LINE * (lines + 1) + 6, w: WIDE.w, h: ROW, text: one(screen.step.text, WIDE.cut), level: screen.step.level },
-    );
-  }
-  texts.push({ id: 7, name: 'hint', x: EDGE, y: HINT.y, w: HINT.w, h: ROW, text: one(screen.hint, HINT.cut), level: HINT.level });
-  return drawn(screen, { texts, pictures });
 }
 
-/** A screen's boxes as a page, stacked, with what its pictures show. */
-function drawn(screen: Screen, { texts, pictures }: { texts: Box<TextBox>[]; pictures: Box<PictureBox>[] }): Drawn {
-  // stacking without gaps: pictures lowest, from 0; a page with no picture starts at 1
-  let z = pictures.length > 0 ? 0 : 1;
-  const page: Page = {
-    pictures: pictures.map((box) => ({ ...box, z: z++ })),
-    texts: texts.map(({ capture, ...box }) => ({ ...box, z: z++, ...(capture ? { capture } : {}) })),
-    menu: screen.menu.map((item) => ({ ...item })),
-  };
-  const layout = JSON.stringify([
-    page.pictures,
-    page.texts.map(({ id, x, y, w, h, z: stack, capture, border }) => [id, x, y, w, h, stack, capture === true, border ?? null]),
-    page.menu,
-  ]);
+/** The chat look: the title, the network, words above the cards when there are any, the cards, their time and the hint. */
+function layChatLook(screen: Screen, chat: Chat, measure: Measure): Text[] {
+  const texts: Text[] = [
+    { id: ID.title, name: 'title', x: EDGE, y: TITLE.y, w: TITLE.w, h: TITLE.h, text: fit(measure, screen.title.text, TITLE.cut, 1), level: screen.title.level, capture: true },
+  ];
+  texts.push({ id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level });
+  let top = CARD.top;
+  if (screen.words.full !== '') {
+    const above = Math.max(1, measure.lines(fit(measure, screen.words.full, WIDE.cut, ABOVE_CARDS_LINES), WIDE.cut));
+    const text = shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, ABOVE_CARDS_LINES);
+    texts.push({ id: ID.words, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * above + 3, text, level: screen.words.level });
+    top = BODY + LINE * above + 3 + CARD.gap;
+  }
+  texts.push(
+    ...layChat(chat, measure, top),
+    { id: ID.hint, name: 'hint', x: EDGE, y: HINT.y, w: HINT.w, h: ROW, text: fit(measure, screen.hint, HINT.cut, 1), level: HINT.level },
+  );
+  return texts;
+}
+
+function lay(screen: Screen, measure: Measure): Want {
+  const texts = screen.chat === undefined ? layShared(screen, measure) : layChatLook(screen, screen.chat, measure);
+  const layout = screen.chat === undefined
+    ? 'shared'
+    : JSON.stringify([...texts].sort((a, b) => a.id - b.id).map(({ id, x, y, w, h, border }) => [id, x, y, w, h, border ?? null]));
   const { fidget } = screen;
-  const mark: Mark = screen.title.mark;
+  const mark = screen.title.mark;
   return {
-    page,
     layout,
+    texts,
+    menu: screen.menu,
     fidget: fidget ? `${fidget.pose} ${fidget.frame} ${fidget.dim}` : null,
     mark: mark ? `${mark} ${screen.title.markLevel}` : null,
     screen,
   };
 }
 
+/** A whole page of the wanted boxes: pictures lowest, then the texts in the order the eye reads them. */
+function pageOf(want: Want): Page {
+  const pictures = [FIDGET, MARK, METER].map((p, z) => ({ ...p, z }));
+  const texts = want.texts.map(({ capture, ...box }, i) => ({ ...box, z: pictures.length + i, ...(capture ? { capture } : {}) }));
+  return { texts, pictures, menu: want.menu.map((m) => ({ ...m })) };
+}
+
+type Picture = 'fidget' | 'mark' | 'meter';
+
+interface Glass {
+  layout: string;
+  menu: string;
+  texts: Map<number, { name: string; text: string; level: Level }>;
+  pictures: Map<Picture, string>;   // what each picture shows; missing: nothing since the page
+}
+
+const NO_NOTES: LaneNotes = { drop: () => undefined, heldRedraw: () => undefined };
+
+/**
+ * The renderer as a lane scheduler: it keeps what the glass shows and what the stage wants, and after each write
+ * sends the single most important difference, so a newer screen never waits for an older one to finish.
+ * The order: a page when the boxes must change (never under a held finger); then the answer to the wearer; then words;
+ * then the meter; then the mark; then changes of level that only draw the eye; then Fidget, who waits while words are due.
+ */
 export function createRenderer(
-  bridge: Pick<Bridge, 'page' | 'text' | 'picture'>,
+  writer: Writer,
   art: Art,
   measure: Measure,
-): { show(screen: Screen): Promise<void>; reset(): void } {
-  let last: Drawn | null = null;
-  let waiting: Screen | null = null;
-  let callers: (() => void)[] = [];
-  let drawing = false;
+  opts: { notes?: LaneNotes; now?: () => number } = {},
+): { show(screen: Screen): Promise<void>; reset(): void; hold(on: boolean): void; meter(frame: string | null): void } {
+  const notes = opts.notes ?? NO_NOTES;
+  const now = opts.now ?? (() => Date.now());
+  let glass: Glass | null = null;
+  let want: Want | null = null;
+  let held = false;
+  let meterFrame: string | null = null;
+  let running = false;
+  let idle: (() => void)[] = [];
+  const dueSince = new Map<string, number>();
 
-  const fidgetPicture = (drawn: Drawn) => {
-    const { pose, frame, dim } = drawn.screen.fidget!;
-    return bridge.picture(20, 'fidget', art.pose(pose, frame, dim));
-  };
-  const markPicture = (drawn: Drawn) => bridge.picture(21, 'mark', art.mark(drawn.screen.title.mark!, drawn.screen.title.markLevel));
-
-  async function draw(screen: Screen): Promise<void> {
-    const next = lay(screen, measure);
-    const before = last;
-    last = next;   // set before the calls go out, so a reset() made while they run is not undone
-    if (!before || before.layout !== next.layout) {
-      await bridge.page(next.page);
-      // the mark first: it belongs to the title, which is the first thing to light up
-      if (next.mark) await markPicture(next);
-      if (next.fidget) await fidgetPicture(next);
-      return;
+  const picture = (name: Picture, key: string): Uint8Array => {
+    if (name !== 'fidget' && key === 'blank') return art.blank(name);
+    if (name === 'meter') return art.meter(key);
+    if (name === 'mark') {
+      const [mark, level] = key.split(' ');
+      return art.mark(mark as 'bubble' | 'sent' | 'bulb', Number(level) as Level);
     }
-    const changed = next.page.texts.filter((box) => {
-      const old = before.page.texts.find((b) => b.id === box.id);
-      return !old || old.text !== box.text || old.level !== box.level;
+    const [pose, frame, dim] = key.split(' ');
+    return art.pose(pose as PoseName, Number(frame), Number(dim) as Dim);
+  };
+
+  const shows = (name: Picture): string | undefined => glass?.pictures.get(name);
+  const lit = (name: Picture): boolean => {
+    const on = shows(name);
+    return on !== undefined && on !== 'blank';
+  };
+
+  /** What the meter's picture should show now, or undefined when nothing needs writing. */
+  function meterWanted(): string | undefined {
+    if (held) return meterFrame ?? AT_REST;
+    return lit('meter') ? 'blank' : undefined;
+  }
+
+  /** The texts to bring the glass to, with the hold applied: the network blank while a hold is on or the meter is still up. */
+  function target(w: Want, overlay: boolean): Text[] {
+    const g = glass!;
+    const quiet = held || lit('meter');
+    if (!overlay) return w.texts.map((t) => (t.id === ID.right && quiet ? { ...t, text: '' } : t));
+    // A hold over a page that must change: the page waits for the release, and the hint row says what is heard.
+    const on: Text[] = [...g.texts.entries()].map(([id, t]) => ({ id, x: 0, y: 0, w: 0, h: 0, ...t }));
+    if (w.screen.dark === true) return on.map((t) => (t.id === ID.right ? { ...t, text: '' } : t));
+    const heard = w.screen.words.full;
+    const said = heard === '' ? 'Listening' : tail(measure, heard, HINT.cut);
+    return on.map((t) => (t.id === ID.hint ? { ...t, text: said, level: 4 as Level } : t.id === ID.right ? { ...t, text: '' } : t));
+  }
+
+  type Job = { name: string; run: (due: number) => Promise<void> };
+
+  function next(): Job | null {
+    const w = want;
+    if (w === null) return null;
+    const dark = glass !== null && [...glass.texts.values()].every((t) => blank(t.text)) && ![...glass.pictures.values()].some((k) => k !== 'blank');
+    const menu = JSON.stringify(w.menu);
+    const pageDue = glass === null || glass.layout !== w.layout || (w.screen.dark === true && (!dark || glass.menu !== menu));
+    if (pageDue && (glass === null || !held)) {
+      return {
+        name: 'page',
+        run: async (due) => {
+          if (held) notes.heldRedraw();
+          const page = pageOf(w);
+          glass = { layout: w.layout, menu, texts: new Map(page.texts.map((t) => [t.id, { name: t.name, text: t.text, level: t.level }])), pictures: new Map() };
+          await writer.page(page, due);
+        },
+      };
+    }
+    const g = glass!;
+    const texts = target(w, pageDue);
+    const typing = w.screen.typing === true;
+    const eye = new Set<number>((w.screen.eye ?? []).map((k) => ID[k]));
+    if (w.screen.bars !== undefined) for (const id of [ID.under, ID.step, ID.more]) eye.add(id);
+    const first = (t: Text) => t.id === ID.hint && (pageDue || w.screen.leaving === true);
+    const leads: number[] = w.screen.lead !== undefined && w.screen.bars === undefined ? [ID.title, ID.words, ID.under] : [ID.title, ID.words];
+
+    const text = (t: Text): Job => ({
+      name: t.name,
+      run: async (due) => {
+        g.texts.set(t.id, { name: t.name, text: t.text, level: t.level });
+        await writer.text(t.id, t.name, t.text, t.level, due);
+      },
     });
-    // The boxes that empty go first: between calls the lens shows the old card thinning out, never a new title over old lines.
-    const ordered = [...changed.filter((box) => box.text === ''), ...changed.filter((box) => box.text !== '')];
-    for (const box of ordered) await bridge.text(box.id, box.name, box.text, box.level);
-    if (next.fidget && next.fidget !== before.fidget) await fidgetPicture(next);
-    if (next.mark && next.mark !== before.mark) await markPicture(next);
+    const pic = (name: Picture, key: string): Job => ({
+      name,
+      run: async (due) => {
+        g.pictures.set(name, key);
+        const box = name === 'fidget' ? FIDGET : name === 'mark' ? MARK : METER;
+        await writer.picture(box.id, box.name, picture(name, key), due);
+      },
+    });
+
+    // Every write that is due, ranked: the answer to the wearer, the title, the first letters of the words, the meter,
+    // the shapes a card arrives with (its mark, then Fidget), the lines that empty, more letters of words being typed,
+    // the lines that fill, a change of mark, then what only draws the eye, then Fidget's frames. While letters are
+    // still to come, neither of the last two goes, and Fidget arrives only before the first letter. While the meter
+    // runs under a held finger, Fidget does not move.
+    const due: { rank: number; job: Job; name: string }[] = [];
+    const onWords = !blank(g.texts.get(ID.words)?.text ?? '');
+    const lettering = typing && onWords;
+    texts.forEach((t, i) => {
+      const on = g.texts.get(t.id);
+      if (on === undefined) return;
+      const changed = blank(on.text) !== blank(t.text) || (!blank(t.text) && on.text !== t.text);
+      const relevel = !changed && !blank(t.text) && on.level !== t.level;
+      if (!changed && !relevel) return;
+      if (relevel && !first(t) && (eye.has(t.id) || (w.screen.leaving === true && t.id !== ID.hint))) {
+        if (!typing) due.push({ rank: 300 + i, job: text(t), name: t.name });
+        return;
+      }
+      const lead = leads.indexOf(t.id);
+      const goesOn = !blank(on.text) && t.text.startsWith(on.text.trimEnd());   // more letters of what is already there
+      const clears = t.id === ID.right && blank(t.text) && (held || lit('meter'));   // the network makes room for the meter
+      const bar = w.screen.bars !== undefined && (t.id === ID.under || t.id === ID.step || t.id === ID.more);
+      // The network names the chat on the title row: it goes ahead of more letters, which may run for seconds.
+      const label = t.id === ID.right && !blank(t.text);
+      const rank = first(t) ? -1 : lead === 0 ? 0 : lead > 0 ? (goesOn ? 50 : lead) : clears ? 2.5 : bar ? 2 + t.id / 10 : blank(t.text) ? 10 + i : label ? 40 : 100 + i;
+      due.push({ rank, job: text(t), name: t.name });
+    });
+    // The meter's first five dots and its black at the release answer the finger; its moving frames give way to the shapes a card arrives with.
+    const meterKey = meterWanted();
+    if (meterKey !== undefined && meterKey !== shows('meter')) {
+      due.push({ rank: meterKey === 'blank' || !lit('meter') ? 3 : 4.5, job: pic('meter', meterKey), name: 'meter' });
+    }
+    if (!pageDue) {
+      // Shapes first, then the words in the same place: before the first typed letter, the mark and Fidget go ahead of it.
+      const ahead = typing && !onWords ? 0.5 : 4;
+      const markKey = w.mark ?? (lit('mark') ? 'blank' : undefined);
+      if (markKey !== undefined && markKey !== shows('mark')) due.push({ rank: lit('mark') ? 200 : ahead, job: pic('mark', markKey), name: 'mark' });
+      if (w.fidget !== null && w.fidget !== shows('fidget')) {
+        if (!lit('fidget') && !lettering) due.push({ rank: ahead + 0.1, job: pic('fidget', w.fidget), name: 'fidget' });
+        else if (!typing && !held) due.push({ rank: 400, job: pic('fidget', w.fidget), name: 'fidget' });
+      }
+    }
+    due.sort((a, b) => a.rank - b.rank);
+    stamp(due.filter((x) => x.rank < 200).map((x) => x.name));
+    return due[0]?.job ?? null;
+  }
+
+  /** Notes when each box first differed from the glass, so the lane's log can tell how long words waited. */
+  function stamp(names: string[]): void {
+    const t = now();
+    for (const name of [...dueSince.keys()]) if (!names.includes(name)) dueSince.delete(name);
+    for (const name of names) if (!dueSince.has(name)) dueSince.set(name, t);
   }
 
   async function pump(): Promise<void> {
-    drawing = true;
-    while (waiting) {
-      const screen = waiting;
-      const done = callers;
-      waiting = null;
-      callers = [];
-      try {
-        await draw(screen);
-      } catch {
-        last = null;   // what the lens holds is unknown, so the next screen goes out whole
+    if (running) return;
+    running = true;
+    try {
+      for (let job = next(); job !== null; job = next()) {
+        const due = dueSince.get(job.name) ?? now();
+        dueSince.delete(job.name);
+        try {
+          await job.run(due);
+        } catch {
+          glass = null;   // what the lens holds is unknown, so the next screen goes out whole
+        }
       }
+    } finally {
+      running = false;
+      const done = idle;
+      idle = [];
       for (const resolve of done) resolve();
     }
-    drawing = false;
+  }
+
+  /** Starts the lane once what is being said in this moment has been said: a hold and its card are one change, not two. */
+  function kick(): Promise<void> {
+    const settled = new Promise<void>((resolve) => idle.push(resolve));
+    queueMicrotask(() => void pump());
+    return settled;
   }
 
   return {
     show(screen) {
-      waiting = screen;
-      const shown = new Promise<void>((resolve) => callers.push(resolve));
-      if (!drawing) void pump();
-      return shown;
+      const next = lay(screen, measure);
+      const before = want;
+      // A frame that was wanted, never reached the glass, and is no longer wanted was dropped for words.
+      if (before !== null && glass !== null) {
+        if (before.fidget !== null && before.fidget !== next.fidget && before.fidget !== shows('fidget') && before.layout === next.layout) notes.drop('fidget');
+        const bars = (w: Want) => w.screen.bars?.join('') ?? '';
+        const onGlass = [ID.under, ID.step, ID.more].map((id) => glass?.texts.get(id)?.level ?? 0).join('');
+        if (bars(before) !== '' && bars(next) !== '' && bars(before) !== bars(next) && bars(before) !== onGlass) notes.drop('bars');
+      }
+      want = next;
+      return kick();
     },
     reset() {
-      last = null;
+      glass = null;
+    },
+    hold(on) {
+      held = on;
+      void kick();
+    },
+    meter(frame) {
+      if (held && meterFrame !== null && meterFrame !== frame && meterFrame !== shows('meter')) notes.drop('meter');
+      meterFrame = frame;
+      void kick();
     },
   };
 }

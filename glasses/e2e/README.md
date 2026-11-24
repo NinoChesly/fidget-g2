@@ -27,6 +27,8 @@ One simulator window opens for the length of the run and closes at the end.
 
 `--film` also films the lens, to judge the motion frame by frame (see below).
 
+`--lane` opens the app with `?lane=1`: every write to the lens then takes as long as it takes on real glasses (a text 80 ms, a picture 112 ms and 0.06 ms a byte, a page 165 ms with its blank flash), one at a time, and the app logs each write. The run keeps that log in `out/lane.txt`, beside the card and script lines, each with the page's time. The simulator's own timers can fire late, so the gaps between writes in the log are a little longer than on glasses; the `took` of each write is the glasses' time.
+
 `--gallery` plays the gallery of cards in place of a script: the app opens with `?gallery=1`, puts a set of cards on the lens one after another with no server, no phone page and no microphone, and the run needs only the plugin. `--plugin-port <port>` and `--automation-port <port>` move the plugin's address (5317 without it) and the simulator's automation port (9941 without it), and `--server-port <port>` the server whose health is checked (8787 without it), so a run can go on beside another simulator:
 
 ```
@@ -55,6 +57,10 @@ It exits 1 when a script failed or never ended, when a script's cards do not inc
 | `fidget:script done <name>` | the app, when every step of the script came |
 | `fidget:script failed <name> <step>` | the app; steps count from 1, and 0 means the script never began (an unknown name, or no server ready within 30 seconds) |
 | `fidget:scripts over` | the app, after the last script |
+| `fidget:lane <n> <kind> <box> <bytes>B wait <ms>ms took <ms>ms at <ms>ms` | the app with `?lane=1`, after each write: `kind` is `text`, `picture` or `page`; `wait` is how long it stood since it fell due |
+| `fidget:lane drop <fidget, meter or bars>` | a frame that was due and never sent, because words or another write went first |
+| `fidget:lane repeat <box>` and `fidget:lane held-redraw` | a write equal to what the glass shows, and a page under a held finger: neither must ever appear, and the run prints them when they do |
+| `fidget:lane tally text <n> picture <n> page <n> drop <n> busy <ms> span <ms>` | when the lens goes dark: what the card that was up cost |
 
 ## The scripts
 

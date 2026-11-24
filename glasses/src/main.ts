@@ -1,20 +1,23 @@
 // The app put together. The phone page comes first, so it shows even where no glasses ever
 // answer (a plain browser); everything else waits for the Even bridge. With ?gallery=1 the lens
-// plays the gallery of cards instead, with no server, no phone page and no microphone.
+// plays the gallery of cards instead, with no server, no phone page and no microphone. With
+// ?lane=1 every write to the lens takes as long as it would on glasses, and is logged.
 
 import { art } from './art';
 import { realBridge } from './bridge';
-import { createClock } from './clock';
+import { createClock, type Clock } from './clock';
 import { SERVER_URL } from './config';
 import { createController, type Controller } from './controller';
 import { createEars } from './ears';
+import { createLane, type LaneNotes, type Writer } from './lane';
+import { createMeter } from './meter';
 import { mountPhone } from './phone';
 import { chatOnLens, createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
 import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
 import { createStage } from './stage';
-import type { Card } from './types';
+import type { Bridge, Card } from './types';
 
 /** 'YYYY-MM-DD' for a moment, in the given time zone. */
 function dayIn(zone: string, at: number): string {
@@ -37,12 +40,19 @@ function scriptNames(): string[] {
   return asked.split(',').map((name) => name.trim()).filter((name) => name !== '');
 }
 
+/** The renderer, writing straight to the bridge, or through the lane when the address asks for it (?lane=1). */
+function lensFor(bridge: Bridge, clock: Clock): ReturnType<typeof createRenderer> {
+  if (new URLSearchParams(location.search).get('lane') !== '1') return createRenderer(bridge, art, pretextMeasure, { now: clock.now });
+  const lane: Writer & LaneNotes = createLane(bridge, clock, (line) => console.log(line));
+  return createRenderer(lane, art, pretextMeasure, { notes: lane, now: clock.now });
+}
+
 /** The gallery: only the bridge, the renderer and the stage, playing the cards of the `gallery` script. */
 async function gallery(): Promise<void> {
   const bridge = await realBridge();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const clock = createClock();
-  const renderer = createRenderer(bridge, art, pretextMeasure);
+  const renderer = lensFor(bridge, clock);
   const stage = createStage({
     show: (screen) => void renderer.show(screen),
     clock,
@@ -88,7 +98,8 @@ async function main(): Promise<void> {
   const scripted = names.length > 0;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const clock = createClock();
-  const renderer = createRenderer(bridge, art, pretextMeasure);
+  const renderer = lensFor(bridge, clock);
+  const meter = createMeter((frame) => renderer.meter(frame));
 
   const stage = createStage({
     show(screen) {
@@ -111,7 +122,10 @@ async function main(): Promise<void> {
 
   const ears = createEars({
     mic: bridge.mic,
-    out: (pcm) => session?.audio(pcm),
+    out(pcm) {
+      session?.audio(pcm);
+      meter.audio(pcm);
+    },
     clock,
     onMic: (ok) => ctl.micOk(ok),
   });
@@ -130,6 +144,12 @@ async function main(): Promise<void> {
     redraw() {
       renderer.reset();
       stage.redraw();
+    },
+    restyle: () => stage.redraw(),
+    hold(on) {
+      stage.hold(on);
+      renderer.hold(on);
+      meter.hold(on);
     },
     session: {
       send: (msg) => session?.send(msg) ?? false,

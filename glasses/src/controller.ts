@@ -56,6 +56,8 @@ const SCRIPTED: ReadonlySet<Input['t']> = new Set(['tap', 'double', 'up', 'down'
 
 export interface ControllerDeps {
   set: (card: Card) => void; settled: () => boolean; redraw: () => void;      // the stage; redraw is the renderer's reset() followed by the stage's redraw()
+  restyle: () => void;                                                         // the card again for new menu names and a new state line, with no new page
+  hold: (on: boolean) => void;                                                 // a finger is down or up: told before the card a hold brings
   session: Pick<Session, 'send' | 'reconnect'>;
   hear: (state: Hearing) => void;                                              // the ears
   store: { get(key: string): Promise<string>; set(key: string, value: string): Promise<void> };
@@ -627,7 +629,7 @@ export function createController(deps: ControllerDeps): Controller {
     const relisten = e.listen !== listen;
     listen = e.listen;
     changed();
-    if (relisten) deps.redraw();
+    if (relisten) deps.restyle();
     // A new session starts on the record; tell it the wearer is still off it.
     if (record) session.send({ t: 'record', off: true });
     if (card.k === 'error' && card.kind === 'offline') dark();
@@ -827,6 +829,7 @@ export function createController(deps: ControllerDeps): Controller {
       if (cancelHoldEnd !== null) writeHoldEnd();
       held = true;
       changed();
+      deps.hold(true);
       if (card.k === 'home' || card.k === 'today') closeNow();
       session.send({ t: 'hold', on: true });
       const busy = card.k === 'draft' || card.k === 'answer' || card.k === 'source' || card.k === 'catch';
@@ -841,6 +844,7 @@ export function createController(deps: ControllerDeps): Controller {
     held = false;
     holdEndedAt = clock.now();
     changed();
+    deps.hold(false);
     cancelHoldEnd = clock.after(HOLD_END_MS, writeHoldEnd);
     schedule();
   }
@@ -883,7 +887,7 @@ export function createController(deps: ControllerDeps): Controller {
     if (next !== listen) {
       listen = next;
       changed();
-      deps.redraw();   // the menu's names follow the mode
+      deps.restyle();   // the menu's names follow the mode
     }
     session.send({ t: 'listen', mode: next });
     await store.set('fidget.listen', next);

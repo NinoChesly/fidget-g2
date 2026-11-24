@@ -12,12 +12,9 @@ const CORNER = '└  ';
 const DOT = '  ·  ';
 const TYPED = 22;   // ms a letter, for what Fidget writes
 const BRIGHT_BORDER = 15;   // the source message's card
-const DIM_BORDER = 3;       // the other cards
+const DIM_BORDER = 6;       // the other cards: about the grey of the owner's cards at rest
 const SOURCE_LINES = 3;
 const GIST_LINES = 2;   // a long message's card, under its gist
-const BAR = '━';
-/** Three dim bars where the home card's words will be, as long as three lines of words might run. */
-export const BARS = [26, 22, 13].map((n) => BAR.repeat(n)).join(' ');
 
 /** What a card says, before it is laid out as lines. Lines left out are empty. */
 interface Copy {
@@ -33,7 +30,7 @@ interface Copy {
   hint?: string;
   chat?: Chat;
   lead?: Line;
-  home?: boolean;
+  bars?: boolean;
 }
 
 const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> = {
@@ -117,10 +114,10 @@ function chatFor(s: Source, at: At): Chat {
 function homeCopy(card: Extract<Card, { k: 'home' }>, at: At): Copy {
   const lead = at.record ? 'Off the record.' : at.listen === 'hold' ? 'Hold to talk.' : 'Listening.';
   const hint = `up: today${DOT}tap: ${at.record ? 'listen again' : 'close'}`;
-  const base = { title: 'Fidget', mark: null, lead: line(lead, 2), hint, home: true };
+  const base = { title: 'Fidget', mark: null, lead: line(lead, 2), hint };
   switch (card.state) {
     case 'waiting':
-      return { ...base, words: BARS, wordsLevel: 1, pace: 0 };
+      return { ...base, words: '', wordsLevel: 0, pace: 0, bars: true };
     case 'none':
       return { ...base, words: '', wordsLevel: 0, pace: 0 };
     default:
@@ -277,19 +274,19 @@ function darkFor(at: Pick<At, 'listen' | 'record'>): Screen {
     hint: '',
     fidget: null,
     menu: menuFor(at),
-    lead: line('', 0),
-    home: true,
+    dark: true,
   };
 }
 
-/** The dark lens: laid out as the home card with every line empty, no Fidget, and the menu of an always-listening wearer who is on the record. */
+/** The dark lens: every line empty, no Fidget, and the menu of an always-listening wearer who is on the record. */
 export const DARK: Screen = darkFor({ listen: 'always', record: false });
 
-const dimmer = (level: Level): Level => Math.max(0, level - 1) as Level;
+/** One level dimmer, but never below 1: level 0 may vanish on glasses. */
+const dimmer = (level: Level): Level => Math.max(1, level - 1) as Level;
 
-/** A card whose time to read is nearly over: every line one level dimmer, Fidget one step dimmer, and a tap keeps it. Borders stay. */
+/** A card whose time to read is nearly over: every line one level dimmer, Fidget one step dimmer, and a tap keeps it. Borders and the mark stay. */
 function leaving(s: Screen): Screen {
-  const down = <L extends Line>(l: L): L => ({ ...l, level: dimmer(l.level) });
+  const down = <L extends Line>(l: L): L => (l.text === '' ? l : { ...l, level: dimmer(l.level) });
   const chat = s.chat && {
     ...s.chat,
     cards: s.chat.cards.map((c) => ({ ...c, level: dimmer(c.level) })),
@@ -297,7 +294,7 @@ function leaving(s: Screen): Screen {
   };
   return {
     ...s,
-    title: { ...down(s.title), markLevel: dimmer(s.title.markLevel) },
+    title: down(s.title),
     right: down(s.right),
     words: down(s.words),
     under: down(s.under),
@@ -306,6 +303,7 @@ function leaving(s: Screen): Screen {
     fidget: s.fidget && { ...s.fidget, dim: 1 },
     ...(chat === undefined ? {} : { chat }),
     ...(s.lead === undefined ? {} : { lead: down(s.lead) }),
+    leaving: true,
   };
 }
 
@@ -326,7 +324,7 @@ export function screenFor(card: Card, at: At): Screen {
     menu: menuFor(at),
     ...(c.chat === undefined ? {} : { chat: c.chat }),
     ...(c.lead === undefined ? {} : { lead: c.lead }),
-    ...(c.home === true ? { home: true } : {}),
+    ...(c.bars === true ? { bars: [1, 1, 1] as [Level, Level, Level] } : {}),
   };
   return 'leaving' in card && card.leaving === true ? leaving(screen) : screen;
 }
@@ -343,9 +341,9 @@ export function motionFor(card: Card): Motion | null {
     case 'splash':
       return move('wave', [0, 1], 330, true);
     case 'home':
-      if (card.state === 'waiting') return move('dig', [0, 1, 0, 1, 0, 1, 0], 250, false, 'idle');
-      if (card.state === 'writing') return move('read', [0, 1, 0, 1, 0, 1, 0], 320, false);
+      // Still while the bars and the words come: the lane carries one thing that moves at a time.
       if (card.state === 'done') return move('now', [0, 1, 0, 1, 0], 430, false);
+      if (card.state === 'waiting' || card.state === 'writing') return move('now', [0], 430, false);
       return move('idle', [0], 430, false);
     case 'catch':
       if (card.step === null) return move('catch', [0, 1, 2], 190, false, 'hears');
@@ -363,9 +361,9 @@ export function motionFor(card: Card): Motion | null {
     case 'source':
       return move('read', [0, 1, 0, 1, 0], 430, false);
     case 'incoming':
-      return move('todo', [0, 1, 0, 1, 0], 430, false, 'idle');
     case 'today':
-      return card.entry === null ? move('idle', [0], 430, false) : move('read', [0, 1, 0, 1, 0], 430, false);
+      // One still picture: each of these cards is a page of its own, and words are what the wearer reads there.
+      return card.k === 'today' && card.entry === null ? move('idle', [0], 430, false) : move('read', [0], 430, false);
     case 'gone':
       if (card.why === 'scratched' || card.why === 'dropped') return move('toss', [0, 1], 360, false);
       if (card.why === 'expired') return move('sleep', [0, 1], 430, false);

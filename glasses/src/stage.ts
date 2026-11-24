@@ -1,10 +1,12 @@
-// The stage: turns each card into screens over time, as the approved demo moved.
-// Lights come on in three steps (the line under the title comes with the second), what the wearer said shows as it is heard, a message view arrives whole,
-// what Fidget writes is typed letter by letter, the lines under them follow, Fidget plays his frames, and the lens fades out in three steps. Every moment is computed
-// from the clock; a timer only wakes the stage, so a stalled one catches up on the next wake.
+// The stage: turns each card into screens over time, as the approved demo moved, paced for a lane that carries one
+// write at a time. From dark the title comes on in three steps and the mark is written once with the third; under a
+// held finger, on the home card and on a chat-look card everything comes at once. What the wearer said shows as it is
+// heard, what Fidget writes is typed letter by letter, the lines under them follow, and Fidget is written once as he
+// arrives, then plays his frames (a loop three times at most). The lens goes dark with the words and the title at 1,
+// then the dark page. Every moment is computed from the clock; a timer only wakes the stage, so a stalled one catches up.
 
 import type { Clock } from './clock';
-import type { Card, Chat, Dim, Level, Line, Motion, PoseName, Screen } from './types';
+import type { Card, Glow, Level, Line, Motion, PoseName, Screen } from './types';
 
 const LIGHT_STEP_2 = 90;            // title and mark at 2, the right label on, Fidget at dim 1
 const LIGHT_STEP_3 = 190;           // title and mark at their own levels, Fidget at dim 0
@@ -13,10 +15,17 @@ const AFTER_COMMA = 70;             // what Fidget types: after a comma
 const AFTER_STOP = 140;             // and after '.', '?' or '!'
 const UNDER_AFTER_WORDS = 260;
 const HINT_AFTER_UNDER = 340;
-const FADE_STEP = 90;
-const FADE_STEPS = 3;
+const FADE_MS = 160;                // two text writes (the words and the title at 1), then the dark page
+const PASSES = 3;                   // a loop of Fidget's runs this many times at most, then rests on its first frame
+const BARS_AFTER = 540;             // the home card's bars light up once they and Fidget have landed
+const BAR_STEP = 80;                // a text write a step
+const BAR_LIGHT = [2, 3, 2, 1] as const;
+const BAR_PASSES = 3;
+const PULSE_AFTER = 400;            // a failed card's title pulses once its words are written
+const PULSE = [3, 2, 1, 2, 3, 4] as const;
+const PULSE_STEP = 80;
 
-type Named = 'title' | 'right' | 'under' | 'step';
+type Named = Glow;
 const NAMED: Named[] = ['title', 'right', 'under', 'step'];
 
 interface Reveal {
@@ -69,17 +78,6 @@ function unitMs(r: Reveal, i: number): number {
   return r.pace + pauseAfter(word);
 }
 
-/** One step down to dark: above 2 a line drops to its level minus 2, 3, then 4; at 2 or under it loses one a step. */
-function stepDown(level: Level, step: number): Level {
-  return Math.max(0, level > 2 ? level - 1 - step : level - step) as Level;
-}
-
-/** A message view with each card's words and its time line at a new level. Borders stay as they are: they cannot change without a new page. */
-function chatAt(chat: Chat | undefined, level: (l: Level) => Level): { chat?: Chat } {
-  if (chat === undefined) return {};
-  return { chat: { ...chat, cards: chat.cards.map((c) => ({ ...c, level: level(c.level) })), time: { ...chat.time, level: level(chat.time.level) } } };
-}
-
 function sameMotion(a: Motion | null, b: Motion | null): boolean {
   if (a === null || b === null) return a === b;
   return a.pose === b.pose && a.ms === b.ms && a.loop === b.loop && a.arrive === b.arrive
@@ -94,7 +92,7 @@ export function createStage(deps: {
   frames: (pose: PoseName) => number;
   visible?: (full: string) => number;      // how many characters of a text the lens shows before its cut; all of them when left out
   settle?: () => void;                     // told once, the moment a card has settled
-}): { set(card: Card): void; card(): Card; settled(): boolean; redraw(): void } {
+}): { set(card: Card): void; card(): Card; settled(): boolean; redraw(): void; hold(on: boolean): void } {
   const { clock } = deps;
   const limit = (words: Screen['words']): number => deps.visible?.(words.full) ?? words.full.length;
 
@@ -104,8 +102,10 @@ export function createStage(deps: {
   let last: Screen | null = null;           // the screen shown last
   let cancelWake: (() => void) | null = null;
 
+  let held = false;                         // a finger is on the temple: a card comes at once, with no steps
   // A lit card.
-  let lightFrom: number | null = null;      // when its lights began to come on; null for a card that cut in
+  let lightFrom: number | null = null;      // when its lights began to come on in steps; null for a card that came whole
+  let cardAt = 0;                           // when the card came
   let words = reveal({ text: '', level: 0, full: '', pace: 0 }, 0);
   let wordsAt = 0;                          // when its words begin
   let statusAt = 0;                         // when a catch's under and step lines may show
@@ -125,7 +125,7 @@ export function createStage(deps: {
 
   /** Brings the state up to time t: the words that are due, the lines under them, the end of a fade. */
   function advance(t: number): void {
-    if (phase === 'fade' && t >= fadeAt + FADE_STEPS * FADE_STEP) {
+    if (phase === 'fade' && t >= fadeAt + FADE_MS) {
       phase = 'dark';
       fadeFrom = null;
     }
@@ -177,10 +177,16 @@ export function createStage(deps: {
     told = false;
   }
 
+  /** Whether a card lights up in steps: not under a held finger, not the home card, and not a chat-look card, which comes with its own page. */
+  function stepped(s: Screen): boolean {
+    return !held && s.lead === undefined && s.chat === undefined;
+  }
+
   function lightUp(s: Screen, m: Motion | null, t: number): void {
     phase = 'lit';
     fadeFrom = null;
-    lightFrom = t;
+    lightFrom = stepped(s) ? t : null;
+    cardAt = t;
     typed = null;
     const at = t + wordsAfterLight(s);
     begin(s, at, at);
@@ -192,8 +198,9 @@ export function createStage(deps: {
     }
   }
 
-  /** How long after the lights begin a card's words come: with the third step when it has no pace. */
+  /** How long after the lights begin a card's words come: with the third step when it has no pace, at once when it has no steps. */
   function wordsAfterLight(s: Screen): number {
+    if (!stepped(s)) return 0;
     return s.words.pace === 0 ? LIGHT_STEP_3 : LIGHT_TO_WORDS;
   }
 
@@ -201,24 +208,54 @@ export function createStage(deps: {
     return lightFrom !== null && t < lightFrom + LIGHT_TO_WORDS;
   }
 
-  function fidgetAt(b: Screen, t: number, e: number): Screen['fidget'] {
+  /** Fidget at time t: as he arrives, the last frame of his arriving pose, written once; then his frames, a loop three times at most. */
+  function fidgetAt(b: Screen, t: number): Screen['fidget'] {
     if (b.fidget === null) return null;
-    const step = e < LIGHT_STEP_2 ? 0 : e < LIGHT_STEP_3 ? 1 : 2;
-    if (motion === null) return { ...b.fidget, dim: (2 - step) as Dim };
+    const { dim } = b.fidget;
+    if (motion === null) return b.fidget;
     if (t < motionAt) {
-      const dim = (2 - step) as Dim;
-      if (motion.arrive === undefined) return { pose: motion.pose, frame: 0, dim };
-      return { pose: motion.arrive, frame: Math.max(0, Math.min(step, deps.frames(motion.arrive) - 1)), dim };
+      if (motion.arrive === undefined) return { pose: motion.pose, frame: motion.frames[0] ?? 0, dim };
+      return { pose: motion.arrive, frame: deps.frames(motion.arrive) - 1, dim };
     }
     const i = Math.floor((t - motionAt) / motion.ms);
     const n = motion.frames.length;
-    return { pose: motion.pose, frame: motion.frames[motion.loop ? i % n : Math.min(i, n - 1)], dim: b.fidget.dim };
+    const frame = motion.loop ? (i >= PASSES * n ? motion.frames[0] : motion.frames[i % n]) : motion.frames[Math.min(i, n - 1)];
+    return { pose: motion.pose, frame, dim };
+  }
+
+  /** The last frame index a motion changes at, counted from its start. */
+  function lastFrame(m: Motion): number {
+    return m.loop ? PASSES * m.frames.length : m.frames.length - 1;
+  }
+
+  /** The home card's bars at time t: one bar at a time goes 2, 3, 2, 1, three passes, then they rest. */
+  function barsAt(b: Screen, t: number): Screen['bars'] {
+    if (b.bars === undefined) return undefined;
+    const k = Math.floor((t - cardAt - BARS_AFTER) / BAR_STEP);
+    if (k < 0 || k >= BAR_PASSES * 3 * BAR_LIGHT.length) return b.bars;
+    const out: [Level, Level, Level] = [...b.bars];
+    out[Math.floor(k / BAR_LIGHT.length) % 3] = BAR_LIGHT[k % BAR_LIGHT.length];
+    return out;
+  }
+
+  /** A failed card's title level at time t, while its one pulse runs; null otherwise. */
+  function pulseAt(t: number): Level | null {
+    if (card.k !== 'failed') return null;
+    const k = Math.floor((t - cardAt - PULSE_AFTER) / PULSE_STEP);
+    return k >= 0 && k < PULSE.length ? PULSE[k] : null;
+  }
+
+  /** Whether letters are still to come. */
+  function typingAt(t: number): boolean {
+    return t >= wordsAt && words.doneAt === null && words.pace > 0 && words.units.length > 0;
   }
 
   /** The lit card's screen at time t. Called once per wake, as time moves on, since it starts and ends flashes. */
   function litScreen(b: Screen, t: number): Screen {
     const e = lightFrom === null ? Infinity : t - lightFrom;
     const cap: Level = e < LIGHT_STEP_2 ? 1 : e < LIGHT_STEP_3 ? 2 : 4;
+    const ramp = e < LIGHT_STEP_3;
+    const pulse = pulseAt(t);
     const status = card.k === 'catch' ? t >= statusAt : underOn;
     const text: Record<Named, string> = {
       title: b.title.text,
@@ -234,40 +271,37 @@ export function createStage(deps: {
     }
     const level = (k: Named, own: Level): Level => (t < flashUntil[k] ? 4 : own);
     const line = <L extends Line>(k: Named, l: L): L => ({ ...l, text: text[k], level: level(k, l.level) });
+    const eye: Glow[] = [...(ramp || pulse !== null ? ['title' as const] : []), ...NAMED.filter((k) => (b[k].flash ?? 0) > 0)];
+    const bars = barsAt(b, t);
     return {
-      title: { ...line('title', b.title), level: Math.min(cap, level('title', b.title.level)) as Level, markLevel: Math.min(cap, b.title.markLevel) as Level },
+      // The mark and Fidget are written once each, at their own levels, when the title has come all the way on.
+      title: { ...line('title', b.title), level: Math.min(cap, pulse ?? level('title', b.title.level)) as Level, mark: ramp ? null : b.title.mark },
       right: line('right', b.right),
       words: { ...b.words, text: t < wordsAt ? '' : revealed(words) },
       under: line('under', b.under),
       step: line('step', b.step),
-      hint: hintOn ? b.hint : '',
-      fidget: fidgetAt(b, t, e),
+      // The home card's hint stands from the start: what a tap and a swipe do there does not wait for its words.
+      hint: hintOn || b.lead !== undefined ? b.hint : '',
+      fidget: ramp ? null : fidgetAt(b, t),
       menu: b.menu,
-      ...chatAt(b.chat, (l) => Math.min(cap, l) as Level),
-      ...(b.lead === undefined ? {} : { lead: { text: e < LIGHT_STEP_2 ? '' : b.lead.text, level: Math.min(cap, b.lead.level) as Level } }),
-      ...(b.home === true ? { home: true } : {}),
+      ...(b.chat === undefined ? {} : { chat: b.chat }),
+      ...(b.lead === undefined ? {} : { lead: b.lead }),
+      ...(bars === undefined ? {} : { bars }),
+      ...(b.leaving === true ? { leaving: true } : {}),
+      ...(typingAt(t) ? { typing: true } : {}),
+      eye,
     };
   }
 
-  /** A step of the fade, from the screen that was up when the lens was told to go dark. */
-  function fadeScreen(from: Screen, step: number): Screen {
-    const down = <L extends Line>(l: L): L => (l.text === '' ? l : { ...l, level: stepDown(l.level, step) });
-    return {
-      ...from,
-      title: { ...down(from.title), markLevel: from.title.mark === null ? from.title.markLevel : stepDown(from.title.markLevel, step) },
-      right: down(from.right),
-      words: down(from.words),
-      under: down(from.under),
-      step: down(from.step),
-      hint: '',
-      fidget: from.fidget && { ...from.fidget, dim: step as Dim },
-      ...chatAt(from.chat, (l) => stepDown(l, step)),
-      ...(from.lead === undefined ? {} : { lead: down(from.lead) }),
-    };
+  /** The fade, from the screen that was up when the lens was told to go dark: its words and its title at 1, and nothing else changed. */
+  function fadeScreen(from: Screen): Screen {
+    const dim = <L extends Line>(l: L): L => (l.text === '' ? l : { ...l, level: Math.min(1, l.level) as Level });
+    const { typing: _typing, ...rest } = from;
+    return { ...rest, title: dim(from.title), words: dim(from.words), eye: [] };
   }
 
   function screenAt(t: number): Screen | null {
-    if (phase === 'fade' && fadeFrom !== null) return fadeScreen(fadeFrom, Math.min(FADE_STEPS, 1 + Math.floor((t - fadeAt) / FADE_STEP)));
+    if (phase === 'fade' && fadeFrom !== null) return fadeScreen(fadeFrom);
     if (base === null) return null;
     return phase === 'lit' ? litScreen(base, t) : base;
   }
@@ -276,16 +310,21 @@ export function createStage(deps: {
   function nextChange(t: number): number | null {
     const due: number[] = [];
     if (phase === 'fade') {
-      for (let i = 1; i <= FADE_STEPS; i++) due.push(fadeAt + i * FADE_STEP);
+      due.push(fadeAt + FADE_MS);
     } else if (phase === 'lit') {
       if (lightFrom !== null) due.push(lightFrom + LIGHT_STEP_2, lightFrom + LIGHT_STEP_3);
       if (motion !== null) {
         if (t < motionAt) due.push(motionAt);
         else if (motion.ms > 0) {
           const i = Math.floor((t - motionAt) / motion.ms);
-          if (motion.loop ? motion.frames.length > 1 : i < motion.frames.length - 1) due.push(motionAt + (i + 1) * motion.ms);
+          if (i < lastFrame(motion)) due.push(motionAt + (i + 1) * motion.ms);
         }
       }
+      if (base?.bars !== undefined) {
+        const k = Math.floor((t - cardAt - BARS_AFTER) / BAR_STEP);
+        if (k < BAR_PASSES * 3 * BAR_LIGHT.length) due.push(cardAt + BARS_AFTER + Math.max(0, k + 1) * BAR_STEP);
+      }
+      if (card.k === 'failed') for (let k = 0; k <= PULSE.length; k++) due.push(cardAt + PULSE_AFTER + k * PULSE_STEP);
       if (words.doneAt === null) due.push(words.nextAt);
       else due.push(words.doneAt + underAfter, words.doneAt + underAfter + HINT_AFTER_UNDER);
       if (card.k === 'catch') due.push(statusAt);
@@ -328,10 +367,15 @@ export function createStage(deps: {
       const t = clock.now();
       advance(t);
       if (next.k === 'dark') {
-        if (phase === 'lit' && last !== null) {
+        // A lit card on the shared page dims its words and title first; a chat-look card or one already leaving goes at once.
+        if (phase === 'lit' && last !== null && last.chat === undefined && last.leaving !== true) {
           phase = 'fade';
           fadeAt = t;
           fadeFrom = last;
+          motion = null;
+        } else {
+          phase = 'dark';
+          fadeFrom = null;
           motion = null;
         }
         card = next;
@@ -352,6 +396,7 @@ export function createStage(deps: {
           motionAt = from + LIGHT_TO_WORDS;
         } else {
           lightFrom = null;
+          cardAt = t;
           if (base !== null && base.words.pace > 0 && words.doneAt !== null) typed = words.full;
           if (s.words.pace === 0) begin(s, t, t, 0);
           else if (s.words.full === typed) begin({ ...s, words: { ...s.words, pace: 0 } }, t, t, 0);
@@ -375,6 +420,10 @@ export function createStage(deps: {
     },
 
     card: () => card,
+
+    hold(on) {
+      held = on;
+    },
 
     settled() {
       tick();

@@ -435,7 +435,7 @@ describe('SCRIPTS', () => {
   describe('gallery', () => {
     const steps = SCRIPTS.gallery;
     const cards = steps.flatMap((x) => ('show' in x ? [x.show] : []));
-    const art: Art = { frames: () => 2, pose: () => new Uint8Array(), mark: () => new Uint8Array() };
+    const art: Art = { frames: () => 2, pose: () => new Uint8Array(), mark: () => new Uint8Array(), meter: () => new Uint8Array(), blank: () => new Uint8Array() };
     const at = { now: new Date(), zone: 'UTC', listen: 'always' as const, record: false };
 
     /** The texts of a card's page as the lens font lays them out. */
@@ -470,6 +470,13 @@ describe('SCRIPTS', () => {
       expect(cut.some((t) => t.endsWith('…') && t.split('\n').length === 3)).toBe(true);
       expect(cards.some((c) => (c.k === 'source' || c.k === 'answer') && c.leaving === true)).toBe(true);
       expect(cards).toContainEqual(expect.objectContaining({ k: 'catch', kind: 'ask', person: null, step: 'reading' }));
+    });
+
+    it('walks the shared page: a hold, a tell from its catch to sent, a long question and a long draft, a send that may not have gone, a scratched draft, not found, an error and off the record', () => {
+      const kinds = cards.map((c) => (c.k === 'draft' ? `draft ${c.state}` : c.k === 'catch' ? `catch ${c.kind ?? 'none'}` : c.k));
+      for (const k of ['catch none', 'catch tell', 'catch ask', 'draft writing', 'draft waiting', 'draft window', 'draft sending', 'sent', 'failed', 'gone', 'notfound', 'error', 'offrecord']) expect(kinds).toContain(k);
+      const drafts = cards.filter((c): c is Extract<Card, { k: 'draft' }> => c.k === 'draft');
+      expect(drafts.some((d) => pretextMeasure.lines(d.text, 556) > 4)).toBe(true);
     });
 
     it('fits every page of the gallery in eight text boxes', async () => {

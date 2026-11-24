@@ -40,6 +40,8 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
     settled: true,
     writable: true,
     redraws: 0,
+    restyles: 0,
+    holds: [] as string[],
     reconnects: 0,
     exits: 0,
     c: null as unknown as ReturnType<typeof createController>,
@@ -49,9 +51,14 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
     ears: () => hearing.at(-1)!,
   };
   h.c = createController({
-    set: (card) => cards.push(card),
+    set: (card) => {
+      cards.push(card);
+      h.holds.push(`card ${card.k}`);
+    },
     settled: () => h.settled,
     redraw: () => h.redraws++,
+    restyle: () => h.restyles++,
+    hold: (on) => h.holds.push(`hold ${on}`),
     session: {
       send: (m) => {
         if (!h.writable) return false;
@@ -1501,27 +1508,35 @@ describe('settings', () => {
     expect(h.c.at().record).toBe(false);
   });
 
-  it('toggles the listening mode from the menu, stores it, and redraws for the menu names', async () => {
+  it('toggles the listening mode from the menu, stores it, and shows the card again for the menu names, with no new page', async () => {
     const h = await ready();
     h.c.input({ t: 'menu', id: MENU.listen });
     await Promise.resolve();
     expect(h.written).toEqual([{ t: 'listen', mode: 'hold' }]);
     expect(h.store.get('fidget.listen')).toBe('hold');
     expect(h.c.at().listen).toBe('hold');
-    expect(h.redraws).toBe(1);
+    expect([h.restyles, h.redraws]).toEqual([1, 0]);
     expect(h.phone().status).toBe('hold');
     h.c.event({ t: 'ready', v: 1, mode: 'sample', listen: 'hold' });
-    expect(h.redraws).toBe(1);
+    expect(h.restyles).toBe(1);
     h.c.input({ t: 'menu', id: MENU.listen });
     expect(h.written.at(-1)).toEqual({ t: 'listen', mode: 'always' });
     expect(h.c.at().listen).toBe('always');
   });
 
-  it('redraws when the server changes the listening mode', async () => {
+  it('shows the card again when the server changes the listening mode', async () => {
     const h = await ready();
     h.c.event({ t: 'ready', v: 1, mode: 'sample', listen: 'hold' });
     expect(h.c.at().listen).toBe('hold');
-    expect(h.redraws).toBe(1);
+    expect([h.restyles, h.redraws]).toEqual([1, 0]);
+  });
+
+  it('tells the lens of a hold before the card it brings, and of the release', async () => {
+    const h = await ready();
+    h.holds.length = 0;
+    h.c.input({ t: 'hold', on: true });
+    h.c.input({ t: 'hold', on: false });
+    expect(h.holds).toEqual(['hold true', 'card catch', 'hold false']);
   });
 
   it('stores a key and reconnects, and setKey(null) goes back to the sample inbox', async () => {
@@ -1965,7 +1980,7 @@ describe("today's trail", () => {
     const h = harness();
     Object.assign(h, {});
     const c = createController({
-      set: (card) => h.cards.push(card), settled: () => true, redraw: () => undefined,
+      set: (card) => h.cards.push(card), settled: () => true, redraw: () => undefined, restyle: () => undefined, hold: () => undefined,
       session: { send: (m) => (h.written.push(m), true), reconnect: () => undefined },
       hear: () => undefined,
       store: { get: async (k) => h.store.get(k) ?? '', set: async (k, v) => void h.store.set(k, v) },
