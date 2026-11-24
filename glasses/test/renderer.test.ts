@@ -1,0 +1,373 @@
+import { describe, expect, it } from 'vitest';
+import { createRenderer, fit, pretextMeasure, type Measure } from '../src/renderer';
+import type { Art, Bridge, Dim, Level, Page, PoseName, Screen } from '../src/types';
+
+// 8 px a character, wrapping at spaces; a word wider than the line takes as many lines as it needs
+const measure: Measure = {
+  width: (text) => [...text].length * 8,
+  lines(text, width) {
+    if (text === '') return 0;
+    const words = text.split(' ');
+    let lines = 1;
+    let line = words[0];
+    lines += Math.max(0, Math.ceil(this.width(line) / width) - 1);
+    for (const word of words.slice(1)) {
+      const next = `${line} ${word}`;
+      if (this.width(next) > width && line.trim() !== '') {
+        lines += Math.ceil(this.width(word) / width);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    return lines;
+  },
+};
+
+const bytes = (s: string) => new TextEncoder().encode(s);
+const art: Art = {
+  frames: () => 2,
+  pose: (pose: PoseName, frame: number, dim: Dim) => bytes(`pose ${pose} ${frame} ${dim}`),
+  mark: (mark, level: Level) => bytes(`mark ${mark} ${level}`),
+};
+
+type Call =
+  | { c: 'page'; page: Page }
+  | { c: 'text'; id: number; name: string; text: string; level: Level }
+  | { c: 'picture'; id: number; name: string; png: string };
+
+function recorder() {
+  const calls: Call[] = [];
+  let gate: Promise<void> | null = null;
+  let open: () => void = () => {};
+  const wait = async () => {
+    if (gate) await gate;
+  };
+  const bridge: Pick<Bridge, 'page' | 'text' | 'picture'> = {
+    async page(page) {
+      calls.push({ c: 'page', page: structuredClone(page) });
+      await wait();
+    },
+    async text(id, name, text, level) {
+      calls.push({ c: 'text', id, name, text, level });
+      await wait();
+    },
+    async picture(id, name, png) {
+      calls.push({ c: 'picture', id, name, png: new TextDecoder().decode(png) });
+      await wait();
+    },
+  };
+  return {
+    bridge,
+    calls,
+    hold() {
+      gate = new Promise((resolve) => (open = resolve));
+    },
+    release() {
+      gate = null;
+      open();
+    },
+    clear() {
+      calls.length = 0;
+    },
+    pages: () => calls.filter((c): c is Extract<Call, { c: 'page' }> => c.c === 'page').map((c) => c.page),
+  };
+}
+
+const MENU = [
+  { id: 1, name: 'Off the record' },
+  { id: 2, name: 'Hold to talk only' },
+];
+
+function screen(over: Partial<Screen> = {}): Screen {
+  return {
+    title: { text: '      Message', level: 4, mark: 'bubble', markLevel: 4 },
+    right: { text: 'Telegram', level: 1 },
+    words: { text: 'tell Mia I am late', full: 'tell Mia I am late', level: 4, pace: 165 },
+    under: { text: '', level: 2 },
+    step: { text: '', level: 2 },
+    hint: '',
+    fidget: { pose: 'hears', frame: 0, dim: 0 },
+    menu: MENU,
+    ...over,
+  };
+}
+
+describe('fit', () => {
+  it('leaves a text that fits as it is, spaces included', () => {
+    expect(fit(measure, 'tap: send  ·  swipe: drop it', 356, 1)).toBe('tap: send  ·  swipe: drop it');
+    expect(fit(measure, '', 556, 4)).toBe('');
+  });
+
+  it('cuts at a word and ends with …', () => {
+    // 15 characters of 8 px is 120 px
+    expect(fit(measure, 'one two three four five', 120, 1)).toBe('one two three…');
+  });
+
+  it('does not leave a comma or a full stop before the …', () => {
+    expect(fit(measure, 'one two, three four five', 80, 1)).toBe('one two…');
+    expect(fit(measure, 'one two. three four five', 80, 1)).toBe('one two…');
+  });
+
+  it('cuts a word that cannot fit on a line by itself at a letter', () => {
+    const name = 'Abcdefghij'.repeat(6);
+    const cut = fit(measure, `      To ${name}`, 324, 1);
+    expect(cut.startsWith('      To Abcdefghij')).toBe(true);
+    expect(cut.endsWith('…')).toBe(true);
+    expect(measure.width(cut)).toBeLessThanOrEqual(324);
+    expect(measure.width(cut)).toBeGreaterThan(324 - 8 * 2);
+  });
+
+  it('holds one line to its width even when the wrap leaves out leading spaces', () => {
+    const trimming: Measure = { width: measure.width, lines: (text, width) => measure.lines(text.trimStart(), width) };
+    const cut = fit(trimming, `      To ${'Abcdefghij'.repeat(6)}`, 324, 1);
+    expect(cut.endsWith('…')).toBe(true);
+    expect(measure.width(cut)).toBeLessThanOrEqual(324);
+    expect(measure.width(cut)).toBeGreaterThan(324 - 8 * 2);
+  });
+
+  it('keeps to the lines it is given', () => {
+    const text = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ');
+    const cut = fit(measure, text, 556, 4);
+    expect(measure.lines(cut, 556)).toBe(4);
+    expect(cut.endsWith('…')).toBe(true);
+    expect(text.startsWith(`${cut.slice(0, -1)} `)).toBe(true);
+  });
+});
+
+describe('pretextMeasure', () => {
+  it('measures with the lens font', () => {
+    expect(pretextMeasure.width('      ')).toBe(30);
+    expect(pretextMeasure.width('Telegram')).toBeGreaterThan(0);
+    expect(pretextMeasure.lines('one two', 556)).toBe(1);
+    expect(pretextMeasure.width(fit(pretextMeasure, `      To ${'Abcdefghij'.repeat(6)}`, 324, 1))).toBeLessThanOrEqual(324);
+    expect(pretextMeasure.lines('one two three four five six seven eight nine ten eleven twelve thirteen fourteen', 556)).toBe(2);
+  });
+});
+
+describe('createRenderer', () => {
+  it('makes one page with every box in its place, then every picture', async () => {
+    const r = recorder();
+    await createRenderer(r.bridge, art, measure).show(screen({ hint: 'tap: send' }));
+    expect(r.calls.filter((c) => c.c === 'page')).toHaveLength(1);
+    expect(r.calls[0]).toEqual({
+      c: 'page',
+      page: {
+        texts: [
+          { id: 1, name: 'title', x: 8, y: 5, w: 330, h: 30, text: '      Message', level: 4, z: 2, capture: true },
+          { id: 2, name: 'right', x: 568 - 64, y: 5, w: 70, h: 30, text: 'Telegram', level: 1, z: 3 },
+          { id: 3, name: 'words', x: 8, y: 44, w: 560, h: 30, text: 'tell Mia I am late', level: 4, z: 4 },
+          { id: 4, name: 'under', x: 8, y: 77, w: 560, h: 30, text: '', level: 2, z: 5 },
+          { id: 5, name: 'step', x: 8, y: 104, w: 560, h: 30, text: '', level: 2, z: 6 },
+          { id: 7, name: 'hint', x: 8, y: 258, w: 360, h: 30, text: 'tap: send', level: 1, z: 7 },
+        ],
+        pictures: [
+          { id: 20, name: 'fidget', x: 376, y: 218, w: 192, h: 64, z: 0 },
+          { id: 21, name: 'mark', x: 8, y: 9, w: 20, h: 20, z: 1 },
+        ],
+        menu: MENU,
+      },
+    });
+    expect(r.calls.slice(1)).toEqual(
+      expect.arrayContaining([
+        { c: 'picture', id: 20, name: 'fidget', png: 'pose hears 0 0' },
+        { c: 'picture', id: 21, name: 'mark', png: 'mark bubble 4' },
+      ]),
+    );
+    expect(r.calls).toHaveLength(3);
+  });
+
+  it('stacks from 1 on a page with no picture, and leaves out an empty right label', async () => {
+    const r = recorder();
+    await createRenderer(r.bridge, art, measure).show(
+      screen({ title: { text: 'Not found', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 1 }, fidget: null }),
+    );
+    const [page] = r.pages();
+    expect(page.pictures).toEqual([]);
+    expect(page.texts.map((t) => [t.id, t.z])).toEqual([[1, 1], [3, 2], [4, 3], [5, 4], [7, 5]]);
+    expect(r.calls).toHaveLength(1);
+  });
+
+  it('sends one text call when only the under line changed', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen());
+    r.clear();
+    await renderer.show(screen({ under: { text: 'Not sent yet.', level: 2 } }));
+    expect(r.calls).toEqual([{ c: 'text', id: 4, name: 'under', text: 'Not sent yet.', level: 2 }]);
+  });
+
+  it('sends one text call when only a level changed', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen());
+    r.clear();
+    await renderer.show(screen({ right: { text: 'Telegram', level: 4 } }));
+    expect(r.calls).toEqual([{ c: 'text', id: 2, name: 'right', text: 'Telegram', level: 4 }]);
+  });
+
+  it('sends one picture call and no text call when only the pose changed', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen());
+    r.clear();
+    await renderer.show(screen({ fidget: { pose: 'dig', frame: 1, dim: 0 } }));
+    expect(r.calls).toEqual([{ c: 'picture', id: 20, name: 'fidget', png: 'pose dig 1 0' }]);
+    r.clear();
+    await renderer.show(screen({ fidget: { pose: 'dig', frame: 1, dim: 2 } }));
+    expect(r.calls).toEqual([{ c: 'picture', id: 20, name: 'fidget', png: 'pose dig 1 2' }]);
+  });
+
+  it('sends the mark again when its kind or its level changed', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen());
+    r.clear();
+    await renderer.show(screen({ title: { text: '      Message', level: 4, mark: 'bubble', markLevel: 1 } }));
+    expect(r.calls).toEqual([{ c: 'picture', id: 21, name: 'mark', png: 'mark bubble 1' }]);
+    r.clear();
+    await renderer.show(screen({ title: { text: '      Message', level: 4, mark: 'sent', markLevel: 1 } }));
+    expect(r.calls).toEqual([{ c: 'picture', id: 21, name: 'mark', png: 'mark sent 1' }]);
+  });
+
+  it('sends nothing for a screen that did not change', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen());
+    r.clear();
+    await renderer.show(screen());
+    expect(r.calls).toEqual([]);
+  });
+
+  it('goes from a catch to a draft with the same mark, right label and one line of words without a page', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen({ under: { text: '└  Mia, on Telegram', level: 1 }, step: { text: '└  writing it…', level: 2 } }));
+    r.clear();
+    await renderer.show(
+      screen({
+        title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 },
+        words: { text: 'Running late.', full: 'Running late.', level: 4, pace: 150 },
+        fidget: { pose: 'read', frame: 0, dim: 0 },
+      }),
+    );
+    expect(r.calls.filter((c) => c.c === 'page')).toEqual([]);
+    expect(r.calls).toEqual([
+      { c: 'text', id: 1, name: 'title', text: '      To Mia', level: 4 },
+      { c: 'text', id: 3, name: 'words', text: 'Running late.', level: 4 },
+      { c: 'text', id: 4, name: 'under', text: '', level: 2 },
+      { c: 'text', id: 5, name: 'step', text: '', level: 2 },
+      { c: 'picture', id: 20, name: 'fidget', png: 'pose read 0 0' },
+    ]);
+  });
+
+  it('makes a new page when the words grow from one line to two', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen());
+    r.clear();
+    const long = 'tell Mia I am running about ten minutes late because the train stopped';
+    await renderer.show(screen({ words: { text: 'tell Mia', full: long, level: 4, pace: 165 } }));
+    const pages = r.pages();
+    expect(pages).toHaveLength(1);
+    const words = pages[0].texts.find((t) => t.name === 'words');
+    expect(words).toMatchObject({ y: 44, h: 57, text: 'tell Mia' });
+    expect(pages[0].texts.find((t) => t.name === 'under')).toMatchObject({ y: 44 + 54 + 6 });
+    expect(pages[0].texts.find((t) => t.name === 'step')).toMatchObject({ y: 44 + 81 + 6 });
+    expect(r.calls.filter((c) => c.c === 'picture')).toHaveLength(2);
+  });
+
+  it('places the right label by its width', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen({ right: { text: 'X', level: 1 } }));
+    await renderer.show(screen({ right: { text: 'Google Chat', level: 1 } }));
+    const [first, second] = r.pages().map((p) => p.texts.find((t) => t.name === 'right'));
+    expect(first).toMatchObject({ x: 560, y: 5, w: 14, h: 30, text: 'X' });
+    expect(second).toMatchObject({ x: 568 - 88, y: 5, w: 94, h: 30, text: 'Google Chat' });
+  });
+
+  it('cuts a right label to 200 px', async () => {
+    const r = recorder();
+    await createRenderer(r.bridge, art, measure).show(screen({ right: { text: 'A network with a very long name indeed', level: 1 } }));
+    const right = r.pages()[0].texts.find((t) => t.name === 'right')!;
+    expect(right.text.endsWith('…')).toBe(true);
+    expect(measure.width(right.text)).toBeLessThanOrEqual(200);
+    expect(right.x).toBe(568 - measure.width(right.text));
+    expect(right.w).toBe(measure.width(right.text) + 6);
+  });
+
+  it('shows words that need six lines as four ending in …, with the under line below them', async () => {
+    const r = recorder();
+    const text = Array.from({ length: 24 }, () => 'extraordinarily').join(' ') + ' and then some more words';
+    expect(measure.lines(text, 556)).toBeGreaterThanOrEqual(6);
+    await createRenderer(r.bridge, art, measure).show(
+      screen({ words: { text, full: text, level: 4, pace: 150 }, under: { text: 'Not sent yet.', level: 2 } }),
+    );
+    const texts = r.pages()[0].texts;
+    const words = texts.find((t) => t.name === 'words')!;
+    expect(measure.lines(words.text, 556)).toBe(4);
+    expect(words.text.endsWith('…')).toBe(true);
+    expect(words.h).toBe(27 * 4 + 3);
+    expect(texts.find((t) => t.name === 'under')).toMatchObject({ y: 44 + 27 * 4 + 6, text: 'Not sent yet.' });
+    expect(texts.find((t) => t.name === 'step')).toMatchObject({ y: 44 + 27 * 5 + 6 });
+  });
+
+  it('cuts a 60-letter name to fit the title', async () => {
+    const r = recorder();
+    const name = 'Abcdefghij'.repeat(6);
+    await createRenderer(r.bridge, art, measure).show(screen({ title: { text: `      To ${name}`, level: 4, mark: 'bubble', markLevel: 4 } }));
+    const title = r.pages()[0].texts.find((t) => t.name === 'title')!;
+    expect(title.text.startsWith('      To Abc')).toBe(true);
+    expect(title.text.endsWith('…')).toBe(true);
+    expect(measure.width(title.text)).toBeLessThanOrEqual(324);
+  });
+
+  it('cuts the under and step lines to one line of 556 px', async () => {
+    const r = recorder();
+    const long = 'word '.repeat(40).trim();
+    await createRenderer(r.bridge, art, measure).show(screen({ under: { text: long, level: 2 }, step: { text: long, level: 2 } }));
+    for (const name of ['under', 'step']) {
+      const box = r.pages()[0].texts.find((t) => t.name === name)!;
+      expect(measure.lines(box.text, 556)).toBe(1);
+      expect(box.text.endsWith('…')).toBe(true);
+    }
+  });
+
+  it('makes a new page when the menu changes', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen());
+    r.clear();
+    await renderer.show(screen({ menu: [{ id: 1, name: 'Listen again' }, MENU[1]] }));
+    expect(r.pages()).toHaveLength(1);
+  });
+
+  it('draws the first and the newest of three screens shown while the first is drawing', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    r.hold();
+    const first = renderer.show(screen({ under: { text: 'one', level: 2 } }));
+    const second = renderer.show(screen({ under: { text: 'two', level: 2 } }));
+    const third = renderer.show(screen({ under: { text: 'three', level: 2 } }));
+    await Promise.resolve();
+    expect(r.calls).toHaveLength(1);
+    r.release();
+    await Promise.all([first, second, third]);
+    const unders = r.calls.flatMap((c) =>
+      c.c === 'page' ? [c.page.texts.find((t) => t.name === 'under')!.text] : c.c === 'text' && c.name === 'under' ? [c.text] : [],
+    );
+    expect(unders).toEqual(['one', 'three']);
+  });
+
+  it('sends the whole page again after reset', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen());
+    renderer.reset();
+    r.clear();
+    await renderer.show(screen());
+    expect(r.pages()).toHaveLength(1);
+    expect(r.calls.filter((c) => c.c === 'picture')).toHaveLength(2);
+  });
+});
