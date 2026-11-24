@@ -226,6 +226,21 @@ describe('a session', () => {
     expect(judgeCalls(s.fetch)[2].state.lens).toBeUndefined();
   });
 
+  it('a typed question about anything answers with no person and leaves the person on the lens', async () => {
+    const s = await sample({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 's_sophia' },
+      scan: { 'The venue is the old boathouse on Rantatie, doors at seven': 0.9 },
+      lines: [{ words: ['The old boathouse on Rantatie.'] }, { words: ['About 330 metres tall.'] }],
+    });
+    await s.session.onText(say('What did Sophia say about the venue?'));
+    s.script.judge = { for_fidget: 0.2, verb: 'ask', person: 'none', about: 'world' };
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    expect(s.events.at(-1)).toEqual({ t: 'answer', text: 'About 330 metres tall.', person: null, source: null });
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_sophia' };
+    await s.session.onText(say('Tell her I will be there'));
+    expect(judgeCalls(s.fetch)[2].state.lens).toBe('A card about «Sophia Lind» is on the lens.');
+  });
+
   it('moves to the next person on other(), and sends only the newest draft', async () => {
     const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none' }, words: ['Running late, sorry!'] });
     await s.session.onText(say('Tell Sofia I am late'));

@@ -14,7 +14,7 @@ export interface TurnDeps { inbox: Inbox; jev: Jev; writer: Writer; emit: (e: Se
 
 export type TurnEnd =
   | { kind: 'draft'; id: string; person: InboxPerson; text: string }
-  | { kind: 'answer'; person: InboxPerson }
+  | { kind: 'answer'; person: InboxPerson | null }   // null: the answer is not about one chat
   | { kind: 'command'; command: 'scratch' | 'off_record' }
   | { kind: 'nothing' };
 
@@ -227,11 +227,15 @@ export class Turn {
     const said = choice(answers.verb);
     const verb: Verb = said && said.p >= BAR.pick && VERBS.includes(said.choice as Verb) ? (said.choice as Verb) : 'none';
     if (verb === 'scratch' || verb === 'off_record') return { kind: 'command', command: verb };
+    const chosen = this.choose(options, answers.person);
+    // A question about anything is honoured only for a held or typed line, and a tell to someone the line names stays a tell.
+    if (this.start.held && aboutOf(answers.about) === 'world' && (verb !== 'tell' || (!chosen && this.matched.length === 0))) return this.chat();
     if (verb === 'none') return this.notForFidget();
     if (verb === 'ask') this.about = aboutOf(answers.about);
+    if (this.about === 'world') return this.notForFidget();
     if (this.about === 'inbox') return this.inbox();
 
-    const person = this.choose(options, answers.person) ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
+    const person = chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
     if (!person) {
       this.emitCatch(verb);
       this.emit({ t: 'notfound', person: null });
@@ -282,6 +286,16 @@ export class Turn {
     const best = read.find((m) => !m.mine) ?? read[0];
     this.emit({ t: 'answer', text: result.text, person: toPerson(person, 0), source: sourceOf(best, person.network, read) });
     return { kind: 'answer', person };
+  }
+
+  /** A question that is not about the wearer's messages: Claude answers from what it knows, and nothing is read. */
+  private async chat(): Promise<TurnEnd> {
+    this.emitCatch('ask');
+    this.emit({ t: 'step', step: 'writing' });
+    const result = await this.write({ kind: 'chat', question: this.line, now: this.deps.now().toISOString() });
+    if (!result.ok) return this.failed(result.why, null);
+    this.emit({ t: 'answer', text: result.text, person: null, source: null });
+    return { kind: 'answer', person: null };
   }
 
   /** What is new with one person: their newest messages, with no scan. */

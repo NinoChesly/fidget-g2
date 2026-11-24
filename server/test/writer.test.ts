@@ -107,6 +107,8 @@ const INBOX: WriteJob = {
   ],
 };
 
+const CHAT: WriteJob = { kind: 'chat', question: 'How tall is the Eiffel Tower?', now: '2026-11-24T16:00:00Z' };
+
 describe('the writer', () => {
   it('sends Opus 5.5 in fast mode at low effort with the refusal fallback', async () => {
     const client = fakeClient([{ deltas: ['By the station', ' clock, at 17:40.'], stop: 'end_turn' }]);
@@ -215,6 +217,20 @@ describe('the writer', () => {
     const inbox = fakeClient([{ deltas: ['Not found.'] }]);
     expect(await createWriter({ client: inbox, zone: 'UTC', hedgeMs: 0 }).write(INBOX, () => {})).toEqual({ ok: true, text: 'Not found.' });
     expect(inbox.calls[0].params.system).toBe(systemFor('inbox'));
+  });
+
+  it('reads "Not found." as text for a chat, and keeps the 40-word guard', async () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
+    const write = (text: string) => createWriter({ client: fakeClient([{ deltas: [text] }]), zone: 'UTC', hedgeMs: 0 }).write(CHAT, () => {});
+    expect(await write('Not found.')).toEqual({ ok: true, text: 'Not found.' });
+    expect(await write(words(40))).toEqual({ ok: true, text: words(40) });
+    expect(await write(words(41))).toEqual({ ok: false, why: 'failed' });
+    const client = fakeClient([{ deltas: ['About 330', ' metres.'] }]);
+    const seen: string[] = [];
+    expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(CHAT, (s) => seen.push(s))).toEqual({ ok: true, text: 'About 330 metres.' });
+    expect(seen).toEqual(['About 330', 'About 330 metres.']);
+    expect(client.calls[0].params.system).toBe(systemFor('chat'));
+    expect(client.calls[0].params).not.toHaveProperty('tools');
   });
 
   it('keeps the 40-word runaway guard for a summary and the inbox', async () => {
@@ -335,6 +351,21 @@ describe('the prompts', () => {
     expect(s).toContain('Nobody has written today.');
     expect(s).toContain('Never reply "Not found."');
     expect(s).toContain('« »');
+  });
+
+  it('sets the rules for a question about anything', () => {
+    const s = systemFor('chat');
+    expect(s).toContain('24 words');
+    expect(s).toContain('from what you know');
+    expect(s).toContain('weather, news or prices');
+    expect(s).toContain('in one sentence');
+    expect(s).not.toContain('Not found.');
+    expect(s).toContain('« »');
+  });
+
+  it('quotes the question about anything, with the time now and nothing else', () => {
+    const u = userFor({ ...CHAT, question: 'What is » this «?' }, 'Europe/Helsinki');
+    expect(u).toBe('The wearer asks: «What is " this "?»\nIt is now Tue, 24 Nov 2026, 18:00.');
   });
 
   it('quotes the question, the person and the messages of a summary, with the time now', () => {

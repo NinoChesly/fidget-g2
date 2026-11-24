@@ -63,11 +63,12 @@ describe('the questions Fidget asks Jev', () => {
     expect(Object.keys(qs.person.criteria ?? {})).toEqual(['s_sophia', 'chat_sofia_1', 'none']);
   });
 
-  it('asks what a question is about: one fact, what is new with one person, or the whole inbox', () => {
+  it('asks what a question is about: one fact, what is new with one person, the whole inbox, or the world', () => {
     const about = judgeQuestions(PEOPLE).about;
     expect(about.type).toBe('choice');
-    expect(Object.keys(about.criteria ?? {})).toEqual(['fact', 'summary', 'inbox']);
+    expect(Object.keys(about.criteria ?? {})).toEqual(['fact', 'summary', 'inbox', 'world']);
     expect((about.criteria as Record<string, string>).inbox).toContain('who the viewer last talked to');
+    expect((about.criteria as Record<string, string>).world).toContain('not about the viewer\'s messages');
   });
 
   it('counts an about pick at 0.6 or more, and is a fact under that', () => {
@@ -75,6 +76,7 @@ describe('the questions Fidget asks Jev', () => {
     expect(aboutOf(pick('inbox', 0.6))).toBe('inbox');
     expect(aboutOf(pick('summary', 0.9))).toBe('summary');
     expect(aboutOf(pick('fact', 0.9))).toBe('fact');
+    expect(aboutOf(pick('world', 0.6))).toBe('world');
     expect(aboutOf(pick('inbox', 0.59))).toBe('fact');
     expect(aboutOf(pick('weather', 0.99))).toBe('fact');
     expect(aboutOf(pick('toString', 0.99))).toBe('fact');

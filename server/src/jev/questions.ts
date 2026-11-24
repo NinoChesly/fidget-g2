@@ -10,8 +10,8 @@ export { quoted } from '../quote';
 export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
-/** What a question asks for: one fact from a person, what is new with one person, or the inbox as a whole. */
-export type About = 'fact' | 'summary' | 'inbox';
+/** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, or none of the viewer's messages. */
+export type About = 'fact' | 'summary' | 'inbox' | 'world';
 
 const VIEWER = 'The viewer';
 const MAX_HITS = 6;
@@ -129,6 +129,7 @@ const ABOUT_CRITERIA: Record<About, string> = {
   fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer.',
   summary: 'The viewer asks what is new with one person, to be caught up on them, or for a summary of what that person wrote.',
   inbox: 'The viewer asks about the inbox as a whole and means no one person: who wrote, who the viewer last talked to, what they missed, or what or who is in it.',
+  world: 'The line is not about the viewer\'s messages or anyone they write to: a question or request about anything else, such as a fact, a word, an idea, a sum or a joke.',
 };
 
 /** What a question is about, when the judge picks it at the bar or over; a fact otherwise. */
@@ -147,7 +148,7 @@ export function judgeQuestions(people: InboxPerson[]): Record<string, JevQuestio
   return {
     for_fidget: forFidgetQuestion(false),
     verb: { type: 'choice', instructions: 'What does the viewer want the assistant to do?', criteria: { ...VERB_CRITERIA } },
-    about: { type: 'choice', instructions: 'If the line is a question, what is it about?', criteria: { ...ABOUT_CRITERIA } },
+    about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA } },
     person: personQuestion(people),
   };
 }

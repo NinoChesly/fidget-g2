@@ -282,7 +282,7 @@ export class Session {
         this.see(end.person);
         break;
       case 'answer':
-        this.see(end.person);
+        if (end.person) this.see(end.person);
         break;
       case 'command':
         // A command takes over too: the other turns stop and the draft goes.

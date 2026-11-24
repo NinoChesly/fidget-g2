@@ -482,3 +482,61 @@ describe('what is new with one person', () => {
     expect(writer.jobs.map((j) => j.kind)).toEqual(['summary', 'summary']);
   });
 });
+
+describe('a question about anything', () => {
+  const worldJudge = (verb: 'ask' | 'tell' | 'none' = 'ask', person = 'none') => ({ for_fidget: 0.3, verb, person, about: 'world' as const });
+
+  it('answers a held line from what Claude knows, with no person, no source and no read', async () => {
+    const { deps, events, writer, inbox, jev } = rig({ judge: worldJudge(), words: ['About 330', 'About 330 metres tall.'] });
+    const end = await new Turn(deps, start({ held: true })).final('How tall is the Eiffel Tower?');
+    expect(kinds(events)).toEqual(['catch', 'heard', 'step', 'catch', 'step', 'words', 'words', 'answer']);
+    expect(events[3]).toEqual({ t: 'catch', kind: 'ask' });
+    expect(events[4]).toEqual({ t: 'step', step: 'writing' });
+    expect(events.at(-1)).toEqual({ t: 'answer', text: 'About 330 metres tall.', person: null, source: null });
+    expect(writer.jobs).toEqual([{ kind: 'chat', question: 'How tall is the Eiffel Tower?', now: NOW.toISOString() }]);
+    expect(inbox.reads).toEqual([]);
+    expect(inbox.recents).toEqual([]);
+    expect(jev.calls).toHaveLength(1);
+    expect(end).toEqual({ kind: 'answer', person: null });
+  });
+
+  it('answers a held line the judge gives no verb', async () => {
+    const { deps, events } = rig({ judge: worldJudge('none'), words: ['Paris is the capital of France.'] });
+    expect(await new Turn(deps, start({ held: true })).final('Capital of France')).toEqual({ kind: 'answer', person: null });
+    expect(events.at(-1)).toEqual({ t: 'answer', text: 'Paris is the capital of France.', person: null, source: null });
+  });
+
+  it('answers "tell me" when it names nobody, but writes to a person it names', async () => {
+    const a = rig({ judge: worldJudge('tell'), words: ['Why did the scarecrow win a prize?'] });
+    expect(await new Turn(a.deps, start({ held: true })).final('Tell me a joke.')).toEqual({ kind: 'answer', person: null });
+    expect(a.writer.jobs[0].kind).toBe('chat');
+    const b = rig({ judge: worldJudge('tell', 's_mia'), words: ['Why did the scarecrow win a prize?'] });
+    expect(await new Turn(b.deps, start({ held: true })).final('Tell Mia a joke.')).toMatchObject({ kind: 'draft', person: { chat: 's_mia' } });
+    expect(b.writer.jobs[0].kind).toBe('tell');
+  });
+
+  it('leaves a line that was only overheard as not for Fidget, however sure the judge is', async () => {
+    const { deps, events, writer } = rig({ judge: { ...worldJudge(), for_fidget: 0.95 } });
+    expect(await new Turn(deps, start()).final('How tall is the Eiffel Tower?')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+    expect(writer.jobs).toHaveLength(0);
+  });
+
+  it('turns a declined or failed write into its event', async () => {
+    const a = rig({ judge: worldJudge(), writes: [{ result: { ok: false, why: 'declined' } }] });
+    expect(await new Turn(a.deps, start({ held: true })).final('How do I pick a lock?')).toEqual({ kind: 'nothing' });
+    expect(a.events.at(-1)).toEqual({ t: 'dismiss', why: 'declined' });
+    const b = rig({ judge: worldJudge(), writes: [{ result: { ok: false, why: 'failed' } }] });
+    await new Turn(b.deps, start({ held: true })).final('How tall is the Eiffel Tower?');
+    expect(b.events.at(-1)).toEqual({ t: 'error', kind: 'engine' });
+  });
+
+  it('gives back the same end on other()', async () => {
+    const { deps, events } = rig({ judge: worldJudge(), words: ['About 330 metres tall.'] });
+    const turn = new Turn(deps, start({ held: true }));
+    const first = await turn.final('How tall is the Eiffel Tower?');
+    const mark = events.length;
+    expect(await turn.other()).toEqual(first);
+    expect(events).toHaveLength(mark);
+  });
+});
