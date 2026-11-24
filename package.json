@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit"
+    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p bench --noEmit"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
