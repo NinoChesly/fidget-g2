@@ -1,0 +1,21 @@
+{
+  "package_id": "com.chesly.fidget",
+  "edition": "202601",
+  "name": "Fidget",
+  "version": "0.1.0",
+  "min_app_version": "2.2.10",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "supported_languages": ["en"],
+  "tagline": "Say it. Fidget handles your messages.",
+  "description": "Say a sentence with your glasses on and Fidget answers a question about your messages or writes a message for you. A message goes out only after you read it, tap, and let two seconds pass.",
+  "author": "Chesly",
+  "permissions": [
+    { "name": "g2-microphone", "desc": "Hear what you say to Fidget" },
+    {
+      "name": "network",
+      "desc": "Reach Fidget's server, which reads and sends your messages",
+      "whitelist": ["http://127.0.0.1:8787", "ws://127.0.0.1:8787"]
+    }
+  ]
+}

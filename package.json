@@ -8,11 +8,12 @@
   "workspaces": [
     "shared",
     "server",
-    "bench"
+    "bench",
+    "glasses"
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p bench --noEmit"
+    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p bench --noEmit && tsc -p glasses --noEmit"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

@@ -1,0 +1,62 @@
+import type { Person, Source } from '@fidget/shared';
+
+export type Level = 0 | 1 | 2 | 3 | 4;
+export type Mark = 'bubble' | 'sent' | 'bulb' | null;       // an open bubble, a full bubble, a lightbulb
+export type PoseName = 'idle' | 'hears' | 'catch' | 'idea' | 'todo' | 'done' | 'now' | 'dig' | 'read' | 'crack' | 'back' | 'pause' | 'sleep' | 'lost' | 'wave' | 'toss';
+export type Dim = 0 | 1 | 2 | 3;                              // 0 is full brightness
+
+export interface Line { text: string; level: Level; flash?: number }   // flash: when this line's text changes on a lit card it shows at level 4 for that many ms, then at its level
+export interface Screen {
+  title: Line & { mark: Mark; markLevel: Level };   // the mark has its own brightness
+  right: Line;
+  words: Line & { full: string; pace: number };   // text: what is shown now; full: the whole text the box is laid out for; pace: ms a word, 0 for all at once
+  under: Line;
+  step: Line;
+  hint: string;
+  fidget: { pose: PoseName; frame: number; dim: Dim } | null;
+  menu: { id: number; name: string }[];
+}
+
+export interface Motion { pose: PoseName; frames: number[]; ms: number; loop: boolean; arrive?: PoseName }   // the frames Fidget shows in order and how long each stays; arrive: the pose he shows while the lights come on
+
+export type ErrorKind = 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off' | 'offline';
+export type Card =
+  | { k: 'dark' }
+  | { k: 'splash' }
+  | { k: 'catch'; kind: 'tell' | 'ask' | null; heard: string; person: Person | null; step: 'finding' | 'reading' | 'further' | 'writing' | null }
+  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending' }   // id is null while it is being written
+  | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number }
+  | { k: 'failed'; person: Person; text: string; certain: boolean }
+  | { k: 'answer'; person: Person; text: string; source: Source | null }   // source is null while it is being written
+  | { k: 'source'; person: Person; text: string; source: Source }
+  | { k: 'notfound'; person: Person | null; heard: string }
+  | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired' }
+  | { k: 'offrecord' }
+  | { k: 'error'; kind: ErrorKind; retryIn?: number };
+
+export type Input =
+  | { t: 'tap' } | { t: 'double' } | { t: 'up' } | { t: 'down' }
+  | { t: 'hold'; on: boolean } | { t: 'front'; on: boolean } | { t: 'worn'; on: boolean } | { t: 'menu'; id: number };
+
+export const MENU = { record: 1, listen: 2 } as const;
+
+// Shapes that parts built side by side share (the bridge and the pictures are written in Tasks 2 and 3, and used in Task 5)
+export interface TextBox { id: number; name: string; x: number; y: number; w: number; h: number; text: string; level: Level; z: number; capture?: boolean }
+export interface PictureBox { id: number; name: string; x: number; y: number; w: number; h: number; z: number }
+export interface Page { texts: TextBox[]; pictures: PictureBox[]; menu: { id: number; name: string }[] }
+export interface Bridge {
+  page(page: Page): Promise<void>;                               // the first call creates, later calls rebuild
+  text(id: number, name: string, text: string, level: Level): Promise<void>;
+  picture(id: number, name: string, png: Uint8Array): Promise<void>;
+  mic(on: boolean): Promise<boolean>;                            // false when the glasses refuse
+  get(key: string): Promise<string>;
+  set(key: string, value: string): Promise<void>;
+  exit(): Promise<void>;                                         // the glasses' own "close this app?" dialogue
+  onInput(fn: (input: Input) => void): void;
+  onAudio(fn: (pcm: Uint8Array, role: 'self' | 'other' | 'unknown') => void): void;
+}
+export interface Art {
+  frames(pose: PoseName): number;                                  // how many frames the pose has
+  pose(pose: PoseName, frame: number, dim: Dim): Uint8Array;       // a 192 x 64 greyscale PNG; frame wraps around
+  mark(mark: 'bubble' | 'sent' | 'bulb', level: Level): Uint8Array;   // a 20 x 20 greyscale PNG
+}
