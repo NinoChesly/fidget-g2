@@ -87,6 +87,16 @@ describe('the Chesly inbox', () => {
     expect(calls[0].url).toBe('https://api.chesly.app/v1/messages/msg_1');
   });
 
+  it('reads a failure that does not say it is certain as uncertain', async () => {
+    const { fetch } = fake([
+      { status: 200, json: { id: 'msg_1', delivery: { status: 'failed', error: null } } },
+      { status: 200, json: { id: 'msg_1', delivery: { status: 'failed', error: { code: 'unknown' } } } },
+      { status: 200, json: { id: 'msg_1', delivery: { status: 'failed' } } },
+    ]);
+    const inbox = createCheslyInbox({ key: 'k', fetch });
+    for (let i = 0; i < 3; i += 1) expect(await inbox.delivery('msg_1')).toEqual({ status: 'failed', certain: false });
+  });
+
   it('reads a certain failure and a delivered message', async () => {
     const { fetch } = fake([
       { status: 200, json: { id: 'msg_1', delivery: { status: 'failed', error: { code: 'rejected', certain: true } } } },

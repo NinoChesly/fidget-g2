@@ -107,12 +107,17 @@ export async function openScribe(
   sock.addEventListener('close', () => fail('down'));
   sock.addEventListener('error', () => fail('down'));
 
+  // A socket the far side is closing can throw on send before its close event arrives: that is the socket going down.
+  const send = (data: string) => {
+    try { sock.send(data); } catch { fail('down'); }
+  };
+
   return {
     audio(pcm) {
-      if (open && pcm.length > 0) sock.send(chunk(base64(pcm), false));
+      if (open && pcm.length > 0) send(chunk(base64(pcm), false));
     },
     commit() {
-      if (open) sock.send(chunk('', true));
+      if (open) send(chunk('', true));
     },
     close() {
       open = false;

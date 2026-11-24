@@ -29,6 +29,13 @@ export function anthropicClient(apiKey: string): AnthropicLike {
 }
 
 const FAILED: WriteResult = { ok: false, why: 'failed' };
+/** The longest draft and answer the Global Constraints allow; a longer one is not shown as a result. */
+export const MAX_WORDS = { tell: 16, ask: 14 } as const;
+const NOT_FOUND = 'not found.';
+
+function wordCount(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
 
 function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
@@ -99,6 +106,7 @@ export function createWriter(opts: {
           if (o.stop === 'refusal') return { ok: false, why: 'declined' };
           if (!o.text) return FAILED;
           if (job.kind === 'ask' && /^not found\.?$/i.test(o.text)) return { ok: false, why: 'notfound' };
+          if (wordCount(o.text) > MAX_WORDS[job.kind]) return FAILED;
           return { ok: true, text: o.text };
         };
 
@@ -124,7 +132,9 @@ export function createWriter(opts: {
                 }
                 text += ev.delta.text;
                 const now = clean(text);
-                if (now && now !== shown) {
+                // An answer that may still turn out to be "Not found." is held back until it cannot.
+                const maybeNotFound = job.kind === 'ask' && NOT_FOUND.startsWith(now.toLowerCase());
+                if (now && now !== shown && !maybeNotFound) {
                   shown = now;
                   onWords(now);
                 }

@@ -84,7 +84,7 @@ export function personKey(p: InboxPerson): string {
 
 function personQuestion(people: InboxPerson[]): JevQuestion {
   const criteria: Record<string, string> = {};
-  for (const p of people) criteria[personKey(p)] = `The line means ${p.name}, on ${p.network}, or a name that sounds like it.`;
+  for (const p of people) criteria[personKey(p)] = `The line means ${quoted(p.name)}, on ${p.network}, or a name that sounds like it.`;
   criteria.none = 'The line names nobody in this list, or it is not clear who it means.';
   return {
     type: 'choice',
@@ -143,7 +143,7 @@ export function lineState(line: string, now: Date, zone: string, lens: InboxPers
     line: quoted(line),
     now: nowLine(now, zone),
   };
-  if (lens) state.lens = `A card about ${lens.name} is on the lens.`;
+  if (lens) state.lens = `A card about ${quoted(lens.name)} is on the lens.`;
   return state;
 }
 
@@ -159,7 +159,8 @@ export function scanState(question: string, now: Date, zone: string): Record<str
 
 /** One noul question per message, newest first as the inbox gives them: m0, m1, … */
 export function scanQuestions(messages: InboxMessage[], who: string, zone: string): Record<string, JevQuestion> {
-  const author = (m: InboxMessage) => (m.mine ? VIEWER : who || m.from);
+  // Names are written by other people too, so they reach Jev quoted, like the messages.
+  const author = (m: InboxMessage) => (m.mine ? VIEWER : quoted(who || m.from));
   const out: Record<string, JevQuestion> = {};
   messages.forEach((m, i) => {
     let text = `${author(m)} wrote on ${when(new Date(m.at), zone)}: ${quoted(m.text)}`;

@@ -54,3 +54,22 @@ export class MeterCore {
     }
   }
 }
+
+/**
+ * One session's way of asking the meter about the daily Jev cap. A meter call that fails once or twice reads as
+ * allowed, so a hiccup does not end a demo; from the third failure in a row it reads as refused, so a broken meter
+ * cannot leave the owner's keys without a cap.
+ */
+export function guardedJevCap(ask: (tokens: number) => Promise<boolean>, failuresAllowed = 2): (tokens: number) => Promise<boolean> {
+  let failures = 0;
+  return async (tokens) => {
+    try {
+      const allowed = await ask(tokens);
+      failures = 0;
+      return allowed;
+    } catch {
+      failures += 1;
+      return failures <= failuresAllowed;
+    }
+  };
+}

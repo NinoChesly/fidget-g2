@@ -62,7 +62,8 @@ function readDelivery(value: unknown): Delivery {
   const d = value as unknown as ApiDelivery;
   if (d.status !== 'queued' && d.status !== 'sent' && d.status !== 'delivered' && d.status !== 'failed') throw new InboxError('down');
   if (d.status !== 'failed') return { status: d.status, certain: true };
-  return { status: 'failed', certain: d.error?.certain !== false };
+  // Only a failure the API says is certain reads as certainly not sent: otherwise the message may still have gone.
+  return { status: 'failed', certain: d.error?.certain === true };
 }
 
 function isDirectPerson(chat: unknown): chat is ApiChat {

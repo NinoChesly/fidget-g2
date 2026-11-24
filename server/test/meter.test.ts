@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MeterCore } from '../src/meter';
+import { MeterCore, guardedJevCap } from '../src/meter';
 
 describe('MeterCore', () => {
   it('lets an address open 60 sessions a minute and refuses the 61st', () => {
@@ -17,5 +17,15 @@ describe('MeterCore', () => {
     expect(m.jev(10, '2026-11-26')).toEqual({ allowed: true, total: 10 });
     m.restore('2026-11-27', 95);
     expect(m.jev(10, '2026-11-27')).toEqual({ allowed: false, total: 105 });
+  });
+
+  it('reads a failing meter as allowed twice, then as refused', async () => {
+    let fail = true;
+    const cap = guardedJevCap(async () => { if (fail) throw new Error('meter down'); return true; });
+    expect([await cap(1), await cap(1), await cap(1)]).toEqual([true, true, false]);
+    fail = false;
+    expect(await cap(1)).toBe(true);
+    fail = true;
+    expect(await cap(1)).toBe(true);   // the count starts over after an answer
   });
 });

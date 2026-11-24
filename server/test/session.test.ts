@@ -235,7 +235,7 @@ describe('a session', () => {
     expect(s.events.at(-1)).toMatchObject({ t: 'answer', person: { name: 'Sophia Lind' } });
     expect(judgeCalls(s.fetch)[0].state.lens).toBeUndefined();
     await s.session.onText(say('Tell her I will be there'));
-    expect(judgeCalls(s.fetch)[1].state.lens).toBe('A card about Sophia Lind is on the lens.');
+    expect(judgeCalls(s.fetch)[1].state.lens).toBe('A card about «Sophia Lind» is on the lens.');
     await s.clock.advance(LENS_LIFE_MS + 1);
     await s.session.onText(say('Tell her I will be there'));
     expect(judgeCalls(s.fetch)[2].state.lens).toBeUndefined();
@@ -438,19 +438,172 @@ describe('a session', () => {
     expect(s.connect.opened[2].sock.closed).toBe(1);
   });
 
-  it('reports a speech error once, closes it, and opens again on the next frame', async () => {
+  it('a speech socket that had worked and closes is opened again without an error', async () => {
     const s = await sample(MIA_TELL);
     s.session.onAudio(frame());
     await flush();
     const { sock } = s.connect.opened[0];
-    sock.message({ message_type: 'auth_error', error: 'bad key' });
+    sock.message({ message_type: 'partial_transcript', text: 'Hmm' });
     sock.fire('close');
     await flush();
-    expect(s.events.filter((e) => e.t === 'error')).toEqual([{ t: 'error', kind: 'speech' }]);
-    expect(sock.closed).toBe(1);
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([]);
     s.session.onAudio(frame());
     await flush();
     expect(s.connect.opened).toHaveLength(2);
     expect(chunks(s.connect.opened[1].sock)).toHaveLength(1);
+
+    // open for 3 seconds without a line also counts as having worked
+    await s.clock.advance(3_000);
+    s.connect.opened[1].sock.fire('close');
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(3);
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([]);
+  });
+
+  it('waits before opening speech to text again', async () => {
+    const s = await sample(MIA_TELL);
+    const errors = () => s.events.filter((e) => e.t === 'error');
+    s.session.onAudio(frame());
+    await flush();
+    s.connect.opened[0].sock.message({ message_type: 'auth_error', error: 'bad key' });
+    s.connect.opened[0].sock.fire('close');
+    await flush();
+    expect(errors()).toEqual([{ t: 'error', kind: 'speech' }]);
+    expect(s.connect.opened[0].sock.closed).toBe(1);
+    for (let t = 0; t < 1_900; t += 100) {
+      s.session.onAudio(frame());
+      await s.clock.advance(100);
+    }
+    expect(s.connect.opened).toHaveLength(1);                   // 1.9 s: nothing opened, the frames are dropped
+    await s.clock.advance(100);
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(2);                   // 2 s: opens again
+    s.connect.opened[1].sock.message({ message_type: 'auth_error', error: 'bad key' });
+    await flush();
+    expect(errors()).toHaveLength(2);
+    await s.clock.advance(3_900);
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(2);                   // the second wait is 4 s
+    await s.clock.advance(100);
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(3);
+    expect(errors()).toHaveLength(2);                           // one error per failed open
+  });
+
+  it('the wait starts over once speech to text has worked', async () => {
+    const s = await sample(MIA_TELL);
+    const fail = (i: number) => s.connect.opened[i].sock.message({ message_type: 'auth_error', error: 'x' });
+    s.session.onAudio(frame());
+    await flush();
+    fail(0);                                                    // wait 2 s, the next would be 4 s
+    await s.clock.advance(2_000);
+    s.session.onAudio(frame());
+    await flush();
+    s.connect.opened[1].sock.message({ message_type: 'partial_transcript', text: 'Hmm' });
+    s.connect.opened[1].sock.fire('close');                     // had worked: no wait
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(3);
+    fail(2);
+    await s.clock.advance(1_900);
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(3);
+    await s.clock.advance(100);
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened).toHaveLength(4);                   // 2 s again, not 4
+  });
+
+  it('a line that is not for Fidget leaves the waiting draft', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d1 = drafts(s.events)[0];
+    const mark = s.events.length;
+    s.script.judge = { for_fidget: 0.2, verb: 'tell', person: 's_leo' };
+    await s.session.heard('Leo, pass me that salt please.', true);
+    expect(s.events).toHaveLength(mark);
+    await s.session.onText(send(d1.id));
+    expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
+  });
+
+  it('a line that is not for Fidget does not stop the line in flight', async () => {
+    const s = await sample({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 's_sophia' },
+      scan: { 'The venue is the old boathouse on Rantatie, doors at seven': 0.9 },
+      lines: [{ words: ['The old boathouse on Rantatie.'], hold: true }],
+    });
+    const asking = s.session.onText(say('What did Sophia say about the venue?'));
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    expect(s.anthropic.calls).toHaveLength(1);
+    s.script.judge = { for_fidget: 0.2, verb: 'none', person: 'none' };
+    await s.session.heard('Leo, pass me that salt please.', true);
+    s.anthropic.release();
+    await asking;
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: 'The old boathouse on Rantatie.' });
+  });
+
+  it('a line for Fidget replaces the waiting draft', async () => {
+    const s = await sample({ ...MIA_TELL, lines: [{ words: ['Ten minutes late!'] }, { words: ['Twenty minutes late!'] }] });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d1 = drafts(s.events)[0];
+    await s.session.onText(say('Tell Mia I am twenty minutes late.'));
+    const d2 = drafts(s.events)[1];
+    expect(d2.text).toBe('Twenty minutes late!');
+    await s.session.onText(send(d1.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    await s.session.onText(send(d2.id));
+    expect(kinds(s.events.slice(-2))).toEqual(['sending', 'sent']);
+    expect(s.inboxSends).toEqual([{ chat: 's_mia', text: 'Twenty minutes late!', key: d2.id }]);
+  });
+
+  it('scratch that drops the waiting draft while another line is being judged', async () => {
+    const s = await sample({ ...MIA_TELL, holdLine: 'pass me' });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d1 = drafts(s.events)[0];
+    const judged = s.session.heard('Leo, pass me that salt please.', true);
+    for (let i = 0; i < 50 && judgeCalls(s.fetch).length < 2; i += 1) await settle();
+    expect(judgeCalls(s.fetch)).toHaveLength(2);
+    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none' };
+    await s.session.heard('Scratch that.', true);
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'scratched' });
+    s.fetch.release();
+    await judged;
+    await flush();
+    expect(s.events.filter((e) => e.t === 'dismiss')).toEqual([{ t: 'dismiss', why: 'scratched' }]);
+    await s.session.onText(send(d1.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    expect(s.inboxSends).toEqual([]);
+  });
+
+  it('a line heard whole during a hold does not make the next spoken line held', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText('{"t":"hold","on":true}');
+    await s.session.heard('Tell Mia I am ten minutes late.', true);
+    const d1 = drafts(s.events)[0];
+    expect(d1).toBeTruthy();
+    await s.session.onText('{"t":"hold","on":false}');
+    const mark = s.events.length;
+    s.script.judge = { for_fidget: 0.2, verb: 'tell', person: 's_leo' };
+    await s.clock.advance(1_000);
+    await s.session.heard('Leo, pass me that salt please.', false);
+    await s.session.heard('Leo, pass me that salt please.', true);
+    expect(s.events).toHaveLength(mark);
+    await s.session.onText(send(d1.id));
+    expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
+  });
+
+  it('counts the speech-to-text open and the meter toward the call budget', async () => {
+    const s = await sample({ ...MIA_TELL, callBudget: 4 });
+    s.session.onAudio(frame());                                       // one
+    await flush();
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));   // a judge, its meter call and a write: four
+    expect(kinds(s.events)).not.toContain('renew');                   // a draft waits
+    await s.session.onText('{"t":"drop"}');
+    expect(s.events.filter((e) => e.t === 'renew')).toHaveLength(1);
   });
 });

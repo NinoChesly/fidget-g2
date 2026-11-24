@@ -70,13 +70,16 @@ export function userFor(job: WriteJob, zone: string): string {
   ].join('\n');
 }
 
+// Every emoji piece: pictographs, skin tones, flags, keycap marks, tag letters (subdivision flags) and the variation
+// selector, with a joiner that follows one. A joiner elsewhere stays: some scripts need it.
+const EMOJI = /(?:[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u20E3\uFE0F\u{E0020}-\u{E007F}]+\u200D?)+/gu;
+
 const WRAPS: [string, string][] = [['"', '"'], ['“', '”'], ['«', '»']];
 
 /** One line, no wrapping quotes, no emoji. */
 export function clean(text: string): string {
   let out = text
-    .replace(/\p{Extended_Pictographic}/gu, '')
-    .replace(/️/g, '')
+    .replace(EMOJI, '')
     .replace(/\s+/g, ' ')
     .trim();
   for (const [open, close] of WRAPS) {

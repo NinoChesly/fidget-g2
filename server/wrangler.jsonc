@@ -19,6 +19,8 @@
   ],
   "vars": {
     "SAMPLE_OFF": "0",
+    // Counts every outbound call a session makes: Jev, the Chesly inbox, Claude (hedges included),
+    // each speech-to-text open and each call to the meter. 40 leaves room under the free plan's 50.
     "CALL_BUDGET": "40",
     "OPENS_PER_MINUTE": "60",
     "JEV_SAMPLE_TOKENS_PER_DAY": "25000000",

@@ -71,10 +71,12 @@ export class Turn {
   private picking: Promise<void> | null = null;            // a pick from a partial line, in flight
   private picked: InboxPerson | null = null;
   private matched: InboxPerson[] = [];                     // everyone the line may mean, newest first
+  private readonly queried = new Set<string>();            // the queries already looked up
   private reads = new Map<string, Promise<InboxMessage[]>>();   // newest 100 of a chat, read once
   private early: { chat: string; question: string; hits: Promise<{ hits: InboxMessage[]; read: InboxMessage[] }> } | null = null;
   private ended = false;                                   // final() has been called: partial lines no longer count
   private line = '';
+  private finalShown = false;                              // the whole line has been sent as heard
   private verb: 'ask' | 'tell' | null = null;
   private current: InboxPerson | null = null;
   private last: TurnEnd = NOTHING;
@@ -119,12 +121,12 @@ export class Turn {
   private async pickEarly(text: string, candidates: string[]): Promise<void> {
     const people = await this.lookup(candidates.map((n) => n.split(/\s+/)[0]));
     if (this.cancelled || people.length === 0 || this.picked) return;
+    this.merge(people);
     const { answers } = await this.deps.jev.ask(lineState(text, this.deps.now(), this.deps.zone, this.start.lens), partialQuestions(people));
     if (this.cancelled || this.picked) return;
     const person = this.choose(people, answers.person);
     if (!person) return;
     this.picked = person;
-    this.matched = people;
     this.readOf(person.chat);
     if (this.start.held || (noul(answers.for_fidget) ?? 0) >= BAR.early) {
       this.emitCatch(null);
@@ -140,20 +142,28 @@ export class Turn {
     this.check();
     this.line = line;
 
-    this.emit({ t: 'heard', text: line, final: true });
+    // What was heard goes to the lens only inside a catch: at once when one is already out.
+    if (this.caught) this.showFinal();
     if (this.start.held && !this.caught) {
       this.emitCatch(null);
       if (!this.picked) this.emit({ t: 'step', step: 'finding' });
     }
 
-    if (!this.picked) {
-      const candidates = candidateNames(line, this.deps.names);
-      const queries = candidates.length > 0 ? candidates.map((n) => n.split(/\s+/)[0]) : capitalWords(line);
-      this.matched = queries.length > 0 ? await this.lookup(queries) : [];
+    // The whole line is always looked up: a half-said line's pick is only a head start, and the name may have changed.
+    const candidates = candidateNames(line, this.deps.names);
+    const queries = candidates.length > 0 ? candidates.map((n) => n.split(/\s+/)[0]) : capitalWords(line);
+    const fresh = [...new Set(queries)].filter((q) => !this.queried.has(q));
+    if (fresh.length > 0) {
+      const more = await this.lookup(fresh);
       this.check();
+      this.merge(more);
     }
+    // A line that names someone nobody in the inbox matches goes to the lens person only when the judge says it means them.
+    const named = queries.length > 0;
+    const lens = this.start.lens;
+    const options = this.matched.length === 0 && lens ? [lens] : this.matched;
 
-    const judging = this.deps.jev.ask(lineState(line, this.deps.now(), this.deps.zone, this.start.lens), judgeQuestions(this.matched));
+    const judging = this.deps.jev.ask(lineState(line, this.deps.now(), this.deps.zone, lens), judgeQuestions(options));
     if (this.picked && looksLikeQuestion(line)) {
       const chat = this.picked.chat;
       this.early = { chat, question: line, hits: kept(this.scan(chat, line)) };
@@ -168,7 +178,7 @@ export class Turn {
     if (verb === 'scratch' || verb === 'off_record') return { kind: 'command', command: verb };
     if (verb === 'none') return this.notForFidget();
 
-    const person = this.choose(this.matched, answers.person) ?? this.picked ?? newestFirst(this.matched)[0] ?? this.start.lens;
+    const person = this.choose(options, answers.person) ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
     if (!person) {
       this.emitCatch(verb);
       this.emit({ t: 'notfound', person: null });
@@ -245,10 +255,18 @@ export class Turn {
 
   /** Looks the queries up in parallel; everyone found, once each, newest first. */
   private async lookup(queries: string[]): Promise<InboxPerson[]> {
+    for (const q of queries) this.queried.add(q);
     const found = await Promise.all([...new Set(queries)].map((q) => this.deps.inbox.people(q)));
     const byChat = new Map<string, InboxPerson>();
     for (const p of found.flat()) if (!byChat.has(p.chat)) byChat.set(p.chat, p);
     return newestFirst([...byChat.values()]);
+  }
+
+  /** Adds people to everyone the line may mean, once each, newest first. */
+  private merge(people: InboxPerson[]): void {
+    const byChat = new Map(this.matched.map((p) => [p.chat, p] as const));
+    for (const p of people) if (!byChat.has(p.chat)) byChat.set(p.chat, p);
+    this.matched = newestFirst([...byChat.values()]);
   }
 
   /** The person a choice answer picks at the bar or over, if it is one of these people. */
@@ -303,6 +321,14 @@ export class Turn {
   private emitCatch(kind: 'tell' | 'ask' | null): void {
     this.caught = true;
     this.emit({ t: 'catch', kind });
+    this.showFinal();
+  }
+
+  /** The whole line, once per turn, right after a catch. */
+  private showFinal(): void {
+    if (!this.line || this.finalShown) return;
+    this.finalShown = true;
+    this.emit({ t: 'heard', text: this.line, final: true });
   }
 
   private emitPerson(p: InboxPerson): void {

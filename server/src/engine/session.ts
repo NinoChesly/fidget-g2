@@ -29,6 +29,9 @@ const POLL_FOR_MS = 5_000;
 const STT_IDLE_MS = 60_000;         // speech to text closes after a minute without audio
 const HOLD_TAIL_MS = 5_000;         // a committed line this soon after a hold ends still counts as held
 const STT_BUFFER_MAX = 200;         // frames kept while the socket opens (a few seconds of audio)
+const STT_WORKED_MS = 3_000;        // a socket open this long had worked, even if no line came
+const STT_WAIT_FIRST_MS = 2_000;    // the wait after a failed open: 2 s, then 4, 8, 16, and 30 from then on
+const STT_WAIT_MAX_MS = 30_000;
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
 
@@ -49,10 +52,11 @@ export class Session {
   private renewed = false;
   private calls = 0;
 
-  private pending: Turn | null = null;   // a spoken line still coming in
-  private running: Turn | null = null;   // a line that has ended, being worked on
-  private last: Turn | null = null;      // the latest line, for `other`
+  private pending: Turn | null = null;          // a spoken line still coming in
+  private readonly running = new Set<Turn>();   // lines that have ended, being judged or worked on
+  private last: Turn | null = null;             // the last turn that took over, for `other`
   private readonly dead = new WeakSet<Turn>();
+  private readonly tookOver = new WeakSet<Turn>();
   private draft: Waiting | null = null;
   private sending = 0;
   private lens: { person: InboxPerson; at: number } | null = null;
@@ -65,6 +69,11 @@ export class Session {
   private sttGen = 0;                                // bumps on every close, so a late open is thrown away
   private sttIdle: unknown = null;
   private holdTail: unknown = null;                  // the hold just ended; its committed line is still coming
+  private holdFinal = false;                         // a whole line was heard during the current hold
+  private sttWorked = false;                         // this socket delivered a line
+  private sttOpenedAt: number | null = null;
+  private sttWait = STT_WAIT_FIRST_MS;               // the wait after the next failed open
+  private sttWaitUntil = 0;                          // no new open before this time
 
   constructor(private readonly deps: SessionDeps) {}
 
@@ -109,14 +118,15 @@ export class Session {
       this.stt.audio(pcm);
     } else if (this.sttOpening) {
       if (this.sttOpening.length < STT_BUFFER_MAX) this.sttOpening.push(pcm);
-    } else {
+    } else if (this.deps.now().getTime() >= this.sttWaitUntil) {
       this.openStt(pcm);
-    }
+    }                                                 // else: waiting after a failed open, the frame is dropped
   }
 
   close(): void {
     if (this.closed) return;
     this.closeStt();
+    this.clearSttWait();
     this.cancelAll();
     this.forgetDraft();
     for (const h of this.timers) this.deps.clearTimer(h);
@@ -129,6 +139,7 @@ export class Session {
     if (this.closed || !this.inbox || this.stopped || this.offRecord) return;
     const held = this.holding || this.holdTail !== null;
     if (final) this.endHoldTail();
+    if (final && this.holding) this.holdFinal = true;
     if (!final) {
       if (!this.pending) this.pending = this.newTurn(held);
       this.pending.partial(text);
@@ -173,36 +184,56 @@ export class Session {
 
   // ---- lines ----
 
+  /** A turn takes over at its first event: the other turns stop and the waiting draft goes, before the event is out. */
   private newTurn(held: boolean): Turn {
-    return new Turn({ ...this.turnDeps!, emit: (e) => this.emit(e) }, { held, lens: this.lensPerson() });
+    const turn: Turn = new Turn({
+      ...this.turnDeps!,
+      emit: (e) => {
+        if (!this.tookOver.has(turn)) this.takeOver(turn);
+        this.emit(e);
+      },
+    }, { held, lens: this.lensPerson() });
+    return turn;
   }
 
-  /** A line that has ended. It replaces the line in flight and the draft that waits, unless it is not a sentence. */
+  private takeOver(turn: Turn): void {
+    this.tookOver.add(turn);
+    if (this.pending && this.pending !== turn) {
+      this.kill(this.pending);
+      this.pending = null;
+    }
+    for (const t of this.running) {
+      if (t === turn) continue;
+      this.kill(t);
+      this.running.delete(t);
+    }
+    this.forgetDraft();
+    this.last = turn;
+  }
+
+  /** A line that has ended. It changes nothing until its turn takes over, so a line not for Fidget leaves everything be. */
   private async line(text: string, held: boolean, started: Turn | null = null): Promise<void> {
     const words = text.trim().split(/\s+/).filter(Boolean).length;
     if (words === 0 || (words < 2 && !held)) {
       if (started) this.kill(started);
       return;
     }
-    this.cancelAll(started);
-    this.forgetDraft();
     const turn = started ?? this.newTurn(held);
-    this.running = turn;
-    this.last = turn;
+    this.running.add(turn);
     const end = await turn.final(text);
-    if (this.running === turn) this.running = null;
+    this.running.delete(turn);
     this.ended(turn, end);
   }
 
   private async other(): Promise<void> {
     const turn = this.last;
-    if (!turn || this.running || this.dead.has(turn)) return;
+    if (!turn || this.running.has(turn) || turn === this.pending || this.dead.has(turn)) return;
     const stash = this.draft;
     if (stash) this.deps.clearTimer(stash.timer);
     this.draft = null;
-    this.running = turn;
+    this.running.add(turn);
     const end = await turn.other();
-    if (this.running === turn) this.running = null;
+    this.running.delete(turn);
     if (stash && end.kind === 'draft' && end.id === stash.id) {
       if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at);
       return;
@@ -221,10 +252,12 @@ export class Session {
         this.see(end.person);
         break;
       case 'command':
+        // A command takes over too: the other turns stop and the draft goes.
+        if (!this.tookOver.has(turn)) this.takeOver(turn);
         if (end.command === 'scratch') {
-          this.forgetDraft();
           this.emit({ t: 'dismiss', why: 'scratched' });
         } else {
+          this.cancelAll();
           this.setOffRecord(true);
         }
         break;
@@ -237,6 +270,7 @@ export class Session {
   private setOffRecord(off: boolean): void {
     this.offRecord = off;
     if (off) this.closeStt();
+    this.clearSttWait();
     if (off && this.pending) {
       this.kill(this.pending);
       this.pending = null;
@@ -251,12 +285,14 @@ export class Session {
     this.holding = on;
     if (on) {
       this.endHoldTail();
+      if (!was) this.holdFinal = false;
       return;
     }
     if (!was) return;
     // The line said during the hold ends with it: ask for its text now, and treat it as held when it comes.
+    // When the hold's line was already heard whole and nothing more is coming in, the next line is not held.
     this.endHoldTail();
-    this.holdTail = this.timer(() => { this.holdTail = null; }, HOLD_TAIL_MS);
+    if (this.pending || !this.holdFinal) this.holdTail = this.timer(() => { this.holdTail = null; }, HOLD_TAIL_MS);
     if (this.stt) this.stt.commit();
     else if (this.sttOpening) this.sttCommit = true;
   }
@@ -272,8 +308,13 @@ export class Session {
     const gen = this.sttGen;
     this.sttOpening = [first];
     this.sttCommit = false;
+    this.sttWorked = false;
+    this.sttOpenedAt = null;
+    this.calls += 1;                                   // the speech-to-text connect is an outbound call too
     const hear = (text: string, final: boolean) => {
       if (gen !== this.sttGen) return;
+      this.sttWorked = true;
+      this.sttWait = STT_WAIT_FIRST_MS;
       this.heard(text, final).catch(() => {});
     };
     openScribe(
@@ -284,8 +325,13 @@ export class Session {
         final: (text) => hear(text, true),
         error: () => {
           if (gen !== this.sttGen) return;
+          const opened = this.sttOpenedAt;
+          const worked = this.sttWorked || (opened !== null && this.deps.now().getTime() - opened >= STT_WORKED_MS);
           this.closeStt();
-          this.emit({ t: 'error', kind: 'speech' });
+          // A socket that had worked and then closes is routine (the service closes one in a long silence):
+          // the next frame opens a new one at once. Only a failed open is an error, and waits.
+          if (worked) this.sttWait = STT_WAIT_FIRST_MS;
+          else this.failedOpen();
         },
       },
     ).then(
@@ -295,6 +341,7 @@ export class Session {
         const commit = this.sttCommit;
         this.sttOpening = null;
         this.sttCommit = false;
+        this.sttOpenedAt = this.deps.now().getTime();
         this.stt = stt;
         for (const pcm of frames) stt.audio(pcm);
         if (commit) stt.commit();
@@ -302,9 +349,21 @@ export class Session {
       () => {
         if (gen !== this.sttGen) return;
         this.closeStt();
-        this.emit({ t: 'error', kind: 'speech' });
+        this.failedOpen();
       },
     );
+  }
+
+  /** One error per failed open, then a wait before the next open: 2 s, 4, 8, 16, then 30. */
+  private failedOpen(): void {
+    this.emit({ t: 'error', kind: 'speech' });
+    this.sttWaitUntil = this.deps.now().getTime() + this.sttWait;
+    this.sttWait = Math.min(this.sttWait * 2, STT_WAIT_MAX_MS);
+  }
+
+  private clearSttWait(): void {
+    this.sttWaitUntil = 0;
+    this.sttWait = STT_WAIT_FIRST_MS;
   }
 
   /** Closes speech to text, or drops it while it opens. The next audio frame opens it again. */
@@ -437,12 +496,13 @@ export class Session {
 
   private maybeRenew(): void {
     if (this.renewed || this.closed || this.calls < this.deps.callBudget) return;
-    if (this.running || this.pending || this.draft || this.sending > 0) return;
+    if (this.running.size > 0 || this.pending || this.draft || this.sending > 0) return;
     this.renewed = true;
     this.emit({ t: 'renew' });
   }
 
   private tokens(t: number): void {
+    this.calls += 1;                                   // asking the meter is an outbound call too
     this.deps.jevAllowed(t).then((ok) => { if (!ok) this.stop(); }, () => {});
   }
 
@@ -451,6 +511,7 @@ export class Session {
     if (this.stopped || this.closed) return;
     this.stopped = true;
     this.closeStt();
+    this.clearSttWait();
     this.cancelAll();
     this.forgetDraft();
     this.emit({ t: 'error', kind: 'off' });
@@ -458,10 +519,11 @@ export class Session {
 
   // ---- helpers ----
 
-  private cancelAll(except: Turn | null = null): void {
-    for (const t of [this.pending, this.running]) if (t && t !== except) this.kill(t);
-    if (this.pending !== except) this.pending = null;
-    if (this.running !== except) this.running = null;
+  private cancelAll(): void {
+    if (this.pending) this.kill(this.pending);
+    this.pending = null;
+    for (const t of this.running) this.kill(t);
+    this.running.clear();
   }
 
   private kill(turn: Turn): void {

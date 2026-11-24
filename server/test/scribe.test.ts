@@ -119,4 +119,14 @@ describe('scribe', () => {
     expect(sock2.sent).toEqual([]);
     void stt;
   });
+
+  it('reads a send that throws as the socket going down, once', async () => {
+    const sock = fakeSocket();
+    sock.send = () => { throw new Error('closing'); };
+    const r = recorder();
+    const stt = await openScribe(OPTS, async () => sock, r.on);
+    expect(() => stt.audio(new Uint8Array([1, 2]))).not.toThrow();
+    expect(() => stt.commit()).not.toThrow();
+    expect(r.got).toEqual(['error:down']);
+  });
 });

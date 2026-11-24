@@ -124,14 +124,16 @@ class Client {
 
   /** The first logged event from index `from` on that matches, or null on a timeout, a close, or `quietMs` with no event. */
   async waitFor(match: (e: ServerEvent) => boolean, from: number, timeoutMs: number, quietMs?: number): Promise<Logged | null> {
-    const deadline = performance.now() + timeoutMs;
+    const started = performance.now();
+    const deadline = started + timeoutMs;
     let seen = from;
     for (;;) {
       for (; seen < this.log.length; seen += 1) if (match(this.log[seen].e)) return this.log[seen];
       const now = performance.now();
-      const lastAt = this.log.length > from ? this.log[this.log.length - 1].at : null;
+      // With no event since `from`, the quiet time counts from the call: a line that is not for Fidget may emit nothing at all.
+      const lastAt = this.log.length > from ? this.log[this.log.length - 1].at : started;
       if (this.closed || now >= deadline) return null;
-      if (quietMs !== undefined && lastAt !== null && now - lastAt >= quietMs) return null;
+      if (quietMs !== undefined && now - lastAt >= quietMs) return null;
       await new Promise<void>((resolve) => {
         const timer = setTimeout(done, Math.min(deadline - now, quietMs ?? Infinity));
         function done() {

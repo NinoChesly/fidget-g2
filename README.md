@@ -16,7 +16,7 @@ Everything else in this repository is written during the hackathon.
 
 ## Develop
 
-You need Node 22 or later. From the repository root:
+You need Node 22.18 or later (Node 24 works too): the bench runs its TypeScript directly, which Node does on its own only from 22.18. From the repository root:
 
 ```bash
 npm install         # installs every workspace: shared, server, bench

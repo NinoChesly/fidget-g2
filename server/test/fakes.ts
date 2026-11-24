@@ -34,6 +34,7 @@ export interface JevScript {
   judge?: { for_fidget: number; verb: Verb; person: string };
   scan?: Record<string, number>;
   holdJudge?: boolean;   // the judge call waits for release()
+  holdLine?: string;     // jevFetch only: a judge call whose line holds this text waits for release()
   throws?: Error;        // every call rejects with this
   tokens?: number;       // tokens reported per call (default 100)
 }
@@ -85,8 +86,9 @@ export function scriptedJev(script: JevScript): Jev & { calls: JevCall[]; releas
 }
 
 /** A fetch that answers Jev's endpoint from a script, for code that builds its own Jev client. Other URLs go to `other`. */
-export function jevFetch(script: JevScript, other?: typeof fetch): typeof fetch & { jevCalls: JevCall[] } {
+export function jevFetch(script: JevScript, other?: typeof fetch): typeof fetch & { jevCalls: JevCall[]; release(): void } {
   const jevCalls: JevCall[] = [];
+  let waiting: (() => void)[] = [];
   const f = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (!url.startsWith('https://api.typesafe.ai/')) {
@@ -96,10 +98,14 @@ export function jevFetch(script: JevScript, other?: typeof fetch): typeof fetch 
     const body = JSON.parse(String(init?.body)) as JevCall;
     jevCalls.push({ state: body.state, questions: body.questions });
     if (script.throws) return new Response(null, { status: 503 });
+    if (script.holdLine && 'verb' in body.questions && String(body.state.line).includes(script.holdLine)) {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    }
     const json = { model: 'jev-latest', answers: jevAnswers(script, body.questions), usage: { input_tokens: script.tokens ?? 100 } };
     return new Response(JSON.stringify(json), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  return Object.assign(f as typeof fetch, { jevCalls });
+  const release = () => { const w = waiting; waiting = []; w.forEach((go) => go()); };
+  return Object.assign(f as typeof fetch, { jevCalls, release });
 }
 
 // ---- the writer ----

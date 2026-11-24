@@ -28,7 +28,8 @@ describe('a turn', () => {
   it('writes a draft for a tell', async () => {
     const { deps, events, writer } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, words: ['Running ten', 'Running ten minutes late, sorry!'] });
     const end = await new Turn(deps, start()).final("Tell Mia I'm ten minutes late.");
-    expect(kinds(events)).toEqual(['heard', 'catch', 'person', 'step', 'words', 'words', 'draft']);
+    expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'step', 'words', 'words', 'draft']);
+    expect(events[1]).toEqual({ t: 'heard', text: "Tell Mia I'm ten minutes late.", final: true });
     expect(events[2]).toEqual({ t: 'person', person: { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 } });
     expect(writer.jobs[0]).toMatchObject({ kind: 'tell', said: "Tell Mia I'm ten minutes late.", to: 'Mia Korhonen', network: 'telegram' });
     const job = writer.jobs[0];
@@ -39,7 +40,7 @@ describe('a turn', () => {
   it('answers an ask from the messages that score, with its source', async () => {
     const { deps, events, writer } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_jonas' }, scan: { 'Meet by the station clock at 17:40': 0.95 }, words: ['By the station clock, at 17:40.'] });
     await new Turn(deps, start()).final('Where did Jonas say to meet?');
-    expect(kinds(events)).toEqual(['heard', 'catch', 'person', 'step', 'step', 'words', 'answer']);
+    expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'step', 'step', 'words', 'answer']);
     expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'By the station clock, at 17:40.', source: { from: 'Jonas Berg', network: 'slack', text: 'Meet by the station clock at 17:40' } });
     const job = writer.jobs[0];
     expect(job.kind === 'ask' && job.messages.some((m) => m.text === 'Meet by the station clock at 17:40')).toBe(true);
@@ -55,10 +56,10 @@ describe('a turn', () => {
     expect(end).toEqual({ kind: 'nothing' });
   });
 
-  it('stays dark for a line that is not for Fidget', async () => {
+  it('a line that is not for Fidget emits nothing at all', async () => {
     const { deps, events, writer } = rig({ judge: { for_fidget: 0.2, verb: 'tell', person: 's_mia' } });
     expect(await new Turn(deps, start()).final('Tell Mia I said hi, would you?')).toEqual({ kind: 'nothing' });
-    expect(kinds(events)).toEqual(['heard']);
+    expect(events).toEqual([]);
     expect(writer.jobs).toHaveLength(0);
   });
 
@@ -88,6 +89,9 @@ describe('a turn', () => {
     turn.partial('What did Sophia say about the');
     expect(events.at(-1)).toEqual({ t: 'heard', text: 'What did Sophia say about the', final: false });
     await turn.final('What did Sophia say about the venue?');
+    expect(kinds(events).slice(0, 5)).toEqual(['catch', 'person', 'heard', 'heard', 'catch']);
+    expect(events[3]).toEqual({ t: 'heard', text: 'What did Sophia say about the venue?', final: true });
+    expect(events.filter((e) => e.t === 'heard' && e.final)).toHaveLength(1);
     expect(inbox.reads.filter((r) => r.chat === 's_sophia')).toHaveLength(1);       // read once, ahead of the end of the sentence
     expect(events.filter((e) => e.t === 'person')).toHaveLength(1);
     expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'The old boathouse on Rantatie, doors at seven.' });
@@ -102,11 +106,54 @@ describe('a turn', () => {
     expect(inbox.reads.map((r) => r.chat)).toEqual(['s_sophia']);
   });
 
+  it('the heard line comes right after the catch', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 's_anna' }, words: ['Yes, see you at 6!'] });
+    await new Turn(deps, start()).final('Tell Anna yes, see you at 6.');
+    expect(events.slice(0, 3)).toEqual([
+      { t: 'catch', kind: 'tell' },
+      { t: 'heard', text: 'Tell Anna yes, see you at 6.', final: true },
+      { t: 'person', person: { name: 'Anna Virtanen', network: 'telegram', chat: 's_anna', others: 0 } },
+    ]);
+    expect(events.filter((e) => e.t === 'heard')).toHaveLength(1);
+  });
+
+  it('does not send to the person on the lens when the line names someone the inbox does not have', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const { deps, events, writer, jev } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 'none' }, words: ["I'm late."] });
+    expect(await new Turn(deps, start({ lens: sophia })).final("Tell Mikko I'm late.")).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([{ t: 'catch', kind: 'tell' }, { t: 'heard', text: "Tell Mikko I'm late.", final: true }, { t: 'notfound', person: null }]);
+    expect(writer.jobs).toHaveLength(0);
+    // the judge was offered the lens person, and said the line does not mean her
+    expect(Object.keys(jev.calls[0].questions.person.criteria ?? {})).toEqual(['s_sophia', 'none']);
+  });
+
+  it('still uses the lens person for a capitalised word that is not a name when the judge says the line means them', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const { deps, writer } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 's_sophia' }, words: ['See you Friday!'] });
+    expect(await new Turn(deps, start({ lens: sophia })).final('Tell her I will see her on Friday.')).toMatchObject({ kind: 'draft', person: { chat: 's_sophia' } });
+    expect(writer.jobs[0]).toMatchObject({ kind: 'tell', to: 'Sophia Lind' });
+  });
+
+  it('looks the whole line up again when the name changed after a half-said pick', async () => {
+    const { deps, events, inbox } = rig({
+      partial: { for_fidget: 0.9, person: 's_sophia' }, judge: { for_fidget: 0.95, verb: 'ask', person: 's_jonas' },
+      scan: { 'Meet by the station clock at 17:40': 0.95 }, words: ['By the station clock, at 17:40.'],
+    });
+    const turn = new Turn(deps, start());
+    turn.partial('What did Sophia');
+    await settle();
+    expect(persons(events)).toMatchObject([{ chat: 's_sophia' }]);
+    const end = await turn.final('What did Sophia, no, what did Jonas say about meeting?');
+    expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_jonas' } });
+    expect(inbox.queries).toEqual(['Sophia', 'Sofia', 'Jonas']);   // the half-said line's names are not looked up twice
+    expect(events.at(-1)).toMatchObject({ t: 'answer', person: { name: 'Jonas Berg' } });
+  });
+
   it('says it could not tell who', async () => {
     const { deps, events } = rig({ judge: { for_fidget: 0.9, verb: 'tell', person: 'none' }, words: ['x'] });
     const end = await new Turn(deps, start()).final('tell them I am on my way');
     expect(end).toEqual({ kind: 'nothing' });
-    expect(events).toEqual([{ t: 'heard', text: 'tell them I am on my way', final: true }, { t: 'catch', kind: 'tell' }, { t: 'notfound', person: null }]);
+    expect(events).toEqual([{ t: 'catch', kind: 'tell' }, { t: 'heard', text: 'tell them I am on my way', final: true }, { t: 'notfound', person: null }]);
   });
 
   it('takes the person talked to most recently when two match and Jev cannot tell', async () => {
@@ -120,8 +167,8 @@ describe('a turn', () => {
     const { deps, events, jev } = rig({ judge: { for_fidget: 0.2, verb: 'tell', person: 's_mia' }, holdJudge: true, words: ['On my way.'] });
     const done = new Turn(deps, start({ held: true })).final('Tell Mia I am on my way');
     await settle();
-    expect(kinds(events)).toEqual(['heard', 'catch', 'step']);
-    expect(events[1]).toEqual({ t: 'catch', kind: null });
+    expect(kinds(events)).toEqual(['catch', 'heard', 'step']);
+    expect(events[0]).toEqual({ t: 'catch', kind: null });
     expect(events[2]).toEqual({ t: 'step', step: 'finding' });
     jev.release();
     expect(await done).toMatchObject({ kind: 'draft' });
@@ -152,7 +199,7 @@ describe('a turn', () => {
     for (const verb of ['scratch', 'off_record'] as const) {
       const { deps, events, writer } = rig({ judge: { for_fidget: 0.95, verb, person: 'none' } });
       expect(await new Turn(deps, start()).final(verb === 'scratch' ? 'Scratch that.' : 'Off the record.')).toEqual({ kind: 'command', command: verb });
-      expect(kinds(events)).toEqual(['heard']);
+      expect(events).toEqual([]);
       expect(writer.jobs).toHaveLength(0);
     }
   });

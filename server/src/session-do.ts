@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from './engine/session';
 import { numberVar, type Env } from './env';
+import { guardedJevCap } from './meter';
 import type { Connect, SocketLike, SttOptions } from './stt/scribe';
 import { anthropicClient } from './writer/claude';
 
@@ -20,6 +21,7 @@ const connect: Connect = async (url, headers) => {
   if (!ws) throw new Error(`speech to text refused the socket (${resp.status})`);
   ws.accept();
   const socket: SocketLike = {
+    // A socket that is closing throws on send; the adapter reads that as the socket going down.
     send: (data) => ws.send(data),
     close: () => {
       try { ws.close(1000); } catch { /* already closed */ }
@@ -69,9 +71,7 @@ export class SessionDO extends DurableObject<Env> {
       sampleOff: env.SAMPLE_OFF === '1' || env.SAMPLE_OFF === 'true',
       callBudget: numberVar(env.CALL_BUDGET, 40),
       hedgeMs: numberVar(env.HEDGE_MS, 900),
-      jevAllowed: async (tokens) => {
-        try { return await meter.jev(tokens); } catch { return true; }
-      },
+      jevAllowed: guardedJevCap((tokens) => meter.jev(tokens)),
       connect,
       sttKey: env.ELEVENLABS_API_KEY,
       stt: sttFrom(env),
@@ -84,7 +84,8 @@ export class SessionDO extends DurableObject<Env> {
         return;
       }
       const pcm = toBytes(e.data);
-      if (pcm) session.onAudio(pcm);
+      if (!pcm) return;
+      try { session.onAudio(pcm); } catch { emit({ t: 'error', kind: 'speech' }); }
     });
     const end = (): void => {
       session.close();

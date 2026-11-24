@@ -15,7 +15,7 @@ What it does not measure: the phone's network, the time the lens takes to redraw
 
 ## How to run it
 
-Start the server first (see the main README), then:
+It needs Node 22.18 or later, which runs `run.ts` directly. Start the server first (see the main README), then:
 
 ```bash
 npm run bench -w bench -- --typed --repeat 3
@@ -42,6 +42,8 @@ Measured from a laptop on a home connection in Europe, with the Worker running l
 | the first word | 1673 | 1977 | 1484 | 1662 |
 | the whole line | 1802 | 2146 | 1506 | 1703 |
 
+The "heard sentence" column was measured when the sentence went to the glasses before the judge, so it is the speech-to-text time alone. Since then the same event comes one judge call later, right after the catch.
+
 All 54 together: heard sentence 735 median and 879 slowest in ten, first word 1590 and 1958, whole line 1663 and 2105.
 
 ### The three speech settings
@@ -66,6 +68,10 @@ The hedge starts a second request to Claude when the first has written nothing a
 The hedge cuts the slow tail sharply, so it stays at 900 ms. With it on, questions took 1027 median and 1172 slowest in ten to the first word, and tells 707 and 854.
 
 Not for Fidget: 0 of the 40 lines caught.
+
+### After the review fixes
+
+One more typed run (one pass of the 18 lines, `results/2026-11-24-typed-fix.json`) after the fixes from the review of the whole branch, which changed what Jev is asked: names now reach it quoted, and a line that names someone the inbox does not have offers the judge only the person on the lens. 18 of 18 right. To the first word: median 990, slowest in ten 1281. Whole line: median 1043, slowest in ten 1352. Not for Fidget: 0 of the 40 lines caught.
 
 ## What the runs changed
 

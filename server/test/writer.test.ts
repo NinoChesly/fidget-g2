@@ -177,12 +177,42 @@ describe('the writer', () => {
     expect(forTell.calls[0].params.system).toBe(systemFor('tell'));
   });
 
+  it('holds back an answer while it may still be "Not found."', async () => {
+    const none = fakeClient([{ deltas: ['Not', ' found', '.'] }]);
+    const seen: string[] = [];
+    expect(await createWriter({ client: none, zone: 'UTC', hedgeMs: 0 }).write(ASK, (s) => seen.push(s))).toEqual({ ok: false, why: 'notfound' });
+    expect(seen).toEqual([]);
+    const later = fakeClient([{ deltas: ['Not', ' yet', ' decided.'] }]);
+    const words: string[] = [];
+    expect(await createWriter({ client: later, zone: 'UTC', hedgeMs: 0 }).write(ASK, (s) => words.push(s))).toEqual({ ok: true, text: 'Not yet decided.' });
+    expect(words).toEqual(['Not yet', 'Not yet decided.']);
+    const tell = fakeClient([{ deltas: ['Not', ' found.'] }]);
+    const told: string[] = [];
+    await createWriter({ client: tell, zone: 'UTC', hedgeMs: 0 }).write(TELL, (s) => told.push(s));
+    expect(told).toEqual(['Not', 'Not found.']);
+  });
+
+  it('reads a draft over 16 words or an answer over 14 as failed', async () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
+    const write = (job: WriteJob, text: string) => createWriter({ client: fakeClient([{ deltas: [text] }]), zone: 'UTC', hedgeMs: 0 }).write(job, () => {});
+    expect(await write(TELL, words(16))).toEqual({ ok: true, text: words(16) });
+    expect(await write(TELL, words(17))).toEqual({ ok: false, why: 'failed' });
+    expect(await write(ASK, words(14))).toEqual({ ok: true, text: words(14) });
+    expect(await write(ASK, words(15))).toEqual({ ok: false, why: 'failed' });
+  });
+
   it('cleans a draft', () => {
     expect(clean('  "Yes, 6 works! See you there 😊"  ')).toBe('Yes, 6 works! See you there');
     expect(clean('Line one\nline two')).toBe('Line one line two');
     expect(clean('“On my way ❤️”')).toBe('On my way');
     expect(clean('«Sure»')).toBe('Sure');
     expect(clean('"a" and "b"')).toBe('"a" and "b"');
+    expect(clean('ok 👍🏽')).toBe('ok');
+    expect(clean('see you 🇫🇮')).toBe('see you');
+    expect(clean('call 1️⃣')).toBe('call 1');
+    expect(clean('hi 👨‍👩‍👧')).toBe('hi');
+    expect(clean('go 🏴󠁧󠁢󠁳󠁣󠁴󠁿 now')).toBe('go now');
+    expect(clean('क्‍ष')).toBe('क्‍ष');   // a joiner inside a word of another script stays
   });
 
   it('stops when the caller aborts', async () => {
