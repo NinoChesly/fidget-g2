@@ -7,13 +7,15 @@ import { quoted } from '../quote';
 
 export { quoted } from '../quote';
 
-export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6 } as const;
+export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
 /** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, or none of the viewer's messages. */
 export type About = 'fact' | 'summary' | 'inbox' | 'world';
 
 const VIEWER = 'The viewer';
+const CUT_MIN = 3;       // the fewest words a question taken early may have
+const CUT_ENDS = 20;     // the newest word ends offered as the end of a question
 const MAX_HITS = 6;
 const SHORT_TEXT = 40;
 
@@ -150,6 +152,62 @@ export function judgeQuestions(people: InboxPerson[]): Record<string, JevQuestio
     verb: { type: 'choice', instructions: 'What does the viewer want the assistant to do?', criteria: { ...VERB_CRITERIA } },
     about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA } },
     person: personQuestion(people),
+  };
+}
+
+// ---- a question caught while the wearer keeps talking ----
+
+/** For words still coming in: which of the newest word ends closes a complete question to the assistant. Option w{k} is the first k words. */
+export function cutQuestion(words: string[]): JevQuestion {
+  const criteria: Record<string, string> = {};
+  for (let k = Math.max(CUT_MIN, words.length - CUT_ENDS + 1); k <= words.length; k++) {
+    const question = quoted(words.slice(0, k).join(' '));
+    criteria[`w${k}`] = k === words.length
+      ? `The whole line is one complete question to the assistant, ${question}, and it has ended: nothing more of it is to come.`
+      : `The question to the assistant is ${question}, complete, and the words after it are other talk, not more of the question.`;
+  }
+  criteria.none = 'No complete question to the assistant has ended yet: it is still being asked, or the words are not for the assistant.';
+  return {
+    type: 'choice',
+    instructions: 'The viewer is still talking, and the line is what speech to text has heard so far. Is there a complete question to the assistant about their messages in it, and where does it end?' + FOR_FIDGET_HOW,
+    criteria,
+  };
+}
+
+function probabilities(answer: unknown): Record<string, number> {
+  if (typeof answer !== 'object' || answer === null) return {};
+  const p = (answer as { probabilities?: unknown }).probabilities;
+  if (typeof p !== 'object' || p === null) return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(p)) if (typeof v === 'number' && v >= 0 && v <= 1) out[k] = v;
+  return out;
+}
+
+/** How many words the question takes: all of them when it ended with the last word at 0.9, or fewer when the ends before the last word come to 0.8 together. */
+export function cutOf(answer: unknown, total: number): number | null {
+  const c = choice(answer);
+  if (!c) return null;
+  if (c.choice === `w${total}` && c.p >= BAR.ended) return total;
+  let followed = 0;
+  let best: { k: number; p: number } | null = null;
+  for (const [key, p] of Object.entries(probabilities(answer))) {
+    const k = /^w(\d+)$/.exec(key) ? Number(key.slice(1)) : NaN;
+    if (!Number.isInteger(k) || k < CUT_MIN || k >= total) continue;
+    followed += p;
+    if (!best || p > best.p) best = { k, p };
+  }
+  return best && followed >= BAR.followed ? best.k : null;
+}
+
+/** For the line after a question taken early: whether it carries that question on. */
+export function continuesQuestion(after: string): JevQuestion {
+  return {
+    type: 'noul',
+    instructions: `Just before the line, without a pause, the viewer asked the assistant ${quoted(after)}. Does the line carry on that same question, adding to what it asks?`,
+    criteria: {
+      true: 'The line carries the question on: more of what is asked, such as a detail, a name, a time, or "and" something else.',
+      false: 'The line is other talk: a remark, thinking aloud, talk to someone nearby, or a sentence of its own.',
+    },
   };
 }
 

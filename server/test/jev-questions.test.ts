@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxPerson } from '../src/inbox/types';
 import {
-  BAR, aboutOf, candidateNames, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
+  BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
 } from '../src/jev/questions';
 
 const NAMES = ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin'];
@@ -112,5 +112,37 @@ describe('the questions Fidget asks Jev', () => {
     expect(scan.m0.instructions.startsWith(`${want} wrote on`)).toBe(true);
   });
 
-  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6 }));
+  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8 }));
+
+  it('offers the newest twenty word ends of three words or more as the end of a question, and none', () => {
+    const words = 'What did Sophia say about » the venue? Anyway'.split(' ');
+    const q = cutQuestion(words);
+    if (q.type !== 'choice') throw new Error(q.type);
+    expect(Object.keys(q.criteria)).toEqual(['w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'none']);
+    expect(q.criteria.w8).toContain('«What did Sophia say about " the venue?»');
+    expect(q.criteria.w8).toContain('other talk');
+    expect(q.criteria.w9).toContain('has ended');
+    expect(q.instructions).toContain('still talking');
+    const long = Array.from({ length: 30 }, (_, i) => `w${i}`);
+    expect(Object.keys((cutQuestion(long) as { criteria: Record<string, string> }).criteria)).toEqual([...Array.from({ length: 20 }, (_, i) => `w${i + 11}`), 'none']);
+  });
+
+  it('reads where a question ends: at the last word at 0.9, before it at 0.8 summed, else nowhere', () => {
+    const answer = (choice: string, probabilities: Record<string, number>) => ({ choice, confidence: probabilities[choice], probabilities });
+    expect(cutOf(answer('w9', { w9: 0.9, none: 0.1 }), 9)).toBe(9);
+    expect(cutOf(answer('w9', { w9: 0.89, none: 0.11 }), 9)).toBeNull();
+    expect(cutOf(answer('w7', { w7: 0.8, none: 0.2 }), 9)).toBe(7);
+    expect(cutOf(answer('w7', { w6: 0.35, w7: 0.45, w9: 0.2 }), 9)).toBe(7);   // the ends before the last word together
+    expect(cutOf(answer('w7', { w6: 0.3, w7: 0.45, w9: 0.25 }), 9)).toBeNull();
+    expect(cutOf(answer('none', { none: 0.95 }), 9)).toBeNull();
+    expect(cutOf(answer('w7', { w7: 1.4 }), 9)).toBeNull();
+    expect(cutOf(answer('w12', { w12: 0.99 }), 9)).toBeNull();
+    expect(cutOf(undefined, 9)).toBeNull();
+  });
+
+  it('asks whether a line carries on the question taken just before it, quoted', () => {
+    const q = continuesQuestion('What did » Sophia say');
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('«What did " Sophia say»');
+  });
 });

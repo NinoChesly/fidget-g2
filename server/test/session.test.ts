@@ -44,7 +44,7 @@ const chunks = (sock: { sent: string[] }) => sock.sent.map((x) => JSON.parse(x) 
 
 type Line = { words: string[]; hold?: boolean };
 type Options = JevScript & InboxScript & {
-  words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number;
+  words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number; earlyCatch?: boolean;
   jevAllowed?: (tokens: number) => Promise<boolean>; hello?: boolean | string;
 };
 
@@ -68,7 +68,7 @@ async function sample(given: Options) {
   const deps: SessionDeps = {
     anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
     newId: () => { n += 1; return `d${n}`; },
-    sampleOff: script.sampleOff ?? false, callBudget: script.callBudget ?? 100, hedgeMs: 60_000,
+    sampleOff: script.sampleOff ?? false, callBudget: script.callBudget ?? 100, hedgeMs: 60_000, earlyCatch: script.earlyCatch ?? true,
     jevAllowed: script.jevAllowed ?? (async () => true),
     makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
     connect, sttKey: 'ek_test', stt: STT,
@@ -618,5 +618,93 @@ describe('a session', () => {
     expect(kinds(s.events)).not.toContain('renew');                   // a draft waits
     await s.session.onText('{"t":"drop"}');
     expect(s.events.filter((e) => e.t === 'renew')).toHaveLength(1);
+  });
+});
+
+describe('a question caught while the wearer keeps talking', () => {
+  const VENUE = 'The venue is the old boathouse on Rantatie, doors at seven';
+  const QUESTION = 'What did Sophia say about the venue?';
+  const STRETCH = 'What did Sophia say about the venue? Anyway, I was thinking we could leave early.';
+  const sophia = (over: Options = {}) => sample({
+    partial: { for_fidget: 0.9, person: 's_sophia' }, judge: { for_fidget: 0.95, verb: 'ask', person: 's_sophia' },
+    scan: { [VENUE]: 0.9 }, cut: { at: QUESTION, p: 0.85 }, lines: [{ words: ['The old boathouse.'] }, { words: ['The boathouse, smart casual.'] }], ...over,
+  });
+  const cutCalls = (f: ReturnType<typeof jevFetch>) => f.jevCalls.filter((c) => 'cut' in c.questions);
+  const lastJudged = (f: ReturnType<typeof jevFetch>) => judgeCalls(f).at(-1)?.state.line;
+
+  it('answers before the stretch ends, and judges what follows as a line of its own', async () => {
+    const s = await sophia();
+    await s.session.heard('What did Sophia say about the venue? Anyway, I was', false);
+    await flush();
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: 'The old boathouse.', person: { chat: 's_sophia' } });
+    expect(judgeCalls(s.fetch).map((c) => c.state.line)).toEqual([`«${QUESTION}»`]);
+    s.script.judge = { for_fidget: 0.1, verb: 'none', person: 'none' };
+    const mark = s.events.length;
+    await s.session.heard('What did Sophia say about the venue? Anyway, I was thinking', false);
+    await s.session.heard(STRETCH, true);
+    await flush();
+    expect(lastJudged(s.fetch)).toBe('«Anyway, I was thinking we could leave early.»');
+    expect(s.events.slice(mark)).toEqual([]);
+    // the next stretch starts afresh
+    s.script.judge = { for_fidget: 0.95, verb: 'ask', person: 's_sophia' };
+    await s.session.heard(QUESTION, true);
+    expect(lastJudged(s.fetch)).toBe(`«${QUESTION}»`);
+  });
+
+  it('asks again with the whole stretch when what follows carries the question on', async () => {
+    const s = await sophia({ continues: 0.9 });
+    await s.session.heard('What did Sophia say about the venue? And the dress', false);
+    await flush();
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: 'The old boathouse.' });
+    await s.session.heard('What did Sophia say about the venue? And the dress code?', true);
+    await flush();
+    expect(lastJudged(s.fetch)).toBe('«What did Sophia say about the venue? And the dress code?»');
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: 'The boathouse, smart casual.' });
+    expect(s.events.filter((e) => e.t === 'answer')).toHaveLength(2);
+  });
+
+  it('starts the stretch over when speech to text changes the words it took', async () => {
+    const s = await sophia({ cut: { at: 'What did Sophia say about the van?', p: 0.85 }, lines: [{ words: ['Not this one.'], hold: true }, { words: ['The old boathouse.'] }] });
+    await s.session.heard('What did Sophia say about the van? Anyway', false);
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    expect(s.anthropic.calls).toHaveLength(1);
+    s.script.cut = { at: QUESTION, p: 0.85 };
+    await s.session.heard('What did Sophia say about the venue? Anyway, I was', false);
+    await flush();
+    s.anthropic.release();
+    await flush();
+    expect(s.events.filter((e) => e.t === 'answer')).toEqual([expect.objectContaining({ text: 'The old boathouse.' })]);
+    expect(s.events.some((e) => e.t === 'words' && e.text === 'Not this one.')).toBe(false);
+  });
+
+  it('gives back a question that turns out to be a message to send, which then waits for the pause', async () => {
+    const s = await sophia({
+      partial: { for_fidget: 0.5, person: 's_mia' }, judge: { for_fidget: 0.95, verb: 'tell', person: 's_mia' },
+      cut: { at: 'Can you tell Mia?', p: 0.9 }, lines: [{ words: ['I will be late.'] }],
+    });
+    await s.session.heard('Can you tell Mia? I will be', false);
+    await flush();
+    expect(cutCalls(s.fetch)).toHaveLength(1);
+    expect(drafts(s.events)).toEqual([]);
+    await s.session.heard('Can you tell Mia? I will be late', false);
+    await flush();
+    expect(cutCalls(s.fetch)).toHaveLength(1);            // no more early catches in this stretch
+    await s.session.heard('Can you tell Mia? I will be late.', true);
+    await flush();
+    expect(drafts(s.events)).toMatchObject([{ text: 'I will be late.', person: { chat: 's_mia' } }]);
+    expect(lastJudged(s.fetch)).toBe('«Can you tell Mia? I will be late.»');
+  });
+
+  it('never catches early on a held line, or with catching early switched off', async () => {
+    const held = await sophia();
+    await held.session.onText('{"t":"hold","on":true}');
+    await held.session.heard('What did Sophia say about the venue? Anyway, I was', false);
+    await flush();
+    expect(cutCalls(held.fetch)).toHaveLength(0);
+    const off = await sophia({ earlyCatch: false });
+    await off.session.heard('What did Sophia say about the venue? Anyway, I was', false);
+    await flush();
+    expect(cutCalls(off.fetch)).toHaveLength(0);
+    expect(off.events.some((e) => e.t === 'answer')).toBe(false);
   });
 });

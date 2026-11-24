@@ -60,6 +60,8 @@ export interface JevScript {
   partial?: { for_fidget: number; person: string };
   judge?: { for_fidget: number; verb: Verb; person: string; about?: About };   // about: 'fact' when left out
   scan?: Record<string, number>;
+  cut?: { at: string; p: number };   // words still coming in: the question that ends at these words, picked with p
+  continues?: number;                // a line after a question taken early: whether it carries that question on (default 0.1)
   holdJudge?: boolean;   // the judge call waits for release()
   holdLine?: string;     // jevFetch only: a judge call whose line holds this text waits for release()
   throws?: Error;        // every call rejects with this
@@ -77,6 +79,12 @@ function personAnswer(question: JevQuestion | undefined, chat: string | undefine
 
 /** What a scripted Jev answers to one call, read from the keys of the questions it is asked. */
 export function jevAnswers(script: JevScript, questions: Record<string, JevQuestion>): Record<string, unknown> {
+  if ('cut' in questions) {
+    const q = questions.cut;
+    const c = script.cut;
+    const key = c && q.type === 'choice' ? Object.keys(q.criteria).find((k) => k !== 'none' && q.criteria[k].includes(quoted(c.at))) : undefined;
+    return { cut: key && c ? { choice: key, confidence: c.p, probabilities: { [key]: c.p, none: 1 - c.p } } : pick('none') };
+  }
   if ('m0' in questions) {
     const out: Record<string, unknown> = {};
     for (const [key, q] of Object.entries(questions)) {
@@ -88,7 +96,9 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
   }
   if ('verb' in questions) {
     const j = script.judge ?? { for_fidget: 0.1, verb: 'none' as Verb, person: 'none' };
-    return { for_fidget: { noul: j.for_fidget }, verb: pick(j.verb), about: pick(j.about ?? 'fact'), person: personAnswer(questions.person, j.person) };
+    const out: Record<string, unknown> = { for_fidget: { noul: j.for_fidget }, verb: pick(j.verb), about: pick(j.about ?? 'fact'), person: personAnswer(questions.person, j.person) };
+    if ('continues' in questions) out.continues = { noul: script.continues ?? 0.1 };
+    return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
   return { for_fidget: { noul: p.for_fidget }, person: personAnswer(questions.person, p.person) };

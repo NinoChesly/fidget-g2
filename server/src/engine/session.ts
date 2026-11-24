@@ -8,6 +8,7 @@ import { InboxError, type Arrival, type Delivery, type Inbox, type InboxPerson }
 import { createJev } from '../jev/client';
 import { keyterms, openScribe, type Connect, type Stt, type SttOptions } from '../stt/scribe';
 import { createWriter, type AnthropicLike } from '../writer/claude';
+import { restAfter } from './stretch';
 import { Turn, bubble, toPerson, type TurnDeps, type TurnEnd } from './turn';
 
 export interface SessionDeps {
@@ -20,6 +21,8 @@ export interface SessionDeps {
   connect: Connect; sttKey: string; stt: Omit<SttOptions, 'key' | 'keyterms'>;
   /** A test seam: builds the inbox instead of the sample or Chesly one. `fetch` is the session's counted fetch. */
   makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string }, counted: typeof fetch) => Inbox;
+  /** Whether a question is caught while the wearer keeps talking (true when left out). */
+  earlyCatch?: boolean;
 }
 
 export const DRAFT_LIFE_MS = 60_000;
@@ -36,6 +39,7 @@ const CHATS_SHOWN = 8;              // the recent direct chats the phone page ca
 const SAMPLE_PICKED = ['s_mia', 's_anna'];
 const GIST_OVER = 90;               // a new message longer than this, in characters, gets a gist
 const GIST_READ_MAX = 2_000;        // the most of one message the gist is written from
+const CUTS_MAX = 3;                 // questions caught early in one stretch of speech, at most
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
@@ -66,6 +70,8 @@ export class Session {
   private sending = 0;
   private lens: { person: InboxPerson; at: number } | null = null;
   private readonly timers = new Set<unknown>();
+  private cut: { taken: string[]; question: string; turn: Turn } | null = null;   // words of this stretch a question caught early took
+  private cuts = 0;                                                                // questions caught early in this stretch
 
   // new messages that come to the lens
   private picked: string[] | 'all' = [];
@@ -159,14 +165,21 @@ export class Session {
     const held = this.holding || this.holdTail !== null;
     if (final) this.endHoldTail();
     if (final && this.holding) this.holdFinal = true;
-    if (!final) {
-      if (!this.pending) this.pending = this.newTurn(held);
-      this.pending.partial(text);
+    const said = this.uncut(text);
+    if (final) this.endStretch();
+    if (said === null) {                               // only words a question caught early took
+      if (final && this.pending) this.kill(this.pending);
+      if (final) this.pending = null;
       return;
     }
-    const turn = this.pending;
+    if (!final) {
+      if (!this.pending) this.pending = this.newTurn(held, said.after);
+      this.pending.partial(said.text);
+      return;
+    }
+    const turn = this.pending ?? this.newTurn(held, said.after);
     this.pending = null;
-    return this.line(text, held, turn);
+    return this.line(said.text, held, turn);
   }
 
   // ---- hello ----
@@ -207,15 +220,45 @@ export class Session {
   // ---- lines ----
 
   /** A turn takes over at its first event: the other turns stop and the waiting draft goes, before the event is out. */
-  private newTurn(held: boolean): Turn {
+  private newTurn(held: boolean, after: string | null = null): Turn {
+    const early = !held && this.deps.earlyCatch !== false && this.cuts < CUTS_MAX;
     const turn: Turn = new Turn({
       ...this.turnDeps!,
       emit: (e) => {
         if (!this.tookOver.has(turn)) this.takeOver(turn);
         this.emit(e);
       },
-    }, { held, lens: this.lensPerson() });
+    }, { held, lens: this.lensPerson(), after, cut: early ? (words, question) => this.cutAt(turn, words, question) : null });
     return turn;
+  }
+
+  /** A question caught while the wearer keeps talking: its words are a line of their own, and the words after them the next line. */
+  private cutAt(turn: Turn, words: string[], question: string): void {
+    if (turn !== this.pending || this.closed) return;
+    this.pending = null;
+    this.cuts += 1;
+    this.cut = { taken: [...(this.cut?.taken ?? []), ...words], question, turn };
+    this.line(question, false, turn).catch(() => {});
+  }
+
+  /** The words heard, less those a question caught early in the same stretch took; null when nothing is left. */
+  private uncut(text: string): { text: string; after: string | null } | null {
+    const cut = this.cut;
+    if (!cut) return { text, after: null };
+    const rest = restAfter(text, cut.taken);
+    if (rest !== null && !cut.turn.declined) return rest === '' ? null : { text: rest, after: cut.question };
+    // Speech to text changed the words the question took, or they were no question: the stretch is one line again.
+    if (cut.turn.declined) this.cuts = CUTS_MAX;
+    else this.kill(cut.turn);
+    this.cut = null;
+    if (this.pending) this.kill(this.pending);
+    this.pending = null;
+    return { text, after: null };
+  }
+
+  private endStretch(): void {
+    this.cut = null;
+    this.cuts = 0;
   }
 
   private takeOver(turn: Turn): void {
@@ -402,6 +445,7 @@ export class Session {
 
   /** Closes speech to text, or drops it while it opens. The next audio frame opens it again. */
   private closeStt(): void {
+    this.endStretch();
     this.sttGen += 1;
     this.sttOpening = null;
     this.sttCommit = false;

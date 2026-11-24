@@ -5,12 +5,25 @@ import type { Bubble, Person, ServerEvent, Source } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { choice, noul, type Jev } from '../jev/client';
 import {
-  BAR, aboutOf, candidateNames, judgeQuestions, lineState, partialQuestions, personKey, scanQuestions, scanState, topHits, type About, type Verb,
+  BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, partialQuestions, personKey, scanQuestions, scanState, topHits,
+  type About, type Verb,
 } from '../jev/questions';
 import type { WriteResult, Writer } from '../writer/claude';
 import type { PromptMessage, WriteJob } from '../writer/prompts';
 
 export interface TurnDeps { inbox: Inbox; jev: Jev; writer: Writer; emit: (e: ServerEvent) => void; now: () => Date; zone: string; names: string[]; newId: () => string }
+
+/**
+ * How a turn starts. held: the wearer held the temple or typed the line. lens: the person on the lens.
+ * after: a question taken early from the same stretch of speech, just before this line. cut: called when the words so far
+ * hold a complete question that has ended, with its words; the session then runs them as a line of their own.
+ */
+export interface TurnStart {
+  held: boolean;
+  lens: InboxPerson | null;
+  after?: string | null;
+  cut?: ((words: string[], question: string) => void) | null;
+}
 
 export type TurnEnd =
   | { kind: 'draft'; id: string; person: InboxPerson; text: string }
@@ -25,6 +38,7 @@ export function toPerson(p: InboxPerson, others: number): Person {
 const NOTHING: TurnEnd = { kind: 'nothing' };
 const VERBS: readonly Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
 const QUESTION_WORDS = new Set(['what', 'when', 'where', 'which', 'who', 'did', 'does', 'do', 'is', 'are', 'was', 'how', 'has', 'have']);
+const CUT_MIN = 3;
 const READ = 100;
 const TELL_READ = 10;
 const TELL_RECENT = 8;
@@ -120,13 +134,28 @@ export class Turn {
   private current: InboxPerson | null = null;
   private last: TurnEnd = NOTHING;
   private tapped = false;                                  // a tap on a dark lens asked who is waiting
+  private after: string | null;
+  private latest = '';                                     // the newest words of a line still coming in
+  private checked = '';                                    // the words last asked about for a question that has ended
+  private checking = false;
+  private cutting = false;                                 // this turn's line is a question taken early
+  private gaveBack = false;
 
-  constructor(private readonly deps: TurnDeps, private readonly start: { held: boolean; lens: InboxPerson | null }) {}
+  constructor(private readonly deps: TurnDeps, private readonly start: TurnStart) {
+    this.after = start.after ?? null;
+  }
+
+  /** A question taken early that the judge did not read as a question: its words belong to the stretch again. */
+  get declined(): boolean {
+    return this.gaveBack;
+  }
 
   /** The words so far. May find the person and start reading their chat before the line ends. */
   partial(text: string): void {
     if (this.cancelled || this.ended) return;
     if (this.caught) this.emit({ t: 'heard', text, final: false });
+    this.latest = text;
+    this.checkCut();
     if (this.picking || this.picked) return;
     const candidates = candidateNames(text, this.deps.names);
     if (candidates.length === 0) return;
@@ -183,6 +212,34 @@ export class Turn {
       this.emitCatch(null);
       this.emitPerson(person);
     }
+    this.checkCut();
+  }
+
+  /** Once a person is known, asks whether the words so far hold a question that has ended: one call at a time, on the newest words. */
+  private checkCut(): void {
+    const cut = this.start.cut;
+    if (!cut || !this.picked || this.checking || this.cancelled || this.ended || this.latest === this.checked) return;
+    const text = this.latest;
+    const words = wordsOf(text);
+    if (words.length < CUT_MIN) return;
+    this.checked = text;
+    this.checking = true;
+    this.deps.jev.ask(lineState(text, this.deps.now(), this.deps.zone, this.start.lens), { cut: cutQuestion(words) })
+      .then(({ answers }) => {
+        if (this.cancelled || this.ended) return;
+        const k = cutOf(answers.cut, words.length);
+        if (k === null) return;
+        const taken = words.slice(0, k);
+        const question = taken.join(' ').replace(/[\s,;:-]+$/u, '');
+        if (!looksLikeQuestion(question)) return;    // only a question is taken early: a message to send waits for the pause
+        this.cutting = true;
+        cut(taken, question);
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.checking = false;
+        this.checkCut();
+      });
   }
 
   private async run(text: string): Promise<TurnEnd> {
@@ -214,18 +271,30 @@ export class Turn {
     const lens = this.start.lens;
     const options = this.matched.length === 0 && lens ? [lens] : this.matched;
 
-    const judging = this.deps.jev.ask(lineState(line, this.deps.now(), this.deps.zone, lens), judgeQuestions(options));
+    const after = this.after;
+    const questions = after ? { ...judgeQuestions(options), continues: continuesQuestion(after) } : judgeQuestions(options);
+    const judging = this.deps.jev.ask(lineState(line, this.deps.now(), this.deps.zone, lens), questions);
     if (this.picked && looksLikeQuestion(line)) {
       const chat = this.picked.chat;
       this.early = { chat, question: line, hits: kept(this.scan(chat, line)) };
     }
     const { answers } = await judging;
     this.check();
+    if (after && (noul(answers.continues) ?? 0) >= BAR.judge) {
+      // The line carries on the question taken just before it: the whole stretch is asked again.
+      this.after = null;
+      this.finalShown = false;
+      return this.run(`${after} ${line}`);
+    }
 
     const forFidget = noul(answers.for_fidget) ?? 0;
     if (!this.start.held && forFidget < BAR.judge) return this.notForFidget();
     const said = choice(answers.verb);
     const verb: Verb = said && said.p >= BAR.pick && VERBS.includes(said.choice as Verb) ? (said.choice as Verb) : 'none';
+    if (this.cutting && verb !== 'ask') {
+      this.gaveBack = true;
+      return NOTHING;
+    }
     if (verb === 'scratch' || verb === 'off_record') return { kind: 'command', command: verb };
     const chosen = this.choose(options, answers.person);
     // A question about anything is honoured only for a held or typed line, and a tell to someone the line names stays a tell.

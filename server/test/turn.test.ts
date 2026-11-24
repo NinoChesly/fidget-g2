@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
-import { Turn, type TurnDeps } from '../src/engine/turn';
+import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { InboxError, type InboxPerson } from '../src/inbox/types';
 import { JevError } from '../src/jev/client';
 import {
@@ -20,7 +20,7 @@ function rig(opts: RigOptions) {
   return { deps, events, writer, jev, inbox };
 }
 
-const start = (over: Partial<{ held: boolean; lens: InboxPerson | null }> = {}) => ({ held: false, lens: null, ...over });
+const start = (over: Partial<TurnStart> = {}): TurnStart => ({ held: false, lens: null, ...over });
 const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
 const persons = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'person' ? [e.person] : []));
 
@@ -538,5 +538,110 @@ describe('a question about anything', () => {
     const mark = events.length;
     expect(await turn.other()).toEqual(first);
     expect(events).toHaveLength(mark);
+  });
+});
+
+describe('a question caught while the wearer keeps talking', () => {
+  const venue = 'The venue is the old boathouse on Rantatie, doors at seven';
+  const sophia = { partial: { for_fidget: 0.9, person: 's_sophia' }, judge: { for_fidget: 0.95, verb: 'ask' as const, person: 's_sophia' }, scan: { [venue]: 0.9 }, words: ['The old boathouse.'] };
+  const cutter = () => {
+    const cuts: { words: string[]; question: string }[] = [];
+    return { cuts, cut: (words: string[], question: string) => { cuts.push({ words, question }); } };
+  };
+  const cutCalls = (jev: { calls: { questions: Record<string, unknown> }[] }) => jev.calls.filter((c) => 'cut' in c.questions);
+
+  it('takes a complete question that other talk follows, once the person is known', async () => {
+    const { deps, jev } = rig({ ...sophia, cut: { at: 'What did Sophia say about the venue?', p: 0.85 } });
+    const { cuts, cut } = cutter();
+    const turn = new Turn(deps, start({ cut }));
+    turn.partial('What did Sophia say about the venue? Anyway, I was');
+    await settle();
+    await settle();
+    expect(cutCalls(jev)).toHaveLength(1);
+    expect(cutCalls(jev)[0].questions).toHaveProperty('cut');
+    expect(cuts).toEqual([{ words: ['What', 'did', 'Sophia', 'say', 'about', 'the', 'venue?'], question: 'What did Sophia say about the venue?' }]);
+  });
+
+  it('asks nothing before a person is known', async () => {
+    const { deps, jev } = rig({ ...sophia, partial: { for_fidget: 0.9, person: 'none' }, cut: { at: 'What did she say about the venue?', p: 0.95 } });
+    const { cuts, cut } = cutter();
+    const turn = new Turn(deps, start({ cut }));
+    turn.partial('What did she say about the venue? Anyway');
+    await settle();
+    expect(cutCalls(jev)).toHaveLength(0);
+    expect(cuts).toEqual([]);
+  });
+
+  it('takes a question that ends with the last word only at 0.9', async () => {
+    const low = rig({ ...sophia, cut: { at: 'What did Sophia say about the venue?', p: 0.85 } });
+    const a = cutter();
+    new Turn(low.deps, start({ cut: a.cut })).partial('What did Sophia say about the venue?');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cutCalls(low.jev)).toHaveLength(1);
+    expect(a.cuts).toEqual([]);
+    const high = rig({ ...sophia, cut: { at: 'What did Sophia say about the venue?', p: 0.92 } });
+    const b = cutter();
+    new Turn(high.deps, start({ cut: b.cut })).partial('What did Sophia say about the venue?');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(b.cuts.map((c) => c.question)).toEqual(['What did Sophia say about the venue?']);
+  });
+
+  it('asks again only about newer words, and never once the line has ended', async () => {
+    const { deps, jev } = rig({ ...sophia });
+    const { cut } = cutter();
+    const turn = new Turn(deps, start({ cut }));
+    turn.partial('What did Sophia say about');
+    for (let i = 0; i < 5; i += 1) await settle();
+    turn.partial('What did Sophia say about');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cutCalls(jev)).toHaveLength(1);
+    turn.partial('What did Sophia say about the');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cutCalls(jev)).toHaveLength(2);
+    await turn.final('What did Sophia say about the venue?');
+    turn.partial('What did Sophia say about the venue? And');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cutCalls(jev)).toHaveLength(2);
+  });
+
+  it('takes no words that do not read as a question', async () => {
+    const { deps } = rig({ ...sophia, cut: { at: 'Sophia said the venue is lovely,', p: 0.95 } });
+    const { cuts, cut } = cutter();
+    new Turn(deps, start({ cut })).partial('Sophia said the venue is lovely, I think');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cuts).toEqual([]);
+  });
+
+  it('a question taken early that the judge reads as a message to send is given back without a word', async () => {
+    const { deps, events, writer } = rig({ ...sophia, partial: { for_fidget: 0.5, person: 's_mia' }, judge: { for_fidget: 0.95, verb: 'tell', person: 's_mia' }, cut: { at: 'What if I tell Mia?', p: 0.95 } });
+    const { cuts, cut } = cutter();
+    const turn = new Turn(deps, start({ cut }));
+    turn.partial('What if I tell Mia? I will be late');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cuts).toHaveLength(1);
+    expect(await turn.final('What if I tell Mia?')).toEqual({ kind: 'nothing' });
+    expect(turn.declined).toBe(true);
+    expect(events).toEqual([]);
+    expect(writer.jobs).toHaveLength(0);
+  });
+
+  it('a line that carries on the question taken before it asks the whole stretch again', async () => {
+    const { deps, events, writer, jev } = rig({ ...sophia, continues: 0.9 });
+    const end = await new Turn(deps, start({ after: 'What did Sophia say about the venue' })).final('and the dress code?');
+    const judged = jev.calls.filter((c) => 'verb' in c.questions);
+    expect(judged[0].questions).toHaveProperty('continues');
+    expect(judged[0].state.line).toBe('«and the dress code?»');
+    expect(judged[1].state.line).toBe('«What did Sophia say about the venue and the dress code?»');
+    expect(judged[1].questions).not.toHaveProperty('continues');
+    expect(writer.jobs[0]).toMatchObject({ kind: 'ask', question: 'What did Sophia say about the venue and the dress code?' });
+    expect(events.filter((e) => e.t === 'heard')).toEqual([{ t: 'heard', text: 'What did Sophia say about the venue and the dress code?', final: true }]);
+    expect(end).toMatchObject({ kind: 'answer' });
+  });
+
+  it('a line that is other talk after the question is judged on its own', async () => {
+    const { deps, events, writer } = rig({ ...sophia, judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, continues: 0.2 });
+    expect(await new Turn(deps, start({ after: 'What did Sophia say about the venue?' })).final('Anyway, I was thinking we could leave early.')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+    expect(writer.jobs).toHaveLength(0);
   });
 });
