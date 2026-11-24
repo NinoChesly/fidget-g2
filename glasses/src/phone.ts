@@ -1,9 +1,18 @@
 import './phone.css';
-import type { Art, PoseName } from './types';
+import type { Art, PoseName, TrailEntry } from './types';
+import { clock, firstName, networkName } from './words';
 
 export type PhoneStatus = 'starting' | 'listening' | 'hold' | 'offrecord' | 'offline' | 'notsetup' | 'paused' | 'nomic' | 'nohear';
-export interface PhoneState { status: PhoneStatus; mode: 'sample' | 'account'; listen: 'always' | 'hold'; record: boolean; keyProblem: 'none' | 'refused' | 'plan' }
-export interface PhoneActions { say(text: string): void; setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setRecord(off: boolean): void }
+export interface PhoneState {
+  status: PhoneStatus; mode: 'sample' | 'account'; listen: 'always' | 'hold'; record: boolean; keyProblem: 'none' | 'refused' | 'plan';
+  people: { chat: string; name: string; network: string; picked: boolean }[];   // the recent direct chats
+  everyone: boolean;
+  trail: TrailEntry[];   // newest first
+}
+export interface PhoneActions {
+  say(text: string): void; setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setRecord(off: boolean): void;
+  setPicked(picked: string[] | 'all'): void; clearTrail(): void;
+}
 
 const STATUS: Record<PhoneStatus, string> = {
   starting: 'Starting…',
@@ -25,6 +34,7 @@ const KEEPS = [
   'Your words go to a speech service and are not stored.',
   'A few messages go to an AI to write one line, and are not stored.',
   'Nothing is sent until you tap, and you get two seconds to stop it.',
+  "Today's trail stays on this phone and is gone tomorrow.",
 ];
 
 const TRY_SAMPLE = [
@@ -38,6 +48,27 @@ const TRY_ACCOUNT = ['Who did I talk to last?', 'What did I miss?'];
 const SAMPLE_PEOPLE = 'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.';
 
 const PICTURE = { w: 192, h: 64 };
+
+const REACH = 'Only their new messages light the lens. Everything else waits for you to ask.';
+const NOTHING_TODAY = 'Nothing yet today.';
+
+/** What came back in one exchange of today, as the phone page reads it. */
+function cameBack(turn: TrailEntry): string {
+  const who = turn.who === null ? '' : firstName(turn.who);
+  switch (turn.kind) {
+    case 'sent':
+      return who ? `Sent to ${who}: ${turn.text}` : `Sent: ${turn.text}`;
+    case 'incoming':
+      return who ? `From ${who}: ${turn.text}` : turn.text;
+    case 'dropped':
+      return turn.text ? `Not sent: ${turn.text}` : 'Nothing was sent.';
+    case 'notfound':
+      if (turn.text) return turn.text;
+      return who ? `Nothing about that from ${who}.` : "I didn't catch who.";
+    case 'answer':
+      return turn.text;
+  }
+}
 
 export function keyLooksRight(key: string): boolean {
   return /^ck_live_\S{16,}$/.test(key.trim());
@@ -73,7 +104,12 @@ function textField(placeholder: string, type: 'text' | 'password', enterkeyhint:
   });
 }
 
-export function mountPhone(root: HTMLElement, actions: PhoneActions, art: Art): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void } {
+export function mountPhone(
+  root: HTMLElement,
+  actions: PhoneActions,
+  art: Art,
+  zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void } {
   let state: PhoneState | null = null;
 
   // Fidget's card
@@ -181,6 +217,36 @@ export function mountPhone(root: HTMLElement, actions: PhoneActions, art: Art): 
     recordButton,
   );
 
+  // Who can reach your lens: a tap shows at once, and the next state from the app has the last word.
+  let people: PhoneState['people'] = [];
+  let everyone = false;
+  const pick = (next: string[] | 'all'): void => {
+    everyone = next === 'all';
+    people = people.map((p) => ({ ...p, picked: next !== 'all' && next.includes(p.chat) }));
+    actions.setPicked(next);
+    render();
+  };
+  const everyoneChip = el('button', { class: 'fp-chip', type: 'button', 'aria-pressed': 'false' }, 'Everyone');
+  everyoneChip.addEventListener('click', () => pick(everyone ? [] : 'all'));
+  const pickChips = el('div', { class: 'fp-chips fp-picks', role: 'group', 'aria-labelledby': 'fp-people' }, everyoneChip);
+  const personChips = new Map<string, HTMLButtonElement>();
+  let chipsFor = '';
+  const reach = el(
+    'section',
+    { class: 'fp-section', 'data-section': 'people' },
+    el('h2', { id: 'fp-people' }, 'Who can reach your lens'),
+    pickChips,
+    el('p', { class: 'fp-note' }, REACH),
+  );
+
+  // Today
+  const turns = el('ol', { class: 'fp-trail' });
+  const nothingToday = el('p', { class: 'fp-empty' }, NOTHING_TODAY);
+  const clearButton = el('button', { class: 'fp-button', type: 'button' }, 'Clear today');
+  clearButton.addEventListener('click', () => actions.clearTrail());
+  let trailFor = '';
+  const today = el('section', { class: 'fp-section', 'data-section': 'today' }, el('h2', {}, 'Today'), nothingToday, turns, clearButton);
+
   // What Fidget hears and keeps
   const keeps = el(
     'section',
@@ -189,7 +255,7 @@ export function mountPhone(root: HTMLElement, actions: PhoneActions, art: Art): 
     el('ul', { class: 'fp-keeps' }, ...KEEPS.map((line) => el('li', {}, line))),
   );
 
-  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, messages, listening, keeps));
+  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, messages, reach, listening, today, keeps));
   // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
   root.addEventListener('touchstart', () => undefined, { passive: true });
 
@@ -213,6 +279,54 @@ export function mountPhone(root: HTMLElement, actions: PhoneActions, art: Art): 
     always.setAttribute('aria-checked', String(listen === 'always'));
     hold.setAttribute('aria-checked', String(listen === 'hold'));
     recordButton.textContent = s?.record ? 'Listen again' : 'Go off the record';
+
+    renderPeople();
+    renderTrail(s?.trail ?? []);
+  }
+
+  // The chips are made again only when the people change, so a chip keeps its focus across updates.
+  function renderPeople(): void {
+    const key = JSON.stringify(people.map((p) => [p.chat, p.name, p.network]));
+    if (key !== chipsFor) {
+      chipsFor = key;
+      personChips.clear();
+      const chips = people.map((p) => {
+        const chip = el('button', { class: 'fp-chip', type: 'button', 'aria-pressed': 'false' }, firstName(p.name), el('span', { class: 'fp-net' }, networkName(p.network)));
+        // From Everyone, a person tap narrows it to that person; otherwise it toggles them.
+        chip.addEventListener('click', () =>
+          pick(everyone ? [p.chat] : people.filter((q) => (q.chat === p.chat ? !q.picked : q.picked)).map((q) => q.chat)),
+        );
+        personChips.set(p.chat, chip);
+        return chip;
+      });
+      pickChips.replaceChildren(...chips, everyoneChip);
+    }
+    for (const p of people) personChips.get(p.chat)?.setAttribute('aria-pressed', String(p.picked && !everyone));
+    everyoneChip.setAttribute('aria-pressed', String(everyone));
+  }
+
+  function renderTrail(trail: TrailEntry[]): void {
+    const key = JSON.stringify(trail);
+    if (key === trailFor) return;
+    trailFor = key;
+    nothingToday.hidden = trail.length > 0;
+    turns.hidden = trail.length === 0;
+    clearButton.hidden = trail.length === 0;
+    turns.replaceChildren(
+      ...trail.map((turn) =>
+        el(
+          'li',
+          { class: 'fp-turn' },
+          el('p', { class: 'fp-turn-time' }, el('time', { datetime: turn.at }, clock(turn.at, zone))),
+          el(
+            'div',
+            { class: 'fp-turn-text' },
+            ...(turn.said ? [el('p', { class: 'fp-turn-said' }, `\u201c${turn.said}\u201d`)] : []),
+            el('p', { class: 'fp-turn-back' }, cameBack(turn)),
+          ),
+        ),
+      ),
+    );
   }
 
   // Fidget himself, drawn as he is on the lens: each grey v becomes rgb(0, v, 0).
@@ -253,6 +367,8 @@ export function mountPhone(root: HTMLElement, actions: PhoneActions, art: Art): 
   return {
     update(next: PhoneState): void {
       state = next;
+      people = next.people;
+      everyone = next.everyone;
       render();
     },
     fidget,

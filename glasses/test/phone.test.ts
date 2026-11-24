@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyLooksRight, mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
-import type { Art } from '../src/types';
+import type { Art, TrailEntry } from '../src/types';
+import { clock } from '../src/words';
 
 const fakeArt: Art = {
   frames: () => 2,
@@ -15,7 +16,16 @@ const fakeArt: Art = {
 // Vitest leaves CSS imports empty, so the sheet is read from disk for the one test that needs the cascade.
 const css = readFileSync(fileURLToPath(import.meta.url).replace(/test\/phone\.test\.ts$/, 'src/phone.css'), 'utf8');
 
-const base: PhoneState = { status: 'listening', mode: 'sample', listen: 'always', record: false, keyProblem: 'none' };
+const base: PhoneState = { status: 'listening', mode: 'sample', listen: 'always', record: false, keyProblem: 'none', people: [], everyone: false, trail: [] };
+
+const PEOPLE: PhoneState['people'] = [
+  { chat: 's_mia', name: 'Mia Korhonen', network: 'telegram', picked: true },
+  { chat: 's_anna', name: 'Anna Virtanen', network: 'telegram', picked: true },
+  { chat: 's_jonas', name: 'Jonas Berg', network: 'slack', picked: false },
+  { chat: 's_leo', name: 'Leo Salminen', network: 'discord', picked: false },
+];
+
+const ZONE = 'Europe/Helsinki';
 
 function mount() {
   document.head.innerHTML = '';
@@ -24,8 +34,8 @@ function mount() {
   document.head.append(style);
   document.body.innerHTML = '<div id="app"></div>';
   const root = document.getElementById('app') as HTMLElement;
-  const actions = { say: vi.fn(), setKey: vi.fn(), setListen: vi.fn(), setRecord: vi.fn() };
-  const page = mountPhone(root, actions, fakeArt);
+  const actions = { say: vi.fn(), setKey: vi.fn(), setListen: vi.fn(), setRecord: vi.fn(), setPicked: vi.fn(), clearTrail: vi.fn() };
+  const page = mountPhone(root, actions, fakeArt, ZONE);
   return { root, actions, page };
 }
 
@@ -75,15 +85,16 @@ describe('keyLooksRight', () => {
 describe('mountPhone', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('builds the five parts in order', () => {
+  it('builds the seven parts in order', () => {
     const { root } = mount();
     const titles = [...root.querySelectorAll('h1, h2')].map((h) => h.textContent);
-    expect(titles).toEqual(['Fidget', 'Try it', 'Your messages', 'Listening', 'What Fidget hears and keeps']);
+    expect(titles).toEqual(['Fidget', 'Try it', 'Your messages', 'Who can reach your lens', 'Listening', 'Today', 'What Fidget hears and keeps']);
     expect(visibleText(section(root, 'keeps'))).toEqual([
       'Only your own voice leaves the phone.',
       'Your words go to a speech service and are not stored.',
       'A few messages go to an AI to write one line, and are not stored.',
       'Nothing is sent until you tap, and you get two seconds to stop it.',
+      "Today's trail stays on this phone and is gone tomorrow.",
     ]);
     expect(visibleText(section(root, 'try'))).toContain('Or just say it with your glasses on.');
   });
@@ -291,7 +302,7 @@ describe('mountPhone', () => {
   it('paints exactly one button yellow in Try it and in Your messages, and nothing else', () => {
     const { root, page } = mount();
     for (const mode of ['sample', 'account'] as const) {
-      page.update({ ...base, mode });
+      page.update({ ...base, mode, people: PEOPLE, trail: TRAIL });
       const yellow = [...root.querySelectorAll<HTMLElement>('*')].filter((el) => {
         const bg = getComputedStyle(el).backgroundColor.replace(/\s/g, '').toLowerCase();
         return bg === '#fef991' || bg === 'rgb(254,249,145)';
@@ -302,4 +313,123 @@ describe('mountPhone', () => {
       expect(yellow[1].closest('[data-section]')?.getAttribute('data-section')).toBe('messages');
     }
   });
+
+  it('shows the recent people as chips that toggle, Everyone last, and the line under them', () => {
+    const { root, page } = mount();
+    const people = section(root, 'people');
+    page.update({ ...base, people: PEOPLE });
+    expect(visibleText(people)).toEqual([
+      'MiaTelegram',
+      'AnnaTelegram',
+      'JonasSlack',
+      'LeoDiscord',
+      'Everyone',
+      'Only their new messages light the lens. Everything else waits for you to ask.',
+    ]);
+    const pressed = () => [...people.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'));
+    expect(pressed()).toEqual(['true', 'true', 'false', 'false', 'false']);
+    page.update({ ...base, people: PEOPLE, everyone: true });
+    expect(pressed()).toEqual(['false', 'false', 'false', 'false', 'true']);
+    for (const b of people.querySelectorAll('button')) expect(b.getAttribute('type')).toBe('button');
+  });
+
+  it('shows Everyone alone before any chats arrive', () => {
+    const { root } = mount();
+    const people = section(root, 'people');
+    expect(visibleText(people)).toEqual(['Everyone', 'Only their new messages light the lens. Everything else waits for you to ask.']);
+  });
+
+  it('picks and unpicks a person, in the order of the chips, and shows it at once', () => {
+    const { root, actions, page } = mount();
+    const people = section(root, 'people');
+    page.update({ ...base, people: PEOPLE });
+    const jonas = button(people, 'JonasSlack');
+    jonas.click();
+    expect(actions.setPicked).toHaveBeenLastCalledWith(['s_mia', 's_anna', 's_jonas']);
+    expect(jonas.getAttribute('aria-pressed')).toBe('true');
+    button(people, 'MiaTelegram').click();
+    expect(actions.setPicked).toHaveBeenLastCalledWith(['s_anna', 's_jonas']);
+    expect(button(people, 'MiaTelegram').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('picks Everyone, and from Everyone a person tap picks only that person and a second tap on Everyone picks nobody', () => {
+    const { root, actions, page } = mount();
+    const people = section(root, 'people');
+    page.update({ ...base, people: PEOPLE });
+    button(people, 'Everyone').click();
+    expect(actions.setPicked).toHaveBeenLastCalledWith('all');
+    expect(button(people, 'Everyone').getAttribute('aria-pressed')).toBe('true');
+    expect(button(people, 'MiaTelegram').getAttribute('aria-pressed')).toBe('false');
+    button(people, 'LeoDiscord').click();
+    expect(actions.setPicked).toHaveBeenLastCalledWith(['s_leo']);
+    expect(button(people, 'Everyone').getAttribute('aria-pressed')).toBe('false');
+    page.update({ ...base, people: PEOPLE, everyone: true });
+    button(people, 'Everyone').click();
+    expect(actions.setPicked).toHaveBeenLastCalledWith([]);
+  });
+
+  it('keeps the same chips across updates of the same people, so focus stays', () => {
+    const { root, page } = mount();
+    const people = section(root, 'people');
+    page.update({ ...base, people: PEOPLE });
+    const mia = button(people, 'MiaTelegram');
+    page.update({ ...base, people: PEOPLE.map((p) => ({ ...p, picked: false })) });
+    expect(button(people, 'MiaTelegram')).toBe(mia);
+    expect(mia.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('fills a picked chip with ink, as the chosen listening mode is, and leaves the others white', () => {
+    const { root, page } = mount();
+    const people = section(root, 'people');
+    page.update({ ...base, people: PEOPLE });
+    const bg = (el: HTMLElement) => getComputedStyle(el).backgroundColor.replace(/\s/g, '').toLowerCase();
+    const ink = bg(button(section(root, 'listening'), 'Always listen'));
+    expect(bg(button(people, 'MiaTelegram'))).toBe(ink);
+    expect(bg(button(people, 'JonasSlack'))).not.toBe(ink);
+    expect(bg(button(people, 'Everyone'))).not.toBe(ink);
+  });
+
+  it('says Nothing yet today with nothing to clear', () => {
+    const { root, page } = mount();
+    const today = section(root, 'today');
+    expect(visibleText(today)).toEqual(['Nothing yet today.']);
+    page.update(base);
+    expect(visibleText(today)).toEqual(['Nothing yet today.']);
+  });
+
+  it("shows today's exchanges newest first, each with its time, what was said and what came back", () => {
+    const { root, page } = mount();
+    const today = section(root, 'today');
+    page.update({ ...base, trail: TRAIL });
+    const turns = [...today.querySelectorAll<HTMLElement>('li')];
+    expect(turns.map((li) => visibleText(li))).toEqual([
+      [clock(TRAIL[0].at, ZONE), "“What's new with Anna?”", 'She is in for six and asks if you can bring the cake.'],
+      [clock(TRAIL[1].at, ZONE), 'From Mia: I got us the table by the window.'],
+      [clock(TRAIL[2].at, ZONE), "“Tell Mia I'm ten minutes late.”", "Sent to Mia: I'm ten minutes late."],
+      [clock(TRAIL[3].at, ZONE), '“Tell Leo the game is off.”', 'Not sent: The game is off.'],
+      [clock(TRAIL[4].at, ZONE), '“What did Sofia say about the boat?”', 'Nothing about that from Sofia.'],
+      [clock(TRAIL[5].at, ZONE), '“Who did I talk to last?”', 'Jonas, about where to meet.'],
+    ]);
+    expect(clock(TRAIL[0].at, ZONE)).toBe('18:42');
+    expect(turns[0].querySelector('time')?.getAttribute('datetime')).toBe(TRAIL[0].at);
+  });
+
+  it('clears today with Clear today', () => {
+    const { root, actions, page } = mount();
+    const today = section(root, 'today');
+    page.update({ ...base, trail: TRAIL });
+    button(today, 'Clear today').click();
+    expect(actions.clearTrail).toHaveBeenCalledTimes(1);
+    page.update(base);
+    expect(visibleText(today)).toEqual(['Nothing yet today.']);
+  });
 });
+
+const TRAIL: TrailEntry[] = [
+  { at: '2026-11-25T16:42:00.000Z', said: "What's new with Anna?", who: 'Anna Virtanen', net: 'telegram', text: 'She is in for six and asks if you can bring the cake.', kind: 'answer' },
+  { at: '2026-11-25T16:30:00.000Z', said: '', who: 'Mia Korhonen', net: 'telegram', text: 'I got us the table by the window.', kind: 'incoming' },
+  { at: '2026-11-25T16:12:00.000Z', said: "Tell Mia I'm ten minutes late.", who: 'Mia Korhonen', net: 'telegram', text: "I'm ten minutes late.", kind: 'sent' },
+  { at: '2026-11-25T15:05:00.000Z', said: 'Tell Leo the game is off.', who: 'Leo Salminen', net: 'discord', text: 'The game is off.', kind: 'dropped' },
+  { at: '2026-11-25T11:20:00.000Z', said: 'What did Sofia say about the boat?', who: 'Sofia Marin', net: 'slack', text: '', kind: 'notfound' },
+  { at: '2026-11-25T08:01:00.000Z', said: 'Who did I talk to last?', who: null, net: null, text: 'Jonas, about where to meet.', kind: 'answer' },
+];

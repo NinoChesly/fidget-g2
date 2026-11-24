@@ -274,6 +274,29 @@ body {
   outline-offset: 2px;
 }
 
+/* Who can reach your lens: a picked chip is filled with ink, as the chosen listening mode is. */
+
+.fp-picks {
+  margin-top: 0;
+}
+
+.fp-net {
+  margin-left: 6px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.fp-chip[aria-pressed='true'],
+.fp-chip[aria-pressed='true']:active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.fp-chip[aria-pressed='true'] .fp-net {
+  color: var(--card-quiet);
+}
+
 /* Listening */
 
 .fp-choices {
@@ -329,6 +352,49 @@ body {
 .fp-keeps li {
   padding: 12px 0;
   border-bottom: 1px solid var(--hairline);
+}
+
+/* Today: newest first, the time in its own column, what was said quiet and what came back in ink. */
+
+.fp-empty {
+  color: var(--quiet);
+}
+
+.fp-trail {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.fp-turn {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.fp-turn-time {
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.fp-turn-said,
+.fp-turn-back {
+  overflow-wrap: anywhere;
+}
+
+.fp-turn-said {
+  color: var(--quiet);
+}
+
+.fp-turn-said + .fp-turn-back {
+  margin-top: 4px;
+}
+
+.fp-trail + .fp-button {
+  margin-top: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {
