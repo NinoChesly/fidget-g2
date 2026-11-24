@@ -1,0 +1,169 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { clean, systemFor, userFor, type WriteJob } from './prompts';
+
+export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' };
+
+export interface Writer { write(job: WriteJob, onWords: (soFar: string) => void, signal?: AbortSignal): Promise<WriteResult> }
+
+export interface StreamLike extends AsyncIterable<{ type: string; delta?: { type: string; text?: string } }> {
+  finalMessage(): Promise<{ stop_reason: string | null }>;
+}
+
+export interface AnthropicLike {
+  beta: { messages: { stream(params: Record<string, unknown>, options?: { signal?: AbortSignal }): StreamLike } };
+}
+
+/** The real client: no SDK retries, since the writer hedges and retries a rate limit itself. */
+export function anthropicClient(apiKey: string): AnthropicLike {
+  const client = new Anthropic({ apiKey, maxRetries: 0 });
+  return {
+    beta: {
+      messages: {
+        // The SDK's stream() is generic over its params, and a message_delta event's delta has no `type`,
+        // so the real stream is adapted here; the writer checks `delta?.type` at run time.
+        stream: (params, options) =>
+          client.beta.messages.stream(params as unknown as Parameters<typeof client.beta.messages.stream>[0], options) as unknown as StreamLike,
+      },
+    },
+  };
+}
+
+const FAILED: WriteResult = { ok: false, why: 'failed' };
+
+function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(() => { signal.removeEventListener('abort', done); resolve(); }, ms);
+    const done = () => { clearTimeout(timer); resolve(); };
+    signal.addEventListener('abort', done, { once: true });
+  });
+}
+
+function isRateLimit(e: unknown): boolean {
+  if (e instanceof Anthropic.RateLimitError) return true;
+  return typeof e === 'object' && e !== null && (e as { status?: unknown }).status === 429;
+}
+
+function paramsFor(job: WriteJob, zone: string): Record<string, unknown> {
+  return {
+    model: 'claude-opus-5-5',
+    speed: 'fast',
+    output_config: { effort: 'low' },
+    max_tokens: 1024,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: systemFor(job.kind),
+    messages: [{ role: 'user', content: userFor(job, zone) }],
+  };
+}
+
+type Outcome =
+  | { kind: 'done'; text: string; stop: string | null }
+  | { kind: 'error' }
+  | { kind: 'lost' };   // another request wrote first, or everything was stopped
+
+export function createWriter(opts: {
+  client: AnthropicLike;
+  zone: string;
+  hedgeMs?: number;
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+}): Writer {
+  const hedgeMs = opts.hedgeMs ?? 900;
+  const sleep = opts.sleep ?? defaultSleep;
+
+  return {
+    write(job, onWords, signal) {
+      if (signal?.aborted) return Promise.resolve(FAILED);
+
+      return new Promise<WriteResult>((resolve) => {
+        const controllers: AbortController[] = [];
+        const hedge = new AbortController();
+        let params = paramsFor(job, opts.zone);
+        let winner: number | null = null;
+        let running = 0;
+        let finished = false;
+        let shown = '';
+
+        const finish = (result: WriteResult) => {
+          if (finished) return;
+          finished = true;
+          hedge.abort();
+          for (const c of controllers) c.abort();
+          signal?.removeEventListener('abort', onCallerAbort);
+          resolve(signal?.aborted ? FAILED : result);
+        };
+        const onCallerAbort = () => finish(FAILED);
+        signal?.addEventListener('abort', onCallerAbort, { once: true });
+
+        const read = (o: Extract<Outcome, { kind: 'done' }>): WriteResult => {
+          if (o.stop === 'refusal') return { ok: false, why: 'declined' };
+          if (!o.text) return FAILED;
+          if (job.kind === 'ask' && /^not found\.?$/i.test(o.text)) return { ok: false, why: 'notfound' };
+          return { ok: true, text: o.text };
+        };
+
+        const run = async (i: number): Promise<Outcome> => {
+          const ctrl = new AbortController();
+          controllers[i] = ctrl;
+          if (finished) ctrl.abort();
+          let retried = false;
+          for (;;) {
+            let text = '';
+            try {
+              const stream = opts.client.beta.messages.stream(params, { signal: ctrl.signal });
+              for await (const ev of stream) {
+                if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+                if (ev.type !== 'content_block_delta' || ev.delta?.type !== 'text_delta' || !ev.delta.text) continue;
+                if (winner === null) {
+                  winner = i;
+                  hedge.abort();
+                  controllers.forEach((c, j) => { if (j !== i) c.abort(); });
+                } else if (winner !== i) {
+                  ctrl.abort();
+                  return { kind: 'lost' };
+                }
+                text += ev.delta.text;
+                const now = clean(text);
+                if (now && now !== shown) {
+                  shown = now;
+                  onWords(now);
+                }
+              }
+              if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+              const final = await stream.finalMessage();
+              return { kind: 'done', text: clean(text), stop: final.stop_reason };
+            } catch (e) {
+              if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+              if (i === 0 && !retried && text === '' && winner === null && isRateLimit(e)) {
+                retried = true;
+                const { speed: _speed, ...standard } = params;
+                params = standard;
+                continue;
+              }
+              return { kind: 'error' };
+            }
+          }
+        };
+
+        const start = (i: number) => {
+          running++;
+          void run(i).then((o) => {
+            running--;
+            if (finished) return;
+            if (o.kind === 'done' && (o.stop === 'refusal' || o.text || winner === i)) return finish(read(o));
+            if (winner === i) return finish(FAILED);
+            if (running === 0) finish(o.kind === 'done' ? read(o) : FAILED);
+          });
+        };
+
+        start(0);
+        if (hedgeMs > 0) {
+          sleep(hedgeMs, hedge.signal).then(
+            () => { if (!finished && !hedge.signal.aborted && winner === null && running > 0) start(1); },
+            () => {},
+          );
+        }
+      });
+    },
+  };
+}
