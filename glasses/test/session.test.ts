@@ -1,0 +1,343 @@
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { ClientMessage, ServerEvent } from '@fidget/shared';
+import { openSession, type Hello, type WebSocketLike } from '../src/session';
+import { fakeClock } from './fake-clock';
+
+const URL = 'ws://127.0.0.1:8787/session';
+
+/** A socket the test drives by hand: it opens, speaks and closes only when told to. */
+class FakeSocket implements WebSocketLike {
+  binaryType: BinaryType = 'blob';
+  readyState = 0;
+  onopen: ((ev: Event) => void) | null = null;
+  onmessage: ((ev: MessageEvent) => void) | null = null;
+  onclose: ((ev: CloseEvent) => void) | null = null;
+  onerror: ((ev: Event) => void) | null = null;
+  readonly written: (string | Uint8Array)[] = [];
+  closed = false;
+
+  constructor(readonly url: string) {}
+
+  send(data: string | BufferSource): void {
+    if (this.readyState !== 1) throw new Error('send on a socket that is not open');
+    this.written.push(typeof data === 'string' ? data : new Uint8Array(data as ArrayBuffer));
+  }
+
+  close(): void {
+    this.closed = true;
+    this.readyState = 3;
+  }
+
+  open(): void {
+    this.readyState = 1;
+    this.onopen?.(new Event('open'));
+  }
+
+  text(data: string): void {
+    this.onmessage?.({ data } as MessageEvent);
+  }
+
+  event(e: ServerEvent | Record<string, unknown>): void {
+    this.text(JSON.stringify(e));
+  }
+
+  drop(): void {
+    this.readyState = 3;
+    this.onerror?.(new Event('error'));
+    this.onclose?.({ code: 1006 } as CloseEvent);
+  }
+
+  messages(): ClientMessage[] {
+    return this.written.filter((w): w is string => typeof w === 'string').map((w) => JSON.parse(w) as ClientMessage);
+  }
+}
+
+const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always' };
+
+function setup(hello: Hello = { mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' }) {
+  const clock = fakeClock(1_000);
+  const sockets: FakeSocket[] = [];
+  const events: ServerEvent[] = [];
+  const links: boolean[] = [];
+  let current = hello;
+  const session = openSession({
+    url: URL,
+    hello: () => current,
+    socket: (url) => {
+      const s = new FakeSocket(url);
+      sockets.push(s);
+      return s;
+    },
+    clock,
+    onEvent: (e) => events.push(e),
+    onLink: (up) => links.push(up),
+  });
+  return {
+    clock,
+    sockets,
+    events,
+    links,
+    session,
+    last: () => sockets[sockets.length - 1],
+    setHello: (h: Hello) => {
+      current = h;
+    },
+  };
+}
+
+describe('openSession', () => {
+  it('takes a browser WebSocket as it is', () => {
+    expectTypeOf<WebSocket>().toExtend<WebSocketLike>();
+  });
+
+  it('opens one socket at once, for binary frames as array buffers', () => {
+    const t = setup();
+    expect(t.sockets).toHaveLength(1);
+    expect(t.last().url).toBe(URL);
+    expect(t.last().binaryType).toBe('arraybuffer');
+    expect(t.links).toEqual([]);
+  });
+
+  it('writes the hello first and reports the link up when the socket opens', () => {
+    const t = setup();
+    t.last().open();
+    expect(t.last().messages()).toEqual([{ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' }]);
+    expect(t.links).toEqual([true]);
+    expect(t.session.send({ t: 'drop' })).toBe(true);
+    expect(t.last().messages()).toEqual([
+      { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' },
+      { t: 'drop' },
+    ]);
+  });
+
+  it('puts the key in the hello only in account mode', () => {
+    const t = setup({ mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC' });
+    t.last().open();
+    expect(t.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC' });
+  });
+
+  it('passes events on to onEvent', () => {
+    const t = setup();
+    t.last().open();
+    t.last().event(READY);
+    t.last().event({ t: 'catch', kind: 'tell' });
+    t.last().event({ t: 'words', text: 'Running late,' });
+    expect(t.events).toEqual([READY, { t: 'catch', kind: 'tell' }, { t: 'words', text: 'Running late,' }]);
+  });
+
+  it('ignores what does not parse or has no string t, and passes on an event it does not know', () => {
+    const t = setup();
+    t.last().open();
+    t.last().text('{not json');
+    t.last().text('null');
+    t.last().text('[1, 2]');
+    t.last().text('"ready"');
+    t.last().text('{"kind":"tell"}');
+    t.last().text('{"t":7}');
+    t.last().onmessage?.({ data: new ArrayBuffer(4) } as MessageEvent);
+    expect(t.events).toEqual([]);
+    t.last().text('{ "t": "new_thing" }');
+    expect(t.events).toEqual([{ t: 'new_thing' }]);
+  });
+
+  it('reconnects after a drop at 500, 1000, 2000, 4000 and 4000 ms', () => {
+    const t = setup();
+    t.last().open();
+    t.last().drop();
+    expect(t.links).toEqual([true, false]);
+    for (const wait of [500, 1000, 2000, 4000, 4000]) {
+      const before = t.sockets.length;
+      t.clock.advance(wait - 1);
+      expect(t.sockets).toHaveLength(before);
+      t.clock.advance(1);
+      expect(t.sockets).toHaveLength(before + 1);
+      t.last().drop();
+    }
+    expect(t.links).toEqual([true, false]);
+  });
+
+  it('starts again at 500 ms once a ready has arrived', () => {
+    const t = setup();
+    t.last().open();
+    t.last().drop();
+    t.clock.advance(500);
+    t.last().drop();
+    t.clock.advance(1000);
+    t.last().drop();
+    t.clock.advance(2000);
+    t.last().open();
+    expect(t.links).toEqual([true, false, true]);
+    t.last().event(READY);
+    t.last().drop();
+    expect(t.links).toEqual([true, false, true, false]);
+    const before = t.sockets.length;
+    t.clock.advance(499);
+    expect(t.sockets).toHaveLength(before);
+    t.clock.advance(1);
+    expect(t.sockets).toHaveLength(before + 1);
+  });
+
+  it('does not start again at 500 ms for a socket that opened and dropped without a ready', () => {
+    const t = setup();
+    t.last().open();
+    t.last().drop();
+    t.clock.advance(500);
+    t.last().open();
+    t.last().drop();
+    const before = t.sockets.length;
+    t.clock.advance(999);
+    expect(t.sockets).toHaveLength(before);
+    t.clock.advance(1);
+    expect(t.sockets).toHaveLength(before + 1);
+  });
+
+  it('swaps sockets on renew without reporting the link down', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    first.event({ t: 'renew' });
+    expect(t.sockets).toHaveLength(2);
+    const second = t.last();
+    expect(second.binaryType).toBe('arraybuffer');
+    expect(t.events).toEqual([READY]);
+
+    first.event({ t: 'heard', text: 'still the first', final: false });
+    expect(t.events).toHaveLength(2);
+
+    second.open();
+    expect(second.messages()).toEqual([{ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' }]);
+    first.event({ t: 'heard', text: 'from the old socket', final: true });
+    expect(t.events).toHaveLength(2);
+    expect(first.closed).toBe(false);
+
+    expect(t.session.send({ t: 'drop' })).toBe(true);
+    expect(second.messages()).toContainEqual({ t: 'drop' });
+    expect(first.messages()).not.toContainEqual({ t: 'drop' });
+
+    second.event(READY);
+    expect(first.closed).toBe(true);
+    expect(t.events).toEqual([READY, { t: 'heard', text: 'still the first', final: false }, READY]);
+
+    first.drop();
+    expect(t.links).toEqual([true]);
+    t.clock.advance(10_000);
+    expect(t.sockets).toHaveLength(2);
+  });
+
+  it('carries on over the new socket when the old one closes first', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    first.event({ t: 'renew' });
+    const second = t.last();
+    second.open();
+    first.drop();
+    expect(t.links).toEqual([true]);
+    second.event(READY);
+    expect(t.events).toEqual([READY, READY]);
+    t.clock.advance(10_000);
+    expect(t.sockets).toHaveLength(2);
+  });
+
+  it('opens a new socket after the link drops while the renewed one is still connecting, reporting the link up once', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    first.event({ t: 'renew' });
+    const second = t.last();
+    first.drop();
+    expect(t.links).toEqual([true, false]);
+    second.open();
+    expect(t.links).toEqual([true, false, true]);
+    second.event(READY);
+    expect(t.events).toEqual([READY, READY]);
+    t.clock.advance(10_000);
+    expect(t.sockets).toHaveLength(2);
+  });
+
+  it('keeps the old socket when the renewed one fails to open', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    first.event({ t: 'renew' });
+    t.last().drop();
+    expect(t.links).toEqual([true]);
+    expect(t.session.send({ t: 'drop' })).toBe(true);
+    expect(first.messages()).toContainEqual({ t: 'drop' });
+    first.event({ t: 'catch', kind: null });
+    expect(t.events).toEqual([READY, { t: 'catch', kind: null }]);
+  });
+
+  it('writes nothing and returns false while no socket is open', () => {
+    const t = setup();
+    expect(t.session.send({ t: 'drop' })).toBe(false);
+    t.session.audio(new Uint8Array(320));
+    t.last().open();
+    t.last().drop();
+    expect(t.session.send({ t: 'send', draft: 'd1' })).toBe(false);
+    t.session.audio(new Uint8Array(320));
+    expect(t.sockets[0].written).toHaveLength(1);
+  });
+
+  it('writes audio as one binary frame', () => {
+    const t = setup();
+    t.last().open();
+    const pcm = new Uint8Array([1, 2, 3, 4]);
+    t.session.audio(pcm);
+    expect(t.last().written[1]).toEqual(new Uint8Array([1, 2, 3, 4]));
+    expect(typeof t.last().written[1]).not.toBe('string');
+  });
+
+  it('opens a new socket at once with a fresh hello on reconnect()', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    t.setHello({ mode: 'account', cheslyKey: 'ck_live_fedcba9876543210', listen: 'always', zone: 'Europe/Helsinki' });
+    t.session.reconnect();
+    expect(first.closed).toBe(true);
+    expect(t.sockets).toHaveLength(2);
+    expect(t.session.send({ t: 'drop' })).toBe(false);
+    first.drop();
+    first.event({ t: 'catch', kind: null });
+    expect(t.events).toEqual([READY]);
+    t.last().open();
+    expect(t.last().messages()).toEqual([
+      { t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_fedcba9876543210', listen: 'always', zone: 'Europe/Helsinki' },
+    ]);
+    expect(t.links).toEqual([true, false, true]);
+    t.clock.advance(10_000);
+    expect(t.sockets).toHaveLength(2);
+  });
+
+  it('reconnect() while waiting to retry opens at once and does not open a second', () => {
+    const t = setup();
+    t.last().open();
+    t.last().drop();
+    t.clock.advance(200);
+    t.session.reconnect();
+    expect(t.sockets).toHaveLength(2);
+    t.clock.advance(10_000);
+    expect(t.sockets).toHaveLength(2);
+  });
+
+  it('closes everything and comes back no more after close()', () => {
+    const t = setup();
+    t.last().open();
+    t.last().event(READY);
+    t.last().event({ t: 'renew' });
+    t.session.close();
+    expect(t.sockets.every((s) => s.closed)).toBe(true);
+    t.sockets[0].drop();
+    t.sockets[1].drop();
+    t.clock.advance(10_000);
+    expect(t.sockets).toHaveLength(2);
+    expect(t.session.send({ t: 'drop' })).toBe(false);
+    t.sockets[0].event({ t: 'catch', kind: null });
+    expect(t.events).toEqual([READY]);
+  });
+});
