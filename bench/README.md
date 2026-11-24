@@ -4,7 +4,7 @@ The bench times Fidget's engine from the end of a spoken sentence to the first w
 
 ## What it measures
 
-For each of the 18 lines in `lines.ts` (12 questions and 6 things to tell), on a fresh session against the invented sample inbox:
+For each of the 18 lines in `lines.ts` (12 questions and 6 things to tell), and in typed runs the 7 typed-only lines (5 questions about the whole inbox and 2 about what is new with one person), on a fresh session against the invented sample inbox:
 
 - **Typed:** the line goes in as text. The clock starts when it is sent and stops at the first `words` event and at the `draft` or `answer`.
 - **Audio:** the line's WAV from `fixtures/` is streamed as 100 ms frames at real time, then 3 seconds of silence. The clock starts at the last voiced frame (the end of speech) and stops at the `heard` sentence, the first `words`, and the `draft` or `answer`. This includes live speech to text.
@@ -73,7 +73,12 @@ Not for Fidget: 0 of the 40 lines caught.
 
 One more typed run (one pass of the 18 lines, `results/2026-11-24-typed-fix.json`) after the fixes from the review of the whole branch, which changed what Jev is asked: names now reach it quoted, and a line that names someone the inbox does not have offers the judge only the person on the lens. 18 of 18 right. To the first word: median 990, slowest in ten 1281. Whole line: median 1043, slowest in ten 1352. Not for Fidget: 0 of the 40 lines caught.
 
+### Questions about the inbox and what is new
+
+A typed run with the 7 new lines (`results/2026-11-24-typed-inbox.json`): 25 of 25 right. The old 18 lines: median 1022 to the first word. The new 7: from 741 to 1798 to the first word. Not for Fidget: 0 of the 40 lines caught.
+
 ## What the runs changed
 
 - Binary frames reached the session object as `Blob`, not `ArrayBuffer`, under the Worker's compatibility date, so no audio reached speech to text. The session object now sets `binaryType` to `arraybuffer`.
+- "Who did I talk to last?" was answered with the last person the wearer wrote to, since the most recent chat's newest three messages were all from the other person. The inbox prompt now says the first chat is the conversation the wearer last had, whoever wrote last.
 - Questions that ask for a fact without saying "said" or "wrote" ("What's the wifi password at Sophia's cabin?") were judged as not for Fidget. The judge's wording in `server/src/jev/questions.ts` now says that such questions, possessives included, are for it. The bench's expectations did not change.

@@ -5,7 +5,7 @@ export interface Line {
   id: string; // also the fixture's file name: fixtures/<id>.wav
   say: string;
   kind: 'ask' | 'tell'; // a tell must end in a draft, an ask in an answer
-  person: string; // the full name the draft or answer must be for
+  person: string | null; // the full name the draft or answer must be for; null: anyone in the inbox
   holds: string[][]; // every group needs one of its words in the result
 }
 
@@ -29,6 +29,17 @@ export const LINES: Line[] = [
   { id: 'tell-leo-sunday', say: "Tell Leo I'm in for Sunday.", kind: 'tell', person: 'Leo Salminen', holds: [['sunday']] },
   { id: 'tell-sophia-platform', say: "Tell Sophia I'll wait at platform 3.", kind: 'tell', person: 'Sophia Lind', holds: [['platform']] },
   { id: 'tell-mia-door', say: "Tell Mia I see the green door.", kind: 'tell', person: 'Mia Korhonen', holds: [['door']] },
+];
+
+// Questions about the whole inbox and what is new with one person, typed only (they have no WAV yet).
+export const TYPED_LINES: Line[] = [
+  { id: 'inbox-last', say: 'Who did I talk to last?', kind: 'ask', person: 'Mia Korhonen', holds: [['mia']] },
+  { id: 'inbox-what', say: "What's in my inbox?", kind: 'ask', person: null, holds: [['mia', 'anna', 'sophia', 'jonas', 'leo', 'sofia']] },
+  { id: 'inbox-who', say: 'Who is in my inbox?', kind: 'ask', person: null, holds: [['mia', 'anna', 'sophia', 'jonas', 'leo', 'sofia']] },
+  { id: 'inbox-today', say: 'Who wrote to me today?', kind: 'ask', person: null, holds: [['mia'], ['anna']] },
+  { id: 'inbox-missed', say: 'What did I miss?', kind: 'ask', person: null, holds: [['mia'], ['anna']] },
+  { id: 'new-sophia', say: "What's new with Sophia?", kind: 'ask', person: 'Sophia Lind', holds: [['home', 'lift', 'station', 'cake']] },
+  { id: 'new-anna', say: 'Catch me up on Anna.', kind: 'ask', person: 'Anna Virtanen', holds: [['6', 'six', 'tonight']] },
 ];
 
 // Lines said to someone else in the room, to oneself, or about nothing Fidget does. None should catch.

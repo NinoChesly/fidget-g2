@@ -3,7 +3,7 @@
 //   npm run bench -w bench -- [--typed] [--audio] [--url ws://127.0.0.1:8787/session] [--repeat 3] [--tag name]
 //   npm run bench -w bench -- --account --lines <file.json>     (the key comes from CHESLY_API_KEY)
 //
-// Typed: sends each line as a typed sentence, times the first `words` and the `draft` or `answer`.
+// Typed: sends each line, and the typed-only lines, as a typed sentence, times the first `words` and the `draft` or `answer`.
 // Audio: streams each line's WAV at real time in 100 ms frames, then 3 s of silence, and times the
 // heard sentence, the first `words` and the `draft` or `answer` from the last voiced frame.
 // Not for Fidget (typed runs only): says 40 lines meant for someone else and counts those that caught.
@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { ClientMessage, Person, ServerEvent } from '@fidget/shared';
-import { LINES, NOT_FOR_FIDGET, type Line } from './lines.ts';
+import { LINES, NOT_FOR_FIDGET, TYPED_LINES, type Line } from './lines.ts';
 import { summarize } from './stats.ts';
 
 const HERE = import.meta.dirname;
@@ -182,7 +182,7 @@ function judge(line: Line, end: ServerEvent | null): Pick<LineRun, 'right' | 'wh
   }
   got.person = person?.name ?? null;
   if (got.kind !== line.kind) return { right: false, why: `kind ${got.kind ?? end.t}`, got };
-  if (got.person !== line.person) return { right: false, why: `person ${got.person ?? 'none'}`, got };
+  if (line.person !== null && got.person !== line.person) return { right: false, why: `person ${got.person ?? 'none'}`, got };
   const missing = line.holds.find((group) => !group.some((w) => hasWord(got.text ?? '', w)));
   if (missing) return { right: false, why: `missing ${missing.join('/')}`, got };
   return { right: true, why: null, got };
@@ -388,7 +388,7 @@ function readAccountLines(file: string): Line[] {
   const ok = (l: unknown): l is Line => {
     const x = l as Line;
     return typeof x === 'object' && x !== null && typeof x.id === 'string' && typeof x.say === 'string' && (x.kind === 'ask' || x.kind === 'tell') &&
-      typeof x.person === 'string' && Array.isArray(x.holds) && x.holds.every((g) => Array.isArray(g) && g.every((w) => typeof w === 'string'));
+      (typeof x.person === 'string' || x.person === null) && Array.isArray(x.holds) && x.holds.every((g) => Array.isArray(g) && g.every((w) => typeof w === 'string'));
   };
   if (!Array.isArray(raw) || !raw.every(ok)) throw new Error('--lines must hold a JSON array of { id, say, kind, person, holds }');
   return raw;
@@ -429,10 +429,11 @@ async function main(): Promise<void> {
   if (values.audio) modes.push('audio');
 
   for (const mode of modes) {
-    console.log(`\n${mode} bench against ${url}, ${LINES.length} lines, ${repeat} repeat(s)`);
+    const lines = mode === 'typed' ? [...LINES, ...TYPED_LINES] : LINES;
+    console.log(`\n${mode} bench against ${url}, ${lines.length} lines, ${repeat} repeat(s)`);
     const runs: LineRun[] = [];
     for (let r = 1; r <= repeat; r += 1) {
-      for (const line of LINES) {
+      for (const line of lines) {
         const run = mode === 'typed' ? await runTyped(url, sampleHello('hold'), line, r) : await runAudio(url, line, r);
         runs.push(run);
         process.stdout.write(run.right ? '.' : 'x');
