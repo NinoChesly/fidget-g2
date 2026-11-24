@@ -8,8 +8,8 @@ import type { Card, Dim, Level, Line, Motion, PoseName, Screen } from './types';
 
 const LIGHT_STEP_2 = 90;            // title and mark at 2, the right label on, Fidget at dim 1
 const LIGHT_STEP_3 = 190;           // title and mark at their own levels, Fidget at dim 0
-const LIGHT_TO_WORDS = 430;         // the card's own motion and its first word
-const CUT_TO_WORDS = 140;           // a card that cuts in stands this long before its first word
+const LIGHT_TO_WORDS = 430;         // the card's own motion and its first word (a card with no pace shows its words with the third step)
+const CUT_TO_WORDS = 140;           // a card that cuts in stands this long before its first word (a card with no pace is whole at once)
 const AFTER_COMMA = 130;
 const AFTER_STOP = 260;             // after '.', '?' or '!'
 const LONG_WORD = 40;               // a word over 8 letters
@@ -90,6 +90,7 @@ export function createStage(deps: {
   let words = reveal('', 0, 0);
   let wordsAt = 0;                          // when its words begin
   let statusAt = 0;                         // when a catch's under and step lines may show
+  let underAfter = UNDER_AFTER_WORDS;       // how long after the last word the under and step lines come
   let underOn = false;
   let hintOn = false;
   let motion: Motion | null = null;
@@ -121,8 +122,8 @@ export function createStage(deps: {
       words.nextAt = at + wordMs(words.words[words.shown - 1], words.pace);
     }
     if (words.doneAt !== null) {
-      if (t >= words.doneAt + UNDER_AFTER_WORDS) underOn = true;
-      if (t >= words.doneAt + UNDER_AFTER_WORDS + HINT_AFTER_UNDER) hintOn = true;
+      if (t >= words.doneAt + underAfter) underOn = true;
+      if (t >= words.doneAt + underAfter + HINT_AFTER_UNDER) hintOn = true;
     }
   }
 
@@ -140,11 +141,12 @@ export function createStage(deps: {
     else words.nextAt = t;
   }
 
-  /** Fresh words and lines for a card, its words beginning at `at`. */
-  function begin(s: Screen, at: number, status: number): void {
+  /** Fresh words and lines for a card, its words beginning at `at`, its under and step lines `after` ms past its last word. */
+  function begin(s: Screen, at: number, status: number, after = UNDER_AFTER_WORDS): void {
     words = reveal(s.words.full, s.words.pace, at);
     wordsAt = at;
     statusAt = status;
+    underAfter = after;
     underOn = false;
     hintOn = false;
   }
@@ -153,13 +155,19 @@ export function createStage(deps: {
     phase = 'lit';
     fadeFrom = null;
     lightFrom = t;
-    begin(s, t + LIGHT_TO_WORDS, t + LIGHT_TO_WORDS);
+    const at = t + wordsAfterLight(s);
+    begin(s, at, at);
     motion = m;
     motionAt = t + LIGHT_TO_WORDS;
     for (const k of NAMED) {
       seen[k] = '';
       flashUntil[k] = 0;
     }
+  }
+
+  /** How long after the lights begin a card's words come: with the third step when it has no pace. */
+  function wordsAfterLight(s: Screen): number {
+    return s.words.pace === 0 ? LIGHT_STEP_3 : LIGHT_TO_WORDS;
   }
 
   function lighting(t: number): boolean {
@@ -221,9 +229,7 @@ export function createStage(deps: {
       words: down(from.words),
       under: down(from.under),
       step: down(from.step),
-      // The hint has no brightness of its own (it is always drawn at 1): it stays for the first step,
-      // while the lines above it are still brighter, and goes when they come down to its level.
-      hint: step === 1 ? from.hint : '',
+      hint: '',
       fidget: from.fidget && { ...from.fidget, dim: step as Dim },
     };
   }
@@ -249,7 +255,7 @@ export function createStage(deps: {
         }
       }
       if (words.doneAt === null) due.push(words.nextAt);
-      else due.push(words.doneAt + UNDER_AFTER_WORDS, words.doneAt + UNDER_AFTER_WORDS + HINT_AFTER_UNDER);
+      else due.push(words.doneAt + underAfter, words.doneAt + underAfter + HINT_AFTER_UNDER);
       if (card.k === 'catch') due.push(statusAt);
       for (const k of NAMED) due.push(flashUntil[k]);
     }
@@ -298,13 +304,14 @@ export function createStage(deps: {
       } else if (next.k !== card.k) {
         if (lighting(t)) {
           // Still coming on: the new card takes the rest of the same light-up.
-          const at = (lightFrom ?? t) + LIGHT_TO_WORDS;
-          begin(s, at, at);
+          const from = lightFrom ?? t;
+          begin(s, from + wordsAfterLight(s), from + wordsAfterLight(s));
           motion = m;
-          motionAt = at;
+          motionAt = from + LIGHT_TO_WORDS;
         } else {
           lightFrom = null;
-          begin(s, t + CUT_TO_WORDS, t);
+          if (s.words.pace === 0) begin(s, t, t, 0);
+          else begin(s, t + CUT_TO_WORDS, t);
           if (!sameMotion(motion, m)) {
             motion = m;
             motionAt = t;

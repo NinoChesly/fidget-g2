@@ -472,7 +472,7 @@ describe('the result of a send', () => {
     const h = await ready();
     sending(h);
     h.c.event({ t: 'dismiss', why: 'dropped' });
-    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'dropped' });
+    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'dropped', person: mia });
     h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T12:05:00Z', sample: false });
     expect(h.card().k).toBe('gone');
 
@@ -533,7 +533,7 @@ describe('the link', () => {
     const h = await ready();
     waiting(h);
     h.c.link(false);
-    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'dropped' });
+    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'dropped', person: mia });
     h.c.link(true);
     h.c.input({ t: 'tap' });
     h.clock.advance(10_000);
@@ -719,7 +719,14 @@ describe('from server events to cards', () => {
     g.c.event({ t: 'catch', kind: 'tell' });
     g.c.event({ t: 'heard', text: 'Tell Mia something rude.', final: true });
     g.c.event({ t: 'dismiss', why: 'declined' });
-    expect(g.card()).toEqual({ k: 'gone', text: 'Tell Mia something rude.', why: 'declined' });
+    expect(g.card()).toEqual({ k: 'gone', text: 'Tell Mia something rude.', why: 'declined', person: null });
+
+    const p = await ready();
+    p.c.event({ t: 'catch', kind: 'tell' });
+    p.c.event({ t: 'heard', text: 'Tell Mia something rude.', final: true });
+    p.c.event({ t: 'person', person: mia });
+    p.c.event({ t: 'dismiss', why: 'declined' });
+    expect(p.card()).toEqual({ k: 'gone', text: 'Tell Mia something rude.', why: 'declined', person: mia });
   });
 
   it('goes dark at not_for_fidget only with a catch up', async () => {
@@ -738,12 +745,18 @@ describe('from server events to cards', () => {
     const h = await ready();
     waiting(h);
     h.c.event({ t: 'dismiss', why: 'scratched' });
-    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'scratched' });
+    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'scratched', person: mia });
 
     const g = await ready();
     tellCatch(g);
     g.c.event({ t: 'dismiss', why: 'scratched' });
-    expect(g.card()).toEqual({ k: 'gone', text: 'Tell Mia I am ten minutes late.', why: 'scratched' });
+    expect(g.card()).toEqual({ k: 'gone', text: 'Tell Mia I am ten minutes late.', why: 'scratched', person: mia });
+
+    const n = await ready();
+    n.c.event({ t: 'catch', kind: null });
+    n.c.event({ t: 'heard', text: 'Tell Mia', final: false });
+    n.c.event({ t: 'dismiss', why: 'scratched' });
+    expect(n.card()).toEqual({ k: 'gone', text: 'Tell Mia', why: 'scratched', person: null });
 
     const a = await ready();
     answer(a);
@@ -823,7 +836,7 @@ describe('input on each card', () => {
       waiting(h);
       h.c.input({ t: swipe });
       expect(h.written).toEqual([{ t: 'drop' }]);
-      expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'dropped' });
+      expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'dropped', person: mia });
     }
     const g = await ready();
     waiting(g, anna);
@@ -1136,7 +1149,7 @@ describe('how long a card stays', () => {
     h.clock.advance(54_999);
     expect(state(h)).toBe('draft waiting');
     h.clock.advance(1);
-    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'expired' });
+    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'expired', person: mia });
     expect(h.written).toEqual([]);
     lasts(h, 2300, 'gone');
   });
@@ -1152,7 +1165,7 @@ describe('how long a card stays', () => {
     h.clock.advance(999);
     expect(state(h)).toBe('draft stopped');
     h.clock.advance(1);
-    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'expired' });
+    expect(h.card()).toEqual({ k: 'gone', text: DRAFT, why: 'expired', person: mia });
     expect(h.written).toEqual([]);
   });
 });

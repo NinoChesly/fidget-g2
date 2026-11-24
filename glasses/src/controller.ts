@@ -177,7 +177,7 @@ export function createController(deps: ControllerDeps): Controller {
         return { at, run: expire };
       }
       case 'draft': {
-        const expired = { at: draftAt + DRAFT_LIFE_MS, run: () => show({ k: 'gone', text: c.text, why: 'expired' }) };
+        const expired = { at: draftAt + DRAFT_LIFE_MS, run: () => show({ k: 'gone', text: c.text, why: 'expired', person: c.person }) };
         switch (c.state) {
           case 'writing':
             return { at: wordsAt + WRITING_QUIET_MS, run: expire };
@@ -313,9 +313,9 @@ export function createController(deps: ControllerDeps): Controller {
         return;
       case 'scratched':
         if (c.k === 'draft') {
-          if (c.state !== 'sending') show({ k: 'gone', text: c.text, why: 'scratched' });
+          if (c.state !== 'sending') show({ k: 'gone', text: c.text, why: 'scratched', person: c.person });
         } else if (c.k === 'catch') {
-          show({ k: 'gone', text: said, why: 'scratched' });
+          show({ k: 'gone', text: said, why: 'scratched', person: c.person });
         } else if (c.k !== 'dark' && c.k !== 'splash' && c.k !== 'offrecord') {
           dark();
         }
@@ -323,11 +323,11 @@ export function createController(deps: ControllerDeps): Controller {
       case 'dropped':
         if (c.k === 'draft' && c.state === 'sending') {
           flight = null;
-          show({ k: 'gone', text: c.text, why: 'dropped' });
+          show({ k: 'gone', text: c.text, why: 'dropped', person: c.person });
         }
         return;
       case 'declined':
-        show({ k: 'gone', text: said, why: 'declined' });
+        show({ k: 'gone', text: said, why: 'declined', person: c.k === 'catch' || c.k === 'draft' ? c.person : null });
         return;
     }
   }
@@ -454,7 +454,7 @@ export function createController(deps: ControllerDeps): Controller {
     const c = card;
     if (c.k === 'draft') {
       if (c.state === 'sending') show({ k: 'failed', person: c.person, text: c.text, certain: false });
-      else show({ k: 'gone', text: c.text, why: 'dropped' });
+      else show({ k: 'gone', text: c.text, why: 'dropped', person: c.person });
     }
     armOffline();
   }
@@ -468,9 +468,9 @@ export function createController(deps: ControllerDeps): Controller {
     return true;
   }
 
-  function drop(text: string): void {
+  function drop(d: Draft): void {
     session.send({ t: 'drop' });
-    show({ k: 'gone', text, why: 'dropped' });
+    show({ k: 'gone', text: d.text, why: 'dropped', person: d.person });
   }
 
   function pressDraft(d: Draft, p: Press): void {
@@ -485,7 +485,7 @@ export function createController(deps: ControllerDeps): Controller {
         other(d.person);
         return;
       }
-      drop(d.text);
+      drop(d);
       return;
     }
     if (d.state === 'window' && p !== 'tap') {

@@ -100,15 +100,16 @@ function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
 }
 
 function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
+  const base = { words: card.text, wordsLevel: 2 as const, pace: 0, right: card.person === null ? line('', 0) : net(card.person) };
   switch (card.why) {
     case 'scratched':
-      return { title: 'Scratched', mark: 'bubble', markLevel: 1, words: card.text, wordsLevel: 2, pace: 0, under: line('Gone. Nothing was sent.', 4) };
+      return { ...base, title: 'Scratched', mark: 'bubble', markLevel: 1, under: line('Gone. Nothing was sent.', 4) };
     case 'dropped':
-      return { title: 'Dropped', mark: 'bubble', markLevel: 1, words: card.text, wordsLevel: 2, pace: 0, under: line('Gone. Nothing was sent.', 4) };
+      return { ...base, title: 'Dropped', mark: 'bubble', markLevel: 1, under: line('Gone. Nothing was sent.', 4) };
     case 'expired':
-      return { title: 'Dropped', mark: 'bubble', markLevel: 1, words: card.text, wordsLevel: 2, pace: 0, under: line('It waited a minute. Nothing was sent.', 4) };
+      return { ...base, title: 'Dropped', mark: 'bubble', markLevel: 1, under: line('It waited a minute. Nothing was sent.', 4) };
     case 'declined':
-      return { title: "Can't write that", mark: null, words: card.text, wordsLevel: 2, pace: 0, under: line('Say it another way.', 4) };
+      return { ...base, title: "Can't write that", mark: null, under: line('Say it another way.', 4) };
   }
 }
 

@@ -30,7 +30,7 @@ export type Card =
   | { k: 'answer'; person: Person; text: string; source: Source | null }   // source is null while it is being written
   | { k: 'source'; person: Person; text: string; source: Source }
   | { k: 'notfound'; person: Person | null; heard: string }
-  | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired' }
+  | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
   | { k: 'offrecord' }
   | { k: 'error'; kind: ErrorKind; retryIn?: number };
 

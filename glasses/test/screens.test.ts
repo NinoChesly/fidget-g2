@@ -82,14 +82,18 @@ describe('the copy, one case per row', () => {
       row({ title: [`${M}Not found`, 4], mark: 'bulb', right: ['Slack', 1], words: ['What did Sophia say about the boat?', 2], under: ['Nothing about that from Sophia.', 4], pose: 'lost' })],
     ['notfound, no person', { k: 'notfound', person: null, heard: 'What did they say about the boat?' },
       row({ title: ['Not found', 4], mark: null, words: ['What did they say about the boat?', 2], under: ["I didn't catch who.", 4], pose: 'lost' })],
-    ['gone scratched', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'scratched' },
+    ['gone scratched', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'scratched', person: mia },
+      row({ title: [`${M}Scratched`, 4], mark: 'bubble', markLevel: 1, right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['Gone. Nothing was sent.', 4], pose: 'toss' })],
+    ['gone scratched, no person', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'scratched', person: null },
       row({ title: [`${M}Scratched`, 4], mark: 'bubble', markLevel: 1, words: ['Running ten minutes late, sorry!', 2], under: ['Gone. Nothing was sent.', 4], pose: 'toss' })],
-    ['gone dropped', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'dropped' },
-      row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, words: ['Running ten minutes late, sorry!', 2], under: ['Gone. Nothing was sent.', 4], pose: 'toss' })],
-    ['gone declined', { k: 'gone', text: 'Tell Mia something awful.', why: 'declined' },
-      row({ title: ["Can't write that", 4], mark: null, words: ['Tell Mia something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
-    ['gone expired', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'expired' },
-      row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, words: ['Running ten minutes late, sorry!', 2], under: ['It waited a minute. Nothing was sent.', 4], pose: 'sleep' })],
+    ['gone dropped', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'dropped', person: mia },
+      row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['Gone. Nothing was sent.', 4], pose: 'toss' })],
+    ['gone declined', { k: 'gone', text: 'Tell Mia something awful.', why: 'declined', person: mia },
+      row({ title: ["Can't write that", 4], mark: null, right: ['Telegram', 1], words: ['Tell Mia something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
+    ['gone declined, no person', { k: 'gone', text: 'Tell them something awful.', why: 'declined', person: null },
+      row({ title: ["Can't write that", 4], mark: null, words: ['Tell them something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
+    ['gone expired', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'expired', person: sophia },
+      row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, right: ['Slack', 1], words: ['Running ten minutes late, sorry!', 2], under: ['It waited a minute. Nothing was sent.', 4], pose: 'sleep' })],
     ['offrecord', { k: 'offrecord' },
       row({ title: ['Off the record', 4], mark: null, words: ['Not listening.', 4], under: ['Tap to listen again.', 2], pose: 'pause' })],
     ['error', { k: 'error', kind: 'engine' },
@@ -102,7 +106,7 @@ describe('the copy, one case per row', () => {
 
   it('a title with a mark starts with six spaces', () => {
     expect(M).toHaveLength(6);
-    expect(screen({ k: 'gone', text: 'x', why: 'dropped' }).title.text).toBe('      Dropped');
+    expect(screen({ k: 'gone', text: 'x', why: 'dropped', person: mia }).title.text).toBe('      Dropped');
   });
 
   it('shows the words whole, laid out for the same text, with Fidget at full brightness', () => {
@@ -225,10 +229,10 @@ describe('how Fidget moves', () => {
     ['draft sending', { k: 'draft', id: 'd1', person: mia, text: 'x', state: 'sending' }, { pose: 'done', frames: [0], ms: 430, loop: false }],
     ['sent', sent, { pose: 'done', frames: [1, 2], ms: 330, loop: false }],
     ['answer', { k: 'answer', person: mia, text: 'x', source: said }, { pose: 'back', frames: [0, 1, 0, 1, 0, 1, 0], ms: 450, loop: false }],
-    ['gone scratched', { k: 'gone', text: 'x', why: 'scratched' }, { pose: 'toss', frames: [0, 1], ms: 360, loop: false }],
-    ['gone dropped', { k: 'gone', text: 'x', why: 'dropped' }, { pose: 'toss', frames: [0, 1], ms: 360, loop: false }],
-    ['gone expired', { k: 'gone', text: 'x', why: 'expired' }, { pose: 'sleep', frames: [0, 1], ms: 430, loop: false }],
-    ['gone declined', { k: 'gone', text: 'x', why: 'declined' }, { pose: 'lost', frames: [0, 1], ms: 430, loop: false }],
+    ['gone scratched', { k: 'gone', text: 'x', why: 'scratched', person: mia }, { pose: 'toss', frames: [0, 1], ms: 360, loop: false }],
+    ['gone dropped', { k: 'gone', text: 'x', why: 'dropped', person: mia }, { pose: 'toss', frames: [0, 1], ms: 360, loop: false }],
+    ['gone expired', { k: 'gone', text: 'x', why: 'expired', person: mia }, { pose: 'sleep', frames: [0, 1], ms: 430, loop: false }],
+    ['gone declined', { k: 'gone', text: 'x', why: 'declined', person: mia }, { pose: 'lost', frames: [0, 1], ms: 430, loop: false }],
     ['notfound', { k: 'notfound', person: null, heard: 'x' }, { pose: 'lost', frames: [0, 1], ms: 430, loop: false }],
     ['failed', { k: 'failed', person: mia, text: 'x', certain: true }, { pose: 'lost', frames: [0, 1], ms: 430, loop: false }],
     ['error', { k: 'error', kind: 'speech' }, { pose: 'lost', frames: [0, 1], ms: 430, loop: false }],
@@ -270,7 +274,7 @@ describe('pace, flash and the mark level', () => {
     [{ k: 'answer', person: p, text: 'x', source: said }, 170],
     [{ k: 'source', person: p, text: 'x', source: said }, 170],
     [{ k: 'notfound', person: p, heard: 'x' }, 0],
-    [{ k: 'gone', text: 'x', why: 'scratched' }, 0],
+    [{ k: 'gone', text: 'x', why: 'scratched', person: mia }, 0],
     [{ k: 'offrecord' }, 0],
     [{ k: 'error', kind: 'engine' }, 0],
     [{ k: 'dark' }, 0],
@@ -304,7 +308,7 @@ describe('pace, flash and the mark level', () => {
   it.each([
     ['scratched', 1], ['dropped', 1], ['expired', 1], ['declined', 4],
   ] as const)('the mark of a gone %s card is at level %i', (why, level) => {
-    expect(screen({ k: 'gone', text: 'x', why }).title.markLevel).toBe(level);
+    expect(screen({ k: 'gone', text: 'x', why, person: mia }).title.markLevel).toBe(level);
   });
 
   it("the mark is at the title's level elsewhere", () => {
