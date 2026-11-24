@@ -1,0 +1,14 @@
+{
+  "name": "@fidget/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.13.0",
+    "@fidget/shared": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261124.1",
+    "wrangler": "^4.168.0"
+  }
+}

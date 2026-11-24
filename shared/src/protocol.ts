@@ -1,0 +1,101 @@
+// The messages the glasses and the server exchange over one WebSocket.
+// Text frames carry JSON. Binary frames from the client are audio: PCM, 16 kHz, 16-bit little-endian, mono.
+
+export const PROTOCOL_VERSION = 1;
+
+export type ClientMessage =
+  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string }
+  | { t: 'say'; text: string; heard?: boolean }   // a typed sentence; heard: true sends it through the judge like speech
+  | { t: 'hold'; on: boolean }
+  | { t: 'send'; draft: string }
+  | { t: 'drop' }
+  | { t: 'other' }                                 // the next person who matches
+  | { t: 'record'; off: boolean }
+  | { t: 'listen'; mode: 'always' | 'hold' };
+
+export interface Person { name: string; network: string; chat: string; others: number }
+export interface Source { from: string; network: string; at: string; text: string; before?: { from: string; text: string } }
+
+export type ServerEvent =
+  | { t: 'ready'; v: 1; mode: 'sample' | 'account'; listen: 'always' | 'hold' }
+  | { t: 'heard'; text: string; final: boolean }  // what the wearer said; the lens shows it only inside a catch
+  | { t: 'catch'; kind: 'tell' | 'ask' | null }
+  | { t: 'person'; person: Person }
+  | { t: 'step'; step: 'finding' | 'reading' | 'further' | 'writing' }
+  | { t: 'words'; text: string }                  // the line so far, cumulative
+  | { t: 'draft'; id: string; person: Person; text: string }
+  | { t: 'answer'; text: string; person: Person; source: Source }
+  | { t: 'notfound'; person: Person | null }       // null: no person could be told from the line
+  | { t: 'sending'; id: string }
+  | { t: 'sent'; id: string; at: string; sample: boolean }
+  | { t: 'failed'; id: string; certain: boolean }
+  | { t: 'dismiss'; why: 'not_for_fidget' | 'scratched' | 'dropped' | 'declined' }
+  | { t: 'offrecord'; off: boolean }
+  | { t: 'error'; kind: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off'; retryIn?: number }
+  | { t: 'renew' };                                // open a new session; this one is near its limits
+
+const CHESLY_KEY = /^ck_live_\S{16,}$/;
+const SAY_MAX = 300;
+
+type Fields = Record<string, unknown>;
+
+function isListen(x: unknown): x is 'always' | 'hold' {
+  return x === 'always' || x === 'hold';
+}
+
+function stringOf(x: unknown, min: number, max: number): string | null {
+  return typeof x === 'string' && x.length >= min && x.length <= max ? x : null;
+}
+
+function hello(m: Fields): ClientMessage | null {
+  if (m.v !== PROTOCOL_VERSION) return null;
+  if (m.mode !== 'sample' && m.mode !== 'account') return null;
+  if (!isListen(m.listen)) return null;
+  const zone = stringOf(m.zone, 1, 64);
+  if (zone === null) return null;
+  const key = typeof m.cheslyKey === 'string' && CHESLY_KEY.test(m.cheslyKey) ? m.cheslyKey : null;
+  if (m.mode === 'account') {
+    if (key === null) return null;
+    return { t: 'hello', v: 1, mode: 'account', cheslyKey: key, listen: m.listen, zone };
+  }
+  return { t: 'hello', v: 1, mode: 'sample', listen: m.listen, zone };
+}
+
+/** Reads one text frame from the client. Anything malformed or unknown is null; unknown fields are dropped. */
+export function parseClientMessage(raw: string): ClientMessage | null {
+  let m: unknown;
+  try {
+    m = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof m !== 'object' || m === null || Array.isArray(m)) return null;
+  const f = m as Fields;
+  switch (f.t) {
+    case 'hello':
+      return hello(f);
+    case 'say': {
+      if (typeof f.text !== 'string') return null;
+      const text = f.text.trim();
+      if (text.length === 0 || text.length > SAY_MAX) return null;
+      if (f.heard !== undefined && typeof f.heard !== 'boolean') return null;
+      return typeof f.heard === 'boolean' ? { t: 'say', text, heard: f.heard } : { t: 'say', text };
+    }
+    case 'hold':
+      return typeof f.on === 'boolean' ? { t: 'hold', on: f.on } : null;
+    case 'send': {
+      const draft = stringOf(f.draft, 1, 64);
+      return draft === null ? null : { t: 'send', draft };
+    }
+    case 'drop':
+      return { t: 'drop' };
+    case 'other':
+      return { t: 'other' };
+    case 'record':
+      return typeof f.off === 'boolean' ? { t: 'record', off: f.off } : null;
+    case 'listen':
+      return isListen(f.mode) ? { t: 'listen', mode: f.mode } : null;
+    default:
+      return null;
+  }
+}

@@ -13,3 +13,13 @@ The hackathon rules ask entries to say this, so here it is in full:
 - **Open-source libraries**, and Even's own SDK and tools.
 
 Everything else in this repository is written during the hackathon.
+
+## Develop
+
+You need Node 22 or later. From the repository root:
+
+```bash
+npm install         # installs every workspace: shared, server, bench
+npm test            # runs the unit tests (they never call the network)
+npm run typecheck   # checks the types of shared and server
+```
