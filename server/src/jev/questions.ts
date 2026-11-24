@@ -59,6 +59,23 @@ export function candidateNames(line: string, names: string[]): string[] {
   return out;
 }
 
+// ---- his own name ----
+
+const NAME_FIRST = /^\s*(?:(?:hey|hi|hello|okay|ok|oh)[\s,]+)?fidget(?![\p{L}\p{N}])[\s,.:;!?-]*/iu;
+
+/** The line without Fidget's name (and a greeting before it) at the front, starting with a capital letter. */
+export function withoutName(line: string): string {
+  const m = NAME_FIRST.exec(line);
+  if (!m) return line;
+  const rest = line.slice(m[0].length).trim();
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** A line that is only his name, as "Fidget" or "Hey Fidget?". */
+export function onlyName(line: string): boolean {
+  return NAME_FIRST.test(line) && withoutName(line) === '';
+}
+
 // ---- time ----
 
 function when(at: Date, zone: string): string {
@@ -104,7 +121,17 @@ const FOR_FIDGET_HOW =
   ' because only their messages can answer it. It is also for it when it asks to tell, text or reply to someone.' +
   ' It is also for it when it asks about the viewer\'s inbox as a whole (who wrote, who they last talked to, what they missed, what is in their inbox)' +
   ' or what is new with someone they know.' +
-  ' A line that speaks to a person by name, asks about the here and now, or thinks aloud is not for it.';
+  ' A line that speaks to a person by name, asks about the here and now, or thinks aloud is not for it.' +
+  ' The assistant is called Fidget, and needs no name for any of this.';
+
+const NAMED_QUESTION: JevQuestion = {
+  type: 'noul',
+  instructions: 'The viewer\'s assistant is called Fidget. Is the viewer speaking to Fidget by name, as in "Fidget, ..." or "Hey Fidget, ...", rather than talking about him to someone, or saying a word that only sounds like it?',
+  criteria: {
+    true: 'The viewer says his name to him, to ask or tell him something.',
+    false: 'The line does not say his name, or it talks about Fidget rather than to him.',
+  },
+};
 
 function forFidgetQuestion(partial: boolean): JevQuestion {
   return {
@@ -145,10 +172,11 @@ export function partialQuestions(people: InboxPerson[]): Record<string, JevQuest
   return { person: personQuestion(people), for_fidget: forFidgetQuestion(true) };
 }
 
-/** For a whole line: whether it is for Fidget, what it asks for, what a question is about, and who it means. */
+/** For a whole line: whether it is for Fidget, whether it speaks to him by name, what it asks for, what a question is about, and who it means. */
 export function judgeQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
   return {
     for_fidget: forFidgetQuestion(false),
+    named: NAMED_QUESTION,
     verb: { type: 'choice', instructions: 'What does the viewer want the assistant to do?', criteria: { ...VERB_CRITERIA } },
     about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA } },
     person: personQuestion(people),

@@ -41,7 +41,8 @@ describe('scribe', () => {
   });
 
   it('makes speech hints from names', () => {
-    expect(keyterms(['Mia Korhonen', 'mia korhonen', 'Aleksanteri Wolfeschlegelstein'])).toEqual(['Mia', 'Mia Korhonen', 'Aleksanteri']);
+    expect(keyterms(['Mia Korhonen', 'mia korhonen', 'Aleksanteri Wolfeschlegelstein'])).toEqual(['Fidget', 'Mia', 'Mia Korhonen', 'Aleksanteri']);
+    expect(keyterms([])).toEqual(['Fidget']);
   });
 
   it('keeps at most 50 speech hints', () => {

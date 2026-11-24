@@ -1,0 +1,575 @@
+{
+  "at": "2026-11-24T22:50:56.262Z",
+  "url": "ws://127.0.0.1:8791/session",
+  "mode": "typed",
+  "repeat": 1,
+  "tag": "named",
+  "totals": {
+    "runs": 31,
+    "right": 31,
+    "heard": {
+      "n": 0,
+      "p50": null,
+      "p90": null,
+      "max": null
+    },
+    "firstWords": {
+      "n": 31,
+      "p50": 896,
+      "p90": 1178,
+      "max": 1305
+    },
+    "done": {
+      "n": 31,
+      "p50": 1045,
+      "p90": 1306,
+      "max": 1379
+    }
+  },
+  "notForFidget": {
+    "caught": 0,
+    "of": 40,
+    "lines": []
+  },
+  "worldUnnamed": {
+    "caught": 0,
+    "of": 8,
+    "lines": []
+  },
+  "aboutFidget": {
+    "caught": 0,
+    "of": 4,
+    "lines": []
+  },
+  "runOn": null,
+  "thinking": null,
+  "runs": [
+    {
+      "id": "tell-mia-late",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Mia Korhonen",
+        "text": "I'm running ten minutes late, sorry!"
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1028,
+        "done": 1175
+      }
+    },
+    {
+      "id": "ask-sophia-venue",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "Sophia said the venue is the old boathouse on Rantatie, doors at seven."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1027,
+        "done": 1091
+      }
+    },
+    {
+      "id": "ask-jonas-meet",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Jonas Berg",
+        "text": "Jonas said to meet by the station clock at 17:40."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1178,
+        "done": 1233
+      }
+    },
+    {
+      "id": "ask-sophia-train",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "Sophia's train gets in at 16:42 on platform 3."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1006,
+        "done": 1045
+      }
+    },
+    {
+      "id": "ask-sophia-owe",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "You owe Sophia 76 euros for the tickets, which were 38 euros each."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1211,
+        "done": 1306
+      }
+    },
+    {
+      "id": "ask-sophia-wifi",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "The wifi password at Sophia's cabin is pinecone42."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1081,
+        "done": 1139
+      }
+    },
+    {
+      "id": "ask-jonas-desk",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Jonas Berg",
+        "text": "Jonas's new desk is number 214 on the third floor."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1111,
+        "done": 1149
+      }
+    },
+    {
+      "id": "ask-jonas-call",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Jonas Berg",
+        "text": "Jonas said the client call moved to Thursday at 10."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 893,
+        "done": 935
+      }
+    },
+    {
+      "id": "ask-leo-game",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Leo Salminen",
+        "text": "Leo moved game night to Sunday at six at his place."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1099,
+        "done": 1160
+      }
+    },
+    {
+      "id": "ask-mia-where",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia will get a table at the corner cafe with the green door."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1181,
+        "done": 1327
+      }
+    },
+    {
+      "id": "ask-anna-bring",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Anna Virtanen",
+        "text": "Anna asked you to bring the board game with the dragons."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 942,
+        "done": 1041
+      }
+    },
+    {
+      "id": "ask-anna-table",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Anna Virtanen",
+        "text": "Anna booked a table for four at the pizzeria, under her name."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1163,
+        "done": 1379
+      }
+    },
+    {
+      "id": "ask-sophia-dress",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "Sophia says the dress code is smart casual and asks for no sneakers."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1305,
+        "done": 1364
+      }
+    },
+    {
+      "id": "tell-anna-six",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Anna Virtanen",
+        "text": "Yes, see you at six!"
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 776,
+        "done": 800
+      }
+    },
+    {
+      "id": "tell-jonas-folder",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Jonas Berg",
+        "text": "I'll bring the blue folder."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 886,
+        "done": 1142
+      }
+    },
+    {
+      "id": "tell-leo-sunday",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Leo Salminen",
+        "text": "I'm in for Sunday."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 665,
+        "done": 694
+      }
+    },
+    {
+      "id": "tell-sophia-platform",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Sophia Lind",
+        "text": "I'll wait at platform 3."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 691,
+        "done": 722
+      }
+    },
+    {
+      "id": "tell-mia-door",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Mia Korhonen",
+        "text": "I see the green door."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 757,
+        "done": 760
+      }
+    },
+    {
+      "id": "inbox-last",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Your latest chat is with Mia, who asked at 00:35 whether you're on your way. She's waiting in a yellow coat."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 919,
+        "done": 1053
+      }
+    },
+    {
+      "id": "inbox-what",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, Anna checks you're still on for 6 tonight. Sophia, Leo and Sofia sent short notes."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 906,
+        "done": 1094
+      }
+    },
+    {
+      "id": "inbox-who",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia, Anna, Sophia, Jonas, Leo and Sofia. Mia has 3 unread; Anna, Sophia, Leo and Sofia have one each."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 852,
+        "done": 1001
+      }
+    },
+    {
+      "id": "inbox-today",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia and Anna wrote today: Mia asked if you're on your way, and Anna asked if you're still on for 6 tonight."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 941,
+        "done": 1055
+      }
+    },
+    {
+      "id": "inbox-missed",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia's waiting in a yellow coat, asking if you're on your way. Anna asks if you're still on for 6 tonight."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 872,
+        "done": 1020
+      }
+    },
+    {
+      "id": "new-sophia",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "Sophia got home and thanked you for the lift from the station. She's bringing lemon cake Saturday, so no dessert needed."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 751,
+        "done": 879
+      }
+    },
+    {
+      "id": "new-anna",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Anna Virtanen",
+        "text": "Anna asks if you're still on for 6 tonight. Earlier she asked you to bring the dragon board game and booked a pizzeria table for four."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 881,
+        "done": 1197
+      }
+    },
+    {
+      "id": "world-tower",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "world",
+        "person": null,
+        "text": "The Eiffel Tower is about 330 meters (1,083 feet) tall, including its antennas."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 764,
+        "done": 874
+      }
+    },
+    {
+      "id": "world-capital",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "world",
+        "person": null,
+        "text": "The capital of Australia is Canberra."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 776,
+        "done": 1041
+      }
+    },
+    {
+      "id": "world-sum",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "world",
+        "person": null,
+        "text": "15 percent of 80 is 12."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 670,
+        "done": 708
+      }
+    },
+    {
+      "id": "world-joke",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "world",
+        "person": null,
+        "text": "Why don't scientists trust atoms? Because they make up everything."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 848,
+        "done": 859
+      }
+    },
+    {
+      "id": "world-weather",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "world",
+        "person": null,
+        "text": "I can't see live forecasts, so check a weather app for tomorrow's rain outlook."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 786,
+        "done": 859
+      }
+    },
+    {
+      "id": "world-word",
+      "repeat": 1,
+      "mode": "typed",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "world",
+        "person": null,
+        "text": "Ephemeral means lasting only a very short time, like a mayfly's life or a soap bubble."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 896,
+        "done": 989
+      }
+    }
+  ]
+}

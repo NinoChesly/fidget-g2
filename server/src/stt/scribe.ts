@@ -32,7 +32,7 @@ export function scribeUrl(o: Omit<SttOptions, 'key'>): string {
   return `${ENDPOINT}?${p.toString()}`;
 }
 
-/** First names and full names, 20 characters at most, no duplicates (ignoring case), 50 at most. */
+/** Fidget's own name, then first names and full names, 20 characters at most, no duplicates (ignoring case), 50 at most. */
 export function keyterms(names: string[]): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -44,6 +44,7 @@ export function keyterms(names: string[]): string[] {
     seen.add(k);
     out.push(t);
   };
+  add('Fidget');
   for (const name of names) {
     const full = name.trim().replace(/\s+/g, ' ');
     add(full.split(' ')[0] ?? '');

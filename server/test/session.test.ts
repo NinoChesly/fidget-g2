@@ -241,6 +241,13 @@ describe('a session', () => {
     expect(judgeCalls(s.fetch)[2].state.lens).toBe('A card about «Sophia Lind» is on the lens.');
   });
 
+  it('his name alone, heard while listening, reaches the turn', async () => {
+    const s = await sample({ words: ['Mia is waiting on you.'] });
+    await s.session.heard('Fidget.', true);
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: 'Mia is waiting on you.' });
+    expect(judgeCalls(s.fetch)).toHaveLength(0);
+  });
+
   it('moves to the next person on other(), and sends only the newest draft', async () => {
     const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none' }, words: ['Running late, sorry!'] });
     await s.session.onText(say('Tell Sofia I am late'));

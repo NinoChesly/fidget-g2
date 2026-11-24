@@ -5,7 +5,8 @@ import type { Bubble, Person, ServerEvent, Source } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { choice, noul, type Jev } from '../jev/client';
 import {
-  BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, partialQuestions, personKey, scanQuestions, scanState, topHits,
+  BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, onlyName, partialQuestions, personKey, scanQuestions, scanState,
+  topHits, withoutName,
   type About, type Verb,
 } from '../jev/questions';
 import type { WriteResult, Writer } from '../writer/claude';
@@ -39,6 +40,8 @@ const NOTHING: TurnEnd = { kind: 'nothing' };
 const VERBS: readonly Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
 const QUESTION_WORDS = new Set(['what', 'when', 'where', 'which', 'who', 'did', 'does', 'do', 'is', 'are', 'was', 'how', 'has', 'have']);
 const CUT_MIN = 3;
+/** What his name alone asks, as a tap on a dark lens does, and the answer when nobody is waiting. */
+export const WAITING = { question: 'Who is waiting on me, and what do they want?', nobody: 'Nobody is waiting on you.' } as const;
 const READ = 100;
 const TELL_READ = 10;
 const TELL_RECENT = 8;
@@ -48,8 +51,6 @@ const INBOX_READ = 3;
 const THREAD_BEFORE = 2;
 const THREAD_AFTER = 1;
 const BUBBLE_MAX = 280;
-const NOW_QUESTION = 'Who is waiting on me, and what do they want?';
-const NOBODY_WAITING = 'Nobody is waiting on you.';
 
 /** A turn was cancelled: unwinds the work without an event. */
 class Cancelled extends Error {}
@@ -128,12 +129,13 @@ export class Turn {
   private early: { chat: string; question: string; hits: Promise<{ hits: InboxMessage[]; read: InboxMessage[] }> } | null = null;
   private ended = false;                                   // final() has been called: partial lines no longer count
   private line = '';
+  private asked = '';                                      // the line without Fidget's name at the front: what the writer is given
+  private waiting = false;                                 // the line was only his name
   private finalShown = false;                              // the whole line has been sent as heard
   private verb: 'ask' | 'tell' | null = null;
   private about: About = 'fact';
   private current: InboxPerson | null = null;
   private last: TurnEnd = NOTHING;
-  private tapped = false;                                  // a tap on a dark lens asked who is waiting
   private after: string | null;
   private latest = '';                                     // the newest words of a line still coming in
   private checked = '';                                    // the words last asked about for a question that has ended
@@ -172,10 +174,7 @@ export class Turn {
   /** A tap on a dark lens: who is waiting on the wearer, asked as a question about the whole inbox, with nothing heard. */
   async now(): Promise<TurnEnd> {
     this.ended = true;
-    this.tapped = true;
-    this.line = NOW_QUESTION;
-    this.finalShown = true;
-    const end = await this.guard(() => this.inbox());
+    const end = await this.guard(() => this.whoIsWaiting());
     this.last = end;
     return end;
   }
@@ -245,10 +244,12 @@ export class Turn {
   private async run(text: string): Promise<TurnEnd> {
     const line = text.trim();
     const count = wordsOf(line).length;
-    if (count === 0 || (count < 2 && !this.start.held)) return this.notForFidget();
+    if (count === 0 || (count < 2 && !this.start.held && !onlyName(line))) return this.notForFidget();
     if (this.picking) await this.picking;
     this.check();
+    if (onlyName(line)) return this.whoIsWaiting();
     this.line = line;
+    this.asked = withoutName(line);
 
     // What was heard goes to the lens only inside a catch: at once when one is already out.
     if (this.caught) this.showFinal();
@@ -258,8 +259,8 @@ export class Turn {
     }
 
     // The whole line is always looked up: a half-said line's pick is only a head start, and the name may have changed.
-    const candidates = candidateNames(line, this.deps.names);
-    const queries = candidates.length > 0 ? candidates.map((n) => n.split(/\s+/)[0]) : capitalWords(line);
+    const candidates = candidateNames(this.asked, this.deps.names);
+    const queries = candidates.length > 0 ? candidates.map((n) => n.split(/\s+/)[0]) : capitalWords(this.asked);
     const fresh = [...new Set(queries)].filter((q) => !this.queried.has(q));
     if (fresh.length > 0) {
       const more = await this.lookup(fresh);
@@ -288,7 +289,8 @@ export class Turn {
     }
 
     const forFidget = noul(answers.for_fidget) ?? 0;
-    if (!this.start.held && forFidget < BAR.judge) return this.notForFidget();
+    const toFidget = (noul(answers.named) ?? 0) >= BAR.judge;   // spoken to Fidget by name
+    if (!this.start.held && !toFidget && forFidget < BAR.judge) return this.notForFidget();
     const said = choice(answers.verb);
     const verb: Verb = said && said.p >= BAR.pick && VERBS.includes(said.choice as Verb) ? (said.choice as Verb) : 'none';
     if (this.cutting && verb !== 'ask') {
@@ -297,8 +299,9 @@ export class Turn {
     }
     if (verb === 'scratch' || verb === 'off_record') return { kind: 'command', command: verb };
     const chosen = this.choose(options, answers.person);
-    // A question about anything is honoured only for a held or typed line, and a tell to someone the line names stays a tell.
-    if (this.start.held && aboutOf(answers.about) === 'world' && (verb !== 'tell' || (!chosen && this.matched.length === 0))) return this.chat();
+    // A question about anything is honoured for a held or typed line, or one that speaks to Fidget by name,
+    // and a tell to someone the line names stays a tell.
+    if ((this.start.held || toFidget) && aboutOf(answers.about) === 'world' && (verb !== 'tell' || (!chosen && this.matched.length === 0))) return this.chat();
     if (verb === 'none') return this.notForFidget();
     if (verb === 'ask') this.about = aboutOf(answers.about);
     if (this.about === 'world') return this.notForFidget();
@@ -323,6 +326,15 @@ export class Turn {
     return this.about === 'summary' ? this.summary(person) : this.ask(person);
   }
 
+  /** His name alone, or a tap on a dark lens: who is waiting on the wearer, answered as a question about the whole inbox, with no heard line. */
+  private whoIsWaiting(): Promise<TurnEnd> {
+    this.waiting = true;
+    this.finalShown = true;
+    this.line = WAITING.question;
+    this.asked = WAITING.question;
+    return this.inbox();
+  }
+
   /** A question about the inbox as a whole: the most recent chats, a few messages each, and no person first. */
   private async inbox(): Promise<TurnEnd> {
     this.emitCatch('ask');
@@ -332,10 +344,10 @@ export class Turn {
     const reads = await Promise.all(recent.map((p) => this.deps.inbox.messages(p.chat, INBOX_READ)));
     this.check();
     const chats = recent.map((person, i) => ({ person, read: reads[i] })).filter((c) => c.read.length > 0);
-    if (this.tapped && chats.every((c) => c.person.unread === 0)) {
-      this.emit({ t: 'words', text: NOBODY_WAITING });
-      this.emit({ t: 'answer', text: NOBODY_WAITING, person: null, source: null });
-      return NOTHING;
+    if (this.waiting && !chats.some((c) => c.person.unread > 0)) {
+      this.emit({ t: 'words', text: WAITING.nobody });
+      this.emit({ t: 'answer', text: WAITING.nobody, person: null, source: null });
+      return { kind: 'answer', person: null };
     }
     if (chats.length === 0) {
       this.emit({ t: 'notfound', person: null });
@@ -344,7 +356,7 @@ export class Turn {
 
     this.emit({ t: 'step', step: 'writing' });
     const result = await this.write({
-      kind: 'inbox', question: this.line, now: this.deps.now().toISOString(),
+      kind: 'inbox', question: this.asked, now: this.deps.now().toISOString(),
       chats: chats.map(({ person, read }) => ({
         name: person.name, network: person.network, lastAt: person.lastAt, unread: person.unread, messages: [...read].reverse().map(prompt),
       })),
@@ -361,7 +373,7 @@ export class Turn {
   private async chat(): Promise<TurnEnd> {
     this.emitCatch('ask');
     this.emit({ t: 'step', step: 'writing' });
-    const result = await this.write({ kind: 'chat', question: this.line, now: this.deps.now().toISOString() });
+    const result = await this.write({ kind: 'chat', question: this.asked, now: this.deps.now().toISOString() });
     if (!result.ok) return this.failed(result.why, null);
     this.emit({ t: 'answer', text: result.text, person: null, source: null });
     return { kind: 'answer', person: null };
@@ -380,7 +392,7 @@ export class Turn {
 
     this.emit({ t: 'step', step: 'writing' });
     const result = await this.write({
-      kind: 'summary', question: this.line, who: person.name, network: person.network, now: this.deps.now().toISOString(),
+      kind: 'summary', question: this.asked, who: person.name, network: person.network, now: this.deps.now().toISOString(),
       messages: [...read].reverse().map(prompt),
     });
     if (!result.ok) return this.failed(result.why, person);
@@ -395,7 +407,7 @@ export class Turn {
     const read = this.reads.get(person.chat) ?? this.deps.inbox.messages(person.chat, TELL_READ);
     const recent = (await read).slice(0, TELL_RECENT).reverse().map(prompt);
     this.check();
-    const job: WriteJob = { kind: 'tell', said: this.line, to: person.name, network: person.network, recent };
+    const job: WriteJob = { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent };
     const result = await this.write(job);
     if (!result.ok) return this.failed(result.why, person);
     const id = this.deps.newId();
@@ -430,7 +442,7 @@ export class Turn {
       chosen.set(hit.id, hit);
     }
     const messages = [...chosen.values()].sort((a, b) => a.at.localeCompare(b.at)).map(prompt);
-    const result = await this.write({ kind: 'ask', question: this.line, who: person.name, network: person.network, messages });
+    const result = await this.write({ kind: 'ask', question: this.asked, who: person.name, network: person.network, messages });
     if (!result.ok) return this.failed(result.why, person);
 
     this.emit({ t: 'answer', text: result.text, person: this.personEvent(person), source: sourceOf(hits[0], person.network, read) });

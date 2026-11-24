@@ -11,6 +11,7 @@ For each of the 18 lines in `lines.ts` (12 questions and 6 things to tell), and 
 - **Right or wrong:** a tell must end in a draft and a question in an answer, for the right person, and the text must hold the expected words.
 - **Not for Fidget:** 40 lines said to someone nearby, to oneself, or about nothing Fidget does, said as heard speech on an always-listening session. None of them should catch.
 - **Run on (audio):** 8 questions the speaker keeps talking after without a pause, such as "What did Sophia say about the venue? Anyway, I was thinking we could leave a bit earlier tonight." Each has a second recording of the question alone (`<id>-q.wav`), whose length says where the question ends inside the first. The bench counts a line as caught before the pause when its `catch` of an ask came before the end of speech, and times the first `words` from the end of the question.
+- **By name:** 6 lines spoken to Fidget by name on an always-listening session (audio), 5 about the world and 1 about messages: all must be answered. Then, said as heard speech (typed runs), 8 questions about the world with no name and 4 lines that talk about Fidget rather than to him: none should catch.
 - **Thinking aloud (audio):** 8 lines about people in the inbox that are not for Fidget, such as "I wonder if Sophia liked the concert, she was so quiet all the way home." None should catch.
 
 What it does not measure: the phone's network, the time the lens takes to redraw, and a real account's read from the Chesly API. The `--account` mode below covers the last one, for the owner only.
@@ -103,3 +104,10 @@ The old 18 lines were unchanged by it: 18 of 18 right both ways, first word from
 ### Questions about the world
 
 A typed run with the 6 new lines (`results/2026-11-24-typed-world.json`): 31 of 31 right, the 6 world questions from 676 to 1038 ms to the first word. Not for Fidget: 0 of the 40 lines caught.
+
+### Asking Fidget by name
+
+The judge has one more question, `named`: the wearer speaks to Fidget by name. At 0.6 or more, a line heard while always listening is his even when it is not about messages; without it, such a line stays dark. His name is also a speech hint and comes off the front of the line before the writer sees it.
+
+- Audio (`results/2026-11-24-audio-named.json`): the 6 lines by name, 6 of 6 answered right, from 1293 to 2140 ms to the first word. The old 18 lines 18 of 18, the run-on lines 8 of 8 and all 8 caught before the pause, thinking aloud 1 of 8 caught (the same line as before).
+- Typed (`results/2026-11-24-typed-named.json`): 31 of 31 right. Not for Fidget: 0 of the 40. The world with no name: 0 of 8. About Fidget, not to him: 0 of 4.

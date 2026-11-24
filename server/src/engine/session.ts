@@ -6,6 +6,7 @@ import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
 import { createJev } from '../jev/client';
+import { onlyName } from '../jev/questions';
 import { keyterms, openScribe, type Connect, type Stt, type SttOptions } from '../stt/scribe';
 import { createWriter, type AnthropicLike } from '../writer/claude';
 import { restAfter } from './stretch';
@@ -279,7 +280,7 @@ export class Session {
   /** A line that has ended. It changes nothing until its turn takes over, so a line not for Fidget leaves everything be. */
   private async line(text: string, held: boolean, started: Turn | null = null): Promise<void> {
     const words = text.trim().split(/\s+/).filter(Boolean).length;
-    if (words === 0 || (words < 2 && !held)) {
+    if (words === 0 || (words < 2 && !held && !onlyName(text))) {
       if (started) this.kill(started);
       this.calm();
       return;

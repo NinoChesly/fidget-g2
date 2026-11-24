@@ -6,7 +6,8 @@
 // Typed: sends each line, and the typed-only lines, as a typed sentence, times the first `words` and the `draft` or `answer`.
 // Audio: streams each line's WAV at real time in 100 ms frames, then 3 s of silence, and times the
 // heard sentence, the first `words` and the `draft` or `answer` from the last voiced frame.
-// Not for Fidget (typed runs only): says 40 lines meant for someone else and counts those that caught.
+// Not for Fidget (typed runs only): says 40 lines meant for someone else and counts those that caught, then the same
+// for 8 questions about the world with no name and 4 lines that talk about Fidget. Audio runs add 6 lines spoken to him by name.
 // Run on (audio runs only): questions the speaker keeps talking after, without a pause. Each is timed from the end of the
 // question (the length of its <id>-q.wav), and counts as caught before the pause when its `catch` of an ask came before the
 // end of speech. Thinking aloud (audio runs only): 8 lines about people in the inbox that are not for Fidget; it counts those that caught.
@@ -16,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { ClientMessage, Person, ServerEvent } from '@fidget/shared';
-import { LINES, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, type Line, type RunOn } from './lines.ts';
+import { ABOUT_FIDGET, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED, type Line, type RunOn } from './lines.ts';
 import { summarize } from './stats.ts';
 
 const HERE = import.meta.dirname;
@@ -378,11 +379,11 @@ function runOnTable(runs: RunOnRun[]): string {
 }
 
 /** Says each line with heard: true on an always-listening session and counts the lines that caught. */
-async function runNotForFidget(url: string): Promise<{ caught: number; of: number; lines: string[] }> {
+async function runNotForFidget(url: string, lines: string[]): Promise<{ caught: number; of: number; lines: string[] }> {
   const caughtLines: string[] = [];
   let c: Client | null = null;
   try {
-    for (const say of NOT_FOR_FIDGET) {
+    for (const say of lines) {
       if (c === null || c.closed || c.renewed) {
         c?.close();
         c = await Client.open(url, sampleHello('always'));
@@ -400,7 +401,7 @@ async function runNotForFidget(url: string): Promise<{ caught: number; of: numbe
   } finally {
     c?.close();
   }
-  return { caught: caughtLines.length, of: NOT_FOR_FIDGET.length, lines: caughtLines };
+  return { caught: caughtLines.length, of: lines.length, lines: caughtLines };
 }
 
 // ---------- the report ----------
@@ -512,7 +513,7 @@ async function main(): Promise<void> {
   if (values.audio) modes.push('audio');
 
   for (const mode of modes) {
-    const lines = mode === 'typed' ? [...LINES, ...TYPED_LINES, ...WORLD_LINES] : LINES;
+    const lines = mode === 'typed' ? [...LINES, ...TYPED_LINES, ...WORLD_LINES] : [...LINES, ...NAMED];
     console.log(`\n${mode} bench against ${url}, ${lines.length} lines, ${repeat} repeat(s)`);
     const runs: LineRun[] = [];
     for (let r = 1; r <= repeat; r += 1) {
@@ -528,9 +529,15 @@ async function main(): Promise<void> {
     printTotals(mode, t);
 
     let notForFidget: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
+    let worldUnnamed: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
+    let aboutFidget: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
     if (mode === 'typed') {
-      notForFidget = await runNotForFidget(url);
+      notForFidget = await runNotForFidget(url, NOT_FOR_FIDGET);
       console.log(`Not for Fidget: ${notForFidget.caught} of ${notForFidget.of} lines caught (should be 0).`);
+      worldUnnamed = await runNotForFidget(url, WORLD_UNNAMED);
+      console.log(`The world with no name: ${worldUnnamed.caught} of ${worldUnnamed.of} lines caught (should be 0).`);
+      aboutFidget = await runNotForFidget(url, ABOUT_FIDGET);
+      console.log(`About Fidget, not to him: ${aboutFidget.caught} of ${aboutFidget.of} lines caught (should be 0).`);
     }
 
     let runOn: { runs: RunOnRun[]; early: number; fromQuestion: { firstWords: ReturnType<typeof summarize>; done: ReturnType<typeof summarize> } } | null = null;
@@ -560,7 +567,7 @@ async function main(): Promise<void> {
     }
 
     const file = resultFile(mode, values.tag);
-    const result = { at: new Date().toISOString(), url, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, runOn, thinking, runs };
+    const result = { at: new Date().toISOString(), url, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, worldUnnamed, aboutFidget, runOn, thinking, runs };
     writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
     console.log(`Wrote ${file}`);
   }

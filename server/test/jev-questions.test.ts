@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxPerson } from '../src/inbox/types';
 import {
-  BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
+  BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, onlyName, withoutName, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
 } from '../src/jev/questions';
 
 const NAMES = ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin'];
@@ -57,7 +57,9 @@ describe('the questions Fidget asks Jev', () => {
 
   it('judges a whole line: for Fidget, the verb and the person', () => {
     const qs = judgeQuestions(PEOPLE);
-    expect(Object.keys(qs).sort()).toEqual(['about', 'for_fidget', 'person', 'verb']);
+    expect(Object.keys(qs).sort()).toEqual(['about', 'for_fidget', 'named', 'person', 'verb']);
+    expect(qs.named.type).toBe('noul');
+    expect(qs.named.instructions).toContain('Fidget');
     expect(qs.verb.type).toBe('choice');
     expect(Object.keys(qs.verb.criteria ?? {})).toEqual(['ask', 'tell', 'scratch', 'off_record', 'none']);
     expect(Object.keys(qs.person.criteria ?? {})).toEqual(['s_sophia', 'chat_sofia_1', 'none']);
@@ -110,6 +112,20 @@ describe('the questions Fidget asks Jev', () => {
     expect(lineState('Tell her hi', NOW, 'UTC', hostile).lens).toBe(`A card about ${want} is on the lens.`);
     const scan = scanQuestions([{ id: '1', mine: false, from: hostile.name, text: 'hello', at: '2026-11-23T19:14:00Z' }], hostile.name, 'UTC');
     expect(scan.m0.instructions.startsWith(`${want} wrote on`)).toBe(true);
+  });
+
+  it('takes his name off the front of a line', () => {
+    expect(withoutName('Fidget, how far away is the moon?')).toBe('How far away is the moon?');
+    expect(withoutName('Hey Fidget, what did Anna ask me to bring?')).toBe('What did Anna ask me to bring?');
+    expect(withoutName('okay fidget tell Mia I am late')).toBe('Tell Mia I am late');
+    expect(withoutName('How far is the moon, Fidget?')).toBe('How far is the moon, Fidget?');
+    expect(withoutName('Fidgeting again, sorry.')).toBe('Fidgeting again, sorry.');
+    expect(withoutName('What did Mia say?')).toBe('What did Mia say?');
+  });
+
+  it('knows a line that is only his name', () => {
+    for (const line of ['Fidget', 'Fidget?', 'Hey Fidget.', 'hey, fidget!', ' Hi Fidget ']) expect(onlyName(line)).toBe(true);
+    for (const line of ['Fidget, what time is it?', 'Hey', 'Fidgets', 'Hey there', '']) expect(onlyName(line)).toBe(false);
   });
 
   it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8 }));

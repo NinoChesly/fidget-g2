@@ -355,6 +355,9 @@ describe('the prompts', () => {
 
   it('sets the rules for a question about anything', () => {
     const s = systemFor('chat');
+    expect(s).toContain('You are Fidget');
+    expect(s).toContain('Never say that you are an AI');
+    expect(s).not.toMatch(/Claude|Anthropic/);
     expect(s).toContain('24 words');
     expect(s).toContain('from what you know');
     expect(s).toContain('weather, news or prices');

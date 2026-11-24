@@ -531,6 +531,57 @@ describe('a question about anything', () => {
     expect(b.events.at(-1)).toEqual({ t: 'error', kind: 'engine' });
   });
 
+  it('answers a line heard while listening when it speaks to Fidget by name, without the name', async () => {
+    const { deps, events, writer } = rig({ judge: { ...worldJudge(), named: 0.9 }, words: ['About 384,000 kilometres.'] });
+    expect(await new Turn(deps, start()).final('Fidget, how far away is the moon?')).toEqual({ kind: 'answer', person: null });
+    expect(events.slice(0, 2)).toEqual([{ t: 'catch', kind: 'ask' }, { t: 'heard', text: 'Fidget, how far away is the moon?', final: true }]);
+    expect(writer.jobs[0]).toMatchObject({ kind: 'chat', question: 'How far away is the moon?' });
+  });
+
+  it('leaves a line heard while listening that talks about Fidget, not to him, as not for Fidget', async () => {
+    const { deps, events } = rig({ judge: { ...worldJudge(), named: 0.4 } });
+    expect(await new Turn(deps, start()).final('Fidget is a funny name for an assistant.')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+  });
+
+  it('takes the name off a question about messages before it goes to the writer, and shows it on the lens', async () => {
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 's_mia', named: 0.9 }, words: ['Running late!'] });
+    await new Turn(deps, start()).final('Hey Fidget, tell Mia I am running late.');
+    expect(writer.jobs[0]).toMatchObject({ kind: 'tell', said: 'Tell Mia I am running late.' });
+    expect(events[1]).toEqual({ t: 'heard', text: 'Hey Fidget, tell Mia I am running late.', final: true });
+  });
+
+  it('does not look his name up as a person', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const { deps, inbox, writer } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 's_sophia', named: 0.9 }, words: ['See you there!'] });
+    expect(await new Turn(deps, start({ lens: sophia })).final('Hey Fidget, tell her I will be there.')).toMatchObject({ kind: 'draft', person: { chat: 's_sophia' } });
+    expect(inbox.queries).toEqual([]);
+    expect(writer.jobs[0]).toMatchObject({ kind: 'tell', said: 'Tell her I will be there.' });
+  });
+
+  it('a message line that names him is for Fidget even when the judge is unsure of it', async () => {
+    const { deps } = rig({ judge: { for_fidget: 0.3, verb: 'tell', person: 's_mia', named: 0.9 }, words: ['Running late!'] });
+    expect(await new Turn(deps, start()).final('Fidget, tell Mia I am running late.')).toMatchObject({ kind: 'draft' });
+  });
+
+  it('his name alone asks who is waiting, as a tap on a dark lens does, with no heard line', async () => {
+    for (const [line, held] of [['Fidget.', false], ['Hey Fidget', true]] as const) {
+      const { deps, events, writer, jev } = rig({ words: ['Mia is waiting on you.'] });
+      expect(await new Turn(deps, start({ held })).final(line)).toMatchObject({ kind: 'answer', person: { chat: 's_mia' } });
+      expect(kinds(events)).toEqual(['catch', 'step', 'step', 'words', 'answer']);
+      expect(events[0]).toEqual({ t: 'catch', kind: 'ask' });
+      expect(writer.jobs[0]).toMatchObject({ kind: 'inbox', question: 'Who is waiting on me, and what do they want?' });
+      expect(jev.calls).toHaveLength(0);
+    }
+  });
+
+  it('his name alone with nobody waiting says so without writing', async () => {
+    const { deps, events, writer } = rig({ empty: true });
+    expect(await new Turn(deps, start()).final('Fidget?')).toEqual({ kind: 'answer', person: null });
+    expect(events).toEqual([{ t: 'catch', kind: 'ask' }, { t: 'step', step: 'reading' }, { t: 'words', text: 'Nobody is waiting on you.' }, { t: 'answer', text: 'Nobody is waiting on you.', person: null, source: null }]);
+    expect(writer.jobs).toHaveLength(0);
+  });
+
   it('gives back the same end on other()', async () => {
     const { deps, events } = rig({ judge: worldJudge(), words: ['About 330 metres tall.'] });
     const turn = new Turn(deps, start({ held: true }));

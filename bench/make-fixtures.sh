@@ -21,8 +21,8 @@ while IFS=$'\t' read -r id line; do
     made=$((made + 1))
   fi
 done < <(node --input-type=module -e "
-  const { LINES, RUN_ON, THINKING } = await import(process.argv[1]);
-  for (const l of [...LINES, ...THINKING]) console.log(l.id + '\t' + l.say);
+  const { LINES, NAMED, RUN_ON, THINKING } = await import(process.argv[1]);
+  for (const l of [...LINES, ...NAMED, ...THINKING]) console.log(l.id + '\t' + l.say);
   for (const l of RUN_ON) console.log(l.id + '\t' + l.say + '\n' + l.id + '-q\t' + l.question);
 " "$here/lines.ts")
 

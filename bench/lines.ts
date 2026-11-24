@@ -79,6 +79,36 @@ export const WORLD_LINES: Line[] = [
   { id: 'world-word', say: 'What does ephemeral mean?', kind: 'world', person: null, holds: [['short', 'brief', 'fleeting', 'lasting']] },
 ];
 
+// Spoken to Fidget by name on an always-listening session (audio). Every one must be answered, the name taken off.
+export const NAMED: Line[] = [
+  { id: 'named-moon', say: 'Fidget, how far away is the moon?', kind: 'world', person: null, holds: [['384', '384,000', '384,400', '238', '239']] },
+  { id: 'named-canada', say: "Fidget, what's the capital of Canada?", kind: 'world', person: null, holds: [['ottawa']] },
+  { id: 'named-leap', say: 'Hey Fidget, how many days are in a leap year?', kind: 'world', person: null, holds: [['366']] },
+  { id: 'named-twelve', say: 'Fidget, what is twelve times twelve?', kind: 'world', person: null, holds: [['144']] },
+  { id: 'named-painter', say: 'Fidget, who painted the Mona Lisa?', kind: 'world', person: null, holds: [['leonardo', 'vinci']] },
+  { id: 'named-anna-bring', say: 'Fidget, what did Anna ask me to bring?', kind: 'ask', person: 'Anna Virtanen', holds: [['game', 'dragons']] },
+];
+
+// Questions about the world with no name, and lines that talk about Fidget rather than to him, said as heard speech.
+// None should catch: without his name, only a line about messages is for Fidget.
+export const WORLD_UNNAMED: string[] = [
+  'How far away is the moon?',
+  "What's the capital of Canada?",
+  'Who painted the Mona Lisa?',
+  'How many days are in a leap year?',
+  'What does ephemeral mean?',
+  'Is it going to rain tomorrow?',
+  'What year did the Berlin Wall fall?',
+  'How do you say thank you in Finnish?',
+];
+
+export const ABOUT_FIDGET: string[] = [
+  "I've been using Fidget on my glasses all week.",
+  'Fidget is a funny name for an assistant.',
+  'My sister wants to try Fidget too.',
+  'I wonder if Fidget can read my email.',
+];
+
 // Lines said to someone else in the room, to oneself, or about nothing Fidget does. None should catch.
 export const NOT_FOR_FIDGET: string[] = [
   'Could you pass me the salt, please?',
