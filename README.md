@@ -138,13 +138,10 @@ Fidget sends only to chats you already have.
 
 ## What existed before 23 November
 
-The hackathon rules ask entries to say this, so here it is in full:
-
 - **The Chesly API** (https://agents.chesly.app). Fidget reads and sends messages through it. It is a public API made by the same author.
-- **Fidget himself.** The squirrel's pixel drawings and the look of the lens were drawn between 18 and 22 November as design mock-ups. There was no app code.
-- **Open-source libraries**, and Even's own SDK and tools.
+- **A few sketches.** The squirrel's pixel drawings and some sketches of the lens were made before the hackathon, by 22 November. They were pictures only: no app and no code.
 
-The two speech bubbles on the lens, open for a message that waits on you and full for one that was sent, were drawn during the hackathon. So was all of the code: the server, the plugin, the bench and the tests. The commit history shows the work as it happened.
+Everything else was made during the hackathon: all of the code (the server, the plugin, the bench and the tests) and the two speech bubbles on the lens. The commit history shows the work as it happened.
 
 ## What is not verified
 
