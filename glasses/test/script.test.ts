@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LINES } from '../../bench/lines';
+import { createRenderer, pretextMeasure } from '../src/renderer';
 import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptsHost, type Step } from '../src/script';
-import type { Card, Input } from '../src/types';
+import { screenFor } from '../src/screens';
+import type { Art, Card, Input, Page } from '../src/types';
 import { fakeClock } from './fake-clock';
 
 type FakeClock = ReturnType<typeof fakeClock>;
@@ -28,7 +30,12 @@ function fakeHost(clock: FakeClock) {
   const said: { text: string; at: number }[] = [];
   const inputs: { i: Input; from: string; at: number }[] = [];
   const spoken: string[] = [];
+  const shown: { card: Card; at: number }[] = [];
   const host: ScriptsHost = {
+    show(next) {
+      shown.push({ card: next, at: clock.now() });
+      card = next;
+    },
     say(text) {
       said.push({ text, at: clock.now() });
       clock.after(500, () => {
@@ -70,6 +77,7 @@ function fakeHost(clock: FakeClock) {
     said,
     inputs,
     spoken,
+    shown,
     set(next: Card, isSettled = true) {
       card = next;
       settled = isSettled;
@@ -140,6 +148,28 @@ describe('runScript', () => {
     await run(clock, 100);
     expect(fake.inputs.map((x) => [x.i, x.from])).toEqual([[{ t: 'down' }, 'script']]);
     expect(result).toBe(true);
+  });
+
+  it('puts a card on the stage directly', async () => {
+    const clock = fakeClock(0);
+    const fake = fakeHost(clock);
+    const card: Card = { k: 'offrecord' };
+    let result: boolean | null = null;
+    void runScript([{ show: card }, { rest: 1000 }, { show: { k: 'dark' } }], fake.host, clock, () => {}, 'gallery').then((r) => (result = r));
+    await run(clock, 1100);
+    expect(fake.shown).toEqual([{ card, at: 0 }, { card: { k: 'dark' }, at: 1000 }]);
+    expect(result).toBe(true);
+  });
+
+  it('fails a show step where nothing can put a card on the stage', async () => {
+    const clock = fakeClock(0);
+    const { show: _, ...host } = fakeHost(clock).host;
+    const log: string[] = [];
+    let result: boolean | null = null;
+    void runScript([{ show: { k: 'offrecord' } }], host, clock, (l) => log.push(l), 'gallery').then((r) => (result = r));
+    await run(clock, 100);
+    expect(result).toBe(false);
+    expect(log.at(-1)).toBe('fidget:script failed gallery 1');
   });
 
   it('fails a speak whose sound cannot be read', async () => {
@@ -297,5 +327,50 @@ describe('SCRIPTS', () => {
     const tell = LINES.find((l) => l.kind === 'tell')!;
     const ask = LINES.find((l) => l.kind === 'ask')!;
     expect(steps).toEqual([{ speak: tell.id }, { until: 'draft' }, { speak: ask.id }, { until: 'answer' }]);
+  });
+
+  describe('gallery', () => {
+    const steps = SCRIPTS.gallery;
+    const cards = steps.flatMap((x) => ('show' in x ? [x.show] : []));
+    const art: Art = { frames: () => 2, pose: () => new Uint8Array(), mark: () => new Uint8Array() };
+    const at = { now: new Date(), zone: 'UTC', listen: 'always' as const, record: false };
+
+    /** The texts of a card's page as the lens font lays them out. */
+    async function texts(card: Card): Promise<Page['texts']> {
+      const pages: Page[] = [];
+      const bridge = { page: async (page: Page) => void pages.push(page), text: async () => {}, picture: async () => {} };
+      await createRenderer(bridge, art, pretextMeasure).show(screenFor(card, at));
+      return pages[0].texts;
+    }
+    const views = cards.filter((c): c is Extract<Card, { k: 'source' }> => c.k === 'source');
+
+    it('only shows cards and rests, a few seconds each, and ends dark', () => {
+      expect(steps.every((x) => 'show' in x || 'rest' in x)).toBe(true);
+      steps.forEach((x, i) => {
+        if ('show' in x && i < steps.length - 2) expect(steps[i + 1]).toMatchObject({ rest: expect.any(Number) });
+      });
+      expect(cards.at(-1)).toEqual({ k: 'dark' });
+    });
+
+    it("shows an answer, its message view with a thread of four, one of them the wearer's own, the source message on two lines", async () => {
+      expect(cards[0]).toMatchObject({ k: 'answer' });
+      const four = views[0];
+      expect(four.source.thread).toHaveLength(4);
+      expect(four.source.thread.filter((b) => b.mine)).toHaveLength(1);
+      const hit = (await texts(four)).find((b) => b.border?.color === 15);
+      expect(hit?.text.split('\n')).toHaveLength(2);
+    });
+
+    it('shows a message view with only the source message, a long one that is cut, the leaving state and the inbox catch', async () => {
+      expect(views.some((v) => v.source.thread.length === 1)).toBe(true);
+      const cut = await Promise.all(views.map(async (v) => (await texts(v)).find((b) => b.border?.color === 15)?.text ?? ''));
+      expect(cut.some((t) => t.endsWith('…') && t.split('\n').length === 3)).toBe(true);
+      expect(cards.some((c) => (c.k === 'source' || c.k === 'answer') && c.leaving === true)).toBe(true);
+      expect(cards).toContainEqual(expect.objectContaining({ k: 'catch', kind: 'ask', person: null, step: 'reading' }));
+    });
+
+    it('fits every page of the gallery in eight text boxes', async () => {
+      for (const card of cards.filter((c) => c.k !== 'dark')) expect((await texts(card)).length).toBeLessThanOrEqual(8);
+    });
   });
 });

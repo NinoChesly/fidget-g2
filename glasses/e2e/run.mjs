@@ -1,8 +1,10 @@
 // Runs the plugin's script mode in Even's simulator and keeps a picture of every card.
 //
 //   npm run e2e -w glasses -- --script tour,twenty,voice [--film] [--simulator <path>]
+//   npm run e2e -w glasses -- --gallery [--plugin-port 5318] [--automation-port 9943]
 //
-// It expects Fidget's server on 127.0.0.1:8787 and the plugin's dev server on 127.0.0.1:5317.
+// It expects Fidget's server on 127.0.0.1:8787 and the plugin's dev server on 127.0.0.1:5317 (or --plugin-port).
+// With --gallery it plays the gallery of cards (?gallery=1), which needs no server.
 // It starts one simulator, reads the page's console for `fidget:card` and `fidget:script` lines,
 // saves the lens 1.2 s after each new card (and at 3.5 s while it is still up), stops the simulator, and writes out/index.html.
 // With --film it also films the lens as often as the simulator answers, into out/film/, and saves the phone page once.
@@ -14,9 +16,6 @@ import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const SERVER = 'http://127.0.0.1:8787/health';
-const PLUGIN = 'http://127.0.0.1:5317/';
-const PORT = 9941;
-const API = `http://127.0.0.1:${PORT}`;
 const OUT = fileURLToPath(new URL('./out/', import.meta.url));
 
 const LIMIT_MS = 10 * 60_000;   // the whole run
@@ -30,21 +29,31 @@ const FILM_MS = 100;            // with --film, a picture of the lens this often
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const USAGE = 'usage: run.mjs (--script <name>[,<name>...] | --gallery) [--film] [--simulator <path>] [--plugin-port <port>] [--automation-port <port>]';
+
+function port(value) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error(`not a port: ${value}\n${USAGE}`);
+  return n;
+}
+
 function args(argv) {
-  const out = { script: '', simulator: 'evenhub-simulator', film: false };
+  const out = { script: '', simulator: 'evenhub-simulator', film: false, gallery: false, pluginPort: 5317, automationPort: 9941 };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--film') {
-      out.film = true;
+    if (argv[i] === '--film' || argv[i] === '--gallery') {
+      out[argv[i].slice(2)] = true;
       continue;
     }
     const [flag, inline] = argv[i].split(/=(.*)/s, 2);
     const value = inline ?? argv[++i];
     if (flag === '--script') out.script = value ?? '';
     else if (flag === '--simulator') out.simulator = value ?? '';
+    else if (flag === '--plugin-port') out.pluginPort = port(value);
+    else if (flag === '--automation-port') out.automationPort = port(value);
     else throw new Error(`unknown argument ${argv[i]}`);
   }
-  out.names = out.script.split(',').map((s) => s.trim()).filter(Boolean);
-  if (out.names.length === 0 || !out.simulator) throw new Error('usage: run.mjs --script <name>[,<name>...] [--film] [--simulator <path>]');
+  out.names = out.gallery ? ['gallery'] : out.script.split(',').map((s) => s.trim()).filter(Boolean);
+  if (out.names.length === 0 || !out.simulator || (out.gallery && out.script !== '')) throw new Error(USAGE);
   return out;
 }
 
@@ -56,6 +65,8 @@ async function answers(url) {
     return false;
   }
 }
+
+let API = '';   // the simulator's automation address, once the arguments are read
 
 async function api(path, init) {
   return fetch(`${API}${path}`, { ...init, signal: AbortSignal.timeout(10_000) });
@@ -124,8 +135,11 @@ function inOrder(want, seen) {
 
 async function main() {
   const opts = args(process.argv.slice(2));
+  const PLUGIN = `http://127.0.0.1:${opts.pluginPort}/`;
+  const PORT = opts.automationPort;
+  API = `http://127.0.0.1:${PORT}`;
 
-  if (!(await answers(SERVER))) throw new Error(`no server at ${SERVER}: start it with npm run dev -w server`);
+  if (!opts.gallery && !(await answers(SERVER))) throw new Error(`no server at ${SERVER}: start it with npm run dev -w server`);
   if (!(await answers(PLUGIN))) throw new Error(`no plugin at ${PLUGIN}: start it with npm run dev -w glasses`);
   if (await answers(`${API}/api/ping`)) throw new Error(`something already answers on port ${PORT}: stop that simulator first`);
 
@@ -133,7 +147,7 @@ async function main() {
   await mkdir(OUT, { recursive: true });
   if (opts.film) await mkdir(`${OUT}film/`);
 
-  const url = `${PLUGIN}?script=${encodeURIComponent(opts.names.join(','))}`;
+  const url = opts.gallery ? `${PLUGIN}?gallery=1` : `${PLUGIN}?script=${encodeURIComponent(opts.names.join(','))}`;
   const sim = spawn(opts.simulator, ['--no-glow', '--automation-port', String(PORT), url], { cwd: OUT, stdio: ['ignore', 'pipe', 'pipe'] });
   const simLog = createWriteStream(`${OUT}simulator.log`);
   sim.stdout.pipe(simLog);

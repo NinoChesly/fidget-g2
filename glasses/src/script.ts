@@ -2,14 +2,16 @@
 // can be watched and filmed without anyone talking. Only the script's own input acts in this
 // mode, and only a tap written into a script ever starts a send.
 
+import type { Bubble, Person, Source } from '@fidget/shared';
 import { LINES, type Line } from '../../bench/lines';
 import type { Clock } from './clock';
 import type { Card, Input } from './types';
 
-export type Step = { say: string } | { speak: string } | { until: Card['k'] } | { tap: true } | { swipe: true } | { rest: number };
+export type Step = { say: string } | { speak: string } | { until: Card['k'] } | { tap: true } | { swipe: true } | { rest: number } | { show: Card };
 
 /** What a script drives: the controller, the stage's settled() and the ears. */
 export interface ScriptHost {
+  show?(card: Card): void;             // puts a card on the stage directly; only the gallery, which has no controller, can
   say(text: string): void;
   input(i: Input, from: 'script'): void;
   card(): Card;
@@ -55,6 +57,44 @@ function voice(): Step[] {
   return [tell, ask].flatMap((line): Step[] => (line === undefined ? [] : [{ speak: line.id }, expected(line)]));
 }
 
+// The gallery: cards put up one after another with no server, to look at the lens. Invented people, as in the sample inbox.
+const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
+const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'gallery-jonas', others: 0 };
+const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'gallery-mia', others: 0 };
+const sophia: Person = { name: 'Sophia Lind', network: 'slack', chat: 'gallery-sophia', others: 0 };
+const theirs = (from: string, minutes: number, text: string): Bubble => ({ from, mine: false, at: ago(minutes), text });
+const mine = (minutes: number, text: string): Bubble => ({ from: '', mine: true, at: ago(minutes), text });
+
+function sourceOf(thread: Bubble[], hit: number, network: string): Source {
+  const b = thread[hit];
+  return { from: b.from, network, at: b.at, text: b.text, mine: b.mine, thread, hit };
+}
+
+function gallery(): Step[] {
+  const meet = sourceOf([
+    theirs('Jonas Berg', 52, 'Are we still on for Saturday?'),
+    mine(50, 'Yes! Where should we meet?'),
+    theirs('Jonas Berg', 47, 'By the north gate of the park at ten. Bring a warm coat, it gets cold by the lake.'),
+    theirs('Jonas Berg', 46, 'I will bring the tea.'),
+  ], 2, 'discord');
+  const answer: Card = { k: 'answer', person: jonas, text: 'At the north gate of the park, at ten. Bring a warm coat.', source: meet };
+  const view: Card = { k: 'source', person: jonas, text: answer.text, source: meet };
+  const landing = sourceOf([mine(95, 'I land at 18:40, so dinner at eight works for me.')], 0, 'telegram');
+  const venue = sourceOf([
+    mine(130, 'How did the venue visit go?'),
+    theirs('Sophia Lind', 121, 'Long story. They loved the hall but want the stage moved to the east wall, the chairs in rows of ten, and a written plan for the coat room by Friday. The caterer can do the late slot if we confirm by noon tomorrow, and the florist wants to see the room first, so I said we would all go over on Thursday after lunch.'),
+  ], 1, 'slack');
+  return [
+    { show: answer }, { rest: 5000 },
+    { show: view }, { rest: 4000 },
+    { show: { k: 'source', person: mia, text: 'You said dinner at eight works.', source: landing } }, { rest: 4000 },
+    { show: { k: 'source', person: sophia, text: 'They want a plan for the coat room by Friday.', source: venue } }, { rest: 4000 },
+    { show: { ...view, leaving: true } }, { rest: 4000 },
+    { show: { k: 'catch', kind: 'ask', heard: "What's in my inbox?", person: null, step: 'reading' } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+  ];
+}
+
 export const SCRIPTS: Record<string, Step[]> = {
   // The sample inbox, and the owner's shot list.
   tour: [
@@ -65,6 +105,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   ],
   twenty: twenty(),
   voice: voice(),
+  gallery: gallery(),
 };
 
 // ---- waiting by the clock
@@ -120,6 +161,9 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
       c.input({ t: 'tap' }, 'script');
     } else if ('swipe' in step) {
       c.input({ t: 'down' }, 'script');
+    } else if ('show' in step) {
+      if (c.show === undefined) ok = false;
+      else c.show(step.show);
     } else {
       await pause(clock, step.rest);
     }

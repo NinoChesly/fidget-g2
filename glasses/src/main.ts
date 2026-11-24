@@ -1,5 +1,6 @@
 // The app put together. The phone page comes first, so it shows even where no glasses ever
-// answer (a plain browser); everything else waits for the Even bridge.
+// answer (a plain browser); everything else waits for the Even bridge. With ?gallery=1 the lens
+// plays the gallery of cards instead, with no server, no phone page and no microphone.
 
 import { art } from './art';
 import { realBridge } from './bridge';
@@ -10,7 +11,7 @@ import { createEars } from './ears';
 import { mountPhone } from './phone';
 import { createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
-import { pcmOf, playScripts, speak, type ScriptsHost } from './script';
+import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
 import { createStage } from './stage';
 import type { Card } from './types';
@@ -35,7 +36,40 @@ function scriptNames(): string[] {
   return asked.split(',').map((name) => name.trim()).filter((name) => name !== '');
 }
 
+/** The gallery: only the bridge, the renderer and the stage, playing the cards of the `gallery` script. */
+async function gallery(): Promise<void> {
+  const bridge = await realBridge();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const clock = createClock();
+  const renderer = createRenderer(bridge, art, pretextMeasure);
+  const stage = createStage({
+    show: (screen) => void renderer.show(screen),
+    clock,
+    screen: (card) => screenFor(card, { now: new Date(clock.now()), zone, listen: 'always', record: false }),
+    motion: motionFor,
+    frames: art.frames,
+    visible: (full) => wordsShown(pretextMeasure, full),
+  });
+  // A stalled page's timers catch up on anything that arrives from the glasses.
+  bridge.onInput(() => clock.poke());
+  // Nothing is said, pressed or spoken here: the gallery has no server, no wearer and no microphone.
+  const host: ScriptHost = {
+    show(card) {
+      stage.set(card);
+      console.log(cardLine(card));
+    },
+    card: stage.card,
+    settled: stage.settled,
+    say: () => undefined,
+    input: () => undefined,
+    speak: () => Promise.reject(new Error('fidget:gallery no voice')),
+  };
+  await runScript(SCRIPTS.gallery, host, clock, (line) => console.log(line), 'gallery');
+  console.log('fidget:scripts over');
+}
+
 async function main(): Promise<void> {
+  if (new URLSearchParams(location.search).get('gallery') === '1') return gallery();
   let controller: Controller | null = null;
   const phone = mountPhone(
     document.getElementById('app') ?? document.body,
