@@ -1,0 +1,650 @@
+// The controller: turns the server's events and the wearer's input into cards, and owns the
+// two seconds before a send. A message is sent only by this sequence: a tap on a waiting draft
+// whose words are all shown, two seconds in which a swipe or any change of card stops it, then
+// one `send`. Nothing else in this file writes `send`.
+
+import type { Person, ServerEvent } from '@fidget/shared';
+import type { Clock } from './clock';
+import type { Hearing } from './ears';
+import type { PhoneState, PhoneStatus } from './phone';
+import type { Hello, Session } from './session';
+import { MENU, type Card, type Input } from './types';
+
+export const WINDOW_MS = 2000;
+export const HOLD_END_MS = 350;      // the end of a hold is sent this long after the release, so the last word's audio arrives first
+
+// How long a card stays before the lens goes dark.
+const LIFE_MS = {
+  splash: 1500,
+  sent: 2500,
+  answer: 12_000,      // with its source; starts again at each tap
+  source: 12_000,
+  notfound: 4000,
+  gone: 2300,
+  failed: 6000,
+  error: 5000,         // offline stays
+  offrecord: 4000,
+} as const;
+const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for it
+const CATCH_QUIET_MS = 2500;         // a catch no server event has reached, after it was shown or the hold ended
+const WRITING_QUIET_MS = 8000;       // a draft or an answer being written, after its last words
+const DRAFT_LIFE_MS = 55_000;        // a waiting draft, after its draft event (the server lets it go at 60)
+const STOPPED_MS = 1500;             // a stopped draft waits again after this
+const RESULT_MS = 12_000;            // a send with no result after this is not sure
+const OFFLINE_AFTER_MS = 3000;
+const NOHEAR_MS = 30_000;
+const SPEECH_AFTER_HOLD_MS = 5000;   // a speech error is shown this long after a hold ended
+
+const NOT_FOUND = 'not found.';
+
+type Draft = Extract<Card, { k: 'draft' }>;
+type Press = 'tap' | 'up' | 'down';
+type Listen = 'always' | 'hold';
+
+/** Input that script mode takes only from the script. */
+const SCRIPTED: ReadonlySet<Input['t']> = new Set(['tap', 'double', 'up', 'down', 'hold', 'menu']);
+
+export interface ControllerDeps {
+  set: (card: Card) => void; settled: () => boolean; redraw: () => void;      // the stage; redraw is the renderer's reset() followed by the stage's redraw()
+  session: Pick<Session, 'send' | 'reconnect'>;
+  hear: (state: Hearing) => void;                                              // the ears
+  store: { get(key: string): Promise<string>; set(key: string, value: string): Promise<void> };
+  clock: Clock; today: () => string; zone: string;                             // today: 'YYYY-MM-DD' in the device's zone
+  exit: () => void; phone: (state: PhoneState) => void; scripted: boolean;
+}
+
+export interface Controller {
+  start(): Promise<void>;                            // reads fidget.key and fidget.listen, then shows the splash (1.5 s, then dark); resolves once the stored values are read
+  event(e: ServerEvent): void; link(up: boolean): void; micOk(ok: boolean): void;
+  input(i: Input, from?: 'glasses' | 'script'): void;
+  say(text: string): void; setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
+  hello(): Hello; at(): { listen: Listen; record: boolean }; card(): Card;
+}
+
+export function createController(deps: ControllerDeps): Controller {
+  const { clock, session, store } = deps;
+
+  let card: Card = { k: 'dark' };
+
+  // What the controller remembers besides the card.
+  let linkUp = false;
+  let ready = false;
+  let answered = false;                 // a first ready or error has come
+  let key = '';
+  let mode: 'sample' | 'account' = 'sample';
+  let listen: Listen = 'always';
+  let record = false;                   // off the record
+  let held = false;
+  let holdEndedAt = -Infinity;
+  let front = true;
+  let worn = true;
+  let said = '';                        // the heard text of the latest catch
+  let again = false;                    // `other` was written; the next catch shows what was said
+  let flight: { id: string; person: Person; text: string; at: number } | null = null;
+
+  // What the phone page shows.
+  let offline = false;                  // the link has been down for 3 seconds
+  let paused = false;                   // the sample inbox is resting
+  let notSetup = false;
+  let micRefused = false;
+  let nohearUntil = -Infinity;
+  let keyProblem: PhoneState['keyProblem'] = 'none';
+
+  // Today's sends.
+  let sentDay = '';
+  let sentCount = 0;
+
+  // When things happened on the card that is up.
+  let shownAt = 0;
+  let catchEventAt: number | null = null;   // the last server event for the catch; null when none reached it
+  let wordsAt = 0;                          // the last words for a draft or an answer being written
+  let draftAt = 0;                          // the draft event of the draft that is up
+  let windowAt = 0;
+  let stoppedAt = 0;
+
+  let cancelLife: (() => void) | null = null;
+  let cancelOffline: (() => void) | null = null;
+  let cancelHoldEnd: (() => void) | null = null;
+  let cancelNohear: (() => void) | null = null;
+
+  let lastHearing = '';
+  let lastPhone = '';
+
+  // ---- what the ears and the phone page are told
+
+  function status(): PhoneStatus {
+    if (offline) return 'offline';
+    if (!answered) return 'starting';
+    if (paused) return 'paused';
+    if (notSetup) return 'notsetup';
+    if (micRefused) return 'nomic';
+    if (clock.now() < nohearUntil) return 'nohear';
+    if (record) return 'offrecord';
+    if (listen === 'hold') return 'hold';
+    return 'listening';
+  }
+
+  function changed(): void {
+    const hearing: Hearing = { listen, held, record, front, worn, ready };
+    const h = JSON.stringify(hearing);
+    if (h !== lastHearing) {
+      lastHearing = h;
+      deps.hear(hearing);
+    }
+    const phone: PhoneState = { status: status(), mode, listen, record, keyProblem };
+    const p = JSON.stringify(phone);
+    if (p !== lastPhone) {
+      lastPhone = p;
+      deps.phone(phone);
+    }
+  }
+
+  // ---- cards
+
+  function show(next: Card): void {
+    if (next.k === 'dark' && card.k === 'dark') return;
+    card = next;
+    shownAt = clock.now();
+    deps.set(next);
+    schedule();
+  }
+
+  function dark(): void {
+    show({ k: 'dark' });
+  }
+
+  /** The end of a card's life: dark, or the offline error when the link has been down for a while. */
+  function expire(): void {
+    if (offline) show({ k: 'error', kind: 'offline' });
+    else dark();
+  }
+
+  function freshCatch(kind: 'tell' | 'ask' | null, heard: string, fromServer: boolean): void {
+    catchEventAt = fromServer ? clock.now() : null;
+    show({ k: 'catch', kind, heard, person: null, step: null });
+  }
+
+  /** The next thing that happens to the card that is up, by the clock. */
+  function due(): { at: number; run: () => void } | null {
+    const c = card;
+    switch (c.k) {
+      case 'dark':
+        return null;
+      case 'catch': {
+        if (held) return null;
+        const quiet = Math.max(shownAt, holdEndedAt) + CATCH_QUIET_MS;
+        const at = catchEventAt === null ? quiet : Math.max(catchEventAt + CATCH_AFTER_EVENT_MS, holdEndedAt + CATCH_QUIET_MS);
+        return { at, run: expire };
+      }
+      case 'draft': {
+        const expired = { at: draftAt + DRAFT_LIFE_MS, run: () => show({ k: 'gone', text: c.text, why: 'expired' }) };
+        switch (c.state) {
+          case 'writing':
+            return { at: wordsAt + WRITING_QUIET_MS, run: expire };
+          case 'waiting':
+            return expired;
+          case 'stopped': {
+            const back = { at: stoppedAt + STOPPED_MS, run: () => show({ ...c, state: 'waiting' }) };
+            return back.at < expired.at ? back : expired;
+          }
+          case 'window':
+            return { at: windowAt + WINDOW_MS, run: () => windowEnds(c) };
+          case 'sending':
+            return flight === null ? null : { at: flight.at + RESULT_MS, run: () => notSure(c) };
+        }
+      }
+      case 'answer':
+        if (c.source === null) return { at: wordsAt + WRITING_QUIET_MS, run: expire };
+        return { at: shownAt + LIFE_MS.answer, run: expire };
+      case 'error':
+        if (c.kind === 'offline') return null;
+        return { at: shownAt + LIFE_MS.error, run: expire };
+      default:
+        return { at: shownAt + LIFE_MS[c.k], run: expire };
+    }
+  }
+
+  /** One timer for the card that is up. Any change of card cancels it, the window's included. */
+  function schedule(): void {
+    cancelLife?.();
+    cancelLife = null;
+    const next = due();
+    if (next === null) return;
+    const mine = card;
+    cancelLife = clock.after(next.at - clock.now(), () => {
+      cancelLife = null;
+      if (card === mine) next.run();
+    });
+  }
+
+  // ---- the send
+
+  function windowEnds(d: Draft): void {
+    if (card !== d || d.state !== 'window' || d.id === null) return;
+    if (!session.send({ t: 'send', draft: d.id })) {
+      show({ ...d, state: 'waiting' });
+      return;
+    }
+    flight = { id: d.id, person: d.person, text: d.text, at: clock.now() };
+    show({ ...d, state: 'sending' });
+  }
+
+  function notSure(d: Draft): void {
+    flight = null;
+    show({ k: 'failed', person: d.person, text: d.text, certain: false });
+  }
+
+  function sent(e: Extract<ServerEvent, { t: 'sent' }>): void {
+    if (flight === null || e.id !== flight.id) return;
+    const f = flight;
+    flight = null;
+    const day = deps.today();
+    if (day !== sentDay) {
+      sentDay = day;
+      sentCount = 0;
+    }
+    if (!e.sample) {
+      sentCount++;
+      void store.set(`fidget.sent.${day}`, String(sentCount));
+    }
+    show({ k: 'sent', person: f.person, text: f.text, at: e.at, sample: e.sample, count: sentCount });
+  }
+
+  function failed(e: Extract<ServerEvent, { t: 'failed' }>): void {
+    if (flight === null || e.id !== flight.id) return;
+    const f = flight;
+    flight = null;
+    show({ k: 'failed', person: f.person, text: f.text, certain: e.certain });
+  }
+
+  // ---- server events
+
+  function catchEvent(kind: 'tell' | 'ask' | null): void {
+    if (kind === null) {
+      said = '';
+      freshCatch(null, '', true);
+      return;
+    }
+    const c = card;
+    if (c.k === 'catch' && c.kind === null) {
+      catchEventAt = clock.now();
+      show({ ...c, kind });
+      return;
+    }
+    const heard = again ? said : '';
+    again = false;
+    freshCatch(kind, heard, true);
+  }
+
+  /** A server event for the catch that is up: its card with the change, or nothing without one. */
+  function onCatch(change: (c: Extract<Card, { k: 'catch' }>) => Card): void {
+    const c = card;
+    if (c.k !== 'catch') return;
+    catchEventAt = clock.now();
+    show(change(c));
+  }
+
+  function words(text: string): void {
+    const c = card;
+    if (c.k === 'catch') {
+      if (c.person === null || c.kind === null) return;
+      if (c.kind === 'ask' && NOT_FOUND.startsWith(text.toLowerCase())) {
+        catchEventAt = clock.now();
+        schedule();
+        return;
+      }
+      wordsAt = clock.now();
+      show(c.kind === 'tell'
+        ? { k: 'draft', id: null, person: c.person, text, state: 'writing' }
+        : { k: 'answer', person: c.person, text, source: null });
+      return;
+    }
+    if ((c.k === 'draft' && c.state === 'writing') || (c.k === 'answer' && c.source === null)) {
+      wordsAt = clock.now();
+      show({ ...c, text });
+    }
+  }
+
+  function dismiss(why: Extract<ServerEvent, { t: 'dismiss' }>['why']): void {
+    const c = card;
+    switch (why) {
+      case 'not_for_fidget':
+        if (c.k === 'catch') dark();
+        return;
+      case 'scratched':
+        if (c.k === 'draft') {
+          if (c.state !== 'sending') show({ k: 'gone', text: c.text, why: 'scratched' });
+        } else if (c.k === 'catch') {
+          show({ k: 'gone', text: said, why: 'scratched' });
+        } else if (c.k !== 'dark' && c.k !== 'splash' && c.k !== 'offrecord') {
+          dark();
+        }
+        return;
+      case 'dropped':
+        if (c.k === 'draft' && c.state === 'sending') {
+          flight = null;
+          show({ k: 'gone', text: c.text, why: 'dropped' });
+        }
+        return;
+      case 'declined':
+        show({ k: 'gone', text: said, why: 'declined' });
+        return;
+    }
+  }
+
+  function error(e: Extract<ServerEvent, { t: 'error' }>): void {
+    answered = true;
+    if (e.kind === 'speech') {
+      nohearUntil = clock.now() + NOHEAR_MS;
+      cancelNohear?.();
+      cancelNohear = clock.after(NOHEAR_MS, () => {
+        cancelNohear = null;
+        changed();
+      });
+      changed();
+      const now = clock.now();
+      if (held || now - holdEndedAt <= SPEECH_AFTER_HOLD_MS || card.k === 'catch') show({ k: 'error', kind: 'speech' });
+      return;
+    }
+    if (e.kind === 'chesly_key' || e.kind === 'chesly_plan') {
+      notSetup = true;
+      keyProblem = e.kind === 'chesly_key' ? 'refused' : 'plan';
+    }
+    if (e.kind === 'off') paused = true;
+    if (e.kind === 'send_limit' || e.kind === 'chesly_key' || e.kind === 'chesly_plan') flight = null;
+    changed();
+    show(e.retryIn === undefined ? { k: 'error', kind: e.kind } : { k: 'error', kind: e.kind, retryIn: e.retryIn });
+  }
+
+  function readyEvent(e: Extract<ServerEvent, { t: 'ready' }>): void {
+    ready = true;
+    answered = true;
+    paused = false;
+    notSetup = false;
+    keyProblem = 'none';
+    mode = e.mode;
+    const relisten = e.listen !== listen;
+    listen = e.listen;
+    changed();
+    if (relisten) deps.redraw();
+    // A new session starts on the record; tell it the wearer is still off it.
+    if (record) session.send({ t: 'record', off: true });
+    if (card.k === 'error' && card.kind === 'offline') dark();
+  }
+
+  /** Off the record or back on it, by the wearer's word or the server's. */
+  function goRecord(off: boolean): void {
+    if (off === record) return;
+    record = off;
+    changed();
+    if (off) {
+      show({ k: 'offrecord' });
+    } else {
+      said = '';
+      freshCatch(null, '', false);
+    }
+  }
+
+  function event(e: ServerEvent): void {
+    switch (e.t) {
+      case 'ready':
+        return readyEvent(e);
+      case 'catch':
+        return catchEvent(e.kind);
+      case 'heard':
+        return onCatch((c) => {
+          said = e.text;
+          return { ...c, heard: e.text };
+        });
+      case 'person':
+        return onCatch((c) => ({ ...c, person: e.person }));
+      case 'step':
+        return onCatch((c) => ({ ...c, step: e.step }));
+      case 'words':
+        return words(e.text);
+      case 'draft':
+        draftAt = clock.now();
+        return show({ k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting' });
+      case 'answer':
+        return show({ k: 'answer', person: e.person, text: e.text, source: e.source });
+      case 'notfound':
+        return show({ k: 'notfound', person: e.person, heard: said });
+      case 'sending':
+        return;
+      case 'sent':
+        return sent(e);
+      case 'failed':
+        return failed(e);
+      case 'dismiss':
+        return dismiss(e.why);
+      case 'offrecord':
+        return goRecord(e.off);
+      case 'error':
+        return error(e);
+      default:
+        return;   // an event this build does not know
+    }
+  }
+
+  // ---- the link
+
+  function armOffline(): void {
+    cancelOffline?.();
+    cancelOffline = clock.after(OFFLINE_AFTER_MS, () => {
+      cancelOffline = null;
+      offline = true;
+      changed();
+      if (card.k !== 'gone' && card.k !== 'failed') show({ k: 'error', kind: 'offline' });
+    });
+  }
+
+  function link(up: boolean): void {
+    if (up === linkUp) return;
+    linkUp = up;
+    if (up) {
+      cancelOffline?.();
+      cancelOffline = null;
+      offline = false;
+      changed();
+      return;
+    }
+    ready = false;
+    flight = null;   // the old session's results can no longer arrive
+    changed();
+    const c = card;
+    if (c.k === 'draft') {
+      if (c.state === 'sending') show({ k: 'failed', person: c.person, text: c.text, certain: false });
+      else show({ k: 'gone', text: c.text, why: 'dropped' });
+    }
+    armOffline();
+  }
+
+  // ---- input
+
+  /** Writes `other` for a person with other matching chats; true when it went out. */
+  function other(person: Person): boolean {
+    if (person.others <= 0 || !session.send({ t: 'other' })) return false;
+    again = true;
+    return true;
+  }
+
+  function drop(text: string): void {
+    session.send({ t: 'drop' });
+    show({ k: 'gone', text, why: 'dropped' });
+  }
+
+  function pressDraft(d: Draft, p: Press): void {
+    if (d.state === 'waiting') {
+      if (p === 'tap') {
+        if (d.id === null || !deps.settled()) return;
+        windowAt = clock.now();
+        show({ ...d, state: 'window' });
+        return;
+      }
+      if (p === 'up' && d.person.others > 0) {
+        other(d.person);
+        return;
+      }
+      drop(d.text);
+      return;
+    }
+    if (d.state === 'window' && p !== 'tap') {
+      stoppedAt = clock.now();
+      show({ ...d, state: 'stopped' });
+    }
+  }
+
+  function press(p: Press): void {
+    const c = card;
+    switch (c.k) {
+      case 'draft':
+        return pressDraft(c, p);
+      case 'answer':
+        if (c.source === null) {
+          // Closing an answer still being written also ends its line, so the finished answer does not light the lens again.
+          session.send({ t: 'drop' });
+          return dark();
+        }
+        if (p === 'tap') return show({ k: 'source', person: c.person, text: c.text, source: c.source });
+        if (p === 'up' && c.person.others > 0) {
+          other(c.person);
+          return;
+        }
+        return dark();
+      case 'source':
+        if (p === 'tap') return show({ k: 'answer', person: c.person, text: c.text, source: c.source });
+        return dark();
+      case 'catch':
+        if (p === 'tap') return;
+        session.send({ t: 'drop' });
+        return dark();
+      case 'offrecord':
+        if (p === 'tap') setRecord(false);
+        return;
+      case 'dark':
+        if (p === 'tap' && record) setRecord(false);
+        return;
+      case 'splash':
+        return;
+      default:
+        return dark();   // failed, error, notfound, gone, sent
+    }
+  }
+
+  function writeHoldEnd(): void {
+    cancelHoldEnd?.();
+    cancelHoldEnd = null;
+    session.send({ t: 'hold', on: false });
+  }
+
+  function hold(on: boolean): void {
+    if (on === held) return;
+    if (on) {
+      // A release not yet written goes out first, so the server sees the holds in order.
+      if (cancelHoldEnd !== null) writeHoldEnd();
+      held = true;
+      changed();
+      session.send({ t: 'hold', on: true });
+      const busy = card.k === 'draft' || card.k === 'answer' || card.k === 'source' || card.k === 'catch';
+      if (!busy && !record && ready) {
+        said = '';
+        freshCatch(null, '', false);
+      } else {
+        schedule();
+      }
+      return;
+    }
+    held = false;
+    holdEndedAt = clock.now();
+    changed();
+    cancelHoldEnd = clock.after(HOLD_END_MS, writeHoldEnd);
+    schedule();
+  }
+
+  function input(i: Input, from: 'glasses' | 'script' = 'glasses'): void {
+    if (deps.scripted && from === 'glasses' && SCRIPTED.has(i.t)) return;
+    switch (i.t) {
+      case 'double':
+        return deps.exit();
+      case 'hold':
+        return hold(i.on);
+      case 'front':
+        front = i.on;
+        changed();
+        if (i.on) deps.redraw();
+        return;
+      case 'worn':
+        worn = i.on;
+        changed();
+        return;
+      case 'menu':
+        if (i.id === MENU.record) setRecord(!record);
+        else if (i.id === MENU.listen) void setListen(listen === 'always' ? 'hold' : 'always');
+        return;
+      default:
+        return press(i.t);
+    }
+  }
+
+  // ---- settings
+
+  function setRecord(off: boolean): void {
+    session.send({ t: 'record', off });
+    goRecord(off);
+  }
+
+  async function setListen(next: Listen): Promise<void> {
+    if (next !== listen) {
+      listen = next;
+      changed();
+      deps.redraw();   // the menu's names follow the mode
+    }
+    session.send({ t: 'listen', mode: next });
+    await store.set('fidget.listen', next);
+  }
+
+  async function setKey(next: string | null): Promise<void> {
+    key = (next ?? '').trim();
+    mode = key ? 'account' : 'sample';
+    keyProblem = 'none';
+    notSetup = false;
+    changed();
+    session.reconnect();
+    await store.set('fidget.key', key);
+  }
+
+  async function start(): Promise<void> {
+    const read = (k: string): Promise<string> => store.get(k).catch(() => '');
+    const day = deps.today();
+    const [storedKey, storedListen, storedCount] = await Promise.all([read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`)]);
+    key = storedKey.trim();
+    mode = key ? 'account' : 'sample';
+    listen = storedListen === 'hold' ? 'hold' : 'always';
+    sentDay = day;
+    const n = Number.parseInt(storedCount, 10);
+    sentCount = Number.isFinite(n) && n > 0 ? n : 0;
+    changed();
+    show({ k: 'splash' });
+    if (!linkUp) armOffline();
+  }
+
+  return {
+    start,
+    event,
+    link,
+    micOk(ok) {
+      micRefused = !ok;
+      changed();
+    },
+    input,
+    say(text) {
+      session.send({ t: 'say', text });
+    },
+    setKey,
+    setListen,
+    setRecord,
+    hello: () => (key ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone } : { mode: 'sample', listen, zone: deps.zone }),
+    at: () => ({ listen, record }),
+    card: () => card,
+  };
+}
