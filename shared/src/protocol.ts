@@ -4,14 +4,16 @@
 export const PROTOCOL_VERSION = 1;
 
 export type ClientMessage =
-  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string }
+  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all' }
   | { t: 'say'; text: string; heard?: boolean }   // a typed sentence; heard: true sends it through the judge like speech
   | { t: 'hold'; on: boolean }
   | { t: 'send'; draft: string }
   | { t: 'drop' }
   | { t: 'other' }                                 // the next person who matches
   | { t: 'record'; off: boolean }
-  | { t: 'listen'; mode: 'always' | 'hold' };
+  | { t: 'listen'; mode: 'always' | 'hold' }
+  | { t: 'people'; picked: string[] | 'all' }     // whose new messages may come to the lens: chat ids, or every direct chat
+  | { t: 'now' };                                  // a tap on a dark lens: who is waiting on the wearer
 
 export interface Person { name: string; network: string; chat: string; others: number }
 export interface Bubble { from: string; mine: boolean; at: string; text: string }
@@ -25,7 +27,7 @@ export type ServerEvent =
   | { t: 'step'; step: 'finding' | 'reading' | 'further' | 'writing' }
   | { t: 'words'; text: string }                  // the line so far, cumulative
   | { t: 'draft'; id: string; person: Person; text: string }
-  | { t: 'answer'; text: string; person: Person; source: Source }
+  | { t: 'answer'; text: string; person: Person | null; source: Source | null }   // both null when the answer is not about one chat
   | { t: 'notfound'; person: Person | null }       // null: no person could be told from the line
   | { t: 'sending'; id: string }
   | { t: 'sent'; id: string; at: string; sample: boolean }
@@ -33,10 +35,14 @@ export type ServerEvent =
   | { t: 'dismiss'; why: 'not_for_fidget' | 'scratched' | 'dropped' | 'declined' }
   | { t: 'offrecord'; off: boolean }
   | { t: 'error'; kind: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off'; retryIn?: number }
-  | { t: 'renew' };                                // open a new session; this one is near its limits
+  | { t: 'renew' }
+  | { t: 'incoming'; person: Person; message: Bubble; gist: string | null }       // a new message from someone picked; gist: one line, when the message is long
+  | { t: 'chats'; people: Person[]; picked: string[] | 'all' };                   // the recent direct chats and who is picked, for the phone page                                // open a new session; this one is near its limits
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;
 const SAY_MAX = 300;
+const PICKED_MAX = 50;
+const CHAT_ID_MAX = 200;
 
 type Fields = Record<string, unknown>;
 
@@ -48,18 +54,29 @@ function stringOf(x: unknown, min: number, max: number): string | null {
   return typeof x === 'string' && x.length >= min && x.length <= max ? x : null;
 }
 
+/** Who is picked: the string `all`, or at most 50 chat ids of 1 to 200 characters. Anything else is null. */
+function pickedOf(x: unknown): string[] | 'all' | null {
+  if (x === 'all') return 'all';
+  if (!Array.isArray(x) || x.length > PICKED_MAX) return null;
+  const ids = x.map((id) => stringOf(id, 1, CHAT_ID_MAX));
+  return ids.every((id) => id !== null) ? (ids as string[]) : null;
+}
+
 function hello(m: Fields): ClientMessage | null {
   if (m.v !== PROTOCOL_VERSION) return null;
   if (m.mode !== 'sample' && m.mode !== 'account') return null;
   if (!isListen(m.listen)) return null;
   const zone = stringOf(m.zone, 1, 64);
   if (zone === null) return null;
+  const picked = m.picked === undefined ? undefined : pickedOf(m.picked);
+  if (picked === null) return null;
+  const pick = picked === undefined ? {} : { picked };
   const key = typeof m.cheslyKey === 'string' && CHESLY_KEY.test(m.cheslyKey) ? m.cheslyKey : null;
   if (m.mode === 'account') {
     if (key === null) return null;
-    return { t: 'hello', v: 1, mode: 'account', cheslyKey: key, listen: m.listen, zone };
+    return { t: 'hello', v: 1, mode: 'account', cheslyKey: key, listen: m.listen, zone, ...pick };
   }
-  return { t: 'hello', v: 1, mode: 'sample', listen: m.listen, zone };
+  return { t: 'hello', v: 1, mode: 'sample', listen: m.listen, zone, ...pick };
 }
 
 /** Reads one text frame from the client. Anything malformed or unknown is null; unknown fields are dropped. */
@@ -96,6 +113,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof f.off === 'boolean' ? { t: 'record', off: f.off } : null;
     case 'listen':
       return isListen(f.mode) ? { t: 'listen', mode: f.mode } : null;
+    case 'people': {
+      const picked = pickedOf(f.picked);
+      return picked === null ? null : { t: 'people', picked };
+    }
+    case 'now':
+      return { t: 'now' };
     default:
       return null;
   }

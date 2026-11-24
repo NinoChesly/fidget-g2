@@ -291,7 +291,7 @@ describe('a turn', () => {
 describe('the thread around a source', () => {
   const answerOf = (events: ServerEvent[]) => {
     const e = events.at(-1);
-    if (e?.t !== 'answer') throw new Error(`no answer: ${e?.t}`);
+    if (e?.t !== 'answer' || !e.source) throw new Error(`no answer with a source: ${e?.t}`);
     return e.source;
   };
   const texts = (thread: { text: string }[]) => thread.map((b) => b.text);
@@ -342,8 +342,8 @@ describe('a question about the whole inbox', () => {
   const inboxJudge = { for_fidget: 0.95, verb: 'ask' as const, person: 'none', about: 'inbox' as const };
   const lastSource = (events: ServerEvent[]) => {
     const e = events.at(-1);
-    if (e?.t !== 'answer') throw new Error(`no answer: ${e?.t}`);
-    return e;
+    if (e?.t !== 'answer' || !e.person || !e.source) throw new Error(`no answer about one chat: ${e?.t}`);
+    return { ...e, person: e.person, source: e.source };
   };
 
   it('reads the six most recent chats, three messages each, and answers with no person first', async () => {
@@ -455,7 +455,7 @@ describe('what is new with one person', () => {
     expect(job.messages.at(-1)?.text).toBe('Are we still on for 6 tonight?');
     const answer = events.at(-1);
     expect(answer).toMatchObject({ t: 'answer', text: 'Anna asks if 6 tonight still stands.', person: { chat: 's_anna' }, source: { text: 'Are we still on for 6 tonight?', mine: false, hit: 2 } });
-    expect(answer?.t === 'answer' && answer.source.thread.map((b) => b.text)).toEqual(['Long day at work', 'Hang in there', 'Are we still on for 6 tonight?']);
+    expect(answer?.t === 'answer' && answer.source?.thread.map((b) => b.text)).toEqual(['Long day at work', 'Hang in there', 'Are we still on for 6 tonight?']);
     expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_anna' } });
   });
 

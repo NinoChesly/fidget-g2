@@ -22,4 +22,25 @@ describe('parseClientMessage', () => {
   it('drops fields it does not know', () => {
     expect(parseClientMessage('{"t":"send","draft":"d1","extra":1}')).toEqual({ t: 'send', draft: 'd1' });
   });
+  it('takes whose new messages may come to the lens: chat ids, or all', () => {
+    expect(parseClientMessage('{"t":"people","picked":["s_mia","s_anna"]}')).toEqual({ t: 'people', picked: ['s_mia', 's_anna'] });
+    expect(parseClientMessage('{"t":"people","picked":"all"}')).toEqual({ t: 'people', picked: 'all' });
+    expect(parseClientMessage('{"t":"people","picked":[]}')).toEqual({ t: 'people', picked: [] });
+    expect(parseClientMessage(JSON.stringify({ t: 'people', picked: Array.from({ length: 50 }, (_, i) => `c${i}`) }))).not.toBeNull();
+    for (const picked of ['none', null, 3, [''], ['x'.repeat(201)], [1], Array.from({ length: 51 }, (_, i) => `c${i}`)])
+      expect(parseClientMessage(JSON.stringify({ t: 'people', picked }))).toBeNull();
+    expect(parseClientMessage('{"t":"people"}')).toBeNull();
+  });
+  it('takes the same picked on hello, and leaves it out when it is not given', () => {
+    const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC' };
+    expect(parseClientMessage(JSON.stringify({ ...hello, picked: ['s_leo'] }))).toEqual({ ...hello, picked: ['s_leo'] });
+    expect(parseClientMessage(JSON.stringify({ ...hello, picked: 'all' }))).toEqual({ ...hello, picked: 'all' });
+    expect(parseClientMessage(JSON.stringify(hello))).toEqual(hello);
+    expect(parseClientMessage(JSON.stringify({ ...hello, picked: 'everyone' }))).toBeNull();
+    const account = { t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef0123', listen: 'hold', zone: 'UTC', picked: ['chat_a'] };
+    expect(parseClientMessage(JSON.stringify(account))).toEqual(account);
+  });
+  it('takes a tap on a dark lens', () => {
+    expect(parseClientMessage('{"t":"now","x":1}')).toEqual({ t: 'now' });
+  });
 });

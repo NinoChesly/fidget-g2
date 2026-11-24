@@ -447,7 +447,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'draft':
         return draftEvent(e);
       case 'answer':
-        return show({ k: 'answer', person: e.person, text: e.text, source: e.source });
+        return e.person ? show({ k: 'answer', person: e.person, text: e.text, source: e.source }) : undefined;   // an answer about no one chat: the lens work shows it
       case 'notfound':
         return show({ k: 'notfound', person: e.person, heard: said });
       case 'sending':
