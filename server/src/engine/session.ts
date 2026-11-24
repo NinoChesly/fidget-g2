@@ -1,14 +1,14 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { PROTOCOL_VERSION, parseClientMessage, type ServerEvent } from '@fidget/shared';
+import { PROTOCOL_VERSION, parseClientMessage, type ClientMessage, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
-import { InboxError, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
+import { InboxError, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
 import { createJev } from '../jev/client';
 import { keyterms, openScribe, type Connect, type Stt, type SttOptions } from '../stt/scribe';
 import { createWriter, type AnthropicLike } from '../writer/claude';
-import { Turn, type TurnDeps, type TurnEnd } from './turn';
+import { Turn, bubble, toPerson, type TurnDeps, type TurnEnd } from './turn';
 
 export interface SessionDeps {
   anthropic: AnthropicLike; jevKey: string; fetch: typeof fetch;
@@ -32,8 +32,13 @@ const STT_BUFFER_MAX = 200;         // frames kept while the socket opens (a few
 const STT_WORKED_MS = 3_000;        // a socket open this long had worked, even if no line came
 const STT_WAIT_FIRST_MS = 2_000;    // the wait after a failed open: 2 s, then 4, 8, 16, and 30 from then on
 const STT_WAIT_MAX_MS = 30_000;
+const CHATS_SHOWN = 8;              // the recent direct chats the phone page can pick from
+const SAMPLE_PICKED = ['s_mia', 's_anna'];
+const GIST_OVER = 90;               // a new message longer than this, in characters, gets a gist
+const GIST_READ_MAX = 2_000;        // the most of one message the gist is written from
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
+interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
 
 function settled(d: Delivery): boolean {
   return d.status === 'sent' || d.status === 'delivered';
@@ -61,6 +66,12 @@ export class Session {
   private sending = 0;
   private lens: { person: InboxPerson; at: number } | null = null;
   private readonly timers = new Set<unknown>();
+
+  // new messages that come to the lens
+  private picked: string[] | 'all' = [];
+  private readonly life = new AbortController();     // the watch of the inbox, and a gist being written, end with it
+  private readonly arrivals = new Map<string, Arriving>();   // the newest new message of each chat, waiting its turn
+  private arriving = false;                          // a new message is being made ready for the lens
 
   // speech to text
   private stt: Stt | null = null;
@@ -95,7 +106,7 @@ export class Session {
         this.cancelAll();
         this.forgetDraft();
         this.emit({ t: 'dismiss', why: 'dropped' });
-        this.maybeRenew();
+        this.calm();
         return;
       case 'other':
         return this.other();
@@ -106,6 +117,10 @@ export class Session {
         this.listen = m.mode;
         this.emit({ t: 'ready', v: PROTOCOL_VERSION, mode: this.mode, listen: this.listen });
         return;
+      case 'people':
+        this.picked = m.picked;
+        for (const chat of [...this.arrivals.keys()]) if (!this.isPicked(chat)) this.arrivals.delete(chat);
+        return this.chats();
     }
   }
 
@@ -125,6 +140,8 @@ export class Session {
 
   close(): void {
     if (this.closed) return;
+    this.life.abort();
+    this.arrivals.clear();
     this.closeStt();
     this.clearSttWait();
     this.cancelAll();
@@ -152,7 +169,7 @@ export class Session {
 
   // ---- hello ----
 
-  private async hello(m: { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string }): Promise<void> {
+  private async hello(m: Extract<ClientMessage, { t: 'hello' }>): Promise<void> {
     if (this.inbox || this.opening || this.stopped) return;
     if (m.mode === 'sample' && this.deps.sampleOff) {
       this.emit({ t: 'error', kind: 'off' });
@@ -173,12 +190,16 @@ export class Session {
       this.inbox = inbox;
       this.mode = m.mode;
       this.listen = m.listen;
+      this.picked = m.picked ?? (sample ? SAMPLE_PICKED : []);
       this.emit({ t: 'ready', v: PROTOCOL_VERSION, mode: this.mode, listen: this.listen });
     } catch (err) {
       this.emit({ t: 'error', kind: err instanceof InboxError ? cheslyKind(err) : 'chesly_down' });
+      return;
     } finally {
       this.opening = false;
     }
+    this.watch(this.inbox);
+    await this.chats();
   }
 
   // ---- lines ----
@@ -215,6 +236,7 @@ export class Session {
     const words = text.trim().split(/\s+/).filter(Boolean).length;
     if (words === 0 || (words < 2 && !held)) {
       if (started) this.kill(started);
+      this.calm();
       return;
     }
     const turn = started ?? this.newTurn(held);
@@ -235,6 +257,7 @@ export class Session {
     this.running.delete(turn);
     if (stash && end.kind === 'draft' && end.id === stash.id) {
       if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at);
+      this.calm();
       return;
     }
     this.ended(turn, end);
@@ -263,7 +286,7 @@ export class Session {
       case 'nothing':
         break;
     }
-    this.maybeRenew();
+    this.calm();
   }
 
   private setOffRecord(off: boolean): void {
@@ -275,6 +298,7 @@ export class Session {
       this.pending = null;
     }
     this.emit({ t: 'offrecord', off });
+    this.calm();
   }
 
   // ---- speech to text ----
@@ -396,7 +420,7 @@ export class Session {
     const timer = this.timer(() => {
       if (this.draft?.id !== id) return;
       this.draft = null;
-      this.maybeRenew();
+      this.calm();
     }, left);
     this.draft = { id, person, text, at, timer };
   }
@@ -420,7 +444,7 @@ export class Session {
       await this.deliver(d, this.inbox!);
     } finally {
       this.sending -= 1;
-      this.maybeRenew();
+      this.calm();
     }
   }
 
@@ -458,6 +482,89 @@ export class Session {
     }
   }
 
+  // ---- new messages ----
+
+  /** The recent direct chats and who is picked, for the phone page. A failed read sends nothing: the page keeps what it has. */
+  private async chats(): Promise<void> {
+    const inbox = this.inbox;
+    if (!inbox) return;
+    let recent: InboxPerson[];
+    try {
+      recent = await inbox.recent(CHATS_SHOWN);
+    } catch {
+      return;
+    }
+    this.emit({ t: 'chats', people: recent.map((p) => toPerson(p, 0)), picked: this.picked });
+  }
+
+  /** Listens for new messages for as long as the session lives. Its waits are the session's timers. */
+  private watch(inbox: Inbox): void {
+    inbox.watch((a) => this.arrive(a), {
+      signal: this.life.signal,
+      after: (ms, fn) => {
+        const h = this.timer(fn, ms);
+        return () => {
+          this.deps.clearTimer(h);
+          this.timers.delete(h);
+        };
+      },
+    });
+  }
+
+  private isPicked(chat: string): boolean {
+    return this.picked === 'all' || this.picked.includes(chat);
+  }
+
+  /** A new message from someone picked waits its turn: only the newest of each chat is kept. */
+  private arrive(a: Arrival): void {
+    if (this.closed || this.stopped || a.message.mine || !this.isPicked(a.person.chat)) return;
+    this.arrivals.delete(a.person.chat);
+    this.arrivals.set(a.person.chat, { person: a.person, message: a.message });
+    this.calm();
+  }
+
+  /** While a line is worked on, a draft waits or a send is out, a new message waits. */
+  private busy(): boolean {
+    return this.running.size > 0 || (this.pending !== null && this.tookOver.has(this.pending)) || this.draft !== null || this.sending > 0;
+  }
+
+  /** Brings the new message that waits longest to the lens, with its gist, once nothing is going on. */
+  private async nextArrival(): Promise<void> {
+    if (this.arriving || this.closed || this.busy()) return;
+    const a = this.arrivals.values().next().value;
+    if (!a) return;
+    const chat = a.person.chat;
+    this.arrivals.delete(chat);
+    this.arriving = true;
+    try {
+      const gist = a.gist !== undefined ? a.gist : await this.gistOf(a);
+      if (this.closed || !this.isPicked(chat)) return;
+      if (this.busy()) {
+        // Something began while the gist was written: the message goes back to the front of the line, unless a newer one came.
+        if (!this.arrivals.has(chat)) {
+          const rest = [...this.arrivals.values()];
+          this.arrivals.clear();
+          for (const r of [{ ...a, gist }, ...rest]) this.arrivals.set(r.person.chat, r);
+        }
+        return;
+      }
+      this.see(a.person);
+      this.emit({ t: 'incoming', person: toPerson(a.person, 0), message: bubble(a.message), gist });
+    } finally {
+      this.arriving = false;
+    }
+    this.calm();
+  }
+
+  /** What a long message wants, in one line; null for a short one, or when it cannot be written. */
+  private async gistOf(a: Arrival): Promise<string | null> {
+    const text = a.message.text.replace(/\s+/g, ' ').trim();
+    if (Array.from(text).length <= GIST_OVER || !this.turnDeps) return null;
+    const job = { kind: 'gist', who: a.person.name, network: a.person.network, text: Array.from(text).slice(0, GIST_READ_MAX).join('') } as const;
+    const result = await this.turnDeps.writer.write(job, () => {}, this.life.signal);
+    return result.ok ? result.text : null;
+  }
+
   // ---- the lens ----
 
   private see(person: InboxPerson): void {
@@ -493,9 +600,15 @@ export class Session {
     };
   }
 
+  /** Something has ended: a new message that waits may come now, and the session may ask to be renewed. */
+  private calm(): void {
+    void this.nextArrival();
+    this.maybeRenew();
+  }
+
   private maybeRenew(): void {
     if (this.renewed || this.closed || this.calls < this.deps.callBudget) return;
-    if (this.running.size > 0 || this.pending || this.draft || this.sending > 0) return;
+    if (this.running.size > 0 || this.pending || this.draft || this.sending > 0 || this.arriving || this.arrivals.size > 0) return;
     this.renewed = true;
     this.emit({ t: 'renew' });
   }
@@ -509,6 +622,8 @@ export class Session {
   private stop(): void {
     if (this.stopped || this.closed) return;
     this.stopped = true;
+    this.life.abort();
+    this.arrivals.clear();
     this.closeStt();
     this.clearSttWait();
     this.cancelAll();

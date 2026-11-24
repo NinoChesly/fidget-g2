@@ -18,6 +18,33 @@ export const NAMES = ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Ber
 
 /** Lets every pending promise callback run. */
 export const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+export const flush = async () => { for (let i = 0; i < 20; i += 1) await settle(); };
+
+/** A clock whose timers run only when the test moves it. */
+export function fakeClock(start: Date) {
+  let t = start.getTime();
+  let timers: { at: number; fn: () => void; id: number }[] = [];
+  let next = 0;
+  return {
+    now: () => new Date(t),
+    set: (fn: () => void, ms: number): unknown => { next += 1; timers.push({ at: t + ms, fn, id: next }); return next; },
+    clear: (h: unknown) => { timers = timers.filter((x) => x.id !== h); },
+    pending: () => timers.length,
+    async advance(ms: number) {
+      const end = t + ms;
+      for (;;) {
+        await flush();
+        const due = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0];
+        if (!due) break;
+        timers = timers.filter((x) => x !== due);
+        t = due.at;
+        due.fn();
+      }
+      t = end;
+      await flush();
+    },
+  };
+}
 
 // ---- events ----
 
@@ -235,6 +262,7 @@ export function recordingInbox(now: () => Date, script: InboxScript = {}): Recor
     async delivery(id) {
       return nextDelivery() ?? base.delivery(id);
     },
+    watch: (on, life) => base.watch(on, life),
   };
 }
 

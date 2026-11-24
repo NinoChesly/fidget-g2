@@ -30,7 +30,7 @@ export function anthropicClient(apiKey: string): AnthropicLike {
 
 const FAILED: WriteResult = { ok: false, why: 'failed' };
 /** A line a little over the prompt's limit is shown as written; only a runaway this long reads as failed. */
-export const MAX_WORDS = { tell: 40, ask: 40, summary: 40, inbox: 40 } as const;
+export const MAX_WORDS = { tell: 40, ask: 40, summary: 40, inbox: 40, gist: 20 } as const;   // a gist sits above a message: a longer one shows the message alone
 const NOT_FOUND = 'not found.';
 /** The kinds of job whose "Not found." means nothing was found. */
 const FINDS = new Set<WriteJob['kind']>(['ask', 'summary']);

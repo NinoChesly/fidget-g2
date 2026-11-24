@@ -4,37 +4,9 @@ import { DRAFT_LIFE_MS, LENS_LIFE_MS, Session, type SessionDeps } from '../src/e
 import { InboxError, type Delivery } from '../src/inbox/types';
 import { keyterms, scribeUrl, type SocketLike } from '../src/stt/scribe';
 import {
-  NAMES, NOW, fakeAnthropic, jevFetch, recorder, recordingInbox, settle,
+  NAMES, NOW, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbox, settle,
   type InboxScript, type JevScript, type RecordingInbox,
 } from './fakes';
-
-// ---- a clock whose timers run only when the test moves it ----
-
-const flush = async () => { for (let i = 0; i < 20; i += 1) await settle(); };
-
-function fakeClock(start: Date) {
-  let t = start.getTime();
-  let timers: { at: number; fn: () => void; id: number }[] = [];
-  let next = 0;
-  return {
-    now: () => new Date(t),
-    set: (fn: () => void, ms: number): unknown => { next += 1; timers.push({ at: t + ms, fn, id: next }); return next; },
-    clear: (h: unknown) => { timers = timers.filter((x) => x.id !== h); },
-    async advance(ms: number) {
-      const end = t + ms;
-      for (;;) {
-        await flush();
-        const due = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0];
-        if (!due) break;
-        timers = timers.filter((x) => x !== due);
-        t = due.at;
-        due.fn();
-      }
-      t = end;
-      await flush();
-    },
-  };
-}
 
 // ---- a speech-to-text socket that records what it is sent ----
 
@@ -76,7 +48,8 @@ type Options = JevScript & InboxScript & {
   jevAllowed?: (tokens: number) => Promise<boolean>; hello?: boolean | string;
 };
 
-const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki"}';
+// Nobody picked: the sample inbox's own new messages stay off the lens in these tests (see incoming.test.ts).
+const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki","picked":[]}';
 const say = (text: string, heard?: boolean) => JSON.stringify(heard === undefined ? { t: 'say', text } : { t: 'say', text, heard });
 const send = (draft: string) => JSON.stringify({ t: 'send', draft });
 const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
@@ -119,9 +92,10 @@ describe('a session', () => {
     expect(s.events).toEqual([]);
     expect(s.fetch.jevCalls).toHaveLength(0);
     await s.session.onText(HELLO);
-    expect(s.events).toEqual([{ t: 'ready', v: 1, mode: 'sample', listen: 'always' }]);
+    expect(s.events.map((e) => e.t)).toEqual(['ready', 'chats']);
+    expect(s.events[0]).toEqual({ t: 'ready', v: 1, mode: 'sample', listen: 'always' });
     await s.session.onText(HELLO.replace('always', 'hold'));
-    expect(s.events).toHaveLength(1);
+    expect(s.events).toHaveLength(2);
   });
 
   it('turns the sample inbox off with the switch', async () => {
@@ -137,9 +111,10 @@ describe('a session', () => {
     await s.session.onText(HELLO);
     expect(s.events).toEqual([{ t: 'error', kind: 'off' }, { t: 'error', kind: 'off' }]);
     await s.session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'always', zone: 'Europe/Helsinki' }));
-    expect(s.events.at(-1)).toEqual({ t: 'ready', v: 1, mode: 'account', listen: 'always' });
+    expect(s.events.slice(2).map((e) => e.t)).toEqual(['ready', 'chats']);
+    expect(s.events[2]).toEqual({ t: 'ready', v: 1, mode: 'account', listen: 'always' });
     await s.session.onText(HELLO);
-    expect(s.events).toHaveLength(3);
+    expect(s.events).toHaveLength(4);
   });
 
   it('sends a draft only on send, with the draft id as the key, and says sent when the inbox does', async () => {

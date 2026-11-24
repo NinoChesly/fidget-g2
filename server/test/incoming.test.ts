@@ -1,0 +1,258 @@
+// Messages that come to the wearer: who is picked, the sample inbox that is alive, the live stream of a real account,
+// and a new message that never interrupts.
+
+import { describe, expect, it } from 'vitest';
+import type { ServerEvent } from '@fidget/shared';
+import { Session, type SessionDeps } from '../src/engine/session';
+import {
+  NOW, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbox, settle, type InboxScript, type JevScript,
+} from './fakes';
+import { said, sse, streamFetch } from './fake-stream';
+
+type Line = { words: string[]; hold?: boolean };
+type Options = JevScript & { lines?: Line[]; hello?: Record<string, unknown>; chesly?: typeof fetch; inbox?: InboxScript };
+
+const HELLO = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' };
+const KEY = 'ck_live_0123456789abcdef0123';
+const say = (text: string) => JSON.stringify({ t: 'say', text });
+const of = <T extends ServerEvent['t']>(events: ServerEvent[], t: T) => events.flatMap((e) => (e.t === t ? [e as Extract<ServerEvent, { t: T }>] : []));
+const judgeCalls = (f: ReturnType<typeof jevFetch>) => f.jevCalls.filter((c) => 'verb' in c.questions);
+
+async function rig(given: Options = {}) {
+  const script = { ...given };
+  const clock = fakeClock(NOW);
+  const { events, emit } = recorder();
+  const fetch = jevFetch(script, script.chesly);
+  const anthropic = fakeAnthropic(script.lines ?? [{ words: ['Running late, sorry!'] }]);
+  let n = 0;
+  const account = script.hello?.mode === 'account';
+  const deps: SessionDeps = {
+    anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+    newId: () => { n += 1; return `d${n}`; },
+    sampleOff: false, callBudget: 1000, hedgeMs: 60_000, jevAllowed: async () => true,
+    ...(account ? {} : { makeInbox: () => recordingInbox(clock.now, script.inbox) }),
+    connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test',
+    stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+  };
+  const session = new Session(deps);
+  await session.onText(JSON.stringify({ ...HELLO, ...script.hello }));
+  return { session, events, clock, fetch, anthropic, script };
+}
+
+const MIA = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
+const ARRIVAL = 'I got us the table by the window.';
+
+describe('who is picked', () => {
+  it('sends the recent direct chats after ready, with Mia and Anna picked in the sample inbox', async () => {
+    const s = await rig();
+    expect(s.events.map((e) => e.t)).toEqual(['ready', 'chats']);
+    const [chats] = of(s.events, 'chats');
+    expect(chats.picked).toEqual(['s_mia', 's_anna']);
+    expect(chats.people.map((p) => p.chat)).toEqual(['s_mia', 's_anna', 's_sophia', 's_jonas', 's_leo', 's_sofia']);
+    expect(chats.people[0]).toEqual(MIA);
+  });
+
+  it('takes who the client picked, on hello and after', async () => {
+    const s = await rig({ hello: { picked: 'all' } });
+    expect(of(s.events, 'chats')[0].picked).toBe('all');
+    await s.session.onText(JSON.stringify({ t: 'people', picked: ['s_leo'] }));
+    expect(s.events.at(-1)).toMatchObject({ t: 'chats', picked: ['s_leo'] });
+    expect(of(s.events, 'chats')).toHaveLength(2);
+  });
+});
+
+describe('the sample inbox, alive', () => {
+  it('brings Mia twenty seconds after ready, once, and puts her on the lens for a spoken answer', async () => {
+    const s = await rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none' } });
+    await s.clock.advance(19_999);
+    expect(of(s.events, 'incoming')).toEqual([]);
+    await s.clock.advance(1);
+    expect(s.events.at(-1)).toEqual({
+      t: 'incoming', person: MIA, gist: null,
+      message: { from: 'Mia Korhonen', mine: false, at: new Date(NOW.getTime() + 20_000).toISOString(), text: ARRIVAL },
+    });
+    await s.clock.advance(600_000);
+    expect(of(s.events, 'incoming')).toHaveLength(1);
+
+    const fresh = await rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none' } });
+    await fresh.clock.advance(25_000);
+    await fresh.session.onText(say('Tell her I am on my way'));
+    expect(judgeCalls(fresh.fetch)[0].state.lens).toBe('A card about «Mia Korhonen» is on the lens.');
+    expect(of(fresh.events, 'draft')[0].person).toMatchObject({ chat: 's_mia' });
+  });
+
+  it('brings nobody who is not picked', async () => {
+    const s = await rig({ hello: { picked: ['s_anna'] } });
+    await s.clock.advance(60_000);
+    expect(of(s.events, 'incoming')).toEqual([]);
+    const nobody = await rig({ hello: { picked: [] } });
+    await nobody.clock.advance(60_000);
+    expect(of(nobody.events, 'incoming')).toEqual([]);
+  });
+
+  it('has the person answer a send five seconds later, as incoming', async () => {
+    const s = await rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' } });
+    await s.clock.advance(20_000);
+    await s.session.onText(say('Tell Anna I will be there at six'));
+    await s.session.onText(JSON.stringify({ t: 'send', draft: of(s.events, 'draft')[0].id }));
+    expect(s.events.at(-1)).toMatchObject({ t: 'sent' });
+    await s.clock.advance(4_999);
+    expect(s.events.at(-1)).toMatchObject({ t: 'sent' });
+    await s.clock.advance(1);
+    expect(s.events.at(-1)).toMatchObject({ t: 'incoming', person: { chat: 's_anna' }, message: { text: 'Perfect, see you at six.', mine: false }, gist: null });
+  });
+});
+
+describe('a new message never interrupts', () => {
+  it('waits while a draft waits, and comes once it is sent', async () => {
+    const s = await rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas' } });
+    await s.clock.advance(10_000);
+    await s.session.onText(say('Tell Jonas I am on my way'));
+    const draft = of(s.events, 'draft')[0];
+    await s.clock.advance(15_000);
+    expect(of(s.events, 'incoming')).toEqual([]);
+    await s.session.onText(JSON.stringify({ t: 'send', draft: draft.id }));
+    expect(s.events.slice(-3).map((e) => e.t)).toEqual(['sending', 'sent', 'incoming']);
+    expect(s.events.at(-1)).toMatchObject({ t: 'incoming', person: { chat: 's_mia' } });
+  });
+
+  it('waits while a line is worked on, and comes once nothing is going on', async () => {
+    const s = await rig({
+      judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas' },
+      lines: [{ words: ['On my way.'], hold: true }, { words: ['Running late, sorry!'] }],
+    });
+    await s.clock.advance(19_000);
+    const working = s.session.onText(say('Tell Jonas I am on my way'));
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.clock.advance(1_000);                                        // Mia writes
+    expect(of(s.events, 'incoming')).toEqual([]);
+    s.anthropic.release();
+    await working;
+    await flush();
+    expect(of(s.events, 'incoming')).toEqual([]);                        // the draft waits now
+    await s.session.onText('{"t":"drop"}');
+    expect(s.events.slice(-2).map((e) => e.t)).toEqual(['dismiss', 'incoming']);
+  });
+
+  it('waits while a send is out', async () => {
+    const queued = { status: 'queued', certain: true } as const;
+    const s = await rig({
+      judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas' },
+      inbox: { deliveries: [queued, queued, queued, queued, { status: 'sent', certain: true }] },
+    });
+    await s.session.onText(say('Tell Jonas I am on my way'));
+    await s.clock.advance(19_000);
+    const sending = s.session.onText(JSON.stringify({ t: 'send', draft: of(s.events, 'draft')[0].id }));
+    await s.clock.advance(1_500);
+    expect(s.events.at(-1)).toMatchObject({ t: 'sending' });
+    await s.clock.advance(500);
+    await sending;
+    expect(s.events.slice(-2).map((e) => e.t)).toEqual(['sent', 'incoming']);
+  });
+
+  it('stops everything when the session closes', async () => {
+    const s = await rig();
+    await s.clock.advance(10_000);
+    s.session.close();
+    await s.clock.advance(60_000);
+    expect(of(s.events, 'incoming')).toEqual([]);
+    expect(s.clock.pending()).toBe(0);
+  });
+});
+
+// ---- a real account: the live stream ----
+
+const CHATS = [
+  { id: 'chat_mia', network: 'telegram', name: 'Mia Korhonen', type: 'dm', last_message_at: '2026-11-24T15:48:00Z', is_archived: false, is_message_request: false, unread_count: 1 },
+  { id: 'chat_leo', network: 'discord', name: 'Leo Salminen', type: 'dm', last_message_at: '2026-11-24T12:00:00Z', is_archived: false, is_message_request: false },
+  { id: 'chat_grp', network: 'telegram', name: 'Dinner club', type: 'group', last_message_at: '2026-11-24T11:00:00Z', is_archived: false, is_message_request: false },
+];
+const LONG = 'So the pizzeria called and they can only keep our table until half past six, can you make it by then or should I move it?';
+
+function account() {
+  const stream = streamFetch();
+  const chesly = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes('/v1/events/stream')) return stream.fetch(input, init);
+    if (url.includes('/messages?')) return new Response(JSON.stringify({ messages: [] }), { status: 200 });
+    if (url.includes('/v1/chats?')) return new Response(JSON.stringify({ chats: CHATS, next_cursor: null }), { status: 200 });
+    throw new Error(`unexpected ${url}`);
+  }) as typeof fetch;
+  return { stream, chesly };
+}
+
+describe('a real account', () => {
+  it('picks nobody until the phone page does, and lists only direct chats', async () => {
+    const { chesly } = account();
+    const s = await rig({ chesly, hello: { mode: 'account', cheslyKey: KEY } });
+    expect(of(s.events, 'chats')).toEqual([{
+      t: 'chats', picked: [],
+      people: [{ name: 'Mia Korhonen', network: 'telegram', chat: 'chat_mia', others: 0 }, { name: 'Leo Salminen', network: 'discord', chat: 'chat_leo', others: 0 }],
+    }]);
+  });
+
+  it('brings a new message from a picked chat, with a gist when it is long, and nothing else', async () => {
+    const { stream, chesly } = account();
+    const s = await rig({ chesly, hello: { mode: 'account', cheslyKey: KEY, picked: ['chat_mia'] }, lines: [{ words: ['Asks if you can make it by half past six.'] }] });
+    await flush();
+    expect(stream.conns).toHaveLength(1);
+    const c = stream.conns[0];
+    c.push(sse('evt_1', 'message.received', said({ chat: 'chat_leo', name: 'Leo Salminen', text: 'Not picked' })));
+    c.push(sse('evt_2', 'message.received', said({ chat: 'chat_grp', name: 'Dinner club', type: 'group', text: 'A group' })));
+    c.push(sse('evt_3', 'message.received', said({ me: true, text: 'Written by the wearer' })));
+    c.push(sse('evt_4', 'message.received', said({ id: 'msg_4', text: 'Short and sweet' })));
+    await flush();
+    expect(of(s.events, 'incoming')).toEqual([{
+      t: 'incoming', person: { name: 'Mia Korhonen', network: 'telegram', chat: 'chat_mia', others: 0 }, gist: null,
+      message: { from: 'Mia Korhonen', mine: false, at: '2026-11-24T16:00:20.000Z', text: 'Short and sweet' },
+    }]);
+    expect(s.anthropic.calls).toHaveLength(0);
+
+    c.push(sse('evt_5', 'message.received', said({ id: 'msg_5', text: LONG })));
+    await flush();
+    expect(s.events.at(-1)).toMatchObject({ t: 'incoming', gist: 'Asks if you can make it by half past six.', message: { text: LONG } });
+    expect(s.anthropic.calls).toHaveLength(1);
+    expect(String((s.anthropic.calls[0].messages as { content: string }[])[0].content)).toContain(LONG);
+
+    await s.session.onText(JSON.stringify({ t: 'people', picked: 'all' }));
+    c.push(sse('evt_6', 'message.received', said({ id: 'msg_6', chat: 'chat_leo', name: 'Leo Salminen', text: 'Now picked' })));
+    await flush();
+    expect(s.events.at(-1)).toMatchObject({ t: 'incoming', person: { chat: 'chat_leo' }, message: { text: 'Now picked' } });
+  });
+
+  it('keeps only the newest message of each chat while it waits, in the order they came', async () => {
+    const { stream, chesly } = account();
+    const s = await rig({ chesly, hello: { mode: 'account', cheslyKey: KEY, picked: 'all' }, judge: { for_fidget: 0.97, verb: 'tell', person: 'chat_leo' } });
+    await s.session.onText(say('Tell Leo I am on my way'));
+    expect(of(s.events, 'draft')).toHaveLength(1);
+    const c = stream.conns[0];
+    c.push(sse('evt_1', 'message.received', said({ id: 'msg_1', text: 'One' })));
+    c.push(sse('evt_2', 'message.received', said({ id: 'msg_2', chat: 'chat_leo', name: 'Leo Salminen', text: 'Hey' })));
+    c.push(sse('evt_3', 'message.received', said({ id: 'msg_3', text: 'Two' })));
+    await flush();
+    expect(of(s.events, 'incoming')).toEqual([]);
+    await s.session.onText('{"t":"drop"}');
+    await flush();
+    expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual(['Hey', 'Two']);
+  });
+
+  it('comes back after a drop, and stops reading when the session closes', async () => {
+    const { stream, chesly } = account();
+    const s = await rig({ chesly, hello: { mode: 'account', cheslyKey: KEY, picked: 'all' } });
+    await flush();
+    stream.conns[0].push(sse('evt_1', 'message.received', said({ id: 'msg_1', text: 'One' })));
+    stream.conns[0].end();
+    await s.clock.advance(3_000);
+    expect(stream.conns).toHaveLength(2);
+    expect(stream.conns[1].headers['last-event-id']).toBe('evt_1');
+    stream.conns[1].push(sse('evt_2', 'message.received', said({ id: 'msg_2', text: 'Two' })));
+    await flush();
+    expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual(['One', 'Two']);
+    s.session.close();
+    await flush();
+    expect(stream.conns[1].aborted).toBe(true);
+    await s.clock.advance(600_000);
+    expect(stream.conns).toHaveLength(2);
+    expect(s.clock.pending()).toBe(0);
+  });
+});

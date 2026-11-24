@@ -13,16 +13,21 @@ export interface SampleChat {
   readonly network: string;
   readonly chat: string;
   readonly lines: readonly SampleLine[];
+  readonly reply: string;   // what this person writes back, five seconds after each message the wearer sends them
 }
 
 /** The name the sample inbox gives the wearer's own messages. */
 export const ME = 'You';
+
+/** Twenty seconds after a session is ready, once, Mia writes this. */
+export const SAMPLE_ARRIVAL = { chat: 's_mia', afterMs: 20_000, text: 'I got us the table by the window.' } as const;
 
 export const SAMPLE_CHATS: readonly SampleChat[] = [
   {
     name: 'Mia Korhonen',
     network: 'telegram',
     chat: 's_mia',
+    reply: 'Okay, see you soon!',
     lines: [
       ['d2 18:00', 'them', 'Want to grab dinner this week?'],
       ['d2 18:05', 'me', 'Yes! Tuesday?'],
@@ -40,6 +45,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
     name: 'Anna Virtanen',
     network: 'telegram',
     chat: 's_anna',
+    reply: 'Perfect, see you at six.',
     lines: [
       ['d3 10:00', 'them', 'Thanks for yesterday, it was fun'],
       ['d3 10:05', 'me', "Same! Let's do it again"],
@@ -56,6 +62,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
     name: 'Sophia Lind',
     network: 'telegram',
     chat: 's_sophia',
+    reply: 'Great, thanks!',
     lines: [
       ['d10 09:12', 'them', 'Morning! Did you see the photos from the lake?'],
       ['d10 09:20', 'me', 'Yes, the sunset one is great'],
@@ -123,6 +130,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
     name: 'Jonas Berg',
     network: 'slack',
     chat: 's_jonas',
+    reply: 'Sounds good.',
     lines: [
       ['d5 09:00', 'them', 'Morning, quick sync today?'],
       ['d5 09:05', 'me', 'Sure, after lunch'],
@@ -142,6 +150,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
     name: 'Leo Salminen',
     network: 'discord',
     chat: 's_leo',
+    reply: 'Nice.',
     lines: [
       ['d6 19:00', 'them', 'Anyone up for a game tonight?'],
       ['d6 19:05', 'me', 'Maybe later'],
@@ -158,6 +167,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
     name: 'Sofia Marin',
     network: 'slack',
     chat: 's_sofia',
+    reply: 'Thanks.',
     lines: [
       ['d16 09:00', 'them', 'Nice to meet you at the workshop'],
       ['d16 09:10', 'me', 'Likewise!'],

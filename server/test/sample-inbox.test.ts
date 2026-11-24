@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSampleInbox } from '../src/inbox/sample';
+import type { Arrival } from '../src/inbox/types';
+import { fakeLife } from './fake-stream';
 
 const now = () => new Date('2026-11-24T16:00:00Z');
 
@@ -62,5 +64,66 @@ describe('the sample inbox', () => {
   });
   it('refuses a chat it does not have', async () => {
     await expect(createSampleInbox(now).messages('nope', 5)).rejects.toMatchObject({ kind: 'refused' });
+  });
+});
+
+describe('the sample inbox, alive', () => {
+  it('has Mia write once, twenty seconds after it starts watching, as a real message of her chat', async () => {
+    let clock = new Date('2026-11-24T16:00:00Z');
+    const inbox = createSampleInbox(() => clock);
+    const w = fakeLife();
+    const came: Arrival[] = [];
+    inbox.watch((a) => came.push(a), w.life);
+    clock = new Date('2026-11-24T16:00:19.999Z');
+    await w.advance(19_999);
+    expect(came).toEqual([]);
+    clock = new Date('2026-11-24T16:00:20Z');
+    await w.advance(1);
+    expect(came).toHaveLength(1);
+    expect(came[0].person).toMatchObject({ name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', lastAt: '2026-11-24T16:00:20.000Z', unread: 4 });
+    expect(came[0].message).toMatchObject({ mine: false, from: 'Mia Korhonen', text: 'I got us the table by the window.', at: '2026-11-24T16:00:20.000Z' });
+    expect((await inbox.messages('s_mia', 1))[0]).toEqual(came[0].message);
+    await w.advance(600_000);
+    expect(came).toHaveLength(1);
+  });
+
+  it('answers each send five seconds later with that person\'s own line', async () => {
+    let clock = new Date('2026-11-24T16:00:00Z');
+    const inbox = createSampleInbox(() => clock);
+    const w = fakeLife();
+    const came: Arrival[] = [];
+    inbox.watch((a) => came.push(a), w.life);
+    await w.advance(20_000);
+    const lines: Record<string, string> = {
+      s_mia: 'Okay, see you soon!', s_anna: 'Perfect, see you at six.', s_sophia: 'Great, thanks!',
+      s_jonas: 'Sounds good.', s_leo: 'Nice.', s_sofia: 'Thanks.',
+    };
+    for (const [i, chat] of Object.keys(lines).entries()) {
+      await inbox.send(chat, 'On my way', `k${i}`);
+      await w.advance(4_999);
+      expect(came).toHaveLength(i + 1);
+      clock = new Date(clock.getTime() + 5_000);
+      await w.advance(1);
+      expect(came.at(-1)).toMatchObject({ person: { chat, unread: 1 }, message: { mine: false, text: lines[chat] } });
+      expect((await inbox.messages(chat, 1))[0].text).toBe(lines[chat]);
+    }
+    await inbox.send('s_leo', 'On my way', 'k1');   // the same key sends once, and is answered once
+    await w.advance(10_000);
+    expect(came).toHaveLength(7);
+  });
+
+  it('stops when the watch ends, and answers nothing it is not watching', async () => {
+    const inbox = createSampleInbox(now);
+    await inbox.send('s_anna', 'Hi', 'k0');
+    const w = fakeLife();
+    const came: Arrival[] = [];
+    inbox.watch((a) => came.push(a), w.life);
+    await w.advance(10_000);
+    expect(came).toEqual([]);
+    await inbox.send('s_anna', 'Hi again', 'k1');
+    w.end();
+    await w.advance(60_000);
+    expect(came).toEqual([]);
+    expect((await inbox.messages('s_anna', 1))[0].text).toBe('Hi again');
   });
 });

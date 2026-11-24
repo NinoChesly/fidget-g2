@@ -1,9 +1,13 @@
 // The wearer's real inbox, read and written through the public Chesly API.
 // Nothing here logs: not the key, not a URL with a query, not a message.
 
-import { InboxError, type Delivery, type Inbox, type InboxMessage, type InboxPerson } from './types';
+import { InboxError, type Arrival, type Delivery, type Inbox, type InboxMessage, type InboxPerson, type WatchLife } from './types';
 
 const TIMEOUT_MS = 6000;
+const STREAM_RETRY_MS = 3_000;      // the wait before coming back after a drop, unless the stream asks for another
+const STREAM_WAIT_MAX_MS = 30_000;  // a failed open waits the retry, then twice that, up to this
+const STREAM_QUIET_MS = 45_000;     // a ping comes every 15 s: this long with no byte is a stream that is gone
+const SEEN_MAX = 200;               // event ids kept, so an event that comes twice is handled once
 
 type Kind = InboxError['kind'];
 
@@ -82,6 +86,64 @@ function personOf(c: ApiChat): InboxPerson {
   return { name: c.name, network: c.network, chat: c.id, lastAt: c.last_message_at ?? null, unread };
 }
 
+interface StreamEvent { id: string; type: string; data: string }
+
+/** Reads server-sent events from text as it comes: feed it chunks, and it calls back each whole event and each retry. */
+function sseReader(onEvent: (e: StreamEvent) => void, onRetry: (ms: number) => void): (chunk: string) => void {
+  let buffer = '';
+  let id = '';
+  let type = '';
+  let data: string[] = [];
+  const line = (text: string): void => {
+    if (text === '') {
+      if (data.length > 0) onEvent({ id, type: type || 'message', data: data.join('\n') });
+      type = '';
+      data = [];
+      return;
+    }
+    if (text.startsWith(':')) return;
+    const colon = text.indexOf(':');
+    const field = colon < 0 ? text : text.slice(0, colon);
+    const value = colon < 0 ? '' : text.slice(colon + 1).replace(/^ /, '');
+    if (field === 'data') data.push(value);
+    else if (field === 'event') type = value;
+    else if (field === 'id' && !value.includes('\0')) id = value;
+    else if (field === 'retry' && /^\d+$/.test(value)) onRetry(Number(value));
+  };
+  return (chunk) => {
+    buffer += chunk;
+    for (;;) {
+      const end = buffer.search(/\r\n|\r|\n/);
+      // A lone \r at the end may be the first half of \r\n: wait for the next chunk.
+      if (end < 0 || (end === buffer.length - 1 && buffer[end] === '\r')) return;
+      const width = buffer.startsWith('\r\n', end) ? 2 : 1;
+      line(buffer.slice(0, end));
+      buffer = buffer.slice(end + width);
+    }
+  };
+}
+
+/** A new message from the other person of a direct chat, from a `message.received` event; anything else is null. */
+function arrivalOf(json: string): Arrival | null {
+  let event: unknown;
+  try {
+    event = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!isRecord(event) || event.type !== 'message.received' || !isRecord(event.data)) return null;
+  const { message, chat } = event.data;
+  if (!isRecord(message) || !isRecord(chat)) return null;
+  if (chat.type !== 'dm' || typeof chat.id !== 'string' || typeof chat.name !== 'string' || typeof chat.network !== 'string') return null;
+  const m = message as unknown as ApiMessage;
+  if (m.sender?.is_me !== false || m.deleted || typeof m.text !== 'string' || m.text.trim() === '') return null;
+  if (typeof m.id !== 'string' || typeof m.sent_at !== 'string') return null;
+  return {
+    person: { name: chat.name, network: chat.network, chat: chat.id, lastAt: m.sent_at, unread: 1 },
+    message: { id: m.id, mine: false, from: m.sender.name ?? chat.name, text: m.text, at: m.sent_at },
+  };
+}
+
 export function createCheslyInbox(opts: { key: string; fetch: typeof fetch; base?: string }): Inbox {
   const base = (opts.base ?? 'https://api.chesly.app').replace(/\/+$/, '');
   const doFetch = opts.fetch;
@@ -114,6 +176,93 @@ export function createCheslyInbox(opts: { key: string; fetch: typeof fetch; base
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /** The live stream of received messages, for as long as the life lasts: it comes back after a drop, from the last event handled. */
+  function watch(on: (a: Arrival) => void, life: WatchLife): void {
+    let last: string | null = null;
+    let retry = STREAM_RETRY_MS;
+    let failed = 0;
+    const seen: string[] = [];
+
+    const handle = (e: StreamEvent): void => {
+      if (e.id && seen.includes(e.id)) return;
+      if (e.id) {
+        seen.push(e.id);
+        if (seen.length > SEEN_MAX) seen.shift();
+      }
+      const arrival = e.type === 'message.received' ? arrivalOf(e.data) : null;
+      if (e.id) last = e.id;
+      if (arrival) on(arrival);
+    };
+
+    /** One stream, until it ends. What happens next: open again after a wait, at once, or never. */
+    const once = async (): Promise<'opened' | 'failed' | 'expired' | 'stop'> => {
+      const ctrl = new AbortController();
+      const stopIt = () => ctrl.abort();
+      life.signal.addEventListener('abort', stopIt, { once: true });
+      let quiet = () => {};
+      const watchQuiet = () => { quiet(); quiet = life.after(STREAM_QUIET_MS, stopIt); };
+      try {
+        let response: Response;
+        try {
+          watchQuiet();
+          response = await doFetch(`${base}/v1/events/stream?types=message.received`, {
+            headers: {
+              authorization: `Bearer ${opts.key}`, accept: 'text/event-stream',
+              ...(last ? { 'last-event-id': last } : {}),
+            },
+            signal: ctrl.signal,
+          });
+        } catch {
+          return 'failed';
+        }
+        if (response.status === 410) {
+          if (last === null) return 'failed';   // nothing to forget: a wait, never a loop
+          last = null;
+          return 'expired';
+        }
+        if (!response.ok || !response.body) {
+          const kind = KIND_BY_STATUS[response.status];
+          return kind === 'key' || kind === 'plan' || kind === 'scope' ? 'stop' : 'failed';
+        }
+        const read = sseReader(handle, (ms) => { retry = ms; });
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done || life.signal.aborted) break;
+            watchQuiet();
+            read(decoder.decode(value, { stream: true }));
+          }
+        } catch {
+          // a drop: the stream is opened again
+        } finally {
+          reader.cancel().catch(() => {});
+        }
+        return 'opened';
+      } finally {
+        quiet();
+        life.signal.removeEventListener('abort', stopIt);
+      }
+    };
+
+    const wait = (ms: number) => new Promise<void>((resolve) => {
+      const done = () => { cancel(); life.signal.removeEventListener('abort', done); resolve(); };
+      const cancel = life.after(ms, done);
+      life.signal.addEventListener('abort', done, { once: true });
+    });
+
+    void (async () => {
+      while (!life.signal.aborted) {
+        const next = await once();
+        if (next === 'stop' || life.signal.aborted) return;
+        if (next === 'expired') continue;
+        failed = next === 'opened' ? 0 : failed + 1;
+        await wait(Math.min(retry * 2 ** Math.max(0, failed - 1), STREAM_WAIT_MAX_MS));
+      }
+    })();
   }
 
   async function chats(params: URLSearchParams): Promise<ApiChat[]> {
@@ -171,5 +320,7 @@ export function createCheslyInbox(opts: { key: string; fetch: typeof fetch; base
       if (!isRecord(body)) throw new InboxError('down');
       return readDelivery(body.delivery);
     },
+
+    watch,
   };
 }

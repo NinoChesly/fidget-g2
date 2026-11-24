@@ -1,8 +1,9 @@
-import { ME, SAMPLE_CHATS, type SampleLine } from './sample-data';
-import { InboxError, type Delivery, type Inbox, type InboxMessage, type InboxPerson } from './types';
+import { ME, SAMPLE_ARRIVAL, SAMPLE_CHATS, type SampleLine } from './sample-data';
+import { InboxError, type Arrival, type Delivery, type Inbox, type InboxMessage, type InboxPerson, type WatchLife } from './types';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
+const REPLY_MS = 5_000;
 
 /** Lower-cases and strips accents, so "Sofía" and "sofia" compare equal. */
 function fold(text: string): string {
@@ -19,12 +20,13 @@ function timeOf(when: string, now: Date): number {
   return today - Number(day[1]) * DAY + Number(day[2]) * 60 * MINUTE + Number(day[3]) * MINUTE;
 }
 
-interface Chat { person: Omit<InboxPerson, 'lastAt' | 'unread'>; messages: InboxMessage[] }   // messages oldest first
+interface Chat { person: Omit<InboxPerson, 'lastAt' | 'unread'>; messages: InboxMessage[]; reply: string }   // messages oldest first
 
 /**
  * An invented inbox for trying Fidget without an account. Sends go nowhere: they are added
  * to this inbox's own copy of the chat and reported as sent. Each call makes a fresh copy,
  * so one session's sends never show in another's.
+ * While it is watched it is alive: Mia writes once, and each person answers a send with their own line.
  */
 export function createSampleInbox(now: () => Date): Inbox {
   const made = now();
@@ -40,12 +42,13 @@ export function createSampleInbox(now: () => Date): Inbox {
         text: line[2],
         at: new Date(t).toISOString(),
       }));
-    chats.set(c.chat, { person: { name: c.name, network: c.network, chat: c.chat }, messages });
+    chats.set(c.chat, { person: { name: c.name, network: c.network, chat: c.chat }, messages, reply: c.reply });
   }
 
   const sentByKey = new Map<string, string>();   // idempotency key -> message id
   const sentIds = new Set<string>();
   let counter = 0;
+  let watcher: { on: (a: Arrival) => void; life: WatchLife } | null = null;
 
   function chatOf(id: string): Chat {
     const chat = chats.get(id);
@@ -63,6 +66,29 @@ export function createSampleInbox(now: () => Date): Inbox {
     return [...chats.values()]
       .map((c) => ({ ...c.person, lastAt: c.messages.at(-1)?.at ?? null, unread: unread(c.messages) }))
       .sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
+  }
+
+  /** Adds a message to the chat, as its newest. */
+  function add(c: Chat, message: Omit<InboxMessage, 'at'>): InboxMessage {
+    const last = c.messages.at(-1)?.at;
+    let at = now().toISOString();
+    if (last && at <= last) at = new Date(Date.parse(last) + 1).toISOString();   // stays the newest
+    const m = { ...message, at };
+    c.messages.push(m);
+    return m;
+  }
+
+  /** After a wait, the other person of a chat writes a line, while the inbox is still watched. */
+  function writeLater(id: string, text: string, ms: number): void {
+    const w = watcher;
+    if (!w || w.life.signal.aborted) return;
+    w.life.after(ms, () => {
+      if (w.life.signal.aborted) return;
+      const c = chatOf(id);
+      const message = add(c, { id: `sample_in_${++counter}`, mine: false, from: c.person.name, text });
+      const person = recent().find((p) => p.chat === id)!;
+      w.on({ person, message: { ...message } });
+    });
   }
 
   const sent: Delivery = { status: 'sent', certain: true };
@@ -100,18 +126,21 @@ export function createSampleInbox(now: () => Date): Inbox {
       if (again) return { id: again, delivery: { ...sent } };
       if (!text.trim()) throw new InboxError('refused');
       const id = `sample_sent_${++counter}`;
-      const last = c.messages.at(-1)?.at;
-      let at = now().toISOString();
-      if (last && at <= last) at = new Date(Date.parse(last) + 1).toISOString();   // stays the newest
-      c.messages.push({ id, mine: true, from: ME, text, at });
+      add(c, { id, mine: true, from: ME, text });
       sentByKey.set(key, id);
       sentIds.add(id);
+      writeLater(chat, c.reply, REPLY_MS);
       return { id, delivery: { ...sent } };
     },
 
     async delivery(id) {
       if (!sentIds.has(id)) throw new InboxError('refused');
       return { ...sent };
+    },
+
+    watch(on, life) {
+      watcher = { on, life };
+      writeLater(SAMPLE_ARRIVAL.chat, SAMPLE_ARRIVAL.text, SAMPLE_ARRIVAL.afterMs);
     },
   };
 }

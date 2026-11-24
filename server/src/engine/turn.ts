@@ -79,7 +79,7 @@ function prompt(m: InboxMessage): PromptMessage {
   return { from: m.from, text: m.text, at: m.at, mine: m.mine };
 }
 
-function bubble(m: InboxMessage): Bubble {
+export function bubble(m: InboxMessage): Bubble {
   const text = Array.from(m.text.replace(/\s+/g, ' ').trim()).slice(0, BUBBLE_MAX).join('').trimEnd();
   return { from: m.from, mine: m.mine, at: m.at, text };
 }

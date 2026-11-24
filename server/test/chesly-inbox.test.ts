@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCheslyInbox } from '../src/inbox/chesly';
+import type { Arrival } from '../src/inbox/types';
 import { fake } from './fake-fetch';
+import { fakeLife, said, sse, streamFetch, type StreamAnswer } from './fake-stream';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -168,5 +170,120 @@ describe('the Chesly inbox', () => {
   it('turns a garbled answer into down', async () => {
     const { fetch } = fake([{ status: 200, json: { nothing: true } }]);
     await expect(createCheslyInbox({ key: 'k', fetch }).people('Mia')).rejects.toMatchObject({ kind: 'down' });
+  });
+});
+
+describe('the Chesly inbox, watched', () => {
+  const MIA = { name: 'Mia Korhonen', network: 'telegram', chat: 'chat_mia', lastAt: '2026-11-24T16:00:20.000Z', unread: 1 };
+
+  function watched(answers: StreamAnswer[] = []) {
+    const s = streamFetch(answers);
+    const w = fakeLife();
+    const came: Arrival[] = [];
+    createCheslyInbox({ key: 'ck_live_x', fetch: s.fetch }).watch((a) => came.push(a), w.life);
+    return { ...s, ...w, came };
+  }
+
+  it('listens to the live stream of received messages, with the key', async () => {
+    const s = watched();
+    await s.advance(0);
+    expect(s.calls).toHaveLength(1);
+    expect(s.calls[0].url).toBe('https://api.chesly.app/v1/events/stream?types=message.received');
+    expect(s.calls[0].headers).toMatchObject({ authorization: 'Bearer ck_live_x', accept: 'text/event-stream' });
+    expect(s.calls[0].headers['last-event-id']).toBeUndefined();
+  });
+
+  it('brings a new message from the other person of a direct chat, and nothing else', async () => {
+    const s = watched();
+    await s.advance(0);
+    const c = s.conns[0];
+    c.push('retry: 3000\n\n: ping\n\n');
+    c.push(sse('evt_1', 'message.received', said({ chat: 'chat_grp', type: 'group' })));
+    c.push(sse('evt_2', 'message.received', said({ me: true })));
+    c.push(sse('evt_3', 'message.sent', said()));
+    c.push(sse('evt_4', 'message.received', said({ deleted: true })));
+    c.push(sse('evt_5', 'message.received', said({ text: null })));
+    c.push(sse('evt_6', 'message.received', said({ text: '   ' })));
+    c.push('id: evt_7\nevent: message.received\ndata: {not json\n\n');
+    await s.advance(0);
+    expect(s.came).toEqual([]);
+    const one = sse('evt_8', 'message.received', said({ id: 'msg_8' })).replace(/\n/g, '\r\n');
+    c.push(one.slice(0, 17));
+    await s.advance(0);
+    expect(s.came).toEqual([]);
+    c.push(one.slice(17));
+    c.push(one);                                                   // at least once: the same event again
+    await s.advance(0);
+    expect(s.came).toEqual([{ person: MIA, message: { id: 'msg_8', mine: false, from: 'Mia Korhonen', text: 'I got us the table by the window.', at: '2026-11-24T16:00:20.000Z' } }]);
+  });
+
+  it('comes back after a drop, from the last event it handled, after the wait the stream asks for', async () => {
+    const s = watched();
+    await s.advance(0);
+    s.conns[0].push('retry: 2000\n\n');
+    s.conns[0].push(sse('evt_1', 'message.received', said({ id: 'msg_1' })));
+    s.conns[0].push(sse('evt_2', 'message.received', said({ chat: 'chat_grp', type: 'group' })));
+    s.conns[0].end();
+    await s.advance(1_999);
+    expect(s.calls).toHaveLength(1);
+    await s.advance(1);
+    expect(s.calls).toHaveLength(2);
+    expect(s.calls[1].headers['last-event-id']).toBe('evt_2');
+    s.conns[1].push(sse('evt_3', 'message.received', said({ id: 'msg_3', text: 'Here now' })));
+    await s.advance(0);
+    expect(s.came.map((a) => a.message.text)).toEqual(['I got us the table by the window.', 'Here now']);
+  });
+
+  it('waits longer after each failed open, starts over without the last id when it has expired, and stops on a refused key', async () => {
+    const s = watched([
+      { stream: true }, { status: 503 }, { throws: true }, { status: 410, json: { code: 'events_expired' } }, { status: 401, json: { code: 'invalid_api_key' } },
+    ]);
+    await s.advance(0);
+    s.conns[0].push(sse('evt_1', 'message.received', said()));
+    s.conns[0].end();
+    await s.advance(3_000);
+    expect(s.calls).toHaveLength(2);
+    expect(s.waits()).toEqual([3_000]);
+    await s.advance(3_000);
+    expect(s.calls).toHaveLength(3);
+    expect(s.waits()).toEqual([6_000]);
+    await s.advance(6_000);
+    expect(s.calls).toHaveLength(5);                               // the 410 tries again at once, without the id
+    expect(s.calls.map((c) => c.headers['last-event-id'])).toEqual([undefined, 'evt_1', 'evt_1', 'evt_1', undefined]);
+    expect(s.waits()).toEqual([]);
+    await s.advance(600_000);
+    expect(s.calls).toHaveLength(5);
+  });
+
+  it('never loops on an expired stream it has no id for', async () => {
+    const s = watched([{ status: 410, json: { code: 'events_expired' } }]);
+    await s.advance(0);
+    expect(s.waits()).toEqual([3_000]);
+  });
+
+  it('starts over when the stream goes quiet past its pings', async () => {
+    const s = watched();
+    await s.advance(0);
+    await s.advance(44_000);
+    s.conns[0].push(': ping\n\n');
+    await s.advance(44_000);
+    expect(s.conns[0].aborted).toBe(false);
+    await s.advance(1_000);
+    expect(s.conns[0].aborted).toBe(true);
+    await s.advance(3_000);
+    expect(s.calls).toHaveLength(2);
+  });
+
+  it('stops reading when its life ends', async () => {
+    const s = watched();
+    await s.advance(0);
+    s.end();
+    await s.advance(0);
+    expect(s.conns[0].aborted).toBe(true);
+    s.conns[0].push(sse('evt_1', 'message.received', said()));
+    await s.advance(600_000);
+    expect(s.came).toEqual([]);
+    expect(s.calls).toHaveLength(1);
+    expect(s.waits()).toEqual([]);
   });
 });
