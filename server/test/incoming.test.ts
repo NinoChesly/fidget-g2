@@ -1,5 +1,5 @@
 // Messages that come to the wearer: who is picked, the sample inbox that is alive, the live stream of a real account,
-// and a new message that never interrupts.
+// a new message that never interrupts, and a tap on a dark lens that asks who is waiting.
 
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
@@ -10,7 +10,7 @@ import {
 import { said, sse, streamFetch } from './fake-stream';
 
 type Line = { words: string[]; hold?: boolean };
-type Options = JevScript & { lines?: Line[]; hello?: Record<string, unknown>; chesly?: typeof fetch; inbox?: InboxScript };
+type Options = JevScript & { lines?: Line[]; hello?: Record<string, unknown>; chesly?: typeof fetch; inbox?: InboxScript; sent?: string[] };
 
 const HELLO = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' };
 const KEY = 'ck_live_0123456789abcdef0123';
@@ -26,11 +26,13 @@ async function rig(given: Options = {}) {
   const anthropic = fakeAnthropic(script.lines ?? [{ words: ['Running late, sorry!'] }]);
   let n = 0;
   const account = script.hello?.mode === 'account';
+  const inbox = recordingInbox(clock.now, script.inbox);
+  for (const [i, chat] of (script.sent ?? []).entries()) await inbox.send(chat, 'Hi', `pre${i}`);   // sent before the session: answered by nobody
   const deps: SessionDeps = {
     anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
     newId: () => { n += 1; return `d${n}`; },
     sampleOff: false, callBudget: 1000, hedgeMs: 60_000, jevAllowed: async () => true,
-    ...(account ? {} : { makeInbox: () => recordingInbox(clock.now, script.inbox) }),
+    ...(account ? {} : { makeInbox: () => inbox }),
     connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test',
     stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
   };
@@ -254,5 +256,59 @@ describe('a real account', () => {
     await s.clock.advance(600_000);
     expect(stream.conns).toHaveLength(2);
     expect(s.clock.pending()).toBe(0);
+  });
+});
+
+describe('a tap on a dark lens', () => {
+  const NOW_ASK = JSON.stringify({ t: 'now' });
+
+  it('asks who is waiting as a question about the whole inbox, with nothing heard, and puts the person named on the lens', async () => {
+    const s = await rig({
+      lines: [{ words: ['Mia asks', 'Mia asks if you are on your way; Anna checks six tonight.'] }],
+      judge: { for_fidget: 0.97, verb: 'tell', person: 'none' },
+    });
+    const mark = s.events.length;
+    await s.session.onText(NOW_ASK);
+    const after = s.events.slice(mark);
+    expect(after.map((e) => e.t)).toEqual(['catch', 'step', 'step', 'words', 'words', 'answer']);
+    expect(after[0]).toEqual({ t: 'catch', kind: 'ask' });
+    expect(after.at(-1)).toMatchObject({ t: 'answer', text: 'Mia asks if you are on your way; Anna checks six tonight.', person: { chat: 's_mia' } });
+    expect(String((s.anthropic.calls[0].messages as { content: string }[])[0].content)).toContain('«Who is waiting on me, and what do they want?»');
+    expect(s.fetch.jevCalls).toHaveLength(0);
+    await s.session.onText(say('Tell her I am on my way'));
+    expect(judgeCalls(s.fetch)[0].state.lens).toBe('A card about «Mia Korhonen» is on the lens.');
+  });
+
+  it('says so when nobody is waiting, without asking Claude', async () => {
+    for (const script of [{ inbox: { empty: true } }, { sent: ['s_mia', 's_anna', 's_sophia', 's_jonas', 's_leo', 's_sofia'] }]) {
+      const s = await rig(script);
+      const mark = s.events.length;
+      await s.session.onText(NOW_ASK);
+      expect(s.events.slice(mark)).toEqual([
+        { t: 'catch', kind: 'ask' }, { t: 'step', step: 'reading' },
+        { t: 'words', text: 'Nobody is waiting on you.' }, { t: 'answer', text: 'Nobody is waiting on you.', person: null, source: null },
+      ]);
+      expect(s.anthropic.calls).toHaveLength(0);
+    }
+  });
+
+  it('answers off the record too, since nothing is heard', async () => {
+    const s = await rig({ lines: [{ words: ['Mia asks if you are on your way.'] }] });
+    await s.session.onText('{"t":"record","off":true}');
+    await s.session.onText(NOW_ASK);
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_mia' } });
+  });
+
+  it('keeps a new message waiting until the answer is out', async () => {
+    const s = await rig({ lines: [{ words: ['Anna checks six tonight.'], hold: true }] });
+    await s.clock.advance(19_000);
+    const asking = s.session.onText(NOW_ASK);
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.clock.advance(1_000);
+    expect(of(s.events, 'incoming')).toEqual([]);
+    s.anthropic.release();
+    await asking;
+    await flush();
+    expect(s.events.slice(-2).map((e) => e.t)).toEqual(['answer', 'incoming']);
   });
 });

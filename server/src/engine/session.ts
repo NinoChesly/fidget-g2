@@ -117,6 +117,8 @@ export class Session {
         this.listen = m.mode;
         this.emit({ t: 'ready', v: PROTOCOL_VERSION, mode: this.mode, listen: this.listen });
         return;
+      case 'now':
+        return this.now();
       case 'people':
         this.picked = m.picked;
         for (const chat of [...this.arrivals.keys()]) if (!this.isPicked(chat)) this.arrivals.delete(chat);
@@ -242,6 +244,15 @@ export class Session {
     const turn = started ?? this.newTurn(held);
     this.running.add(turn);
     const end = await turn.final(text);
+    this.running.delete(turn);
+    this.ended(turn, end);
+  }
+
+  /** A tap on a dark lens asks who is waiting. Nothing is heard, so it answers off the record too, and takes over as a line does. */
+  private async now(): Promise<void> {
+    const turn = this.newTurn(true);
+    this.running.add(turn);
+    const end = await turn.now();
     this.running.delete(turn);
     this.ended(turn, end);
   }

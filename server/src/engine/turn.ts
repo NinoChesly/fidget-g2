@@ -34,6 +34,8 @@ const INBOX_READ = 3;
 const THREAD_BEFORE = 2;
 const THREAD_AFTER = 1;
 const BUBBLE_MAX = 280;
+const NOW_QUESTION = 'Who is waiting on me, and what do they want?';
+const NOBODY_WAITING = 'Nobody is waiting on you.';
 
 /** A turn was cancelled: unwinds the work without an event. */
 class Cancelled extends Error {}
@@ -117,6 +119,7 @@ export class Turn {
   private about: About = 'fact';
   private current: InboxPerson | null = null;
   private last: TurnEnd = NOTHING;
+  private tapped = false;                                  // a tap on a dark lens asked who is waiting
 
   constructor(private readonly deps: TurnDeps, private readonly start: { held: boolean; lens: InboxPerson | null }) {}
 
@@ -133,6 +136,17 @@ export class Turn {
   async final(text: string): Promise<TurnEnd> {
     this.ended = true;
     const end = await this.guard(() => this.run(text));
+    this.last = end;
+    return end;
+  }
+
+  /** A tap on a dark lens: who is waiting on the wearer, asked as a question about the whole inbox, with nothing heard. */
+  async now(): Promise<TurnEnd> {
+    this.ended = true;
+    this.tapped = true;
+    this.line = NOW_QUESTION;
+    this.finalShown = true;
+    const end = await this.guard(() => this.inbox());
     this.last = end;
     return end;
   }
@@ -245,6 +259,11 @@ export class Turn {
     const reads = await Promise.all(recent.map((p) => this.deps.inbox.messages(p.chat, INBOX_READ)));
     this.check();
     const chats = recent.map((person, i) => ({ person, read: reads[i] })).filter((c) => c.read.length > 0);
+    if (this.tapped && chats.every((c) => c.person.unread === 0)) {
+      this.emit({ t: 'words', text: NOBODY_WAITING });
+      this.emit({ t: 'answer', text: NOBODY_WAITING, person: null, source: null });
+      return NOTHING;
+    }
     if (chats.length === 0) {
       this.emit({ t: 'notfound', person: null });
       return NOTHING;
