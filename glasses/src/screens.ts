@@ -1,0 +1,260 @@
+// Every card as a screen: its exact words, their brightness, and how Fidget moves on it.
+
+import type { Person, Source } from '@fidget/shared';
+import { MENU } from './types';
+import type { Card, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen } from './types';
+import { clock, firstName, networkName, when } from './words';
+
+export interface At { now: Date; zone: string; listen: 'always' | 'hold'; record: boolean }   // record: off the record
+
+const MARK_ROOM = '      ';   // six spaces are as wide as a 20 px mark and its two spaces
+const CORNER = '└  ';
+const DOT = '  ·  ';
+
+/** What a card says, before it is laid out as lines. Lines left out are empty. */
+interface Copy {
+  title: string;
+  mark: Mark;
+  markLevel?: Level;
+  right?: Line;
+  words: string;
+  wordsLevel: Level;
+  pace: number;
+  under?: Line;
+  step?: Line;
+  hint?: string;
+}
+
+const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> = {
+  chesly_key: ['Not set up', "Fidget can't read your messages.", 'Open Fidget on your phone.'],
+  chesly_plan: ['Not set up', 'Your Chesly account needs an API plan.', 'Open Fidget on your phone.'],
+  chesly_down: ['No answer', "Chesly isn't answering.", 'Say it again in a moment.'],
+  send_limit: ['Too many', 'That account sent a lot this hour.', 'Try again later.'],
+  speech: ["Can't hear", 'Hearing is down for a moment.', 'Say it again in a moment.'],
+  engine: ['Sorry', 'That one got away from me.', 'Say it again.'],
+  off: ['Paused', 'The sample inbox is resting.', 'Try again later.'],
+  offline: ['No connection', 'Fidget is waiting for the network.', 'Nothing is lost.'],
+};
+
+function line(text: string, level: Level, flash?: number): Line {
+  const shown = text === '' ? { text, level: 0 as Level } : { text, level };
+  return flash === undefined ? shown : { ...shown, flash };
+}
+
+/** Text from an inbox or a speech service, on one line of single spaces. */
+function plain(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function who(person: Person): string {
+  return person.others > 0 ? plain(person.name) : firstName(person.name);
+}
+
+function net(person: Person): Line {
+  return line(networkName(person.network), 1);
+}
+
+function from(source: Source, person: Person): string {
+  return firstName(source.from) || firstName(person.name);
+}
+
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
+  const [title, mark]: [string, Mark] =
+    card.kind === 'tell' ? ['Message', 'bubble'] : card.kind === 'ask' ? ['Looking', 'bulb'] : ['Listening', null];
+  const p = card.person;
+  let under = line('', 0);
+  let step = line('', 0);
+  if (p === null) {
+    if (card.step === 'finding') under = line(`${CORNER}finding them…`, 2);
+  } else {
+    under = line(`${CORNER}${who(p)}, on ${networkName(p.network)}`, 1);
+    if (card.step === 'reading') step = line(`${CORNER}looking in ${networkName(p.network)}…`, 2);
+    else if (card.step === 'further') step = line(`${CORNER}looking further back…`, 2);
+    else if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
+  }
+  const right = p === null ? '' : networkName(p.network);
+  return { title, mark, right: line(right, 1, 300), words: card.heard, wordsLevel: 4, pace: 165, under, step };
+}
+
+function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
+  const others = card.person.others > 0;
+  const base = { title: `To ${who(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: 150 };
+  switch (card.state) {
+    case 'writing':
+      return base;
+    case 'waiting':
+      return others
+        ? { ...base, under: line('Not sent yet. Swipe up for another chat.', 2), hint: `tap: send${DOT}down: drop it` }
+        : { ...base, under: line('Not sent yet.', 2), hint: `tap: send${DOT}swipe: drop it` };
+    case 'window':
+      return { ...base, under: line('Sending. Swipe to stop.', 4) };
+    case 'stopped':
+      return { ...base, under: line('Stopped. Not sent.', 4) };
+    case 'sending':
+      return { ...base, under: line('Sending…', 2) };
+  }
+}
+
+function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
+  switch (card.why) {
+    case 'scratched':
+      return { title: 'Scratched', mark: 'bubble', markLevel: 1, words: card.text, wordsLevel: 2, pace: 0, under: line('Gone. Nothing was sent.', 4) };
+    case 'dropped':
+      return { title: 'Dropped', mark: 'bubble', markLevel: 1, words: card.text, wordsLevel: 2, pace: 0, under: line('Gone. Nothing was sent.', 4) };
+    case 'expired':
+      return { title: 'Dropped', mark: 'bubble', markLevel: 1, words: card.text, wordsLevel: 2, pace: 0, under: line('It waited a minute. Nothing was sent.', 4) };
+    case 'declined':
+      return { title: "Can't write that", mark: null, words: card.text, wordsLevel: 2, pace: 0, under: line('Say it another way.', 4) };
+  }
+}
+
+function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
+  switch (card.k) {
+    case 'splash':
+      return { title: 'Fidget', mark: null, words: "Say it. I'll handle it.", wordsLevel: 2, pace: 0 };
+    case 'catch':
+      return catchCopy(card);
+    case 'draft':
+      return draftCopy(card);
+    case 'sent': {
+      const time = clock(card.at, at.zone);
+      const tally = `That makes ${card.count} sent today.`;
+      const under = card.sample ? 'Sample inbox. Nothing left the glasses.' : time === '' ? tally : `${time}. ${tally}`;
+      return {
+        title: `Sent to ${firstName(card.person.name)}`, mark: 'sent', right: net(card.person),
+        words: card.text, wordsLevel: 2, pace: 0, under: line(under, 2, 2000),
+      };
+    }
+    case 'failed':
+      return {
+        title: card.certain ? 'Not sent' : 'Not sure', mark: 'bubble', right: net(card.person), words: card.text, wordsLevel: 2, pace: 0,
+        under: line(card.certain ? 'It did not go. Say it again.' : 'It may have gone. Check the chat.', 4), hint: 'swipe: close',
+      };
+    case 'answer': {
+      const base = { title: 'Found it', mark: 'bulb' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: 170 };
+      if (card.source === null) return base;
+      const said = when(card.source.at, at.now, at.zone);
+      const name = from(card.source, card.person);
+      return {
+        ...base,
+        under: line(said === '' ? `${name}.` : `${name}, ${said}.`, 2),
+        hint: card.person.others > 0 ? `tap: the message${DOT}up: another chat` : 'tap: the message',
+      };
+    }
+    case 'source': {
+      const s = card.source;
+      const said = when(s.at, at.now, at.zone);
+      let step = line('', 0);
+      if (s.before !== undefined) {
+        const name = firstName(s.before.from);
+        const text = plain(s.before.text);
+        step = line(name === '' ? text : `${name}: ${text}`, 1);
+      }
+      return {
+        title: `${from(s, card.person)} wrote`, mark: 'bulb', right: net(card.person), words: s.text, wordsLevel: 4, pace: 170,
+        under: line(said === '' ? '' : `${capital(said)}.`, 2), step, hint: 'tap: back',
+      };
+    }
+    case 'notfound':
+      return card.person === null
+        ? { title: 'Not found', mark: null, words: card.heard, wordsLevel: 2, pace: 0, under: line("I didn't catch who.", 4) }
+        : {
+          title: 'Not found', mark: 'bulb', right: net(card.person), words: card.heard, wordsLevel: 2, pace: 0,
+          under: line(`Nothing about that from ${firstName(card.person.name)}.`, 4),
+        };
+    case 'gone':
+      return goneCopy(card);
+    case 'offrecord':
+      return { title: 'Off the record', mark: null, words: 'Not listening.', wordsLevel: 4, pace: 0, under: line('Tap to listen again.', 2) };
+    case 'error': {
+      const [title, words, later] = ERRORS[card.kind];
+      const under = card.kind === 'send_limit' && card.retryIn !== undefined
+        ? `Try again in ${Math.max(1, Math.ceil(card.retryIn / 60))} min.`
+        : later;
+      return { title, mark: null, words, wordsLevel: 4, pace: 0, under: line(under, 2) };
+    }
+  }
+}
+
+function menuFor(at: Pick<At, 'listen' | 'record'>): Screen['menu'] {
+  return [
+    { id: MENU.record, name: at.record ? 'Listen again' : 'Off the record' },
+    { id: MENU.listen, name: at.listen === 'hold' ? 'Always listen' : 'Hold to talk only' },
+  ];
+}
+
+function darkFor(at: Pick<At, 'listen' | 'record'>): Screen {
+  return {
+    title: { text: '', level: 0, mark: null, markLevel: 0 },
+    right: line('', 0),
+    words: { text: '', level: 0, full: '', pace: 0 },
+    under: line('', 0),
+    step: line('', 0),
+    hint: '',
+    fidget: null,
+    menu: menuFor(at),
+  };
+}
+
+/** The dark lens: every line empty, no Fidget, and the menu of an always-listening wearer who is on the record. */
+export const DARK: Screen = darkFor({ listen: 'always', record: false });
+
+/** A card as it looks once everything on it is shown. The stage reveals it from here. */
+export function screenFor(card: Card, at: At): Screen {
+  if (card.k === 'dark') return darkFor(at);
+  const c = copyFor(card, at);
+  const words = plain(c.words);
+  const motion = motionFor(card) as Motion;
+  return {
+    title: { text: c.mark === null ? c.title : MARK_ROOM + c.title, level: 4, mark: c.mark, markLevel: c.markLevel ?? 4 },
+    right: c.right ?? line('', 0),
+    words: { ...line(words, c.wordsLevel), full: words, pace: c.pace },
+    under: c.under ?? line('', 0),
+    step: c.step ?? line('', 0),
+    hint: c.hint ?? '',
+    fidget: { pose: motion.pose, frame: motion.frames[0] ?? 0, dim: 0 },
+    menu: menuFor(at),
+  };
+}
+
+function move(pose: PoseName, frames: number[], ms: number, loop: boolean, arrive?: PoseName): Motion {
+  return arrive === undefined ? { pose, frames, ms, loop } : { pose, frames, ms, loop, arrive };
+}
+
+/** How Fidget moves on a card; null on a dark lens. */
+export function motionFor(card: Card): Motion | null {
+  switch (card.k) {
+    case 'dark':
+      return null;
+    case 'splash':
+      return move('wave', [0, 1], 330, true);
+    case 'catch':
+      if (card.step === null) return move('catch', [0, 1, 2], 190, false, 'hears');
+      if (card.step === 'writing') return move('read', [0, 1], 320, true, 'hears');
+      return move('dig', [0, 1], 250, true, 'hears');
+    case 'draft':
+      if (card.state === 'writing') return move('read', [0, 1], 320, true);
+      if (card.state === 'window' || card.state === 'sending') return move('done', [0], 430, false);
+      return move('read', [0, 1, 0, 1, 0], 430, false);
+    case 'sent':
+      return move('done', [1, 2], 330, false);
+    case 'answer':
+      return card.source === null ? move('read', [0, 1], 320, true) : move('back', [0, 1, 0, 1, 0, 1, 0], 450, false);
+    case 'source':
+      return move('read', [0, 1, 0, 1, 0], 430, false);
+    case 'gone':
+      if (card.why === 'scratched' || card.why === 'dropped') return move('toss', [0, 1], 360, false);
+      if (card.why === 'expired') return move('sleep', [0, 1], 430, false);
+      return move('lost', [0, 1], 430, false);
+    case 'notfound':
+    case 'failed':
+    case 'error':
+      return move('lost', [0, 1], 430, false);
+    case 'offrecord':
+      return move('pause', [0], 430, false, 'idle');
+  }
+}

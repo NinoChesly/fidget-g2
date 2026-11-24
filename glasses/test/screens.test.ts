@@ -1,0 +1,396 @@
+import { describe, expect, it } from 'vitest';
+import type { Person, Source } from '@fidget/shared';
+import { DARK, motionFor, screenFor } from '../src/screens';
+import { clock, firstName, networkName, when } from '../src/words';
+import type { Card, ErrorKind, Level, Mark, Motion, PoseName, Screen } from '../src/types';
+import { MENU } from '../src/types';
+
+const NOW = new Date('2026-11-24T15:00:00Z');   // a Tuesday
+const AT = { now: NOW, zone: 'UTC', listen: 'always' as const, record: false };
+const M = '      ';   // six spaces: the room a 20 px mark and its two spaces take
+
+const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'c1', others: 0 };
+const mias: Person = { ...mia, others: 1 };
+const sophia: Person = { name: 'Sophia Lind', network: 'slack', chat: 'c2', others: 0 };
+const sophias: Person = { ...sophia, others: 2 };
+const said: Source = { from: 'Sophia Lind', network: 'slack', at: '2026-11-23T21:14:00Z', text: 'By the station clock, at 17:40.' };
+
+type L = [string, Level];
+interface Row {
+  title: L; mark: Mark; markLevel: Level; right: L; words: L; under: L; step: L; hint: string; pose: PoseName; frame: number;
+}
+
+function row(r: Partial<Row> & Pick<Row, 'title' | 'mark' | 'words' | 'pose'>): Row {
+  return {
+    markLevel: r.title[1], right: ['', 0], under: ['', 0], step: ['', 0], hint: '', frame: 0, ...r,
+  };
+}
+
+function read(s: Screen): Row {
+  if (s.fidget === null) throw new Error('Fidget is missing');
+  return {
+    title: [s.title.text, s.title.level], mark: s.title.mark, markLevel: s.title.markLevel,
+    right: [s.right.text, s.right.level], words: [s.words.text, s.words.level],
+    under: [s.under.text, s.under.level], step: [s.step.text, s.step.level], hint: s.hint,
+    pose: s.fidget.pose, frame: s.fidget.frame,
+  };
+}
+
+function screen(card: Card): Screen {
+  return screenFor(card, AT);
+}
+
+describe('the copy, one case per row', () => {
+  const cases: [string, Card, Row][] = [
+    ['splash', { k: 'splash' },
+      row({ title: ['Fidget', 4], mark: null, words: ["Say it. I'll handle it.", 2], pose: 'wave' })],
+    ['catch, tell', { k: 'catch', kind: 'tell', heard: "Tell Mia I'm ten minutes late.", person: mia, step: null },
+      row({ title: [`${M}Message`, 4], mark: 'bubble', right: ['Telegram', 1], words: ["Tell Mia I'm ten minutes late.", 4], under: ['└  Mia, on Telegram', 1], pose: 'catch' })],
+    ['catch, ask', { k: 'catch', kind: 'ask', heard: 'What did Sophia say about the venue?', person: sophia, step: null },
+      row({ title: [`${M}Looking`, 4], mark: 'bulb', right: ['Slack', 1], words: ['What did Sophia say about the venue?', 4], under: ['└  Sophia, on Slack', 1], pose: 'catch' })],
+    ['catch, kind null', { k: 'catch', kind: null, heard: 'Tell Mia', person: null, step: null },
+      row({ title: ['Listening', 4], mark: null, words: ['Tell Mia', 4], pose: 'catch' })],
+    ['draft writing', { k: 'draft', id: null, person: mia, text: 'Running ten', state: 'writing' },
+      row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten', 4], pose: 'read' })],
+    ['draft waiting', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'waiting' },
+      row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet.', 2], hint: 'tap: send  ·  swipe: drop it', pose: 'read' })],
+    ['draft waiting, others over 0', { k: 'draft', id: 'd1', person: mias, text: 'Running ten minutes late, sorry!', state: 'waiting' },
+      row({ title: [`${M}To Mia Korhonen`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet. Swipe up for another chat.', 2], hint: 'tap: send  ·  down: drop it', pose: 'read' })],
+    ['draft window', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'window' },
+      row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Sending. Swipe to stop.', 4], pose: 'done' })],
+    ['draft stopped', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'stopped' },
+      row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Stopped. Not sent.', 4], pose: 'read' })],
+    ['draft sending', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'sending' },
+      row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Sending…', 2], pose: 'done' })],
+    ['sent', { k: 'sent', person: mias, text: 'Running ten minutes late, sorry!', at: '2026-11-24T14:32:00Z', sample: false, count: 3 },
+      row({ title: [`${M}Sent to Mia`, 4], mark: 'sent', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['14:32. That makes 3 sent today.', 2], pose: 'done', frame: 1 })],
+    ['sent, sample', { k: 'sent', person: mia, text: 'Running ten minutes late, sorry!', at: '2026-11-24T14:32:00Z', sample: true, count: 0 },
+      row({ title: [`${M}Sent to Mia`, 4], mark: 'sent', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['Sample inbox. Nothing left the glasses.', 2], pose: 'done', frame: 1 })],
+    ['failed, certain', { k: 'failed', person: mia, text: 'Running ten minutes late, sorry!', certain: true },
+      row({ title: [`${M}Not sent`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['It did not go. Say it again.', 4], hint: 'swipe: close', pose: 'lost' })],
+    ['failed, not certain', { k: 'failed', person: mia, text: 'Running ten minutes late, sorry!', certain: false },
+      row({ title: [`${M}Not sure`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['It may have gone. Check the chat.', 4], hint: 'swipe: close', pose: 'lost' })],
+    ['answer, source null', { k: 'answer', person: sophia, text: 'By the station', source: null },
+      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station', 4], pose: 'read' })],
+    ['answer', { k: 'answer', person: sophia, text: 'By the station clock, at 17:40.', source: said },
+      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: the message', pose: 'back' })],
+    ['answer, others over 0', { k: 'answer', person: sophias, text: 'By the station clock, at 17:40.', source: said },
+      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: the message  ·  up: another chat', pose: 'back' })],
+    ['source', { k: 'source', person: sophia, text: 'By the station clock, at 17:40.', source: { ...said, text: 'Meet me by the station clock, at 17:40.' } },
+      row({ title: [`${M}Sophia wrote`, 4], mark: 'bulb', right: ['Slack', 1], words: ['Meet me by the station clock, at 17:40.', 4], under: ['Yesterday at 21:14.', 2], hint: 'tap: back', pose: 'read' })],
+    ['notfound, with a person', { k: 'notfound', person: sophia, heard: 'What did Sophia say about the boat?' },
+      row({ title: [`${M}Not found`, 4], mark: 'bulb', right: ['Slack', 1], words: ['What did Sophia say about the boat?', 2], under: ['Nothing about that from Sophia.', 4], pose: 'lost' })],
+    ['notfound, no person', { k: 'notfound', person: null, heard: 'What did they say about the boat?' },
+      row({ title: ['Not found', 4], mark: null, words: ['What did they say about the boat?', 2], under: ["I didn't catch who.", 4], pose: 'lost' })],
+    ['gone scratched', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'scratched' },
+      row({ title: [`${M}Scratched`, 4], mark: 'bubble', markLevel: 1, words: ['Running ten minutes late, sorry!', 2], under: ['Gone. Nothing was sent.', 4], pose: 'toss' })],
+    ['gone dropped', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'dropped' },
+      row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, words: ['Running ten minutes late, sorry!', 2], under: ['Gone. Nothing was sent.', 4], pose: 'toss' })],
+    ['gone declined', { k: 'gone', text: 'Tell Mia something awful.', why: 'declined' },
+      row({ title: ["Can't write that", 4], mark: null, words: ['Tell Mia something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
+    ['gone expired', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'expired' },
+      row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, words: ['Running ten minutes late, sorry!', 2], under: ['It waited a minute. Nothing was sent.', 4], pose: 'sleep' })],
+    ['offrecord', { k: 'offrecord' },
+      row({ title: ['Off the record', 4], mark: null, words: ['Not listening.', 4], under: ['Tap to listen again.', 2], pose: 'pause' })],
+    ['error', { k: 'error', kind: 'engine' },
+      row({ title: ['Sorry', 4], mark: null, words: ['That one got away from me.', 4], under: ['Say it again.', 2], pose: 'lost' })],
+  ];
+
+  it.each(cases)('%s', (_name, card, expected) => {
+    expect(read(screen(card))).toEqual(expected);
+  });
+
+  it('a title with a mark starts with six spaces', () => {
+    expect(M).toHaveLength(6);
+    expect(screen({ k: 'gone', text: 'x', why: 'dropped' }).title.text).toBe('      Dropped');
+  });
+
+  it('shows the words whole, laid out for the same text, with Fidget at full brightness', () => {
+    for (const [, card] of cases) {
+      const s = screen(card);
+      expect(s.words.full).toBe(s.words.text);
+      expect(s.fidget?.dim).toBe(0);
+    }
+  });
+
+  it('takes the source sender for {From}, and the person when the sender is empty', () => {
+    const s = screen({ k: 'answer', person: mia, text: 'Yes.', source: { ...said, from: '', network: 'telegram' } });
+    expect(s.under.text).toBe('Mia, yesterday at 21:14.');
+    expect(screen({ k: 'source', person: mia, text: 'Yes.', source: { ...said, from: '' } }).title.text).toBe(`${M}Mia wrote`);
+  });
+
+  it('keeps the words on one line of spaces, whatever the inbox sent', () => {
+    const s = screen({ k: 'source', person: sophia, text: 'x', source: { ...said, text: '  By the clock.\n\nAt 17:40. ' } });
+    expect(s.words.text).toBe('By the clock. At 17:40.');
+  });
+});
+
+describe('a catch shows its progress in the under and step lines', () => {
+  const catchAt = (person: Person | null, step: 'finding' | 'reading' | 'further' | 'writing' | null): Screen =>
+    screen({ k: 'catch', kind: 'tell', heard: "Tell Mia I'm ten minutes late.", person, step });
+
+  it('finding with no person', () => {
+    const s = catchAt(null, 'finding');
+    expect([s.under.text, s.under.level]).toEqual(['└  finding them…', 2]);
+    expect(s.step.text).toBe('');
+    expect(s.right.text).toBe('');
+  });
+
+  it('no person and no step: both lines empty', () => {
+    const s = catchAt(null, null);
+    expect(s.under.text).toBe('');
+    expect(s.step.text).toBe('');
+  });
+
+  it('a person found while finding: the person, and no step line yet', () => {
+    const s = catchAt(mia, 'finding');
+    expect([s.under.text, s.under.level]).toEqual(['└  Mia, on Telegram', 1]);
+    expect(s.step.text).toBe('');
+  });
+
+  it('the full name when another chat also matches', () => {
+    expect(catchAt(mias, null).under.text).toBe('└  Mia Korhonen, on Telegram');
+  });
+
+  it.each([
+    ['reading', '└  looking in Telegram…'],
+    ['further', '└  looking further back…'],
+    ['writing', '└  writing it…'],
+  ] as const)('%s', (step, text) => {
+    const s = catchAt(mia, step);
+    expect([s.under.text, s.under.level]).toEqual(['└  Mia, on Telegram', 1]);
+    expect([s.step.text, s.step.level]).toEqual([text, 2]);
+  });
+
+  it.each([
+    [null, 'catch'], ['finding', 'dig'], ['reading', 'dig'], ['further', 'dig'], ['writing', 'read'],
+  ] as const)('at step %s Fidget is %s', (step, pose) => {
+    expect(catchAt(mia, step).fidget).toEqual({ pose, frame: 0, dim: 0 });
+  });
+});
+
+describe('a source and the message before it', () => {
+  const base: Source = { from: 'Jonas Berg', network: 'discord', at: '2026-11-20T09:12:00Z', text: 'By the north gate.' };
+  const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'c3', others: 0 };
+
+  it('without before, the step line is empty', () => {
+    const s = screen({ k: 'source', person: jonas, text: 'At the north gate.', source: base });
+    expect([s.step.text, s.step.level]).toEqual(['', 0]);
+    expect(s.under.text).toBe('On Friday at 09:12.');
+    expect(s.right.text).toBe('Discord');
+  });
+
+  it('with before, the step line shows who wrote it and what', () => {
+    const s = screen({ k: 'source', person: jonas, text: 'At the north gate.', source: { ...base, before: { from: 'Sophia Lind', text: 'Where do we meet?' } } });
+    expect([s.step.text, s.step.level]).toEqual(['Sophia: Where do we meet?', 1]);
+  });
+});
+
+describe('errors', () => {
+  const cases: [ErrorKind, number | undefined, string, string, string][] = [
+    ['chesly_key', undefined, 'Not set up', "Fidget can't read your messages.", 'Open Fidget on your phone.'],
+    ['chesly_plan', undefined, 'Not set up', 'Your Chesly account needs an API plan.', 'Open Fidget on your phone.'],
+    ['chesly_down', undefined, 'No answer', "Chesly isn't answering.", 'Say it again in a moment.'],
+    ['send_limit', 1500, 'Too many', 'That account sent a lot this hour.', 'Try again in 25 min.'],
+    ['send_limit', 61, 'Too many', 'That account sent a lot this hour.', 'Try again in 2 min.'],
+    ['send_limit', 0, 'Too many', 'That account sent a lot this hour.', 'Try again in 1 min.'],
+    ['send_limit', undefined, 'Too many', 'That account sent a lot this hour.', 'Try again later.'],
+    ['speech', undefined, "Can't hear", 'Hearing is down for a moment.', 'Say it again in a moment.'],
+    ['engine', undefined, 'Sorry', 'That one got away from me.', 'Say it again.'],
+    ['off', undefined, 'Paused', 'The sample inbox is resting.', 'Try again later.'],
+    ['offline', undefined, 'No connection', 'Fidget is waiting for the network.', 'Nothing is lost.'],
+  ];
+
+  it.each(cases)('%s (retry in %s s)', (kind, retryIn, title, words, under) => {
+    const card: Card = retryIn === undefined ? { k: 'error', kind } : { k: 'error', kind, retryIn };
+    expect(read(screen(card))).toEqual(row({ title: [title, 4], mark: null, words: [words, 4], under: [under, 2], pose: 'lost' }));
+  });
+});
+
+describe('how Fidget moves', () => {
+  const sent: Card = { k: 'sent', person: mia, text: 'x', at: '2026-11-24T14:32:00Z', sample: false, count: 1 };
+  const cases: [string, Card, Motion][] = [
+    ['splash', { k: 'splash' }, { pose: 'wave', frames: [0, 1], ms: 330, loop: true }],
+    ['catch with no step', { k: 'catch', kind: null, heard: '', person: null, step: null }, { pose: 'catch', frames: [0, 1, 2], ms: 190, loop: false, arrive: 'hears' }],
+    ['catch at finding', { k: 'catch', kind: null, heard: '', person: null, step: 'finding' }, { pose: 'dig', frames: [0, 1], ms: 250, loop: true, arrive: 'hears' }],
+    ['catch at reading', { k: 'catch', kind: 'tell', heard: '', person: mia, step: 'reading' }, { pose: 'dig', frames: [0, 1], ms: 250, loop: true, arrive: 'hears' }],
+    ['catch at further', { k: 'catch', kind: 'ask', heard: '', person: mia, step: 'further' }, { pose: 'dig', frames: [0, 1], ms: 250, loop: true, arrive: 'hears' }],
+    ['catch at writing', { k: 'catch', kind: 'tell', heard: '', person: mia, step: 'writing' }, { pose: 'read', frames: [0, 1], ms: 320, loop: true, arrive: 'hears' }],
+    ['draft writing', { k: 'draft', id: null, person: mia, text: 'x', state: 'writing' }, { pose: 'read', frames: [0, 1], ms: 320, loop: true }],
+    ['answer with no source', { k: 'answer', person: mia, text: 'x', source: null }, { pose: 'read', frames: [0, 1], ms: 320, loop: true }],
+    ['draft waiting', { k: 'draft', id: 'd1', person: mia, text: 'x', state: 'waiting' }, { pose: 'read', frames: [0, 1, 0, 1, 0], ms: 430, loop: false }],
+    ['draft stopped', { k: 'draft', id: 'd1', person: mia, text: 'x', state: 'stopped' }, { pose: 'read', frames: [0, 1, 0, 1, 0], ms: 430, loop: false }],
+    ['source', { k: 'source', person: mia, text: 'x', source: said }, { pose: 'read', frames: [0, 1, 0, 1, 0], ms: 430, loop: false }],
+    ['draft window', { k: 'draft', id: 'd1', person: mia, text: 'x', state: 'window' }, { pose: 'done', frames: [0], ms: 430, loop: false }],
+    ['draft sending', { k: 'draft', id: 'd1', person: mia, text: 'x', state: 'sending' }, { pose: 'done', frames: [0], ms: 430, loop: false }],
+    ['sent', sent, { pose: 'done', frames: [1, 2], ms: 330, loop: false }],
+    ['answer', { k: 'answer', person: mia, text: 'x', source: said }, { pose: 'back', frames: [0, 1, 0, 1, 0, 1, 0], ms: 450, loop: false }],
+    ['gone scratched', { k: 'gone', text: 'x', why: 'scratched' }, { pose: 'toss', frames: [0, 1], ms: 360, loop: false }],
+    ['gone dropped', { k: 'gone', text: 'x', why: 'dropped' }, { pose: 'toss', frames: [0, 1], ms: 360, loop: false }],
+    ['gone expired', { k: 'gone', text: 'x', why: 'expired' }, { pose: 'sleep', frames: [0, 1], ms: 430, loop: false }],
+    ['gone declined', { k: 'gone', text: 'x', why: 'declined' }, { pose: 'lost', frames: [0, 1], ms: 430, loop: false }],
+    ['notfound', { k: 'notfound', person: null, heard: 'x' }, { pose: 'lost', frames: [0, 1], ms: 430, loop: false }],
+    ['failed', { k: 'failed', person: mia, text: 'x', certain: true }, { pose: 'lost', frames: [0, 1], ms: 430, loop: false }],
+    ['error', { k: 'error', kind: 'speech' }, { pose: 'lost', frames: [0, 1], ms: 430, loop: false }],
+    ['offrecord', { k: 'offrecord' }, { pose: 'pause', frames: [0], ms: 430, loop: false, arrive: 'idle' }],
+  ];
+
+  it.each(cases)('%s', (_name, card, motion) => {
+    expect(motionFor(card)).toEqual(motion);
+  });
+
+  it('a motion with no arrive pose has no arrive field', () => {
+    expect('arrive' in (motionFor({ k: 'splash' }) as Motion)).toBe(false);
+  });
+
+  it('is null on a dark lens', () => {
+    expect(motionFor({ k: 'dark' })).toBeNull();
+  });
+
+  it("puts Fidget on the screen at the motion's first frame", () => {
+    for (const [, card, motion] of cases) {
+      expect(screen(card).fidget).toEqual({ pose: motion.pose, frame: motion.frames[0], dim: 0 });
+    }
+  });
+});
+
+describe('pace, flash and the mark level', () => {
+  const p = mia;
+  const cards: [Card, number][] = [
+    [{ k: 'splash' }, 0],
+    [{ k: 'catch', kind: 'tell', heard: 'x', person: p, step: null }, 165],
+    [{ k: 'draft', id: null, person: p, text: 'x', state: 'writing' }, 150],
+    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'waiting' }, 150],
+    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'window' }, 150],
+    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'stopped' }, 150],
+    [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'sending' }, 150],
+    [{ k: 'sent', person: p, text: 'x', at: '2026-11-24T14:32:00Z', sample: false, count: 1 }, 0],
+    [{ k: 'failed', person: p, text: 'x', certain: false }, 0],
+    [{ k: 'answer', person: p, text: 'x', source: null }, 170],
+    [{ k: 'answer', person: p, text: 'x', source: said }, 170],
+    [{ k: 'source', person: p, text: 'x', source: said }, 170],
+    [{ k: 'notfound', person: p, heard: 'x' }, 0],
+    [{ k: 'gone', text: 'x', why: 'scratched' }, 0],
+    [{ k: 'offrecord' }, 0],
+    [{ k: 'error', kind: 'engine' }, 0],
+    [{ k: 'dark' }, 0],
+  ];
+
+  it.each(cards)('the pace of %o is %i', (card, pace) => {
+    expect(screen(card).words.pace).toBe(pace);
+  });
+
+  it("flashes a catch's right label for 300 ms", () => {
+    expect(screen({ k: 'catch', kind: 'tell', heard: 'x', person: p, step: null }).right.flash).toBe(300);
+    expect(screen({ k: 'catch', kind: null, heard: '', person: null, step: null }).right.flash).toBe(300);
+  });
+
+  it('flashes the under line of a sent card for 2000 ms, sample or not', () => {
+    expect(screen({ k: 'sent', person: p, text: 'x', at: '2026-11-24T14:32:00Z', sample: false, count: 1 }).under.flash).toBe(2000);
+    expect(screen({ k: 'sent', person: p, text: 'x', at: '2026-11-24T14:32:00Z', sample: true, count: 0 }).under.flash).toBe(2000);
+  });
+
+  it('has no other flash on any line', () => {
+    for (const [card] of cards) {
+      const s = screen(card);
+      const lines = { title: s.title, right: s.right, words: s.words, under: s.under, step: s.step };
+      for (const [name, line] of Object.entries(lines)) {
+        const allowed = (card.k === 'catch' && name === 'right') || (card.k === 'sent' && name === 'under');
+        if (!allowed) expect(line.flash, `${card.k} ${name}`).toBeUndefined();
+      }
+    }
+  });
+
+  it.each([
+    ['scratched', 1], ['dropped', 1], ['expired', 1], ['declined', 4],
+  ] as const)('the mark of a gone %s card is at level %i', (why, level) => {
+    expect(screen({ k: 'gone', text: 'x', why }).title.markLevel).toBe(level);
+  });
+
+  it("the mark is at the title's level elsewhere", () => {
+    for (const [card] of cards) {
+      if (card.k === 'gone' || card.k === 'dark') continue;
+      const s = screen(card);
+      expect(s.title.markLevel).toBe(s.title.level);
+    }
+  });
+});
+
+describe('the menu and the dark lens', () => {
+  const names = (s: Screen): [number, string][] => s.menu.map((m) => [m.id, m.name]);
+
+  it.each([
+    ['always', false, 'Off the record', 'Hold to talk only'],
+    ['always', true, 'Listen again', 'Hold to talk only'],
+    ['hold', false, 'Off the record', 'Always listen'],
+    ['hold', true, 'Listen again', 'Always listen'],
+  ] as const)('listening %s, off the record %s', (listen, record, first, second) => {
+    const at = { ...AT, listen, record };
+    const expected = [[MENU.record, first], [MENU.listen, second]];
+    expect(names(screenFor({ k: 'dark' }, at))).toEqual(expected);
+    expect(names(screenFor({ k: 'splash' }, at))).toEqual(expected);
+    expect(names(screenFor({ k: 'draft', id: 'd1', person: mia, text: 'x', state: 'waiting' }, at))).toEqual(expected);
+  });
+
+  it('DARK is every line empty, no Fidget, and the menu of an always-listening wearer on the record', () => {
+    expect(DARK).toEqual({
+      title: { text: '', level: 0, mark: null, markLevel: 0 },
+      right: { text: '', level: 0 },
+      words: { text: '', level: 0, full: '', pace: 0 },
+      under: { text: '', level: 0 },
+      step: { text: '', level: 0 },
+      hint: '',
+      fidget: null,
+      menu: [{ id: MENU.record, name: 'Off the record' }, { id: MENU.listen, name: 'Hold to talk only' }],
+    });
+    expect(screenFor({ k: 'dark' }, AT)).toEqual(DARK);
+  });
+});
+
+describe('words', () => {
+  it('firstName', () => {
+    expect(firstName('Mia Korhonen')).toBe('Mia');
+    expect(firstName('  Jonas ')).toBe('Jonas');
+    expect(firstName('')).toBe('');
+  });
+
+  it.each([
+    ['telegram', 'Telegram'], ['twitter', 'X'], ['gmessages', 'Messages'], ['googlechat', 'Google Chat'], ['email', 'Email'],
+    ['whatsapp', 'WhatsApp'], ['imessage', 'iMessage'], ['linkedin', 'LinkedIn'], ['slack', 'Slack'], ['zulip', 'Zulip'],
+  ])('networkName(%s) is %s', (id, name) => {
+    expect(networkName(id)).toBe(name);
+  });
+
+  it.each([
+    ['today', '2026-11-24T14:05:00Z', 'today at 14:05'],
+    ['yesterday', '2026-11-23T21:14:00Z', 'yesterday at 21:14'],
+    ['two days ago', '2026-11-22T09:12:00Z', 'on Sunday at 09:12'],
+    ['four days ago', '2026-11-20T09:12:00Z', 'on Friday at 09:12'],
+    ['six days ago', '2026-11-18T23:59:00Z', 'on Wednesday at 23:59'],
+    ['a week ago', '2026-11-17T08:00:00Z', 'on 17 November'],
+    ['three weeks ago', '2026-11-03T12:00:00Z', 'on 3 November'],
+    ['last year', '2025-12-30T12:00:00Z', 'on 30 December 2025'],
+    ['a minute ahead', '2026-11-24T15:01:00Z', 'today at 15:01'],
+  ])('when: %s', (_name, iso, text) => {
+    expect(when(iso, NOW, 'UTC')).toBe(text);
+  });
+
+  it('when counts days in the wearer zone', () => {
+    expect(when('2026-11-23T22:30:00Z', NOW, 'Europe/Helsinki')).toBe('today at 00:30');
+    expect(when('2026-11-23T21:30:00Z', NOW, 'Europe/Helsinki')).toBe('yesterday at 23:30');
+  });
+
+  it('clock is the hour and minute in the zone', () => {
+    expect(clock('2026-11-24T14:32:00Z', 'UTC')).toBe('14:32');
+    expect(clock('2026-11-24T00:05:00Z', 'UTC')).toBe('00:05');
+    expect(clock('2026-11-24T14:32:00Z', 'Europe/Helsinki')).toBe('16:32');
+  });
+
+  it('an unreadable time is empty, and the lines around it stay whole', () => {
+    expect(when('not a date', NOW, 'UTC')).toBe('');
+    expect(clock('not a date', 'UTC')).toBe('');
+    expect(screen({ k: 'answer', person: sophia, text: 'x', source: { ...said, at: '' } }).under.text).toBe('Sophia.');
+    expect(screen({ k: 'source', person: sophia, text: 'x', source: { ...said, at: '' } }).under.text).toBe('');
+    expect(screen({ k: 'sent', person: mia, text: 'x', at: '', sample: false, count: 2 }).under.text).toBe('That makes 2 sent today.');
+  });
+});

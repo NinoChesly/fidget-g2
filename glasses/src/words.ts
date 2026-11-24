@@ -1,0 +1,69 @@
+// Names and times, in the words the lens uses.
+
+const NETWORKS: Record<string, string> = {
+  twitter: 'X',
+  gmessages: 'Messages',
+  googlechat: 'Google Chat',
+  whatsapp: 'WhatsApp',
+  imessage: 'iMessage',
+  linkedin: 'LinkedIn',
+};
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAY_MS = 86_400_000;
+
+/** 'Mia Korhonen' → 'Mia'. */
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? '';
+}
+
+/** A network id as the wearer knows it: 'telegram' → 'Telegram', 'twitter' → 'X'. */
+export function networkName(id: string): string {
+  return NETWORKS[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
+}
+
+interface Parts { year: number; month: number; day: number; weekday: string; time: string }
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+function format(zone: string): Intl.DateTimeFormat {
+  let f = formats.get(zone);
+  if (f === undefined) {
+    f = new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+    formats.set(zone, f);
+  }
+  return f;
+}
+
+function partsOf(date: Date, zone: string): Parts {
+  const p: Record<string, string> = {};
+  for (const { type, value } of format(zone).formatToParts(date)) p[type] = value;
+  return { year: Number(p.year), month: Number(p.month), day: Number(p.day), weekday: p.weekday ?? '', time: `${p.hour}:${p.minute}` };
+}
+
+function dateOf(iso: string): Date | null {
+  const d = new Date(iso);
+  return iso === '' || Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** When a message was written, as it reads after a name: 'today at 14:05', 'on Monday at 09:12', 'on 3 November'. Empty when the time cannot be read. */
+export function when(iso: string, now: Date, zone: string): string {
+  const d = dateOf(iso);
+  if (d === null) return '';
+  const a = partsOf(d, zone);
+  const b = partsOf(now, zone);
+  const days = Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / DAY_MS);
+  if (days <= 0) return `today at ${a.time}`;
+  if (days === 1) return `yesterday at ${a.time}`;
+  if (days <= 6) return `on ${a.weekday} at ${a.time}`;
+  const date = `${a.day} ${MONTHS[a.month - 1]}`;
+  return a.year === b.year ? `on ${date}` : `on ${date} ${a.year}`;
+}
+
+/** The hour and minute in the zone: '14:32'. Empty when the time cannot be read. */
+export function clock(iso: string, zone: string): string {
+  const d = dateOf(iso);
+  return d === null ? '' : partsOf(d, zone).time;
+}
