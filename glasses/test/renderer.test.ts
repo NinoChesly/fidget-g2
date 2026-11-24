@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRenderer, fit, pretextMeasure, type Measure } from '../src/renderer';
+import { createRenderer, fit, pretextMeasure, wordsShown, type Measure } from '../src/renderer';
 import type { Art, Bridge, Dim, Level, Page, PoseName, Screen } from '../src/types';
 
 // 8 px a character, wrapping at spaces; a word wider than the line takes as many lines as it needs
@@ -92,6 +92,20 @@ function screen(over: Partial<Screen> = {}): Screen {
     ...over,
   };
 }
+
+describe('wordsShown', () => {
+  it('counts the whole of a text that fits the four lines of the words box', () => {
+    expect(wordsShown(measure, 'Running ten minutes late, sorry!')).toBe('Running ten minutes late, sorry!'.length);
+    expect(wordsShown(measure, '')).toBe(0);
+  });
+
+  it('counts the characters before the cut of a text that does not', () => {
+    const text = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ');
+    const cut = fit(measure, text, 556, 4);
+    expect(wordsShown(measure, text)).toBe(cut.length - 1);
+    expect(text.slice(0, wordsShown(measure, text))).toBe(cut.slice(0, -1));
+  });
+});
 
 describe('fit', () => {
   it('leaves a text that fits as it is, spaces included', () => {

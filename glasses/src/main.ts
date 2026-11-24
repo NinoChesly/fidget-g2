@@ -8,7 +8,7 @@ import { SERVER_URL } from './config';
 import { createController, type Controller } from './controller';
 import { createEars } from './ears';
 import { mountPhone } from './phone';
-import { createRenderer, pretextMeasure } from './renderer';
+import { createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
 import { pcmOf, playScripts, speak, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
@@ -65,6 +65,7 @@ async function main(): Promise<void> {
     screen: (card) => screenFor(card, { now: new Date(clock.now()), zone, ...ctl.at() }),
     motion: motionFor,
     frames: art.frames,
+    visible: (full) => wordsShown(pretextMeasure, full),
   });
 
   // The session opens only after start(), so the controller writes through this until then.
@@ -105,6 +106,7 @@ async function main(): Promise<void> {
     exit: () => void bridge.exit(),
     phone: phone.update,
     scripted,
+    fits: (text) => wordsShown(pretextMeasure, text) === text.length,
   });
   controller = ctl;
 

@@ -17,7 +17,13 @@ Then:
 npm run e2e -w glasses -- --script tour,twenty,voice
 ```
 
-`--simulator <path>` names the simulator to start; without it, `evenhub-simulator` is taken from the PATH. One simulator window opens for the length of the run and closes at the end.
+`--simulator <path>` names the simulator to start; without it, `evenhub-simulator` is taken from the PATH. `npx` does not put it there, so install it once first:
+
+```
+npm install -g @evenrealities/evenhub-simulator@0.9.5
+```
+
+One simulator window opens for the length of the run and closes at the end.
 
 `--film` also films the lens, to judge the motion frame by frame (see below).
 

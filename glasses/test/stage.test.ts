@@ -135,7 +135,7 @@ const draft = (text: string, state: Extract<Card, { k: 'draft' }>['state']): Car
 const sent = (text: string): Card => ({ k: 'sent', person: ada, text, at: '2026-11-24T14:32:00Z', sample: false, count: 3 });
 const failed = (text: string): Card => ({ k: 'failed', person: ada, text, certain: false });
 
-function setup() {
+function setup(visible?: (full: string) => number) {
   const clock = fakeClock();
   const shown: { t: number; s: Screen }[] = [];
   const calls = { screen: 0 };
@@ -148,6 +148,7 @@ function setup() {
     },
     motion,
     frames,
+    ...(visible ? { visible } : {}),
   });
   /** Puts a card up from dark, lets everything settle, and forgets what was shown on the way. */
   const settle = (card: Card): void => {
@@ -342,6 +343,26 @@ describe('a cut', () => {
     ]);
   });
 
+  it('shows an answer whole when the wearer comes back to it from its source', () => {
+    const { clock, shown, stage, settle } = setup();
+    const source = { from: 'Ada Lind', network: 'telegram', text: 'Meet at the north gate', at: '2026-11-24T14:05:00Z' };
+    const answer: Card = { k: 'answer', person: ada, text: 'At the north gate.', source };
+    settle(answer);
+    stage.set({ k: 'source', person: ada, text: 'Meet at the north gate', source });
+    clock.advance(3000);
+    shown.length = 0;
+    stage.set(answer);
+    expect(shown[0].s.words.text).toBe('At the north gate.');
+    expect(shown[0].s.under.text).toBe('Ada, today at 14:05.');
+    expect(shown[0].s.hint).toBe('');
+    clock.advance(339);
+    expect(shown.at(-1)?.s.hint).toBe('');
+    clock.advance(1);
+    expect(shown.at(-1)?.s.hint).toBe('tap: the message');
+    for (const { s } of shown) expect(s.words.text).toBe('At the north gate.');
+    expect(stage.settled()).toBe(true);
+  });
+
   it('cuts from a draft to sent whole in one screen: the title, the full bubble, the same words at 2 and the under line at 4', () => {
     const { clock, shown, stage, settle } = setup();
     settle(draft('See you at eight', 'window'));
@@ -515,6 +536,44 @@ describe('words at reading pace', () => {
     for (const { s } of after) expect(s.words.text.startsWith('See you')).toBe(true);
     // The read loop began at 430 and changes every 320 ms: at 1000 it is on its second frame.
     expect(after[0].s.fidget).toEqual({ pose: 'read', frame: 1, dim: 0 });
+  });
+
+  it('brings the under line and the hint again only after a text that grew is typed out', () => {
+    const { clock, shown, stage, settle } = setup();
+    settle(catchCard('Tell Ada I am late'));
+    stage.set(draft('Running', 'writing'));
+    clock.advance(1000);
+    const from = shown.length;
+    stage.set(draft('Running ten minutes late, sorry!', 'waiting'));
+    expect(stage.settled()).toBe(false);
+    clock.advance(2000);
+    const after = shown.slice(from);
+    const whole = firstTime(after, (s) => s.words.text === 'Running ten minutes late, sorry!') ?? Infinity;
+    for (const { t, s } of after) {
+      if (t < whole + 260) expect(s.under.text).toBe('');
+      if (t < whole + 600) expect(s.hint).toBe('');
+    }
+    expect(firstTime(after, (s) => s.under.text !== '')).toBe(whole + 260);
+    expect(firstTime(after, (s) => s.hint !== '')).toBe(whole + 600);
+    expect(stage.settled()).toBe(true);
+  });
+
+  it('reveals only what the lens can show, and brings the under line 260 ms after the cut', () => {
+    const text = 'one two three four five six seven';
+    const { clock, shown, stage, settle } = setup((full) => (full === text ? 'one two three'.length : full.length));
+    const source = { from: 'Ada Lind', network: 'telegram', text, at: '2026-11-24T14:05:00Z' };
+    settle({ k: 'answer', person: ada, text: 'At the north gate.', source });
+    stage.set({ k: 'source', person: ada, text, source });
+    clock.advance(2000);
+    expect(wordsOverTime(shown)).toEqual([
+      [10_000, ''],
+      [10_140, 'one'],
+      [10_310, 'one two'],
+      [10_480, text],
+    ]);
+    expect(firstTime(shown, (s) => s.under.text !== '')).toBe(10_740);
+    expect(firstTime(shown, (s) => s.hint !== '')).toBe(11_080);
+    expect(stage.settled()).toBe(true);
   });
 
   it('has a draft of five words whole within a second of its first letter', () => {

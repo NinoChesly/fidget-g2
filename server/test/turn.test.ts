@@ -256,7 +256,7 @@ describe('a turn', () => {
 
   it('reports a Chesly key that is refused', async () => {
     const { deps, events } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, fail: { people: new InboxError('key') } });
-    expect(await new Turn(deps, start()).final('Tell Mia hi there')).toEqual({ kind: 'nothing' });
+    expect(await new Turn(deps, start({ held: true })).final('Tell Mia hi there')).toEqual({ kind: 'nothing' });
     expect(events.at(-1)).toEqual({ t: 'error', kind: 'chesly_key' });
   });
 
@@ -265,8 +265,17 @@ describe('a turn', () => {
     expect(await new Turn(a.deps, start()).final('What did Mia say?')).toEqual({ kind: 'nothing' });
     expect(a.events.at(-1)).toEqual({ t: 'error', kind: 'chesly_down' });
     const b = rig({ throws: new JevError('timeout') });
-    expect(await new Turn(b.deps, start()).final('Tell Mia hi there')).toEqual({ kind: 'nothing' });
+    expect(await new Turn(b.deps, start({ held: true })).final('Tell Mia hi there')).toEqual({ kind: 'nothing' });
     expect(b.events.at(-1)).toEqual({ t: 'error', kind: 'engine' });
+  });
+
+  it('keeps quiet about a failure on a spoken line that has no catch yet', async () => {
+    const a = rig({ throws: new JevError('timeout') });
+    expect(await new Turn(a.deps, start()).final('Leo, pass me that salt please.')).toEqual({ kind: 'nothing' });
+    expect(a.events).toEqual([]);
+    const b = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none' }, fail: { people: new InboxError('down') } });
+    expect(await new Turn(b.deps, start()).final('Leo, pass me that salt please.')).toEqual({ kind: 'nothing' });
+    expect(b.events).toEqual([]);
   });
 
   it('turns a declined or failed write into its event', async () => {

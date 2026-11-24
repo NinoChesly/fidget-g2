@@ -15,7 +15,7 @@ const ANSWER = 'By the station clock, at 17:40.';
 const TODAY = '2026-11-24';
 const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always' };
 
-function harness(opts: { scripted?: boolean; stored?: Record<string, string> } = {}) {
+function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean } = {}) {
   const clock = fakeClock(0);
   const cards: Card[] = [];
   const written: ClientMessage[] = [];
@@ -65,6 +65,7 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string> } =
     exit: () => h.exits++,
     phone: (s) => phones.push({ ...s }),
     scripted: opts.scripted ?? false,
+    ...(opts.fits ? { fits: opts.fits } : {}),
   });
   return h;
 }
@@ -621,6 +622,22 @@ describe('the link', () => {
 });
 
 describe('from server events to cards', () => {
+  it('declines a draft the lens cannot show whole, and drops it on the server', async () => {
+    const h = await ready({ fits: (text) => text.length <= DRAFT.length });
+    tellCatch(h);
+    const long = `${DRAFT} And a great deal more that would run past the fourth line.`;
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: long });
+    expect(h.card()).toEqual({ k: 'gone', text: 'Tell Mia I am ten minutes late.', why: 'declined', person: mia });
+    expect(h.written.at(-1)).toEqual({ t: 'drop' });
+    h.c.input({ t: 'tap' });
+    h.clock.advance(10_000);
+    expect(h.sends()).toEqual([]);
+
+    const g = await ready({ fits: (text) => text.length <= DRAFT.length });
+    waiting(g);
+    expect(state(g)).toBe('draft waiting');
+  });
+
   it('turns words on a tell catch into a draft being written, then waiting at the draft event', async () => {
     const h = await ready();
     tellCatch(h);
@@ -757,6 +774,13 @@ describe('from server events to cards', () => {
     n.c.event({ t: 'heard', text: 'Tell Mia', final: false });
     n.c.event({ t: 'dismiss', why: 'scratched' });
     expect(n.card()).toEqual({ k: 'gone', text: 'Tell Mia', why: 'scratched', person: null });
+
+    const e = await ready();
+    e.c.input({ t: 'hold', on: true });
+    expect(e.card().k).toBe('catch');
+    e.c.event({ t: 'dismiss', why: 'scratched' });
+    expect(e.card().k).toBe('dark');
+    expect(e.cards.some((c) => c.k === 'gone')).toBe(false);
 
     const a = await ready();
     answer(a);
@@ -1171,6 +1195,19 @@ describe('how long a card stays', () => {
 });
 
 describe('the app and the glasses', () => {
+  for (const off of [{ t: 'front', on: false }, { t: 'worn', on: false }] as const) {
+    it(`stops the two seconds when ${off.t === 'front' ? 'the app leaves the front' : 'the glasses come off'}, and no send is ever written`, async () => {
+      const h = await ready();
+      waiting(h);
+      h.c.input({ t: 'tap' });
+      h.clock.advance(500);
+      h.c.input(off);
+      expect(state(h)).toBe('draft stopped');
+      h.clock.advance(60_000);
+      expect(h.sends()).toEqual([]);
+    });
+  }
+
   it('tells the ears at front off and on, and redraws once', async () => {
     const h = await ready();
     h.c.input({ t: 'front', on: false });

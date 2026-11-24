@@ -51,6 +51,7 @@ export interface ControllerDeps {
   store: { get(key: string): Promise<string>; set(key: string, value: string): Promise<void> };
   clock: Clock; today: () => string; zone: string;                             // today: 'YYYY-MM-DD' in the device's zone
   exit: () => void; phone: (state: PhoneState) => void; scripted: boolean;
+  fits?: (text: string) => boolean;                                            // whether the lens shows a draft whole; every draft fits without it
 }
 
 export interface Controller {
@@ -305,6 +306,17 @@ export function createController(deps: ControllerDeps): Controller {
     }
   }
 
+  /** A finished draft waits for a tap, unless the lens would cut it: nothing is sent that the wearer could not read. */
+  function draftEvent(e: Extract<ServerEvent, { t: 'draft' }>): void {
+    if (deps.fits && !deps.fits(e.text)) {
+      session.send({ t: 'drop' });
+      show({ k: 'gone', text: said, why: 'declined', person: e.person });
+      return;
+    }
+    draftAt = clock.now();
+    show({ k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting' });
+  }
+
   function dismiss(why: Extract<ServerEvent, { t: 'dismiss' }>['why']): void {
     const c = card;
     switch (why) {
@@ -315,7 +327,8 @@ export function createController(deps: ControllerDeps): Controller {
         if (c.k === 'draft') {
           if (c.state !== 'sending') show({ k: 'gone', text: c.text, why: 'scratched', person: c.person });
         } else if (c.k === 'catch') {
-          show({ k: 'gone', text: said, why: 'scratched', person: c.person });
+          if (said === '') dark();   // nothing was heard, so there is nothing to cross out
+          else show({ k: 'gone', text: said, why: 'scratched', person: c.person });
         } else if (c.k !== 'dark' && c.k !== 'splash' && c.k !== 'offrecord') {
           dark();
         }
@@ -403,8 +416,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'words':
         return words(e.text);
       case 'draft':
-        draftAt = clock.now();
-        return show({ k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting' });
+        return draftEvent(e);
       case 'answer':
         return show({ k: 'answer', person: e.person, text: e.text, source: e.source });
       case 'notfound':
@@ -488,10 +500,15 @@ export function createController(deps: ControllerDeps): Controller {
       drop(d);
       return;
     }
-    if (d.state === 'window' && p !== 'tap') {
-      stoppedAt = clock.now();
-      show({ ...d, state: 'stopped' });
-    }
+    if (d.state === 'window' && p !== 'tap') stopWindow();
+  }
+
+  /** The two seconds stop: at a swipe, or when the wearer can no longer see the lens. */
+  function stopWindow(): void {
+    const c = card;
+    if (c.k !== 'draft' || c.state !== 'window') return;
+    stoppedAt = clock.now();
+    show({ ...c, state: 'stopped' });
   }
 
   function press(p: Press): void {
@@ -572,10 +589,12 @@ export function createController(deps: ControllerDeps): Controller {
         front = i.on;
         changed();
         if (i.on) deps.redraw();
+        else stopWindow();
         return;
       case 'worn':
         worn = i.on;
         changed();
+        if (!i.on) stopWindow();
         return;
       case 'menu':
         if (i.id === MENU.record) setRecord(!record);

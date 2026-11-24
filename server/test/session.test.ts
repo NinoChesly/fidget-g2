@@ -541,6 +541,19 @@ describe('a session', () => {
     expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
   });
 
+  it('a spoken line whose judge fails leaves the waiting draft', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d1 = drafts(s.events)[0];
+    const mark = s.events.length;
+    s.script.throws = new Error('jev is down');
+    await s.session.heard('Leo, pass me that salt please.', true);
+    expect(s.events).toHaveLength(mark);
+    delete s.script.throws;
+    await s.session.onText(send(d1.id));
+    expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
+  });
+
   it('a line that is not for Fidget does not stop the line in flight', async () => {
     const s = await sample({
       judge: { for_fidget: 0.97, verb: 'ask', person: 's_sophia' },

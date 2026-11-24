@@ -358,6 +358,7 @@ export class Turn {
       return this.cancelled ? NOTHING : end;
     } catch (err) {
       if (this.cancelled || err instanceof Cancelled) return NOTHING;
+      if (!this.caught && !this.start.held) return NOTHING;   // a spoken line that may not have been for Fidget never takes the lens
       if (err instanceof InboxError) {
         const kind = err.kind === 'key' || err.kind === 'scope' ? 'chesly_key' : err.kind === 'plan' ? 'chesly_plan' : 'chesly_down';
         this.emit({ t: 'error', kind });

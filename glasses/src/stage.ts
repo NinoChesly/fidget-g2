@@ -37,10 +37,12 @@ interface Reveal {
   doneAt: number | null;     // when every word was shown
 }
 
-function reveal(words: Screen['words'], at: number): Reveal {
+/** The units of a text that begin within its first `limit` characters: what the lens can show. Once they are all out, the whole text is. */
+function reveal(words: Screen['words'], at: number, limit = words.full.length): Reveal {
   const units: string[] = [];
   const ends: number[] = [];
   for (const m of words.full.matchAll(words.by === 'letter' ? /[\s\S]/gu : /\S+/g)) {
+    if ((m.index ?? 0) >= limit) break;
     units.push(m[0]);
     ends.push((m.index ?? 0) + m[0].length);
   }
@@ -97,8 +99,10 @@ export function createStage(deps: {
   screen: (card: Card) => Screen;
   motion: (card: Card) => Motion | null;
   frames: (pose: PoseName) => number;
+  visible?: (full: string) => number;      // how many characters of a text the lens shows before its cut; all of them when left out
 }): { set(card: Card): void; card(): Card; settled(): boolean; redraw(): void } {
   const { clock } = deps;
+  const limit = (words: Screen['words']): number => deps.visible?.(words.full) ?? words.full.length;
 
   let card: Card = { k: 'dark' };
   let base: Screen | null = null;           // screen(card), as it came
@@ -114,6 +118,7 @@ export function createStage(deps: {
   let underAfter = UNDER_AFTER_WORDS;       // how long after the last word the under and step lines come
   let underOn = false;
   let hintOn = false;
+  let typed: string | null = null;          // the last text typed out letter by letter since the lights came on: coming back to it shows it whole
   let motion: Motion | null = null;
   let motionAt = 0;
   const seen: Record<Named, string> = { title: '', right: '', under: '', step: '' };
@@ -152,11 +157,14 @@ export function createStage(deps: {
   function rewrite(next: Screen['words'], t: number): void {
     const old = words;
     const shownText = old.shown === 0 ? '' : old.full.slice(0, old.ends[old.shown - 1]);
-    const fresh = reveal(next, 0);
-    const keep = next.by === old.by && next.full.startsWith(shownText) && fresh.units.length >= old.shown;
-    words = { ...fresh, shown: keep ? old.shown : 0, lastAt: keep ? old.lastAt : null, nextAt: old.nextAt, doneAt: old.doneAt };
+    const fresh = reveal(next, 0, limit(next));
+    const keep = next.by === old.by && next.full.startsWith(shownText);
+    words = { ...fresh, shown: keep ? Math.min(old.shown, fresh.units.length) : 0, lastAt: keep ? old.lastAt : null, nextAt: old.nextAt, doneAt: old.doneAt };
     if (keep && words.shown >= words.units.length && old.doneAt !== null) return;
+    // The text grew or starts over: the under line and the hint wait for its new last letter again.
     words.doneAt = null;
+    underOn = false;
+    hintOn = false;
     if (t < wordsAt) words.nextAt = wordsAt;
     else if (words.shown > 0 && words.lastAt !== null) words.nextAt = Math.max(t, words.lastAt + unitMs(words, words.shown - 1));
     else words.nextAt = t;
@@ -164,7 +172,7 @@ export function createStage(deps: {
 
   /** Fresh words and lines for a card, its words beginning at `at`, its under and step lines `after` ms past its last word. */
   function begin(s: Screen, at: number, status: number, after = UNDER_AFTER_WORDS): void {
-    words = reveal(s.words, at);
+    words = reveal(s.words, at, limit(s.words));
     wordsAt = at;
     statusAt = status;
     underAfter = after;
@@ -176,6 +184,7 @@ export function createStage(deps: {
     phase = 'lit';
     fadeFrom = null;
     lightFrom = t;
+    typed = null;
     const at = t + wordsAfterLight(s);
     begin(s, at, at);
     motion = m;
@@ -331,7 +340,9 @@ export function createStage(deps: {
           motionAt = from + LIGHT_TO_WORDS;
         } else {
           lightFrom = null;
+          if (words.by === 'letter' && words.doneAt !== null) typed = words.full;
           if (s.words.pace === 0) begin(s, t, t, 0);
+          else if (s.words.by === 'letter' && s.words.full === typed) begin({ ...s, words: { ...s.words, pace: 0 } }, t, t, 0);
           else if (s.words.by === 'letter') begin(s, t, t);
           else begin(s, t + CUT_TO_WORDS, t);
           if (!sameMotion(motion, m)) {
