@@ -33,7 +33,7 @@ export type Card =
   | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending' }   // id is null while it is being written
   | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number }
   | { k: 'failed'; person: Person; text: string; certain: boolean }
-  | { k: 'answer'; person: Person; text: string; source: Source | null; leaving?: boolean }   // source is null while it is being written; leaving: its time to read is nearly over
+  | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean }   // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its time to read is nearly over
   | { k: 'source'; person: Person; text: string; source: Source; leaving?: boolean }
   | { k: 'incoming'; person: Person; message: Bubble; gist: string | null; leaving?: boolean }   // a new message from someone picked; gist: what they want, when the message is long
   | { k: 'notfound'; person: Person | null; heard: string }

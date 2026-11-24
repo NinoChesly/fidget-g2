@@ -127,6 +127,21 @@ describe('runScript', () => {
     expect(fake.inputs).toEqual([]);
   });
 
+  it('counts an answer once it is complete: with its source, or done with no person', async () => {
+    for (const [card, counts] of [
+      [{ k: 'answer', person: null, text: 'Water boils', source: null }, false],
+      [{ k: 'answer', person: null, text: 'Water boils at 100 degrees.', source: null, done: true }, true],
+    ] as const) {
+      const clock = fakeClock();
+      const fake = fakeHost(clock);
+      let result: boolean | null = null;
+      void runScript([{ say: 'At what heat does water boil?' }, { until: 'answer' }], fake.host, clock, () => {}, 'world').then((r) => (result = r));
+      fake.set(card);
+      await run(clock, 31_000, 100);
+      expect(result).toBe(counts);
+    }
+  });
+
   it('does not count the card that was up before the sentence was said', async () => {
     const clock = fakeClock();
     const fake = fakeHost(clock);

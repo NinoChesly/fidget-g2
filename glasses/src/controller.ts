@@ -76,6 +76,11 @@ export interface Controller {
   shown(): void;                                     // the stage has shown the card that is up whole
 }
 
+/** Whether an answer's words are still coming. */
+function writing(c: Extract<Card, { k: 'answer' }>): boolean {
+  return c.source === null && c.done !== true;
+}
+
 /** Who the wearer picked, as stored: 'all', or a list of chat ids; null for anything else. */
 function pickedOf(stored: string): Picked | null {
   let value: unknown;
@@ -224,7 +229,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** Whether a card waits for the lens to show it whole before its time to read runs. */
   function isRead(c: Card): c is Reading {
-    if (c.k === 'answer') return c.source !== null;
+    if (c.k === 'answer') return !writing(c);
     if (c.k === 'home') return c.state === 'done' || c.state === 'none';
     return c.k === 'source' || c.k === 'incoming';
   }
@@ -259,7 +264,7 @@ export function createController(deps: ControllerDeps): Controller {
         }
       }
       case 'answer':
-        if (c.source === null) return { at: wordsAt + WRITING_QUIET_MS, run: expire };
+        if (writing(c)) return { at: wordsAt + WRITING_QUIET_MS, run: expire };
         return reading(c);
       case 'source':
       case 'incoming':
@@ -367,19 +372,20 @@ export function createController(deps: ControllerDeps): Controller {
       return;
     }
     if (c.k === 'catch') {
-      if (c.person === null || c.kind === null) return;
+      // A message needs its person; an answer is typed as it comes, before its person is known or when it has none.
+      if (c.kind === null || (c.kind === 'tell' && c.person === null)) return;
       if (c.kind === 'ask' && NOT_FOUND.startsWith(text.toLowerCase())) {
         catchEventAt = clock.now();
         schedule();
         return;
       }
       wordsAt = clock.now();
-      show(c.kind === 'tell'
+      show(c.kind === 'tell' && c.person !== null
         ? { k: 'draft', id: null, person: c.person, text, state: 'writing' }
         : { k: 'answer', person: c.person, text, source: null });
       return;
     }
-    if ((c.k === 'draft' && c.state === 'writing') || (c.k === 'answer' && c.source === null)) {
+    if ((c.k === 'draft' && c.state === 'writing') || (c.k === 'answer' && writing(c))) {
       wordsAt = clock.now();
       show({ ...c, text });
     }
@@ -403,8 +409,9 @@ export function createController(deps: ControllerDeps): Controller {
       return;
     }
     nowOpen = false;
-    if (e.person === null || e.source === null) return;
-    show({ k: 'answer', person: e.person, text: e.text, source: e.source });
+    show(e.person !== null && e.source !== null
+      ? { k: 'answer', person: e.person, text: e.text, source: e.source }
+      : { k: 'answer', person: e.person, text: e.text, source: null, done: true });
   }
 
   /** The recent direct chats for the phone page, and who of them may reach the lens. */
@@ -645,12 +652,13 @@ export function createController(deps: ControllerDeps): Controller {
       case 'draft':
         return pressDraft(c, p);
       case 'answer':
-        if (c.source === null) {
+        if (writing(c)) {
           // Closing an answer still being written also ends its line, so the finished answer does not light the lens again.
           session.send({ t: 'drop' });
           return dark();
         }
         if (p === 'tap' && c.leaving === true) return keep(c);
+        if (c.person === null || c.source === null) return dark();
         if (p === 'tap') return show({ k: 'source', person: c.person, text: c.text, source: c.source });
         if (p === 'up' && c.person.others > 0) {
           other(c.person);

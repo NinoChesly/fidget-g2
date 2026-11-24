@@ -101,6 +101,13 @@ function gallery(): Step[] {
     { show: { k: 'incoming', person: sophia, message: theirs('Sophia Lind', 0, VENUE_CALLED), gist: 'She needs the headcount by noon tomorrow to keep Saturday.' } }, { rest: 4000 },
     { show: { k: 'incoming', person: mia, message: theirs('Mia Korhonen', 0, 'I got us the table by the window.'), gist: null, leaving: true } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
+    // Answers that are not about one chat: short, as long as they get, the one that needs something live, and leaving.
+    { show: { k: 'answer', person: null, text: 'Water boils at 100 degrees at sea level.', source: null, done: true } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'answer', person: null, text: 'A marathon is 42.195 kilometres, a distance fixed for the 1908 London Olympics so the race could finish in front of the royal box.', source: null, done: true } }, { rest: 7000 },
+    { show: { k: 'answer', person: null, text: "I can't see live weather, so I don't know if it will rain tonight.", source: null, done: true } }, { rest: 5000 },
+    { show: { k: 'answer', person: null, text: 'Water boils at 100 degrees at sea level.', source: null, done: true, leaving: true } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
     // A tap on the dark lens: the home card, its bars, then who is waiting, short and long.
     { show: { k: 'home', text: '', state: 'waiting' } }, { rest: 3000 },
     { show: { k: 'home', text: 'Nobody is waiting on you.', state: 'done' } }, { rest: 4000 },
@@ -144,12 +151,12 @@ function waitFor(clock: Clock, ok: () => boolean, ms: number): Promise<boolean> 
   });
 }
 
-/** Whether the card an until waits for is up: a new card of that kind, and a draft or an answer only once it is complete and shown. */
+/** Whether the card an until waits for is up: a new card of that kind, and a draft or an answer only once it is complete (an answer with its source, or done with none) and shown. */
 function counts(k: Card['k'], c: ScriptHost, before: Card): boolean {
   const card = c.card();
   if (card === before || card.k !== k) return false;
   if (card.k === 'draft') return card.state === 'waiting' && c.settled();
-  if (card.k === 'answer') return card.source !== null && c.settled();
+  if (card.k === 'answer') return (card.source !== null || card.done === true) && c.settled();
   return true;
 }
 

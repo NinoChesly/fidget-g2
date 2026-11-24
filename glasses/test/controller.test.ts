@@ -244,6 +244,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     ['draft d2', ev({ t: 'draft', id: 'd2', person: anna, text: 'On my way.' })],
     ['answer', ev({ t: 'answer', text: ANSWER, person: mia, source })],
     ['answer about nobody', ev({ t: 'answer', text: NOBODY, person: null, source: null })],
+    ['answer with a person and no source', ev({ t: 'answer', text: ANSWER, person: anna, source: null })],
     ['notfound', ev({ t: 'notfound', person: mia })],
     ['notfound nobody', ev({ t: 'notfound', person: null })],
     ['sending d1', ev({ t: 'sending', id: 'd1' })],
@@ -352,6 +353,20 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.c.event({ t: 'words', text: 'By the' });
     })],
     ['answer', after((h) => answer(h, anna))],
+    ['answer with no person, writing', after((h) => {
+      h.c.event({ t: 'catch', kind: 'ask' });
+      h.c.event({ t: 'words', text: 'Water boils' });
+    })],
+    ['answer with no person', after((h) => {
+      h.c.event({ t: 'catch', kind: 'ask' });
+      h.c.event({ t: 'answer', text: 'Water boils at 100 degrees.', person: null, source: null });
+    })],
+    ['answer with no person, leaving', after((h) => {
+      h.c.event({ t: 'catch', kind: 'ask' });
+      h.c.event({ t: 'answer', text: 'Water boils at 100 degrees.', person: null, source: null });
+      h.c.shown();
+      h.clock.advance(6000);
+    })],
     ['source', after((h) => {
       answer(h, anna);
       h.c.input({ t: 'tap' });
@@ -1694,5 +1709,80 @@ describe('who can reach the lens', () => {
       await h.c.start();
       expect(h.c.hello()).not.toHaveProperty('picked');
     }
+  });
+});
+
+describe('an answer that is not about one chat', () => {
+  const WORLD = 'Water boils at 100 degrees at sea level.';
+
+  function world(h: H): void {
+    h.c.event({ t: 'catch', kind: 'ask' });
+    h.c.event({ t: 'heard', text: 'At what heat does water boil?', final: true });
+    h.c.event({ t: 'step', step: 'writing' });
+  }
+
+  it('types its words as they come, with no person, and keeps them at the answer', async () => {
+    const h = await ready();
+    world(h);
+    h.c.event({ t: 'words', text: 'Water boils' });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: 'Water boils', source: null });
+    h.c.event({ t: 'words', text: 'Water boils at 100' });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: 'Water boils at 100', source: null });
+    h.c.event({ t: 'answer', text: WORLD, person: null, source: null });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: WORLD, source: null, done: true });
+  });
+
+  it('types the words of an answer about the whole inbox before its person is known, and takes the person at the answer', async () => {
+    const h = await ready();
+    h.c.event({ t: 'catch', kind: 'ask' });
+    h.c.event({ t: 'step', step: 'reading' });
+    h.c.event({ t: 'words', text: 'Mia wrote' });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: 'Mia wrote', source: null });
+    h.c.event({ t: 'person', person: mia });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: 'Mia wrote', source: null });
+    h.c.event({ t: 'answer', text: ANSWER, person: mia, source });
+    expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
+  });
+
+  it('still holds back words that may be Not found', async () => {
+    const h = await ready();
+    world(h);
+    h.c.event({ t: 'words', text: 'Not' });
+    expect(h.card().k).toBe('catch');
+  });
+
+  it('stays for the time to read once shown whole, dims, a tap keeps it, and a tap or a swipe closes it', async () => {
+    const h = await ready();
+    world(h);
+    h.c.event({ t: 'answer', text: WORLD, person: null, source: null });
+    h.c.shown();
+    h.clock.advance(6000 + 60 * WORLD.length - 2000);
+    expect(h.card()).toMatchObject({ k: 'answer', done: true, leaving: true });
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: WORLD, source: null, done: true });
+    for (const t of ['tap', 'up', 'down'] as const) {
+      const g = await ready();
+      world(g);
+      g.c.event({ t: 'answer', text: WORLD, person: null, source: null });
+      g.c.input({ t });
+      expect(g.card().k).toBe('dark');
+      expect(g.written).toEqual([]);
+    }
+  });
+
+  it('ends its line when closed while it is still being written', async () => {
+    const h = await ready();
+    world(h);
+    h.c.event({ t: 'words', text: 'Water' });
+    h.c.input({ t: 'down' });
+    expect(h.card().k).toBe('dark');
+    expect(h.written).toEqual([{ t: 'drop' }]);
+  });
+
+  it('shows an answer with no person that comes with no words before it', async () => {
+    const h = await ready();
+    world(h);
+    h.c.event({ t: 'answer', text: WORLD, person: null, source: null });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: WORLD, source: null, done: true });
   });
 });

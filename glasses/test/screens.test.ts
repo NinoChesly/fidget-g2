@@ -598,3 +598,37 @@ describe('a new message', () => {
     expect(motionFor({ k: 'incoming', person: mia, message: short, gist: null })).toEqual({ pose: 'todo', frames: [0, 1, 0, 1, 0], ms: 430, loop: false, arrive: 'idle' });
   });
 });
+
+describe('an answer that is not about one chat', () => {
+  const WORLD = 'Water boils at 100 degrees at sea level.';
+
+  it('is titled Fidget with the lightbulb, with no network, no under line and no hint, and its words typed', () => {
+    for (const card of [
+      { k: 'answer', person: null, text: WORLD, source: null },
+      { k: 'answer', person: null, text: WORLD, source: null, done: true },
+    ] as Card[]) {
+      const s = screen(card);
+      expect([s.title.text, s.title.mark, s.right.text, s.under.text, s.hint]).toEqual([`${M}Fidget`, 'bulb', '', '', '']);
+      expect(s.words).toEqual({ text: WORLD, full: WORLD, level: 4, pace: 22 });
+    }
+  });
+
+  it('shows the words of an answer about the whole inbox the same way until its person is known', () => {
+    expect(screen({ k: 'answer', person: null, text: 'Mia wrote', source: null }).title.text).toBe(`${M}Fidget`);
+  });
+
+  it('shows a person with no source as found, with the network and no hint', () => {
+    const s = screen({ k: 'answer', person: mia, text: WORLD, source: null, done: true });
+    expect([s.title.text, s.right.text, s.under.text, s.hint]).toEqual([`${M}Found it`, 'Telegram', '', '']);
+  });
+
+  it('dims when it is leaving, and a tap keeps it', () => {
+    const s = screen({ k: 'answer', person: null, text: WORLD, source: null, done: true, leaving: true });
+    expect([s.words.level, s.hint]).toEqual([3, 'tap: keep it']);
+  });
+
+  it('Fidget reads while it is written, and has the idea once it is done', () => {
+    expect(motionFor({ k: 'answer', person: null, text: 'x', source: null })).toEqual({ pose: 'read', frames: [0, 1], ms: 320, loop: true });
+    expect(motionFor({ k: 'answer', person: null, text: 'x', source: null, done: true })).toEqual({ pose: 'idea', frames: [0, 1, 0, 1, 0], ms: 430, loop: false });
+  });
+});

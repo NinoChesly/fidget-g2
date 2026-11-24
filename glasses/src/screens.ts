@@ -201,12 +201,15 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         under: line(card.certain ? 'It did not go. Say it again.' : 'It may have gone. Check the chat.', 4), hint: 'swipe: close',
       };
     case 'answer': {
-      const base = { title: 'Found it', mark: 'bulb' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED };
-      if (card.source === null) return base;
+      const base = { title: 'Found it', mark: 'bulb' as const, words: card.text, wordsLevel: 4 as const, pace: TYPED };
+      // Not about one chat (or its person is not known yet): Fidget's own words, with no network and nothing to open.
+      if (card.person === null) return { ...base, title: 'Fidget' };
+      if (card.source === null) return { ...base, right: net(card.person) };
       const said = when(card.source.at, at.now, at.zone);
       const name = from(card.source, card.person);
       return {
         ...base,
+        right: net(card.person),
         under: line(said === '' ? `${name}.` : `${name}, ${said}.`, 2),
         hint: card.person.others > 0 ? `tap: the message${DOT}up: another chat` : 'tap: the message',
       };
@@ -337,7 +340,8 @@ export function motionFor(card: Card): Motion | null {
     case 'sent':
       return move('done', [1, 2], 330, false);
     case 'answer':
-      return card.source === null ? move('read', [0, 1], 320, true) : move('back', [0, 1, 0, 1, 0, 1, 0], 450, false);
+      if (card.source !== null) return move('back', [0, 1, 0, 1, 0, 1, 0], 450, false);
+      return card.done === true ? move('idea', [0, 1, 0, 1, 0], 430, false) : move('read', [0, 1], 320, true);
     case 'source':
       return move('read', [0, 1, 0, 1, 0], 430, false);
     case 'incoming':
