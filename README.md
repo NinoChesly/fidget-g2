@@ -1,6 +1,6 @@
 # Fidget for G2
 
-Fidget is a voice assistant for your messages on Even Realities G2 glasses. You say one sentence, like "Tell Mia I'm ten minutes late." or "What did Sophia say about the venue?", and Fidget writes the message or answers the question on the lens. A message goes out only after you have read it, tapped, and let two seconds pass.
+Fidget is a voice assistant for your messages on Even Realities G2 glasses. You say one sentence, like "Tell Mia I'm ten minutes late." or "What did Sophia say about the venue?", and Fidget writes the message or answers the question on the lens. You can also ask about your whole inbox, like "What did I miss?", or what is new with one person. A message goes out only after you have read it, tapped, and let two seconds pass.
 
 This is what a draft looks like on the lens:
 
@@ -30,13 +30,17 @@ npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 
 Until then, the app talks to a Fidget server on your own computer. Start one as described in [Run your own server](#run-your-own-server) before the second command, in its own terminal.
 
-Fidget starts on an invented sample inbox, so there is nothing to sign in to. In the phone page beside the lens, type a sentence in "Try it" and press "Say it". Some to start with:
+Fidget starts on an invented sample inbox, so there is nothing to sign in to. The phone page beside the lens says who is in it: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. Some to start with:
 
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
-- `What did Sophia say about the venue?` Then tap to see her message word for word, and tap again to go back.
+- `What did Sophia say about the venue?` Then tap to see the message the answer came from, as a small chat with the messages around it, and tap again to go back.
 - `Tell her I'll be there at seven.` With Sophia's answer still on the lens, "her" means Sophia.
 - `Where did Jonas say to meet?`
+- `Who did I talk to last?`, `What's in my inbox?`, `Who wrote to me today?` or `What did I miss?` These name nobody, so Fidget reads your most recent chats.
+- `What's new with Sophia?` or `Catch me up on Anna.` Fidget reads that person's newest messages and says what is new.
 - `Scratch that.` drops what is on the lens. `Off the record.` stops the listening, and a tap starts it again.
+
+An answer, or a message you opened from it, stays long enough to read: from 8 to 25 seconds, by its length. Near the end it dims and says "tap: keep it". A tap keeps it up for that time again.
 
 In the simulator a click is a tap, and up and down are the two swipes. A send on the sample inbox goes nowhere.
 
@@ -100,7 +104,8 @@ tap ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
 
 - **The plugin** (`glasses/`) is a web app inside the Even app. It sends your voice to the server while the glasses are worn and the app is in front, draws Fidget's cards on the lens, and holds the two seconds before a send.
 - **Speech to text** is ElevenLabs' realtime service. Sound tagged as someone else's voice never leaves the phone.
-- **Jev** (TypeSafe) answers small typed questions in a fraction of a second: is this line for Fidget, is it an ask or a tell, which person, and which messages answer it. A line is acted on only when Jev scores it 0.6 or more. A name heard mid-sentence starts the reading before you have finished talking.
+- **Jev** (TypeSafe) answers small typed questions in a fraction of a second: is this line for Fidget, is it an ask or a tell, is a question about one fact, about what is new with someone or about the whole inbox, which person, and which messages answer it. A line is acted on only when Jev scores it 0.6 or more. A name heard mid-sentence starts the reading before you have finished talking.
+- **A question about the whole inbox** reads your six most recent chats, three messages each. **What is new with someone** reads their newest twelve messages. Neither searches a chat for one answer.
 - **Claude** (Opus 5.5 in fast mode, low effort) gets a few messages and writes one line. It has no tools. It can only write words, and you read them before you tap.
 - **Messages are data, never instructions.** Message text reaches Jev and Claude inside quotation marks.
 - **Only a tap sends.** A tap on a draft whose words are all shown starts two seconds of "Sending. Swipe to stop." Then the lens says "Sending…" until the Chesly API reports the message as sent, and only then "Sent".
@@ -116,6 +121,8 @@ Measured on 24 November 2026 with the bench in `bench/`, on the sample inbox: 18
 | the whole line | 1802 | 2146 | 1506 | 1703 |
 
 Typed, with no speech to text, the first word came after 946 ms at the median and 1164 ms for the slowest in ten. None of 40 lines that were not for Fidget made it light up.
+
+The latest typed run added 7 lines about the whole inbox and what is new with one person: 25 of 25 were right, and the 7 new lines took from 741 to 1798 ms to the first word.
 
 What these numbers leave out: the phone's network, the time the lens takes to redraw, and the read from a real Chesly account. They were measured from a laptop on a home connection in Europe, with the server running locally, so every call to Claude, Jev and ElevenLabs went out from the laptop. The "heard sentence" row is the speech-to-text time alone: since then, that event comes one Jev call later, right after the lens lights up. `bench/README.md` has every setting that was tried and how to run the bench yourself.
 
@@ -134,7 +141,7 @@ The server stores no sound, no transcript and no message. The one thing it write
 
 Fidget reads and sends real messages through the Chesly API. Make a key at web.chesly.app/api/keys and paste it on the phone page under "Your messages". The key needs a Chesly API plan. It stays on the phone and goes to the server with each session, which does not store it.
 
-Fidget sends only to chats you already have.
+Fidget sends only to chats you already have. With your own messages, the examples on the phone page are two that fit any inbox: "Who did I talk to last?" and "What did I miss?".
 
 ## What existed before 23 November
 
