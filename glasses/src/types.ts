@@ -6,6 +6,8 @@ export type PoseName = 'idle' | 'hears' | 'catch' | 'idea' | 'todo' | 'done' | '
 export type Dim = 0 | 1 | 2 | 3;                              // 0 is full brightness
 
 export interface Line { text: string; level: Level; flash?: number }   // flash: when this line's text changes on a lit card it shows at level 4 for that many ms, then at its level
+export interface ChatCard { text: string; mine: boolean; level: Level; border: number; lines: number; keep: number }   // border: its colour, 0 to 15; lines: the most it may take; keep: when the cards do not all fit, the lowest gives way first
+export interface Chat { cards: ChatCard[]; source: number; time: Line }   // source: the card the time line sits under
 export interface Screen {
   title: Line & { mark: Mark; markLevel: Level };   // the mark has its own brightness
   right: Line;
@@ -15,6 +17,7 @@ export interface Screen {
   hint: string;
   fidget: { pose: PoseName; frame: number; dim: Dim } | null;
   menu: { id: number; name: string }[];
+  chat?: Chat;   // a message view: the chat as cards, in place of the words, under and step lines
 }
 
 export interface Motion { pose: PoseName; frames: number[]; ms: number; loop: boolean; arrive?: PoseName }   // the frames Fidget shows in order and how long each stays; arrive: the pose he shows while the lights come on
@@ -41,7 +44,8 @@ export type Input =
 export const MENU = { record: 1, listen: 2 } as const;
 
 // Shapes that parts built side by side share (the bridge and the pictures are written in Tasks 2 and 3, and used in Task 5)
-export interface TextBox { id: number; name: string; x: number; y: number; w: number; h: number; text: string; level: Level; z: number; capture?: boolean }
+export interface Border { width: number; color: number; radius: number; padding: number }   // width 0 to 5, color 0 to 15, radius 0 to 10, padding 0 to 32
+export interface TextBox { id: number; name: string; x: number; y: number; w: number; h: number; text: string; level: Level; z: number; capture?: boolean; border?: Border }
 export interface PictureBox { id: number; name: string; x: number; y: number; w: number; h: number; z: number }
 export interface Page { texts: TextBox[]; pictures: PictureBox[]; menu: { id: number; name: string }[] }
 export interface Bridge {

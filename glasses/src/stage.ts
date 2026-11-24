@@ -5,7 +5,7 @@
 // from the clock; a timer only wakes the stage, so a stalled one catches up on the next wake.
 
 import type { Clock } from './clock';
-import type { Card, Dim, Level, Line, Motion, PoseName, Screen } from './types';
+import type { Card, Chat, Dim, Level, Line, Motion, PoseName, Screen } from './types';
 
 const LIGHT_STEP_2 = 90;            // title and mark at 2, the right label on, Fidget at dim 1
 const LIGHT_STEP_3 = 190;           // title and mark at their own levels, Fidget at dim 0
@@ -85,6 +85,12 @@ function unitMs(r: Reveal, i: number): number {
 /** One step down to dark: above 2 a line drops to its level minus 2, 3, then 4; at 2 or under it loses one a step. */
 function stepDown(level: Level, step: number): Level {
   return Math.max(0, level > 2 ? level - 1 - step : level - step) as Level;
+}
+
+/** A message view with each card's words and its time line at a new level. Borders stay as they are: they cannot change without a new page. */
+function chatAt(chat: Chat | undefined, level: (l: Level) => Level): { chat?: Chat } {
+  if (chat === undefined) return {};
+  return { chat: { ...chat, cards: chat.cards.map((c) => ({ ...c, level: level(c.level) })), time: { ...chat.time, level: level(chat.time.level) } } };
 }
 
 function sameMotion(a: Motion | null, b: Motion | null): boolean {
@@ -246,6 +252,7 @@ export function createStage(deps: {
       hint: hintOn ? b.hint : '',
       fidget: fidgetAt(b, t, e),
       menu: b.menu,
+      ...chatAt(b.chat, (l) => Math.min(cap, l) as Level),
     };
   }
 
@@ -261,6 +268,7 @@ export function createStage(deps: {
       step: down(from.step),
       hint: '',
       fidget: from.fidget && { ...from.fidget, dim: step as Dim },
+      ...chatAt(from.chat, (l) => stepDown(l, step)),
     };
   }
 

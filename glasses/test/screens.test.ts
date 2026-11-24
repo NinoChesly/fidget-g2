@@ -13,7 +13,10 @@ const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'c1', oth
 const mias: Person = { ...mia, others: 1 };
 const sophia: Person = { name: 'Sophia Lind', network: 'slack', chat: 'c2', others: 0 };
 const sophias: Person = { ...sophia, others: 2 };
-const said: Source = { from: 'Sophia Lind', network: 'slack', at: '2026-11-23T21:14:00Z', text: 'By the station clock, at 17:40.', mine: false, thread: [], hit: 0 };
+const said: Source = {
+  from: 'Sophia Lind', network: 'slack', at: '2026-11-23T21:14:00Z', text: 'By the station clock, at 17:40.', mine: false,
+  thread: [{ from: 'Sophia Lind', mine: false, at: '2026-11-23T21:14:00Z', text: 'By the station clock, at 17:40.' }], hit: 0,
+};
 
 type L = [string, Level];
 interface Row {
@@ -76,8 +79,8 @@ describe('the copy, one case per row', () => {
       row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: the message', pose: 'back' })],
     ['answer, others over 0', { k: 'answer', person: sophias, text: 'By the station clock, at 17:40.', source: said },
       row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: the message  ·  up: another chat', pose: 'back' })],
-    ['source', { k: 'source', person: sophia, text: 'By the station clock, at 17:40.', source: { ...said, text: 'Meet me by the station clock, at 17:40.' } },
-      row({ title: [`${M}Sophia wrote`, 4], mark: 'bulb', right: ['Slack', 1], words: ['Meet me by the station clock, at 17:40.', 4], under: ['Yesterday at 21:14.', 2], hint: 'tap: back', pose: 'read' })],
+    ['source', { k: 'source', person: sophia, text: 'By the station clock, at 17:40.', source: said },
+      row({ title: [`${M}Sophia`, 4], mark: 'bulb', right: ['Slack', 1], words: ['', 0], hint: 'tap: back', pose: 'read' })],
     ['notfound, with a person', { k: 'notfound', person: sophia, heard: 'What did Sophia say about the boat?' },
       row({ title: [`${M}Not found`, 4], mark: 'bulb', right: ['Slack', 1], words: ['What did Sophia say about the boat?', 2], under: ['Nothing about that from Sophia.', 4], pose: 'lost' })],
     ['notfound, no person', { k: 'notfound', person: null, heard: 'What did they say about the boat?' },
@@ -120,12 +123,18 @@ describe('the copy, one case per row', () => {
   it('takes the source sender for {From}, and the person when the sender is empty', () => {
     const s = screen({ k: 'answer', person: mia, text: 'Yes.', source: { ...said, from: '', network: 'telegram' } });
     expect(s.under.text).toBe('Mia, yesterday at 21:14.');
-    expect(screen({ k: 'source', person: mia, text: 'Yes.', source: { ...said, from: '' } }).title.text).toBe(`${M}Mia wrote`);
+  });
+
+  it('titles a message view {Who}', () => {
+    expect(screen({ k: 'source', person: mia, text: 'Yes.', source: { ...said, from: '' } }).title.text).toBe(`${M}Mia`);
+    expect(screen({ k: 'source', person: sophias, text: 'Yes.', source: said }).title.text).toBe(`${M}Sophia Lind`);
   });
 
   it('keeps the words on one line of spaces, whatever the inbox sent', () => {
-    const s = screen({ k: 'source', person: sophia, text: 'x', source: { ...said, text: '  By the clock.\n\nAt 17:40. ' } });
+    const s = screen({ k: 'answer', person: sophia, text: '  By the clock.\n\nAt 17:40. ', source: said });
     expect(s.words.text).toBe('By the clock. At 17:40.');
+    const thread = [{ ...said.thread[0], text: '  By the clock.\n\nAt 17:40. ' }];
+    expect(screen({ k: 'source', person: sophia, text: 'x', source: { ...said, thread } }).chat?.cards[0].text).toBe('By the clock. At 17:40.');
   });
 });
 
@@ -166,6 +175,24 @@ describe('a catch shows its progress in the under and step lines', () => {
     expect([s.step.text, s.step.level]).toEqual([text, 2]);
   });
 
+  it.each(['reading', 'further'] as const)('a question about the whole inbox, %s: looking through your chats', (step) => {
+    const s = screen({ k: 'catch', kind: 'ask', heard: "What's in my inbox?", person: null, step });
+    expect([s.under.text, s.under.level]).toEqual(['└  looking through your chats…', 2]);
+    expect([s.step.text, s.step.level]).toEqual(['', 0]);
+    expect(s.right.text).toBe('');
+  });
+
+  it('a question about the whole inbox, writing: the step line as usual', () => {
+    const s = screen({ k: 'catch', kind: 'ask', heard: "What's in my inbox?", person: null, step: 'writing' });
+    expect([s.under.text, s.under.level]).toEqual(['└  looking through your chats…', 2]);
+    expect([s.step.text, s.step.level]).toEqual(['└  writing it…', 2]);
+  });
+
+  it('a message with no person, reading: both lines empty, as before', () => {
+    const s = catchAt(null, 'reading');
+    expect([s.under.text, s.step.text]).toEqual(['', '']);
+  });
+
   it.each([
     [null, 'catch'], ['finding', 'dig'], ['reading', 'dig'], ['further', 'dig'], ['writing', 'read'],
   ] as const)('at step %s Fidget is %s', (step, pose) => {
@@ -173,22 +200,64 @@ describe('a catch shows its progress in the under and step lines', () => {
   });
 });
 
-describe('a source and the message before it', () => {
-  const base: Source = { from: 'Jonas Berg', network: 'discord', at: '2026-11-20T09:12:00Z', text: 'By the north gate.', mine: false, thread: [], hit: 0 };
-  const hit = { from: 'Jonas Berg', mine: false, at: base.at, text: base.text };
-  base.thread = [hit];
+describe('a message view', () => {
   const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'c3', others: 0 };
+  const at = '2026-11-20T09:12:00Z';
+  const thread = [
+    { from: 'Jonas Berg', mine: false, at: '2026-11-20T09:02:00Z', text: 'Are we still on for Friday?' },
+    { from: '', mine: true, at: '2026-11-20T09:05:00Z', text: 'Yes. Where do we meet?' },
+    { from: 'Jonas Berg', mine: false, at, text: '  By the north gate,\nat ten. ' },
+    { from: 'Jonas Berg', mine: false, at: '2026-11-20T09:13:00Z', text: 'Bring a coat.' },
+  ];
+  const source: Source = { from: 'Jonas Berg', network: 'discord', at, text: 'By the north gate, at ten.', mine: false, thread, hit: 2 };
+  const view = (s: Source) => screen({ k: 'source', person: jonas, text: 'At the north gate.', source: s });
 
-  it('without before, the step line is empty', () => {
-    const s = screen({ k: 'source', person: jonas, text: 'At the north gate.', source: base });
-    expect([s.step.text, s.step.level]).toEqual(['', 0]);
-    expect(s.under.text).toBe('On Friday at 09:12.');
-    expect(s.right.text).toBe('Discord');
+  it('shows the thread as cards, the source message bright and up to three lines, the others dim and one line', () => {
+    const chat = view(source).chat;
+    expect(chat?.cards).toEqual([
+      { text: 'Are we still on for Friday?', mine: false, level: 2, border: 3, lines: 1, keep: 1 },
+      { text: 'Yes. Where do we meet?', mine: true, level: 2, border: 3, lines: 1, keep: 3 },
+      { text: 'By the north gate, at ten.', mine: false, level: 4, border: 15, lines: 3, keep: 4 },
+      { text: 'Bring a coat.', mine: false, level: 2, border: 3, lines: 1, keep: 2 },
+    ]);
+    expect(chat?.source).toBe(2);
   });
 
-  it('with before, the step line shows who wrote it and what', () => {
-    const s = screen({ k: 'source', person: jonas, text: 'At the north gate.', source: { ...base, thread: [{ from: 'Sophia Lind', mine: false, at: '2026-11-20T09:10:00Z', text: 'Where do we meet?' }, hit], hit: 1 } });
-    expect([s.step.text, s.step.level]).toEqual(['Sophia: Where do we meet?', 1]);
+  it('gives way with the second message before the source first, then the one after it, then the one before it', () => {
+    const cards = view(source).chat?.cards ?? [];
+    const order = cards.map((c, i) => [c.keep, i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+    expect(order).toEqual([0, 3, 1, 2]);
+  });
+
+  it('keeps the source message last when it opens or ends the thread', () => {
+    const first = view({ ...source, hit: 0 }).chat?.cards.map((c) => c.keep);
+    expect(first?.[0]).toBe(4);
+    expect(Math.max(...(first ?? []).slice(1))).toBeLessThan(4);
+    const last = view({ ...source, hit: 3 }).chat?.cards.map((c) => c.keep);
+    expect(last?.[3]).toBe(4);
+    expect(last?.[2]).toBe(3);
+  });
+
+  it('puts the time under the source card at level 1, with a capital and no full stop', () => {
+    expect(view(source).chat?.time).toEqual({ text: 'On Friday at 09:12', level: 1 });
+    expect(view({ ...source, at: '' }).chat?.time).toEqual({ text: '', level: 0 });
+  });
+
+  it('shows the source message alone when the thread does not hold it', () => {
+    for (const s of [{ ...source, thread: [] }, { ...source, hit: 4 }, { ...source, hit: -1 }]) {
+      expect(view({ ...s, mine: true }).chat?.cards).toEqual([{ text: 'By the north gate, at ten.', mine: true, level: 4, border: 15, lines: 3, keep: 1 }]);
+      expect(view(s).chat?.source).toBe(0);
+    }
+  });
+
+  it('has no words, under or step line, and the hint tap: back', () => {
+    const s = view(source);
+    expect([s.words.text, s.words.full, s.words.pace, s.under.text, s.step.text, s.hint]).toEqual(['', '', 0, '', '', 'tap: back']);
+  });
+
+  it('is the only screen with a chat', () => {
+    expect(screen({ k: 'answer', person: jonas, text: 'x', source }).chat).toBeUndefined();
+    expect(DARK.chat).toBeUndefined();
   });
 });
 
@@ -274,7 +343,7 @@ describe('pace, flash and the mark level', () => {
     [{ k: 'failed', person: p, text: 'x', certain: false }, 0, 'word'],
     [{ k: 'answer', person: p, text: 'x', source: null }, 22, 'letter'],
     [{ k: 'answer', person: p, text: 'x', source: said }, 22, 'letter'],
-    [{ k: 'source', person: p, text: 'x', source: said }, 170, 'word'],
+    [{ k: 'source', person: p, text: 'x', source: said }, 0, 'word'],
     [{ k: 'notfound', person: p, heard: 'x' }, 0, 'word'],
     [{ k: 'gone', text: 'x', why: 'scratched', person: mia }, 0, 'word'],
     [{ k: 'offrecord' }, 0, 'word'],
@@ -397,7 +466,7 @@ describe('words', () => {
     expect(when('not a date', NOW, 'UTC')).toBe('');
     expect(clock('not a date', 'UTC')).toBe('');
     expect(screen({ k: 'answer', person: sophia, text: 'x', source: { ...said, at: '' } }).under.text).toBe('Sophia.');
-    expect(screen({ k: 'source', person: sophia, text: 'x', source: { ...said, at: '' } }).under.text).toBe('');
+    expect(screen({ k: 'source', person: sophia, text: 'x', source: { ...said, at: '' } }).chat?.time.text).toBe('');
     expect(screen({ k: 'sent', person: mia, text: 'x', at: '', sample: false, count: 2 }).under.text).toBe('That makes 2 sent today.');
   });
 });

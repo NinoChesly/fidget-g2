@@ -115,6 +115,14 @@ function screen(card: Card): Screen {
         words: { text: card.text, full: card.text, level: 4, pace: 170, by: 'word' },
         under: { text: 'Today at 14:05.', level: 2 },
         hint: 'tap: back',
+        chat: {
+          cards: [
+            { text: 'Where?', mine: true, level: 2, border: 3, lines: 1, keep: 1 },
+            { text: card.source.text, mine: false, level: 4, border: 15, lines: 3, keep: 2 },
+          ],
+          source: 1,
+          time: { text: 'Today at 14:05', level: 1 },
+        },
       };
     case 'offrecord':
       return {
@@ -738,6 +746,32 @@ describe('going dark', () => {
     const after = shown.slice(from);
     expect(after.map((x) => x.t)).toEqual([10_100, 10_190, 10_290, 10_530]);
     expect(after.map((x) => x.s.title.level)).toEqual([1, 2, 4, 4]);
+  });
+});
+
+describe('a message view', () => {
+  const view: Card = { k: 'source', person: ada, text: 'x', source: { from: 'Ada Lind', network: 'telegram', text: 'At the gate.', at: '2026-11-24T14:05:00Z', mine: false, thread: [], hit: 0 } };
+  const levels = (s: Screen) => [...(s.chat?.cards.map((c) => c.level) ?? []), s.chat?.time.level];
+
+  it('lights its cards up with the title, in three steps, and keeps their borders', () => {
+    const { clock, shown, stage } = setup();
+    stage.set(view);
+    clock.advance(200);
+    expect(shown.filter(({ t }) => t <= 190).map(({ t, s }) => [t, levels(s)])).toEqual([
+      [0, [1, 1, 1]],
+      [90, [2, 2, 1]],
+      [190, [2, 4, 1]],
+    ]);
+    for (const { s } of shown) expect(s.chat?.cards.map((c) => c.border)).toEqual([3, 15]);
+  });
+
+  it('fades its cards and its time line with the rest, in three steps of 90 ms', () => {
+    const { clock, shown, stage, settle } = setup();
+    settle(view);
+    stage.set({ k: 'dark' });
+    clock.advance(270);
+    expect(shown.slice(0, 3).map(({ s }) => levels(s))).toEqual([[1, 2, 0], [0, 1, 0], [0, 0, 0]]);
+    expect(shown[3].s).toEqual(screen({ k: 'dark' }));
   });
 });
 

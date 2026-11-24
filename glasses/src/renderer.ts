@@ -1,5 +1,5 @@
 import { getTextWidth, measureTextWrap } from '@evenrealities/pretext';
-import type { Art, Bridge, Level, Mark, Page, PictureBox, Screen, TextBox } from './types';
+import type { Art, Bridge, Chat, Level, Mark, Page, PictureBox, Screen, TextBox } from './types';
 
 export interface Measure { width(text: string): number; lines(text: string, width: number): number }
 
@@ -91,6 +91,101 @@ const HINT = { y: 258, w: 360, cut: 356, level: 1 as Level };
 const FIDGET = { x: 376, y: 218, w: 192, h: 64 };
 const MARK = { x: 8, y: 9, w: 20, h: 20 };
 
+// A message view's cards, as in the chat look the owner chose: a 1 px border with 6 px corners and 4 px of padding,
+// so a one-line card is 37 px tall; two spaces before every line give the room inside, the same on both sides.
+const CARD = { border: 1, radius: 6, padding: 4, widest: 442, gap: 6, top: BODY, bottom: 212, most: 4 };
+const CARD_INSET = CARD.border + CARD.padding;
+const INDENT = '  ';
+const TIME = { room: 27, slack: 6 };   // the time line under the source card takes one line before the next card's gap
+
+type Box<T> = Omit<T, 'z'>;
+
+/** A greedy wrap at spaces, each line at most the widest a card holds; a word wider than that stays on a line of its own. */
+function wrap(measure: Measure, words: string[]): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const next = line === '' ? word : `${line} ${word}`;
+    if (line !== '' && measure.width(next) > CARD.widest) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line !== '') lines.push(line);
+  return lines;
+}
+
+/** Two lines as even as the words allow, so no word is left alone on the second; null when no split fits. */
+function even(measure: Measure, words: string[]): string[] | null {
+  let best: string[] | null = null;
+  let widest = Infinity;
+  for (let at = words.length - 1; at > 0; at--) {
+    const pair = [words.slice(0, at).join(' '), words.slice(at).join(' ')];
+    const w = Math.max(...pair.map((l) => measure.width(l)));
+    if (w <= CARD.widest && w < widest) {
+      best = pair;
+      widest = w;
+    }
+  }
+  return best;
+}
+
+/** A message as a card's lines: at most `most`, the last cut after a whole word with … when it does not fit. */
+function cardLines(measure: Measure, text: string, most: number): string[] {
+  const words = text.split(' ').filter((word) => word !== '');
+  const lines = wrap(measure, words);
+  if (lines.length === 2 && most >= 2) {
+    const pair = even(measure, words);
+    if (pair !== null) return pair;
+  }
+  const out: string[] = [];
+  for (const [i, l] of lines.entries()) {
+    if (i === most - 1 || measure.width(l) > CARD.widest) {
+      out.push(fit(measure, lines.slice(i).join(' '), CARD.widest, 1));
+      break;
+    }
+    out.push(l);
+  }
+  return out.length === 0 ? [''] : out;
+}
+
+/** The cards between y 44 and y 212, the ones least worth keeping given way, and the time line under the source card. */
+function layChat(chat: Chat, measure: Measure): Box<TextBox>[] {
+  const room = CARD_INSET + measure.width(INDENT);
+  const time = fit(measure, chat.time.text, WIDE.cut, 1);
+  const cards = chat.cards.map((card, i) => {
+    const lines = cardLines(measure, card.text, card.lines);
+    const w = Math.ceil(Math.max(...lines.map((l) => measure.width(l)))) + 2 * room;
+    return { card, i, lines, w, h: LINE * lines.length + 2 * CARD_INSET };
+  });
+  const height = (shown: typeof cards) =>
+    shown.reduce((sum, c) => sum + c.h + (c.i === chat.source && time !== '' ? TIME.room : 0), 0) + CARD.gap * (shown.length - 1);
+  let shown = [...cards].sort((a, b) => b.card.keep - a.card.keep).slice(0, CARD.most);
+  while (shown.length > 1 && height(shown) > CARD.bottom - CARD.top) shown = shown.slice(0, -1);
+  shown.sort((a, b) => a.i - b.i);
+
+  const boxes: Box<TextBox>[] = [];
+  let y = CARD.top;
+  for (const [n, c] of shown.entries()) {
+    const x = c.card.mine ? RIGHT.end - c.w : EDGE;
+    boxes.push({
+      id: 8 + n, name: `card${n + 1}`, x, y, w: c.w, h: c.h,
+      text: c.lines.map((l) => INDENT + l).join('\n'), level: c.card.level,
+      border: { width: CARD.border, color: c.card.border, radius: CARD.radius, padding: CARD.padding },
+    });
+    y += c.h;
+    if (c.i === chat.source && time !== '') {
+      const w = Math.ceil(measure.width(time));
+      boxes.push({ id: 6, name: 'time', x: c.card.mine ? RIGHT.end - room - w : EDGE + room, y, w: w + TIME.slack, h: ROW, text: time, level: chat.time.level });
+      y += TIME.room;
+    }
+    y += CARD.gap;
+  }
+  return boxes;
+}
+
 interface Drawn {
   page: Page;
   layout: string;            // every box's id, place, size and stacking, and the menu: when it changes, the page is sent whole
@@ -105,7 +200,6 @@ function lay(screen: Screen, measure: Measure): Drawn {
   const right = one(screen.right.text, RIGHT.cut);
   const rightWidth = Math.ceil(measure.width(right));
 
-  type Box<T> = Omit<T, 'z'>;
   const pictures: Box<PictureBox>[] = [];
   if (screen.fidget) pictures.push({ id: 20, name: 'fidget', ...FIDGET });
   if (screen.title.mark) pictures.push({ id: 21, name: 'mark', ...MARK });
@@ -116,12 +210,16 @@ function lay(screen: Screen, measure: Measure): Drawn {
   if (right !== '') {
     texts.push({ id: 2, name: 'right', x: RIGHT.end - rightWidth, y: RIGHT.y, w: rightWidth + RIGHT.slack, h: RIGHT.h, text: right, level: screen.right.level });
   }
-  texts.push(
-    { id: 3, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * lines + 3, text: shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, WORDS_LINES), level: screen.words.level },
-    { id: 4, name: 'under', x: EDGE, y: BODY + LINE * lines + 6, w: WIDE.w, h: ROW, text: one(screen.under.text, WIDE.cut), level: screen.under.level },
-    { id: 5, name: 'step', x: EDGE, y: BODY + LINE * (lines + 1) + 6, w: WIDE.w, h: ROW, text: one(screen.step.text, WIDE.cut), level: screen.step.level },
-    { id: 7, name: 'hint', x: EDGE, y: HINT.y, w: HINT.w, h: ROW, text: one(screen.hint, HINT.cut), level: HINT.level },
-  );
+  if (screen.chat) {
+    texts.push(...layChat(screen.chat, measure));
+  } else {
+    texts.push(
+      { id: 3, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * lines + 3, text: shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, WORDS_LINES), level: screen.words.level },
+      { id: 4, name: 'under', x: EDGE, y: BODY + LINE * lines + 6, w: WIDE.w, h: ROW, text: one(screen.under.text, WIDE.cut), level: screen.under.level },
+      { id: 5, name: 'step', x: EDGE, y: BODY + LINE * (lines + 1) + 6, w: WIDE.w, h: ROW, text: one(screen.step.text, WIDE.cut), level: screen.step.level },
+    );
+  }
+  texts.push({ id: 7, name: 'hint', x: EDGE, y: HINT.y, w: HINT.w, h: ROW, text: one(screen.hint, HINT.cut), level: HINT.level });
 
   // stacking without gaps: pictures lowest, from 0; a page with no picture starts at 1
   let z = pictures.length > 0 ? 0 : 1;
@@ -132,7 +230,7 @@ function lay(screen: Screen, measure: Measure): Drawn {
   };
   const layout = JSON.stringify([
     page.pictures,
-    page.texts.map(({ id, x, y, w, h, z: stack, capture }) => [id, x, y, w, h, stack, capture === true]),
+    page.texts.map(({ id, x, y, w, h, z: stack, capture, border }) => [id, x, y, w, h, stack, capture === true, border ?? null]),
     page.menu,
   ]);
   const { fidget } = screen;

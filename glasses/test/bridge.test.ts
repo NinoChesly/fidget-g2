@@ -96,6 +96,16 @@ describe('drawing', () => {
     expect(container.menuObject).toBeUndefined();
   });
 
+  it('sends a card with its border, colour, corners and padding', async () => {
+    const fake = fakeSdk();
+    const card = { id: 8, name: 'card1', x: 8, y: 44, w: 286, h: 37, text: '  Hey!', level: 4 as const, z: 5, border: { width: 1, color: 15, radius: 6, padding: 4 } };
+    await openBridge(fake).page({ ...page, texts: [...page.texts, card] });
+    expect(sent(fake, 0).textObject?.[3]).toMatchObject({
+      containerID: 8, containerName: 'card1', xPosition: 8, yPosition: 44, width: 286, height: 37,
+      borderWidth: 1, borderColor: 15, borderRadius: 6, paddingLength: 4, content: '  Hey!', textColor: 4, zOrderIndex: 5,
+    });
+  });
+
   it('sends an empty text as a single space', async () => {
     const fake = fakeSdk();
     const bridge = openBridge(fake);

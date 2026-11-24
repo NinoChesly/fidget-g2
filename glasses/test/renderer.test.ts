@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRenderer, fit, pretextMeasure, wordsShown, type Measure } from '../src/renderer';
-import type { Art, Bridge, Dim, Level, Page, PoseName, Screen } from '../src/types';
+import type { Art, Bridge, Chat, ChatCard, Dim, Level, Page, PoseName, Screen, TextBox } from '../src/types';
 
 // 8 px a character, wrapping at spaces; a word wider than the line takes as many lines as it needs
 const measure: Measure = {
@@ -411,3 +411,128 @@ describe('createRenderer', () => {
     expect(r.calls.filter((c) => c.c === 'picture')).toHaveLength(2);
   });
 });
+
+describe('a message view', () => {
+  // the fake measure: 8 px a letter, so the two spaces before every line are 16 px, and a card's room on each side is 1 + 4 + 16
+  const ROOM = 21;
+  const BORDER = { width: 1, radius: 6, padding: 4 };
+  const card = (text: string, over: Partial<ChatCard> = {}): ChatCard => ({ text, mine: false, level: 2, border: 3, lines: 1, keep: 1, ...over });
+  const chatScreen = (chat: Chat): Screen => screen({
+    title: { text: '      Jonas', level: 4, mark: 'bulb', markLevel: 4 },
+    right: { text: 'Discord', level: 1 },
+    words: { text: '', full: '', level: 0, pace: 0, by: 'word' },
+    under: { text: '', level: 0 },
+    step: { text: '', level: 0 },
+    hint: 'tap: back',
+    fidget: { pose: 'read', frame: 0, dim: 0 },
+    chat,
+  });
+  const thread: Chat = {
+    cards: [
+      card('Are we still on?', { keep: 1 }),
+      card('Yes.', { mine: true, keep: 3 }),
+      card('By the north gate at ten.', { level: 4, border: 15, lines: 3, keep: 4 }),
+      card('Bring a coat.', { keep: 2 }),
+    ],
+    source: 2,
+    time: { text: 'On Friday at 09:12', level: 1 },
+  };
+  async function laid(chat: Chat): Promise<TextBox[]> {
+    const r = recorder();
+    await createRenderer(r.bridge, art, measure).show(chatScreen(chat));
+    return r.pages()[0].texts;
+  }
+  const cards = (texts: TextBox[]) => texts.filter((b) => b.name.startsWith('card'));
+
+  it("lays the cards from y 44, 6 px apart, theirs on the left and the wearer's on the right, with the time under the source card, and gives way when they do not fit", async () => {
+    const texts = await laid(thread);
+    expect(texts.map((b) => b.name)).toEqual(['title', 'right', 'card1', 'card2', 'time', 'card3', 'hint']);
+    expect(texts.slice(2, 6)).toEqual([
+      { id: 8, name: 'card1', x: 568 - (32 + 2 * ROOM), y: 44, w: 32 + 2 * ROOM, h: 37, text: '  Yes.', level: 2, z: 4, border: { ...BORDER, color: 3 } },
+      { id: 9, name: 'card2', x: 8, y: 87, w: 200 + 2 * ROOM, h: 37, text: '  By the north gate at ten.', level: 4, z: 5, border: { ...BORDER, color: 15 } },
+      { id: 6, name: 'time', x: 8 + ROOM, y: 124, w: 144 + 6, h: 30, text: 'On Friday at 09:12', level: 1, z: 6 },
+      { id: 10, name: 'card3', x: 8, y: 157, w: 104 + 2 * ROOM, h: 37, text: '  Bring a coat.', level: 2, z: 7, border: { ...BORDER, color: 3 } },
+    ]);
+  });
+
+  it('shows all four when they fit, and never more than eight text boxes', async () => {
+    const texts = await laid({ ...thread, time: { text: '', level: 0 } });
+    expect(cards(texts).map((b) => b.text)).toEqual(['  Are we still on?', '  Yes.', '  By the north gate at ten.', '  Bring a coat.']);
+    expect(cards(texts).map((b) => b.y)).toEqual([44, 87, 130, 173]);
+    expect(texts.length).toBeLessThanOrEqual(8);
+    expect(texts.some((b) => b.name === 'time' || b.name === 'words' || b.name === 'under' || b.name === 'step')).toBe(false);
+  });
+
+  it('keeps every card and the time between y 44 and y 212, and the four cards most worth keeping', async () => {
+    const five: Chat = { cards: [card('a', { keep: 1 }), card('b', { keep: 2 }), card('c', { keep: 3 }), card('d', { level: 4, border: 15, lines: 3, keep: 5 }), card('e', { keep: 4 })], source: 3, time: { text: '', level: 0 } };
+    const texts = await laid(five);
+    expect(cards(texts).map((b) => b.text)).toEqual(['  b', '  c', '  d', '  e']);
+    for (const t of [thread, five, { ...thread, time: { text: '', level: 0 as const } }]) {
+      for (const b of await laid(t)) if (b.name.startsWith('card')) expect(b.y + b.h).toBeLessThanOrEqual(212);
+    }
+  });
+
+  it("puts the time of the wearer's own message under it on the right", async () => {
+    const mine: Chat = { cards: [card('Where do we meet?', { mine: true, level: 4, border: 15, lines: 3, keep: 1 })], source: 0, time: { text: 'Today at 09:05', level: 1 } };
+    const texts = await laid(mine);
+    const [c] = cards(texts);
+    expect(c.x + c.w).toBe(568);
+    const time = texts.find((b) => b.name === 'time');
+    expect(time?.x).toBe(568 - ROOM - 112);
+    expect(time?.y).toBe(44 + 37);
+  });
+
+  it('splits a two-line message evenly, every line starting after the same two spaces', async () => {
+    const words = ['aaaaaa', 'bbbbbb', 'cccccc', 'dddddd', 'eeeeee', 'ffffff', 'gggggg', 'hhhhhh', 'iiiiii', 'jjjjjj'];
+    const [c] = cards(await laid({ cards: [card(words.join(' '), { lines: 3, keep: 1 })], source: 0, time: { text: '', level: 0 } }));
+    expect(c.text).toBe(`  ${words.slice(0, 5).join(' ')}\n  ${words.slice(5).join(' ')}`);
+    expect(c.h).toBe(2 * 27 + 10);
+    expect(c.w).toBe(34 * 8 + 2 * ROOM);
+  });
+
+  it('cuts a long source message after a whole word at the end of its third line, with …', async () => {
+    const words = Array.from({ length: 30 }, (_, i) => `w${String(i).padStart(5, '0')}`);
+    const [c] = cards(await laid({ cards: [card(words.join(' '), { lines: 3, keep: 1 })], source: 0, time: { text: '', level: 0 } }));
+    expect(c.text).toBe(`  ${words.slice(0, 8).join(' ')}\n  ${words.slice(8, 16).join(' ')}\n  ${words.slice(16, 23).join(' ')}…`);
+    expect(c.h).toBe(3 * 27 + 10);
+    expect(c.w).toBe(440 + 2 * ROOM);
+  });
+
+  it('cuts any other message to one line, and a link too long for a line at a letter', async () => {
+    const texts = cards(await laid({
+      cards: [card('one two three four five six seven eight nine ten eleven twelve'), card(`maps.example.com/${'x'.repeat(80)}`, { keep: 2 }), card('ok', { level: 4, border: 15, lines: 3, keep: 3 })],
+      source: 2, time: { text: '', level: 0 },
+    }));
+    expect(texts[0].text).toBe('  one two three four five six seven eight nine ten…');
+    expect(texts[1].text.endsWith('…')).toBe(true);
+    expect(texts[1].text.split('\n')).toHaveLength(1);
+    for (const b of texts) expect(b.w).toBeLessThanOrEqual(442 + 2 * ROOM);
+  });
+
+  it('changes only the words of the cards when their levels change, so no border is drawn again', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(chatScreen(thread));
+    r.clear();
+    await renderer.show(chatScreen({ ...thread, cards: thread.cards.map((c) => ({ ...c, level: Math.max(0, c.level - 1) as Level })), time: { ...thread.time, level: 0 } }));
+    expect(r.pages()).toEqual([]);
+    expect(r.calls.map((c) => (c.c === 'text' ? [c.name, c.level] : c.c))).toEqual([['card1', 1], ['card2', 3], ['time', 0], ['card3', 1]]);
+  });
+
+  it('makes a new page when a border changes', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(chatScreen(thread));
+    r.clear();
+    await renderer.show(chatScreen({ ...thread, cards: thread.cards.map((c) => ({ ...c, border: 5 })) }));
+    expect(r.pages()).toHaveLength(1);
+  });
+
+  it('lays the cards with the lens font as the reference does: 37 px for a line, 15 px of room on each side', async () => {
+    const r = recorder();
+    await createRenderer(r.bridge, art, pretextMeasure).show(chatScreen({ cards: [card('Hey! Are you coming tonight?', { keep: 1 })], source: 0, time: { text: '', level: 0 } }));
+    const [c] = cards(r.pages()[0].texts);
+    expect([c.x, c.y, c.w, c.h]).toEqual([8, 44, pretextMeasure.width('Hey! Are you coming tonight?') + 30, 37]);
+  });
+});
+

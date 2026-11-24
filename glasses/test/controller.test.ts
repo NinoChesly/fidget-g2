@@ -9,7 +9,10 @@ import { fakeClock } from './fake-clock';
 // Invented people and messages, as in the sample inbox.
 const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'c-mia', others: 0 };
 const anna: Person = { name: 'Anna Berg', network: 'telegram', chat: 'c-anna', others: 1 };
-const source: Source = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-23T19:14:00Z', text: 'By the station clock, at 17:40.', mine: false, thread: [], hit: 0 };
+const source: Source = {
+  from: 'Sophia Lind', network: 'telegram', at: '2026-11-23T19:14:00Z', text: 'By the station clock, at 17:40.', mine: false,
+  thread: [{ from: 'Sophia Lind', mine: false, at: '2026-11-23T19:14:00Z', text: 'By the station clock, at 17:40.' }], hit: 0,
+};
 const DRAFT = 'Running ten minutes late, sorry!';
 const ANSWER = 'By the station clock, at 17:40.';
 const TODAY = '2026-11-24';

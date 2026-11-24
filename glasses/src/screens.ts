@@ -2,7 +2,7 @@
 
 import type { Person, Source } from '@fidget/shared';
 import { MENU } from './types';
-import type { Card, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen } from './types';
+import type { Card, Chat, ChatCard, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen } from './types';
 import { clock, firstName, networkName, when } from './words';
 
 export interface At { now: Date; zone: string; listen: 'always' | 'hold'; record: boolean }   // record: off the record
@@ -11,6 +11,9 @@ const MARK_ROOM = '      ';   // six spaces are as wide as a 20 px mark and its 
 const CORNER = '└  ';
 const DOT = '  ·  ';
 const TYPED = 22;   // ms a letter, for what Fidget writes
+const BRIGHT_BORDER = 15;   // the source message's card
+const DIM_BORDER = 3;       // the other cards
+const SOURCE_LINES = 3;
 
 /** What a card says, before it is laid out as lines. Lines left out are empty. */
 interface Copy {
@@ -25,6 +28,7 @@ interface Copy {
   under?: Line;
   step?: Line;
   hint?: string;
+  chat?: Chat;
 }
 
 const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> = {
@@ -72,6 +76,8 @@ function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
   let step = line('', 0);
   if (p === null) {
     if (card.step === 'finding') under = line(`${CORNER}finding them…`, 2);
+    else if (card.kind === 'ask' && card.step !== null) under = line(`${CORNER}looking through your chats…`, 2);
+    if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
   } else {
     under = line(`${CORNER}${who(p)}, on ${networkName(p.network)}`, 1);
     if (card.step === 'reading') step = line(`${CORNER}looking in ${networkName(p.network)}…`, 2);
@@ -80,6 +86,27 @@ function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
   }
   const right = p === null ? '' : networkName(p.network);
   return { title, mark, right: line(right, 1, 300), words: card.heard, wordsLevel: 4, pace: 0, under, step };
+}
+
+/**
+ * The chat a message came from, as cards. When they do not all fit, the cards furthest from the
+ * source message give way first, and of two as far, the one after it.
+ */
+function chatFor(s: Source, at: At): Chat {
+  const held = s.hit >= 0 && s.hit < s.thread.length;
+  const thread = held ? s.thread : [{ from: s.from, mine: s.mine, at: s.at, text: s.text }];
+  const hit = held ? s.hit : 0;
+  const away = (i: number) => Math.abs(i - hit) * 2 + (i > hit ? 1 : 0);
+  const order = thread.map((_, i) => i).filter((i) => i !== hit).sort((a, b) => away(b) - away(a));
+  const cards = thread.map((b, i): ChatCard => {
+    const source = i === hit;
+    return {
+      text: plain(b.text), mine: b.mine, level: source ? 4 : 2, border: source ? BRIGHT_BORDER : DIM_BORDER,
+      lines: source ? SOURCE_LINES : 1, keep: source ? thread.length : order.indexOf(i) + 1,
+    };
+  });
+  const said = when(s.at, at.now, at.zone);
+  return { cards, source: hit, time: line(capital(said), 1) };
 }
 
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
@@ -148,21 +175,11 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         hint: card.person.others > 0 ? `tap: the message${DOT}up: another chat` : 'tap: the message',
       };
     }
-    case 'source': {
-      const s = card.source;
-      const said = when(s.at, at.now, at.zone);
-      let step = line('', 0);
-      const before = s.hit > 0 && s.text.trim().length < 40 ? s.thread[s.hit - 1] : undefined;
-      if (before !== undefined) {
-        const name = firstName(before.from);
-        const text = plain(before.text);
-        step = line(name === '' ? text : `${name}: ${text}`, 1);
-      }
+    case 'source':
       return {
-        title: `${from(s, card.person)} wrote`, mark: 'bulb', right: net(card.person), words: s.text, wordsLevel: 4, pace: 170,
-        under: line(said === '' ? '' : `${capital(said)}.`, 2), step, hint: 'tap: back',
+        title: who(card.person), mark: 'bulb', right: net(card.person), words: '', wordsLevel: 0, pace: 0,
+        hint: 'tap: back', chat: chatFor(card.source, at),
       };
-    }
     case 'notfound':
       return card.person === null
         ? { title: 'Not found', mark: null, words: card.heard, wordsLevel: 2, pace: 0, under: line("I didn't catch who.", 4) }
@@ -222,6 +239,7 @@ export function screenFor(card: Card, at: At): Screen {
     hint: c.hint ?? '',
     fidget: { pose: motion.pose, frame: motion.frames[0] ?? 0, dim: 0 },
     menu: menuFor(at),
+    ...(c.chat === undefined ? {} : { chat: c.chat }),
   };
 }
 
