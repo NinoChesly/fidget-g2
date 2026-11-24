@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Person, ServerEvent, Source } from '@fidget/shared';
 import { createController, HOLD_END_MS, WINDOW_MS, type PhoneView } from '../src/controller';
 import type { Hearing } from '../src/ears';
-import { MENU, type Card, type Input } from '../src/types';
+import { MENU, type Card, type Input, type TrailEntry } from '../src/types';
 import { fakeClock } from './fake-clock';
 
 // Invented people and messages, as in the sample inbox.
@@ -306,6 +306,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     ['key', (h) => void h.c.setKey('ck_live_0123456789abcdef')],
     ['picked', (h) => h.c.setPicked(['c-mia'])],
     ['picked everyone', (h) => h.c.setPicked('all')],
+    ['clear today', (h) => h.c.clearTrail()],
   ];
 
   // Each brings a freshly booted controller to one card kind (or one state of a draft).
@@ -392,6 +393,27 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.c.shown();
       h.clock.advance(6000);
     })],
+    ['today, empty', after((h) => {
+      h.c.input({ t: 'tap' });
+      h.c.input({ t: 'up' });
+    })],
+    ['today, a send among others', after((h) => {
+      sending(h);
+      h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T12:00:00Z', sample: true });
+      h.c.event({ t: 'notfound', person: mia });
+      h.c.input({ t: 'down' });
+      h.c.input({ t: 'tap' });
+      h.c.input({ t: 'up' });
+      h.c.input({ t: 'up' });
+    })],
+    ['today, leaving', after((h) => {
+      h.c.event({ t: 'notfound', person: null });
+      h.c.input({ t: 'down' });
+      h.c.input({ t: 'tap' });
+      h.c.input({ t: 'up' });
+      h.c.shown();
+      h.clock.advance(6000);
+    })],
     ['home waiting', after((h) => h.c.input({ t: 'tap' }))],
     ['home writing', after((h) => {
       h.c.input({ t: 'tap' });
@@ -437,7 +459,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 2);
     // Every card kind was reached (a draft in each state but the window, which has its own tests).
     expect([...seen].sort()).toEqual(
-      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'sent', 'source', 'splash'].sort(),
+      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'sent', 'source', 'splash', 'today'].sort(),
     );
   });
 
@@ -1784,5 +1806,202 @@ describe('an answer that is not about one chat', () => {
     world(h);
     h.c.event({ t: 'answer', text: WORLD, person: null, source: null });
     expect(h.card()).toEqual({ k: 'answer', person: null, text: WORLD, source: null, done: true });
+  });
+});
+
+describe("today's trail", () => {
+  const KEY = `fidget.trail.${TODAY}`;
+  const at = new Date(0).toISOString();
+  const entry = (over: Partial<TrailEntry> = {}): TrailEntry => ({ at, said: 'x', who: null, net: null, text: 'y', kind: 'answer', ...over });
+  const trailOf = (h: H): TrailEntry[] => h.phone().trail;
+  const settleStore = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('keeps a send, with what was said, who it went to and what came back', async () => {
+    const h = await ready();
+    sending(h);
+    h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T12:00:00Z', sample: true });
+    expect(trailOf(h)).toEqual([{ at: new Date(1500 + WINDOW_MS).toISOString(), said: 'Tell Mia I am ten minutes late.', who: 'Mia Korhonen', net: 'telegram', text: `Sent to Mia: ${DRAFT}`, kind: 'sent' }]);
+    await settleStore();
+    expect(JSON.parse(h.store.get(KEY) ?? '')).toEqual(trailOf(h));
+  });
+
+  it('keeps an answer, a drop, a not found and a new message, newest first', async () => {
+    const h = await ready();
+    answer(h);
+    waiting(h);
+    h.c.input({ t: 'down' });
+    h.c.event({ t: 'catch', kind: 'ask' });
+    h.c.event({ t: 'heard', text: 'What did Mia say about the boat?', final: true });
+    h.c.event({ t: 'notfound', person: mia });
+    h.c.event(INCOMING);
+    expect(trailOf(h).map((e) => [e.kind, e.said, e.who, e.net, e.text])).toEqual([
+      ['incoming', '', 'Mia Korhonen', 'telegram', 'Mia: I got us the table by the window.'],
+      ['notfound', 'What did Mia say about the boat?', 'Mia Korhonen', 'telegram', 'Nothing about that from Mia.'],
+      ['dropped', 'Tell Mia I am ten minutes late.', 'Mia Korhonen', 'telegram', `Not sent to Mia: ${DRAFT}`],
+      ['answer', 'Where did Mia say to meet?', 'Mia Korhonen', 'telegram', ANSWER],
+    ]);
+  });
+
+  it('keeps answers with no person, a failure, a scratched line and one Fidget could not write', async () => {
+    const h = await ready();
+    h.c.event({ t: 'catch', kind: 'ask' });
+    h.c.event({ t: 'heard', text: 'At what heat does water boil?', final: true });
+    h.c.event({ t: 'answer', text: 'At 100 degrees.', person: null, source: null });
+    sending(h);
+    h.c.event({ t: 'failed', id: 'd1', certain: true });
+    h.c.event({ t: 'catch', kind: 'tell' });
+    h.c.event({ t: 'heard', text: 'Tell Anna no.', final: true });
+    h.c.event({ t: 'dismiss', why: 'scratched' });
+    h.c.event({ t: 'catch', kind: 'tell' });
+    h.c.event({ t: 'heard', text: 'Tell Anna something awful.', final: true });
+    h.c.event({ t: 'dismiss', why: 'declined' });
+    expect(trailOf(h).map((e) => [e.kind, e.said, e.who, e.text])).toEqual([
+      ['dropped', 'Tell Anna something awful.', null, "Can't write that."],
+      ['dropped', 'Tell Anna no.', null, 'Scratched. Nothing was sent.'],
+      ['dropped', 'Tell Mia I am ten minutes late.', 'Mia Korhonen', `Not sent to Mia: ${DRAFT}`],
+      ['answer', 'At what heat does water boil?', null, 'At 100 degrees.'],
+    ]);
+  });
+
+  it('keeps who is waiting from a tap, but not that nobody is', async () => {
+    const h = await ready();
+    h.c.input({ t: 'tap' });
+    h.c.event({ t: 'answer', text: NOBODY, person: null, source: null });
+    expect(trailOf(h)).toEqual([]);
+    h.c.input({ t: 'down' });
+    h.c.input({ t: 'tap' });
+    h.c.event({ t: 'answer', text: WAITING, person: mia, source });
+    expect(trailOf(h).map((e) => [e.kind, e.said, e.who, e.text])).toEqual([['answer', 'Who is waiting on me?', 'Mia Korhonen', WAITING]]);
+  });
+
+  it('keeps at most 40', async () => {
+    const h = await ready();
+    for (let i = 0; i < 45; i++) h.c.event({ t: 'notfound', person: null });
+    expect(trailOf(h)).toHaveLength(40);
+  });
+
+  it("reads today's trail at the start, and removes the trail of the day it was last kept", async () => {
+    const kept = [entry({ text: 'newest' }), entry({ text: 'older' })];
+    const h = harness({ stored: { [KEY]: JSON.stringify(kept), 'fidget.trail': TODAY } });
+    await boot(h);
+    expect(trailOf(h)).toEqual(kept);
+    const g = harness({ stored: { 'fidget.trail.2026-11-20': JSON.stringify(kept), 'fidget.trail': '2026-11-20' } });
+    await boot(g);
+    expect(trailOf(g)).toEqual([]);
+    expect(g.store.get('fidget.trail.2026-11-20')).toBe('');
+    g.c.event({ t: 'notfound', person: null });
+    await settleStore();
+    expect(g.store.get('fidget.trail')).toBe(TODAY);
+  });
+
+  it('leaves out what it cannot read', async () => {
+    for (const stored of ['nonsense', '{"a":1}', JSON.stringify([{ at: 1 }, entry({ kind: 'other' as TrailEntry['kind'] }), entry({ text: 'kept' })])]) {
+      const h = harness({ stored: { [KEY]: stored, 'fidget.trail': TODAY } });
+      await boot(h);
+      expect(trailOf(h).map((e) => e.text)).toEqual(stored.includes('kept') ? ['kept'] : []);
+    }
+  });
+
+  it('starts a fresh trail when the day changes', async () => {
+    let day = TODAY;
+    const h = harness();
+    Object.assign(h, {});
+    const c = createController({
+      set: (card) => h.cards.push(card), settled: () => true, redraw: () => undefined,
+      session: { send: (m) => (h.written.push(m), true), reconnect: () => undefined },
+      hear: () => undefined,
+      store: { get: async (k) => h.store.get(k) ?? '', set: async (k, v) => void h.store.set(k, v) },
+      clock: h.clock, today: () => day, zone: 'UTC', exit: () => undefined, phone: (st) => h.phones.push(st), scripted: false,
+    });
+    await c.start();
+    c.event({ t: 'notfound', person: null });
+    day = '2026-11-25';
+    c.event({ t: 'notfound', person: null });
+    await settleStore();
+    expect(h.phone().trail).toHaveLength(1);
+    expect(h.store.get('fidget.trail.2026-11-24')).toBe('');
+    expect(JSON.parse(h.store.get('fidget.trail.2026-11-25') ?? '')).toHaveLength(1);
+  });
+
+  it('clears today from the phone page', async () => {
+    const h = await ready();
+    h.c.event({ t: 'notfound', person: null });
+    h.c.clearTrail();
+    expect(trailOf(h)).toEqual([]);
+    await settleStore();
+    expect(h.store.get(KEY)).toBe('');
+  });
+});
+
+describe('today on the lens', () => {
+  async function withTrail(n: number): Promise<H> {
+    const h = await ready();
+    for (let i = 1; i <= n; i++) h.c.event({ t: 'answer', text: `Answer ${i}.`, person: null, source: null });
+    if (n > 0) h.c.input({ t: 'down' });
+    h.c.input({ t: 'tap' });
+    h.c.event({ t: 'answer', text: NOBODY, person: null, source: null });
+    return h;
+  }
+  const where = (h: H) => {
+    const c = h.card();
+    return c.k === 'today' ? `${c.i} of ${c.n}: ${c.entry?.text ?? '-'}` : c.k;
+  };
+
+  it('opens at the newest from the home card with a swipe up, goes older with up and newer with down, and down past the newest is the home card', async () => {
+    const h = await withTrail(3);
+    h.c.input({ t: 'up' });
+    expect(where(h)).toBe('3 of 3: Answer 3.');
+    h.c.input({ t: 'up' });
+    expect(where(h)).toBe('2 of 3: Answer 2.');
+    h.c.input({ t: 'up' });
+    h.c.input({ t: 'up' });
+    expect(where(h)).toBe('1 of 3: Answer 1.');
+    h.c.input({ t: 'down' });
+    h.c.input({ t: 'down' });
+    expect(where(h)).toBe('3 of 3: Answer 3.');
+    h.c.input({ t: 'down' });
+    expect(h.card()).toEqual({ k: 'home', text: NOBODY, state: 'done' });
+    expect(h.written).toEqual([{ t: 'now' }]);
+  });
+
+  it('says there is nothing yet, and goes back home with a swipe down', async () => {
+    const h = await withTrail(0);
+    h.c.input({ t: 'up' });
+    expect(h.card()).toEqual({ k: 'today', entry: null, i: 0, n: 0 });
+    h.c.input({ t: 'up' });
+    expect(h.card()).toEqual({ k: 'today', entry: null, i: 0, n: 0 });
+    h.c.input({ t: 'down' });
+    expect(h.card().k).toBe('home');
+  });
+
+  it('closes at a tap, stays for the time to read, and a tap keeps it when it is leaving', async () => {
+    const h = await withTrail(2);
+    h.c.input({ t: 'up' });
+    h.c.shown();
+    h.clock.advance(6000);
+    expect(h.card()).toMatchObject({ k: 'today', leaving: true });
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toMatchObject({ k: 'today', i: 2 });
+    expect(h.card()).not.toHaveProperty('leaving');
+    h.c.input({ t: 'tap' });
+    expect(h.card().k).toBe('dark');
+  });
+
+  it('brings the answer of a tap that came while the trail was up back to the home card', async () => {
+    const h = await ready();
+    h.c.input({ t: 'tap' });
+    h.c.input({ t: 'up' });
+    h.c.event({ t: 'words', text: 'Mia wants' });
+    h.c.event({ t: 'answer', text: WAITING, person: mia, source });
+    expect(h.card().k).toBe('today');
+    h.c.input({ t: 'down' });
+    expect(h.card()).toEqual({ k: 'home', text: WAITING, state: 'done' });
+  });
+
+  it('shows the newest when the trail is cleared while it is up', async () => {
+    const h = await withTrail(2);
+    h.c.input({ t: 'up' });
+    h.c.clearTrail();
+    expect(h.card()).toEqual({ k: 'today', entry: null, i: 0, n: 0 });
   });
 });

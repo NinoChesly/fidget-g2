@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Person, Source } from '@fidget/shared';
 import { BARS, DARK, motionFor, screenFor } from '../src/screens';
 import { clock, firstName, networkName, when } from '../src/words';
-import type { Card, ErrorKind, Level, Mark, Motion, PoseName, Screen } from '../src/types';
+import type { Card, ErrorKind, Level, Mark, Motion, PoseName, Screen, TrailEntry } from '../src/types';
 import { MENU } from '../src/types';
 
 const NOW = new Date('2026-11-24T15:00:00Z');   // a Tuesday
@@ -630,5 +630,48 @@ describe('an answer that is not about one chat', () => {
   it('Fidget reads while it is written, and has the idea once it is done', () => {
     expect(motionFor({ k: 'answer', person: null, text: 'x', source: null })).toEqual({ pose: 'read', frames: [0, 1], ms: 320, loop: true });
     expect(motionFor({ k: 'answer', person: null, text: 'x', source: null, done: true })).toEqual({ pose: 'idea', frames: [0, 1, 0, 1, 0], ms: 430, loop: false });
+  });
+});
+
+describe('today', () => {
+  const entry = (over: Partial<TrailEntry> = {}): TrailEntry => ({
+    at: '2026-11-24T14:05:00Z', said: "Tell Mia I'm ten minutes late.", who: 'Mia Korhonen', net: 'telegram',
+    text: "Sent to Mia: Running ten minutes late, sorry!", kind: 'sent', ...over,
+  });
+
+  it('shows one exchange as two chat cards: what was said on the right and dim, what came back on the left and bright, its time under it', () => {
+    const s = screen({ k: 'today', entry: entry(), i: 3, n: 5 });
+    expect([s.title.text, s.title.mark, s.right.text, s.right.level]).toEqual(['Today', null, '3 of 5', 1]);
+    expect(s.words.full).toBe('');
+    expect(s.chat).toEqual({
+      cards: [
+        { text: "Tell Mia I'm ten minutes late.", mine: true, level: 2, border: 3, lines: 1, keep: 1 },
+        { text: 'Sent to Mia: Running ten minutes late, sorry!', mine: false, level: 4, border: 15, lines: 3, keep: 2 },
+      ],
+      source: 1,
+      time: { text: '14:05', level: 1 },
+    });
+    expect(s.hint).toBe('swipe: older, newer  ·  tap: close');
+  });
+
+  it('shows only what came back when nothing was said, as for a new message', () => {
+    const s = screen({ k: 'today', entry: entry({ said: '', kind: 'incoming', text: 'Mia: I got us the table by the window.' }), i: 1, n: 1 });
+    expect(s.chat?.cards).toEqual([{ text: 'Mia: I got us the table by the window.', mine: false, level: 4, border: 15, lines: 3, keep: 2 }]);
+    expect(s.chat?.source).toBe(0);
+  });
+
+  it('says so when there is nothing yet today', () => {
+    const s = screen({ k: 'today', entry: null, i: 0, n: 0 });
+    expect([s.title.text, s.right.text, s.words.text, s.words.level, s.hint, s.chat]).toEqual(['Today', '', 'Nothing yet today.', 2, 'tap: close', undefined]);
+  });
+
+  it('dims when it is leaving, and a tap keeps it', () => {
+    const s = screen({ k: 'today', entry: entry(), i: 1, n: 1, leaving: true });
+    expect([s.title.level, s.chat?.cards.map((c) => c.level), s.hint]).toEqual([3, [1, 3], 'tap: keep it']);
+  });
+
+  it('Fidget reads the trail, and rests on an empty one', () => {
+    expect(motionFor({ k: 'today', entry: entry(), i: 1, n: 1 })).toEqual({ pose: 'read', frames: [0, 1, 0, 1, 0], ms: 430, loop: false });
+    expect(motionFor({ k: 'today', entry: null, i: 0, n: 0 })).toEqual({ pose: 'idle', frames: [0], ms: 430, loop: false });
   });
 });

@@ -77,6 +77,7 @@ async function main(): Promise<void> {
     setListen: (mode: 'always' | 'hold') => void controller?.setListen(mode),
     setRecord: (off: boolean) => controller?.setRecord(off),
     setPicked: (picked: string[] | 'all') => controller?.setPicked(picked),
+    clearTrail: () => controller?.clearTrail(),
   };
   const phone = mountPhone(document.getElementById('app') ?? document.body, actions, art);
 

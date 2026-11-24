@@ -9,6 +9,7 @@ import type { Hearing } from './ears';
 import type { PhoneState, PhoneStatus } from './phone';
 import type { Hello, Session } from './session';
 import { MENU, type Card, type Input, type TrailEntry } from './types';
+import { firstName } from './words';
 
 export const WINDOW_MS = 2000;
 export const HOLD_END_MS = 350;      // the end of a hold is sent this long after the release, so the last word's audio arrives first
@@ -37,10 +38,15 @@ const NOHEAR_MS = 30_000;
 const SPEECH_AFTER_HOLD_MS = 5000;   // a speech error is shown this long after a hold ended
 
 const NOT_FOUND = 'not found.';
+const NOW_SAID = 'Who is waiting on me?';            // what a tap on a dark lens asks, as today's trail shows it
+const NOBODY = 'Nobody is waiting on you.';          // the answer to it that today's trail leaves out
+const TRAIL_MOST = 40;
+const TRAIL_KINDS: ReadonlySet<string> = new Set<TrailEntry['kind']>(['sent', 'answer', 'dropped', 'notfound', 'incoming']);
 
 type Draft = Extract<Card, { k: 'draft' }>;
 type Home = Extract<Card, { k: 'home' }>;
-type Reading = Extract<Card, { k: 'answer' | 'source' | 'incoming' }> | Home;
+type Today = Extract<Card, { k: 'today' }>;
+type Reading = Extract<Card, { k: 'answer' | 'source' | 'incoming' }> | Home | Today;
 type Picked = string[] | 'all';
 
 /** What the phone page is told: its state, the recent people and who of them is picked, and today's trail, newest first. */
@@ -72,8 +78,24 @@ export interface Controller {
   input(i: Input, from?: 'glasses' | 'script'): void;
   say(text: string): void; setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
   setPicked(picked: Picked): void;                   // whose new messages may come to the lens, from the phone page
+  clearTrail(): void;                                // today's trail is emptied, from the phone page
   hello(): Hello; at(): { listen: Listen; record: boolean }; card(): Card;
   shown(): void;                                     // the stage has shown the card that is up whole
+}
+
+/** Today's trail as stored: the entries it can read, at most 40. */
+function trailOf(stored: string): TrailEntry[] {
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(value)) return [];
+  const text = (x: unknown): x is string => typeof x === 'string';
+  const orNull = (x: unknown): x is string | null => x === null || typeof x === 'string';
+  return value.filter((e): e is TrailEntry => typeof e === 'object' && e !== null
+    && text(e.at) && text(e.said) && orNull(e.who) && orNull(e.net) && text(e.text) && TRAIL_KINDS.has(e.kind)).slice(0, TRAIL_MOST);
 }
 
 /** Whether an answer's words are still coming. */
@@ -112,8 +134,9 @@ export function createController(deps: ControllerDeps): Controller {
   let worn = true;
   let said = '';                        // the heard text of the latest catch
   let again = false;                    // `other` was written; the next catch shows what was said
-  let flight: { id: string; person: Person; text: string; at: number } | null = null;
+  let flight: { id: string; person: Person; text: string; at: number; said: string } | null = null;
   let nowOpen = false;                  // `now` was written and its answer has not come
+  let homeCard: Home | null = null;     // the home card as it was last, to come back to from today's trail
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -125,7 +148,9 @@ export function createController(deps: ControllerDeps): Controller {
   let people: PhoneView['people'] = [];
   let picked: Picked | null = null;     // what the wearer picked; null leaves it to the server
   let everyone = false;                 // every direct chat may reach the lens
-  let trail: TrailEntry[] = [];
+  let trail: TrailEntry[] = [];         // today's, newest first
+  let trailDay = '';                    // the day the trail is for
+  let trailMarked = '';                 // the day fidget.trail names, whose trail is removed on another day
 
   // Today's sends.
   let sentDay = '';
@@ -182,7 +207,11 @@ export function createController(deps: ControllerDeps): Controller {
   /** Puts a card up. `keepRead`: the same answer or message view, leaving or back to full, whose time to read is set by the caller. */
   function show(next: Card, keepRead = false): void {
     if (next.k === 'dark' && card.k === 'dark') return;
-    if (!keepRead) readAt = null;
+    if (!keepRead) {
+      readAt = null;
+      ends(next, card);
+    }
+    if (next.k === 'home') homeCard = next.leaving === true ? { k: 'home', text: next.text, state: next.state } : next;
     card = next;
     shownAt = clock.now();
     deps.set(next);
@@ -206,7 +235,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** How long the wearer has to read an answer, a message view or the home card: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */
   function readMs(c: Reading): number {
-    const texts = c.k === 'incoming' ? [c.message.text, c.gist ?? ''] : c.k === 'answer' || c.k === 'home' ? [c.text] : deps.onLens?.(c) ?? (c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text]);
+    const texts = c.k === 'today' ? [c.entry?.said ?? '', c.entry?.text ?? ''] : c.k === 'incoming' ? [c.message.text, c.gist ?? ''] : c.k === 'answer' || c.k === 'home' ? [c.text] : deps.onLens?.(c) ?? (c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text]);
     const letters = texts.reduce((sum, text) => sum + text.replace(/\s+/g, ' ').trim().length, 0);
     return Math.min(READ.most, Math.max(READ.least, READ.base + READ.letter * letters));
   }
@@ -231,7 +260,7 @@ export function createController(deps: ControllerDeps): Controller {
   function isRead(c: Card): c is Reading {
     if (c.k === 'answer') return !writing(c);
     if (c.k === 'home') return c.state === 'done' || c.state === 'none';
-    return c.k === 'source' || c.k === 'incoming';
+    return c.k === 'source' || c.k === 'incoming' || c.k === 'today';
   }
 
   /** The next thing that happens to the card that is up, by the clock. */
@@ -268,6 +297,7 @@ export function createController(deps: ControllerDeps): Controller {
         return reading(c);
       case 'source':
       case 'incoming':
+      case 'today':
         return reading(c);
       case 'home':
         if (c.state === 'waiting') return { at: wordsAt + NOW_QUIET_MS, run: () => show({ ...c, state: 'none' }) };
@@ -294,6 +324,84 @@ export function createController(deps: ControllerDeps): Controller {
     });
   }
 
+  // ---- today's trail
+
+  /** Keeps an exchange that ended, newest first, for the day. A new day starts a fresh trail and removes the old one. */
+  function keepTrail(kind: TrailEntry['kind'], saidText: string, person: Person | null, text: string): void {
+    const day = deps.today();
+    if (day !== trailDay) {
+      if (trailDay !== '') void store.set(`fidget.trail.${trailDay}`, '');
+      trail = [];
+      trailDay = day;
+    }
+    if (trailMarked !== day) {
+      trailMarked = day;
+      void store.set('fidget.trail', day);
+    }
+    const entry: TrailEntry = {
+      at: new Date(clock.now()).toISOString(), said: saidText.replace(/\s+/g, ' ').trim(),
+      who: person?.name ?? null, net: person?.network ?? null, text, kind,
+    };
+    trail = [entry, ...trail].slice(0, TRAIL_MOST);
+    void store.set(`fidget.trail.${day}`, JSON.stringify(trail));
+    changed();
+  }
+
+  /** The exchanges a card ends, other than sends and answers, which are kept where they come. `before` is the card it replaces. */
+  function ends(next: Card, before: Card): void {
+    switch (next.k) {
+      case 'gone': {
+        const p = next.person;
+        if (next.why === 'declined') return keepTrail('dropped', said, p, "Can't write that.");
+        if (before.k === 'draft' && p !== null) return keepTrail('dropped', said, p, `Not sent to ${firstName(p.name)}: ${next.text}`);
+        return keepTrail('dropped', said, p, 'Scratched. Nothing was sent.');
+      }
+      case 'notfound':
+        return keepTrail('notfound', said, next.person, next.person === null ? "I didn't catch who." : `Nothing about that from ${firstName(next.person.name)}.`);
+      case 'incoming':
+        return keepTrail('incoming', '', next.person, `${firstName(next.person.name)}: ${next.message.text}`);
+      default:
+        return;
+    }
+  }
+
+  /** A send that did not surely go: not sent when the server is certain, maybe sent when it is not. */
+  function unsent(person: Person, text: string, certain: boolean, saidText: string): void {
+    const first = firstName(person.name);
+    if (certain) keepTrail('dropped', saidText, person, `Not sent to ${first}: ${text}`);
+    else keepTrail('sent', saidText, person, `Maybe sent to ${first}: ${text}`);
+    show({ k: 'failed', person, text, certain });
+  }
+
+  function clearTrail(): void {
+    trail = [];
+    if (trailDay !== '') void store.set(`fidget.trail.${trailDay}`, '');
+    changed();
+    if (card.k === 'today') showToday(0);
+  }
+
+  /** The i-th exchange of today's trail, counted in the order they happened; the newest is the last. */
+  function showToday(i: number): void {
+    const n = trail.length;
+    if (n === 0) return show({ k: 'today', entry: null, i: 0, n: 0 });
+    const at = Math.min(n, Math.max(1, i));
+    show({ k: 'today', entry: trail[n - at], i: at, n });
+  }
+
+  function pressToday(c: Today, p: Press): void {
+    if (p === 'tap') {
+      if (c.leaving === true) return keep(c);
+      closeNow();
+      return dark();
+    }
+    if (p === 'up') {
+      if (c.i > 1) showToday(c.i - 1);
+      return;
+    }
+    if (c.i < c.n) return showToday(c.i + 1);
+    show(homeCard ?? { k: 'home', text: '', state: 'none' });
+  }
+
   // ---- the send
 
   function windowEnds(d: Draft): void {
@@ -302,13 +410,14 @@ export function createController(deps: ControllerDeps): Controller {
       show({ ...d, state: 'waiting' });
       return;
     }
-    flight = { id: d.id, person: d.person, text: d.text, at: clock.now() };
+    flight = { id: d.id, person: d.person, text: d.text, at: clock.now(), said };
     show({ ...d, state: 'sending' });
   }
 
   function notSure(d: Draft): void {
+    const saidText = flight?.said ?? said;
     flight = null;
-    show({ k: 'failed', person: d.person, text: d.text, certain: false });
+    unsent(d.person, d.text, false, saidText);
   }
 
   function sent(e: Extract<ServerEvent, { t: 'sent' }>): void {
@@ -324,6 +433,7 @@ export function createController(deps: ControllerDeps): Controller {
       sentCount++;
       void store.set(`fidget.sent.${day}`, String(sentCount));
     }
+    keepTrail('sent', f.said, f.person, `Sent to ${firstName(f.person.name)}: ${f.text}`);
     show({ k: 'sent', person: f.person, text: f.text, at: e.at, sample: e.sample, count: sentCount });
   }
 
@@ -331,14 +441,14 @@ export function createController(deps: ControllerDeps): Controller {
     if (flight === null || e.id !== flight.id) return;
     const f = flight;
     flight = null;
-    show({ k: 'failed', person: f.person, text: f.text, certain: e.certain });
+    unsent(f.person, f.text, e.certain, f.said);
   }
 
   // ---- server events
 
   function catchEvent(kind: 'tell' | 'ask' | null): void {
     // The line `now` asked for is the home card's own: it stays, and its words are typed in place of the bars.
-    if (kind !== null && nowOpen && card.k === 'home') return;
+    if (kind !== null && nowOpen && (card.k === 'home' || card.k === 'today')) return;
     nowOpen = false;
     if (kind === null) {
       said = '';
@@ -366,9 +476,9 @@ export function createController(deps: ControllerDeps): Controller {
 
   function words(text: string): void {
     const c = card;
-    if (c.k === 'home' && nowOpen) {
+    if (nowOpen && (c.k === 'home' || c.k === 'today')) {
       wordsAt = clock.now();
-      show({ k: 'home', text, state: 'writing' });
+      toHome({ k: 'home', text, state: 'writing' });
       return;
     }
     if (c.k === 'catch') {
@@ -403,12 +513,14 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   function answerEvent(e: Extract<ServerEvent, { t: 'answer' }>): void {
-    if (nowOpen && card.k === 'home') {
+    if (nowOpen && (card.k === 'home' || card.k === 'today')) {
       nowOpen = false;
-      show({ k: 'home', text: e.text, state: 'done' });
+      if (e.text !== NOBODY) keepTrail('answer', NOW_SAID, e.person, e.text);
+      toHome({ k: 'home', text: e.text, state: 'done' });
       return;
     }
     nowOpen = false;
+    keepTrail('answer', said, e.person, e.text);
     show(e.person !== null && e.source !== null
       ? { k: 'answer', person: e.person, text: e.text, source: e.source }
       : { k: 'answer', person: e.person, text: e.text, source: null, done: true });
@@ -427,6 +539,12 @@ export function createController(deps: ControllerDeps): Controller {
     changed();
   }
 
+  /** The home card's words: on the lens when it is up, or kept for coming back to it from today's trail. */
+  function toHome(next: Home): void {
+    if (card.k === 'home') show(next);
+    else homeCard = next;
+  }
+
   /** A tap on a dark lens: the home card at once, and `now` asks the server who is waiting. */
   function wake(): void {
     nowOpen = ready && session.send({ t: 'now' });
@@ -442,7 +560,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   function pressHome(c: Home, p: Press): void {
     if (p === 'tap' && c.leaving === true) return keep(c);
-    if (p === 'up') return;
+    if (p === 'up') return showToday(trail.length);
     closeNow();
     if (p === 'tap' && record) return setRecord(false);
     dark();
@@ -596,11 +714,12 @@ export function createController(deps: ControllerDeps): Controller {
       return;
     }
     ready = false;
+    const saidText = flight?.said ?? said;
     flight = null;   // the old session's results can no longer arrive
     changed();
     const c = card;
     if (c.k === 'draft') {
-      if (c.state === 'sending') show({ k: 'failed', person: c.person, text: c.text, certain: false });
+      if (c.state === 'sending') unsent(c.person, c.text, false, saidText);
       else show({ k: 'gone', text: c.text, why: 'dropped', person: c.person });
     }
     armOffline();
@@ -681,6 +800,8 @@ export function createController(deps: ControllerDeps): Controller {
         return;
       case 'home':
         return pressHome(c, p);
+      case 'today':
+        return pressToday(c, p);
       case 'incoming':
         // What the wearer says next answers it; a tap only keeps it, and a swipe leaves it for later.
         if (p === 'tap') return c.leaving === true ? keep(c) : undefined;
@@ -705,7 +826,7 @@ export function createController(deps: ControllerDeps): Controller {
       if (cancelHoldEnd !== null) writeHoldEnd();
       held = true;
       changed();
-      if (card.k === 'home') closeNow();
+      if (card.k === 'home' || card.k === 'today') closeNow();
       session.send({ t: 'hold', on: true });
       const busy = card.k === 'draft' || card.k === 'answer' || card.k === 'source' || card.k === 'catch';
       if (!busy && !record && ready) {
@@ -791,8 +912,14 @@ export function createController(deps: ControllerDeps): Controller {
   async function start(): Promise<void> {
     const read = (k: string): Promise<string> => store.get(k).catch(() => '');
     const day = deps.today();
-    const [storedKey, storedListen, storedCount, storedPicked] = await Promise.all([read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked')]);
+    const [storedKey, storedListen, storedCount, storedPicked, storedTrail, marked] = await Promise.all([
+      read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked'), read(`fidget.trail.${day}`), read('fidget.trail'),
+    ]);
     picked = pickedOf(storedPicked);
+    trailDay = day;
+    trailMarked = marked;
+    trail = marked === day ? trailOf(storedTrail) : [];
+    if (marked !== '' && marked !== day) void store.set(`fidget.trail.${marked}`, '');
     key = storedKey.trim();
     mode = key ? 'account' : 'sample';
     listen = storedListen === 'hold' ? 'hold' : 'always';
@@ -824,6 +951,7 @@ export function createController(deps: ControllerDeps): Controller {
       return picked === null ? base : { ...base, picked };
     },
     setPicked,
+    clearTrail,
     at: () => ({ listen, record }),
     card: () => card,
     shown() {

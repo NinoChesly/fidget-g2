@@ -5,7 +5,7 @@
 import type { Bubble, Person, Source } from '@fidget/shared';
 import { LINES, type Line } from '../../bench/lines';
 import type { Clock } from './clock';
-import type { Card, Input } from './types';
+import type { Card, Input, TrailEntry } from './types';
 
 export type Step = { say: string } | { speak: string } | { until: Card['k'] } | { tap: true } | { swipe: true } | { rest: number } | { show: Card };
 
@@ -70,6 +70,9 @@ function sourceOf(thread: Bubble[], hit: number, network: string): Source {
   return { from: b.from, network, at: b.at, text: b.text, mine: b.mine, thread, hit };
 }
 
+const kept = (minutes: number, kind: TrailEntry['kind'], said: string, text: string, who: Person | null): TrailEntry =>
+  ({ at: ago(minutes), said, who: who?.name ?? null, net: who?.network ?? null, text, kind });
+
 const VENUE_CALLED = 'The venue called back. They can do Saturday after all, but only if we confirm the headcount by noon tomorrow and pay the deposit this week, otherwise it goes to the wedding party that asked after us.';
 const WHO_WAITS = 'Mia wants to know if you are still coming at six. Jonas asked where to meet on Saturday, and Sophia needs the plan for the coat room by Friday.';
 
@@ -115,6 +118,15 @@ function gallery(): Step[] {
     { show: { k: 'home', text: '', state: 'waiting' } }, { rest: 2000 },
     { show: { k: 'home', text: WHO_WAITS, state: 'done' } }, { rest: 8000 },
     { show: { k: 'home', text: WHO_WAITS, state: 'done', leaving: true } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // Today's trail, walked from the newest: a send, a long answer, a new message, a drop, a not found, and an empty day.
+    { show: { k: 'today', entry: kept(2, 'sent', "Tell Mia I'm ten minutes late.", 'Sent to Mia: Running ten minutes late, sorry!', mia), i: 5, n: 5 } }, { rest: 4000 },
+    { show: { k: 'today', entry: kept(9, 'answer', 'What did Sophia say about the venue?', 'They loved the hall but want the stage moved to the east wall, the chairs in rows of ten, and a plan for the coat room by Friday.', sophia), i: 4, n: 5 } }, { rest: 4000 },
+    { show: { k: 'today', entry: kept(15, 'incoming', '', 'Mia: I got us the table by the window.', mia), i: 3, n: 5 } }, { rest: 4000 },
+    { show: { k: 'today', entry: kept(31, 'dropped', "Tell Jonas I'll bring the tea.", "Not sent to Jonas: I'll bring the tea!", jonas), i: 2, n: 5 } }, { rest: 4000 },
+    { show: { k: 'today', entry: kept(48, 'notfound', 'What did Sophia say about the boat?', 'Nothing about that from Sophia.', sophia), i: 1, n: 5, leaving: true } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'today', entry: null, i: 0, n: 0 } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }

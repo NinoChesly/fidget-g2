@@ -35,7 +35,8 @@ export type Card =
   | { k: 'failed'; person: Person; text: string; certain: boolean }
   | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean }   // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its time to read is nearly over
   | { k: 'source'; person: Person; text: string; source: Source; leaving?: boolean }
-  | { k: 'incoming'; person: Person; message: Bubble; gist: string | null; leaving?: boolean }   // a new message from someone picked; gist: what they want, when the message is long
+  | { k: 'incoming'; person: Person; message: Bubble; gist: string | null; leaving?: boolean }
+  | { k: 'today'; entry: TrailEntry | null; i: number; n: number; leaving?: boolean }   // one exchange of today's trail, the i-th of n in the order they happened; entry is null when there is none yet   // a new message from someone picked; gist: what they want, when the message is long
   | { k: 'notfound'; person: Person | null; heard: string }
   | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
   | { k: 'offrecord' }

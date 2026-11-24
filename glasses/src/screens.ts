@@ -143,6 +143,22 @@ function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
   };
 }
 
+/** One exchange of today's trail as chat cards: what the wearer said on the right and dim, what came back on the left and bright. */
+function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
+  const e = card.entry;
+  if (e === null) return { title: 'Today', mark: null, words: 'Nothing yet today.', wordsLevel: 2, pace: 0, hint: 'tap: close' };
+  const said = plain(e.said);
+  const cards: ChatCard[] = [
+    ...(said === '' ? [] : [{ text: said, mine: true, level: 2 as Level, border: DIM_BORDER, lines: 1, keep: 1 }]),
+    { text: plain(e.text), mine: false, level: 4, border: BRIGHT_BORDER, lines: SOURCE_LINES, keep: 2 },
+  ];
+  return {
+    title: 'Today', mark: null, right: line(`${card.i} of ${card.n}`, 1), words: '', wordsLevel: 0, pace: 0,
+    hint: `swipe: older, newer${DOT}tap: close`,
+    chat: { cards, source: cards.length - 1, time: line(clock(e.at, at.zone), 1) },
+  };
+}
+
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
   const others = card.person.others > 0;
   const base = { title: `To ${who(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED };
@@ -216,6 +232,8 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
     }
     case 'incoming':
       return incomingCopy(card, at);
+    case 'today':
+      return todayCopy(card, at);
     case 'source':
       return {
         title: who(card.person), mark: 'bulb', right: net(card.person), words: '', wordsLevel: 0, pace: 0,
@@ -346,6 +364,8 @@ export function motionFor(card: Card): Motion | null {
       return move('read', [0, 1, 0, 1, 0], 430, false);
     case 'incoming':
       return move('todo', [0, 1, 0, 1, 0], 430, false, 'idle');
+    case 'today':
+      return card.entry === null ? move('idle', [0], 430, false) : move('read', [0, 1, 0, 1, 0], 430, false);
     case 'gone':
       if (card.why === 'scratched' || card.why === 'dropped') return move('toss', [0, 1], 360, false);
       if (card.why === 'expired') return move('sleep', [0, 1], 430, false);
