@@ -116,6 +116,70 @@ describe('mountPhone', () => {
     expect(actions.say).not.toHaveBeenCalled();
   });
 
+  it('offers five things to try on the sample inbox and two on your own messages, in order, after the note', () => {
+    const { root, page } = mount();
+    const tryIt = section(root, 'try');
+    const chips = () => [...tryIt.querySelectorAll<HTMLButtonElement>('.fp-chip')].filter(shown).map((b) => b.textContent);
+    const sample = [
+      "Tell Mia I'm ten minutes late.",
+      'What did Sophia say about the venue?',
+      'Where did Jonas say to meet?',
+      'Who did I talk to last?',
+      "What's new with Anna?",
+    ];
+    expect(chips()).toEqual(sample);
+    page.update(base);
+    expect(chips()).toEqual(sample);
+    page.update({ ...base, mode: 'account' });
+    expect(chips()).toEqual(['Who did I talk to last?', 'What did I miss?']);
+    page.update(base);
+    expect(chips()).toEqual(sample);
+    expect(visibleText(tryIt)).toEqual(['Say it', 'Or just say it with your glasses on.', ...sample]);
+    for (const chip of tryIt.querySelectorAll('.fp-chip')) expect(chip.getAttribute('type')).toBe('button');
+  });
+
+  it('never paints a chip yellow', () => {
+    const { root, page } = mount();
+    for (const mode of ['sample', 'account'] as const) {
+      page.update({ ...base, mode });
+      const chips = [...root.querySelectorAll<HTMLElement>('.fp-chip')].filter(shown);
+      expect(chips.length).toBeGreaterThan(0);
+      for (const chip of chips) {
+        const bg = getComputedStyle(chip).backgroundColor.replace(/\s/g, '').toLowerCase();
+        expect(bg).not.toBe('#fef991');
+        expect(bg).not.toBe('rgb(254,249,145)');
+        expect(chip.classList.contains('fp-primary')).toBe(false);
+      }
+    }
+  });
+
+  it('says a chip at once and leaves the field alone', () => {
+    const { root, actions, page } = mount();
+    const tryIt = section(root, 'try');
+    const input = field(root, "Type what you'd say");
+    input.value = 'half a thought';
+    button(tryIt, 'Where did Jonas say to meet?').click();
+    expect(actions.say).toHaveBeenCalledTimes(1);
+    expect(actions.say).toHaveBeenCalledWith('Where did Jonas say to meet?');
+    expect(input.value).toBe('half a thought');
+    page.update({ ...base, mode: 'account' });
+    button(tryIt, 'What did I miss?').click();
+    expect(actions.say).toHaveBeenLastCalledWith('What did I miss?');
+    expect(input.value).toBe('half a thought');
+  });
+
+  it('says who is in the sample inbox only on the sample inbox', () => {
+    const { root, page } = mount();
+    const messages = section(root, 'messages');
+    const line = 'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.';
+    page.update(base);
+    expect(visibleText(messages)).toContain(line);
+    page.update({ ...base, mode: 'account' });
+    expect(visibleText(messages)).not.toContain(line);
+    page.update({ ...base, mode: 'account', keyProblem: 'plan' });
+    expect(visibleText(messages)).not.toContain(line);
+  });
+
   it('refuses a key that does not look right, and does not save it', () => {
     const { root, actions } = mount();
     const messages = section(root, 'messages');
@@ -168,6 +232,7 @@ describe('mountPhone', () => {
     page.update(base);
     expect(visibleText(messages)).toEqual([
       'Fidget is using a sample inbox. Nothing you send here goes anywhere.',
+      'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.',
       'Use my messages',
       'Make a key at web.chesly.app/api/keys. It needs a Chesly API plan.',
     ]);

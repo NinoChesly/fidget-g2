@@ -128,6 +128,11 @@ body {
   margin-top: 0;
 }
 
+.fp-people {
+  margin-top: 4px;
+  color: var(--quiet);
+}
+
 [hidden] {
   display: none !important;
 }
@@ -226,6 +231,49 @@ body {
   outline-offset: 2px;
 }
 
+/* Things to try: a quiet offer under the field, never the main thing. */
+
+.fp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.fp-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.fp-chip:active {
+  transform: scale(0.98);
+  background: var(--hairline);
+}
+
+.fp-chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 /* Listening */
 
 .fp-choices {
@@ -285,12 +333,14 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .fp-button,
-  .fp-choice {
+  .fp-choice,
+  .fp-chip {
     transition: none;
   }
 
   .fp-button:active,
-  .fp-choice:active {
+  .fp-choice:active,
+  .fp-chip:active {
     transform: none;
   }
 }

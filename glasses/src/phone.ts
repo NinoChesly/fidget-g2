@@ -27,6 +27,16 @@ const KEEPS = [
   'Nothing is sent until you tap, and you get two seconds to stop it.',
 ];
 
+const TRY_SAMPLE = [
+  "Tell Mia I'm ten minutes late.",
+  'What did Sophia say about the venue?',
+  'Where did Jonas say to meet?',
+  'Who did I talk to last?',
+  "What's new with Anna?",
+];
+const TRY_ACCOUNT = ['Who did I talk to last?', 'What did I miss?'];
+const SAMPLE_PEOPLE = 'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.';
+
 const PICTURE = { w: 192, h: 64 };
 
 export function keyLooksRight(key: string): boolean {
@@ -82,12 +92,26 @@ export function mountPhone(root: HTMLElement, actions: PhoneActions, art: Art): 
   };
   sayButton.addEventListener('click', sayIt);
   onEnter(sayField, sayIt);
+  const chips = (lines: string[]): HTMLDivElement =>
+    el(
+      'div',
+      { class: 'fp-chips' },
+      ...lines.map((line) => {
+        const chip = el('button', { class: 'fp-chip', type: 'button' }, line);
+        chip.addEventListener('click', () => actions.say(line));
+        return chip;
+      }),
+    );
+  const sampleChips = chips(TRY_SAMPLE);
+  const accountChips = chips(TRY_ACCOUNT);
   const tryIt = el(
     'section',
     { class: 'fp-section', 'data-section': 'try' },
     el('h2', {}, 'Try it'),
     el('div', { class: 'fp-row' }, sayField, sayButton),
     el('p', { class: 'fp-note' }, 'Or just say it with your glasses on.'),
+    sampleChips,
+    accountChips,
   );
 
   // Your messages
@@ -119,6 +143,7 @@ export function mountPhone(root: HTMLElement, actions: PhoneActions, art: Art): 
     'div',
     { 'data-mode': 'sample' },
     el('p', { class: 'fp-lead' }, 'Fidget is using a sample inbox. Nothing you send here goes anywhere.'),
+    el('p', { class: 'fp-people' }, SAMPLE_PEOPLE),
     keyField,
     keyButton,
     sampleAlert,
@@ -174,6 +199,8 @@ export function mountPhone(root: HTMLElement, actions: PhoneActions, art: Art): 
     const inAccount = s?.mode === 'account';
     if (s) status.textContent = STATUS[s.status];
 
+    sampleChips.hidden = inAccount;
+    accountChips.hidden = !inAccount;
     sample.hidden = inAccount;
     account.hidden = !inAccount;
     sampleAlert.textContent = keyLooksWrong ? KEY_LOOKS_WRONG : problem;
