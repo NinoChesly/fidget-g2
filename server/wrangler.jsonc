@@ -1,0 +1,30 @@
+// The Fidget server: a Worker that hands each glasses session to its own Durable Object,
+// and one meter object that guards the sample inbox.
+// Secrets are never in this file. Locally they come from .dev.vars (see .dev.vars.example):
+// ANTHROPIC_API_KEY, TYPESAFE_API_KEY, ELEVENLABS_API_KEY.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "fidget-g2",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      { "name": "SESSION", "class_name": "SessionDO" },
+      { "name": "METER", "class_name": "MeterDO" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SessionDO", "MeterDO"] }
+  ],
+  "vars": {
+    "SAMPLE_OFF": "0",
+    "CALL_BUDGET": "40",
+    "OPENS_PER_MINUTE": "60",
+    "JEV_SAMPLE_TOKENS_PER_DAY": "25000000",
+    "STT_STRATEGY": "vad",
+    "STT_MODEL": "scribe_v2_realtime",
+    "STT_SILENCE_SECS": "0.5",
+    "HEDGE_MS": "900"
+  }
+}

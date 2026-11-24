@@ -1,0 +1,96 @@
+// One glasses session per object: a WebSocket to the plugin in, a Session behind it,
+// and a second WebSocket out to speech to text when audio comes.
+
+import { DurableObject } from 'cloudflare:workers';
+import type { ServerEvent } from '@fidget/shared';
+import { Session } from './engine/session';
+import { numberVar, type Env } from './env';
+import type { Connect, SocketLike, SttOptions } from './stt/scribe';
+import { anthropicClient } from './writer/claude';
+
+const STRATEGIES: ReadonlyArray<SttOptions['strategy']> = ['vad', 'turn_prediction', 'manual'];
+const MODELS: ReadonlyArray<SttOptions['model']> = ['scribe_v2_realtime', 'scribe_v3_live'];
+
+/** Opens an outbound WebSocket the Workers way: a fetch with Upgrade on the https: form of the address. */
+const connect: Connect = async (url, headers) => {
+  const resp = await fetch(url.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:'), {
+    headers: { ...headers, Upgrade: 'websocket' },
+  });
+  const ws = resp.webSocket;
+  if (!ws) throw new Error(`speech to text refused the socket (${resp.status})`);
+  ws.accept();
+  const socket: SocketLike = {
+    send: (data) => ws.send(data),
+    close: () => {
+      try { ws.close(1000); } catch { /* already closed */ }
+    },
+    addEventListener: (type, fn) => {
+      ws.addEventListener(type, (e: Event) => fn({ data: (e as MessageEvent).data }));
+    },
+  };
+  return socket;
+};
+
+function sttFrom(env: Env): Omit<SttOptions, 'key' | 'keyterms'> {
+  const strategy = STRATEGIES.find((s) => s === env.STT_STRATEGY) ?? 'vad';
+  const model = MODELS.find((m) => m === env.STT_MODEL) ?? 'scribe_v2_realtime';
+  return { strategy, model, silenceSecs: numberVar(env.STT_SILENCE_SECS, 0.5) };
+}
+
+function toBytes(data: unknown): Uint8Array | null {
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  return null;
+}
+
+export class SessionDO extends DurableObject<Env> {
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
+    const env = this.env;
+    const { 0: client, 1: server } = new WebSocketPair();
+    server.accept();
+
+    const meter = env.METER.getByName('meter');
+    const emit = (e: ServerEvent): void => {
+      try { server.send(JSON.stringify(e)); } catch { /* the socket is gone */ }
+    };
+    const session = new Session({
+      anthropic: anthropicClient(env.ANTHROPIC_API_KEY),
+      jevKey: env.TYPESAFE_API_KEY,
+      // Called unbound: a Worker's global fetch fails when called as a method of another object.
+      fetch: (input, init) => fetch(input, init),
+      emit,
+      now: () => new Date(),
+      setTimer: (fn, ms) => setTimeout(fn, ms),
+      clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+      newId: () => crypto.randomUUID(),
+      sampleOff: env.SAMPLE_OFF === '1' || env.SAMPLE_OFF === 'true',
+      callBudget: numberVar(env.CALL_BUDGET, 40),
+      hedgeMs: numberVar(env.HEDGE_MS, 900),
+      jevAllowed: async (tokens) => {
+        try { return await meter.jev(tokens); } catch { return true; }
+      },
+      connect,
+      sttKey: env.ELEVENLABS_API_KEY,
+      stt: sttFrom(env),
+    });
+
+    // Never awaited one after another: a `send` or `drop` must not wait behind a running turn.
+    server.addEventListener('message', (e: MessageEvent) => {
+      if (typeof e.data === 'string') {
+        session.onText(e.data).catch(() => emit({ t: 'error', kind: 'engine' }));
+        return;
+      }
+      const pcm = toBytes(e.data);
+      if (pcm) session.onAudio(pcm);
+    });
+    const end = (): void => {
+      session.close();
+      try { server.close(1000); } catch { /* already closed */ }
+    };
+    server.addEventListener('close', end);
+    server.addEventListener('error', end);
+
+    return new Response(null, { status: 101, webSocket: client });
+  }
+}

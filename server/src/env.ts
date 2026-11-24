@@ -1,0 +1,31 @@
+// What the Worker and its Durable Objects are given: the bindings and vars of wrangler.jsonc, and the three secrets.
+
+import type { MeterDO } from './meter-do';
+import type { SessionDO } from './session-do';
+
+export interface Env {
+  SESSION: DurableObjectNamespace<SessionDO>;
+  METER: DurableObjectNamespace<MeterDO>;
+  SAMPLE_OFF: string;
+  CALL_BUDGET: string;
+  OPENS_PER_MINUTE: string;
+  JEV_SAMPLE_TOKENS_PER_DAY: string;
+  STT_STRATEGY: string;
+  STT_MODEL: string;
+  STT_SILENCE_SECS: string;
+  HEDGE_MS: string;
+  ANTHROPIC_API_KEY: string;
+  TYPESAFE_API_KEY: string;
+  ELEVENLABS_API_KEY: string;
+}
+
+/** A whole number from a var, or the fallback when it is missing or not a number. */
+export function numberVar(value: string | undefined, fallback: number): number {
+  const n = Number(value);
+  return value !== undefined && value.trim() !== '' && Number.isFinite(n) ? n : fallback;
+}
+
+/** Today's date in UTC, as 2026-11-24. */
+export function utcDay(nowMs: number): string {
+  return new Date(nowMs).toISOString().slice(0, 10);
+}

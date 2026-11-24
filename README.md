@@ -23,3 +23,25 @@ npm install         # installs every workspace: shared, server, bench
 npm test            # runs the unit tests (they never call the network)
 npm run typecheck   # checks the types of shared and server
 ```
+
+## Run the server
+
+The server is a Cloudflare Worker. Running it on your own computer needs no Cloudflare account.
+
+1. Copy `server/.dev.vars.example` to `server/.dev.vars` and fill in the three keys: Anthropic, TypeSafe (Jev) and ElevenLabs. Git ignores `.dev.vars`, so the keys stay on your computer.
+2. Start it:
+
+   ```bash
+   npm run dev -w server   # serves http://127.0.0.1:8787
+   ```
+
+   `GET /health` answers `ok`. The glasses connect to `ws://127.0.0.1:8787/session`.
+3. In a second terminal, check it end to end with the sample inbox:
+
+   ```bash
+   node scripts/smoke.mjs   # or: node scripts/smoke.mjs ws://127.0.0.1:8791/session
+   ```
+
+   It asks for a message to Mia, sends the draft, and prints `PASS` once the sample inbox says it was sent. This makes one Claude request and a few Jev requests on your keys.
+
+The settings (the speech-to-text mode, the call budget per session, the sample inbox's limits) are the `vars` in `server/wrangler.jsonc`. Change one for a single run with `npx wrangler dev --var NAME:value` from `server/`.
