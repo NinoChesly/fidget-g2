@@ -53,6 +53,7 @@ export interface ControllerDeps {
   clock: Clock; today: () => string; zone: string;                             // today: 'YYYY-MM-DD' in the device's zone
   exit: () => void; phone: (state: PhoneState) => void; scripted: boolean;
   fits?: (text: string) => boolean;                                            // whether the lens shows a draft whole; every draft fits without it
+  onLens?: (card: Extract<Card, { k: 'source' }>) => string[];                 // the words of a message view's cards as the lens shows them; every message whole without it
 }
 
 export interface Controller {
@@ -170,9 +171,9 @@ export function createController(deps: ControllerDeps): Controller {
     show({ k: 'catch', kind, heard, person: null, step: null });
   }
 
-  /** How long the wearer has to read an answer or a message view: 6 s and 60 ms for each character of its words, from 8 to 25 s. */
+  /** How long the wearer has to read an answer or a message view: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */
   function readMs(c: Reading): number {
-    const texts = c.k === 'answer' ? [c.text] : c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text];
+    const texts = c.k === 'answer' ? [c.text] : deps.onLens?.(c) ?? (c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text]);
     const letters = texts.reduce((sum, text) => sum + text.replace(/\s+/g, ' ').trim().length, 0);
     return Math.min(READ.most, Math.max(READ.least, READ.base + READ.letter * letters));
   }

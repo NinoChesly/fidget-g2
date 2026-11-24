@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRenderer, fit, pretextMeasure, wordsShown, type Measure } from '../src/renderer';
+import { chatOnLens, createRenderer, fit, pretextMeasure, wordsShown, type Measure } from '../src/renderer';
 import type { Art, Bridge, Chat, ChatCard, Dim, Level, Page, PoseName, Screen, TextBox } from '../src/types';
 
 // 8 px a character, wrapping at spaces; a word wider than the line takes as many lines as it needs
@@ -507,6 +507,22 @@ describe('a message view', () => {
     expect(texts[1].text.endsWith('…')).toBe(true);
     expect(texts[1].text.split('\n')).toHaveLength(1);
     for (const b of texts) expect(b.w).toBeLessThanOrEqual(442 + 2 * ROOM);
+  });
+
+  it('tells what the lens shows of each card it keeps: a thread of four where two are shown, the long one as it is cut', () => {
+    const words = Array.from({ length: 30 }, (_, i) => `w${String(i).padStart(5, '0')}`);
+    const four: Chat = {
+      cards: [
+        card('Are we still on?', { keep: 1 }),
+        card('Yes.', { mine: true, keep: 3 }),
+        card(words.join(' '), { level: 4, border: 15, lines: 3, keep: 4 }),
+        card('Bring a coat.', { keep: 2 }),
+      ],
+      source: 2,
+      time: { text: 'On Friday at 09:12', level: 1 },
+    };
+    expect(chatOnLens(four, measure)).toEqual(['Yes.', words.slice(0, 23).join(' ')]);
+    expect(chatOnLens({ ...thread, time: { text: '', level: 0 } }, measure)).toEqual(['Are we still on?', 'Yes.', 'By the north gate at ten.', 'Bring a coat.']);
   });
 
   it('changes only the words of the cards when their levels change, so no border is drawn again', async () => {

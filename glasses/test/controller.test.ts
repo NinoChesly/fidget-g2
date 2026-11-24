@@ -18,7 +18,7 @@ const ANSWER = 'By the station clock, at 17:40.';
 const TODAY = '2026-11-24';
 const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always' };
 
-function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean } = {}) {
+function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[] } = {}) {
   const clock = fakeClock(0);
   const cards: Card[] = [];
   const written: ClientMessage[] = [];
@@ -69,6 +69,7 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
     phone: (s) => phones.push({ ...s }),
     scripted: opts.scripted ?? false,
     ...(opts.fits ? { fits: opts.fits } : {}),
+    ...(opts.onLens ? { onLens: opts.onLens } : {}),
   });
   return h;
 }
@@ -1116,6 +1117,30 @@ describe('how long a card stays', () => {
     expect(h.card().k).toBe('source');
     h.c.shown();
     h.clock.advance(15_000 - 2000);
+    expect(h.card()).toMatchObject({ k: 'source', leaving: true });
+    lasts(h, 2000, 'source');
+  });
+
+  it('counts only the messages of a message view that are on the lens, as the lens cuts them', async () => {
+    const bubble = source.thread[0];
+    const four = {
+      ...source,
+      thread: [
+        { ...bubble, text: 'a'.repeat(300) },
+        { ...bubble, text: 'b'.repeat(400), mine: true },
+        { ...bubble, text: 'c'.repeat(100) },
+        { ...bubble, text: 'd'.repeat(50) },
+      ],
+      hit: 2,
+    };
+    const h = await ready({ onLens: (card) => card.source.thread.slice(2).map((b) => b.text) });
+    h.c.event({ t: 'answer', text: ANSWER, person: mia, source: four });
+    h.c.input({ t: 'tap' });
+    expect(h.card().k).toBe('source');
+    h.c.shown();
+    h.clock.advance(15_000 - 2001);
+    expect(h.card()).not.toHaveProperty('leaving');
+    h.clock.advance(1);
     expect(h.card()).toMatchObject({ k: 'source', leaving: true });
     lasts(h, 2000, 'source');
   });

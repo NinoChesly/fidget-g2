@@ -9,7 +9,7 @@ import { SERVER_URL } from './config';
 import { createController, type Controller } from './controller';
 import { createEars } from './ears';
 import { mountPhone } from './phone';
-import { createRenderer, pretextMeasure, wordsShown } from './renderer';
+import { chatOnLens, createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
 import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
@@ -144,6 +144,10 @@ async function main(): Promise<void> {
     phone: phone.update,
     scripted,
     fits: (text) => wordsShown(pretextMeasure, text) === text.length,
+    onLens(card) {
+      const { chat } = screenFor(card, { now: new Date(clock.now()), zone, ...ctl.at() });
+      return chat === undefined ? [] : chatOnLens(chat, pretextMeasure);
+    },
   });
   controller = ctl;
 

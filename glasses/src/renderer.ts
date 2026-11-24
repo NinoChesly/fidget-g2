@@ -151,10 +151,9 @@ function cardLines(measure: Measure, text: string, most: number): string[] {
   return out.length === 0 ? [''] : out;
 }
 
-/** The cards between y 44 and y 212, the ones least worth keeping given way, and the time line under the source card. */
-function layChat(chat: Chat, measure: Measure): Box<TextBox>[] {
+/** The cards that fit between y 44 and y 212, the ones least worth keeping given way, in their order, with their lines as the lens shows them. */
+function keptCards(chat: Chat, measure: Measure, time: string) {
   const room = CARD_INSET + measure.width(INDENT);
-  const time = fit(measure, chat.time.text, WIDE.cut, 1);
   const cards = chat.cards.map((card, i) => {
     const lines = cardLines(measure, card.text, card.lines);
     const w = Math.ceil(Math.max(...lines.map((l) => measure.width(l)))) + 2 * room;
@@ -164,8 +163,23 @@ function layChat(chat: Chat, measure: Measure): Box<TextBox>[] {
     shown.reduce((sum, c) => sum + c.h + (c.i === chat.source && time !== '' ? TIME.room : 0), 0) + CARD.gap * (shown.length - 1);
   let shown = [...cards].sort((a, b) => b.card.keep - a.card.keep).slice(0, CARD.most);
   while (shown.length > 1 && height(shown) > CARD.bottom - CARD.top) shown = shown.slice(0, -1);
-  shown.sort((a, b) => a.i - b.i);
+  return shown.sort((a, b) => a.i - b.i);
+}
 
+/** The words of each card a message view keeps on the lens, as they are cut and without the …, in their order. */
+export function chatOnLens(chat: Chat, measure: Measure): string[] {
+  const time = fit(measure, chat.time.text, WIDE.cut, 1);
+  return keptCards(chat, measure, time).map((c) => {
+    const text = c.lines.join(' ');
+    return text.endsWith(CUT) ? text.slice(0, -CUT.length) : text;
+  });
+}
+
+/** The cards between y 44 and y 212, the ones least worth keeping given way, and the time line under the source card. */
+function layChat(chat: Chat, measure: Measure): Box<TextBox>[] {
+  const room = CARD_INSET + measure.width(INDENT);
+  const time = fit(measure, chat.time.text, WIDE.cut, 1);
+  const shown = keptCards(chat, measure, time);
   const boxes: Box<TextBox>[] = [];
   let y = CARD.top;
   for (const [n, c] of shown.entries()) {
