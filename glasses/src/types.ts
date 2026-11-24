@@ -30,8 +30,8 @@ export type Card =
   | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending' }   // id is null while it is being written
   | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number }
   | { k: 'failed'; person: Person; text: string; certain: boolean }
-  | { k: 'answer'; person: Person; text: string; source: Source | null }   // source is null while it is being written
-  | { k: 'source'; person: Person; text: string; source: Source }
+  | { k: 'answer'; person: Person; text: string; source: Source | null; leaving?: boolean }   // source is null while it is being written; leaving: its time to read is nearly over
+  | { k: 'source'; person: Person; text: string; source: Source; leaving?: boolean }
   | { k: 'notfound'; person: Person | null; heard: string }
   | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
   | { k: 'offrecord' }

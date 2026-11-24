@@ -17,14 +17,14 @@ export const HOLD_END_MS = 350;      // the end of a hold is sent this long afte
 const LIFE_MS = {
   splash: 1500,
   sent: 2500,
-  answer: 12_000,      // with its source; starts again at each tap
-  source: 12_000,
   notfound: 4000,
   gone: 2300,
   failed: 6000,
   error: 5000,         // offline stays
   offrecord: 4000,
 } as const;
+// An answer with its source, and a message view, stay this long once the lens has shown them whole, and show they are leaving for the last 2 s.
+const READ = { base: 6000, letter: 60, least: 8000, most: 25_000, leaving: 2000 } as const;
 const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for it
 const CATCH_QUIET_MS = 2500;         // a catch no server event has reached, after it was shown or the hold ended
 const WRITING_QUIET_MS = 8000;       // a draft or an answer being written, after its last words
@@ -38,6 +38,7 @@ const SPEECH_AFTER_HOLD_MS = 5000;   // a speech error is shown this long after 
 const NOT_FOUND = 'not found.';
 
 type Draft = Extract<Card, { k: 'draft' }>;
+type Reading = Extract<Card, { k: 'answer' | 'source' }>;
 type Press = 'tap' | 'up' | 'down';
 type Listen = 'always' | 'hold';
 
@@ -60,6 +61,7 @@ export interface Controller {
   input(i: Input, from?: 'glasses' | 'script'): void;
   say(text: string): void; setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
   hello(): Hello; at(): { listen: Listen; record: boolean }; card(): Card;
+  shown(): void;                                     // the stage has shown the card that is up whole
 }
 
 export function createController(deps: ControllerDeps): Controller {
@@ -102,6 +104,7 @@ export function createController(deps: ControllerDeps): Controller {
   let draftAt = 0;                          // the draft event of the draft that is up
   let windowAt = 0;
   let stoppedAt = 0;
+  let readAt: number | null = null;         // when the lens had shown an answer or a message view whole; its time to read runs from here
 
   let cancelLife: (() => void) | null = null;
   let cancelOffline: (() => void) | null = null;
@@ -142,8 +145,10 @@ export function createController(deps: ControllerDeps): Controller {
 
   // ---- cards
 
-  function show(next: Card): void {
+  /** Puts a card up. `keepRead`: the same answer or message view, leaving or back to full, whose time to read is set by the caller. */
+  function show(next: Card, keepRead = false): void {
     if (next.k === 'dark' && card.k === 'dark') return;
+    if (!keepRead) readAt = null;
     card = next;
     shownAt = clock.now();
     deps.set(next);
@@ -163,6 +168,27 @@ export function createController(deps: ControllerDeps): Controller {
   function freshCatch(kind: 'tell' | 'ask' | null, heard: string, fromServer: boolean): void {
     catchEventAt = fromServer ? clock.now() : null;
     show({ k: 'catch', kind, heard, person: null, step: null });
+  }
+
+  /** How long the wearer has to read an answer or a message view: 6 s and 60 ms for each character of its words, from 8 to 25 s. */
+  function readMs(c: Reading): number {
+    const texts = c.k === 'answer' ? [c.text] : c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text];
+    const letters = texts.reduce((sum, text) => sum + text.replace(/\s+/g, ' ').trim().length, 0);
+    return Math.min(READ.most, Math.max(READ.least, READ.base + READ.letter * letters));
+  }
+
+  /** The end of a time to read: first the card shows it is leaving, then the lens goes dark. Nothing runs before the lens has shown it whole. */
+  function reading(c: Reading): { at: number; run: () => void } | null {
+    if (readAt === null) return null;
+    const end = readAt + readMs(c);
+    if (c.leaving === true) return { at: end, run: expire };
+    return { at: end - READ.leaving, run: () => show({ ...c, leaving: true }, true) };
+  }
+
+  /** The same card at full, its time to read starting now. */
+  function keep(c: Reading): void {
+    readAt = clock.now();
+    show(c.k === 'answer' ? { k: 'answer', person: c.person, text: c.text, source: c.source } : { k: 'source', person: c.person, text: c.text, source: c.source }, true);
   }
 
   /** The next thing that happens to the card that is up, by the clock. */
@@ -196,7 +222,9 @@ export function createController(deps: ControllerDeps): Controller {
       }
       case 'answer':
         if (c.source === null) return { at: wordsAt + WRITING_QUIET_MS, run: expire };
-        return { at: shownAt + LIFE_MS.answer, run: expire };
+        return reading(c);
+      case 'source':
+        return reading(c);
       case 'error':
         if (c.kind === 'offline') return null;
         return { at: shownAt + LIFE_MS.error, run: expire };
@@ -522,6 +550,7 @@ export function createController(deps: ControllerDeps): Controller {
           session.send({ t: 'drop' });
           return dark();
         }
+        if (p === 'tap' && c.leaving === true) return keep(c);
         if (p === 'tap') return show({ k: 'source', person: c.person, text: c.text, source: c.source });
         if (p === 'up' && c.person.others > 0) {
           other(c.person);
@@ -529,6 +558,7 @@ export function createController(deps: ControllerDeps): Controller {
         }
         return dark();
       case 'source':
+        if (p === 'tap' && c.leaving === true) return keep(c);
         if (p === 'tap') return show({ k: 'answer', person: c.person, text: c.text, source: c.source });
         return dark();
       case 'catch':
@@ -665,5 +695,10 @@ export function createController(deps: ControllerDeps): Controller {
     hello: () => (key ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone } : { mode: 'sample', listen, zone: deps.zone }),
     at: () => ({ listen, record }),
     card: () => card,
+    shown() {
+      if (readAt !== null || (card.k !== 'answer' && card.k !== 'source') || (card.k === 'answer' && card.source === null)) return;
+      readAt = clock.now();
+      schedule();
+    },
   };
 }

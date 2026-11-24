@@ -22,9 +22,11 @@ function dayIn(zone: string, at: number): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** What is logged for a card: its kind, and a draft's state. Never its text. */
+/** What is logged for a card: its kind, and a draft's state or a card that is leaving. Never its text. */
 function cardLine(card: Card): string {
-  return card.k === 'draft' ? `fidget:card ${card.k} ${card.state}` : `fidget:card ${card.k}`;
+  if (card.k === 'draft') return `fidget:card ${card.k} ${card.state}`;
+  if ((card.k === 'answer' || card.k === 'source') && card.leaving === true) return `fidget:card ${card.k} leaving`;
+  return `fidget:card ${card.k}`;
 }
 
 /** The scripts named in the address (?script=tour,twenty), or none. */
@@ -66,6 +68,7 @@ async function main(): Promise<void> {
     motion: motionFor,
     frames: art.frames,
     visible: (full) => wordsShown(pretextMeasure, full),
+    settle: () => ctl.shown(),
   });
 
   // The session opens only after start(), so the controller writes through this until then.

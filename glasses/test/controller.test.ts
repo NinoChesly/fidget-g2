@@ -1081,20 +1081,118 @@ describe('how long a card stays', () => {
     lasts(h, 2500, 'sent');
   });
 
-  it('an answer 12 s, a source 12 s, starting again at each tap', async () => {
+  it('an answer stays 6 s plus 60 ms a character from when the lens has shown it whole, at least 8 s, and shows it is leaving 2 s before', async () => {
     const h = await ready();
     answer(h);
-    lasts(h, 12_000, 'answer');
+    h.clock.advance(30_000);
+    expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
+    h.c.shown();
+    h.clock.advance(5999);
+    expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
+    h.clock.advance(1);
+    expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source, leaving: true });
+    lasts(h, 2000, 'answer');
+  });
 
+  it('counts the characters of the answer, and never stays over 25 s', async () => {
+    for (const [length, ms] of [[150, 15_000], [300, 24_000], [400, 25_000]] as const) {
+      const h = await ready();
+      answer(h);
+      h.c.event({ t: 'answer', text: 'a'.repeat(length), person: mia, source });
+      h.c.shown();
+      h.clock.advance(ms - 2001);
+      expect(h.card()).not.toHaveProperty('leaving');
+      h.clock.advance(1);
+      expect(h.card()).toMatchObject({ k: 'answer', leaving: true });
+      lasts(h, 2000, 'answer');
+    }
+  });
+
+  it('counts the characters of every message in a message view', async () => {
+    const h = await ready();
+    const long = { ...source, thread: [{ ...source.thread[0], text: 'b'.repeat(100) }, { ...source.thread[0], text: 'c'.repeat(50), mine: true }], hit: 0 };
+    h.c.event({ t: 'answer', text: ANSWER, person: mia, source: long });
+    h.c.input({ t: 'tap' });
+    expect(h.card().k).toBe('source');
+    h.c.shown();
+    h.clock.advance(15_000 - 2000);
+    expect(h.card()).toMatchObject({ k: 'source', leaving: true });
+    lasts(h, 2000, 'source');
+  });
+
+  it('brings a leaving card back to full at a tap, for a fresh time to read, and does nothing else', async () => {
+    const h = await ready();
+    answer(h);
+    h.c.shown();
+    h.clock.advance(6000);
+    const shown = h.cards.length;
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
+    expect(h.cards.length).toBe(shown + 1);
+    expect(h.written).toEqual([]);
+    h.clock.advance(5999);
+    expect(h.card()).not.toHaveProperty('leaving');
+    h.clock.advance(1);
+    expect(h.card()).toMatchObject({ leaving: true });
+    lasts(h, 2000, 'answer');
+  });
+
+  it('keeps a message view the same way, and a tap on it before it is leaving goes back to the answer and starts the time again', async () => {
+    const h = await ready();
+    answer(h);
+    h.c.input({ t: 'tap' });
+    h.c.shown();
+    h.clock.advance(6000);
+    expect(h.card()).toEqual({ k: 'source', person: mia, text: ANSWER, source, leaving: true });
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'source', person: mia, text: ANSWER, source });
+    h.clock.advance(3000);
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
+    h.clock.advance(10_000);
+    expect(h.card().k).toBe('answer');
+    h.c.shown();
+    h.clock.advance(6000);
+    expect(h.card()).toMatchObject({ k: 'answer', leaving: true });
+  });
+
+  it('closes a leaving card at once at a swipe, and asks for another chat at up when there is one', async () => {
+    for (const t of ['up', 'down'] as const) {
+      const h = await ready();
+      answer(h);
+      h.c.shown();
+      h.clock.advance(6000);
+      h.c.input({ t });
+      expect(h.card().k).toBe('dark');
+      const g = await ready();
+      answer(g);
+      g.c.input({ t: 'tap' });
+      g.c.shown();
+      g.clock.advance(6000);
+      g.c.input({ t });
+      expect(g.card().k).toBe('dark');
+    }
+    const a = await ready();
+    answer(a, anna);
+    a.c.shown();
+    a.clock.advance(6000);
+    a.c.input({ t: 'up' });
+    expect(a.written).toEqual([{ t: 'other' }]);
+  });
+
+  it('takes no notice of the lens being shown whole on any other card, or twice', async () => {
+    const h = await ready();
+    waiting(h);
+    h.c.shown();
+    h.clock.advance(54_999);
+    expect(state(h)).toBe('draft waiting');
     const g = await ready();
     answer(g);
-    g.clock.advance(10_000);
-    g.c.input({ t: 'tap' });
-    g.clock.advance(10_000);
-    g.c.input({ t: 'tap' });
-    expect(g.card().k).toBe('answer');
-    g.c.input({ t: 'tap' });
-    lasts(g, 12_000, 'source');
+    g.c.shown();
+    g.clock.advance(3000);
+    g.c.shown();
+    g.clock.advance(3000);
+    expect(g.card()).toMatchObject({ leaving: true });
   });
 
   it('not found 4 s, gone 2.3 s, failed 6 s, error 5 s, off the record 4 s', async () => {

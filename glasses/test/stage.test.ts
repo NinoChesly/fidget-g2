@@ -33,6 +33,12 @@ const FRAMES: Partial<Record<PoseName, number>> = { hears: 3, catch: 3, dig: 2, 
 const frames = (pose: PoseName): number => FRAMES[pose] ?? 1;
 
 function screen(card: Card): Screen {
+  const s = stand(card);
+  if ((card.k !== 'answer' && card.k !== 'source') || card.leaving !== true) return s;
+  return { ...s, words: { ...s.words, level: 3 }, hint: 'tap: keep it', fidget: s.fidget && { ...s.fidget, dim: 1 } };
+}
+
+function stand(card: Card): Screen {
   const m = motion(card);
   const blank: Screen = {
     title: { text: '', level: 4, mark: null, markLevel: 4 },
@@ -143,7 +149,7 @@ const draft = (text: string, state: Extract<Card, { k: 'draft' }>['state']): Car
 const sent = (text: string): Card => ({ k: 'sent', person: ada, text, at: '2026-11-24T14:32:00Z', sample: false, count: 3 });
 const failed = (text: string): Card => ({ k: 'failed', person: ada, text, certain: false });
 
-function setup(visible?: (full: string) => number) {
+function setup(visible?: (full: string) => number, told?: () => void) {
   const clock = fakeClock();
   const shown: { t: number; s: Screen }[] = [];
   const calls = { screen: 0 };
@@ -157,6 +163,7 @@ function setup(visible?: (full: string) => number) {
     motion,
     frames,
     ...(visible ? { visible } : {}),
+    ...(told ? { settle: told } : {}),
   });
   /** Puts a card up from dark, lets everything settle, and forgets what was shown on the way. */
   const settle = (card: Card): void => {
@@ -772,6 +779,56 @@ describe('a message view', () => {
     clock.advance(270);
     expect(shown.slice(0, 3).map(({ s }) => levels(s))).toEqual([[1, 2, 0], [0, 1, 0], [0, 0, 0]]);
     expect(shown[3].s).toEqual(screen({ k: 'dark' }));
+  });
+});
+
+describe('a card that is leaving', () => {
+  const source = { from: 'Ada Lind', network: 'telegram', text: 'Meet at the north gate', at: '2026-11-24T14:05:00Z', mine: false, thread: [], hit: 0 };
+  const answer: Card = { k: 'answer', person: ada, text: 'At the north gate.', source };
+
+  it('shows at once with Fidget a step dimmer and its hint, without typing the words again or moving Fidget', () => {
+    const { clock, shown, stage, settle } = setup();
+    settle(answer);
+    stage.set({ ...answer, leaving: true });
+    expect(shown).toHaveLength(1);
+    expect(shown[0].s.words).toMatchObject({ text: 'At the north gate.', level: 3 });
+    expect(shown[0].s.hint).toBe('tap: keep it');
+    expect(shown[0].s.fidget).toEqual({ pose: 'lost', frame: 1, dim: 1 });
+    clock.advance(5000);
+    expect(shown).toHaveLength(1);
+    stage.set(answer);
+    expect(shown.at(-1)?.s.fidget).toEqual({ pose: 'lost', frame: 1, dim: 0 });
+    expect(shown.at(-1)?.s.hint).toBe('tap: the message');
+    expect(stage.settled()).toBe(true);
+  });
+
+  it('tells once, the moment a card has settled, and again for the next card', () => {
+    const told: number[] = [];
+    const { clock, stage } = setup(undefined, () => told.push(clock.now()));
+    stage.set(answer);
+    clock.advance(10_000);
+    expect(told).toHaveLength(1);
+    const first = told[0];
+    stage.set({ ...answer, leaving: true });
+    stage.set(answer);
+    clock.advance(1000);
+    expect(told).toEqual([first]);
+    stage.set({ k: 'source', person: ada, text: 'x', source });
+    clock.advance(10_000);
+    expect(told).toHaveLength(2);
+    stage.set({ k: 'dark' });
+    clock.advance(1000);
+    expect(told).toHaveLength(2);
+  });
+
+  it('tells when the hint comes, which is when settled() first holds', () => {
+    let at = -1;
+    const { clock, shown, stage } = setup(undefined, () => {
+      at = clock.now();
+    });
+    stage.set(answer);
+    clock.advance(10_000);
+    expect(at).toBe(firstTime(shown, (s) => s.hint !== ''));
   });
 });
 

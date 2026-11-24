@@ -106,6 +106,7 @@ export function createStage(deps: {
   motion: (card: Card) => Motion | null;
   frames: (pose: PoseName) => number;
   visible?: (full: string) => number;      // how many characters of a text the lens shows before its cut; all of them when left out
+  settle?: () => void;                     // told once, the moment a card has settled
 }): { set(card: Card): void; card(): Card; settled(): boolean; redraw(): void } {
   const { clock } = deps;
   const limit = (words: Screen['words']): number => deps.visible?.(words.full) ?? words.full.length;
@@ -124,6 +125,7 @@ export function createStage(deps: {
   let underAfter = UNDER_AFTER_WORDS;       // how long after the last word the under and step lines come
   let underOn = false;
   let hintOn = false;
+  let told = false;                         // settle() was told for this card
   let typed: string | null = null;          // the last text typed out letter by letter since the lights came on: coming back to it shows it whole
   let motion: Motion | null = null;
   let motionAt = 0;
@@ -171,6 +173,7 @@ export function createStage(deps: {
     words.doneAt = null;
     underOn = false;
     hintOn = false;
+    told = false;
     if (t < wordsAt) words.nextAt = wordsAt;
     else if (words.shown > 0 && words.lastAt !== null) words.nextAt = Math.max(t, words.lastAt + unitMs(words, words.shown - 1));
     else words.nextAt = t;
@@ -184,6 +187,7 @@ export function createStage(deps: {
     underAfter = after;
     underOn = false;
     hintOn = false;
+    told = false;
   }
 
   function lightUp(s: Screen, m: Motion | null, t: number): void {
@@ -221,7 +225,7 @@ export function createStage(deps: {
     }
     const i = Math.floor((t - motionAt) / motion.ms);
     const n = motion.frames.length;
-    return { pose: motion.pose, frame: motion.frames[motion.loop ? i % n : Math.min(i, n - 1)], dim: 0 };
+    return { pose: motion.pose, frame: motion.frames[motion.loop ? i % n : Math.min(i, n - 1)], dim: b.fidget.dim };
   }
 
   /** The lit card's screen at time t. Called once per wake, as time moves on, since it starts and ends flashes. */
@@ -301,11 +305,21 @@ export function createStage(deps: {
     return later.length === 0 ? null : Math.min(...later);
   }
 
+  /** Whether the lit card shows everything it has: its words, the lines under them and its hint. */
+  function settledAt(t: number): boolean {
+    if (phase !== 'lit' || words.doneAt === null || !hintOn) return false;
+    return card.k === 'catch' ? t >= statusAt : underOn;
+  }
+
   function paint(t: number, force = false): void {
     const s = screenAt(t);
     if (s !== null && (force || last === null || JSON.stringify(s) !== JSON.stringify(last))) {
       last = s;
       deps.show(s);
+    }
+    if (!told && settledAt(t)) {
+      told = true;
+      deps.settle?.();
     }
     cancelWake?.();
     cancelWake = null;
@@ -375,9 +389,7 @@ export function createStage(deps: {
 
     settled() {
       tick();
-      if (phase === 'dark') return true;
-      if (phase !== 'lit' || words.doneAt === null || !hintOn) return false;
-      return card.k === 'catch' ? clock.now() >= statusAt : underOn;
+      return phase === 'dark' || settledAt(clock.now());
     },
 
     redraw() {

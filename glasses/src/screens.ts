@@ -224,13 +224,36 @@ function darkFor(at: Pick<At, 'listen' | 'record'>): Screen {
 /** The dark lens: every line empty, no Fidget, and the menu of an always-listening wearer who is on the record. */
 export const DARK: Screen = darkFor({ listen: 'always', record: false });
 
+const dimmer = (level: Level): Level => Math.max(0, level - 1) as Level;
+
+/** A card whose time to read is nearly over: every line one level dimmer, Fidget one step dimmer, and a tap keeps it. Borders stay. */
+function leaving(s: Screen): Screen {
+  const down = <L extends Line>(l: L): L => ({ ...l, level: dimmer(l.level) });
+  const chat = s.chat && {
+    ...s.chat,
+    cards: s.chat.cards.map((c) => ({ ...c, level: dimmer(c.level) })),
+    time: down(s.chat.time),
+  };
+  return {
+    ...s,
+    title: { ...down(s.title), markLevel: dimmer(s.title.markLevel) },
+    right: down(s.right),
+    words: down(s.words),
+    under: down(s.under),
+    step: down(s.step),
+    hint: 'tap: keep it',
+    fidget: s.fidget && { ...s.fidget, dim: 1 },
+    ...(chat === undefined ? {} : { chat }),
+  };
+}
+
 /** A card as it looks once everything on it is shown. The stage reveals it from here. */
 export function screenFor(card: Card, at: At): Screen {
   if (card.k === 'dark') return darkFor(at);
   const c = copyFor(card, at);
   const words = plain(c.words);
   const motion = motionFor(card) as Motion;
-  return {
+  const screen: Screen = {
     title: { text: c.mark === null ? c.title : MARK_ROOM + c.title, level: 4, mark: c.mark, markLevel: c.markLevel ?? 4 },
     right: c.right ?? line('', 0),
     words: { ...line(words, c.wordsLevel), full: words, pace: c.pace, by: c.by ?? 'word' },
@@ -241,6 +264,7 @@ export function screenFor(card: Card, at: At): Screen {
     menu: menuFor(at),
     ...(c.chat === undefined ? {} : { chat: c.chat }),
   };
+  return (card.k === 'answer' || card.k === 'source') && card.leaving === true ? leaving(screen) : screen;
 }
 
 function move(pose: PoseName, frames: number[], ms: number, loop: boolean, arrive?: PoseName): Motion {

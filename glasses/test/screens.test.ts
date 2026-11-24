@@ -261,6 +261,39 @@ describe('a message view', () => {
   });
 });
 
+describe('a card that is leaving', () => {
+  const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'c3', others: 1 };
+  const thread = [
+    { from: '', mine: true, at: '2026-11-24T14:00:00Z', text: 'Where do we meet?' },
+    { from: 'Jonas Berg', mine: false, at: '2026-11-24T14:05:00Z', text: 'By the north gate.' },
+  ];
+  const source: Source = { from: 'Jonas Berg', network: 'discord', at: '2026-11-24T14:05:00Z', text: 'By the north gate.', mine: false, thread, hit: 1 };
+
+  it('an answer: every line one level dimmer, Fidget one step dimmer, and the hint tap: keep it', () => {
+    const s = screen({ k: 'answer', person: jonas, text: 'At the north gate.', source, leaving: true });
+    expect(read(s)).toEqual(row({
+      title: [`${M}Found it`, 3], mark: 'bulb', markLevel: 3, right: ['Discord', 0], words: ['At the north gate.', 3],
+      under: ['Jonas, today at 14:05.', 1], hint: 'tap: keep it', pose: 'back',
+    }));
+    expect(s.fidget?.dim).toBe(1);
+    expect(s.words.full).toBe('At the north gate.');
+  });
+
+  it('a message view: its cards and its time one level dimmer, their borders as they were', () => {
+    const full = screen({ k: 'source', person: jonas, text: 'x', source });
+    const s = screen({ k: 'source', person: jonas, text: 'x', source, leaving: true });
+    expect([s.title.level, s.title.markLevel, s.right.level, s.hint, s.fidget?.dim]).toEqual([3, 3, 0, 'tap: keep it', 1]);
+    expect(s.chat?.cards.map((c) => [c.level, c.border])).toEqual([[1, 3], [3, 15]]);
+    expect(s.chat?.time).toEqual({ text: 'Today at 14:05', level: 0 });
+    expect(s.chat?.cards.map((c) => c.text)).toEqual(full.chat?.cards.map((c) => c.text));
+  });
+
+  it('is the same card at full when it is not leaving', () => {
+    const s = screen({ k: 'answer', person: jonas, text: 'x', source, leaving: false });
+    expect(s).toEqual(screen({ k: 'answer', person: jonas, text: 'x', source }));
+  });
+});
+
 describe('errors', () => {
   const cases: [ErrorKind, number | undefined, string, string, string][] = [
     ['chesly_key', undefined, 'Not set up', "Fidget can't read your messages.", 'Open Fidget on your phone.'],
