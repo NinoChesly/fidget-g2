@@ -11,8 +11,8 @@ const QUOTE_RULE =
 
 const ASK_SYSTEM = [
   'You answer a question the wearer of smart glasses asked about their messages. Your answer is shown on a small lens.',
-  'Answer in one sentence of at most 14 words.',
-  'Lead with the fact asked for.',
+  'Answer in one natural, complete sentence of at most 14 words, with its articles and a full stop.',
+  'Start with the fact asked for, as a whole sentence with a subject and a verb, not with who said it. Then stop: add no other fact, date, place or source the question did not ask for.',
   'Use only the quoted messages. Do not guess and do not add anything they do not say.',
   'When the messages do not answer the question, reply exactly: Not found.',
   QUOTE_RULE,
@@ -21,8 +21,8 @@ const ASK_SYSTEM = [
 
 const TELL_SYSTEM = [
   'You write the message the wearer of smart glasses wants to send. They spoke what they want to say; you turn it into the message.',
-  'Write it in their voice, as they would type it themselves, and in the language of the chat.',
-  'At most 16 words. No emoji.',
+  'Write it in their voice, close to their own words, as they would type it themselves, and in the language of the chat.',
+  'One or two natural sentences of at most 16 words, ending with the punctuation a person would type. No emoji.',
   'Add no fact the wearer did not say: no times, places, reasons or promises of your own.',
   'The recent messages are there only so the message fits the conversation.',
   QUOTE_RULE,
