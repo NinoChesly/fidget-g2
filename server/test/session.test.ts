@@ -1,0 +1,315 @@
+import { describe, expect, it } from 'vitest';
+import type { ServerEvent } from '@fidget/shared';
+import { DRAFT_LIFE_MS, LENS_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
+import { InboxError, type Delivery } from '../src/inbox/types';
+import {
+  NOW, fakeAnthropic, jevFetch, recorder, recordingInbox, settle,
+  type InboxScript, type JevScript, type RecordingInbox,
+} from './fakes';
+
+// ---- a clock whose timers run only when the test moves it ----
+
+const flush = async () => { for (let i = 0; i < 20; i += 1) await settle(); };
+
+function fakeClock(start: Date) {
+  let t = start.getTime();
+  let timers: { at: number; fn: () => void; id: number }[] = [];
+  let next = 0;
+  return {
+    now: () => new Date(t),
+    set: (fn: () => void, ms: number): unknown => { next += 1; timers.push({ at: t + ms, fn, id: next }); return next; },
+    clear: (h: unknown) => { timers = timers.filter((x) => x.id !== h); },
+    async advance(ms: number) {
+      const end = t + ms;
+      for (;;) {
+        await flush();
+        const due = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0];
+        if (!due) break;
+        timers = timers.filter((x) => x !== due);
+        t = due.at;
+        due.fn();
+      }
+      t = end;
+      await flush();
+    },
+  };
+}
+
+// ---- the rig ----
+
+type Line = { words: string[]; hold?: boolean };
+type Options = JevScript & InboxScript & {
+  words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number;
+  jevAllowed?: (tokens: number) => Promise<boolean>; hello?: boolean;
+};
+
+const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki"}';
+const say = (text: string, heard?: boolean) => JSON.stringify(heard === undefined ? { t: 'say', text } : { t: 'say', text, heard });
+const send = (draft: string) => JSON.stringify({ t: 'send', draft });
+const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
+const drafts = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'draft' ? [e] : []));
+const judgeCalls = (f: ReturnType<typeof jevFetch>) => f.jevCalls.filter((c) => 'verb' in c.questions);
+
+async function sample(given: Options) {
+  const script = { ...given };   // tests change the judge mid-way: each session gets its own copy
+  const clock = fakeClock(NOW);
+  const { events, emit } = recorder();
+  const fetch = jevFetch(script);
+  const anthropic = fakeAnthropic(script.lines ?? [{ words: script.words ?? [] }]);
+  let inbox: RecordingInbox | null = null;
+  let n = 0;
+  const deps: SessionDeps = {
+    anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+    newId: () => { n += 1; return `d${n}`; },
+    sampleOff: script.sampleOff ?? false, callBudget: script.callBudget ?? 100, hedgeMs: 60_000,
+    jevAllowed: script.jevAllowed ?? (async () => true),
+    makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
+  };
+  const session = new Session(deps);
+  if (script.hello !== false) await session.onText(HELLO);
+  return {
+    session, events, clock, fetch, anthropic, script,
+    get inboxSends() { return inbox?.sends ?? []; },
+  };
+}
+
+const MIA_TELL: Options = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, words: ['Running ten minutes late, sorry!'] };
+
+describe('a session', () => {
+  it('says ready after a sample hello and ignores everything before it', async () => {
+    const s = await sample({ ...MIA_TELL, hello: false });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    await s.session.onText('{not json');
+    await s.session.heard('Tell Mia I am late.', true);
+    expect(s.events).toEqual([]);
+    expect(s.fetch.jevCalls).toHaveLength(0);
+    await s.session.onText(HELLO);
+    expect(s.events).toEqual([{ t: 'ready', v: 1, mode: 'sample', listen: 'always' }]);
+    await s.session.onText(HELLO.replace('always', 'hold'));
+    expect(s.events).toHaveLength(1);
+  });
+
+  it('turns the sample inbox off with the switch', async () => {
+    const s = await sample({ ...MIA_TELL, sampleOff: true });
+    expect(s.events).toEqual([{ t: 'error', kind: 'off' }]);
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    expect(s.events).toHaveLength(1);
+    expect(s.fetch.jevCalls).toHaveLength(0);
+  });
+
+  it('sends a draft only on send, with the draft id as the key, and says sent when the inbox does', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const draft = drafts(s.events)[0];
+    expect(draft).toMatchObject({ text: 'Running ten minutes late, sorry!', person: { name: 'Mia Korhonen', chat: 's_mia' } });
+    expect(s.inboxSends).toHaveLength(0);
+    await s.session.onText(send(draft.id));
+    expect(s.inboxSends).toEqual([{ chat: 's_mia', text: 'Running ten minutes late, sorry!', key: draft.id }]);
+    expect(kinds(s.events.slice(-2))).toEqual(['sending', 'sent']);
+    expect(s.events.at(-1)).toMatchObject({ t: 'sent', id: draft.id, sample: true, at: NOW.toISOString() });
+    await s.session.onText(send(draft.id));                 // a second send of the same draft sends nothing
+    expect(s.inboxSends).toHaveLength(1);
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+  });
+
+  it('never sends for an id it does not hold, or after a minute', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const draft = drafts(s.events)[0];
+    await s.session.onText(send('other'));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    await s.clock.advance(DRAFT_LIFE_MS + 1);
+    await s.session.onText(send(draft.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    expect(s.inboxSends).toEqual([]);
+    expect(kinds(s.events)).not.toContain('sending');
+  });
+
+  it('waits for the network before saying sent, and says failed when it does not come', async () => {
+    const queued: Delivery = { status: 'queued', certain: true };
+    const s = await sample({ ...MIA_TELL, deliveries: [queued, queued, { status: 'sent', certain: true }] });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const sending = s.session.onText(send(drafts(s.events)[0].id));
+    await s.clock.advance(500);
+    expect(s.events.at(-1)).toMatchObject({ t: 'sending' });
+    await s.clock.advance(500);
+    await sending;
+    expect(s.events.at(-1)).toMatchObject({ t: 'sent', at: new Date(NOW.getTime() + 1000).toISOString() });
+
+    const late = await sample({ ...MIA_TELL, deliveries: [queued] });
+    await late.session.onText(say('Tell Mia I am ten minutes late.'));
+    const id = drafts(late.events)[0].id;
+    const waiting = late.session.onText(send(id));
+    await late.clock.advance(4_999);
+    expect(late.events.at(-1)).toMatchObject({ t: 'sending' });
+    await late.clock.advance(1);
+    await waiting;
+    expect(late.events.at(-1)).toEqual({ t: 'failed', id, certain: false });
+
+    const bad = await sample({ ...MIA_TELL, deliveries: [queued, { status: 'failed', certain: true }] });
+    await bad.session.onText(say('Tell Mia I am ten minutes late.'));
+    const badId = drafts(bad.events)[0].id;
+    const failing = bad.session.onText(send(badId));
+    await bad.clock.advance(500);
+    await failing;
+    expect(bad.events.at(-1)).toEqual({ t: 'failed', id: badId, certain: true });
+  });
+
+  it('reports the send limit', async () => {
+    const s = await sample({ ...MIA_TELL, fail: { send: new InboxError('limit', 40) } });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    await s.session.onText(send(drafts(s.events)[0].id));
+    expect(s.events.at(-1)).toEqual({ t: 'error', kind: 'send_limit', retryIn: 40 });
+    expect(s.inboxSends).toHaveLength(1);
+
+    for (const [err, kind] of [[new InboxError('scope'), 'chesly_key'], [new InboxError('key'), 'chesly_key'], [new InboxError('plan'), 'chesly_plan']] as const) {
+      const r = await sample({ ...MIA_TELL, fail: { send: err } });
+      await r.session.onText(say('Tell Mia I am ten minutes late.'));
+      await r.session.onText(send(drafts(r.events)[0].id));
+      expect(r.events.at(-1)).toEqual({ t: 'error', kind });
+    }
+    const down = await sample({ ...MIA_TELL, fail: { send: new InboxError('down') } });
+    await down.session.onText(say('Tell Mia I am ten minutes late.'));
+    const id = drafts(down.events)[0].id;
+    await down.session.onText(send(id));
+    expect(down.events.at(-1)).toEqual({ t: 'failed', id, certain: false });
+  });
+
+  it('cancels the first turn when a second line comes', async () => {
+    const s = await sample({ ...MIA_TELL, lines: [{ words: ['First line.'], hold: true }, { words: ['Second line.'] }] });
+    const first = s.session.onText(say('Tell Mia I am ten minutes late.'));
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    expect(s.anthropic.calls).toHaveLength(1);
+    await s.session.onText(say('Tell Mia I am twenty minutes late.'));
+    s.anthropic.release();
+    await first;
+    await flush();
+    const all = drafts(s.events);
+    expect(all).toHaveLength(1);
+    expect(all[0].text).toBe('Second line.');
+    expect(s.events.some((e) => e.t === 'words' && e.text === 'First line.')).toBe(false);
+  });
+
+  it('carries the person on the lens into the next line for 30 seconds', async () => {
+    const s = await sample({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 's_sophia' },
+      scan: { 'The venue is the old boathouse on Rantatie, doors at seven': 0.9 },
+      words: ['The old boathouse on Rantatie.'],
+    });
+    await s.session.onText(say('What did Sophia say about the venue?'));
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', person: { name: 'Sophia Lind' } });
+    expect(judgeCalls(s.fetch)[0].state.lens).toBeUndefined();
+    await s.session.onText(say('Tell her I will be there'));
+    expect(judgeCalls(s.fetch)[1].state.lens).toBe('A card about Sophia Lind is on the lens.');
+    await s.clock.advance(LENS_LIFE_MS + 1);
+    await s.session.onText(say('Tell her I will be there'));
+    expect(judgeCalls(s.fetch)[2].state.lens).toBeUndefined();
+  });
+
+  it('moves to the next person on other(), and sends only the newest draft', async () => {
+    const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none' }, words: ['Running late, sorry!'] });
+    await s.session.onText(say('Tell Sofia I am late'));
+    const [first] = drafts(s.events);
+    expect(first.person).toMatchObject({ name: 'Sophia Lind', others: 1 });
+    await s.session.onText('{"t":"other"}');
+    const second = drafts(s.events)[1];
+    expect(second.person).toMatchObject({ name: 'Sofia Marin', chat: 's_sofia', others: 1 });
+    expect(second.id).not.toBe(first.id);
+    await s.session.onText(send(first.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    await s.session.onText(send(second.id));
+    expect(s.inboxSends).toEqual([{ chat: 's_sofia', text: 'Running late, sorry!', key: second.id }]);
+  });
+
+  it('scratches on drop and on the spoken command', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const one = drafts(s.events)[0];
+    await s.session.onText('{"t":"drop"}');
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    await s.session.onText(send(one.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const two = drafts(s.events)[1];
+    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none' };
+    await s.session.onText(say('Scratch that.'));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'scratched' });
+    await s.session.onText(send(two.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    expect(s.inboxSends).toEqual([]);
+  });
+
+  it('goes off the record and back', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText('{"t":"record","off":true}');
+    expect(s.events.at(-1)).toEqual({ t: 'offrecord', off: true });
+    const count = s.events.length;
+    await s.session.onText(say('Tell Mia I am ten minutes late.', true));
+    await s.session.heard('Tell Mia I am ten', false);
+    await s.session.heard('Tell Mia I am ten minutes late.', true);
+    expect(s.events).toHaveLength(count);
+    expect(s.fetch.jevCalls).toHaveLength(0);
+    await s.session.onText('{"t":"record","off":false}');
+    expect(s.events.at(-1)).toEqual({ t: 'offrecord', off: false });
+    await s.session.onText(say('Tell Mia I am ten minutes late.', true));
+    expect(drafts(s.events)).toHaveLength(1);
+
+    s.script.judge = { for_fidget: 0.97, verb: 'off_record', person: 'none' };
+    await s.session.heard('Go off the record.', true);
+    expect(s.events.at(-1)).toEqual({ t: 'offrecord', off: true });
+    const calls = s.fetch.jevCalls.length;
+    await s.session.heard('Tell Mia I am ten minutes late.', true);
+    expect(s.fetch.jevCalls).toHaveLength(calls);
+  });
+
+  it('changes the listening mode and says ready again', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText('{"t":"listen","mode":"hold"}');
+    expect(s.events.at(-1)).toEqual({ t: 'ready', v: 1, mode: 'sample', listen: 'hold' });
+  });
+
+  it('asks for a new session once the call budget is used and nothing is waiting', async () => {
+    const s = await sample({ ...MIA_TELL, callBudget: 3 });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));     // a judge and a write: two calls
+    expect(kinds(s.events)).not.toContain('renew');
+    await s.session.onText(say('Tell Mia I am twenty minutes late.'));  // four calls, but a draft waits
+    expect(kinds(s.events)).not.toContain('renew');
+    await s.session.onText(send(drafts(s.events)[1].id));
+    expect(kinds(s.events.slice(-2))).toEqual(['sent', 'renew']);
+    await s.session.onText('{"t":"drop"}');
+    expect(s.events.filter((e) => e.t === 'renew')).toHaveLength(1);
+  });
+
+  it('asks for a new session when a waiting draft runs out', async () => {
+    const s = await sample({ ...MIA_TELL, callBudget: 2 });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    expect(kinds(s.events)).not.toContain('renew');
+    await s.clock.advance(DRAFT_LIFE_MS);
+    expect(s.events.at(-1)).toEqual({ t: 'renew' });
+  });
+
+  it('stops a sample session when the daily Jev cap is reached', async () => {
+    const tokens: number[] = [];
+    const s = await sample({ ...MIA_TELL, tokens: 700, jevAllowed: async (t) => { tokens.push(t); return false; } });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    await flush();
+    expect(tokens).toEqual([700]);
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([{ t: 'error', kind: 'off' }]);
+    const calls = s.fetch.jevCalls.length;
+    await s.session.onText(say('Tell Mia I am twenty minutes late.'));
+    expect(s.fetch.jevCalls).toHaveLength(calls);
+  });
+
+  it('runs a spoken line through the judge, and a held one without it', async () => {
+    const s = await sample({ judge: { for_fidget: 0.2, verb: 'tell', person: 's_mia' }, words: ['On my way.'] });
+    await s.session.heard('Tell Mia I am', false);
+    await s.session.heard('Tell Mia I am on my way.', true);
+    expect(drafts(s.events)).toHaveLength(0);
+    await s.session.heard('Uh', true);
+    expect(drafts(s.events)).toHaveLength(0);
+    await s.session.onText('{"t":"hold","on":true}');
+    await s.session.heard('Tell Mia I am on my way.', true);
+    expect(drafts(s.events)).toHaveLength(1);
+  });
+});

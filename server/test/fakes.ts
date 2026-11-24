@@ -133,11 +133,13 @@ export function scriptedWriter(scripts: WriteScript | WriteScript[] = {}): Write
   };
 }
 
-/** An Anthropic client whose streams write the given lines, one per request (the last one repeats). */
-export function fakeAnthropic(lines: { words: string[]; stop?: string }[]): AnthropicLike & { calls: Record<string, unknown>[] } {
+/** An Anthropic client whose streams write the given lines, one per request (the last one repeats). A held line waits for release(). */
+export function fakeAnthropic(lines: { words: string[]; stop?: string; hold?: boolean }[]): AnthropicLike & { calls: Record<string, unknown>[]; release(): void } {
   const calls: Record<string, unknown>[] = [];
+  let waiting: (() => void)[] = [];
   return {
     calls,
+    release: () => { const w = waiting; waiting = []; w.forEach((go) => go()); },
     beta: {
       messages: {
         stream(params, options): StreamLike {
@@ -146,6 +148,7 @@ export function fakeAnthropic(lines: { words: string[]; stop?: string }[]): Anth
           const signal = options?.signal;
           return {
             async *[Symbol.asyncIterator]() {
+              if (line.hold) await new Promise<void>((resolve) => waiting.push(resolve));
               let sent = '';
               for (const w of line.words) {
                 if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
@@ -166,7 +169,7 @@ export function fakeAnthropic(lines: { words: string[]; stop?: string }[]): Anth
 export interface InboxScript {
   plant?: { chat: string; text: string };                 // one more message from the other person, the newest in the chat
   fail?: { people?: Error; messages?: Error; send?: Error };
-  deliveries?: Delivery[];                                // delivery() answers these in order, then the last one again
+  deliveries?: Delivery[];                                // send's own answer, then delivery(), take these in order; the last one repeats
 }
 
 export interface RecordingInbox extends Inbox {
@@ -182,6 +185,7 @@ export function recordingInbox(now: () => Date, script: InboxScript = {}): Recor
   const queries: string[] = [];
   const sends: RecordingInbox['sends'] = [];
   const deliveries = [...(script.deliveries ?? [])];
+  const nextDelivery = (): Delivery | undefined => (deliveries.length > 1 ? deliveries.shift() : deliveries[0]);
   return {
     sample: true,
     reads,
@@ -209,12 +213,11 @@ export function recordingInbox(now: () => Date, script: InboxScript = {}): Recor
     async send(chat, text, key) {
       sends.push({ chat, text, key });
       if (script.fail?.send) throw script.fail.send;
-      return base.send(chat, text, key);
+      const done = await base.send(chat, text, key);
+      return { id: done.id, delivery: nextDelivery() ?? done.delivery };
     },
     async delivery(id) {
-      if (deliveries.length > 1) return deliveries.shift()!;
-      if (deliveries.length === 1) return deliveries[0];
-      return base.delivery(id);
+      return nextDelivery() ?? base.delivery(id);
     },
   };
 }
