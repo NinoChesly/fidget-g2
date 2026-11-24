@@ -11,7 +11,7 @@ export interface Chat { cards: ChatCard[]; source: number; time: Line }   // sou
 export interface Screen {
   title: Line & { mark: Mark; markLevel: Level };   // the mark has its own brightness
   right: Line;
-  words: Line & { full: string; pace: number; by: 'word' | 'letter' };   // text: what is shown now; full: the whole text the box is laid out for; pace: ms a word or a letter, 0 for all at once
+  words: Line & { full: string; pace: number };   // text: what is shown now; full: the whole text the box is laid out for; pace: ms a letter, 0 for all at once
   under: Line;
   step: Line;
   hint: string;

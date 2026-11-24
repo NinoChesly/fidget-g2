@@ -83,7 +83,7 @@ function screen(over: Partial<Screen> = {}): Screen {
   return {
     title: { text: '      Message', level: 4, mark: 'bubble', markLevel: 4 },
     right: { text: 'Telegram', level: 1 },
-    words: { text: 'tell Mia I am late', full: 'tell Mia I am late', level: 4, pace: 165, by: 'word' },
+    words: { text: 'tell Mia I am late', full: 'tell Mia I am late', level: 4, pace: 165 },
     under: { text: '', level: 2 },
     step: { text: '', level: 2 },
     hint: '',
@@ -261,7 +261,7 @@ describe('createRenderer', () => {
     await renderer.show(
       screen({
         title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 },
-        words: { text: 'Running late.', full: 'Running late.', level: 4, pace: 22, by: 'letter' },
+        words: { text: 'Running late.', full: 'Running late.', level: 4, pace: 22 },
         fidget: { pose: 'read', frame: 0, dim: 0 },
       }),
     );
@@ -282,7 +282,7 @@ describe('createRenderer', () => {
     await renderer.show(screen());
     r.clear();
     const long = 'tell Mia I am running about ten minutes late because the train stopped';
-    await renderer.show(screen({ words: { text: 'tell Mia', full: long, level: 4, pace: 165, by: 'word' } }));
+    await renderer.show(screen({ words: { text: 'tell Mia', full: long, level: 4, pace: 165 } }));
     const pages = r.pages();
     expect(pages).toHaveLength(1);
     const words = pages[0].texts.find((t) => t.name === 'words');
@@ -302,9 +302,9 @@ describe('createRenderer', () => {
         .filter((t) => t.name === 'words')
         .map((t) => t.text);
 
-    await renderer.show(screen({ words: { text: `${first} run`, full, level: 4, pace: 22, by: 'letter' } }));
-    await renderer.show(screen({ words: { text: `${first} running l`, full, level: 4, pace: 22, by: 'letter' } }));
-    await renderer.show(screen({ words: { text: full, full, level: 4, pace: 22, by: 'letter' } }));
+    await renderer.show(screen({ words: { text: `${first} run`, full, level: 4, pace: 22 } }));
+    await renderer.show(screen({ words: { text: `${first} running l`, full, level: 4, pace: 22 } }));
+    await renderer.show(screen({ words: { text: full, full, level: 4, pace: 22 } }));
     expect(words()).toEqual([`${first}\nrun`, `${first}\nrunning l`, full]);
   });
 
@@ -313,7 +313,7 @@ describe('createRenderer', () => {
     const full = Array.from({ length: 24 }, () => 'extraordinarily').join(' ');
     const whole = fit(measure, full, 556, 4);
     const past = full.slice(0, whole.length + 5);
-    await createRenderer(r.bridge, art, measure).show(screen({ words: { text: past, full, level: 4, pace: 22, by: 'letter' } }));
+    await createRenderer(r.bridge, art, measure).show(screen({ words: { text: past, full, level: 4, pace: 22 } }));
     expect(r.pages()[0].texts.find((t) => t.name === 'words')?.text).toBe(whole);
   });
 
@@ -342,7 +342,7 @@ describe('createRenderer', () => {
     const text = Array.from({ length: 24 }, () => 'extraordinarily').join(' ') + ' and then some more words';
     expect(measure.lines(text, 556)).toBeGreaterThanOrEqual(6);
     await createRenderer(r.bridge, art, measure).show(
-      screen({ words: { text, full: text, level: 4, pace: 22, by: 'letter' }, under: { text: 'Not sent yet.', level: 2 } }),
+      screen({ words: { text, full: text, level: 4, pace: 22 }, under: { text: 'Not sent yet.', level: 2 } }),
     );
     const texts = r.pages()[0].texts;
     const words = texts.find((t) => t.name === 'words')!;
@@ -420,7 +420,7 @@ describe('a message view', () => {
   const chatScreen = (chat: Chat): Screen => screen({
     title: { text: '      Jonas', level: 4, mark: 'bulb', markLevel: 4 },
     right: { text: 'Discord', level: 1 },
-    words: { text: '', full: '', level: 0, pace: 0, by: 'word' },
+    words: { text: '', full: '', level: 0, pace: 0 },
     under: { text: '', level: 0 },
     step: { text: '', level: 0 },
     hint: 'tap: back',
