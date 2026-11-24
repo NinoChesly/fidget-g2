@@ -30,8 +30,10 @@ export function anthropicClient(apiKey: string): AnthropicLike {
 
 const FAILED: WriteResult = { ok: false, why: 'failed' };
 /** A line a little over the prompt's limit is shown as written; only a runaway this long reads as failed. */
-export const MAX_WORDS = { tell: 40, ask: 40 } as const;
+export const MAX_WORDS = { tell: 40, ask: 40, summary: 40, inbox: 40 } as const;
 const NOT_FOUND = 'not found.';
+/** The kinds of job whose "Not found." means nothing was found. */
+const FINDS = new Set<WriteJob['kind']>(['ask', 'summary']);
 
 function wordCount(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
@@ -105,7 +107,7 @@ export function createWriter(opts: {
         const read = (o: Extract<Outcome, { kind: 'done' }>): WriteResult => {
           if (o.stop === 'refusal') return { ok: false, why: 'declined' };
           if (!o.text) return FAILED;
-          if (job.kind === 'ask' && /^not found\.?$/i.test(o.text)) return { ok: false, why: 'notfound' };
+          if (FINDS.has(job.kind) && /^not found\.?$/i.test(o.text)) return { ok: false, why: 'notfound' };
           if (wordCount(o.text) > MAX_WORDS[job.kind]) return FAILED;
           return { ok: true, text: o.text };
         };
@@ -133,7 +135,7 @@ export function createWriter(opts: {
                 text += ev.delta.text;
                 const now = clean(text);
                 // An answer that may still turn out to be "Not found." is held back until it cannot.
-                const maybeNotFound = job.kind === 'ask' && NOT_FOUND.startsWith(now.toLowerCase());
+                const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(now.toLowerCase());
                 if (now && now !== shown && !maybeNotFound) {
                   shown = now;
                   onWords(now);

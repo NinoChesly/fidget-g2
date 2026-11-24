@@ -6,7 +6,7 @@ import type { Delivery, Inbox, InboxMessage, InboxPerson } from '../src/inbox/ty
 import { createSampleInbox } from '../src/inbox/sample';
 import { SAMPLE_CHATS } from '../src/inbox/sample-data';
 import type { Jev, JevQuestion } from '../src/jev/client';
-import type { Verb } from '../src/jev/questions';
+import type { About, Verb } from '../src/jev/questions';
 import { quoted } from '../src/quote';
 import type { AnthropicLike, StreamLike, WriteResult, Writer } from '../src/writer/claude';
 import type { WriteJob } from '../src/writer/prompts';
@@ -31,7 +31,7 @@ export function recorder(): { events: ServerEvent[]; emit: (e: ServerEvent) => v
 /** Person values are chat ids ('s_mia') or 'none'. Scan maps a message text to its score; the rest score 0.1. */
 export interface JevScript {
   partial?: { for_fidget: number; person: string };
-  judge?: { for_fidget: number; verb: Verb; person: string };
+  judge?: { for_fidget: number; verb: Verb; person: string; about?: About };   // about: 'fact' when left out
   scan?: Record<string, number>;
   holdJudge?: boolean;   // the judge call waits for release()
   holdLine?: string;     // jevFetch only: a judge call whose line holds this text waits for release()
@@ -61,7 +61,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
   }
   if ('verb' in questions) {
     const j = script.judge ?? { for_fidget: 0.1, verb: 'none' as Verb, person: 'none' };
-    return { for_fidget: { noul: j.for_fidget }, verb: pick(j.verb), person: personAnswer(questions.person, j.person) };
+    return { for_fidget: { noul: j.for_fidget }, verb: pick(j.verb), about: pick(j.about ?? 'fact'), person: personAnswer(questions.person, j.person) };
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
   return { for_fidget: { noul: p.for_fidget }, person: personAnswer(questions.person, p.person) };
@@ -117,7 +117,7 @@ function resultOf(job: WriteJob, s: WriteScript): WriteResult {
   if (s.result) return s.result;
   const text = s.words?.at(-1);
   if (!text) return { ok: false, why: 'failed' };
-  if (job.kind === 'ask' && /^not found\.?$/i.test(text.trim())) return { ok: false, why: 'notfound' };
+  if ((job.kind === 'ask' || job.kind === 'summary') && /^not found\.?$/i.test(text.trim())) return { ok: false, why: 'notfound' };
   return { ok: true, text };
 }
 
@@ -175,11 +175,13 @@ export function fakeAnthropic(lines: { words: string[]; stop?: string; hold?: bo
 export interface InboxScript {
   plant?: { chat: string; text: string };                 // one more message from the other person, the newest in the chat
   fail?: { people?: Error; messages?: Error; send?: Error };
+  empty?: boolean;                                        // no chat holds a message, and there are no recent chats
   deliveries?: Delivery[];                                // send's own answer, then delivery(), take these in order; the last one repeats
 }
 
 export interface RecordingInbox extends Inbox {
   reads: { chat: string; limit: number; before?: string }[];
+  recents: number[];
   queries: string[];
   sends: { chat: string; text: string; key: string }[];
 }
@@ -189,12 +191,14 @@ export function recordingInbox(now: () => Date, script: InboxScript = {}): Recor
   const base = createSampleInbox(now);
   const reads: RecordingInbox['reads'] = [];
   const queries: string[] = [];
+  const recents: number[] = [];
   const sends: RecordingInbox['sends'] = [];
   const deliveries = [...(script.deliveries ?? [])];
   const nextDelivery = (): Delivery | undefined => (deliveries.length > 1 ? deliveries.shift() : deliveries[0]);
   return {
     sample: true,
     reads,
+    recents,
     queries,
     sends,
     async people(query) {
@@ -202,10 +206,16 @@ export function recordingInbox(now: () => Date, script: InboxScript = {}): Recor
       if (script.fail?.people) throw script.fail.people;
       return base.people(query);
     },
+    async recent(limit) {
+      recents.push(limit);
+      if (script.fail?.people) throw script.fail.people;
+      return script.empty ? [] : base.recent(limit);
+    },
     names: () => base.names(),
     async messages(chat, limit, before) {
       reads.push(before === undefined ? { chat, limit } : { chat, limit, before });
       if (script.fail?.messages) throw script.fail.messages;
+      if (script.empty) return [];
       const plant = script.plant;
       if (!plant || plant.chat !== chat) return base.messages(chat, limit, before);
       const planted: InboxMessage = {

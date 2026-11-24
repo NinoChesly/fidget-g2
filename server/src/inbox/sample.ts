@@ -19,7 +19,7 @@ function timeOf(when: string, now: Date): number {
   return today - Number(day[1]) * DAY + Number(day[2]) * 60 * MINUTE + Number(day[3]) * MINUTE;
 }
 
-interface Chat { person: Omit<InboxPerson, 'lastAt'>; messages: InboxMessage[] }   // messages oldest first
+interface Chat { person: Omit<InboxPerson, 'lastAt' | 'unread'>; messages: InboxMessage[] }   // messages oldest first
 
 /**
  * An invented inbox for trying Fidget without an account. Sends go nowhere: they are added
@@ -53,9 +53,15 @@ export function createSampleInbox(now: () => Date): Inbox {
     return chat;
   }
 
+  /** How many messages the other person wrote after the wearer's last one. */
+  function unread(messages: InboxMessage[]): number {
+    const mine = messages.findLastIndex((m) => m.mine);
+    return messages.slice(mine + 1).length;
+  }
+
   function recent(): InboxPerson[] {
     return [...chats.values()]
-      .map((c) => ({ ...c.person, lastAt: c.messages.at(-1)?.at ?? null }))
+      .map((c) => ({ ...c.person, lastAt: c.messages.at(-1)?.at ?? null, unread: unread(c.messages) }))
       .sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
   }
 
@@ -71,6 +77,10 @@ export function createSampleInbox(now: () => Date): Inbox {
         const name = fold(p.name);
         return name.startsWith(q) || name.split(/\s+/).some((word) => word.startsWith(q));
       });
+    },
+
+    async recent(limit) {
+      return recent().slice(0, Math.max(0, Math.floor(limit)));
     },
 
     async names() {

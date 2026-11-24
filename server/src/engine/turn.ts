@@ -5,7 +5,7 @@ import type { Bubble, Person, ServerEvent, Source } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { choice, noul, type Jev } from '../jev/client';
 import {
-  BAR, candidateNames, judgeQuestions, lineState, partialQuestions, personKey, scanQuestions, scanState, topHits, type Verb,
+  BAR, aboutOf, candidateNames, judgeQuestions, lineState, partialQuestions, personKey, scanQuestions, scanState, topHits, type About, type Verb,
 } from '../jev/questions';
 import type { WriteResult, Writer } from '../writer/claude';
 import type { PromptMessage, WriteJob } from '../writer/prompts';
@@ -28,6 +28,9 @@ const QUESTION_WORDS = new Set(['what', 'when', 'where', 'which', 'who', 'did', 
 const READ = 100;
 const TELL_READ = 10;
 const TELL_RECENT = 8;
+const SUMMARY_READ = 12;
+const INBOX_CHATS = 6;
+const INBOX_READ = 3;
 const THREAD_BEFORE = 2;
 const THREAD_AFTER = 1;
 const BUBBLE_MAX = 280;
@@ -55,6 +58,17 @@ function capitalWords(text: string): string[] {
   return wordsOf(text).slice(1)
     .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''))
     .filter((w) => /^\p{Lu}\p{L}+$/u.test(w));
+}
+
+function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? '';
+}
+
+/** Whether a word is in a text as a whole word, in any letter case. */
+function holdsWord(text: string, word: string): boolean {
+  if (!word) return false;
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
 }
 
 function newestFirst(people: InboxPerson[]): InboxPerson[] {
@@ -100,6 +114,7 @@ export class Turn {
   private line = '';
   private finalShown = false;                              // the whole line has been sent as heard
   private verb: 'ask' | 'tell' | null = null;
+  private about: About = 'fact';
   private current: InboxPerson | null = null;
   private last: TurnEnd = NOTHING;
 
@@ -199,6 +214,8 @@ export class Turn {
     const verb: Verb = said && said.p >= BAR.pick && VERBS.includes(said.choice as Verb) ? (said.choice as Verb) : 'none';
     if (verb === 'scratch' || verb === 'off_record') return { kind: 'command', command: verb };
     if (verb === 'none') return this.notForFidget();
+    if (verb === 'ask') this.about = aboutOf(answers.about);
+    if (this.about === 'inbox') return this.inbox();
 
     const person = this.choose(options, answers.person) ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
     if (!person) {
@@ -215,7 +232,60 @@ export class Turn {
     this.current = person;
     this.emitCatch(verb);
     this.emitPerson(person);
-    return verb === 'tell' ? this.tell(person) : this.ask(person);
+    if (verb === 'tell') return this.tell(person);
+    return this.about === 'summary' ? this.summary(person) : this.ask(person);
+  }
+
+  /** A question about the inbox as a whole: the most recent chats, a few messages each, and no person first. */
+  private async inbox(): Promise<TurnEnd> {
+    this.emitCatch('ask');
+    this.emit({ t: 'step', step: 'reading' });
+    const recent = await this.deps.inbox.recent(INBOX_CHATS);
+    this.check();
+    const reads = await Promise.all(recent.map((p) => this.deps.inbox.messages(p.chat, INBOX_READ)));
+    this.check();
+    const chats = recent.map((person, i) => ({ person, read: reads[i] })).filter((c) => c.read.length > 0);
+    if (chats.length === 0) {
+      this.emit({ t: 'notfound', person: null });
+      return NOTHING;
+    }
+
+    this.emit({ t: 'step', step: 'writing' });
+    const result = await this.write({
+      kind: 'inbox', question: this.line, now: this.deps.now().toISOString(),
+      chats: chats.map(({ person, read }) => ({
+        name: person.name, network: person.network, lastAt: person.lastAt, unread: person.unread, messages: [...read].reverse().map(prompt),
+      })),
+    });
+    if (!result.ok) return this.failed(result.why, null);
+
+    const { person, read } = chats.find((c) => holdsWord(result.text, firstName(c.person.name))) ?? chats[0];
+    const best = read.find((m) => !m.mine) ?? read[0];
+    this.emit({ t: 'answer', text: result.text, person: toPerson(person, 0), source: sourceOf(best, person.network, read) });
+    return { kind: 'answer', person };
+  }
+
+  /** What is new with one person: their newest messages, with no scan. */
+  private async summary(person: InboxPerson): Promise<TurnEnd> {
+    this.emit({ t: 'step', step: 'reading' });
+    const early = this.reads.get(person.chat);
+    const read = (await (early ?? this.deps.inbox.messages(person.chat, SUMMARY_READ))).slice(0, SUMMARY_READ);
+    this.check();
+    if (read.length === 0) {
+      this.emit({ t: 'notfound', person: this.personEvent(person) });
+      return NOTHING;
+    }
+
+    this.emit({ t: 'step', step: 'writing' });
+    const result = await this.write({
+      kind: 'summary', question: this.line, who: person.name, network: person.network, now: this.deps.now().toISOString(),
+      messages: [...read].reverse().map(prompt),
+    });
+    if (!result.ok) return this.failed(result.why, person);
+
+    const best = read.find((m) => !m.mine) ?? read[0];
+    this.emit({ t: 'answer', text: result.text, person: this.personEvent(person), source: sourceOf(best, person.network, read) });
+    return { kind: 'answer', person };
   }
 
   private async tell(person: InboxPerson): Promise<TurnEnd> {
@@ -315,10 +385,10 @@ export class Turn {
     return this.deps.writer.write(job, (soFar) => this.emit({ t: 'words', text: soFar }), this.ctrl.signal);
   }
 
-  private failed(why: 'declined' | 'notfound' | 'failed', person: InboxPerson): TurnEnd {
+  private failed(why: 'declined' | 'notfound' | 'failed', person: InboxPerson | null): TurnEnd {
     this.check();
     if (why === 'declined') this.emit({ t: 'dismiss', why: 'declined' });
-    else if (why === 'notfound') this.emit({ t: 'notfound', person: this.personEvent(person) });
+    else if (why === 'notfound') this.emit({ t: 'notfound', person: person && this.personEvent(person) });
     else this.emit({ t: 'error', kind: 'engine' });
     return NOTHING;
   }

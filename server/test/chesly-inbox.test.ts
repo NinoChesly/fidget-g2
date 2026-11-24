@@ -13,14 +13,14 @@ describe('the Chesly inbox', () => {
 
   it('asks for direct chats by name and keeps only people', async () => {
     const { fetch, calls } = fake([{ status: 200, json: { chats: [
-      { id: 'chat_a', network: 'telegram', name: 'Mia Korhonen', type: 'dm', last_message_at: '2026-11-24T10:00:00Z', is_archived: false, is_message_request: false },
+      { id: 'chat_a', network: 'telegram', name: 'Mia Korhonen', type: 'dm', last_message_at: '2026-11-24T10:00:00Z', is_archived: false, is_message_request: false, unread_count: 2 },
       { id: 'chat_b', network: 'telegram', name: 'Mia fans', type: 'group', last_message_at: null, is_archived: false, is_message_request: false },
       { id: 'chat_c', network: 'slack', name: 'Mia Old', type: 'dm', last_message_at: null, is_archived: true, is_message_request: false },
     ], next_cursor: null } }]);
     const people = await createCheslyInbox({ key: 'ck_live_x', fetch }).people('Mia');
     expect(calls[0].url).toBe('https://api.chesly.app/v1/chats?q=Mia&sort=recent&limit=10');
     expect(calls[0].headers.authorization).toBe('Bearer ck_live_x');
-    expect(people).toEqual([{ name: 'Mia Korhonen', network: 'telegram', chat: 'chat_a', lastAt: '2026-11-24T10:00:00Z' }]);
+    expect(people).toEqual([{ name: 'Mia Korhonen', network: 'telegram', chat: 'chat_a', lastAt: '2026-11-24T10:00:00Z', unread: 2 }]);
   });
 
   it('drops message requests and encodes the query', async () => {
@@ -39,6 +39,27 @@ describe('the Chesly inbox', () => {
     ], next_cursor: null } }]);
     expect(await createCheslyInbox({ key: 'k', fetch }).names()).toEqual(['Mia Korhonen', 'Leo Salminen']);
     expect(calls[0].url).toBe('https://api.chesly.app/v1/chats?sort=recent&limit=50');
+  });
+
+  it('lists the most recent direct chats with their unread counts', async () => {
+    const { fetch, calls } = fake([{ status: 200, json: { chats: [
+      { id: 'chat_a', network: 'telegram', name: 'Mia Korhonen', type: 'dm', last_message_at: '2026-11-24T10:00:00Z', is_archived: false, is_message_request: false, unread_count: 3 },
+      { id: 'chat_b', network: 'telegram', name: 'Mia fans', type: 'group', last_message_at: '2026-11-24T09:00:00Z', is_archived: false, is_message_request: false, unread_count: 9 },
+      { id: 'chat_d', network: 'discord', name: 'Leo Salminen', type: 'dm', last_message_at: '2026-11-21T10:00:00Z', is_archived: false, is_message_request: false },
+      { id: 'chat_e', network: 'slack', name: 'Jonas Berg', type: 'dm', last_message_at: null, is_archived: false, is_message_request: false, unread_count: -1 },
+    ], next_cursor: null } }]);
+    expect(await createCheslyInbox({ key: 'k', fetch }).recent(6)).toEqual([
+      { name: 'Mia Korhonen', network: 'telegram', chat: 'chat_a', lastAt: '2026-11-24T10:00:00Z', unread: 3 },
+      { name: 'Leo Salminen', network: 'discord', chat: 'chat_d', lastAt: '2026-11-21T10:00:00Z', unread: 0 },
+      { name: 'Jonas Berg', network: 'slack', chat: 'chat_e', lastAt: null, unread: 0 },
+    ]);
+    expect(calls[0].url).toBe('https://api.chesly.app/v1/chats?sort=recent&limit=6');
+  });
+
+  it('reads a refused key or a broken answer on the recent chats as for the people', async () => {
+    await expect(createCheslyInbox({ key: 'k', fetch: fake([{ status: 401, json: { code: 'invalid_api_key' } }]).fetch }).recent(6)).rejects.toMatchObject({ kind: 'key' });
+    await expect(createCheslyInbox({ key: 'k', fetch: fake([{ status: 200, json: { nope: true } }]).fetch }).recent(6)).rejects.toMatchObject({ kind: 'down' });
+    await expect(createCheslyInbox({ key: 'k', fetch: fake([{ throws: true }]).fetch }).recent(6)).rejects.toMatchObject({ kind: 'down' });
   });
 
   it('reads messages, skipping deleted and empty ones, and pages with before', async () => {

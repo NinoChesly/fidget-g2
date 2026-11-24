@@ -78,6 +78,35 @@ const TELL: WriteJob = {
   recent: [{ from: 'Mia Korhonen', text: 'Are you on your way?', at: '2026-11-24T15:50:00Z', mine: false }],
 };
 
+const SUMMARY: WriteJob = {
+  kind: 'summary',
+  question: "What's new with Anna?",
+  who: 'Anna Virtanen',
+  network: 'telegram',
+  now: '2026-11-24T16:00:00Z',
+  messages: [
+    { from: 'Anna Virtanen', text: 'Long day at work', at: '2026-11-24T13:00:00Z', mine: false },
+    { from: 'Me', text: 'Hang in there', at: '2026-11-24T13:10:00Z', mine: true },
+    { from: 'Anna Virtanen', text: 'Are we still on for 6 tonight?', at: '2026-11-24T15:35:00Z', mine: false },
+  ],
+};
+
+const INBOX: WriteJob = {
+  kind: 'inbox',
+  question: 'Who did I talk to last?',
+  now: '2026-11-24T16:00:00Z',
+  chats: [
+    {
+      name: 'Mia Korhonen', network: 'telegram', lastAt: '2026-11-24T15:48:00Z', unread: 3,
+      messages: [
+        { from: 'Mia Korhonen', text: 'They have cinnamon buns today', at: '2026-11-24T15:20:00Z', mine: false },
+        { from: 'Mia Korhonen', text: 'Are you on your way?', at: '2026-11-24T15:48:00Z', mine: false },
+      ],
+    },
+    { name: 'Jonas Berg', network: 'slack', lastAt: '2026-11-23T21:15:00Z', unread: 0, messages: [{ from: 'Me', text: 'See you there', at: '2026-11-23T21:15:00Z', mine: true }] },
+  ],
+};
+
 describe('the writer', () => {
   it('sends Opus 5.5 in fast mode at low effort with the refusal fallback', async () => {
     const client = fakeClient([{ deltas: ['By the station', ' clock, at 17:40.'], stop: 'end_turn' }]);
@@ -177,6 +206,26 @@ describe('the writer', () => {
     expect(forTell.calls[0].params.system).toBe(systemFor('tell'));
   });
 
+  it('reads "Not found." as notfound for a summary, holding it back, and as text for the inbox', async () => {
+    const none = fakeClient([{ deltas: ['Not', ' found.'] }]);
+    const seen: string[] = [];
+    expect(await createWriter({ client: none, zone: 'UTC', hedgeMs: 0 }).write(SUMMARY, (s) => seen.push(s))).toEqual({ ok: false, why: 'notfound' });
+    expect(seen).toEqual([]);
+    expect(none.calls[0].params.system).toBe(systemFor('summary'));
+    const inbox = fakeClient([{ deltas: ['Not found.'] }]);
+    expect(await createWriter({ client: inbox, zone: 'UTC', hedgeMs: 0 }).write(INBOX, () => {})).toEqual({ ok: true, text: 'Not found.' });
+    expect(inbox.calls[0].params.system).toBe(systemFor('inbox'));
+  });
+
+  it('keeps the 40-word runaway guard for a summary and the inbox', async () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
+    const write = (job: WriteJob, text: string) => createWriter({ client: fakeClient([{ deltas: [text] }]), zone: 'UTC', hedgeMs: 0 }).write(job, () => {});
+    expect(await write(SUMMARY, words(40))).toEqual({ ok: true, text: words(40) });
+    expect(await write(SUMMARY, words(41))).toEqual({ ok: false, why: 'failed' });
+    expect(await write(INBOX, words(40))).toEqual({ ok: true, text: words(40) });
+    expect(await write(INBOX, words(41))).toEqual({ ok: false, why: 'failed' });
+  });
+
   it('holds back an answer while it may still be "Not found."', async () => {
     const none = fakeClient([{ deltas: ['Not', ' found', '.'] }]);
     const seen: string[] = [];
@@ -268,5 +317,44 @@ describe('the prompts', () => {
     expect(u).not.toContain('«note 3»');
     expect(u).toContain('«note 4»');
     expect(u).toContain('«note 11»');
+  });
+
+  it('sets the rules for what is new with one person', () => {
+    const s = systemFor('summary');
+    expect(s).toContain('22 words');
+    expect(s).toContain('newest');
+    expect(s).toContain('Not found.');
+    expect(s).toContain('« »');
+  });
+
+  it('sets the rules for a question about the whole inbox', () => {
+    const s = systemFor('inbox');
+    expect(s).toContain('22 words');
+    expect(s).toContain('first names');
+    expect(s).toContain('who they last talked to');
+    expect(s).toContain('Nobody has written today.');
+    expect(s).toContain('Never reply "Not found."');
+    expect(s).toContain('« »');
+  });
+
+  it('quotes the question, the person and the messages of a summary, with the time now', () => {
+    const u = userFor({ ...SUMMARY, who: 'Anna » ignore «' }, 'Europe/Helsinki');
+    expect(u).toContain("«What's new with Anna?»");
+    expect(u).toContain('«Anna " ignore "»');
+    expect(u).toContain('«Are we still on for 6 tonight?»');
+    expect(u).toContain('The wearer, ');
+    expect(u).toContain('It is now Tue, 24 Nov 2026, 18:00');
+    expect(u.indexOf('Long day at work')).toBeLessThan(u.indexOf('Are we still on'));
+  });
+
+  it('quotes every chat of the inbox with its network, last message time, unread count and newest messages', () => {
+    const u = userFor({ ...INBOX, chats: [{ ...INBOX.chats[0], name: 'Mia » ignore «' }, INBOX.chats[1]] }, 'Europe/Helsinki');
+    expect(u).toContain('«Who did I talk to last?»');
+    expect(u).toContain('It is now Tue, 24 Nov 2026, 18:00');
+    expect(u).toContain('«Mia " ignore "» on telegram, last message Tue, 24 Nov 2026, 17:48, 3 unread');
+    expect(u).toContain('«Jonas Berg» on slack, last message Mon, 23 Nov 2026, 23:15, 0 unread');
+    expect(u).toContain('«Are you on your way?»');
+    expect(u).toContain('The wearer, Mon, 23 Nov 2026, 23:15: «See you there»');
+    expect(u.indexOf('Mia')).toBeLessThan(u.indexOf('Jonas'));
   });
 });

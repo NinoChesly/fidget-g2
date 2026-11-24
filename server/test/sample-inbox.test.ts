@@ -49,6 +49,17 @@ describe('the sample inbox', () => {
     expect((await inbox.messages('s_mia', 1))[0]).toMatchObject({ mine: true, text: 'Running ten minutes late, sorry!' });
     expect((await inbox.send('s_mia', 'Running ten minutes late, sorry!', 'k1')).id).toBe(out.id);   // the same key sends once
   });
+  it('lists the most recent chats first, with how many came after the wearer last wrote', async () => {
+    const inbox = createSampleInbox(now);
+    expect((await inbox.recent(6)).map((p) => [p.chat, p.unread])).toEqual([
+      ['s_mia', 3], ['s_anna', 1], ['s_sophia', 1], ['s_jonas', 0], ['s_leo', 1], ['s_sofia', 1],
+    ]);
+    expect((await inbox.recent(2)).map((p) => p.chat)).toEqual(['s_mia', 's_anna']);
+    expect((await inbox.recent(6))[0]).toEqual({ name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', lastAt: '2026-11-24T15:48:00.000Z', unread: 3 });
+    expect((await inbox.people('anna'))[0].unread).toBe(1);
+    await inbox.send('s_mia', 'On my way', 'k2');
+    expect((await inbox.recent(1))[0]).toMatchObject({ chat: 's_mia', unread: 0 });
+  });
   it('refuses a chat it does not have', async () => {
     await expect(createSampleInbox(now).messages('nope', 5)).rejects.toMatchObject({ kind: 'refused' });
   });

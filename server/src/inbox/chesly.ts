@@ -29,6 +29,7 @@ interface ApiChat {
   last_message_at: string | null;
   is_archived: boolean;
   is_message_request: boolean;
+  unread_count?: number;
 }
 
 interface ApiMessage {
@@ -76,6 +77,11 @@ function isDirectPerson(chat: unknown): chat is ApiChat {
     && typeof chat.network === 'string';
 }
 
+function personOf(c: ApiChat): InboxPerson {
+  const unread = typeof c.unread_count === 'number' && Number.isInteger(c.unread_count) && c.unread_count > 0 ? c.unread_count : 0;
+  return { name: c.name, network: c.network, chat: c.id, lastAt: c.last_message_at ?? null, unread };
+}
+
 export function createCheslyInbox(opts: { key: string; fetch: typeof fetch; base?: string }): Inbox {
   const base = (opts.base ?? 'https://api.chesly.app').replace(/\/+$/, '');
   const doFetch = opts.fetch;
@@ -121,7 +127,12 @@ export function createCheslyInbox(opts: { key: string; fetch: typeof fetch; base
 
     async people(query: string): Promise<InboxPerson[]> {
       const found = await chats(new URLSearchParams({ q: query, sort: 'recent', limit: '10' }));
-      return found.map((c) => ({ name: c.name, network: c.network, chat: c.id, lastAt: c.last_message_at ?? null }));
+      return found.map(personOf);
+    },
+
+    async recent(limit: number): Promise<InboxPerson[]> {
+      const found = await chats(new URLSearchParams({ sort: 'recent', limit: String(Math.max(1, Math.min(Math.floor(limit), 50))) }));
+      return found.map(personOf);
     },
 
     async names(): Promise<string[]> {

@@ -2,7 +2,7 @@
 // Every piece of text a person wrote or said reaches Jev only through quoted(), as data.
 
 import type { InboxMessage, InboxPerson } from '../inbox/types';
-import { noul, type JevQuestion } from './client';
+import { choice, noul, type JevQuestion } from './client';
 import { quoted } from '../quote';
 
 export { quoted } from '../quote';
@@ -10,6 +10,8 @@ export { quoted } from '../quote';
 export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
+/** What a question asks for: one fact from a person, what is new with one person, or the inbox as a whole. */
+export type About = 'fact' | 'summary' | 'inbox';
 
 const VIEWER = 'The viewer';
 const MAX_HITS = 6;
@@ -98,6 +100,8 @@ const FOR_FIDGET_HOW =
   ' (a time, place, number, plan, booking or password), even without the words "said" or "wrote".' +
   ' A question that names such a person, possessive included ("Leo\'s address", "Mia\'s flight", "how many is Ben\'s booking for"), and asks for a detail is for it,' +
   ' because only their messages can answer it. It is also for it when it asks to tell, text or reply to someone.' +
+  ' It is also for it when it asks about the viewer\'s inbox as a whole (who wrote, who they last talked to, what they missed, what is in their inbox)' +
+  ' or what is new with someone they know.' +
   ' A line that speaks to a person by name, asks about the here and now, or thinks aloud is not for it.';
 
 function forFidgetQuestion(partial: boolean): JevQuestion {
@@ -107,30 +111,43 @@ function forFidgetQuestion(partial: boolean): JevQuestion {
       ? 'The line was cut off mid-sentence. Is the viewer starting to ask the assistant about their messages, or to have it write to someone?' + FOR_FIDGET_HOW
       : 'Is the viewer speaking to the assistant, asking about their messages or having it write to someone, rather than talking to a person nearby?' + FOR_FIDGET_HOW,
     criteria: {
-      true: 'A request to the assistant: a question about what a person the viewer knows wrote or a fact they sent, or a message to write to someone.',
+      true: 'A request to the assistant: a question about what a person the viewer knows wrote or a fact they sent, a question about their inbox as a whole or what is new with someone, or a message to write to someone.',
       false: 'Talk to someone nearby, a question about the here and now, thinking aloud, or anything else.',
     },
   };
 }
 
 const VERB_CRITERIA: Record<Verb, string> = {
-  ask: 'The viewer asks a question their messages with someone can answer: what that person wrote, said or sent, or a fact from that chat such as a time, place, number, plan or password.',
+  ask: 'The viewer asks a question their messages can answer: what a person wrote, said or sent, a fact from that chat such as a time, place, number, plan or password, what is new with someone, or a question about the inbox as a whole such as who wrote or what they missed.',
   tell: 'The viewer wants a message written to someone: tell, text, reply, or let them know.',
   scratch: 'The viewer takes back the draft on the lens: never mind, cancel, scratch that.',
   off_record: 'The viewer asks the assistant to stop listening for now: off the record, stop listening.',
   none: 'None of these.',
 };
 
+const ABOUT_CRITERIA: Record<About, string> = {
+  fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer.',
+  summary: 'The viewer asks what is new with one person, to be caught up on them, or for a summary of what that person wrote.',
+  inbox: 'The viewer asks about the inbox as a whole and means no one person: who wrote, who the viewer last talked to, what they missed, or what or who is in it.',
+};
+
+/** What a question is about, when the judge picks it at the bar or over; a fact otherwise. */
+export function aboutOf(answer: unknown): About {
+  const c = choice(answer);
+  return c && c.p >= BAR.pick && Object.hasOwn(ABOUT_CRITERIA, c.choice) ? (c.choice as About) : 'fact';
+}
+
 /** For a half-said line: who it means, and whether it is for Fidget. */
 export function partialQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
   return { person: personQuestion(people), for_fidget: forFidgetQuestion(true) };
 }
 
-/** For a whole line: whether it is for Fidget, what it asks for, and who it means. */
+/** For a whole line: whether it is for Fidget, what it asks for, what a question is about, and who it means. */
 export function judgeQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
   return {
     for_fidget: forFidgetQuestion(false),
     verb: { type: 'choice', instructions: 'What does the viewer want the assistant to do?', criteria: { ...VERB_CRITERIA } },
+    about: { type: 'choice', instructions: 'If the line is a question, what is it about?', criteria: { ...ABOUT_CRITERIA } },
     person: personQuestion(people),
   };
 }

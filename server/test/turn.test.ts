@@ -337,3 +337,148 @@ describe('the thread around a source', () => {
     expect(source.thread).toHaveLength(3);
   });
 });
+
+describe('a question about the whole inbox', () => {
+  const inboxJudge = { for_fidget: 0.95, verb: 'ask' as const, person: 'none', about: 'inbox' as const };
+  const lastSource = (events: ServerEvent[]) => {
+    const e = events.at(-1);
+    if (e?.t !== 'answer') throw new Error(`no answer: ${e?.t}`);
+    return e;
+  };
+
+  it('reads the six most recent chats, three messages each, and answers with no person first', async () => {
+    const { deps, events, writer, inbox, jev } = rig({ judge: inboxJudge, words: ['You last talked to mia.'] });
+    const end = await new Turn(deps, start({ held: true })).final('Who did I talk to last?');
+    expect(kinds(events)).toEqual(['catch', 'heard', 'step', 'catch', 'step', 'step', 'words', 'answer']);
+    expect(events.filter((e) => e.t === 'catch').at(-1)).toEqual({ t: 'catch', kind: 'ask' });
+    expect(events.filter((e) => e.t === 'step').map((e) => e.t === 'step' && e.step)).toEqual(['finding', 'reading', 'writing']);
+    expect(inbox.recents).toEqual([6]);
+    expect(inbox.reads).toEqual(['s_mia', 's_anna', 's_sophia', 's_jonas', 's_leo', 's_sofia'].map((chat) => ({ chat, limit: 3 })));
+    expect(jev.calls).toHaveLength(1);   // the judge, and no scan
+    const job = writer.jobs[0];
+    if (job.kind !== 'inbox') throw new Error(job.kind);
+    expect(job.question).toBe('Who did I talk to last?');
+    expect(job.now).toBe(NOW.toISOString());
+    expect(job.chats.map((c) => [c.name, c.unread, c.messages.length])).toEqual([
+      ['Mia Korhonen', 3, 3], ['Anna Virtanen', 1, 3], ['Sophia Lind', 1, 3], ['Jonas Berg', 0, 3], ['Leo Salminen', 1, 3], ['Sofia Marin', 1, 3],
+    ]);
+    expect(job.chats[0].messages.map((m) => m.text)).toEqual(["I'm wearing the yellow coat, you can't miss me", 'They have cinnamon buns today', 'Are you on your way?']);
+    expect(job.chats[0].lastAt).toBe(job.chats[0].messages[2].at);
+    const answer = lastSource(events);
+    expect(answer.person).toEqual({ name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 });
+    expect(answer.source).toMatchObject({ from: 'Mia Korhonen', text: 'Are you on your way?', mine: false, hit: 2 });
+    expect(answer.source.thread.map((b) => b.text)).toEqual(["I'm wearing the yellow coat, you can't miss me", 'They have cinnamon buns today', 'Are you on your way?']);
+    expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_mia' } });
+  });
+
+  it('gives the answer to the first chat whose first name it holds as a whole word', async () => {
+    const { deps, events } = rig({ judge: inboxJudge, words: ['Jonasson wrote nothing; JONAS and Leo did.'] });
+    await new Turn(deps, start({ held: true })).final("What's in my inbox?");
+    const answer = lastSource(events);
+    expect(answer.person.chat).toBe('s_jonas');
+    expect(answer.source).toMatchObject({ text: 'Meet by the station clock at 17:40', mine: false, hit: 1 });
+    expect(answer.source.thread.map((b) => b.text)).toEqual(['Where should we meet before the match?', 'Meet by the station clock at 17:40', 'See you there']);
+  });
+
+  it('gives an answer that names nobody to the most recent chat', async () => {
+    const { deps, events } = rig({ judge: inboxJudge, words: ['Nobody has written today.'] });
+    await new Turn(deps, start({ held: true })).final('Who wrote to me today?');
+    expect(lastSource(events).person.chat).toBe('s_mia');
+  });
+
+  it("takes the chat's newest message as the source when the wearer wrote all three", async () => {
+    const { deps, events, inbox } = rig({ judge: inboxJudge, words: ['You wrote to Jonas last.'] });
+    for (const [i, text] of ['One', 'Two', 'Three'].entries()) await inbox.send('s_jonas', text, `k${i}`);
+    await new Turn(deps, start({ held: true })).final('Who did I write to?');
+    const source = lastSource(events).source;
+    expect(source).toMatchObject({ text: 'Three', mine: true, hit: 2 });
+  });
+
+  it('leaves the person on the lens out of it', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const { deps, events, writer } = rig({ judge: { ...inboxJudge, person: 's_sophia' }, words: ['Mia wrote last.'] });
+    await new Turn(deps, start({ lens: sophia })).final('Who wrote to me last?');
+    expect(persons(events)).toEqual([]);
+    expect(writer.jobs[0].kind).toBe('inbox');
+    expect(lastSource(events).person.chat).toBe('s_mia');
+  });
+
+  it('says not found, with no person, when there is no chat at all', async () => {
+    const { deps, events, writer } = rig({ judge: inboxJudge, empty: true, words: ['x'] });
+    expect(await new Turn(deps, start()).final('What did I miss?')).toEqual({ kind: 'nothing' });
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: null });
+    expect(writer.jobs).toHaveLength(0);
+  });
+
+  it('still writes a draft for a tell, whatever the judge says it is about', async () => {
+    const { deps, writer } = rig({ judge: { ...inboxJudge, verb: 'tell', person: 's_mia' }, words: ['On my way!'] });
+    expect(await new Turn(deps, start()).final('Tell Mia I am on my way')).toMatchObject({ kind: 'draft' });
+    expect(writer.jobs[0].kind).toBe('tell');
+  });
+
+  it('a line that is not for Fidget still emits nothing', async () => {
+    const { deps, events, writer, inbox } = rig({ judge: { ...inboxJudge, for_fidget: 0.2 } });
+    expect(await new Turn(deps, start()).final('Who did you talk to at the party?')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+    expect(writer.jobs).toHaveLength(0);
+    expect(inbox.recents).toEqual([]);
+  });
+
+  it('a pick under the bar is a fact, as before', async () => {
+    const { deps, writer } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_jonas' }, scan: { 'Meet by the station clock at 17:40': 0.95 }, words: ['By the station clock.'] });
+    deps.jev = { ask: async (state, questions) => {
+      const out = await scriptedJev({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_jonas' }, scan: { 'Meet by the station clock at 17:40': 0.95 } }).ask(state, questions);
+      if ('about' in questions) out.answers.about = { choice: 'inbox', confidence: 0.5, probabilities: { inbox: 0.5 } };
+      return out;
+    } };
+    await new Turn(deps, start()).final('Where did Jonas say to meet?');
+    expect(writer.jobs[0].kind).toBe('ask');
+  });
+});
+
+describe('what is new with one person', () => {
+  const summaryJudge = (person: string) => ({ for_fidget: 0.95, verb: 'ask' as const, person, about: 'summary' as const });
+
+  it('reads the newest twelve, skips the scan, and writes a summary', async () => {
+    const { deps, events, writer, inbox, jev } = rig({ judge: summaryJudge('s_anna'), words: ['Anna asks if 6 tonight still stands.'] });
+    const end = await new Turn(deps, start()).final('Catch me up on Anna.');
+    expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'step', 'step', 'words', 'answer']);
+    expect(events[0]).toEqual({ t: 'catch', kind: 'ask' });
+    expect(events.filter((e) => e.t === 'step').map((e) => e.t === 'step' && e.step)).toEqual(['reading', 'writing']);
+    expect(inbox.reads).toEqual([{ chat: 's_anna', limit: 12 }]);
+    expect(jev.calls).toHaveLength(1);
+    const job = writer.jobs[0];
+    if (job.kind !== 'summary') throw new Error(job.kind);
+    expect(job).toMatchObject({ question: 'Catch me up on Anna.', who: 'Anna Virtanen', network: 'telegram', now: NOW.toISOString() });
+    expect(job.messages).toHaveLength(9);
+    expect(job.messages[0].text).toBe('Thanks for yesterday, it was fun');
+    expect(job.messages.at(-1)?.text).toBe('Are we still on for 6 tonight?');
+    const answer = events.at(-1);
+    expect(answer).toMatchObject({ t: 'answer', text: 'Anna asks if 6 tonight still stands.', person: { chat: 's_anna' }, source: { text: 'Are we still on for 6 tonight?', mine: false, hit: 2 } });
+    expect(answer?.t === 'answer' && answer.source.thread.map((b) => b.text)).toEqual(['Long day at work', 'Hang in there', 'Are we still on for 6 tonight?']);
+    expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_anna' } });
+  });
+
+  it('gives the newest twelve of a long chat', async () => {
+    const { deps, writer } = rig({ judge: summaryJudge('s_sophia'), words: ['Sophia is home and thanked you for the lift.'] });
+    await new Turn(deps, start()).final("What's new with Sophia?");
+    const job = writer.jobs[0];
+    expect(job.kind === 'summary' && job.messages.map((m) => m.text).slice(-2)).toEqual(['Sleep well', 'You too']);
+    expect(job.kind === 'summary' && job.messages).toHaveLength(12);
+  });
+
+  it('says not found for an empty chat without writing', async () => {
+    const { deps, events, writer } = rig({ judge: summaryJudge('s_leo'), empty: true, words: ['x'] });
+    expect(await new Turn(deps, start()).final("What's new with Leo?")).toEqual({ kind: 'nothing' });
+    expect(events.at(-1)).toMatchObject({ t: 'notfound', person: { chat: 's_leo' } });
+    expect(writer.jobs).toHaveLength(0);
+  });
+
+  it('moves the summary to the next person on other()', async () => {
+    const { deps, writer } = rig({ judge: summaryJudge('none'), writes: [{ words: ['Sophia is home.'] }, { words: ['Sofia sent the slides.'] }] });
+    const turn = new Turn(deps, start());
+    expect(await turn.final("What's new with Sofia?")).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
+    expect(await turn.other()).toMatchObject({ kind: 'answer', person: { chat: 's_sofia' } });
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['summary', 'summary']);
+  });
+});
