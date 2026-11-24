@@ -1,0 +1,344 @@
+// The stage: turns each card into screens over time, as the approved demo moved.
+// Lights come on in three steps, words arrive at reading pace, the lines under them follow,
+// Fidget plays his frames, and the lens fades out in three steps. Every moment is computed
+// from the clock; a timer only wakes the stage, so a stalled one catches up on the next wake.
+
+import type { Clock } from './clock';
+import type { Card, Dim, Level, Line, Motion, PoseName, Screen } from './types';
+
+const LIGHT_STEP_2 = 90;            // title and mark at 2, the right label on, Fidget at dim 1
+const LIGHT_STEP_3 = 190;           // title and mark at their own levels, Fidget at dim 0
+const LIGHT_TO_WORDS = 430;         // the card's own motion and its first word
+const CUT_TO_WORDS = 140;           // a card that cuts in stands this long before its first word
+const AFTER_COMMA = 130;
+const AFTER_STOP = 260;             // after '.', '?' or '!'
+const LONG_WORD = 40;               // a word over 8 letters
+const LONG_LETTERS = 8;
+const UNDER_AFTER_WORDS = 260;
+const HINT_AFTER_UNDER = 340;
+const FADE_STEP = 90;
+const FADE_STEPS = 3;
+
+type Named = 'title' | 'right' | 'under' | 'step';
+const NAMED: Named[] = ['title', 'right', 'under', 'step'];
+
+interface Reveal {
+  full: string;
+  words: string[];
+  ends: number[];            // where each word ends in `full`, so revealed text keeps its own spacing
+  pace: number;
+  shown: number;             // words shown so far
+  lastAt: number | null;     // when the last of them came
+  nextAt: number;            // when the next one comes (or the reveal ends, for an empty text)
+  doneAt: number | null;     // when every word was shown
+}
+
+function reveal(full: string, pace: number, at: number): Reveal {
+  const words: string[] = [];
+  const ends: number[] = [];
+  for (const m of full.matchAll(/\S+/g)) {
+    words.push(m[0]);
+    ends.push((m.index ?? 0) + m[0].length);
+  }
+  return { full, words, ends, pace, shown: 0, lastAt: null, nextAt: at, doneAt: null };
+}
+
+function revealed(r: Reveal): string {
+  if (r.shown >= r.words.length) return r.full;
+  return r.shown === 0 ? '' : r.full.slice(0, r.ends[r.shown - 1]);
+}
+
+/** How long a word stays before the next one comes. */
+function wordMs(word: string, pace: number): number {
+  if (pace === 0) return 0;
+  const end = word.replace(/["'’”)\]]+$/u, '').slice(-1);
+  let ms = pace;
+  if (end === ',') ms += AFTER_COMMA;
+  if (end === '.' || end === '?' || end === '!') ms += AFTER_STOP;
+  if ((word.match(/\p{L}/gu) ?? []).length > LONG_LETTERS) ms += LONG_WORD;
+  return ms;
+}
+
+/** One step down to dark: above 2 a line drops to its level minus 2, 3, then 4; at 2 or under it loses one a step. */
+function stepDown(level: Level, step: number): Level {
+  return Math.max(0, level > 2 ? level - 1 - step : level - step) as Level;
+}
+
+function sameMotion(a: Motion | null, b: Motion | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.pose === b.pose && a.ms === b.ms && a.loop === b.loop && a.arrive === b.arrive
+    && a.frames.length === b.frames.length && a.frames.every((f, i) => f === b.frames[i]);
+}
+
+export function createStage(deps: {
+  show: (s: Screen) => void;
+  clock: Clock;
+  screen: (card: Card) => Screen;
+  motion: (card: Card) => Motion | null;
+  frames: (pose: PoseName) => number;
+}): { set(card: Card): void; card(): Card; settled(): boolean; redraw(): void } {
+  const { clock } = deps;
+
+  let card: Card = { k: 'dark' };
+  let base: Screen | null = null;           // screen(card), as it came
+  let phase: 'dark' | 'lit' | 'fade' = 'dark';
+  let last: Screen | null = null;           // the screen shown last
+  let cancelWake: (() => void) | null = null;
+
+  // A lit card.
+  let lightFrom: number | null = null;      // when its lights began to come on; null for a card that cut in
+  let words = reveal('', 0, 0);
+  let wordsAt = 0;                          // when its words begin
+  let statusAt = 0;                         // when a catch's under and step lines may show
+  let underOn = false;
+  let hintOn = false;
+  let motion: Motion | null = null;
+  let motionAt = 0;
+  const seen: Record<Named, string> = { title: '', right: '', under: '', step: '' };
+  const flashUntil: Record<Named, number> = { title: 0, right: 0, under: 0, step: 0 };
+
+  // A fade to dark.
+  let fadeAt = 0;
+  let fadeFrom: Screen | null = null;
+
+  /** Brings the state up to time t: the words that are due, the lines under them, the end of a fade. */
+  function advance(t: number): void {
+    if (phase === 'fade' && t >= fadeAt + FADE_STEPS * FADE_STEP) {
+      phase = 'dark';
+      fadeFrom = null;
+    }
+    if (phase !== 'lit') return;
+    while (words.doneAt === null && words.nextAt <= t) {
+      const at = words.nextAt;
+      if (words.shown < words.words.length) {
+        words.shown = words.pace === 0 ? words.words.length : words.shown + 1;
+        words.lastAt = at;
+      }
+      if (words.shown >= words.words.length) {
+        words.doneAt = at;
+        break;
+      }
+      words.nextAt = at + wordMs(words.words[words.shown - 1], words.pace);
+    }
+    if (words.doneAt !== null) {
+      if (t >= words.doneAt + UNDER_AFTER_WORDS) underOn = true;
+      if (t >= words.doneAt + UNDER_AFTER_WORDS + HINT_AFTER_UNDER) hintOn = true;
+    }
+  }
+
+  /** New text on the same card: go on from the words already shown when it starts with them, else start over. */
+  function rewrite(next: Screen['words'], t: number): void {
+    const old = words;
+    const shownText = old.shown === 0 ? '' : old.full.slice(0, old.ends[old.shown - 1]);
+    const fresh = reveal(next.full, next.pace, 0);
+    const keep = next.full.startsWith(shownText) && fresh.words.length >= old.shown;
+    words = { ...fresh, shown: keep ? old.shown : 0, lastAt: keep ? old.lastAt : null, nextAt: old.nextAt, doneAt: old.doneAt };
+    if (keep && words.shown >= words.words.length && old.doneAt !== null) return;
+    words.doneAt = null;
+    if (t < wordsAt) words.nextAt = wordsAt;
+    else if (words.shown > 0 && words.lastAt !== null) words.nextAt = Math.max(t, words.lastAt + wordMs(words.words[words.shown - 1], words.pace));
+    else words.nextAt = t;
+  }
+
+  /** Fresh words and lines for a card, its words beginning at `at`. */
+  function begin(s: Screen, at: number, status: number): void {
+    words = reveal(s.words.full, s.words.pace, at);
+    wordsAt = at;
+    statusAt = status;
+    underOn = false;
+    hintOn = false;
+  }
+
+  function lightUp(s: Screen, m: Motion | null, t: number): void {
+    phase = 'lit';
+    fadeFrom = null;
+    lightFrom = t;
+    begin(s, t + LIGHT_TO_WORDS, t + LIGHT_TO_WORDS);
+    motion = m;
+    motionAt = t + LIGHT_TO_WORDS;
+    for (const k of NAMED) {
+      seen[k] = '';
+      flashUntil[k] = 0;
+    }
+  }
+
+  function lighting(t: number): boolean {
+    return lightFrom !== null && t < lightFrom + LIGHT_TO_WORDS;
+  }
+
+  function fidgetAt(b: Screen, t: number, e: number): Screen['fidget'] {
+    if (b.fidget === null) return null;
+    const step = e < LIGHT_STEP_2 ? 0 : e < LIGHT_STEP_3 ? 1 : 2;
+    if (motion === null) return { ...b.fidget, dim: (2 - step) as Dim };
+    if (t < motionAt) {
+      const dim = (2 - step) as Dim;
+      if (motion.arrive === undefined) return { pose: motion.pose, frame: 0, dim };
+      return { pose: motion.arrive, frame: Math.max(0, Math.min(step, deps.frames(motion.arrive) - 1)), dim };
+    }
+    const i = Math.floor((t - motionAt) / motion.ms);
+    const n = motion.frames.length;
+    return { pose: motion.pose, frame: motion.frames[motion.loop ? i % n : Math.min(i, n - 1)], dim: 0 };
+  }
+
+  /** The lit card's screen at time t. Called once per wake, as time moves on, since it starts and ends flashes. */
+  function litScreen(b: Screen, t: number): Screen {
+    const e = lightFrom === null ? Infinity : t - lightFrom;
+    const cap: Level = e < LIGHT_STEP_2 ? 1 : e < LIGHT_STEP_3 ? 2 : 4;
+    const status = card.k === 'catch' ? t >= statusAt : underOn;
+    const text: Record<Named, string> = {
+      title: b.title.text,
+      right: e < LIGHT_STEP_2 ? '' : b.right.text,
+      under: status ? b.under.text : '',
+      step: status ? b.step.text : '',
+    };
+    for (const k of NAMED) {
+      if (text[k] === seen[k]) continue;
+      seen[k] = text[k];
+      const flash = b[k].flash ?? 0;
+      flashUntil[k] = e >= LIGHT_STEP_3 && flash > 0 && text[k] !== '' ? t + flash : 0;
+    }
+    const level = (k: Named, own: Level): Level => (t < flashUntil[k] ? 4 : own);
+    const line = <L extends Line>(k: Named, l: L): L => ({ ...l, text: text[k], level: level(k, l.level) });
+    return {
+      title: { ...line('title', b.title), level: Math.min(cap, level('title', b.title.level)) as Level, markLevel: Math.min(cap, b.title.markLevel) as Level },
+      right: line('right', b.right),
+      words: { ...b.words, text: t < wordsAt ? '' : revealed(words) },
+      under: line('under', b.under),
+      step: line('step', b.step),
+      hint: hintOn ? b.hint : '',
+      fidget: fidgetAt(b, t, e),
+      menu: b.menu,
+    };
+  }
+
+  /** A step of the fade, from the screen that was up when the lens was told to go dark. */
+  function fadeScreen(from: Screen, step: number): Screen {
+    const down = <L extends Line>(l: L): L => (l.text === '' ? l : { ...l, level: stepDown(l.level, step) });
+    return {
+      ...from,
+      title: { ...down(from.title), markLevel: from.title.mark === null ? from.title.markLevel : stepDown(from.title.markLevel, step) },
+      right: down(from.right),
+      words: down(from.words),
+      under: down(from.under),
+      step: down(from.step),
+      // The hint has no brightness of its own (it is always drawn at 1): it stays for the first step,
+      // while the lines above it are still brighter, and goes when they come down to its level.
+      hint: step === 1 ? from.hint : '',
+      fidget: from.fidget && { ...from.fidget, dim: step as Dim },
+    };
+  }
+
+  function screenAt(t: number): Screen | null {
+    if (phase === 'fade' && fadeFrom !== null) return fadeScreen(fadeFrom, Math.min(FADE_STEPS, 1 + Math.floor((t - fadeAt) / FADE_STEP)));
+    if (base === null) return null;
+    return phase === 'lit' ? litScreen(base, t) : base;
+  }
+
+  /** The next moment something on the lens changes, after t. */
+  function nextChange(t: number): number | null {
+    const due: number[] = [];
+    if (phase === 'fade') {
+      for (let i = 1; i <= FADE_STEPS; i++) due.push(fadeAt + i * FADE_STEP);
+    } else if (phase === 'lit') {
+      if (lightFrom !== null) due.push(lightFrom + LIGHT_STEP_2, lightFrom + LIGHT_STEP_3);
+      if (motion !== null) {
+        if (t < motionAt) due.push(motionAt);
+        else if (motion.ms > 0) {
+          const i = Math.floor((t - motionAt) / motion.ms);
+          if (motion.loop ? motion.frames.length > 1 : i < motion.frames.length - 1) due.push(motionAt + (i + 1) * motion.ms);
+        }
+      }
+      if (words.doneAt === null) due.push(words.nextAt);
+      else due.push(words.doneAt + UNDER_AFTER_WORDS, words.doneAt + UNDER_AFTER_WORDS + HINT_AFTER_UNDER);
+      if (card.k === 'catch') due.push(statusAt);
+      for (const k of NAMED) due.push(flashUntil[k]);
+    }
+    const later = due.filter((at) => at > t);
+    return later.length === 0 ? null : Math.min(...later);
+  }
+
+  function paint(t: number, force = false): void {
+    const s = screenAt(t);
+    if (s !== null && (force || last === null || JSON.stringify(s) !== JSON.stringify(last))) {
+      last = s;
+      deps.show(s);
+    }
+    cancelWake?.();
+    cancelWake = null;
+    const at = nextChange(t);
+    if (at !== null) cancelWake = clock.after(at - t, tick);
+  }
+
+  function tick(): void {
+    const t = clock.now();
+    advance(t);
+    paint(t);
+  }
+
+  return {
+    set(next) {
+      const t = clock.now();
+      advance(t);
+      if (next.k === 'dark') {
+        if (phase === 'lit' && last !== null) {
+          phase = 'fade';
+          fadeAt = t;
+          fadeFrom = last;
+          motion = null;
+        }
+        card = next;
+        base = deps.screen(next);
+        paint(t);
+        return;
+      }
+      const s = deps.screen(next);
+      const m = deps.motion(next);
+      if (phase !== 'lit') {
+        lightUp(s, m, t);
+      } else if (next.k !== card.k) {
+        if (lighting(t)) {
+          // Still coming on: the new card takes the rest of the same light-up.
+          const at = (lightFrom ?? t) + LIGHT_TO_WORDS;
+          begin(s, at, at);
+          motion = m;
+          motionAt = at;
+        } else {
+          lightFrom = null;
+          begin(s, t + CUT_TO_WORDS, t);
+          if (!sameMotion(motion, m)) {
+            motion = m;
+            motionAt = t;
+          }
+        }
+      } else {
+        rewrite(s.words, t);
+        if (!sameMotion(motion, m)) {
+          motion = m;
+          motionAt = lighting(t) ? (lightFrom ?? t) + LIGHT_TO_WORDS : t;
+        }
+      }
+      card = next;
+      base = s;
+      advance(t);
+      paint(t);
+    },
+
+    card: () => card,
+
+    settled() {
+      tick();
+      if (phase === 'dark') return true;
+      if (phase !== 'lit' || words.doneAt === null || !hintOn) return false;
+      return card.k === 'catch' ? clock.now() >= statusAt : underOn;
+    },
+
+    redraw() {
+      const t = clock.now();
+      advance(t);
+      base = deps.screen(card);
+      if (phase === 'lit') rewrite(base.words, t);
+      advance(t);
+      paint(t, true);
+    },
+  };
+}
