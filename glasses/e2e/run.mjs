@@ -2,7 +2,7 @@
 //
 //   npm run e2e -w glasses -- --script tour,twenty,voice [--simulator <path>]
 //
-// It expects Fidget's server on 127.0.0.1:8787 and the plugin's dev server on 127.0.0.1:5199.
+// It expects Fidget's server on 127.0.0.1:8787 and the plugin's dev server on 127.0.0.1:5317.
 // It starts one simulator, reads the page's console for `fidget:card` and `fidget:script` lines,
 // saves the lens 1.2 s after each new card, stops the simulator, and writes out/index.html.
 // Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice) sent nothing.
@@ -13,7 +13,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const SERVER = 'http://127.0.0.1:8787/health';
-const PLUGIN = 'http://127.0.0.1:5199/';
+const PLUGIN = 'http://127.0.0.1:5317/';
 const PORT = 9941;
 const API = `http://127.0.0.1:${PORT}`;
 const OUT = fileURLToPath(new URL('./out/', import.meta.url));

@@ -21,8 +21,8 @@ npm run e2e -w glasses -- --script tour,twenty,voice
 
 ## What it does
 
-1. Checks that the server answers on `http://127.0.0.1:8787/health` and the plugin on `http://127.0.0.1:5199/`, and that nothing already holds port 9941.
-2. Starts the simulator from `glasses/e2e/out/` with `--no-glow --automation-port 9941 http://127.0.0.1:5199/?script=<names>`.
+1. Checks that the server answers on `http://127.0.0.1:8787/health` and the plugin on `http://127.0.0.1:5317/`, and that nothing already holds port 9941.
+2. Starts the simulator from `glasses/e2e/out/` with `--no-glow --automation-port 9941 http://127.0.0.1:5317/?script=<names>`.
 3. Every 500 ms it sends a click (script mode ignores clicks from the glasses; they keep a hidden window's timers running) and reads the page's console.
 4. 1.2 s after each new card it saves the lens as `out/<script>-<n>-<card>.png`. Cards outside a script, such as the splash, are saved as `between-<n>-<card>.png`. A dark lens is not saved.
 5. Once the console says `fidget:scripts over`, or after 10 minutes, it stops the simulator, writes `out/index.html` (the pictures in order on a black ground), `out/console.json` and `out/simulator.log`, and prints the cards in order.

@@ -51,7 +51,7 @@ function fakeHost(clock: FakeClock) {
           card = { k: 'sent', person: MIA, text: d.text, at: '2026-11-24T12:00:00Z', sample: true, count: 0 };
         });
       }
-      if (i.t === 'down' && card.k === 'draft') card = { k: 'gone', text: card.text, why: 'dropped' };
+      if (i.t === 'down' && card.k === 'draft') card = { k: 'gone', text: card.text, why: 'dropped', person: card.person };
     },
     card: () => card,
     settled: () => settled,
