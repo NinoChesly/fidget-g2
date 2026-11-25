@@ -1,6 +1,6 @@
 // Runs the plugin's script mode in Even's simulator and keeps a picture of every card.
 //
-//   npm run e2e -w glasses -- --script incoming,shots,today,anything,twenty,voice,voices,promises [--film] [--lane] [--simulator <path>]
+//   npm run e2e -w glasses -- --script incoming,shots,today,anything,twenty,voice,promises,voices [--film] [--lane] [--simulator <path>]
 //   npm run e2e -w glasses -- --script tour [--film] [--lane]       (or tour-phone, or tour-idle: the onboarding, from its first phone screen)
 //   npm run e2e -w glasses -- --gallery [--lane] [--plugin-port 5318] [--automation-port 9943]
 //
