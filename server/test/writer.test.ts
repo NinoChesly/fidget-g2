@@ -631,10 +631,10 @@ describe('a promise, written down', () => {
     kind: 'pledge', said: "I'll send you the deck by Friday.", voice: 'wearer', from: 'talk', to: null,
     talk: [{ who: 'other', text: 'Can you send me the deck?' }], now: '2026-11-25T12:05:00Z', names: ['Leo Salminen', 'Mia Korhonen'],
   };
-  const THREE = 'Send Leo the deck by Friday.\nwho: Leo\ndue: 2026-11-27T09:00';
+  const THREE = 'Send Leo the deck by Friday.\nwho: Leo\ndue: 2026-11-27T09:00\nowed: them';
 
-  it('streams only the first line, and hands back all three lines whole', async () => {
-    const client = fakeClient([{ deltas: ['Send Leo', ' the deck by Friday.', '\nwho: Leo', '\ndue: 2026-11-27T09:00'] }]);
+  it('streams only the first line, and hands back all four lines whole', async () => {
+    const client = fakeClient([{ deltas: ['Send Leo', ' the deck by Friday.', '\nwho: Leo', '\ndue: 2026-11-27T09:00', '\nowed: them'] }]);
     const seen: string[] = [];
     expect(await createWriter({ client, zone: 'Europe/Helsinki', hedgeMs: 0 }).write(PLEDGE, (s) => seen.push(s))).toEqual({ ok: true, text: THREE });
     expect(seen).toEqual(['Send Leo', 'Send Leo the deck by Friday.']);
@@ -661,16 +661,16 @@ describe('a promise, written down', () => {
     expect(seen).toEqual(['Skype Mia tonight.']);
   });
 
-  it('reads a first line far over its words as failed', async () => {
-    const long = `${Array.from({ length: 17 }, () => 'word').join(' ')}\nwho: none\ndue: none`;
+  it('keeps a first line over the words asked for: a promise is never dropped for its length (last-rules)', async () => {
+    const long = `${Array.from({ length: 24 }, () => 'word').join(' ')}\nwho: none\ndue: none\nowed: them`;
     const client = fakeClient([{ deltas: [long] }]);
-    expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(PLEDGE, () => {})).toEqual({ ok: false, why: 'failed' });
+    expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(PLEDGE, () => {})).toEqual({ ok: true, text: long });
   });
 
-  it('sets the rules: what a promise is and is not, the three lines, and the due times', () => {
+  it('sets the rules: what a promise is and is not, the four lines, and the due times', () => {
     const s = systemFor('pledge');
     for (const part of [
-      'Skip.', 'at most 10 words', 'Send Leo the deck by Friday.', 'Alex pays you back tomorrow.', 'They', 'who: none', 'due: none',
+      'Skip.', 'at most 10 words', 'Send Leo the deck by Friday.', 'Alex pays you back tomorrow.', 'They', 'who: none', 'due: none', 'owed: wearer', 'owed: them', 'four lines',
       "I'll get the door", "I'll go for a run tomorrow", "she'll call him", 'remind me to call mum tomorrow',
       'A day with no hour is 09:00 that day', '"tonight" and "this evening" are 18:00', '"this afternoon" is 13:00', '"next week" is Monday 09:00',
       '"in an hour" is an hour from now', 'next Friday', '« »',

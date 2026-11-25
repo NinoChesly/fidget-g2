@@ -15,7 +15,8 @@ const heard = (text: string, who: 'self' | 'other' = 'self') => JSON.stringify({
 const typed = (text: string) => JSON.stringify({ t: 'say', text });
 const of = <T extends ServerEvent['t']>(events: ServerEvent[], t: T) => events.flatMap((e) => (e.t === t ? [e as Extract<ServerEvent, { t: T }>] : []));
 const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
-const THREE = (first: string, who: string, due: string) => [first, `${first}\nwho: ${who}\ndue: ${due}`];
+// The writer's four lines, as streamed: the first, then all of them. owed: whose it is, the writer's own reading (last-rules).
+const THREE = (first: string, who: string, due: string, owed: 'wearer' | 'them' = 'them') => [first, `${first}\nwho: ${who}\ndue: ${due}\nowed: ${owed}`];
 
 async function rig(given: Options = {}) {
   const script = { ...given };
@@ -160,7 +161,7 @@ describe('promises in messages', () => {
   it('a new message from someone picked: the incoming comes, then its promise, owed to the wearer', async () => {
     const reply = SAMPLE_CHATS.find((c) => c.chat === 's_anna')!.reply;
     const s = await rig({ hello: { picked: ['s_anna'] }, judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' }, lines: [
-      { words: ['See you at six!'] }, { words: ['Skip.'] }, { words: THREE('Anna brings your charger back tomorrow.', 'Anna', '2026-11-25T09:00'), hold: true },
+      { words: ['See you at six!'] }, { words: ['Skip.'] }, { words: THREE('Anna brings your charger back tomorrow.', 'Anna', '2026-11-25T09:00', 'wearer'), hold: true },
     ] });
     await s.session.onText(typed('Tell Anna see you at six.'));
     await s.session.onText(JSON.stringify({ t: 'send', draft: of(s.events, 'draft')[0].id }));
@@ -224,7 +225,7 @@ describe('a nudge', () => {
 describe('a promise in another voice the judge is less sure of', () => {
   it('under same_talk 0.8 its writer is asked to keep it only when it is tied to the talk; at 0.8 and over, it is not', async () => {
     const TIE = 'Keep it only when it is tied to the talk';
-    const s = await rig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, lines: [{ words: ['Skip.'] }, { words: THREE('They pay you back tomorrow.', 'none', 'none') }] });
+    const s = await rig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, lines: [{ words: ['Skip.'] }, { words: THREE('They pay you back tomorrow.', 'none', 'none', 'wearer') }] });
     await s.session.onText(heard('The lights in here are so bright.'));
     s.script.judge = { ...PLEDGE_JUDGE, same_talk: 0.7 };
     await s.session.onText(heard("I'll lend you my notes tomorrow.", 'other'));
@@ -244,7 +245,7 @@ describe('a promise in another voice the judge is less sure of', () => {
 
 describe('what another voice may do with a promise', () => {
   it('a friend\'s line that a judge reads as a message to write and a promise: only a promise owed to the wearer, never a draft or a send', async () => {
-    const s = await rig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, lines: [{ words: THREE('They text Mia that you are late.', 'none', 'none') }] });
+    const s = await rig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, lines: [{ words: THREE('They text Mia that you are late.', 'none', 'none', 'wearer') }] });
     await s.session.onText(heard('We should go soon.'));
     expect(s.events.slice(2)).toEqual([]);
     s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia', named: 0.95, pledge: 0.95, same_talk: 0.95 };

@@ -1,5 +1,4 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { PLEDGE_WORDS_MAX } from '../engine/pledges';
 import { clean, systemFor, userFor, type WriteJob } from './prompts';
 
 /** skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no words to send, or a reply nothing to suggest. */
@@ -33,8 +32,8 @@ export function anthropicClient(apiKey: string): AnthropicLike {
 const FAILED: WriteResult = { ok: false, why: 'failed' };
 /** A line a little over the prompt's limit is shown as written; only a runaway this long reads as failed. */
 // A gist sits above a message: a longer one shows the message alone. A whisper that runs on is not one he is sure of.
-// A promise's first line is at most 16 words (the prompt asks for 10); its two hidden lines are not counted.
-export const MAX_WORDS = { tell: 40, reply: 30, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20, pledge: PLEDGE_WORDS_MAX, promises: 40, nudge: 30, confirm: 3 } as const;
+// A promise is never failed for its length (last-rules): the prompt asks for a short one, and pledges.ts fits a runaway to the wire.
+export const MAX_WORDS = { tell: 40, reply: 30, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20, promises: 40, nudge: 30, confirm: 3 } as const;
 const NOT_FOUND = 'not found.';
 const SKIP = 'skip.';
 const NOTHING_TO_SEND = 'nothing to send.';
@@ -185,7 +184,7 @@ export function createWriter(opts: {
           if (skippable(job) && /^skip\.?$/i.test(shown)) return { ok: false, why: 'skipped' };
           if (job.kind === 'tell' && /^nothing to send\.?$/i.test(shown)) return { ok: false, why: 'empty' };
           if (job.kind === 'reply' && /^nothing to suggest\.?$/i.test(shown)) return { ok: false, why: 'empty' };
-          if (wordCount(shown) > MAX_WORDS[job.kind]) return FAILED;
+          if (job.kind !== 'pledge' && wordCount(shown) > MAX_WORDS[job.kind]) return FAILED;
           // A promise comes back with its lines, for the caller to read; anything else as the one line shown.
           return { ok: true, text: job.kind === 'pledge' ? o.text : stopped(job, capped(job, OWN.has(job.kind) ? selfCorrected(shown) : shown)) };
         };

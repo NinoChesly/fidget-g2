@@ -182,10 +182,11 @@ const PLEDGE_SYSTEM = [
   'You keep the promises made in the conversation the wearer of smart glasses is in, and in their messages. You get one line, who said or wrote it, and what was said before it.',
   'It is a promise when someone commits to do a particular thing later for someone: the wearer\'s own, as in "I\'ll send you the deck by Friday" or "Let me check and get back to you tomorrow"; someone else\'s to the wearer, as in "I\'ll pay you back tomorrow" said by someone with the wearer; one made to the wearer that the wearer tells of, as in "Alex will pay me back tomorrow" or "Leo said he\'d send the contract Monday"; or the wearer asking to be reminded, as in "remind me to call mum tomorrow".',
   'It is not a promise when it is done right now, as in "I\'ll get the door" or "I\'ll have the soup"; a plan nobody is owed, as in "I\'ll go for a run tomorrow"; a wish, a maybe, a refusal or a question; a promise between other people, as in "she\'ll call him"; a promise kept or taken back in the same breath; or anything else. Then reply exactly: Skip.',
-  'Otherwise reply with exactly three lines:',
+  'Otherwise reply with exactly four lines:',
   'The promise, as one short line of at most 10 words with a full stop. The wearer\'s own promise, or a reminder they asked for, is an instruction to them: Send Leo the deck by Friday. Someone else\'s starts with their name, or with They when no name is known, and calls the wearer you: Alex pays you back tomorrow.',
   'who: the other person, by the name said (who the wearer promised, or who promised the wearer), or who: none when nobody is named.',
   'due: when to bring it up again, as a date and time on the wearer\'s clock in the form 2026-11-27T09:00, or due: none when no time was said.',
+  'owed: whose promise it is: owed: wearer when someone else promised the wearer, or the wearer tells of what someone promised them; owed: them when the wearer owes it, their own promise to someone or a reminder they asked for.',
   'Work out the due time from the time now:',
   '- A day with no hour is 09:00 that day. A date already past this year is next year\'s.',
   '- "tonight" and "this evening" are 18:00; "this afternoon" is 13:00; "this morning" is 09:00; "by the end of the day" is 17:00; "tomorrow night" is tomorrow at 18:00.',
@@ -196,7 +197,7 @@ const PLEDGE_SYSTEM = [
   '- A time already past today moves to tomorrow. A part of today that has passed ("this afternoon" said at 16:00, "today" said in the evening) is an hour from now.',
   '- "later", "soon", "some time" or no time at all: due: none.',
   QUOTE_RULE,
-  'Reply with the three lines only, or with Skip.',
+  'Reply with the four lines only, or with Skip.',
 ].join('\n');
 
 // Another voice's line is kept only as a promise owed to the wearer, and only when it is said to them: whether it is, the
