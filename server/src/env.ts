@@ -9,6 +9,7 @@ export interface Env {
   SAMPLE_OFF: string;
   CALL_BUDGET: string;
   OPENS_PER_MINUTE: string;
+  OPEN_SESSIONS_PER_ADDRESS: string;
   JEV_SAMPLE_TOKENS_PER_DAY: string;
   JEV_SAMPLE_TOKENS_PER_ADDRESS: string;
   CLAUDE_SAMPLE_TOKENS_PER_DAY: string;

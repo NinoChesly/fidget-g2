@@ -1,6 +1,7 @@
 // The one meter object: wraps MeterCore and keeps each UTC day's totals (Jev tokens, the writer's tokens, seconds of
 // audio) and each address's share of them in its SQLite storage, so the sample inbox's daily caps survive the object
-// going to sleep. How often an address opened sessions is kept in memory only.
+// going to sleep. How often an address opened sessions, and those it holds open, are kept in memory only: a deploy
+// restarts the object along with every session.
 
 import { DurableObject } from 'cloudflare:workers';
 import { numberVar, utcDay, type Env } from './env';
@@ -16,6 +17,7 @@ export class MeterDO extends DurableObject<Env> {
     super(ctx, env);
     this.core = new MeterCore({
       opensPerMinute: numberVar(env.OPENS_PER_MINUTE, 60),
+      sessionsPerAddress: numberVar(env.OPEN_SESSIONS_PER_ADDRESS, 6),
       jevPerDay: numberVar(env.JEV_SAMPLE_TOKENS_PER_DAY, 25_000_000),
       jevPerAddress: numberVar(env.JEV_SAMPLE_TOKENS_PER_ADDRESS, 5_000_000),
       audioPerAddress: numberVar(env.SAMPLE_AUDIO_SECS_PER_ADDRESS, 10_800),
@@ -39,9 +41,14 @@ export class MeterDO extends DurableObject<Env> {
     sql.exec('DELETE FROM shares WHERE day <> ?', day);
   }
 
-  /** May this address open one more session now? */
-  open(address: string): boolean {
-    return this.core.open(address, Date.now());
+  /** May this address open one more session now? If so, its place is held under the ticket until closed() with it. */
+  open(address: string, ticket: string): boolean {
+    return this.core.open(address, Date.now(), ticket);
+  }
+
+  /** The session let open under this ticket has closed. */
+  closed(ticket: string): void {
+    this.core.closed(ticket);
   }
 
   /** Is the sample inbox's day spent for this address, by everyone or by the address itself? */

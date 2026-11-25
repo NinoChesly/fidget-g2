@@ -1,5 +1,5 @@
 // The front door: a health check, and /session, which hands each glasses session to its own object
-// once the meter says the address may open one more.
+// once the meter says the address may open one more, and holds its place there until the session closes.
 
 import type { Env } from './env';
 import { health } from './health';
@@ -15,11 +15,22 @@ export default {
     if (request.method === 'GET' && url.pathname === '/session') {
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
       const address = request.headers.get('CF-Connecting-IP') ?? 'local';
-      const allowed = await env.METER.getByName('meter').open(address);
-      if (!allowed) return new Response('too many sessions', { status: 429 });
-      // live-answers: the rough place of the connection, from request.cf, handed to the session's object in a header set here, never
-      // one a client sent. A city, not a street; never stored, never logged.
-      return env.SESSION.get(env.SESSION.newUniqueId()).fetch(handOver(request, request.cf));
+      const meter = env.METER.getByName('meter');
+      // The session object's own id is the ticket the meter holds its place under; the object gives it back when its socket
+      // closes, and here when it never took the socket.
+      const id = env.SESSION.newUniqueId();
+      const ticket = id.toString();
+      if (!(await meter.open(address, ticket))) return new Response('too many sessions', { status: 429 });
+      try {
+        // live-answers: the rough place of the connection, from request.cf, handed to the session's object in a header set here, never
+        // one a client sent. A city, not a street; never stored, never logged.
+        const answer = await env.SESSION.get(id).fetch(handOver(request, request.cf));
+        if (answer.status !== 101) await meter.closed(ticket);
+        return answer;
+      } catch (err) {
+        await meter.closed(ticket);
+        throw err;
+      }
     }
     return new Response('not found', { status: 404 });
   },

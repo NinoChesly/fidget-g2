@@ -25,6 +25,9 @@
     // age (two hours) long before this.
     "CALL_BUDGET": "9000",
     "OPENS_PER_MINUTE": "60",
+    // The most sessions one address may hold open at once, in either mode: a lens holds one, and two for a moment while it
+    // renews; the bench's --parallel 4 fits too, though under wrangler dev every session comes from one address.
+    "OPEN_SESSIONS_PER_ADDRESS": "6",
     // The Jev tokens the sample inbox may spend in one UTC day: from one address (5 million, about 2,200 judged lines), and
     // from everyone together (25 million). Past either, the session ends as the sample inbox resting. An IPv6 address counts
     // by its /64 here and in every cap by address. Under wrangler dev every session comes from one address, so a bench longer

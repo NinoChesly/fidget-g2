@@ -101,9 +101,14 @@ export class SessionDO extends DurableObject<Env> {
       if (!pcm) return;
       try { session.onAudio(pcm); } catch { emit({ t: 'error', kind: 'speech' }); }
     });
+    // Once, however the socket ends: the session closes, and the meter lets go of the place the Worker held for it.
+    let ended = false;
     const end = (): void => {
+      if (ended) return;
+      ended = true;
       session.close();
       try { server.close(1000); } catch { /* already closed */ }
+      meter.closed(this.ctx.id.toString()).catch(() => { /* the meter lets an old place go by itself */ });
     };
     server.addEventListener('close', end);
     server.addEventListener('error', end);

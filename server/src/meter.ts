@@ -1,13 +1,15 @@
-// The guard in front of the sample inbox: how often one address may open a session, how many Jev tokens the sample
-// inbox may spend in one UTC day, how many tokens its writer (Claude) may spend in one UTC day, and how many seconds of
-// its audio go to speech to text in one UTC day, from one address and from everyone. An IPv6 address counts by its /64.
-// A plain class, so it is tested in Node; the Durable Object that wraps it keeps the day's totals and shares. Beside it,
-// the bound on one socket's text frames, in either mode.
+// The guard in front of the sample inbox: how often one address may open a session and how many it may hold open, how
+// many Jev tokens the sample inbox may spend in one UTC day, how many tokens its writer (Claude) may spend in one UTC day,
+// and how many seconds of its audio go to speech to text in one UTC day, from one address and from everyone. An IPv6
+// address counts by its /64. A plain class, so it is tested in Node; the Durable Object that wraps it keeps the day's
+// totals and shares. Beside it, the bound on one socket's text frames, in either mode.
 
 import type { StreamLike } from './writer/claude';
 
 const WINDOW_MS = 60_000;
 const SWEEP_ABOVE = 10_000; // addresses held before a full sweep of stale ones
+// A session asks to be renewed at two hours of age: a place held three hours is one whose close never came.
+export const PLACE_LIFE_MS = 3 * 3_600_000;
 
 /** What the sample inbox spends in a day: Jev tokens, seconds of audio, and the writer's tokens. */
 export type Spend = 'jev' | 'audio' | 'claude';
@@ -74,15 +76,18 @@ class Tally {
 
 export class MeterCore {
   private readonly opensPerMinute: number;
+  private readonly sessionsPerAddress: number;
   private readonly opens = new Map<string, number[]>();
+  private readonly places = new Map<string, { key: string; at: number }>();   // the sessions let open, by ticket, in memory only
   private readonly tallies: Record<Spend, Tally>;
 
   /** A cap left out is no cap. */
   constructor(opts: {
     opensPerMinute: number; jevPerDay: number; audioPerAddress: number; audioPerDay: number;
-    jevPerAddress?: number; claudePerDay?: number; claudePerAddress?: number;
+    sessionsPerAddress?: number; jevPerAddress?: number; claudePerDay?: number; claudePerAddress?: number;
   }) {
     this.opensPerMinute = opts.opensPerMinute;
+    this.sessionsPerAddress = opts.sessionsPerAddress ?? Infinity;
     this.tallies = {
       jev: new Tally(opts.jevPerDay, opts.jevPerAddress ?? Infinity),
       audio: new Tally(opts.audioPerDay, opts.audioPerAddress),
@@ -90,18 +95,37 @@ export class MeterCore {
     };
   }
 
-  /** False once an address opened more than opensPerMinute sessions in the last 60 s. A refused open is not counted. */
-  open(address: string, nowMs: number): boolean {
+  /**
+   * False once an address opened more than opensPerMinute sessions in the last 60 s, or, for an open with a ticket, while it
+   * holds sessionsPerAddress open: such an open holds its place until closed() with the same ticket. A refused open is not counted.
+   */
+  open(address: string, nowMs: number, ticket?: string): boolean {
     if (this.opens.size > SWEEP_ABOVE) this.sweep(nowMs);
     const key = addressKey(address);
     const recent = (this.opens.get(key) ?? []).filter((at) => at > nowMs - WINDOW_MS);
-    if (recent.length >= this.opensPerMinute) {
-      this.opens.set(key, recent);
-      return false;
+    this.opens.set(key, recent);
+    if (recent.length >= this.opensPerMinute) return false;
+    if (ticket !== undefined) {
+      if (this.held(key, nowMs) >= this.sessionsPerAddress) return false;
+      this.places.set(ticket, { key, at: nowMs });
     }
     recent.push(nowMs);
-    this.opens.set(key, recent);
     return true;
+  }
+
+  /** The session let open under this ticket has closed: its place is free. */
+  closed(ticket: string): void {
+    this.places.delete(ticket);
+  }
+
+  /** The sessions an address holds open; a place held past PLACE_LIFE_MS is let go. */
+  private held(key: string, nowMs: number): number {
+    let n = 0;
+    for (const [ticket, place] of this.places) {
+      if (nowMs - place.at > PLACE_LIFE_MS) this.places.delete(ticket);
+      else if (place.key === key) n += 1;
+    }
+    return n;
   }
 
   /** What storage held of the day's Jev tokens when the object woke. */

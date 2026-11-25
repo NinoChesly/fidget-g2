@@ -1,8 +1,8 @@
 // The meter's caps for the hosted server: the writer's tokens by address and for the day, and what one writer's request spent;
-// the key an address counts under, the Jev tokens by address, and a day that is spent.
+// the key an address counts under, the Jev tokens by address, a day that is spent, and the sessions an address holds open.
 
 import { describe, expect, it } from 'vitest';
-import { MeterCore, OUTPUT_WEIGHT, addressKey, counted } from '../src/meter';
+import { MeterCore, OUTPUT_WEIGHT, PLACE_LIFE_MS, addressKey, counted } from '../src/meter';
 import type { StreamLike } from '../src/writer/claude';
 
 const CAPS = { opensPerMinute: 60, jevPerDay: 1_000, audioPerAddress: 600, audioPerDay: 1_000 };
@@ -184,5 +184,64 @@ describe('a spent day', () => {
     expect(n.spent('192.0.2.4', '2026-11-26')).toBe(false);
     n.jev('192.0.2.4', 1, '2026-11-26');
     expect(n.spent('192.0.2.5', '2026-11-26')).toBe(true);
+  });
+});
+
+describe('the sessions an address holds open', () => {
+  const caps = { ...CAPS, sessionsPerAddress: 6 };
+
+  it('are six at most: the seventh is refused until one closes, and a refused open holds no place', () => {
+    const m = new MeterCore(caps);
+    for (let i = 1; i <= 6; i += 1) expect(m.open('203.0.113.7', 1_000 * i, `s${i}`)).toBe(true);
+    expect(m.open('203.0.113.7', 7_000, 's7')).toBe(false);
+    expect(m.open('198.51.100.2', 7_000, 'other')).toBe(true);
+    m.closed('s7');   // it never held a place: nothing changes
+    expect(m.open('203.0.113.7', 8_000, 's8')).toBe(false);
+    m.closed('s3');
+    m.closed('s3');
+    expect(m.open('203.0.113.7', 9_000, 's9')).toBe(true);
+    expect(m.open('203.0.113.7', 10_000, 's10')).toBe(false);
+  });
+
+  it('count an IPv6 /64 as one address', () => {
+    const m = new MeterCore({ ...CAPS, sessionsPerAddress: 2 });
+    expect(m.open('2001:db8:1:2::1', 1, 'a')).toBe(true);
+    expect(m.open('2001:db8:1:2::2', 2, 'b')).toBe(true);
+    expect(m.open('2001:db8:1:2::3', 3, 'c')).toBe(false);
+    expect(m.open('2001:db8:1:3::1', 4, 'd')).toBe(true);
+  });
+
+  it('let the bench play four scenes at a time from one address, each closing as the next opens', () => {
+    const m = new MeterCore({ ...caps, opensPerMinute: 1_000 });
+    const open: string[] = [];
+    for (let scene = 0; scene < 4; scene += 1) {
+      expect(m.open('127.0.0.1', scene, `scene${scene}`)).toBe(true);
+      open.push(`scene${scene}`);
+    }
+    for (let scene = 4; scene < 200; scene += 1) {
+      // the next scene's socket may open a moment before the last one's close reaches the meter
+      expect(m.open('127.0.0.1', scene * 1_000, `scene${scene}`)).toBe(true);
+      m.closed(open.shift()!);
+      open.push(`scene${scene}`);
+    }
+  });
+
+  it('let go of a place whose close never came once it is three hours old', () => {
+    const m = new MeterCore({ ...CAPS, sessionsPerAddress: 1 });
+    expect(m.open('203.0.113.7', 0, 'lost')).toBe(true);
+    expect(m.open('203.0.113.7', PLACE_LIFE_MS, 'next')).toBe(false);
+    expect(m.open('203.0.113.7', PLACE_LIFE_MS + 1, 'next')).toBe(true);
+  });
+
+  it('still count against opens a minute, and an open with no ticket holds no place', () => {
+    const m = new MeterCore({ ...CAPS, opensPerMinute: 2, sessionsPerAddress: 6 });
+    expect(m.open('203.0.113.7', 0, 'a')).toBe(true);
+    expect(m.open('203.0.113.7', 1, 'b')).toBe(true);
+    expect(m.open('203.0.113.7', 2, 'c')).toBe(false);
+    m.closed('a');
+    expect(m.open('203.0.113.7', 60_001, 'd')).toBe(true);
+    const n = new MeterCore({ ...CAPS, sessionsPerAddress: 1 });
+    expect(n.open('203.0.113.7', 0)).toBe(true);
+    expect(n.open('203.0.113.7', 1)).toBe(true);
   });
 });
