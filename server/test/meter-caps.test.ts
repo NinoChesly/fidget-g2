@@ -1,6 +1,9 @@
 // The meter's caps for the hosted server: the writer's tokens by address and for the day, and what one writer's request spent;
-// the key an address counts under, the Jev tokens by address, a day that is spent, and the sessions an address holds open.
+// the key an address counts under, the Jev tokens by address, a day that is spent, and the sessions an address holds open. And
+// the values the server's objects fall back on when a var is missing: the configured ones.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MeterCore, OUTPUT_WEIGHT, PLACE_LIFE_MS, addressKey, counted } from '../src/meter';
 import type { StreamLike } from '../src/writer/claude';
@@ -243,5 +246,19 @@ describe('the sessions an address holds open', () => {
     const n = new MeterCore({ ...CAPS, sessionsPerAddress: 1 });
     expect(n.open('203.0.113.7', 0)).toBe(true);
     expect(n.open('203.0.113.7', 1)).toBe(true);
+  });
+});
+
+describe('a var the server is not given', () => {
+  it('falls back on the value wrangler.jsonc configures, in every object that reads one', () => {
+    const server = join(import.meta.dirname, '..');
+    // wrangler.jsonc holds whole-line comments only
+    const config = JSON.parse(readFileSync(join(server, 'wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')) as { vars: Record<string, string> };
+    const fallbacks = ['src/session-do.ts', 'src/meter-do.ts'].flatMap((file) =>
+      [...readFileSync(join(server, file), 'utf8').matchAll(/numberVar\(env\.([A-Z_]+), ([\d_.]+)\)/g)].map((m) => ({ file, name: m[1], fallback: Number(m[2].replaceAll('_', '')) })));
+    expect(fallbacks.length).toBeGreaterThanOrEqual(14);
+    for (const f of fallbacks) expect({ ...f, configured: Number(config.vars[f.name]) }).toEqual({ ...f, configured: f.fallback });
+    expect(fallbacks.find((f) => f.name === 'CALL_BUDGET')?.fallback).toBe(9000);
+    expect(fallbacks.find((f) => f.name === 'STT_SILENCE_SECS')?.fallback).toBe(0.3);
   });
 });

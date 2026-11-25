@@ -37,7 +37,7 @@ const connect: Connect = async (url, headers) => {
 function sttFrom(env: Env): Omit<SttOptions, 'key' | 'keyterms'> {
   const strategy = STRATEGIES.find((s) => s === env.STT_STRATEGY) ?? 'vad';
   const model = MODELS.find((m) => m === env.STT_MODEL) ?? 'scribe_v2_realtime';
-  return { strategy, model, silenceSecs: numberVar(env.STT_SILENCE_SECS, 0.5) };
+  return { strategy, model, silenceSecs: numberVar(env.STT_SILENCE_SECS, 0.3) };
 }
 
 function toBytes(data: unknown): Uint8Array | null {
@@ -78,7 +78,7 @@ export class SessionDO extends DurableObject<Env> {
       clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
       newId: () => crypto.randomUUID(),
       sampleOff: env.SAMPLE_OFF === '1' || env.SAMPLE_OFF === 'true',
-      callBudget: numberVar(env.CALL_BUDGET, 40),
+      callBudget: numberVar(env.CALL_BUDGET, 9000),
       hedgeMs: numberVar(env.HEDGE_MS, 900),
       jevAllowed: guardedCap((tokens) => meter.jev(address, tokens)),
       audioAllowed: guardedCap((secs) => meter.audio(address, secs)),
