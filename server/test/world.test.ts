@@ -414,6 +414,21 @@ describe('a draft sent by voice', () => {
   });
 });
 
+describe('a draft dropped by voice', () => {
+  const up = { drafting: true, shows: 'draft' as const, busy: true, saysName: false };
+  it('drops the draft that waits when the wearer takes it back, even when the judge is not sure the line was for him', () => {
+    // Measured: "Never mind." scores verb scratch 0.99 with for_fidget 0.38 to 0.43, "Drop it." 0.88 with 0.50 to 0.56.
+    expect(decide(self({ for_fidget: 0.4, verb: 'scratch' }, up))).toEqual({ act: 'command', command: 'scratch' });
+    expect(decide(self({ for_fidget: 0.4, verb: 'scratch', edits: 0.2 }, up))).toEqual({ act: 'command', command: 'scratch' });
+  });
+
+  it('needs a draft that waits and the wearer\'s voice', () => {
+    expect(decide(self({ for_fidget: 0.4, verb: 'scratch' }))).toEqual(DARK);
+    expect(decide(other({ for_fidget: 0.4, verb: 'scratch' }, up))).toEqual(DARK);
+    expect(decide(other({ for_fidget: 0.97, verb: 'scratch' }, { ...up, busy: false }))).not.toEqual({ act: 'command', command: 'scratch' });
+  });
+});
+
 describe('promises', () => {
   const PLEDGE = { pledge: 0.9 };
   const KEEP: Act = { act: 'pledge', quiet: true };

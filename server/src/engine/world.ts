@@ -138,6 +138,9 @@ export function decide(s: Signals): Act {
       return s.shows === 'incoming' ? DARK : { act: 'world', quiet: false };
     }
     if (edit) return { act: 'tell', overheard: true, edit: true };
+    // With a draft waiting, the wearer taking it back ("Never mind.", "Drop it.") drops it, though the judge is not sure the line
+    // was for him: measured, "Never mind." is a scratch at 0.99 and for him at 0.38 to 0.43.
+    if (s.drafting && verb === 'scratch') return { act: 'command', command: 'scratch' };
     // 2: about the wearer's messages, overheard: as today, in the full card.
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };

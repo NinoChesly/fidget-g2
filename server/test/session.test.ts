@@ -1611,3 +1611,30 @@ describe('a draft sent by voice', () => {
     expect(s.events.filter((e) => e.t === 'sendit')).toEqual([]);
   });
 });
+
+describe('a draft dropped by voice', () => {
+  const heardSay = (text: string, who: 'self' | 'other') => JSON.stringify({ t: 'say', text, heard: true, who });
+  it('the wearer\'s "Never mind." drops the draft that waits, overheard, though the judge is not sure it was for him', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d = drafts(s.events)[0];
+    s.script.judge = { for_fidget: 0.4, verb: 'scratch', person: 'none' };
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Never mind.', 'self'));
+    expect(s.events.slice(mark)).toEqual([{ t: 'dismiss', why: 'scratched' }]);
+    await s.session.onText(send(d.id));
+    expect(s.inboxSends).toEqual([]);
+  });
+
+  it('a friend\'s "Never mind." drops nothing', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d = drafts(s.events)[0];
+    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none', same_talk: 0.95 };
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Never mind.', 'other'));
+    expect(s.events.slice(mark)).toEqual([]);
+    await s.session.onText(send(d.id));
+    expect(s.inboxSends).toHaveLength(1);
+  });
+});
