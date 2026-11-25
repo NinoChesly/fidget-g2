@@ -1,7 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { LOOK_TOOL, clean, systemFor, userFor, type WriteJob } from './prompts';
 
-/** skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no words to send, or a reply nothing to suggest. */
+/**
+ * skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no
+ * words to send, or a reply nothing to suggest; a reply to a new message nobody asked about, with no line naming what it answers,
+ * is none too.
+ */
 export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' | 'skipped' | 'empty' };
 
 /** A line the lens never sees, at the head of an answer: which of their messages a draft answers, what it took from a look, the message an answer came from. */
@@ -215,10 +219,10 @@ const blank = (lines: string[]): boolean => lines.every((l) => l.trim() === '');
  * into words on the same line keeps only its numbers: the words are a note when the message follows on the next line, and the
  * message when nothing does. The message is what follows the last head line, and text before it is a note; with nothing after
  * the head lines, it is what came between them, else what came before the first (an answer written before its from: line).
- * While the text is still coming (done false), its last line may still grow: one that may yet be a head line is pending, and
- * nothing of it is read; only what follows the head lines is shown.
+ * after: only what follows the head lines is ever the message. While the text is still coming (done false), its last line may
+ * still grow: one that may yet be a head line is pending, and nothing of it is read; only what follows the head lines is shown.
  */
-function parse(text: string, done: boolean): Parsed {
+function parse(text: string, done: boolean, after = false): Parsed {
   const all = text.split('\n');
   const open = done ? null : all.pop()!;
   const heads: [HeadKey, string][] = [];
@@ -253,7 +257,7 @@ function parse(text: string, done: boolean): Parsed {
   const below = textOf(pieces.slice(tail === null ? last + 1 : last + 2));
   if (!blank(below)) return { heads, body: below.join('\n'), lines, pending };
   if (tail !== null) return done ? { heads, body: tail, lines, pending } : { heads, body: '', lines, pending: true };
-  if (!done) return { heads, body: '', lines, pending };
+  if (!done || after) return { heads, body: '', lines, pending };
   const between = textOf(pieces.slice(first + 1, last));
   return { heads, body: (blank(between) ? textOf(pieces.slice(0, first)) : between).join('\n'), lines, pending };
 }
@@ -394,15 +398,20 @@ export function createWriter(opts: {
       const looking = hooks?.look !== undefined && LOOKING.has(job.kind);
       const base = paramsFor(job, opts.zone);
       const messages: unknown[] = [...(base.messages as unknown[])];
+      // A reply to a new message nobody asked about: its message comes only after the line that names what it answers.
+      const unasked = job.kind === 'reply' && job.arrived === true;
       const sets = SET_REPLIES.filter((s) => s.asked(job));
       let shown = '';
       let looks = 0;
+      let answered = false;   // a line naming what the message answers came, in any request of this write
 
       const read = (o: Extract<Outcome, { kind: 'done' }>, view: { body: string; lines: string[] }): WriteResult => {
         if (o.stop === 'refusal') return { ok: false, why: 'declined' };
         // A set reply on any line of its own is the writer's answer, whatever else it wrote around it.
         const set = view.lines.map((l) => setIn(l, sets)).find((s) => s !== undefined);
         if (set) return { ok: false, why: set.why };
+        // With no such line, an unasked reply is no suggestion: their message comes alone.
+        if (unasked && !answered) return { ok: false, why: 'empty' };
         const shownText = shownOf(job, view.body);
         if (!shownText) return FAILED;
         if (job.kind !== 'pledge' && wordCount(shownText) > MAX_WORDS[job.kind]) return FAILED;   // last-rules: a promise is never failed for its length
@@ -413,7 +422,11 @@ export function createWriter(opts: {
       for (;;) {
         let told = 0;   // the head lines of this request already handed to the caller
         const heads = (list: [HeadKey, string][]) => {
-          for (; told < list.length; told++) hooks?.head?.(list[told][0], list[told][1]);
+          for (; told < list.length; told++) {
+            const [key, value] = list[told];
+            if (key === 'answers') answered = true;
+            hooks?.head?.(key, value);
+          }
         };
         const onText = (text: string) => {
           // What may still be a head line, or a note after a head value, is never in the body.
@@ -433,7 +446,7 @@ export function createWriter(opts: {
           : { ...base, messages: [...messages] };
         const o = await hedged(params, onText, signal);
         if (signal?.aborted || o.kind !== 'done') return FAILED;
-        const view = headed ? parse(o.text, true) : { heads: [], body: o.text, lines: o.text.split('\n') };
+        const view = headed ? parse(o.text, true, unasked) : { heads: [], body: o.text, lines: o.text.split('\n') };
         heads(view.heads);
         const calls = o.stop === 'tool_use' && looking ? toolUses(o.content) : [];
         if (calls.length === 0) return read(o, view);

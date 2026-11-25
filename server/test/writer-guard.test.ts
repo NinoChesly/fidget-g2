@@ -138,8 +138,42 @@ describe('a set reply on any line', () => {
     expect(r.seen).toEqual(['By the station clock, at 17:40.', 'By the station clock, at 17:40. Not bad.']);
   });
 
-  it('keeps a set reply as words for a job not asked for it', async () => {
+  it('keeps a set reply as words for a job not asked for it, and ignores one only as part of a line', async () => {
+    expect((await write(TELL, [wrote('answers: 1\nNothing to send them but love, see you Sunday at six.')])).result).toEqual({ ok: true, text: 'Nothing to send them but love, see you Sunday at six.' });
     expect((await write(TELL, [wrote('answers: none\nNot found.')])).result).toEqual({ ok: true, text: 'Not found.' });
     expect((await write({ kind: 'chat', question: 'What do you say to a dog that sits?', now: NOW }, [wrote('Good dog.\nSkip.')])).result).toEqual({ ok: true, text: 'Good dog. Skip.' });
+  });
+});
+
+/** The reply to a new message nobody asked about, as Turn.write sends it. */
+const ARRIVED: WriteJob = { ...REPLY, said: '', arrived: true };
+
+describe('no answers line, no suggestion', () => {
+  it('gives no suggestion for a new message when the writer named nothing it answers, and shows nothing', async () => {
+    // Seen live: the writer's reasoning about the chat, alone, would have been the suggestion one tap sends.
+    const r = await write(ARRIVED, [wrote('Message 1 asks if Leo still hosts, and nothing in the chat or the talk gives that, so there is no answer to give.')]);
+    expect(r.result).toEqual({ ok: false, why: 'empty' });
+  });
+
+  it('takes an unasked reply only from after its head lines, never from before them', async () => {
+    expect((await write(ARRIVED, [wrote('Yes, Sunday at six.\nanswers: 1')])).result).toEqual({ ok: false, why: 'failed' });
+    expect((await write(ARRIVED, [wrote("Message 1 is still open, Leo's chat has it.\nanswers: 1")])).result).toEqual({ ok: false, why: 'failed' });
+    expect((await write(ARRIVED, [wrote('answers: 1\nYes, Sunday at six.')])).result).toEqual({ ok: true, text: 'Yes, Sunday at six.' });
+    expect((await write(ARRIVED, [wrote('answers: none\nSee you Sunday!')])).result).toEqual({ ok: true, text: 'See you Sunday!' });
+    expect((await write(ARRIVED, [wrote('answers: 1 Yes, Sunday at six.')])).result).toEqual({ ok: true, text: 'Yes, Sunday at six.' });
+  });
+
+  it('takes the answers line from any request of the write: the one before a look counts for the message after it', async () => {
+    const r = await write(ARRIVED, [
+      { steps: [{ text: 'answers: 1\n' }, { tool: { id: 't1', input: { name: 'Leo Salminen', what: 'When is game night?' } } }] },
+      wrote('Yes, Sunday at six at his place.'),
+    ], { look: async () => 'L1. «Leo Salminen»: «Game night moved to Sunday, my place at six»' });
+    expect(r.result).toEqual({ ok: true, text: 'Yes, Sunday at six at his place.' });
+    expect(r.heads).toEqual([['answers', '1']]);
+  });
+
+  it('keeps a reply the wearer asked for with no head line, as written', async () => {
+    expect((await write(REPLY, [wrote('Yes, Sunday at six.')])).result).toEqual({ ok: true, text: 'Yes, Sunday at six.' });
+    expect((await write(TELL, [wrote('Yes, Sunday at six.')])).result).toEqual({ ok: true, text: 'Yes, Sunday at six.' });
   });
 });

@@ -20,6 +20,7 @@ const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
 const ARRIVAL = 'I got us the table by the window.';
 const MIA = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
 const SUGGESTION = 'Perfect, thank you! Stuck in traffic, twenty minutes at least.';
+const WRITTEN = `answers: none\n${SUGGESTION}`;   // the suggestion as its writer gives it, after the line naming what it answers
 
 /** The scripted writer, but a promise read from the new message is always Skip.: it takes none of the scripted lines. */
 function skippingPledges(inner: ReturnType<typeof fakeAnthropic>): ReturnType<typeof fakeAnthropic> {
@@ -35,7 +36,7 @@ async function rig(given: Options = {}) {
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
   const fetch = jevFetch(script);
-  const anthropic = skippingPledges(fakeAnthropic(script.lines ?? [{ words: [SUGGESTION] }], script.confirm));
+  const anthropic = skippingPledges(fakeAnthropic(script.lines ?? [{ words: [WRITTEN] }], script.confirm));
   let n = 0;
   const made: { arrive?: Arrive; mode: string }[] = [];
   const deps: SessionDeps = {
@@ -138,7 +139,7 @@ describe('a new message with its reply ready', () => {
   });
 
   it('another voice\'s line does not cancel it', async () => {
-    const s = await rig({ lines: [{ words: [SUGGESTION], hold: true }] });
+    const s = await rig({ lines: [{ words: [WRITTEN], hold: true }] });
     await s.clock.advance(20_000);
     await flush();
     await s.session.onText(heard('Is that Mia writing?', 'other'));
@@ -168,7 +169,7 @@ describe('a new message with its reply ready', () => {
 
   it('while it waits, the wearer\'s own answer out loud replaces it with their words, answering the same message', async () => {
     const own = 'Ha, you star, see you in five!';
-    const s = await rig({ lines: [{ words: [SUGGESTION] }, { words: [`answers: 11\n${own}`] }], judge: { for_fidget: 0.1, verb: 'none', person: 'none', own_reply: 0.9, edits: 0.8 } });
+    const s = await rig({ lines: [{ words: [WRITTEN] }, { words: [`answers: 11\n${own}`] }], judge: { for_fidget: 0.1, verb: 'none', person: 'none', own_reply: 0.9, edits: 0.8 } });
     await s.clock.advance(20_000);
     await flush();
     await s.session.onText(heard(own));
@@ -186,7 +187,7 @@ describe('a new message with its reply ready', () => {
 
   it('while it waits, a change changes it', async () => {
     const shorter = 'Perfect, twenty minutes late.';
-    const s = await rig({ lines: [{ words: [SUGGESTION] }, { words: [shorter] }], judge: { for_fidget: 0.1, verb: 'none', person: 'none', own_reply: 0.1, edits: 0.9 } });
+    const s = await rig({ lines: [{ words: [WRITTEN] }, { words: [shorter] }], judge: { for_fidget: 0.1, verb: 'none', person: 'none', own_reply: 0.1, edits: 0.9 } });
     await s.clock.advance(20_000);
     await flush();
     await s.session.onText(heard('Make it shorter.'));
