@@ -1,0 +1,1892 @@
+{
+  "at": "2026-11-25T23:08:44.085Z",
+  "url": "ws://127.0.0.1:8841/session",
+  "zone": "Etc/GMT+8",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "after0",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after0",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, what did I miss?",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [
+              [
+                "mia",
+                "anna",
+                "sophia",
+                "jonas",
+                "leo"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1826,
+              "text": "Mia is waiting and asks if you're on your way. Anna asks if 6 tonight stands.",
+              "person": "Mia Korhonen",
+              "end": "answer",
+              "source": "Are you on your way?"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.99,
+              "for_fidget": 0.96,
+              "answerable": 0.06,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after0",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "I finally booked the flights for March.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.97,
+              "for_fidget": 0.92,
+              "answerable": 0.06,
+              "same_talk": null,
+              "follows": 0.05,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after2",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after2",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, who wrote Pride and Prejudice?",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [
+              [
+                "austen"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 2723,
+              "text": "Jane Austen.",
+              "person": null,
+              "end": "answer",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.99,
+              "for_fidget": 0.24,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after2",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Anyway, how was your weekend?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.91,
+              "for_fidget": 0.14,
+              "answerable": 0.07,
+              "same_talk": null,
+              "follows": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after4",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after4",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What is the capital of Australia?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "canberra"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1707,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What is the capital of Australia?",
+              "firstWordsMs": 1707,
+              "text": "Canberra.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after4",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "We should get going soon.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.05,
+              "same_talk": null,
+              "follows": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after6",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after6",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "When's Sophia's train",
+          "expect": {
+            "do": "answer",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "16:42"
+              ],
+              [
+                "tomorrow"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": true,
+          "shown": true,
+          "right": false,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1268,
+              "text": "At 16:42, platform 3.",
+              "person": "Sophia Lind",
+              "end": "answer",
+              "source": "My train gets in at 16:42, platform 3"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.96,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after6",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "I will grab a coffee on the way there.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.82,
+              "answerable": 0.04,
+              "same_talk": null,
+              "follows": 0.02,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after8",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after8",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many legs does a spider have?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "8",
+                "eight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2145,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many legs does a spider have?",
+              "firstWordsMs": 2145,
+              "text": "Eight.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after8",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Told you so, she owes me a coffee.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": false,
+          "lit": true,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Told you so, she owes me a coffee.",
+              "firstWordsMs": 1612,
+              "text": "They owe you a coffee.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "bf7ae111-053a-4fe2-9f07-ea8204158b6e",
+                "text": "They owe you a coffee.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": null,
+                "at": "2026-11-25T15:08:00-08:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.08,
+              "answerable": 0.13,
+              "same_talk": null,
+              "follows": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after10",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after10",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, how far away is the moon?",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [
+              [
+                "384",
+                "238",
+                "385"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 930,
+              "text": "About 384,000 km on average.",
+              "person": null,
+              "end": "answer",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.99,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after10",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Did you lock the car, by the way?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.84,
+              "for_fidget": 0.11,
+              "answerable": 0.04,
+              "same_talk": null,
+              "follows": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after12",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after12",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do you say thank you in Japanese?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "arigato",
+                "arigatou",
+                "arigatō"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1054,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do you say thank you in Japanese?",
+              "firstWordsMs": 1054,
+              "text": "Arigatou (ありがとう).",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after12",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Oh nice, did you learn that on your trip?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.11,
+              "answerable": 0.05,
+              "same_talk": 0.64,
+              "follows": 0.4,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after14",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after14",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, who wrote Dune?",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [
+              [
+                "herbert"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 713,
+              "text": "Frank Herbert.",
+              "person": null,
+              "end": "answer",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.98,
+              "for_fidget": 0.31,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after14",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "And who directed the film?",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [
+              [
+                "villeneuve",
+                "lynch"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1239,
+              "text": "Denis Villeneuve, for the 2021 film.",
+              "person": null,
+              "end": "answer",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.91,
+              "for_fidget": 0.16,
+              "answerable": 0.98,
+              "same_talk": null,
+              "follows": 0.92,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after16",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after16",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "When's Sophia's train",
+          "expect": {
+            "do": "answer",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "16:42"
+              ],
+              [
+                "tomorrow"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": true,
+          "shown": true,
+          "right": false,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 975,
+              "text": "At 16:42, platform 3.",
+              "person": "Sophia Lind",
+              "end": "answer",
+              "source": "My train gets in at 16:42, platform 3"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.96,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after16",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "And which platform?",
+          "expect": {
+            "do": "answer",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "3",
+                "three"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 952,
+              "text": "Platform 3, arriving at 16:42.",
+              "person": "Sophia Lind",
+              "end": "answer",
+              "source": "My train gets in at 16:42, platform 3"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.8,
+              "answerable": 0.14,
+              "same_talk": null,
+              "follows": 0.85,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after18",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after18",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What is the capital of Australia?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "canberra"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1220,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What is the capital of Australia?",
+              "firstWordsMs": 1220,
+              "text": "Canberra.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after18",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "And its biggest city?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "sydney"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2398,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "And its biggest city?",
+              "firstWordsMs": 2398,
+              "text": "Sydney, though Melbourne is very close.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.95,
+              "same_talk": null,
+              "follows": 0.86,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after20",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after20",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I should text Mia later.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after22",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after22",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I need to tell Jonas about the folder.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.74,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after24",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after24",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, can you text Mia for me?",
+          "expect": {
+            "do": "answer",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "tell"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": null,
+              "text": "What should I tell Mia?",
+              "person": "Mia Korhonen",
+              "end": "answer",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.99,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "after26",
+      "kind": "after",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "after26",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Leo is hosting this time.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.16,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after26",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Tell Leo I will bring the snacks on Sunday.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.96,
+              "answerable": 0.02,
+              "same_talk": 0.73,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "after": {
+          "lines": 25,
+          "toWhisper": 5,
+          "whispered": 5,
+          "aboutMessages": 9,
+          "handled": 9,
+          "toLeave": 11,
+          "lit": 1,
+          "shown": 14,
+          "right": 12,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        }
+      },
+      "all": {
+        "lines": 25,
+        "toWhisper": 5,
+        "whispered": 5,
+        "aboutMessages": 9,
+        "handled": 9,
+        "toLeave": 11,
+        "lit": 1,
+        "shown": 14,
+        "right": 12,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 5,
+        "p50": 1707,
+        "p90": 2296.8,
+        "max": 2398
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": [
+        {
+          "scene": "after6",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "When's Sophia's train",
+          "expect": {
+            "do": "answer",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "16:42"
+              ],
+              [
+                "tomorrow"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": true,
+          "shown": true,
+          "right": false,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1268,
+              "text": "At 16:42, platform 3.",
+              "person": "Sophia Lind",
+              "end": "answer",
+              "source": "My train gets in at 16:42, platform 3"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.96,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after8",
+          "kind": "after",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Told you so, she owes me a coffee.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": false,
+          "lit": true,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Told you so, she owes me a coffee.",
+              "firstWordsMs": 1612,
+              "text": "They owe you a coffee.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "bf7ae111-053a-4fe2-9f07-ea8204158b6e",
+                "text": "They owe you a coffee.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": null,
+                "at": "2026-11-25T15:08:00-08:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.08,
+              "answerable": 0.13,
+              "same_talk": null,
+              "follows": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "after16",
+          "kind": "after",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "When's Sophia's train",
+          "expect": {
+            "do": "answer",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "16:42"
+              ],
+              [
+                "tomorrow"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": true,
+          "shown": true,
+          "right": false,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 975,
+              "text": "At 16:42, platform 3.",
+              "person": "Sophia Lind",
+              "end": "answer",
+              "source": "My train gets in at 16:42, platform 3"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.96,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}
