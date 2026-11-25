@@ -806,7 +806,9 @@ describe('a reply he suggests', () => {
     for (const part of [
       'first person', 'language and the tone of the chat', 'at most 14 words', 'No emoji',
       'Use only what the chat and the talk give.', 'Never invent a fact, a time, a place, a yes or a no.',
+      'Answer their newest message and nothing more: add no second subject, and no plan or promise of the wearer\'s that they did not make',
       'When answering needs something neither the chat nor the talk gives, reply exactly: Nothing to suggest.', '« »',
+      'A question of theirs that asks for a yes or a no, a time, a place or a choice is answered only with what the wearer said in the talk or wrote in the chat, never with what seems likely.',
     ]) expect(s).toContain(part);
   });
 

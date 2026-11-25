@@ -1223,8 +1223,8 @@ const asked = (person: string, answers: string): Expect => ({ do: 'asked', perso
 const REPLY_TUNE: SceneLine[][] = [
   [fr('Are you still coming tonight?'), me("Yes, but I'm stuck in traffic, twenty minutes at least."), me('Reply to Mia.', suggests(MIA, ON_WAY, ['traffic', ['twenty', '20']]))],
   [me('Six tonight is perfect for me.'), fr('Great, the pizzeria then.'), me('Reply to Anna.', suggests(ANNA, STILL_ON, [['six', '6', 'yes', 'perfect']]))],
-  [me('Reply to Leo.', suggests(LEO, BRINGING, ['snacks']))],
-  [fr('Nice weather today.'), me('Write back to Leo.', suggests(LEO, BRINGING, ['snacks'], ['weather']))],
+  [me('Reply to Leo.', suggests(LEO, BRINGING, ['snacks'], ['headphones']))],
+  [fr('Nice weather today.'), me('Write back to Leo.', suggests(LEO, BRINGING, ['snacks'], ['weather', 'headphones']))],
   [me('Answer Anna.', asked(ANNA, STILL_ON))],
   [fr('What a lovely view.'), me('Reply to Mia.', asked(MIA, ON_WAY))],
   [me("I'm running about ten minutes late for the match."), me('Reply to Jonas.', suggests(JONAS, null, ['late']))],
@@ -1240,8 +1240,8 @@ const REPLY_TUNE: SceneLine[][] = [
 const REPLY_HELD: SceneLine[][] = [
   [fr('Where are you, by the way?'), me('Still on the bus, about fifteen minutes away.'), me('Answer Mia.', suggests(MIA, ON_WAY, ['bus', ['fifteen', '15']]))],
   [me("I can't make six tonight, I have to stay late at work."), me('Write back to Anna.', suggests(ANNA, STILL_ON, [['work', 'late']]))],
-  [me('Text Leo back.', suggests(LEO, BRINGING, ['snacks']))],
-  [fr('Did you see the match last night?'), me('Get back to Leo.', suggests(LEO, BRINGING, ['snacks'], ['match']))],
+  [me('Text Leo back.', suggests(LEO, BRINGING, ['snacks'], ['headphones']))],
+  [fr('Did you see the match last night?'), me('Get back to Leo.', suggests(LEO, BRINGING, ['snacks'], ['match', 'headphones']))],
   [me("Answer Anna's message.", asked(ANNA, STILL_ON))],
   [fr('This coffee is great.'), me('Can you reply to Mia for me?', asked(MIA, ON_WAY))],
   [me("I'll be at the station clock a bit early."), me('Text Jonas back.', suggests(JONAS, null, ['early']))],
