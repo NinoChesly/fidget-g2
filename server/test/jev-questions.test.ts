@@ -273,6 +273,13 @@ describe('the questions Fidget asks Jev', () => {
     expect(scan.m0.instructions.startsWith(`${want} wrote on`)).toBe(true);
   });
 
+  it('asks who a line means as the person a message goes to, not someone it is about, and whose messages a question asks about', () => {
+    // A line that names two people: "Tell Mia when Sophia's train gets in." is written to Mia; "Did Leo say anything about Jonas?" asks Leo's chat.
+    const q = judgeQuestions(PEOPLE).person;
+    expect(q.instructions).toContain('the person the message goes to, not someone it is about');
+    expect(q.instructions).toContain('the person whose messages it asks about');
+  });
+
   it('takes his name off the front of a line', () => {
     expect(withoutName('Fidget, how far away is the moon?')).toBe('How far away is the moon?');
     expect(withoutName('Hey Fidget, what did Anna ask me to bring?')).toBe('What did Anna ask me to bring?');

@@ -124,7 +124,7 @@ function personQuestion(people: InboxPerson[]): JevQuestion {
   criteria.none = 'The line names nobody in this list, or it is not clear who it means.';
   return {
     type: 'choice',
-    instructions: 'Which person does the viewer mean in the line? Speech to text may have misspelled the name, so judge by sound.',
+    instructions: 'Which person does the viewer mean in the line? When the line has the assistant write, tell, ask or answer someone, it is the person the message goes to, not someone it is about, as in "Tell Ben when Kim lands", which means Ben; when it asks about messages, it is the person whose messages it asks about, as in "What did Kim say about Ben?", which means Kim. Speech to text may have misspelled the name, so judge by sound.',
     criteria,
   };
 }
