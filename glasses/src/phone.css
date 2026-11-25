@@ -591,6 +591,21 @@ body {
   background: var(--quiet);
 }
 
+/* The foot: the tour, once more, quiet and centred under everything else. */
+
+.fp-foot {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+.fp-again {
+  color: var(--quiet);
+  font-weight: 500;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fp-button,
   .fp-choice,

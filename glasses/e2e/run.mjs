@@ -255,8 +255,9 @@ async function main() {
         if (words[1] === 'over') over = true;
         return;
       case 'fidget:tour':
-        // where the tour is: kept in console.json, film.json and lane.txt, and shown as it happens
+        // where the tour is: kept in console.json, film.json and lane.txt, shown as it happens, and the phone pictured
         console.log(`e2e: tour ${words[1]}`);
+        phoneAt(words[1], ts);
         return;
       case 'fidget:lane':
         // the lane's log goes to out/lane.txt; only what must never happen is shown as it happens
@@ -266,6 +267,22 @@ async function main() {
         // fidget:failed and fidget:bridge lines are worth seeing as they happen
         console.log(`e2e: ${message}`);
     }
+  }
+
+  // The phone page at each step of the tour, 1.2 s after the step began, as out/phone-<n>-<step>.png.
+  let phones = 0;
+  function phoneAt(step, ts) {
+    const name = `phone-${String(++phones).padStart(2, '0')}-${step}.png`;
+    const from = Number.isFinite(ts) && Math.abs(ts - Date.now()) < 60_000 ? ts : Date.now();
+    pending.push(
+      sleep(Math.max(0, from + SHOT_AFTER_MS - Date.now()))
+        .then(async () => {
+          const res = await api('/api/screenshot/webview');
+          if (!res.ok) throw new Error(String(res.status));
+          await writeFile(`${OUT}${name}`, new Uint8Array(await res.arrayBuffer()));
+        })
+        .catch((e) => console.log(`e2e: no picture for ${name} (${e.message})`)),
+    );
   }
 
   // The film: a picture of the lens as often as the simulator answers, named for now by its own time.

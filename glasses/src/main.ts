@@ -12,6 +12,7 @@ import { createController, SCRIPTED, type Controller } from './controller';
 import { createEars } from './ears';
 import { createLane, type LaneNotes, type Writer } from './lane';
 import { createMeter } from './meter';
+import { createMirror, mirroring } from './mirror';
 import { mountPhone } from './phone';
 import { chatOnLens, createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
@@ -20,6 +21,8 @@ import { openSession, type Session } from './session';
 import { playSplash } from './splash';
 import { createStage } from './stage';
 import { createTour, sayBoxes, type Tour } from './tour';
+import { createLensCard } from './tour-lens';
+import { mountTourPhone } from './tour-phone';
 import { MENU, type Bridge, type Card } from './types';
 import { createYard, TOUR_FRAMES } from './yard';
 
@@ -115,10 +118,13 @@ async function main(): Promise<void> {
     setRecord: (off: boolean) => controller?.setRecord(off),
     setPicked: (picked: string[] | 'all') => controller?.setPicked(picked),
     clearTrail: () => controller?.clearTrail(),
+    again: () => tour?.again(),
   };
   const phone = mountPhone(document.getElementById('app') ?? document.body, actions, art);
 
-  const bridge = await realBridge();
+  // The phone's copy of the lens is fed every write the glasses are sent, in the order it is sent.
+  const live = createMirror(pretextMeasure);
+  const bridge = mirroring(await realBridge(), live);
 
   const names = scriptNames();
   const scripted = names.length > 0;
@@ -129,6 +135,16 @@ async function main(): Promise<void> {
   const meter = createMeter((frame) => renderer.meter(frame));
   let tour: Tour | null = null;
   let voices: 'all' | 'mine' = 'all';
+  const darkMenu = () => screenFor({ k: 'dark' }, { now: new Date(clock.now()), zone, ...(controller?.at() ?? { listen: 'always', record: false }) }).menu;
+  // The tour's phone screens over the page, their black card holding the lens: its live copy, or a screen's sample card.
+  const lensCard = createLensCard({ live, sample: createMirror(pretextMeasure), art, measure: pretextMeasure, now: clock.now, zone, menu: darkMenu });
+  const tourPhone = mountTourPhone(document.body, lensCard.el, {
+    act: () => tour?.act(),
+    second: () => tour?.second(),
+    end: () => tour?.end(),
+    setListen: (mode) => tour?.setListen(mode),
+    setVoices: (mode) => tour?.setVoices(mode),
+  });
 
   const stage = createStage({
     show(screen) {
@@ -215,7 +231,7 @@ async function main(): Promise<void> {
     async splash() {
       // His frames for the tour are made while the splash plays, so none is made on the lane.
       void yard.prewarm(Object.values(TOUR_FRAMES).flat());
-      await playSplash(writer, clock, screenFor({ k: 'dark' }, { now: new Date(clock.now()), zone, ...ctl.at() }).menu);
+      await playSplash(writer, clock, darkMenu());
       renderer.reset();
     },
     put: ctl.put,
@@ -231,8 +247,8 @@ async function main(): Promise<void> {
     voices: () => voices,
     setListen: (mode) => void ctl.setListen(mode),
     setVoices: (mode) => void ctl.setVoices(mode),
-    phone: () => undefined,
-    lensCard: () => undefined,
+    phone: (view) => (view === null ? tourPhone.hide() : tourPhone.show(view)),
+    lensCard: (what) => lensCard.show(what, ctl.at().listen),
     reached: (where) => console.log(`fidget:tour ${where}`),
   });
   tour = touring;

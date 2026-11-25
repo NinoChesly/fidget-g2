@@ -265,7 +265,7 @@ describe('how the tour starts', () => {
     expect(w.step()).toBe('G1');
     w.clock.advance(1);
     expect(w.step()).toBe('G2');
-    expect(w.hellos.at(-1)).toEqual({ mode: 'sample', listen: 'always', zone: 'UTC' });
+    expect(w.hellos.at(-1)).toEqual({ mode: 'sample', listen: 'always', zone: 'UTC', arrived: true });
     expect(w.store.get('fidget.tour')).toBe('skipped');
     expect(w.screen()).toBe('watch');
   });
@@ -647,6 +647,14 @@ describe('the glasses part, step by step', () => {
     expect(w.step()).toBe('G14');
   });
 
+  it('G12 tells the server her message is closed, so a whisper may come while it would still count as up', async () => {
+    const w = await at('G11');
+    w.written.length = 0;
+    w.tap();
+    expect(w.step()).toBe('G12');
+    expect(w.written).toEqual([{ t: 'drop' }]);
+  });
+
   it('G12 asks it from the phone as overheard, so a whisper comes', async () => {
     const w = await at('G12');
     w.tour.act();
@@ -834,7 +842,7 @@ describe('nothing real is sent', () => {
       expect(w.sends()).toEqual([{ t: 'send', draft: 'd1' }, { t: 'send', draft: 'd2' }]);
       expect(w.written.filter((m) => m.t === 'hush')).toEqual([]);
       // every send went over a session that the tour had put on the sample inbox
-      expect(w.hellos.slice(0, 1)).toEqual([{ mode: 'sample', listen: 'always', zone: 'UTC' }]);
+      expect(w.hellos.slice(0, 1)).toEqual([{ mode: 'sample', listen: 'always', zone: 'UTC', arrived: true }]);
       expect(w.hellos.at(-1)).toMatchObject({ mode: 'account', cheslyKey: KEY });
       expect([...w.store.keys()].filter((k) => k.startsWith('fidget.trail') || k.startsWith('fidget.sent'))).toEqual([]);
       expect(w.view()).toBeNull();

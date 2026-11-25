@@ -1069,7 +1069,8 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** The hello for the next socket: the wearer's own inbox and choices, or, while the tour runs, the sample inbox as it comes. */
   function hello(): Hello {
-    if (touring) return { mode: 'sample', listen, zone: deps.zone, ...(arrived ? { arrived: true as const } : {}) };
+    // Mia's first new message would stand in the way of her reply to the tour's send: in the tour it has come already.
+    if (touring) return { mode: 'sample', listen, zone: deps.zone, arrived: true };
     const base: Hello = key && keeps
       ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone }
       : { mode: 'sample', listen, zone: deps.zone, ...(arrived ? { arrived: true as const } : {}) };

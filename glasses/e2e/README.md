@@ -58,7 +58,7 @@ It exits 1 when a script failed or never ended, when a script's cards do not inc
 | `fidget:script done <name>` | the app, when every step of the script came |
 | `fidget:script failed <name> <step>` | the app; steps count from 1, and 0 means the script never began (an unknown name, or no server ready within 30 seconds) |
 | `fidget:scripts over` | the app, after the last script |
-| `fidget:tour <step>` | the app, as the tour reaches a step: `P0` to `P5` on the phone, `G1` to `G14` on the lens, `off` once it is over |
+| `fidget:tour <step>` | the app, as the tour reaches a step: `P0` to `P5` on the phone, `G1` to `G14` on the lens, `off` once it is over; 1.2 s later the run saves the phone page as `out/phone-<n>-<step>.png` |
 | `fidget:lane <n> <kind> <box> <bytes>B wait <ms>ms took <ms>ms at <ms>ms` | the app with `?lane=1`, after each write: `kind` is `text`, `picture` or `page`; `wait` is how long it stood since it fell due |
 | `fidget:lane drop <fidget, meter or bars>` | a frame that was due and never sent, because words or another write went first |
 | `fidget:lane repeat <box>` and `fidget:lane held-redraw` | a write equal to what the glass shows, and a page under a held finger: neither must ever appear, and the run prints them when they do |

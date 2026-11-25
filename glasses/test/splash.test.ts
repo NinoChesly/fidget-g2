@@ -55,7 +55,8 @@ describe('the splash', () => {
       picture: async (_id, name) => void calls.push(`${name} @${clock.now()}`),
     };
     let done = false;
-    const playing = playSplash(w, clock, MENU).then(() => (done = true));
+    const frames = await splashFrames();
+    const playing = playSplash(w, clock, MENU, Promise.resolve(frames)).then(() => (done = true));
     for (let t = 0; t < 3000 && !done; t += 10) {
       await new Promise((r) => setTimeout(r, 0));
       clock.advance(10);
@@ -66,7 +67,8 @@ describe('the splash', () => {
       'sline 1', 'sfidget', 'sname', 'sline 0', 'sfidget', 'sname',
     ]);
     expect(SPLASH.text).toBe("Say it. I'll handle it.");
-    expect(clock.now()).toBeGreaterThanOrEqual(2260);
-    expect(clock.now()).toBeLessThan(2400);
+    const began = Number(calls[0].split(' @')[1]);
+    expect(clock.now() - began).toBeGreaterThanOrEqual(2260);
+    expect(clock.now() - began).toBeLessThan(2400);
   });
 });

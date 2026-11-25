@@ -2644,7 +2644,8 @@ describe('the tour', () => {
     const own = { mode: 'account', cheslyKey: KEY, listen: 'always', zone: 'Europe/Helsinki', voices: 'mine', picked: ['c-real'] };
     expect(h.c.hello()).toEqual(own);
     h.c.tour(true);
-    expect(h.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' });
+    // Mia's first new message does not come in the tour, so it never stands in the way of her reply
+    expect(h.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', arrived: true });
     expect(h.reconnects).toBe(1);
     h.c.tour(true);
     expect(h.reconnects).toBe(1);
@@ -2653,8 +2654,9 @@ describe('the tour', () => {
     expect(h.reconnects).toBe(2);
   });
 
-  it('does not reconnect when the wearer is already on the sample inbox with the whole conversation and nobody picked', async () => {
+  it('does not reconnect when the wearer is already on the sample inbox, its first new message come, with the whole conversation and nobody picked', async () => {
     const h = await ready();
+    h.c.event({ t: 'incoming', person: mia, message: TABLE, gist: null });
     h.c.tour(true);
     h.c.tour(false);
     expect(h.reconnects).toBe(0);

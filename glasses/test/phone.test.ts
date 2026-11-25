@@ -36,7 +36,7 @@ function mount() {
   document.head.append(style);
   document.body.innerHTML = '<div id="app"></div>';
   const root = document.getElementById('app') as HTMLElement;
-  const actions = { say: vi.fn(), setKey: vi.fn(), setListen: vi.fn(), setVoices: vi.fn(), setRecord: vi.fn(), setPicked: vi.fn(), clearTrail: vi.fn() };
+  const actions = { say: vi.fn(), setKey: vi.fn(), setListen: vi.fn(), setVoices: vi.fn(), setRecord: vi.fn(), setPicked: vi.fn(), clearTrail: vi.fn(), again: vi.fn() };
   const page = mountPhone(root, actions, fakeArt, ZONE);
   return { root, actions, page };
 }
@@ -94,6 +94,17 @@ describe('keyLooksRight', () => {
 
 describe('mountPhone', () => {
   beforeEach(() => vi.restoreAllMocks());
+
+  it('ends the page with a quiet "Show me around again", which starts the tour again', () => {
+    const { root, actions } = mount();
+    const main = root.querySelector('main') as HTMLElement;
+    const last = main.lastElementChild as HTMLElement;
+    const again = button(last, 'Show me around again');
+    expect(again.classList.contains('fp-text-button')).toBe(true);
+    expect(again.className).not.toContain('fp-primary');
+    again.click();
+    expect(actions.again).toHaveBeenCalledTimes(1);
+  });
 
   it('builds the seven parts in order: what he does first, then what is set once, then what he hears and keeps', () => {
     const { root } = mount();

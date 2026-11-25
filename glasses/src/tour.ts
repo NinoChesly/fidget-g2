@@ -361,6 +361,8 @@ export function createTour(host: TourHost): Tour {
         at(SOURCE_MS, () => go('G12'));
         return;
       case 'G12':
+        // Her message is closed: the server is told, since it counts an answer as up for a while and lets no whisper over it.
+        host.drop();
         host.put(promptFor('G12'));
         say(boxFor('G12'));
         hearing();
@@ -418,13 +420,14 @@ export function createTour(host: TourHost): Tour {
     at(frames(F.hopHome, BOUND_MS), () => stand(F.idle[0]));
   }
 
+  /** No reply in 8 s: a message held from earlier in the tour stands in for it, or he says she is quiet. */
   function noReply(): void {
     if (replied) return;
-    const mia = held.get('s_mia') ?? [...held.values()].at(-1);
-    if (mia !== undefined) {
-      held.delete(mia.person.chat);
+    const earlier = held.get('s_mia') ?? [...held.values()].at(-1);
+    if (earlier !== undefined) {
+      held.delete(earlier.person.chat);
       replied = true;
-      host.pass(mia);
+      host.pass(earlier);
       return;
     }
     say(CORNER.quiet);
