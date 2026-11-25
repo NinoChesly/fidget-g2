@@ -168,7 +168,7 @@ const TIME = { room: 27, slack: 6 };
 // Their message above a draft that answers it: a card of the chat look under the title, two lines at most, the words 6 px
 // under it. Their card gives way first: words that need all four rows leave it one line. The words and the lines under
 // them then end where they end on any draft (the last row of words by y 198, the line under them by y 228), clear of Fidget.
-const THEIRS = { id: 8, name: 'theirs', lines: 2 };
+const THEIRS = { id: 8, name: 'theirs', lines: 2, several: 3 };   // several: the most messages it shows, one line each
 // The tour's speech box: lens text in a box of the cards' family, the calmer of the two beside a bright card, on top of all.
 const SAY = { id: 12, name: 'say', border: 6, rank: 3.9 };
 type Place = { x: number; y: number; w: number; h: number };   // the time line under the source card takes one line before the next card's gap
@@ -327,7 +327,7 @@ function layShared(screen: Screen, measure: Measure): Text[] {
   const title: Text = { ...box(ID.title, 'title', TITLE.y, TITLE.h, TITLE.w, one(screen.title.text, TITLE.cut), screen.title.level), capture: true };
   const right: Text = { id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level };
   const cut = (l: Line): string => {
-    if (l.keep === undefined) return one(l.text, WIDE.cut);
+    if (l.keep === undefined) return one(l.text, Math.min(l.room ?? WIDE.cut, WIDE.cut));
     const corner = l.text.slice(0, l.keep);
     return corner + tail(measure, l.text.slice(l.keep), WIDE.cut - measure.width(corner));
   };
@@ -360,11 +360,17 @@ function layShared(screen: Screen, measure: Measure): Text[] {
     const top = BODY + theirs.h + CARD.gap;
     const lines = rowsOf(most);
     const below = (id: number, name: string, row: number, l: Line): Text => ({ ...line(id, name, row, l), y: top + LINES.y - BODY, h: LINE * (most + 2) + 3 });
+    // A new message's time stands in the words' row while there are no words, lined up with the card's text, as under a chat card.
+    const stamp = screen.words.full === '' && screen.stamp !== undefined && screen.stamp.text !== '' ? screen.stamp : null;
+    const indent = ' '.repeat(Math.round((CARD_INSET + measure.width(INDENT)) / Math.max(1, measure.width(' '))));
+    const words = stamp === null
+      ? wordsBox(shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, most), screen.words.level)
+      : wordsBox(indent + one(stamp.text, WIDE.cut - measure.width(indent)), stamp.level);
     return [
       title,
       right,
       theirs,
-      { ...wordsBox(shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, most), screen.words.level), y: top, h: LINE * most + 3 },
+      { ...words, y: top, h: LINE * most + 3 },
       below(ID.under, 'under', lines, screen.under),
       below(ID.step, 'step', lines + 1, screen.step),
       hint,
@@ -382,10 +388,17 @@ function layShared(screen: Screen, measure: Measure): Text[] {
   ];
 }
 
-/** Their message as a dim card under the title: two lines, or one when the words under it need all four rows. */
+/**
+ * Their messages as a dim card under the title. One message: two lines (three on a new message's card), or fewer when the
+ * words under it need the rows. Several: one line each, cut with …, the newest three at most, oldest first. The card and the
+ * words share the five rows under the title, and the card gives way first, so the words are never cut.
+ */
 function theirsBox(above: Above, wordsRows: number, measure: Measure): Text {
-  const two = cardLines(measure, above.text, THEIRS.lines);
-  const lines = two.length > 1 && wordsRows < WORDS_LINES ? two : cardLines(measure, above.text, 1);
+  const free = Math.max(1, WORDS_LINES + 1 - wordsRows);
+  const all = [...(above.more ?? []), above.text];
+  const lines = all.length > 1
+    ? all.slice(-Math.min(all.length, THEIRS.several, free)).map((text) => cardLines(measure, text, 1)[0])
+    : cardLines(measure, above.text, Math.min(above.most ?? THEIRS.lines, free));
   const room = CARD_INSET + measure.width(INDENT);
   return {
     id: THEIRS.id, name: THEIRS.name, x: EDGE, y: BODY,

@@ -4,6 +4,7 @@
 // stored or logged, and given back once, in the hello of the socket that renew opened.
 
 import { PROTOCOL_VERSION, carryOf, type ClientMessage, type ServerEvent } from '@fidget/shared';
+import type { Arrive } from './types';
 import type { Clock } from './clock';
 
 /** The members of a browser WebSocket the session uses. The session sets binaryType to 'arraybuffer'. */
@@ -19,7 +20,8 @@ export interface WebSocketLike {
   close(): void;
 }
 
-export interface Hello { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true }
+// arrive: a script's one more new message on the sample inbox; suggest false: no reply suggested for a new message (the tour)
+export interface Hello { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; arrive?: Arrive; suggest?: false }
 export type Voice = 'self' | 'other';
 export interface Session {
   send(msg: ClientMessage): boolean;
@@ -68,6 +70,8 @@ export function openSession(deps: {
       ...(h.picked === undefined ? {} : { picked: h.picked }),
       ...(h.voices === undefined ? {} : { voices: h.voices }),
       ...(h.arrived === true ? { arrived: true as const } : {}),
+      ...(h.arrive === undefined ? {} : { arrive: h.arrive }),
+      ...(h.suggest === false ? { suggest: false as const } : {}),
       ...(carry === null ? {} : { carry }),
     };
     return h.cheslyKey

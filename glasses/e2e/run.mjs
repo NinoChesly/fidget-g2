@@ -2,7 +2,7 @@
 //
 //   npm run e2e -w glasses -- --script incoming,shots,today,anything,twenty,voice,promises,voices [--film] [--lane] [--simulator <path>]
 //   npm run e2e -w glasses -- --script tour [--film] [--lane]       (or tour-phone, or tour-idle: the onboarding, from its first phone screen)
-//   npm run e2e -w glasses -- --gallery [--lane] [--plugin-port 5318] [--automation-port 9943]
+//   npm run e2e -w glasses -- --gallery [--part reads] [--lane] [--plugin-port 5318] [--automation-port 9943]
 //
 // It expects Fidget's server on 127.0.0.1:8787 (or --server-port) and the plugin's dev server on 127.0.0.1:5317 (or --plugin-port).
 // With --gallery it plays the gallery of cards (?gallery=1), which needs no server.
@@ -10,7 +10,8 @@
 // saves the lens 1.2 s after each new card (and at 3.5 s while it is still up), stops the simulator, and writes out/index.html.
 // With --film it also films the lens as often as the simulator answers, into out/film/, and saves the phone page once.
 // With --lane the app paces its writes as real glasses would (?lane=1), and out/lane.txt holds the lane's log.
-// Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice, today, anything, voices, promises) sent nothing.
+// Exit 0 only when every script ended done, showed its cards in order, sent nothing (twenty, voice, today, anything, voices,
+// promises) or no more than its own sends, and showed on its waiting drafts what it must (reply, arrives).
 
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
@@ -20,19 +21,26 @@ import { fileURLToPath } from 'node:url';
 const OUT = fileURLToPath(new URL('./out/', import.meta.url));
 
 const LIMIT_MS = 10 * 60_000;   // the whole run
+const GALLERY_LIMIT_MS = 15 * 60_000;   // the whole gallery, which grows with every build
 const START_MS = 30_000;        // the simulator's automation port must answer by then
 const CLICK_MS = 500;           // a click this often keeps a hidden window's timers running (script mode ignores it)
 const SHOT_AFTER_MS = 1200;     // a card is pictured this long after it came up
 const LATER_MS = 3500;          // and again this long after, when it is still up, so its hint is seen too
 const STOP_MS = 5000;
 const NO_SENDS = new Set(['twenty', 'voice', 'today', 'anything', 'voices', 'promises']);
-// Scripts whose every waiting draft must show the message it answers (its card line says `answering`).
-const ANSWERING = new Set(['reply']);
+// The most `sent` cards a script that sends may show: each of its sends is a tap or the wearer's own words, written into it.
+const SENDS_MOST = { shots: 1, incoming: 1, reply: 1, arrives: 2 };
+// What a script's waiting drafts must show, in this order among its `draft waiting` card lines: each a set of the line's
+// words (answering: the message it answers above it; suggested, arrived: his, for a new message; from: where it came from).
+const DRAFTS = {
+  reply: [['answering', 'suggested'], ['answering'], ['answering'], ['from']],
+  arrives: [['answering', 'suggested', 'arrived'], ['answering', 'suggested', 'arrived', 'from']],
+};
 const FILM_MS = 100;            // with --film, a picture of the lens this often, or as often as the simulator answers
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const USAGE = 'usage: run.mjs (--script <name>[,<name>...] | --gallery) [--film] [--lane] [--simulator <path>] [--plugin-port <port>] [--automation-port <port>] [--server-port <port>]';
+const USAGE = 'usage: run.mjs (--script <name>[,<name>...] | --gallery [--part <name>]) [--film] [--lane] [--simulator <path>] [--plugin-port <port>] [--automation-port <port>] [--server-port <port>]';
 
 function port(value) {
   const n = Number(value);
@@ -41,7 +49,7 @@ function port(value) {
 }
 
 function args(argv) {
-  const out = { script: '', simulator: 'evenhub-simulator', film: false, gallery: false, lane: false, pluginPort: 5317, automationPort: 9941, serverPort: 8787 };
+  const out = { script: '', part: '', simulator: 'evenhub-simulator', film: false, gallery: false, lane: false, pluginPort: 5317, automationPort: 9941, serverPort: 8787 };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--film' || argv[i] === '--gallery' || argv[i] === '--lane') {
       out[argv[i].slice(2)] = true;
@@ -51,13 +59,14 @@ function args(argv) {
     const value = inline ?? argv[++i];
     if (flag === '--script') out.script = value ?? '';
     else if (flag === '--simulator') out.simulator = value ?? '';
+    else if (flag === '--part') out.part = value ?? '';
     else if (flag === '--plugin-port') out.pluginPort = port(value);
     else if (flag === '--automation-port') out.automationPort = port(value);
     else if (flag === '--server-port') out.serverPort = port(value);
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   out.names = out.gallery ? ['gallery'] : out.script.split(',').map((s) => s.trim()).filter(Boolean);
-  if (out.names.length === 0 || !out.simulator || (out.gallery && out.script !== '')) throw new Error(USAGE);
+  if (out.names.length === 0 || !out.simulator || (out.gallery && out.script !== '') || (out.part !== '' && (!out.gallery || !/^[a-z]+$/.test(out.part)))) throw new Error(USAGE);
   return out;
 }
 
@@ -153,7 +162,7 @@ async function main() {
   if (opts.film) await mkdir(`${OUT}film/`);
 
   const lane = opts.lane ? '&lane=1' : '';
-  const url = opts.gallery ? `${PLUGIN}?gallery=1${lane}` : `${PLUGIN}?script=${encodeURIComponent(opts.names.join(','))}${lane}`;
+  const url = opts.gallery ? `${PLUGIN}?gallery=${opts.part || '1'}${lane}` : `${PLUGIN}?script=${encodeURIComponent(opts.names.join(','))}${lane}`;
   const sim = spawn(opts.simulator, ['--no-glow', '--automation-port', String(PORT), url], { cwd: OUT, stdio: ['ignore', 'pipe', 'pipe'] });
   const simLog = createWriteStream(`${OUT}simulator.log`);
   sim.stdout.pipe(simLog);
@@ -333,11 +342,11 @@ async function main() {
 
     if (opts.film) pending.push(filmLens(() => over || exited || stopped), phonePicture());
 
-    const endBy = Date.now() + LIMIT_MS;
+    const endBy = Date.now() + (opts.gallery ? GALLERY_LIMIT_MS : LIMIT_MS);
     let lastId = null;
     while (!over) {
       if (exited) throw new Error('the simulator closed during the run');
-      if (Date.now() > endBy) throw new Error('the run took more than 10 minutes');
+      if (Date.now() > endBy) throw new Error(`the run took more than ${opts.gallery ? 15 : 10} minutes`);
       await api('/api/input', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"action":"click"}' }).catch(() => {});
       const res = await api(lastId === null ? '/api/console' : `/api/console?since_id=${lastId}`).catch(() => null);
       if (res && res.ok) {
@@ -384,7 +393,14 @@ async function main() {
       if (s.result !== 'done') problems.push(`${name}: ${s.result ?? 'did not end'}`);
       if (!inOrder(s.untils, s.cards)) problems.push(`${name}: cards ${s.cards.join(', ') || 'none'}, expected ${s.untils.join(', ')} in that order`);
       if (NO_SENDS.has(name) && s.cards.includes('sent')) problems.push(`${name}: a message was sent`);
-      if (ANSWERING.has(name) && s.lines.some((l) => l.startsWith('draft waiting') && !l.includes('answering'))) problems.push(`${name}: a draft did not show the message it answers`);
+      const sent = s.cards.filter((k) => k === 'sent').length;
+      if (Object.hasOwn(SENDS_MOST, name) && sent > SENDS_MOST[name]) problems.push(`${name}: ${sent} messages sent, at most ${SENDS_MOST[name]}`);
+      if (Object.hasOwn(DRAFTS, name)) {
+        const waiting = s.lines.filter((l) => l.startsWith('draft waiting')).map((l) => l.split(' '));
+        let at = 0;
+        for (const words of waiting) if (at < DRAFTS[name].length && DRAFTS[name][at].every((w) => words.includes(w))) at++;
+        if (at < DRAFTS[name].length) problems.push(`${name}: no waiting draft showed ${DRAFTS[name][at].join(' ')} (drafts: ${waiting.map((w) => w.slice(2).join(' ') || '-').join(' / ') || 'none'})`);
+      }
     }
   }
 

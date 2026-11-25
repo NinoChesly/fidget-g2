@@ -6,11 +6,11 @@ import type { Bubble, Person, Pledge, Source } from '@fidget/shared';
 import { LINES, type Line } from '../../bench/lines';
 import type { Clock } from './clock';
 import { FOR_ME } from './tour-copy';
-import type { Card, Input, TrailEntry } from './types';
+import type { Arrive, Card, Input, TrailEntry, Used } from './types';
 
 export type Step =
   | { say: string; heard?: true; who?: 'self' | 'other' }   // a typed line; heard: as if heard in that voice, the wearer's or another's
-  | { speak: string } | { until: Card['k'] } | { rest: number } | { show: Card }
+  | { speak: string } | { until: Card['k']; ms?: number } | { rest: number } | { show: Card }   // until: fails after 30 s, or after ms
   | { dark: number }                                                       // the lens stays dark this long, or the script fails
   | { tap: true } | { swipe: true } | { up: true } | { hold: boolean }   // input as the script; a swipe is a swipe down
   | { menu: number }                                                       // a menu item chosen, by its id
@@ -153,9 +153,10 @@ const promises: Step[] = [
 ];
 
 // Replies in context, heard for real on the sample inbox: a scene of two voices, typed. A friend asks if the wearer is still
-// coming and the wearer says why not yet; "Reply to Mia." brings his suggestion from that, with her "Are you on your way?"
+// coming and the wearer says why not yet; "Reply to Mia." brings his suggestion from that, with her messages it answers
 // above it; the wearer adds to it, and "Send it." sends it on the sample inbox with no tap. Then "Tell Anna six works." shows
-// her "Are we still on for 6 tonight?" above the draft, and "Drop it." drops it.
+// her "Are we still on for 6 tonight?" above the draft, and "Drop it." drops it. Last, "Tell Mia when Sophia's train gets
+// in." looks in Sophia's messages (the lens says so) and the draft says where its time came from; "Drop it." drops it.
 const reply: Step[] = [
   friend('Are you still coming tonight?'), { dark: TALK_MS },
   me("I'm stuck in traffic, twenty minutes at least."), { dark: TALK_MS },
@@ -163,8 +164,34 @@ const reply: Step[] = [
   me('Add that she should order for me.'), { until: 'draft' }, { rest: 3000 },
   me('Send it.'), { until: 'sent' }, { rest: 2500 }, { until: 'dark' }, { rest: DARK_REST },
   me('Tell Anna six works.'), { until: 'draft' }, { rest: 3000 },
+  me('Drop it.'), { until: 'gone' }, { rest: 1500 }, { until: 'dark' }, { rest: DARK_REST },
+  me("Tell Mia when Sophia's train gets in."), { until: 'draft' }, { rest: 3500 },
   me('Drop it.'), { until: 'gone' }, { rest: 1500 }, { until: 'dark' },
 ];
+
+// A new message comes with its reply ready, heard for real on the sample inbox: a scene of two voices, typed. A friend asks
+// whether the wearer is still coming, and the wearer says they are stuck in traffic (both stay dark). Mia's own new message
+// comes (the sample's, 20 s after ready) and his reply is ready under it, from what was said: a tap sends it. Her answer to
+// it comes as a new message, and a swipe leaves it for later. Then Leo writes (the one more new message this script asks
+// for in its hello, 60 s after ready), and his reply is ready under it, looked up in Jonas's chat, with where it came from:
+// "Send it." sends it, with no tap. Leo's answer is swiped for later. Its new messages come by the clock from ready, so it
+// must be the first script of a run. Two sends, both on the sample inbox; nothing else is sent.
+const ARRIVES_LEO = 'Where are you meeting Jonas before the match?';
+const arrives: Step[] = [
+  { pick: ['s_mia', 's_leo'] },
+  friend('Are you still coming tonight?'), { dark: TALK_MS },
+  me("I'm stuck in traffic, twenty minutes at least."), { dark: TALK_MS },
+  { until: 'incoming' }, { until: 'draft' }, { rest: 3000 }, { tap: true }, { until: 'sent' }, { rest: 2500 },
+  { until: 'incoming' }, { rest: 3000 }, { swipe: true }, { until: 'dark' },
+  { until: 'incoming', ms: 60_000 }, { until: 'draft' }, { rest: 3500 },
+  me('Send it.'), { until: 'sent' }, { rest: 2500 },
+  { until: 'incoming' }, { rest: 2500 }, { swipe: true }, { until: 'dark' }, { pick: [] },
+];
+
+/** The one more new message a script's scene needs on the sample inbox, asked for in its hello. */
+export const ARRIVALS: Record<string, Arrive> = {
+  arrives: { chat: 's_leo', text: ARRIVES_LEO, afterMs: 60_000 },
+};
 
 // The gallery: cards put up one after another with no server// The gallery: cards put up one after another with no server, to look at the lens. Invented people, as in the sample inbox.
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -392,6 +419,7 @@ function gallery(): Step[] {
     { show: { k: 'due', pledge: owed({ text: 'Call mum.', name: null, at: ago(3 * 24 * 60) }), asked: true, state: 'up' } }, { rest: 3500 },
     { show: { k: 'dark' } }, { rest: 1500 },
     ...replies(),
+    ...reads(),
   ];
 }
 
@@ -433,6 +461,91 @@ function replies(): Step[] {
     { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }
+
+/**
+ * Fidget reads the conversation: a reply asked for under two of her messages, and under three; a message he looks up in
+ * someone else's chat, with where it came from, to sent; a question he looks up for; a draft that asks whether to send it or
+ * drop it; a new message whose reply he has ready, turning into the reply look on its own card, to sent; one he looks up,
+ * with where it came from, asking; a new message laid out for a reply, leaving; one of three lines, which its reply keeps;
+ * and a draft whose facts came from two people.
+ */
+function reads(): Step[] {
+  const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'gallery-leo', others: 0 };
+  const coat = theirs('Mia Korhonen', 60, "I'm wearing the yellow coat, you can't miss me");
+  const buns = theirs('Mia Korhonen', 40, 'They have cinnamon buns today');
+  const onWay = theirs('Mia Korhonen', 12, ON_YOUR_WAY);
+  const table = theirs('Mia Korhonen', 0, 'I got us the table by the window.');
+  const leoAsks = theirs('Leo Salminen', 0, 'Where are you meeting Jonas before the match?');
+  const harbour = theirs('Mia Korhonen', 0, 'I got us the table by the window, the one that looks out over the harbour, and they are holding it for us until seven.');
+  const train: Used = { from: 'Sophia Lind', network: 'telegram', at: ago(26 * 60), text: 'My train gets in at 16:42, platform 3' };
+  const clock: Used = { from: 'Jonas Berg', network: 'slack', at: ago(18 * 60), text: 'Meet by the station clock at 17:40' };
+  const game: Used = { from: 'Leo Salminen', network: 'discord', at: ago(4 * 24 * 60), text: 'Game night moved to Sunday, my place at six' };
+  const typed = (text: string) => 22 * text.length + 3000;
+  const draft = (person: Person, text: string, state: Extract<Card, { k: 'draft' }>['state'], over: Partial<Extract<Card, { k: 'draft' }>> = {}): Card =>
+    ({ k: 'draft', id: state === 'writing' ? null : 'gallery-reads', person, text, state, ...over });
+  const READY = "Stuck in traffic, twenty minutes at least. Order for me?";
+  const BOTH = 'On my way, twenty minutes. Save me a cinnamon bun!';
+  const SOPHIA = "Sophia's train gets in at 16:42, platform 3.";
+  const CLOCK = 'By the station clock at 17:40.';
+  const GAME = "Game night is Sunday at six at Leo's, and Sophia gets in at 16:42.";
+  const arrived = { answers: table, tall: true as const, suggested: true as const, arrived: true as const };
+  const asked = { answers: leoAsks, tall: true as const, suggested: true as const, arrived: true as const };
+  return [
+    // a reply asked for, under two of her messages, then under three (the newest three, one line each)
+    { show: { k: 'catch', kind: 'tell', heard: 'Reply to Mia.', person: mia, step: 'writing', reply: { chat: mia.chat, message: table, more: [onWay] } } }, { rest: 2000 },
+    { show: draft(mia, READY, 'writing', { answers: table, more: [onWay] }) }, { rest: typed(READY) },
+    { show: draft(mia, READY, 'waiting', { answers: table, more: [onWay], suggested: true }) }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: draft(mia, BOTH, 'writing', { answers: onWay, more: [coat, buns] }) }, { rest: typed(BOTH) },
+    { show: draft(mia, BOTH, 'waiting', { answers: onWay, more: [coat, buns], suggested: true }) }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // a message he looks up in Sophia's chat: the catch says so, and the draft says where its time came from, to sent
+    { show: { k: 'catch', kind: 'tell', heard: "Tell Mia when Sophia's train gets in.", person: mia, step: 'looking', looking: 'Sophia Lind' } }, { rest: 2500 },
+    { show: draft(mia, SOPHIA, 'writing') }, { rest: typed(SOPHIA) },
+    { show: draft(mia, SOPHIA, 'waiting', { uses: [train] }) }, { rest: 3500 },
+    { show: draft(mia, SOPHIA, 'window', { uses: [train] }) }, { rest: 2000 },
+    { show: { k: 'sent', person: mia, text: SOPHIA, at: ago(0), sample: true, count: 0, uses: [train] } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // a question he looks up in Leo's chat, before he knows whose it is
+    { show: { k: 'catch', kind: 'ask', heard: "Is game night at Leo's still on for Sunday?", person: null, step: 'looking', looking: 'Leo Salminen' } }, { rest: 2500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // a line that may mean send as well as drop: the draft asks
+    { show: draft(mia, 'Running ten minutes late, sorry!', 'waiting') }, { rest: 2500 },
+    { show: draft(mia, 'Running ten minutes late, sorry!', 'waiting', { unsure: true }) }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // a new message with its reply ready: its card turns into the reply look with no page, and a tap sends it
+    { show: { k: 'incoming', person: mia, message: table, gist: null, suggest: true } }, { rest: 2500 },
+    { show: draft(mia, '', 'writing', arrived) }, { rest: 500 },
+    { show: draft(mia, READY, 'writing', arrived) }, { rest: typed(READY) },
+    { show: draft(mia, READY, 'waiting', arrived) }, { rest: 4000 },
+    { show: draft(mia, READY, 'window', arrived) }, { rest: 2000 },
+    { show: draft(mia, READY, 'sending', arrived) }, { rest: 1200 },
+    { show: { k: 'sent', person: mia, text: READY, at: ago(0), sample: true, count: 0, answers: table, tall: true } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // a new message whose reply he looks up in Jonas's chat: whose chat, then his words, where they came from, and a question
+    { show: { k: 'incoming', person: leo, message: leoAsks, gist: null, suggest: true } }, { rest: 2000 },
+    { show: { k: 'incoming', person: leo, message: leoAsks, gist: null, suggest: true, looking: 'Jonas Berg' } }, { rest: 2500 },
+    { show: draft(leo, '', 'writing', { ...asked, looking: 'Jonas Berg' }) }, { rest: 1800 },
+    { show: draft(leo, CLOCK, 'writing', asked) }, { rest: typed(CLOCK) },
+    { show: draft(leo, CLOCK, 'waiting', { ...asked, uses: [clock] }) }, { rest: 4000 },
+    { show: draft(leo, CLOCK, 'waiting', { ...asked, uses: [clock], unsure: true }) }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // a new message laid out for a reply, leaving; and one of three lines, which the reply under it keeps
+    { show: { k: 'incoming', person: mia, message: table, gist: null, suggest: true, leaving: true } }, { rest: 2500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'incoming', person: mia, message: harbour, gist: null, suggest: true } }, { rest: 2500 },
+    { show: draft(mia, 'Perfect, twenty minutes!', 'writing', { ...arrived, answers: harbour }) }, { rest: typed('Perfect, twenty minutes!') },
+    { show: draft(mia, 'Perfect, twenty minutes!', 'waiting', { ...arrived, answers: harbour }) }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // a draft whose facts came from two people
+    { show: draft(jonas, GAME, 'writing') }, { rest: typed(GAME) },
+    { show: draft(jonas, GAME, 'waiting', { uses: [game, train] }) }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+  ];
+}
+
+/** Parts of the gallery played alone (?gallery=<name>), to look at one build's cards without the rest. */
+export const GALLERY_PARTS: Record<string, () => Step[]> = { reads };
 
 // The tour, from the first phone screen to the dark lens. The phone part can only be walked with the phone's buttons;
 // on the glasses `tour` does every step as a wearer would, by gesture and typed line (the last one overheard, so it is
@@ -481,6 +594,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   voices,
   promises,
   reply,
+  arrives,
   gallery: gallery(),
 };
 
@@ -564,7 +678,7 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
       ok = await c.speak(step.speak).then(() => true, () => false);
     } else if ('until' in step) {
       const mark = before;
-      ok = await waitFor(clock, () => counts(step.until, c, mark), UNTIL_MS);
+      ok = await waitFor(clock, () => counts(step.until, c, mark), step.ms ?? UNTIL_MS);
     } else if ('show' in step) {
       if (c.show === undefined) ok = false;
       else c.show(step.show);

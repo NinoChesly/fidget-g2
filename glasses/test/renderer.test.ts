@@ -5,7 +5,7 @@ import type { Art, Card, Chat, ChatCard, Dim, Level, Page, PoseName, Screen, Tex
 import { createStage } from '../src/stage';
 import { DARK, motionFor, screenFor } from '../src/screens';
 import { fakeClock } from './fake-clock';
-import type { ClientMessage } from '@fidget/shared';
+import type { Bubble, ClientMessage } from '@fidget/shared';
 import { createController } from '../src/controller';
 import type { TourLook } from '../src/tour';
 import { TOUR_FRAMES, type YardFrame } from '../src/yard';
@@ -1420,6 +1420,120 @@ describe('a draft that answers a message', () => {
     for (const under of ['My suggestion. Not sent yet.', 'My suggestion. Swipe up for another chat.', 'Not sent yet. Swipe up for another chat.', 'Sample inbox. No real message was sent.', 'It may have gone. Check the chat.', 'It waited a minute. Nothing was sent.']) {
       expect([under, 8 + pretextMeasure.width(under) < 376]).toEqual([under, true]);
     }
+  });
+});
+
+describe('Fidget reads the conversation, on the glass', () => {
+  // the fake measure: 8 px a letter, so a card's room on each side is 1 + 4 + 16
+  const ROOM = 21;
+  const at = { now: new Date('2026-11-24T15:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
+  const mia = { name: 'Mia Korhonen', network: 'telegram', chat: 'c1', others: 0 };
+  const table = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:28:00Z', text: 'I got us the table by the window.' };
+  const onWay = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:20:00Z', text: 'Are you on your way?' };
+  const buns = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:05:00Z', text: 'They have cinnamon buns today, and the good coffee too, so come hungry and thirsty.' };
+  const yellow = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:00:00Z', text: "I'm wearing the yellow coat." };
+  const SHORT = 'Stuck in traffic, twenty minutes at least.';
+  const FOUR_ROWS = Array.from({ length: 4 }, (_, i) => `row${i} ${'x'.repeat(60)}`).join(' ');
+  const byName = (boxes: TextBox[], name: string) => boxes.find((b) => b.name === name)!;
+  async function laid(s: Screen): Promise<TextBox[]> {
+    const r = recorder();
+    await createRenderer(r.bridge, art, measure).show(s);
+    return r.pages()[0].texts;
+  }
+  const order = (r: ReturnType<typeof recorder>) => r.calls.map((c) => (c.c === 'page' ? 'page' : c.name));
+
+  it('several of their messages: one line each in the one dim card, cut with …, oldest first, the newest three at most', async () => {
+    const s = (words: string, more: Bubble[]) => screenFor({ k: 'draft', id: 'd1', person: mia, text: words, state: 'waiting', answers: table, more }, at);
+    const two = byName(await laid(s(SHORT, [onWay])), 'theirs');
+    expect(two.text.split('\n')).toEqual([`  ${onWay.text}`, `  ${table.text}`]);
+    expect([two.y, two.h, two.w]).toEqual([44, 64, 8 * table.text.length + 2 * ROOM]);
+    const four = await laid(s(SHORT, [yellow, buns, onWay]));
+    const theirs = byName(four, 'theirs');
+    const lines = theirs.text.split('\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[0].endsWith('…')).toBe(true);   // the long one, cut to its line
+    expect(lines.map((l) => l.trim().replace(/…$/u, ''))).toEqual([expect.stringMatching(/^They have cinnamon buns/u), onWay.text, table.text]);
+    expect([theirs.h, byName(four, 'words').y]).toEqual([91, 141]);
+    // the words never cut: three messages leave them two rows, and longer words make the card give way, newest kept
+    const long = byName(await laid(s(FOUR_ROWS, [yellow, buns, onWay])), 'theirs');
+    expect(long.text).toBe(`  ${table.text}`);
+  });
+
+  it('keeps every line clear of the card, of Fidget\'s corner and of the hint, with one, two or three messages and the line of where it came from', async () => {
+    const used = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in at 16:42, platform 3' };
+    for (const more of [[], [onWay], [buns, onWay]]) {
+      for (const words of ['Yes.', SHORT, `${SHORT} ${SHORT}`, `${SHORT} ${SHORT} ${SHORT}`, FOUR_ROWS]) {
+        const boxes = await laid(screenFor({ k: 'draft', id: 'd1', person: mia, text: words, state: 'waiting', answers: table, more, suggested: true, uses: [used] }, at));
+        const theirs = byName(boxes, 'theirs');
+        const w = byName(boxes, 'words');
+        const rows = w.text.split('\n').length;
+        expect(w.y).toBe(theirs.y + theirs.h + 6);
+        expect(w.y + 27 * rows).toBeLessThanOrEqual(198);
+        expect(w.text.replace(/\n/gu, ' ')).toBe(words);   // never cut
+        const step = byName(boxes, 'step');
+        const row = step.text.split('\n').length - 1;
+        expect(row).toBe(rows + 1);
+        expect(step.y + 27 * row + 27).toBeLessThanOrEqual(258);
+      }
+    }
+  });
+
+  it('a new message laid out for a reply: its card bright at y 44, its time lined up under it in the words\' row', async () => {
+    const boxes = await laid(screenFor({ k: 'incoming', person: mia, message: table, gist: null, suggest: true }, at));
+    expect(boxes.map((b) => b.name)).toEqual(['title', 'right', 'theirs', 'words', 'under', 'step', 'hint']);
+    expect(byName(boxes, 'theirs')).toMatchObject({ x: 8, y: 44, h: 37, text: `  ${table.text}`, level: 4, border: { width: 1, color: 3, radius: 6, padding: 4 } });
+    // 21 px of room on the fake measure is three 8 px spaces
+    expect(byName(boxes, 'words')).toMatchObject({ y: 87, text: '   14:28', level: 1 });
+    expect(byName(boxes, 'hint')).toMatchObject({ text: 'say your answer  ·  swipe: later' });
+    // by the lens's own measure, three spaces are the card's 15 px of room: the time stands under its words
+    expect(pretextMeasure.width('   ')).toBe(5 + pretextMeasure.width('  '));
+  });
+
+  it('a new message turns into the reply look with no page: the title, his words, her message dimmed, the lines and the hint are text writes', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    const cards: Card[] = [
+      { k: 'incoming', person: mia, message: table, gist: null, suggest: true },
+      { k: 'incoming', person: mia, message: table, gist: null, suggest: true, looking: 'Jonas Berg' },
+      { k: 'draft', id: null, person: mia, text: '', state: 'writing', answers: table, tall: true, suggested: true, arrived: true, looking: 'Jonas Berg' },
+      { k: 'draft', id: null, person: mia, text: 'Stuck in', state: 'writing', answers: table, tall: true, suggested: true, arrived: true },
+      { k: 'draft', id: null, person: mia, text: SHORT, state: 'writing', answers: table, tall: true, suggested: true, arrived: true },
+      { k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'waiting', answers: table, tall: true, suggested: true, arrived: true, uses: [{ from: 'Jonas Berg', network: 'slack', at: '2026-11-23T21:14:00Z', text: 'Meet by the station clock at 17:40' }] },
+      { k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'waiting', answers: table, tall: true, suggested: true, arrived: true, unsure: true },
+      { k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'window', answers: table, tall: true, suggested: true, arrived: true },
+      { k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'sending', answers: table, tall: true, suggested: true, arrived: true },
+      { k: 'sent', person: mia, text: SHORT, at: '2026-11-24T15:00:00Z', sample: true, count: 0, answers: table, tall: true },
+    ];
+    for (const card of cards) await renderer.show(screenFor(card, at));
+    expect(order(r).filter((c) => c === 'page')).toHaveLength(1);
+    expect(r.calls[0].c).toBe('page');
+    // her message is never written again but for its level: bright on its card, dim under his words
+    expect(r.calls.filter((c) => c.c === 'text' && c.name === 'theirs').map((c) => (c.c === 'text' ? [c.text, c.level] : null))).toEqual([[`  ${table.text}`, 2]]);
+    // the wearer's own answer over it, held or heard, keeps the page too
+    const h = recorder();
+    const held = createRenderer(h.bridge, art, measure);
+    await held.show(screenFor({ k: 'incoming', person: mia, message: table, gist: null, suggest: true }, at));
+    await held.show(screenFor({ k: 'catch', kind: null, heard: '', person: mia, step: null, guess: true, reply: { chat: 'c1', message: table, tall: true } }, at));
+    await held.show(screenFor({ k: 'catch', kind: 'tell', heard: "Tell her we're five minutes away.", person: mia, step: 'writing', reply: { chat: 'c1', message: table, tall: true } }, at));
+    expect(order(h).filter((c) => c === 'page')).toHaveLength(1);
+  });
+
+  it('a three-line message keeps its three lines from its card to his reply under it', async () => {
+    const three = { ...table, text: 'I got us the table by the window, the one with the view of the harbour, and I ordered a bottle of the wine we liked last time.' };
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screenFor({ k: 'incoming', person: mia, message: three, gist: null, suggest: true }, at));
+    const card = byName(r.pages()[0].texts, 'theirs');
+    expect(card.text.split('\n')).toHaveLength(3);
+    await renderer.show(screenFor({ k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'waiting', answers: three, tall: true, suggested: true, arrived: true }, at));
+    expect(order(r).filter((c) => c === 'page')).toHaveLength(1);
+  });
+
+  it('by the lens\'s own measure, the new lines fit their boxes and keep clear of Fidget', () => {
+    for (const text of ['└  from Leo, Discord', '└  from Sophia, Telegram', '└  from Jonas, Slack', '└  from Leo and Sophia', 'Send it, or drop it?', "└  looking in Sophia's messages…", "└  looking in Jonas's messages…", '└  looking in your other chats…']) {
+      expect([text, 8 + pretextMeasure.width(text) < 376]).toEqual([text, true]);
+    }
+    expect(pretextMeasure.width('tap: send  ·  swipe: drop it')).toBeLessThanOrEqual(356);
   });
 });
 
