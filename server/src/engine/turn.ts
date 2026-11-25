@@ -5,12 +5,12 @@ import type { Bubble, Person, Pledge, ServerEvent, Source } from '@fidget/shared
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  BAR, SENDS, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
+  BAR, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
   talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
 import type { WriteResult, Writer } from '../writer/claude';
-import type { PromptMessage, PromptTalk, WriteJob } from '../writer/prompts';
+import type { PromptHeard, PromptMessage, PromptTalk, WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
 import { makePledge, wirePerson } from './keep';
 import { dueLine } from './pledges';
@@ -58,7 +58,9 @@ export interface Around {
   before: Before | null;           // an answer that went out in the last 15 seconds
   incoming: { person: InboxPerson; text: string } | null;   // the new message on the lens, while its card is up
   draft?: { person: InboxPerson; text: string } | null;     // the draft that waits on the lens
-  sendable?: boolean;              // the draft that waits may be sent by voice: written whole, not on its way, nothing rewriting it
+  // The draft that waits is written whole, not on its way and nothing rewrites it: true, it may be sent or dropped by voice; false, only
+  // dropped (sending by voice is off); left out, neither.
+  sendable?: boolean;
 }
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
@@ -96,18 +98,13 @@ const INBOX_READ = 3;
 const THREAD_BEFORE = 2;
 const THREAD_AFTER = 1;
 const BUBBLE_MAX = 280;
+export const CONFIRM_MS = 2_500;     // confirm's answer later than this is Leave.
 
 /** A turn was cancelled: unwinds the work without an event. */
 class Cancelled extends Error {}
 
 function wordsOf(text: string): string[] {
   return text.trim().split(/\s+/).filter(Boolean);
-}
-
-/** "Scratch that" or "Off the record" and nothing else: a command, which never shows a catch first. */
-function commandOf(text: string): 'scratch' | 'off_record' | null {
-  const said = wordsOf(text.toLowerCase().replace(/[^\p{L}\s]/gu, ' ')).join(' ');
-  return said === 'scratch that' ? 'scratch' : said === 'off the record' ? 'off_record' : null;
 }
 
 // What starts a spoken change to a draft. A new draft is the change itself when a sentence of it starts with one that the
@@ -137,18 +134,6 @@ export function lostOld(draft: string, old: string): boolean {
   const now = new Set([...telling(draft)].map(stem));
   const before = [...telling(old)];
   return before.length > 0 && before.filter((w) => now.has(stem(w))).length * 2 < before.length;
-}
-
-// A question, or a line that says not to, never sends, whatever the judge reads: "Did you send it?", "Don't send it yet."
-const NOT_A_SEND = /\?|\b(?:not|never)\b|n['’]t\b/iu;
-
-/** Whether a line of the wearer's may send the draft that waits: at most six words besides his name, and no question or "not". */
-function maySend(asked: string): boolean {
-  return wordsOf(asked).length <= SENDS.words && !NOT_A_SEND.test(asked);
-}
-
-function plainCommand(text: string): boolean {
-  return commandOf(text) !== null;
 }
 
 /** Words that open a question or hold one: only then may a question about the world be caught before a person is known. */
@@ -455,10 +440,14 @@ export class Turn {
   private async run(text: string): Promise<TurnEnd> {
     const line = text.trim();
     const count = wordsOf(line).length;
-    if (count === 0 || (count < 2 && !this.start.held && !onlyName(line))) return this.notForFidget();
+    if (count === 0) return this.notForFidget();
     if (this.picking) await this.picking;
     this.check();
     const around = this.start.around?.() ?? ALONE;
+    // A heard line of one word is most often a fragment of speech to text: it is judged only in the wearer's voice while a draft
+    // waits or a new message is on the lens, where "Send." or "Yes." may be all there is to say.
+    const oneWord = this.voice === 'self' && (Boolean(around.draft) || around.incoming !== null);
+    if (count < 2 && !this.start.held && !onlyName(line) && !oneWord) return this.notForFidget();
     this.talkJust = around.talk;
     this.talkHeard = around.talk90 ?? around.talk;
     if (onlyName(line)) {
@@ -466,22 +455,18 @@ export class Turn {
       this.emit({ t: 'wake' });
       return this.whoIsWaiting();
     }
-    // The plain command typed, or said by the wearer while a draft waits, is the command: the judge is not asked, since with
-    // a draft up it may read "Scratch that." as a line to answer.
-    const command = this.voice === 'self' && (this.start.held || around.shows === 'draft') ? commandOf(line) : null;
-    if (command !== null) return { kind: 'command', command };
     // 6: another voice far from the wearer's conversation would end dark whatever the judge said, so it is not asked.
     if (this.voice === 'other' && !near(around.spokeAgoMs, around.shows)) return NOTHING;
     this.line = line;
     this.asked = withoutName(line);
-    const sends = this.sendsFor(around);
+    const follow = this.followFor(around);
 
     // What was heard goes to the lens only inside a catch: at once when one is already out. `finding them…` is said
-    // only for a line that names someone the inbox knows: a question about the world finds nobody. A line that may send the
-    // draft that waits shows none first: as a send, it lights nothing of its own.
+    // only for a line that names someone the inbox knows: a question about the world finds nobody. A line read for what it does
+    // with the draft that waits shows none until that is decided: a send or a drop lights nothing of its own.
     const candidates = candidateNames(this.asked, this.deps.names);
     if (this.caught) this.showFinal();
-    if (this.start.held && !this.caught && !plainCommand(line) && sends === null) {
+    if (this.start.held && !this.caught && follow === null) {
       this.emitCatch(null);
       if (!this.picked && candidates.length > 0) this.emit({ t: 'step', step: 'finding' });
     }
@@ -505,7 +490,7 @@ export class Turn {
     const after = this.after;
     const questions = {
       ...judgeQuestions(options, {
-        other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around), draft: this.draftFor(around), sends,
+        other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around), draft: this.draftFor(around), sends: follow,
         ...(talkNames.length > 0 ? { talk: talkNames } : {}),
       }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
@@ -533,10 +518,20 @@ export class Turn {
       return this.run(`${after} ${line}`);
     }
 
+    // While the draft that waits may be sent or dropped by voice, the judge screens the line for both, and over a screen the large
+    // model decides, with the talk in front of it. Whatever it says, nothing else is shown first.
+    const screened = follow !== null && ((noul(answers.sends) ?? 0) >= SCREEN.sends || (noul(answers.drops) ?? 0) >= SCREEN.drops);
+    const said = screened ? await this.confirm(around) : undefined;
+    this.check();
+    const followup = said === 'send' && around.sendable !== true ? 'leave' : said;
+
     const chosen = talkPeople ? await this.fromTalk(answers.person, talkNames, talkPeople) : this.choose(options, answers.person);
     this.check();
     const stranger = named && this.matched.length === 0 && chosen === null;
-    const act = decide({ ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), sendable: sends !== null, naming: named });
+    const act = decide({
+      ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), naming: named,
+      ...(follow !== null ? { sendable: around.sendable === true } : {}), ...(followup ? { followup } : {}),
+    });
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
       return NOTHING;
@@ -608,9 +603,43 @@ export class Turn {
     return this.voice === 'self' && around.draft ? { name: around.draft.person.name, text: around.draft.text } : null;
   }
 
-  /** The draft that waits, for the judge to read whether the line sends it: only the wearer's, only a short line, and only when it may be sent. */
-  private sendsFor(around: Around): { name: string; text: string } | null {
-    return around.sendable === true && maySend(this.asked) ? this.draftFor(around) : null;
+  /** The draft that waits, for the judge to read whether the line sends or drops it: only the wearer's line, only while it may be. */
+  private followFor(around: Around): { name: string; text: string } | null {
+    return around.sendable !== undefined ? this.draftFor(around) : null;
+  }
+
+  /**
+   * What the wearer's line does with the draft that waits, read by the large model with the draft, the talk of the last 90
+   * seconds by voice and the time: send it, drop it, or leave it. A failed answer, or one later than CONFIRM_MS, leaves it.
+   */
+  private async confirm(around: Around): Promise<'send' | 'drop' | 'leave'> {
+    const draft = around.draft;
+    if (!draft || this.voice !== 'self') return 'leave';
+    const now = this.deps.now();
+    const talk: PromptHeard[] = (around.talk90 ?? around.talk).map((l) => ({
+      who: l.who === 'self' ? 'wearer' : 'other', text: l.text, secs: Math.max(0, Math.round((now.getTime() - l.at) / 1000)),
+    }));
+    const ctrl = new AbortController();
+    const stop = () => ctrl.abort();
+    this.ctrl.signal.addEventListener('abort', stop, { once: true });
+    const after = this.deps.after ?? ((ms: number, fn: () => void) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); });
+    let cancel: () => void = () => {};
+    const late = new Promise<null>((resolve) => { cancel = after(CONFIRM_MS, () => resolve(null)); });
+    try {
+      const result = await Promise.race([
+        this.deps.writer.write({
+          kind: 'confirm', said: this.line, to: draft.person.name, network: draft.person.network, draft: draft.text, talk, now: now.toISOString(),
+        }, () => {}, ctrl.signal),
+        late,
+      ]);
+      if (!result || !result.ok) return 'leave';
+      const word = result.text.trim().toLowerCase().replace(/[^\p{L}]/gu, '');
+      return word === 'send' ? 'send' : word === 'drop' ? 'drop' : 'leave';
+    } finally {
+      cancel();
+      ctrl.abort();
+      this.ctrl.signal.removeEventListener('abort', stop);
+    }
   }
 
   /** The judge's answers and what the code knows, as the rule takes them. */

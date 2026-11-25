@@ -3,7 +3,7 @@
 // Who is speaking is a fact the code holds; it is never handed to the model as truth.
 
 import { choice, noul } from '../jev/client';
-import { BAR, SENDS, aboutOf, type Shows, type Verb } from '../jev/questions';
+import { BAR, aboutOf, type Shows, type Verb } from '../jev/questions';
 import type { Voice } from './talk';
 
 export const FOLLOW_MS = 15_000;       // for this long after an answer went out, a line may follow on from it
@@ -27,9 +27,11 @@ export interface Signals {
   follow: 'card' | 'whisper' | null;   // the style of an answer that went out in the last 15 seconds
   incoming: boolean;                   // a new message is on the lens, and the line is in the wearer's voice: the judge was asked whether it answers it
   drafting: boolean;                   // a draft waits, and the line is in the wearer's voice: the judge was asked whether it changes it
-  // a draft waits, written whole and not on its way, the line is in the wearer's voice and short enough, and sending by voice is on:
-  // the judge was asked whether it sends it
+  // a draft waits, written whole and not on its way, and the line is in the wearer's voice: it was read for what it does with
+  // that draft (the judge screened it, and confirm decided when the screen passed). false: it may be dropped but not sent (sending
+  // by voice is off); left out: it was not read so
   sendable?: boolean;
+  followup?: 'send' | 'drop' | 'leave';   // what confirm said of the line, when it was asked
   naming?: boolean;                    // the line names someone, as a name, whether the inbox has them or not
 }
 
@@ -81,7 +83,11 @@ export function decide(s: Signals): Act {
   // ("Where's Leo's cafe?"), and in the wearer's voice, with no verb the judge is sure of, it is a question. Another voice's
   // line needs the judge's ask: a friend's "Which one, the one at Leo's?" is said to the wearer.
   const aboutSomeone = s.person && someone(a.person) && (forFidget || spoken);
-  const said = verbOf(a.verb);
+  // While the line was read for what it does with the draft that waits, only confirm sends or drops it: the judge's scratch is
+  // no drop on its own ("Nah, leave it." said to a friend reads as a scratch too).
+  const screened = s.voice === 'self' && s.sendable !== undefined;
+  const heard = verbOf(a.verb);
+  const said = screened && heard === 'scratch' ? 'none' : heard;
   const verb: Verb = said === 'none' && aboutSomeone && forFidget && s.voice === 'self' ? 'ask' : said;
   const read = aboutOf(a.about);
   // With nobody named, the wearer's question about his messages can only be about the whole inbox: the judge's likeliest
@@ -98,8 +104,10 @@ export function decide(s: Signals): Act {
   // twenty minutes." is also read as a tell, and as one it would be sent as the line itself; "Remove the charger." is read as a
   // scratch. A whole cancel and a tell to someone else score under its bar.
   const edit = s.voice === 'self' && s.drafting && at(a.edits, BAR.edits);
-  // While a draft waits, the wearer's own "Send it." starts its send, as a tap does. Only the wearer's voice is ever asked this.
-  const sendit = s.voice === 'self' && s.sendable === true && at(a.sends, SENDS.bar);
+  // While a draft waits, the wearer telling him to send it, in any words, starts its send, as a tap does; taking it back drops it.
+  // The two models decided it (the judge screened, confirm read the line with the talk). Only the wearer's voice is ever asked.
+  const sendit = screened && s.sendable === true && s.followup === 'send';
+  const dropit = screened && s.followup === 'drop';
   // 7 and 8: a whisper is dropped while he is hushed and while something of the wearer's is going on. The three seconds
   // between whispers are kept by the session, which holds the newest line inside them back until they are up.
   const whisper = (act: Act): Act => (s.hushed || s.busy ? DARK : act);
@@ -119,6 +127,7 @@ export function decide(s: Signals): Act {
   if (s.voice === 'self') {
     // It comes before a change, a new message or a scratch, spoken to him or overheard: the judge reads "Send it." as a tell too.
     if (sendit) return { act: 'sendit' };
+    if (dropit) return { act: 'command', command: 'scratch' };
     // 1: spoken to him, held, typed or by name: everything as today, in the full card.
     if (spoken) {
       if (edit) return { act: 'tell', overheard: false, edit: true };
@@ -139,8 +148,8 @@ export function decide(s: Signals): Act {
       return s.shows === 'incoming' ? DARK : { act: 'world', quiet: false };
     }
     if (edit) return { act: 'tell', overheard: true, edit: true };
-    // With a draft waiting, the wearer taking it back ("Never mind.", "Drop it.") drops it, though the judge is not sure the line
-    // was for him: measured, "Never mind." is a scratch at 0.99 and for him at 0.38 to 0.43.
+    // With a draft waiting that was not read for a send or a drop (one being rewritten, or on its way), the wearer taking it back
+    // ("Never mind.") drops it, though the judge is not sure the line was for him: "Never mind." is a scratch at 0.99, for him at 0.4.
     if (s.drafting && verb === 'scratch') return { act: 'command', command: 'scratch' };
     // 2: about the wearer's messages, overheard: as today, in the full card.
     if (forFidget) {

@@ -1,3 +1,4 @@
+import { systemFor } from '../src/writer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { AUDIO_REPORT_SECS, DRAFT_LIFE_MS, LENS_LIFE_MS, SESSION_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
@@ -47,7 +48,7 @@ type Line = { words: string[]; hold?: boolean };
 type Options = JevScript & InboxScript & {
   words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number; earlyCatch?: boolean; scores?: boolean;
   jevAllowed?: (tokens: number) => Promise<boolean>; audioAllowed?: (secs: number) => Promise<boolean>; hello?: boolean | string;
-} & { voiceSend?: boolean };
+} & { voiceSend?: boolean; confirm?: string };   // confirm: what the large model says of a line while a draft waits
 
 // Nobody picked: the sample inbox's own new messages stay off the lens in these tests (see incoming.test.ts).
 const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki","picked":[]}';
@@ -62,7 +63,7 @@ async function sample(given: Options) {
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
   const fetch = jevFetch(script);
-  const anthropic = fakeAnthropic(script.lines ?? [{ words: script.words ?? [] }]);
+  const anthropic = fakeAnthropic(script.lines ?? [{ words: script.words ?? [] }], () => script.confirm);
   const connect = fakeConnect();
   let inbox: RecordingInbox | null = null;
   let n = 0;
@@ -293,7 +294,8 @@ describe('a session', () => {
 
     await s.session.onText(say('Tell Mia I am ten minutes late.'));
     const two = drafts(s.events)[1];
-    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none' };
+    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none', drops: 0.95 };
+    s.script.confirm = 'Drop.';
     await s.session.onText(say('Scratch that.'));
     expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'scratched' });
     await s.session.onText(send(two.id));
@@ -683,7 +685,8 @@ describe('a session', () => {
     const judged = s.session.heard('Leo, pass me that salt please.', true);
     for (let i = 0; i < 50 && judgeCalls(s.fetch).length < 2; i += 1) await settle();
     expect(judgeCalls(s.fetch)).toHaveLength(2);
-    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none' };
+    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none', drops: 0.95 };
+    s.script.confirm = 'Drop.';
     await s.session.heard('Scratch that.', true);
     expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'scratched' });
     s.fetch.release();
@@ -953,7 +956,8 @@ describe('two voices', () => {
     s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_anna' };
     await s.session.onText(heardSay('Tell Anna I will be ten minutes late.', 'self'));
     expect(drafts(s.events)).toHaveLength(1);
-    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none' };
+    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none', drops: 0.95 };
+    s.script.confirm = 'Drop.';
     await s.session.onText(heardSay('Scratch that.', 'self'));
     expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'scratched' });
     s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_anna' };
@@ -1518,9 +1522,10 @@ describe('a draft sent by voice', () => {
   const heardSay = (text: string, who: 'self' | 'other') => JSON.stringify({ t: 'say', text, heard: true, who });
   const SEND_IT: JevScript['judge'] = { for_fidget: 0.2, verb: 'none', person: 'none', sends: 0.95 };
   const asked = (f: ReturnType<typeof jevFetch>) => judgeCalls(f).at(-1)!.questions;
-  /** A session with a draft to Mia waiting, written from a typed line. */
+  const confirms = (a: { calls: Record<string, unknown>[] }) => a.calls.filter((c) => c.system === systemFor('confirm'));
+  /** A session with a draft to Mia waiting, written from a typed line; confirm says Send. unless told otherwise. */
   async function waiting(over: Options = {}) {
-    const s = await sample({ ...MIA_TELL, ...over });
+    const s = await sample({ ...MIA_TELL, confirm: 'Send.', ...over });
     await s.session.onText(say('Tell Mia I am ten minutes late.'));
     const d = drafts(s.events)[0];
     s.script.judge = SEND_IT;
@@ -1532,6 +1537,7 @@ describe('a draft sent by voice', () => {
     const mark = s.events.length;
     await s.session.onText(heardSay('Send it.', 'self'));
     expect(asked(s.fetch)).toHaveProperty('sends');
+    expect(confirms(s.anthropic)).toHaveLength(1);
     expect(s.events.slice(mark)).toEqual([{ t: 'sendit', id: s.d.id }]);
     await s.clock.advance(10_000);
     expect(s.events.slice(mark)).toEqual([{ t: 'sendit', id: s.d.id }]);
@@ -1548,18 +1554,23 @@ describe('a draft sent by voice', () => {
     expect(s.events.slice(mark)).toEqual([{ t: 'sendit', id: s.d.id }]);
   });
 
-  it('another voice is never asked, and can never cause a send', async () => {
-    const s = await waiting();
-    await s.session.heard('Who are you writing to?', true, 'other');
-    s.script.judge = { ...SEND_IT, sends: 0.99, for_fidget: 0.97, verb: 'tell', named: 0.99, same_talk: 0.99 };
-    const mark = s.events.length;
-    for (const line of ['Send it.', 'Fidget, send it.', 'Go on, send that.']) {
-      await s.session.onText(heardSay(line, 'other'));
-      expect(asked(s.fetch), line).not.toHaveProperty('sends');
+  it('another voice is never asked, never reaches confirm, and can never cause a send or a drop', async () => {
+    for (const confirm of ['Send.', 'Drop.']) {
+      const s = await waiting({ confirm });
+      await s.session.heard('Who are you writing to?', true, 'other');
+      s.script.judge = { ...SEND_IT, sends: 0.99, drops: 0.99, for_fidget: 0.97, verb: 'tell', named: 0.99, same_talk: 0.99 };
+      const mark = s.events.length;
+      for (const line of ['Send it.', 'Fidget, send it.', 'Go on, send that.', 'Scrap it.', 'Send.']) {
+        await s.session.onText(heardSay(line, 'other'));
+        expect(asked(s.fetch), line).not.toHaveProperty('sends');
+        expect(asked(s.fetch), line).not.toHaveProperty('drops');
+      }
+      await flush();
+      expect(confirms(s.anthropic)).toEqual([]);
+      expect(s.events.slice(mark)).toEqual([]);
+      await s.session.onText(send(s.d.id));
+      expect(s.inboxSends).toHaveLength(1);
     }
-    await flush();
-    expect(s.events.slice(mark)).toEqual([]);
-    expect(s.inboxSends).toEqual([]);
   });
 
   it('with no draft waiting, nothing is asked and nothing is sent', async () => {
@@ -1616,19 +1627,44 @@ describe('a draft sent by voice', () => {
     expect(s.events.filter((e) => e.t === 'sendit')).toEqual([{ t: 'sendit', id: s.d.id }, { t: 'sendit', id: s.d.id }]);
   });
 
-  it('turns off with VOICE_SEND at 0: the judge is not asked, and the line goes on as any other', async () => {
+  it('turns off with VOICE_SEND at 0: Send. sends nothing and the line goes on as any other; the drop stays', async () => {
     const s = await waiting({ voiceSend: false });
     const mark = s.events.length;
     await s.session.onText(heardSay('Send it.', 'self'));
-    expect(asked(s.fetch)).not.toHaveProperty('sends');
+    expect(s.events.slice(mark)).toEqual([]);
+    s.script.judge = { ...SEND_IT, sends: 0.1, drops: 0.9 };
+    s.script.confirm = 'Drop.';
+    await s.session.onText(heardSay('Scrap it.', 'self'));
+    expect(s.events.slice(mark)).toEqual([{ t: 'dismiss', why: 'scratched' }]);
+  });
+
+  it('a line of any length is read by the two models: no count of words decides', async () => {
+    const s = await waiting();
+    await s.session.onText(heardSay('Okay so yes, that all looks right to me, go ahead and fire it off now.', 'self'));
+    expect(asked(s.fetch)).toHaveProperty('sends');
+    expect(s.events.filter((e) => e.t === 'sendit')).toEqual([{ t: 'sendit', id: s.d.id }]);
+  });
+
+  it('Leave. sends and drops nothing', async () => {
+    const s = await waiting({ confirm: 'Leave.' });
+    s.script.judge = { ...SEND_IT, drops: 0.9, verb: 'scratch', for_fidget: 0.9 };
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Go ahead.', 'self'));
+    expect(confirms(s.anthropic)).toHaveLength(1);
     expect(s.events.slice(mark)).toEqual([]);
   });
 
-  it('a line of more than six words is not asked', async () => {
+  it('a heard one-word line is judged in the wearer\'s voice while a draft waits, and in no other voice or with nothing up', async () => {
     const s = await waiting();
-    await s.session.onText(heardSay('Okay so go ahead and send it now.', 'self'));
-    expect(asked(s.fetch)).not.toHaveProperty('sends');
-    expect(s.events.filter((e) => e.t === 'sendit')).toEqual([]);
+    const before = judgeCalls(s.fetch).length;
+    await s.session.onText(heardSay('Send.', 'other'));
+    expect(judgeCalls(s.fetch)).toHaveLength(before);
+    await s.session.onText(heardSay('Send.', 'self'));
+    expect(judgeCalls(s.fetch)).toHaveLength(before + 1);
+    expect(s.events.filter((e) => e.t === 'sendit')).toEqual([{ t: 'sendit', id: s.d.id }]);
+    const dark = await sample({ judge: SEND_IT });
+    await dark.session.onText(heardSay('Yes.', 'self'));
+    expect(judgeCalls(dark.fetch)).toHaveLength(0);
   });
 });
 
@@ -1638,7 +1674,8 @@ describe('a draft dropped by voice', () => {
     const s = await sample(MIA_TELL);
     await s.session.onText(say('Tell Mia I am ten minutes late.'));
     const d = drafts(s.events)[0];
-    s.script.judge = { for_fidget: 0.4, verb: 'scratch', person: 'none' };
+    s.script.judge = { for_fidget: 0.4, verb: 'scratch', person: 'none', drops: 0.8 };
+    s.script.confirm = 'Drop.';
     const mark = s.events.length;
     await s.session.onText(heardSay('Never mind.', 'self'));
     expect(s.events.slice(mark)).toEqual([{ t: 'dismiss', why: 'scratched' }]);

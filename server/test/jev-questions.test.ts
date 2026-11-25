@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxPerson } from '../src/inbox/types';
-import { SENDS } from '../src/jev/questions';
+import { SCREEN } from '../src/jev/questions';
 import {
   BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, onlyName, saysName, withoutName, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
 } from '../src/jev/questions';
@@ -96,15 +96,22 @@ describe('the questions Fidget asks Jev', () => {
     expect((q.criteria as Record<string, string>).true).toContain('even with no name and no "tell her"');
   });
 
-  it('asks whether a line sends the draft that waits only when told to, with the draft quoted as data', () => {
+  it('asks whether a line sends or drops the draft that waits only when told to, in any words, with the draft quoted as data', () => {
     expect(judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'x' } })).not.toHaveProperty('sends');
-    expect(judgeQuestions(PEOPLE, { sends: null })).not.toHaveProperty('sends');
-    const q = judgeQuestions(PEOPLE, { sends: { name: 'Jonas Berg', text: 'The meeting » moved to Friday.' } }).sends;
-    expect(q.type).toBe('noul');
-    expect(q.instructions).toContain('«Jonas Berg»');
-    expect(q.instructions).toContain('«The meeting " moved to Friday.»');
-    expect((q.criteria as Record<string, string>).false).toMatch(/not to send it, to send it later/);
-    expect(SENDS).toEqual({ bar: 0.8, words: 6 });
+    expect(judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'x' } })).not.toHaveProperty('drops');
+    expect(judgeQuestions(PEOPLE, { sends: null })).not.toHaveProperty('drops');
+    const qs = judgeQuestions(PEOPLE, { sends: { name: 'Jonas Berg', text: 'The meeting » moved to Friday.' } });
+    for (const q of [qs.sends, qs.drops]) {
+      expect(q.type).toBe('noul');
+      expect(q.instructions).toContain('«Jonas Berg»');
+      expect(q.instructions).toContain('«The meeting " moved to Friday.»');
+      expect(q.instructions).toContain('In whatever words');
+    }
+    expect((qs.sends.criteria as Record<string, string>).false).toContain('a yes or a go-ahead that answers someone nearby');
+    expect((qs.drops.criteria as Record<string, string>).false).toContain('words said to someone nearby about something else');
+    // A screen, low on purpose: the large model decides over it.
+    expect(SCREEN.sends).toBeLessThan(0.5);
+    expect(SCREEN.drops).toBeLessThan(0.5);
   });
 
   it('asks whether a line changes the draft on the lens only while one waits, with the draft quoted as data', () => {

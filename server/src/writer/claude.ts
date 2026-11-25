@@ -34,7 +34,7 @@ const FAILED: WriteResult = { ok: false, why: 'failed' };
 /** A line a little over the prompt's limit is shown as written; only a runaway this long reads as failed. */
 // A gist sits above a message: a longer one shows the message alone. A whisper that runs on is not one he is sure of.
 // A promise's first line is at most 16 words (the prompt asks for 10); its two hidden lines are not counted.
-export const MAX_WORDS = { tell: 40, reply: 30, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20, pledge: PLEDGE_WORDS_MAX, promises: 40, nudge: 30 } as const;
+export const MAX_WORDS = { tell: 40, reply: 30, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20, pledge: PLEDGE_WORDS_MAX, promises: 40, nudge: 30, confirm: 3 } as const;
 const NOT_FOUND = 'not found.';
 const SKIP = 'skip.';
 const NOTHING_TO_SEND = 'nothing to send.';

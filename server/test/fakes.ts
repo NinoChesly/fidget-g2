@@ -9,7 +9,7 @@ import type { Jev, JevQuestion } from '../src/jev/client';
 import type { About, Verb } from '../src/jev/questions';
 import { quoted } from '../src/quote';
 import type { AnthropicLike, StreamLike, WriteResult, Writer } from '../src/writer/claude';
-import type { WriteJob } from '../src/writer/prompts';
+import { systemFor, type WriteJob } from '../src/writer/prompts';
 
 export const NOW = new Date('2026-11-24T16:00:00Z');
 export const ZONE = 'Europe/Helsinki';
@@ -60,7 +60,7 @@ export interface JevScript {
   partial?: { for_fidget: number; person: string };
   // about: 'fact', and named, answerable, same_talk, follows, replies, edits and pledge 0.1, when left out
   judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number; replies?: number; edits?: number; pledge?: number }
-    & { sends?: number };   // sends: 0.1 when left out
+    & { sends?: number; drops?: number };   // sends and drops: 0.1 when left out
   scan?: Record<string, number>;
   cut?: { at: string; p: number };   // words still coming in: the question that ends at these words, picked with p
   continues?: number;                // a line after a question taken early: whether it carries that question on (default 0.1)
@@ -107,6 +107,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     if ('continues' in questions) out.continues = { noul: script.continues ?? 0.1 };
     for (const key of ['answerable', 'same_talk', 'follows', 'replies', 'edits', 'pledge'] as const) if (key in questions) out[key] = { noul: j[key] ?? 0.1 };
     if ('sends' in questions) out.sends = { noul: j.sends ?? 0.1 };
+    if ('drops' in questions) out.drops = { noul: j.drops ?? 0.1 };
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
@@ -191,8 +192,14 @@ export function scriptedWriter(scripts: WriteScript | WriteScript[] = {}): Write
   };
 }
 
-/** An Anthropic client whose streams write the given lines, one per request (the last one repeats). A held line waits for release(). */
-export function fakeAnthropic(lines: { words: string[]; stop?: string; hold?: boolean }[]): AnthropicLike & { calls: Record<string, unknown>[]; release(): void } {
+/**
+ * An Anthropic client whose streams write the given lines, one per request (the last one repeats). A held line waits for release().
+ * confirm: what a request of the kind `confirm` answers, when it gives one; such a request then takes no line.
+ */
+export function fakeAnthropic(
+  lines: { words: string[]; stop?: string; hold?: boolean }[], confirm: () => string | undefined = () => undefined,
+): AnthropicLike & { calls: Record<string, unknown>[]; release(): void } {
+  let used = 0;
   const calls: Record<string, unknown>[] = [];
   let waiting: (() => void)[] = [];
   return {
@@ -201,7 +208,8 @@ export function fakeAnthropic(lines: { words: string[]; stop?: string; hold?: bo
     beta: {
       messages: {
         stream(params, options): StreamLike {
-          const line = lines[Math.min(calls.length, lines.length - 1)] ?? { words: [] };
+          const decided = params.system === systemFor('confirm') ? confirm() : undefined;
+          const line = decided !== undefined ? { words: [decided] } : lines[Math.min(used++, lines.length - 1)] ?? { words: [] };
           calls.push(params);
           const signal = options?.signal;
           return {

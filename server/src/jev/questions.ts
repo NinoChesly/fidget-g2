@@ -289,21 +289,41 @@ function editsQuestion(draft: { name: string; text: string }): JevQuestion {
   };
 }
 
-/** The send by voice: the judge's bar, and the most words a line that sends may have (bench/README.md, "Follow-ups by voice"). */
-export const SENDS = { bar: 0.8, words: 6 } as const;
+/**
+ * While a draft waits and may be sent, the judge screens every line of the wearer's for a send and for a drop: at these bars or
+ * over, the writer's `confirm` decides with the talk in front of it. Low on purpose, found by measuring (bench/README.md, "The
+ * model decides: sends and drops"): a send or a drop in free words must pass, and the second model leaves what is not one.
+ */
+export const SCREEN = { sends: 0.3, drops: 0.3 } as const;
 
 /**
- * While a message the wearer has not sent yet waits on the lens: whether the line tells the assistant to send it, as it is,
- * and nothing else. The draft is in front of the judge, quoted as data.
+ * While a message the wearer has not sent yet waits on the lens: whether the line tells the assistant to send it now, as it is,
+ * in any words. The draft is in front of the judge, quoted as data.
  */
 function sendsQuestion(draft: { name: string; text: string }): JevQuestion {
   const who = quoted(draft.name);
   return {
     type: 'noul',
-    instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. Is the line the viewer telling the assistant to send that message now, as it is?`,
+    instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. In whatever words, is the viewer telling the assistant to send that message now, as it is?`,
     criteria: {
-      true: 'The line is a command to send the waiting message now, as in "Send it", "Okay, send that" or "Go ahead and send it". A word of approval or the assistant\'s name before it, as in "Perfect, send it" or "Fidget, send it", is part of the command.',
-      false: 'Anything else: not to send it, to send it later, to someone else or changed, a question about sending, what someone said or told someone, as in "He said just send it", a promise to send something later, dropping or changing the message, a new message, or talk to someone nearby.',
+      true: 'The viewer lets the waiting message go: any go-ahead, approval or yes that means it can go now, however short, as in "Ship it", "Yep, that works, off you go", "Go for it" or "Fine, let it fly". A word of approval or the assistant\'s name before it is part of it.',
+      false: 'Anything else: a yes or a go-ahead that answers someone nearby, not to send it, later, to someone else or changed, a question, what someone said, a promise to send something later, taking the message back, a new message, or a remark.',
+    },
+  };
+}
+
+/**
+ * While a message the wearer has not sent yet waits on the lens: whether the line takes it back, in any words. The draft is in
+ * front of the judge, quoted as data.
+ */
+function dropsQuestion(draft: { name: string; text: string }): JevQuestion {
+  const who = quoted(draft.name);
+  return {
+    type: 'noul',
+    instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. In whatever words, is the viewer taking that message back, so that it is not sent?`,
+    criteria: {
+      true: 'The viewer calls the waiting message off, as in "Scrap that", "No, leave him be", "On second thought, don\'t" or "Let\'s not".',
+      false: 'Anything else: sending it, changing it, a new message, a question, or words said to someone nearby about something else, even ones that sound like calling something off.',
     },
   };
 }
@@ -325,7 +345,7 @@ export function judgeQuestions(
     other?: boolean; before?: { question: string; answer: string; tell?: boolean } | null; incoming?: { name: string; text: string } | null;
     draft?: { name: string; text: string } | null;
     talk?: string[];   // the people named in the talk, offered in place of `people` for a line that names nobody
-    sends?: { name: string; text: string } | null;   // the draft that waits, when the line may send it by voice
+    sends?: { name: string; text: string } | null;   // the draft that waits, when the line may send it or drop it by voice
   } = {},
 ): Record<string, JevQuestion> {
   return {
@@ -340,7 +360,7 @@ export function judgeQuestions(
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
     ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
     ...(more.draft ? { edits: editsQuestion(more.draft) } : {}),
-    ...(more.sends ? { sends: sendsQuestion(more.sends) } : {}),
+    ...(more.sends ? { sends: sendsQuestion(more.sends), drops: dropsQuestion(more.sends) } : {}),
   };
 }
 

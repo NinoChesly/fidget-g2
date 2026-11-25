@@ -386,31 +386,58 @@ describe('a change to the draft on the lens', () => {
   });
 });
 
-describe('a draft sent by voice', () => {
+describe('a draft sent or dropped by voice: what the two models decided', () => {
+  // screened: the line was read for what it does with the draft that waits; followup: what confirm said, when it was asked.
   const up = { drafting: true, sendable: true, shows: 'draft' as const, busy: true, saysName: false };
   const SENDIT: Act = { act: 'sendit' };
+  const SCRATCH: Act = { act: 'command', command: 'scratch' };
 
-  it('starts the send of the draft that waits when the wearer says to send it, overheard, held or by name', () => {
-    expect(decide(self({ for_fidget: 0.97, verb: 'tell', sends: 0.95 }, up))).toEqual(SENDIT);
-    expect(decide(self({ for_fidget: 0.97, verb: 'tell', sends: 0.95 }, { ...up, held: true }))).toEqual(SENDIT);
-    expect(decide(self({ for_fidget: 0.97, verb: 'tell', named: 0.97, sends: 0.95 }, { ...up, saysName: true }))).toEqual(SENDIT);
-  });
-
-  it('comes before a change, a new message and a scratch', () => {
-    for (const over of [{}, { held: true }, { person: true }]) {
-      expect(decide(self({ ...TELL, sends: 0.9 }, { ...up, ...over }))).toEqual(SENDIT);
-      expect(decide(self({ edits: 0.9, sends: 0.9 }, { ...up, ...over }))).toEqual(SENDIT);
-      expect(decide(self({ for_fidget: 0.95, verb: 'scratch', sends: 0.9 }, { ...up, ...over }))).toEqual(SENDIT);
+  it('Send. starts the send of the draft that waits, overheard, held or by name, before a change, a new message or a scratch', () => {
+    for (const over of [{}, { held: true }, { saysName: true }, { person: true }]) {
+      expect(decide(self({ ...TELL, named: 0.97 }, { ...up, ...over, followup: 'send' }))).toEqual(SENDIT);
+      expect(decide(self({ edits: 0.9 }, { ...up, ...over, followup: 'send' }))).toEqual(SENDIT);
+      expect(decide(self({ for_fidget: 0.95, verb: 'scratch' }, { ...up, ...over, followup: 'send' }))).toEqual(SENDIT);
     }
   });
 
-  it('needs the bar, a draft the wearer may send, and the wearer\'s voice', () => {
-    expect(decide(self({ ...TELL, sends: 0.79 }, up))).not.toEqual(SENDIT);
-    expect(decide(self({ ...TELL, sends: 0.8 }, up))).toEqual(SENDIT);
-    expect(decide(self({ ...TELL, sends: 0.99 }, { ...up, sendable: false }))).not.toEqual(SENDIT);
-    expect(decide(self({ ...TELL, sends: 0.99 }, { ...up, sendable: undefined }))).not.toEqual(SENDIT);
-    expect(decide(other({ ...TELL, named: 0.99, sends: 0.99 }, up))).toEqual(DARK);
-    expect(decide(other({ ...TELL, named: 0.99, sends: 0.99 }, { ...up, busy: false }))).not.toEqual(SENDIT);
+  it('Drop. drops it, as a scratch does, whatever the judge read the line as', () => {
+    for (const over of [{}, { held: true }, { person: true }]) {
+      expect(decide(self({ ...TELL }, { ...up, ...over, followup: 'drop' }))).toEqual(SCRATCH);
+      expect(decide(self({ edits: 0.9 }, { ...up, ...over, followup: 'drop' }))).toEqual(SCRATCH);
+    }
+  });
+
+  it('no score of the judge sends or drops on its own: only what confirm said does', () => {
+    expect(decide(self({ ...TELL, sends: 0.99 }, up))).not.toEqual(SENDIT);
+    expect(decide(self({ for_fidget: 0.99, verb: 'scratch' }, up))).not.toEqual(SCRATCH);
+    expect(decide(self({ for_fidget: 0.99, verb: 'scratch', named: 0.99 }, { ...up, held: true }))).not.toEqual(SCRATCH);
+  });
+
+  it('Leave. neither sends nor drops: the line goes on as any other, and may still change the draft or be a new message', () => {
+    const left = { ...up, followup: 'leave' as const };
+    expect(decide(self({ for_fidget: 0.99, verb: 'scratch' }, left))).toEqual(DARK);
+    expect(decide(self({ for_fidget: 0.99, verb: 'scratch', named: 0.99 }, { ...left, held: true }))).toEqual({ act: 'world', quiet: false });
+    expect(decide(self({ edits: 0.9 }, left))).toEqual({ act: 'tell', overheard: true, edit: true });
+    expect(decide(self({ ...TELL }, { ...left, held: true, person: true }))).toEqual({ act: 'tell', overheard: false });
+    expect(decide(self({ for_fidget: 0.99, verb: 'off_record' }, left))).toEqual({ act: 'command', command: 'off_record' });
+  });
+
+  it('sending by voice off: Send. is nothing, and only Drop. drops; a draft not read so (on its way, rewritten) drops on a scratch, as before', () => {
+    const off = { ...up, sendable: false };
+    expect(decide(self({ ...TELL }, { ...off, followup: 'send' }))).not.toEqual(SENDIT);
+    expect(decide(self({ ...TELL }, { ...off, followup: 'drop' }))).toEqual(SCRATCH);
+    expect(decide(self({ for_fidget: 0.99, verb: 'scratch' }, off))).not.toEqual(SCRATCH);
+    expect(decide(self({ ...TELL }, { ...up, sendable: undefined, followup: 'send' }))).not.toEqual(SENDIT);
+    expect(decide(self({ for_fidget: 0.3, verb: 'scratch' }, { ...up, sendable: undefined }))).toEqual(SCRATCH);
+  });
+
+  it('never for another voice, whatever is said', () => {
+    for (const followup of ['send', 'drop'] as const) {
+      expect(decide(other({ ...TELL, named: 0.99 }, { ...up, followup }))).toEqual(DARK);
+      const act = decide(other({ ...TELL, named: 0.99 }, { ...up, busy: false, followup }));
+      expect(act).not.toEqual(SENDIT);
+      expect(act).not.toEqual(SCRATCH);
+    }
   });
 });
 

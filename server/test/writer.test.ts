@@ -885,3 +885,42 @@ describe('a message to send, in context', () => {
     expect(s).not.toContain('The recent messages are there only so the message fits the conversation.');
   });
 });
+
+describe('what a line does with the draft that waits: confirm', () => {
+  const CONFIRM: WriteJob = {
+    kind: 'confirm', said: 'Go ahead.', to: 'Mia Korhonen', network: 'telegram', draft: "I'm ten minutes late.", now: '2026-11-24T16:00:00Z',
+    talk: [
+      { who: 'wearer', text: "Tell Mia I'm ten minutes late.", secs: 9 },
+      { who: 'other', text: 'Can I borrow your pen for a second?', secs: 3 },
+    ],
+  };
+
+  it('asks for exactly Send., Drop. or Leave., by what the line means and not by its words, with Leave. whenever it is not clear', () => {
+    const s = systemFor('confirm');
+    for (const part of [
+      'Reply with exactly one of: Send. Drop. Leave.',
+      'Send. when the wearer is telling the assistant to send this message now, as it is, in any words',
+      'Drop. when the wearer is taking this message back, so that it is not sent, in any words',
+      'Leave. for everything else, and whenever it is not clear that the wearer is speaking to the assistant about this message',
+      '« »',
+    ]) expect(s).toContain(part);
+    expect(s).not.toMatch(/claude|anthropic|\bAI\b/iu);
+  });
+
+  it('quotes the draft and to whom, the talk of the last 90 seconds by voice and seconds before, the line and the time', () => {
+    const u = userFor(CONFIRM, 'UTC');
+    expect(u).toContain("The message to «Mia Korhonen» on telegram, written and waiting, not sent: «I'm ten minutes late.»");
+    expect(u).toContain("- 9 s before, the wearer: «Tell Mia I'm ten minutes late.»");
+    expect(u).toContain('- 3 s before, someone else: «Can I borrow your pen for a second?»');
+    expect(u).toContain('The line the wearer just said: «Go ahead.»');
+    expect(u).toContain('It is now Tuesday 24 November 2026, 16:00 (UTC).');
+    expect(userFor({ ...CONFIRM, talk: [] }, 'UTC')).toContain('Nothing else was said around the wearer in the last 90 seconds.');
+  });
+
+  it('comes back as the one word written, and a runaway as failed', async () => {
+    const one = fakeClient([{ deltas: ['Send', '.'] }]);
+    expect(await createWriter({ client: one, zone: 'UTC', hedgeMs: 0 }).write(CONFIRM, () => {})).toEqual({ ok: true, text: 'Send.' });
+    const long = fakeClient([{ deltas: ['It seems the wearer wants it sent.'] }]);
+    expect(await createWriter({ client: long, zone: 'UTC', hedgeMs: 0 }).write(CONFIRM, () => {})).toEqual({ ok: false, why: 'failed' });
+  });
+});

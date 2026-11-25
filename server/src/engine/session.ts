@@ -385,22 +385,28 @@ export class Session {
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
       incoming: this.shows() === 'incoming' ? this.came : null,
       draft: this.draft && { person: this.draft.person, text: this.draft.text },
-      sendable: this.sendable(turn),
+      ...this.followable(turn),
     };
   }
 
   /**
-   * Whether the draft that waits may be sent by voice for this line: sending by voice is on, the draft is written whole and
-   * nothing is writing or rewriting a message, no send is out, and it was not just sent by voice. Remembers which draft it was.
+   * Whether the draft that waits may be sent or dropped by voice for this line: the draft is written whole and nothing is writing
+   * or rewriting a message, no send is out, and it was not just sent by voice. true: sent or dropped; false: only dropped, since
+   * sending by voice is off; undefined: neither. Remembers which draft it was.
    */
-  private sendable(turn: Turn): boolean {
+  private sendable(turn: Turn): boolean | undefined {
     const d = this.draft;
     const now = this.deps.now().getTime();
     const held = this.sentByVoice !== null && this.sentByVoice.id === d?.id && now - this.sentByVoice.at < SENDIT_HOLD_MS;
     const writing = [...this.running].some((t) => t !== turn && t.writing && !this.dead.has(t));
-    if (this.deps.voiceSend === false || !d || this.sending > 0 || this.offRecord || held || writing) return false;
+    if (!d || this.sending > 0 || this.offRecord || held || writing) return undefined;
     this.sendsDraft.set(turn, d.id);
-    return true;
+    return this.deps.voiceSend !== false;
+  }
+
+  private followable(turn: Turn): Pick<Around, 'sendable'> {
+    const sendable = this.sendable(turn);
+    return sendable === undefined ? {} : { sendable };
   }
 
   /** A line of the wearer's being worked on, a draft that waits or a send that is out: a whisper is never in the way of these. */
@@ -568,7 +574,9 @@ export class Session {
     const before = { talk: this.talk.recent(), lastSelf: this.talk.lastSelf(), all: this.talk.all() };
     if (heard && text.trim() !== '') this.talk.add(who, text.trim());
     const words = text.trim().split(/\s+/).filter(Boolean).length;
-    if (words === 0 || (words < 2 && !held && !onlyName(text))) {
+    // A heard line of one word is mostly a fragment: only the wearer's, while a draft waits or a new message is up, is judged.
+    const oneWord = who === 'self' && (this.draft !== null || this.shows() === 'incoming');
+    if (words === 0 || (words < 2 && !held && !onlyName(text) && !oneWord)) {
       if (started) this.kill(started);
       this.calm();
       return;
@@ -684,7 +692,7 @@ export class Session {
       case 'sendit': {
         // Only for the draft it was judged for, and only while it may still be sent: one `sendit` for one line, and nothing else.
         const id = this.sendsDraft.get(turn);
-        if (id !== undefined && this.draft?.id === id && this.sendable(turn)) {
+        if (id !== undefined && this.draft?.id === id && this.sendable(turn) === true) {
           this.sentByVoice = { id, at: this.deps.now().getTime() };
           this.emit({ t: 'sendit', id });
         }
