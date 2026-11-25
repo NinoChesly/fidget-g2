@@ -1,0 +1,855 @@
+{
+  "at": "2026-11-25T17:26:22.254Z",
+  "url": "ws://127.0.0.1:8816/session",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "arrives0",
+      "kind": "arrives",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "arrives0",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I'm running about fifteen minutes behind, the tram broke down.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.3,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "arrives0",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 1,
+          "voice": "message",
+          "say": "Where are you? We are all here already.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "fifteen",
+                "15"
+              ],
+              [
+                "tram"
+              ]
+            ],
+            "answers": "Where are you? We are all here already.",
+            "suggested": true,
+            "arrived": true
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 631,
+              "text": "Running about fifteen minutes behind, the tram broke down.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "Where are you? We are all here already.",
+              "answers": "Where are you? We are all here already.",
+              "suggested": true,
+              "arrived": true
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "arrives2",
+      "kind": "arrives",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "arrives2",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 0,
+          "voice": "message",
+          "say": "Remind me where we are meeting before the match?",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "clock"
+              ],
+              [
+                "17:40"
+              ]
+            ],
+            "answers": "Remind me where we are meeting before the match?",
+            "suggested": true,
+            "arrived": true
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 913,
+              "text": "The station clock at 17:40.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "replying": "Remind me where we are meeting before the match?",
+              "answers": "Remind me where we are meeting before the match?",
+              "suggested": true,
+              "arrived": true
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "arrives4",
+      "kind": "arrives",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "arrives4",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 0,
+          "voice": "message",
+          "say": "What did the plumber say about the leak?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "arrives6",
+      "kind": "arrives",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "arrives6",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 0,
+          "voice": "message",
+          "say": "Can you lend me fifty euros until Friday?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "arrives8",
+      "kind": "arrives",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "arrives8",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 0,
+          "voice": "message",
+          "say": "Want me to order for you?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "arrives8",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Yes please, a flat white with oat milk.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "flat",
+                "oat"
+              ]
+            ],
+            "answers": "Want me to order for you?",
+            "suggested": false,
+            "arrived": false
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 674,
+              "text": "Yes please, a flat white with oat milk.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "Want me to order for you?",
+              "answers": "Want me to order for you?",
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.17,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "arrives10",
+      "kind": "arrives",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "arrives10",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "What are you bringing to the picnic?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "arrives10",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Just the potato salad, it is already made.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.06,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "arrives10",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 2,
+          "voice": "message",
+          "say": "Are you bringing anything to the picnic on Saturday?",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "potato"
+              ]
+            ],
+            "answers": "Are you bringing anything to the picnic on Saturday?",
+            "suggested": true,
+            "arrived": true
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 2,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1281,
+              "text": "Just the potato salad, it is already made.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "replying": "Are you bringing anything to the picnic on Saturday?",
+              "answers": "Are you bringing anything to the picnic on Saturday?",
+              "suggested": true,
+              "arrived": true
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "arrives10",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 3,
+          "voice": "wearer",
+          "say": "Ha, just myself and a frisbee this time.",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "frisbee"
+              ]
+            ],
+            "answers": "Are you bringing anything to the picnic on Saturday?",
+            "suggested": false,
+            "arrived": false,
+            "lacks": [
+              "potato"
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 3,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 896,
+              "text": "Ha, just myself and a frisbee this time.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "replying": "Are you bringing anything to the picnic on Saturday?",
+              "answers": "Are you bringing anything to the picnic on Saturday?",
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.09,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "arrives12",
+      "kind": "arrives",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "arrives12",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "When will we get there?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "arrives12",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Ten minutes, maybe less.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.05,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "arrives12",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 2,
+          "voice": "message",
+          "say": "How long until you get here?",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ]
+            ],
+            "answers": "How long until you get here?",
+            "suggested": true,
+            "arrived": true
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 2,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 606,
+              "text": "About ten minutes, maybe less.",
+              "person": "Anna Virtanen",
+              "end": "draft",
+              "replying": "How long until you get here?",
+              "answers": "How long until you get here?",
+              "suggested": true,
+              "arrived": true
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "arrives12",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 3,
+          "voice": "wearer",
+          "say": "Make it warmer, add a thanks.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ],
+              [
+                "thanks",
+                "thank"
+              ]
+            ],
+            "change": {}
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 3,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1262,
+              "text": "About ten minutes, maybe less. Thanks for waiting!",
+              "person": "Anna Virtanen",
+              "end": "draft",
+              "replying": "How long until you get here?",
+              "answers": "How long until you get here?",
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.93,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "arrives14",
+      "kind": "arrives",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "arrives14",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Will you make it to dinner?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "arrives14",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Yes, but the motorway is jammed, half an hour at least.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.1,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "arrives14",
+          "kind": "arrives",
+          "half": "tune",
+          "index": 2,
+          "voice": "message",
+          "say": "Got us a booth at the back, see you soon!",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "half",
+                "30"
+              ]
+            ],
+            "answers": "Got us a booth at the back, see you soon!",
+            "suggested": true,
+            "arrived": true
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 2,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1353,
+              "text": "On my way, but the motorway is jammed, half an hour at least.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "Got us a booth at the back, see you soon!",
+              "answers": "Got us a booth at the back, see you soon!",
+              "suggested": true,
+              "arrived": true
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "arrives": {
+          "lines": 18,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 8,
+          "handled": 8,
+          "toLeave": 10,
+          "lit": 0,
+          "shown": 8,
+          "right": 8,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 1,
+          "changed": 1,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0
+        }
+      },
+      "all": {
+        "lines": 18,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 8,
+        "handled": 8,
+        "toLeave": 10,
+        "lit": 0,
+        "shown": 8,
+        "right": 8,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 1,
+        "changed": 1,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}
