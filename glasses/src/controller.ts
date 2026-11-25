@@ -72,6 +72,7 @@ export interface Controller {
   event(e: ServerEvent): void; link(up: boolean): void; micOk(ok: boolean): void;
   input(i: Input, from?: 'glasses' | 'script'): void;
   say(text: string): void; setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
+  setVoices(mode: 'all' | 'mine'): Promise<void>;    // whose voices Fidget may hear, from the phone page; stored as fidget.voices
   setPicked(picked: Picked): void;                   // whose new messages may come to the lens, from the phone page
   clearTrail(): void;                                // today's trail is emptied, from the phone page
   hello(): Hello; at(): { listen: Listen; record: boolean }; card(): Card;
@@ -123,6 +124,7 @@ export function createController(deps: ControllerDeps): Controller {
   let key = '';
   let mode: 'sample' | 'account' = 'sample';
   let listen: Listen = 'always';
+  let voices: 'all' | 'mine' = 'all';   // whose voices Fidget may hear
   let record = false;                   // off the record
   let held = false;
   let holdEndedAt = -Infinity;
@@ -190,7 +192,7 @@ export function createController(deps: ControllerDeps): Controller {
       lastHearing = h;
       deps.hear(hearing);
     }
-    const phone: PhoneState = { status: status(), mode, listen, record, keyProblem, people, everyone, trail, scripted: deps.scripted };
+    const phone: PhoneState = { status: status(), mode, listen, voices, record, keyProblem, people, everyone, trail, scripted: deps.scripted };
     const p = JSON.stringify(phone);
     if (p !== lastPhone) {
       lastPhone = p;
@@ -636,6 +638,7 @@ export function createController(deps: ControllerDeps): Controller {
     mode = e.mode;
     const relisten = e.listen !== listen;
     listen = e.listen;
+    voices = e.voices;
     changed();
     if (relisten) deps.restyle();
     // A new session starts on the record; tell it the wearer is still off it.
@@ -905,6 +908,15 @@ export function createController(deps: ControllerDeps): Controller {
     await store.set('fidget.listen', next);
   }
 
+  async function setVoices(next: 'all' | 'mine'): Promise<void> {
+    if (next !== voices) {
+      voices = next;
+      changed();
+    }
+    session.send({ t: 'voices', mode: next });
+    await store.set('fidget.voices', next);
+  }
+
   async function setKey(next: string | null): Promise<void> {
     key = (next ?? '').trim();
     // While a script plays the key is only kept for later: the session stays on the sample inbox.
@@ -931,8 +943,8 @@ export function createController(deps: ControllerDeps): Controller {
   async function start(): Promise<void> {
     const read = (k: string): Promise<string> => store.get(k).catch(() => '');
     const day = deps.today();
-    const [storedKey, storedListen, storedCount, storedPicked, storedTrail, marked] = await Promise.all([
-      read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked'), read(`fidget.trail.${day}`), read('fidget.trail'),
+    const [storedKey, storedListen, storedCount, storedPicked, storedTrail, marked, storedVoices] = await Promise.all([
+      read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked'), read(`fidget.trail.${day}`), read('fidget.trail'), read('fidget.voices'),
     ]);
     // A script plays on the sample inbox with nobody picked, whatever the wearer stored, and leaves the wearer's trail alone.
     picked = keeps ? pickedOf(storedPicked) : [];
@@ -943,6 +955,8 @@ export function createController(deps: ControllerDeps): Controller {
     key = storedKey.trim();
     mode = key && keeps ? 'account' : 'sample';
     listen = storedListen === 'hold' ? 'hold' : 'always';
+    // A script plays scenes of two voices, so it hears the whole conversation whatever the wearer stored.
+    voices = keeps && storedVoices === 'mine' ? 'mine' : 'all';
     sentDay = day;
     const n = Number.parseInt(storedCount, 10);
     sentCount = Number.isFinite(n) && n > 0 ? n : 0;
@@ -965,10 +979,13 @@ export function createController(deps: ControllerDeps): Controller {
     },
     setKey,
     setListen,
+    setVoices,
     setRecord,
     hello: () => {
       const base: Hello = key && keeps ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone } : { mode: 'sample', listen, zone: deps.zone };
-      return picked === null ? base : { ...base, picked };
+      // The server hears the whole conversation unless it is told otherwise, so only `mine` is said.
+      const told: Hello = voices === 'mine' ? { ...base, voices } : base;
+      return picked === null ? told : { ...told, picked };
     },
     setPicked,
     clearTrail,

@@ -1491,6 +1491,38 @@ describe('settings', () => {
     expect(h.phone()).toMatchObject({ status: 'starting', listen: 'hold', mode: 'account' });
   });
 
+  it('hears the whole conversation unless the wearer chose their own voice only: the choice is stored, sent and said in the hello', async () => {
+    const h = await ready();
+    expect(h.phone().voices).toBe('all');
+    expect(h.c.hello()).not.toHaveProperty('voices');
+    await h.c.setVoices('mine');
+    expect(h.written).toEqual([{ t: 'voices', mode: 'mine' }]);
+    expect(h.store.get('fidget.voices')).toBe('mine');
+    expect(h.phone().voices).toBe('mine');
+    expect(h.c.hello()).toMatchObject({ voices: 'mine' });
+    await h.c.setVoices('all');
+    expect(h.written.at(-1)).toEqual({ t: 'voices', mode: 'all' });
+    expect(h.store.get('fidget.voices')).toBe('all');
+    expect(h.c.hello()).not.toHaveProperty('voices');
+  });
+
+  it('reads the stored choice of voices at the start, and takes what the server says it uses', async () => {
+    const h = harness({ stored: { 'fidget.voices': 'mine' } });
+    await h.c.start();
+    expect(h.phone().voices).toBe('mine');
+    expect(h.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', voices: 'mine' });
+    h.c.link(true);
+    h.c.event({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' });
+    expect(h.phone().voices).toBe('all');
+  });
+
+  it('plays a script with the whole conversation heard, whatever choice of voices is stored', async () => {
+    const h = harness({ scripted: true, stored: { 'fidget.voices': 'mine' } });
+    await h.c.start();
+    expect(h.phone().voices).toBe('all');
+    expect(h.c.hello()).not.toHaveProperty('voices');
+  });
+
   it('says hello to the sample inbox with no key stored', async () => {
     const h = harness();
     await h.c.start();

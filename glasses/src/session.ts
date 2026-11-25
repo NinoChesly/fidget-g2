@@ -17,7 +17,7 @@ export interface WebSocketLike {
   close(): void;
 }
 
-export interface Hello { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all' }
+export interface Hello { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine' }
 export interface Session { send(msg: ClientMessage): boolean; audio(pcm: Uint8Array): void; reconnect(): void; close(): void }
 
 const OPEN = 1;

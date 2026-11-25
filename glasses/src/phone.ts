@@ -4,14 +4,14 @@ import { clock, firstName, networkName } from './words';
 
 export type PhoneStatus = 'starting' | 'listening' | 'hold' | 'offrecord' | 'offline' | 'notsetup' | 'paused' | 'nomic' | 'nohear';
 export interface PhoneState {
-  status: PhoneStatus; mode: 'sample' | 'account'; listen: 'always' | 'hold'; record: boolean; keyProblem: 'none' | 'refused' | 'plan';
+  status: PhoneStatus; mode: 'sample' | 'account'; listen: 'always' | 'hold'; voices: 'all' | 'mine'; record: boolean; keyProblem: 'none' | 'refused' | 'plan';
   people: { chat: string; name: string; network: string; picked: boolean }[];   // the recent direct chats
   everyone: boolean;
   trail: TrailEntry[];   // newest first
   scripted: boolean;     // a script plays: the sample inbox is used, whatever key is saved
 }
 export interface PhoneActions {
-  say(text: string): void; setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setRecord(off: boolean): void;
+  say(text: string): void; setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void; setRecord(off: boolean): void;
   setPicked(picked: string[] | 'all'): void; clearTrail(): void;
 }
 

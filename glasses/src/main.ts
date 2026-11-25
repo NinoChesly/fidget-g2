@@ -101,6 +101,7 @@ async function main(): Promise<void> {
     say: (text: string) => controller?.say(text),
     setKey: (key: string | null) => void controller?.setKey(key),
     setListen: (mode: 'always' | 'hold') => void controller?.setListen(mode),
+    setVoices: (mode: 'all' | 'mine') => void controller?.setVoices(mode),
     setRecord: (off: boolean) => controller?.setRecord(off),
     setPicked: (picked: string[] | 'all') => controller?.setPicked(picked),
     clearTrail: () => controller?.clearTrail(),
