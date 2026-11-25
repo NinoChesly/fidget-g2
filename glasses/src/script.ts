@@ -135,8 +135,6 @@ function voice(): Step[] {
 const HOUR = 3_600_000;
 const DARK_REST = 2500;   // the lens rests dark between the moments, so each comes to a dark lens, and the clock moves on only then
 const promises: Step[] = [
-  // the splash still has the lens at the first script's start: nothing of his shows until it is the app's
-  { rest: 2500 },
   // the wearer promises a friend something, with a time
   friend('Can you send me the photos from Saturday?'), { dark: TALK_MS },
   me("Sure, I'll send them to you in an hour."), { until: 'pledge' }, { rest: 2500 }, { until: 'dark' }, { rest: DARK_REST },
@@ -548,8 +546,9 @@ export async function playScripts(names: string[], c: ScriptsHost, clock: Clock,
       continue;
     }
     if (c.record()) c.setRecord(false);
-    // The tour's own card is the tour waiting: the lens is free for a script, as when it is dark.
-    await waitFor(clock, () => c.card().k === 'dark' || c.card().k === 'tour', DARK_MS);
+    // The tour's own card is the tour waiting: the lens is free for a script, as when it is dark. Under the splash the card
+    // is dark too, but the lens is the splash's and a hold would not be taken, so the splash must be over first.
+    await waitFor(clock, () => (c.card().k === 'dark' || c.card().k === 'tour') && c.tour?.().lens !== 'G0', DARK_MS);
     await pause(clock, GAP_MS);
     if (name.startsWith('tour')) {
       if (toured) await c.fresh?.();

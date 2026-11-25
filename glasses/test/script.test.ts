@@ -467,6 +467,22 @@ describe('playScripts', () => {
     expect(fresh).toEqual(['at 2']);
   });
 
+  it('waits for the splash to end before the first script, though the card under it is dark', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    let lens = 'G0';
+    fake.host.tour = () => ({ lens, phone: null });
+    const log: string[] = [];
+    void playScripts(['one'], fake.host, clock, (l) => log.push(l), { one: [{ say: 'First.' }] });
+    await run(clock, 3000);
+    expect(fake.said).toEqual([]);
+    lens = 'off';
+    const overAt = clock.now();
+    await run(clock, 2200);
+    expect(fake.said.map((s) => s.text)).toEqual(['First.']);
+    expect(fake.said[0].at - overAt).toBeGreaterThanOrEqual(2000);
+  });
+
   it('puts the wearer back on the record before the next script', async () => {
     const clock = fakeClock();
     const fake = fakeHost(clock);
@@ -706,6 +722,10 @@ describe('SCRIPTS', () => {
       expect(said.every((x) => x.heard === true && x.who !== undefined)).toBe(true);
       expect(said.some((x) => x.who === 'other')).toBe(true);
       expect(said.some((x) => /fidget/i.test(x.say))).toBe(false);
+    });
+
+    it('begins with its first line: the runner waits out the splash, so no rest is needed before it', () => {
+      expect(steps[0]).toMatchObject({ say: expect.any(String) });
     });
 
     it('waits for each promise whole, and for a dark lens after a line that is none', () => {

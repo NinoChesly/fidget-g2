@@ -70,7 +70,7 @@ describe('the copy, one case per row', () => {
     ['sent', { k: 'sent', person: mias, text: 'Running ten minutes late, sorry!', at: '2026-11-24T14:32:00Z', sample: false, count: 3 },
       row({ title: [`${M}Sent to Mia`, 4], mark: 'sent', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['14:32. That makes 3 sent today.', 2], pose: 'done', frame: 1 })],
     ['sent, sample', { k: 'sent', person: mia, text: 'Running ten minutes late, sorry!', at: '2026-11-24T14:32:00Z', sample: true, count: 0 },
-      row({ title: [`${M}Sent to Mia`, 4], mark: 'sent', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['Sample inbox. Nothing left the glasses.', 2], pose: 'done', frame: 1 })],
+      row({ title: [`${M}Sent to Mia`, 4], mark: 'sent', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['Sample inbox. No real message was sent.', 2], pose: 'done', frame: 1 })],
     ['failed, certain', { k: 'failed', person: mia, text: 'Running ten minutes late, sorry!', certain: true },
       row({ title: [`${M}Not sent`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['It did not go. Say it again.', 4], hint: 'swipe: close', pose: 'lost' })],
     ['failed, not certain', { k: 'failed', person: mia, text: 'Running ten minutes late, sorry!', certain: false },
