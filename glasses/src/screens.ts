@@ -227,7 +227,7 @@ function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
   ];
   return {
     title: 'Today', mark: null, right: line(`${card.i} of ${card.n}`, 1), words: '', wordsLevel: 0, pace: 0,
-    hint: `swipe: older, newer${DOT}tap: close`,
+    hint: `up: older${DOT}down: newer${DOT}tap: close`,
     chat: { cards, source: cards.length - 1, time: line(clock(e.at, at.zone), 1) },
   };
 }

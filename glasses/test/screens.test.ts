@@ -836,7 +836,7 @@ describe('today', () => {
       source: 1,
       time: { text: '14:05', level: 1 },
     });
-    expect(s.hint).toBe('swipe: older, newer  ·  tap: close');
+    expect(s.hint).toBe('up: older  ·  down: newer  ·  tap: close');
   });
 
   it('shows only what came back when nothing was said, as for a new message', () => {

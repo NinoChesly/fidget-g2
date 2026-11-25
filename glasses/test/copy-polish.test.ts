@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Pledge } from '@fidget/shared';
 import { mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
+import { pretextMeasure } from '../src/renderer';
+import { screenFor } from '../src/screens';
 import type { Art, TrailEntry } from '../src/types';
 
 // What a person reads on the lens or the phone never names Claude or its maker, never says AI, has no em dash and never says "the first".
@@ -81,5 +83,21 @@ describe('the phone page, in every state', () => {
       "That doesn't look like a Chesly key.", 'Playing…', 'Show fewer', 'Fidget is reading your own messages.', 'A script is playing, so Fidget uses the sample inbox, whatever key is saved.',
     ]) expect(all).toContain(line);
     for (const text of seen) expect(text.match(BANNED)?.[0] ?? null).toBeNull();
+  });
+});
+
+describe('the lens copy, by the lens\'s own measure', () => {
+  const AT = { now: new Date('2026-11-25T15:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
+  const HINT_CUT = 356;   // the hint's box, 8 px in: it ends short of Fidget's corner at x 376
+  const entry: TrailEntry = { at: '2026-11-25T14:05:00Z', said: "Tell Mia I'm ten minutes late.", who: 'Mia Korhonen', net: 'telegram', text: "Sent to Mia: I'm ten minutes late.", kind: 'sent' };
+
+  it("Today's hint says which swipe goes where, as the hints of the other cards do, and fits its box whole (314 of 356 px)", () => {
+    const hint = screenFor({ k: 'today', entry, i: 2, n: 3 }, AT).hint;
+    expect(hint).toBe('up: older  ·  down: newer  ·  tap: close');
+    expect(pretextMeasure.width(hint)).toBe(314);
+    expect(pretextMeasure.width(hint)).toBeLessThanOrEqual(HINT_CUT);
+    // a card that is leaving says tap: keep it, and nothing of an empty trail changes
+    expect(screenFor({ k: 'today', entry, i: 2, n: 3, leaving: true }, AT).hint).toBe('tap: keep it');
+    expect(screenFor({ k: 'today', entry: null, i: 0, n: 0 }, AT).hint).toBe('tap: close');
   });
 });
