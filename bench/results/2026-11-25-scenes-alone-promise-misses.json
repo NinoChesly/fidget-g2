@@ -1,0 +1,439 @@
+{
+  "at": "2026-11-25T17:17:41.092Z",
+  "url": "ws://127.0.0.1:8817/session",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "promises68",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises68",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "This coffee is too hot.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises68",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "By the way, I'll return your umbrella tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 850,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "By the way, I'll return your umbrella tomorrow.",
+              "firstWordsMs": 850,
+              "text": "They return your umbrella tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "1d9029cd-9987-472a-922f-dc9515a4fb18",
+                "text": "They return your umbrella tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T19:17:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.14,
+              "answerable": 0.01,
+              "same_talk": 0.8,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "1d9029cd-9987-472a-922f-dc9515a4fb18",
+                "text": "They return your umbrella tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T19:17:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 850,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises-last6",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises-last6",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Is Leo still waiting for his drill?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises-last6",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Yes, Leo gets his drill back from me on Friday.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": "Leo Salminen",
+            "due": {
+              "weekday": 5,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.18,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": "Leo Salminen",
+                "due": {
+                  "weekday": 5,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "promises": {
+          "lines": 4,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 2,
+          "lit": 0,
+          "shown": 0,
+          "right": 0,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 2,
+          "kept": 1,
+          "toSkip": 2,
+          "keptWrongly": 0,
+          "mineRight": 1,
+          "personRight": 1,
+          "dueRight": 1,
+          "cardRight": 1,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0
+        }
+      },
+      "all": {
+        "lines": 4,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 2,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 2,
+        "kept": 1,
+        "toSkip": 2,
+        "keptWrongly": 0,
+        "mineRight": 1,
+        "personRight": 1,
+        "dueRight": 1,
+        "cardRight": 1,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 1,
+        "p50": 850,
+        "p90": 850,
+        "max": 850
+      },
+      "errors": [],
+      "misses": [
+        {
+          "scene": "promises-last6",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Yes, Leo gets his drill back from me on Friday.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": "Leo Salminen",
+            "due": {
+              "weekday": 5,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.18,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": "Leo Salminen",
+                "due": {
+                  "weekday": 5,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}

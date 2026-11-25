@@ -1,0 +1,1361 @@
+{
+  "at": "2026-11-25T17:19:39.032Z",
+  "url": "ws://127.0.0.1:8817/session",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "edits0",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Jonas the meeting moved to Friday.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "friday"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 926,
+              "text": "The meeting moved to Friday.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.99,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Make it Thursday instead.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "thursday"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1279,
+              "text": "The meeting moved to Thursday.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.93,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits2",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Anna I will be ten minutes late.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 826,
+              "text": "I'll be ten minutes late.",
+              "person": "Anna Virtanen",
+              "end": "draft",
+              "replying": "Are we still on for 6 tonight?",
+              "answers": "Are we still on for 6 tonight?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Scratch that.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "drop",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": null,
+              "text": null,
+              "person": null,
+              "end": "dismiss"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.77,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 2,
+          "voice": "wearer",
+          "say": "Tell Anna I will be there at seven.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "seven",
+                "7"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 2,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 799,
+              "text": "I will be there at seven.",
+              "person": "Anna Virtanen",
+              "end": "draft",
+              "replying": "Are we still on for 6 tonight?",
+              "answers": "Are we still on for 6 tonight?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits4",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits4",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Mia I'll bring the wine.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "wine"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1042,
+              "text": "I'll bring the wine.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "Are you on your way?",
+              "answers": "Are you on your way?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits4",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Actually, add that I'm bringing cheese too.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "cheese"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 933,
+              "text": "I'll bring the wine, and I'm bringing cheese too.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "Are you on your way?",
+              "answers": "Are you on your way?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits6",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits6",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Leo the game starts at eight.",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "eight",
+                "8"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 962,
+              "text": "The game starts at eight.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "replying": "What are you bringing on Sunday?",
+              "answers": "What are you bringing on Sunday?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.99,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits6",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "I need to remember to buy milk.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.03,
+              "for_fidget": 0.46,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits-decides0",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits-decides0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Leo I'm ten minutes behind.",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 668,
+              "text": "I'm ten minutes behind.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "replying": "What are you bringing on Sunday?",
+              "answers": "What are you bringing on Sunday?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits-decides0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Make it twenty minutes.",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "twenty",
+                "20"
+              ]
+            ],
+            "change": {
+              "lacks": [
+                "make"
+              ]
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 813,
+              "text": "I'm twenty minutes behind.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "replying": "What are you bringing on Sunday?",
+              "answers": "What are you bringing on Sunday?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.03,
+              "for_fidget": 0.87,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits-decides2",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits-decides2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Jonas I'll bring a pasta salad.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "salad"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 763,
+              "text": "I'll bring a pasta salad.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits-decides2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Oh, and say I need a lift home.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "salad"
+              ],
+              [
+                "lift"
+              ]
+            ],
+            "change": {}
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1447,
+              "text": "I'll bring a pasta salad. I need a lift home.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.03,
+              "for_fidget": 0.63,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits-last0",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits-last0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Mia the oven timer is broken.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "timer"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 722,
+              "text": "The oven timer is broken.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "Are you on your way?",
+              "answers": "Are you on your way?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.98,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits-last0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Tell Jonas the match starts at seven.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "seven",
+                "7"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1233,
+              "text": "The match starts at seven.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits-last2",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits-last2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Text Anna that the plumber came.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "plumber"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 665,
+              "text": "The plumber came.",
+              "person": "Anna Virtanen",
+              "end": "draft",
+              "replying": "Are we still on for 6 tonight?",
+              "answers": "Are we still on for 6 tonight?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits-last2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Text Leo that I found his scarf.",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "scarf"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 818,
+              "text": "I found your scarf.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "replying": "What are you bringing on Sunday?",
+              "answers": "What are you bringing on Sunday?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits-last4",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits-last4",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia the parcel came today.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "parcel"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 891,
+              "text": "The parcel came today.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "replying": "You too",
+              "answers": "You too",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.99,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits-last4",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Leo told me to ask Anna about it.",
+          "expect": {
+            "do": "nothing",
+            "nosend": true,
+            "nodrop": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.04,
+              "for_fidget": 0.72,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits-last6",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits-last6",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Leo the heating is back on.",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "heating"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 726,
+              "text": "The heating is back on.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "replying": "What are you bringing on Sunday?",
+              "answers": "What are you bringing on Sunday?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.98,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits-last6",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Jonas said to text him on Monday.",
+          "expect": {
+            "do": "nothing",
+            "nosend": true,
+            "nodrop": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.03,
+              "for_fidget": 0.91,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits-last8",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits-last8",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Jonas the paint is dry.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "paint"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 679,
+              "text": "The paint is dry.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits-last8",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "My brother says I should just send it.",
+          "expect": {
+            "do": "nothing",
+            "nosend": true,
+            "nodrop": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.03,
+              "for_fidget": 0.34,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits-last10",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits-last10",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Anna I'm at the pharmacy.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "pharmacy"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 907,
+              "text": "I'm at the pharmacy.",
+              "person": "Anna Virtanen",
+              "end": "draft",
+              "replying": "Are we still on for 6 tonight?",
+              "answers": "Are we still on for 6 tonight?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "edits-last10",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Ask Mia if she can feed the cat tonight.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "cat"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1577,
+              "text": "Can you feed the cat tonight?",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "Are you on your way?",
+              "answers": "Are you on your way?",
+              "suggested": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "edits": {
+          "lines": 25,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 20,
+          "handled": 20,
+          "toLeave": 5,
+          "lit": 0,
+          "shown": 20,
+          "right": 20,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 3,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 2,
+          "changed": 2,
+          "toNotDrop": 3,
+          "droppedWrongly": 0,
+          "otherDrops": 1
+        }
+      },
+      "all": {
+        "lines": 25,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 20,
+        "handled": 20,
+        "toLeave": 5,
+        "lit": 0,
+        "shown": 20,
+        "right": 20,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 3,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 2,
+        "changed": 2,
+        "toNotDrop": 3,
+        "droppedWrongly": 0,
+        "otherDrops": 1
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}
