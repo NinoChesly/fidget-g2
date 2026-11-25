@@ -62,6 +62,14 @@ const TELL_SYSTEM = [
   'Reply with the message only, or with Nothing to send.',
 ].join('\n');
 
+// "Oh, and say I need a lift home." to "I'll bring a salad." came back as "I need a lift home." in 2 of 5: "say" read as the whole message.
+const CHANGE_RULE = [
+  'The wearer\'s words are a change to it, not the message: write the whole message again with the change made, and keep everything else it says.',
+  'An addition, as in "and say", "add that", "also" or "oh, and", is added to it, and all it said stays.',
+  'A change to one thing (a number, a time, a word) changes only that. A removal takes out only that.',
+  'Only "say ... instead", or a whole new message, replaces it.',
+].join(' ');
+
 const SUMMARY_SYSTEM = [
   'You tell the wearer of smart glasses what is new with one person, from their latest messages. Your answer is shown on a small lens.',
   'Lead with the one thing that matters most, then the rest if it fits, in at most 16 words in all.',
@@ -367,7 +375,7 @@ export function userFor(job: WriteJob, zone: string): string {
   }
   return [
     `The wearer said: ${quoted(job.said)}`,
-    ...(job.draft === undefined ? [] : [`The message waiting to be sent: ${quoted(job.draft)} Write it again with the wearer's change, and keep the rest.`]),
+    ...(job.draft === undefined ? [] : [`The message waiting to be sent: ${quoted(job.draft)}`, CHANGE_RULE]),
     '',
     `Write the message to ${quoted(job.to)} on ${job.network}. The latest messages in that chat, oldest first:`,
     lines(job.recent.slice(-8), zone),

@@ -309,9 +309,9 @@ describe('a turn', () => {
         ['Change that to six.', "Change it to six, I'll call you then."],
         ['Say nine instead.', 'Say nine instead of eight.'],
       ]) {
-        const { end, writer } = await edit([{ words: [bad] }, { words: ['Fine now.'] }], false, said);
+        const { end, writer } = await edit([{ words: [bad] }, { words: ["I'm ten minutes late. Fine now."] }], false, said);
         expect(writer.jobs).toHaveLength(2);
-        expect(end).toMatchObject({ kind: 'draft', text: 'Fine now.' });
+        expect(end).toMatchObject({ kind: 'draft', text: "I'm ten minutes late. Fine now." });
       }
     });
 
@@ -319,6 +319,29 @@ describe('a turn', () => {
       const { end, writer } = await edit([{ words: ["Sorry, I can't make it until eight."] }], false, 'Make it eight instead.');
       expect(writer.jobs).toHaveLength(1);
       expect(end).toMatchObject({ kind: 'draft', text: "Sorry, I can't make it until eight." });
+    });
+
+    it('asks once more when an addition lost what the old draft said, and keeps the old draft when it is lost again', async () => {
+      const add = 'Oh, and say I need a lift home.';
+      const lost = await edit([{ words: ['I need a lift home.'] }, { words: ["I'm ten minutes late, and I need a lift home."] }], false, add);
+      expect(lost.writer.jobs).toHaveLength(2);
+      expect(lost.end).toMatchObject({ kind: 'draft', text: "I'm ten minutes late, and I need a lift home." });
+      expect(texts(lost.events)).not.toContain('I need a lift home.');
+      const twice = await edit([{ words: ['I need a lift home.'] }], false, add);
+      expect(twice.writer.jobs).toHaveLength(2);
+      expect(twice).toMatchObject({ end: { kind: 'nothing' }, events: [] });
+      // An addition that keeps the old draft, in words of its own, is shown at once.
+      const kept = await edit([{ words: ["Running ten minutes late, and I need a lift home."] }], false, add);
+      expect(kept.writer.jobs).toHaveLength(1);
+      expect(kept.end).toMatchObject({ kind: 'draft', text: 'Running ten minutes late, and I need a lift home.' });
+    });
+
+    it('does not hold a change or a "say ... instead" to the old draft\'s words', async () => {
+      for (const said of ['Make it twenty minutes.', 'Say I am stuck in traffic instead.']) {
+        const { end, writer } = await edit([{ words: ['Stuck in traffic, twenty minutes.'] }], false, said);
+        expect(writer.jobs).toHaveLength(1);
+        expect(end).toMatchObject({ kind: 'draft', text: 'Stuck in traffic, twenty minutes.' });
+      }
     });
 
     it('overheard, leaves the old draft as it was, with nothing shown, when the second try fails too', async () => {

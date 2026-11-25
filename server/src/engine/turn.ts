@@ -115,6 +115,20 @@ export function carriesChange(draft: string, said: string): boolean {
   });
 }
 
+/** A spoken addition to a draft: "Oh, and say ...", "Add that ...", "Also ...", "... too". */
+function adds(said: string): boolean {
+  const line = said.toLowerCase().trim();
+  return /^(?:(?:oh|actually|okay|ok|wait|so)\b[,\s]*)*(?:and|also|add|plus)\b/u.test(line) || /\b(?:also|too|as well)\b[.!?]*$/u.test(line);
+}
+
+/** Whether a new draft lost what the old one said: it keeps under half of the old draft's telling words (by their first four letters). */
+export function lostOld(draft: string, old: string): boolean {
+  const stem = (w: string) => w.slice(0, 4);
+  const now = new Set([...telling(draft)].map(stem));
+  const before = [...telling(old)];
+  return before.length > 0 && before.filter((w) => now.has(stem(w))).length * 2 < before.length;
+}
+
 function plainCommand(text: string): boolean {
   return commandOf(text) !== null;
 }
@@ -715,7 +729,8 @@ export class Turn {
 
   /**
    * The draft that waits, written again with the wearer's change. It is written whole before any of it is shown, since it may
-   * come back as the change itself ("Make it twenty minutes."): then the writer is asked once more, and failing that the old
+   * come back as the change itself ("Make it twenty minutes."), or as an addition that lost what the old draft said ("I need
+   * a lift home." for "I'll bring a salad." and "Oh, and say I need a lift home."): then the writer is asked once more, and failing that the old
    * draft stays as it was. Overheard, nothing of the turn went out, so it is still on the lens; held, its card took the lens,
    * so the old draft comes back to it.
    */
@@ -723,7 +738,7 @@ export class Turn {
     for (let tries = 0; tries < 2; tries++) {
       const result = await this.deps.writer.write(job, () => {}, this.ctrl.signal);
       this.check();
-      if (result.ok && !carriesChange(result.text, this.asked)) return this.showDraft(person, result.text, true);
+      if (result.ok && !carriesChange(result.text, this.asked) && !(adds(this.asked) && lostOld(result.text, old))) return this.showDraft(person, result.text, true);
     }
     return this.holding ? NOTHING : this.showDraft(person, old, false);
   }
