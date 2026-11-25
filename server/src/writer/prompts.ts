@@ -367,7 +367,7 @@ function replyUser(job: Extract<WriteJob, { kind: 'reply' }>, zone: string): str
   return [
     // decides-more: a new message nobody asked about gets a reply only when it wants one and the chat or the talk holds it.
     job.arrived
-      ? `A new message from ${quoted(job.to)} just came in, and nobody asked you to answer it. Suggest a reply only when their message wants one and the chat or the talk gives what it needs; a message that closes the exchange, such as an okay, a thanks or a goodbye, wants none; otherwise reply exactly: Nothing to suggest.`
+      ? `A new message from ${quoted(job.to)} just came in, and nobody asked you to answer it. Suggest a reply only when their message wants one and the chat or the talk gives what it needs. A message that only closes the exchange, such as an okay, a thanks or a goodbye, wants none, unless the talk or the chat holds something they should hear from the wearer now and the chat does not show it was already said. Otherwise reply exactly: Nothing to suggest.`
       : `The wearer asked: ${quoted(job.said)}`,
     `It is now ${today(job.now, zone)}.`,
     '',
