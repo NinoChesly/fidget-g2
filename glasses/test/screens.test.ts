@@ -628,6 +628,10 @@ describe('a new message', () => {
     expect(screen({ k: 'incoming', person: sophias, message: short, gist: null }).title.text).toBe(`${M}Sophia Lind`);
   });
 
+  it('asks for a held answer in hold to talk only', () => {
+    expect(screenFor({ k: 'incoming', person: mia, message: short, gist: null }, { ...AT, listen: 'hold' }).hint).toBe('hold to answer  ·  swipe: later');
+  });
+
   it('shows the message as a bright card on the left, three lines at most, its time under it, and no words above', () => {
     const s = screen({ k: 'incoming', person: mia, message: short, gist: null });
     expect(s.words.full).toBe('');

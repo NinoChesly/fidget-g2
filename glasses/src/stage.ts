@@ -90,7 +90,8 @@ export function createStage(deps: {
   frames: (pose: PoseName) => number;
   visible?: (full: string) => number;      // how many characters of a text the lens shows before its cut; all of them when left out
   settle?: () => void;                     // told once, the moment a card has settled
-}): { set(card: Card): void; card(): Card; settled(): boolean; redraw(): void; hold(on: boolean): void; freeze(on: boolean): void } {
+  caughtUp?: () => boolean;                // whether the glass shows every word the stage last wanted; always, when left out
+}): { set(card: Card): void; card(): Card; settled(): boolean; redraw(): void; hold(on: boolean): void; freeze(on: boolean): void; landed(): void } {
   const { clock } = deps;
   const limit = (words: Screen['words']): number => deps.visible?.(words.full) ?? words.full.length;
 
@@ -335,13 +336,16 @@ export function createStage(deps: {
     return later.length === 0 ? null : Math.min(...later);
   }
 
-  /** Whether the lit card shows everything it has: its words, the lines under them and its hint. */
+  /** Whether the lit card shows everything it has, on the glass and not only here: its words, the lines under them and its hint. */
   function settledAt(t: number): boolean {
     if (phase !== 'lit' || words.doneAt === null) return false;
-    // A whisper has no hint and its line came with it: it is settled once its words are whole and shown.
-    if (base?.quiet === true) return base.streaming !== true;
-    if (!hintOn) return false;
-    return card.k === 'catch' ? t >= statusAt : underOn;
+    if (base?.quiet === true) {
+      // A whisper has no hint and its line came with it: it is settled once its words are whole and shown.
+      if (base.streaming === true) return false;
+    } else if (!hintOn || !(card.k === 'catch' ? t >= statusAt : underOn)) {
+      return false;
+    }
+    return deps.caughtUp?.() ?? true;
   }
 
   function paint(t: number, force = false): void {
@@ -419,6 +423,13 @@ export function createStage(deps: {
         }
       } else {
         rewrite(s.words, t);
+        // The same card with other lines under its words (Stopped, then waiting again): they and the hint must land again
+        // before the card has settled.
+        if (base !== null && (base.under.text !== s.under.text || base.step.text !== s.step.text)) {
+          underOn = false;
+          hintOn = false;
+          told = false;
+        }
         if (!sameMotion(motion, m)) {
           motion = m;
           motionAt = lighting(t) ? (lightFrom ?? t) + LIGHT_TO_WORDS : t;
@@ -459,6 +470,10 @@ export function createStage(deps: {
     settled() {
       tick();
       return phase === 'dark' || settledAt(clock.now());
+    },
+
+    landed() {
+      tick();
     },
 
     redraw() {

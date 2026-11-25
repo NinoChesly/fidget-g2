@@ -28,7 +28,8 @@ interface Chat { person: Omit<InboxPerson, 'lastAt' | 'unread'>; messages: Inbox
  * so one session's sends never show in another's.
  * While it is watched it is alive: Mia writes once, and each person answers a send with their own line.
  */
-export function createSampleInbox(now: () => Date): Inbox {
+/** `arrived`: Mia's first new message has already come to this lens, on an earlier socket, so it does not come again. */
+export function createSampleInbox(now: () => Date, opts: { arrived?: boolean } = {}): Inbox {
   const made = now();
   const chats = new Map<string, Chat>();
   for (const c of SAMPLE_CHATS) {
@@ -140,7 +141,7 @@ export function createSampleInbox(now: () => Date): Inbox {
 
     watch(on, life) {
       watcher = { on, life };
-      writeLater(SAMPLE_ARRIVAL.chat, SAMPLE_ARRIVAL.text, SAMPLE_ARRIVAL.afterMs);
+      if (opts.arrived !== true) writeLater(SAMPLE_ARRIVAL.chat, SAMPLE_ARRIVAL.text, SAMPLE_ARRIVAL.afterMs);
     },
   };
 }

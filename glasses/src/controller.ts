@@ -4,7 +4,7 @@
 // one `send`. Nothing else in this file writes `send`. A whisper (an answer nobody asked for)
 // shows only on a dark lens or over another whisper; over anything else its events change nothing.
 
-import type { Person, ServerEvent, Source } from '@fidget/shared';
+import { LIFE_MS, READ, readMs as readFor, whisperMs, type Person, type ServerEvent, type Source } from '@fidget/shared';
 import type { Clock } from './clock';
 import type { Hearing } from './ears';
 import type { PhoneState, PhoneStatus } from './phone';
@@ -15,20 +15,6 @@ import { firstName } from './words';
 export const WINDOW_MS = 2000;
 export const HOLD_END_MS = 350;      // the end of a hold is sent this long after the release, so the last word's audio arrives first
 
-// How long a card stays before the lens goes dark.
-const LIFE_MS = {
-  splash: 1500,
-  sent: 2500,
-  notfound: 4000,
-  gone: 2300,
-  failed: 6000,
-  error: 5000,         // offline stays
-  offrecord: 4000,
-} as const;
-// An answer with its source, and a message view, stay this long once the lens has shown them whole, and show they are leaving for the last 2 s.
-const READ = { base: 6000, letter: 60, least: 8000, most: 25_000, leaving: 2000 } as const;
-// A whisper stays this long once the lens has shown its words whole, and does not dim first.
-const WHISPER_READ = { base: 4000, letter: 50, least: 6000, most: 14_000 } as const;
 const HUSHED_MS = 1200;              // a hushed whisper's quiet line, before the lens goes dark
 const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for it
 const CATCH_QUIET_MS = 2500;         // a catch no server event has reached, after it was shown or the hold ended
@@ -85,7 +71,7 @@ export interface Controller {
   setPicked(picked: Picked): void;                   // whose new messages may come to the lens, from the phone page
   clearTrail(): void;                                // today's trail is emptied, from the phone page
   hello(): Hello; at(): { listen: Listen; record: boolean }; card(): Card;
-  shown(): void;                                     // the stage has shown the card that is up whole
+  shown(): void;                                     // the lens shows the card that is up whole: its time to read, or the window's two seconds, run from here
 }
 
 /** Today's trail as stored: the entries it can read, at most 40. */
@@ -143,7 +129,9 @@ export function createController(deps: ControllerDeps): Controller {
   let again = false;                    // `other` was written; the next catch shows what was said
   let flight: { id: string; person: Person; text: string; at: number; said: string } | null = null;
   let nowOpen = false;                  // `now` was written and its answer has not come
+  let nowCaught = false;                // the `now` line's own catch has come; any catch after it is another line's
   let homeCard: Home | null = null;     // the home card as it was last, to come back to from today's trail
+  let arrived = false;                  // the sample inbox has brought a new message: a new socket does not bring its first one again
   // The whisper whose events are still coming: up on the lens, kept by a tap (an answer being written), or gone
   // (not shown, hushed, cleared or replaced), whose words, answer and dismiss then change nothing.
   let whisperFlow: 'up' | 'kept' | 'gone' | null = null;
@@ -172,7 +160,7 @@ export function createController(deps: ControllerDeps): Controller {
   let catchEventAt: number | null = null;   // the last server event for the catch; null when none reached it
   let wordsAt = 0;                          // the last words for a draft or an answer being written
   let draftAt = 0;                          // the draft event of the draft that is up
-  let windowAt = 0;
+  let windowAt: number | null = null;       // when the window's line had landed on the glass; its two seconds run from here
   let stoppedAt = 0;
   let readAt: number | null = null;         // when the lens had shown an answer or a message view whole; its time to read runs from here
 
@@ -254,15 +242,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** How long the wearer has to read an answer, a message view or the home card: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */
   function readMs(c: Reading): number {
-    const texts = c.k === 'today' ? [c.entry?.said ?? '', c.entry?.text ?? ''] : c.k === 'incoming' ? [c.message.text, c.gist ?? ''] : c.k === 'answer' || c.k === 'home' ? [c.text] : deps.onLens?.(c) ?? (c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text]);
-    const letters = texts.reduce((sum, text) => sum + text.replace(/\s+/g, ' ').trim().length, 0);
-    return Math.min(READ.most, Math.max(READ.least, READ.base + READ.letter * letters));
-  }
-
-  /** How long a whisper stays once its words are whole on the lens: 4 s and 50 ms for each character of its answer, from 6 to 14 s. */
-  function whisperMs(c: Whisper): number {
-    const letters = c.text.replace(/\s+/g, ' ').trim().length;
-    return Math.min(WHISPER_READ.most, Math.max(WHISPER_READ.least, WHISPER_READ.base + WHISPER_READ.letter * letters));
+    return readFor(c.k === 'today' ? [c.entry?.said ?? '', c.entry?.text ?? ''] : c.k === 'incoming' ? [c.message.text, c.gist ?? ''] : c.k === 'answer' || c.k === 'home' ? [c.text] : deps.onLens?.(c) ?? (c.source.thread.length > 0 ? c.source.thread.map((b) => b.text) : [c.source.text]));
   }
 
   /** The end of a time to read: first the card shows it is leaving, then the lens goes dark. Nothing runs before the lens has shown it whole. */
@@ -279,6 +259,12 @@ export function createController(deps: ControllerDeps): Controller {
     const full = { ...c };
     delete full.leaving;
     show(full, true);
+    stillAbout(full);
+  }
+
+  /** A card about someone stays up longer: the server keeps them on the lens, so a spoken answer still goes to them. */
+  function stillAbout(c: Card): void {
+    if (c.k === 'incoming' || c.k === 'source' || (c.k === 'answer' && c.person !== null)) session.send({ t: 'keep' });
   }
 
   /** Whether a card waits for the lens to show it whole before its time to read runs. */
@@ -312,7 +298,8 @@ export function createController(deps: ControllerDeps): Controller {
             return back.at < expired.at ? back : expired;
           }
           case 'window':
-            return { at: windowAt + WINDOW_MS, run: () => windowEnds(c) };
+            // Until the lens shows that it is sending, the two seconds have not begun.
+            return windowAt === null ? expired : { at: windowAt + WINDOW_MS, run: () => windowEnds(c) };
           case 'sending':
             return flight === null ? null : { at: flight.at + RESULT_MS, run: () => notSure(c) };
         }
@@ -331,7 +318,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'whisper':
         if (c.state === 'writing') return { at: wordsAt + WRITING_QUIET_MS, run: expire };
         if (c.state === 'hushed') return { at: shownAt + HUSHED_MS, run: dark };
-        return readAt === null ? null : { at: readAt + whisperMs(c), run: expire };
+        return readAt === null ? null : { at: readAt + whisperMs(c.text), run: expire };
       case 'error':
         if (c.kind === 'offline') return null;
         return { at: shownAt + LIFE_MS.error, run: expire };
@@ -476,8 +463,12 @@ export function createController(deps: ControllerDeps): Controller {
   // ---- server events
 
   function catchEvent(kind: 'tell' | 'ask' | null): void {
-    // The line `now` asked for is the home card's own: it stays, and its words are typed in place of the bars.
-    if (kind !== null && nowOpen && (card.k === 'home' || card.k === 'today')) return;
+    // The line `now` asked for is the home card's own: its one catch, an ask, leaves the card be, and its words are typed
+    // in place of the bars. Any other catch is another line, which takes over the `now` line on the server.
+    if (kind === 'ask' && nowOpen && !nowCaught && (card.k === 'home' || card.k === 'today')) {
+      nowCaught = true;
+      return;
+    }
     nowOpen = false;
     if (kind === null) {
       said = '';
@@ -644,6 +635,7 @@ export function createController(deps: ControllerDeps): Controller {
   /** The home card with bars while who is waiting is being asked (open), or with none. */
   function home(open: boolean): void {
     nowOpen = open;
+    nowCaught = false;
     wordsAt = clock.now();
     show({ k: 'home', text: '', state: open ? 'waiting' : 'none' });
   }
@@ -790,6 +782,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'error':
         return error(e);
       case 'incoming':
+        if (mode === 'sample') arrived = true;
         return show({ k: 'incoming', person: e.person, message: e.message, gist: e.gist });
       case 'chats':
         return chats(e);
@@ -853,7 +846,7 @@ export function createController(deps: ControllerDeps): Controller {
     if (d.state === 'waiting') {
       if (p === 'tap') {
         if (d.id === null || !deps.settled()) return;
-        windowAt = clock.now();
+        windowAt = null;
         show({ ...d, state: 'window' });
         return;
       }
@@ -888,7 +881,10 @@ export function createController(deps: ControllerDeps): Controller {
         }
         if (p === 'tap' && c.leaving === true) return keep(c);
         if (c.person === null || c.source === null) return dark();
-        if (p === 'tap') return show({ k: 'source', person: c.person, text: c.text, source: c.source });
+        if (p === 'tap') {
+          show({ k: 'source', person: c.person, text: c.text, source: c.source });
+          return stillAbout(card);
+        }
         if (p === 'up' && c.person.others > 0) {
           other(c.person);
           return;
@@ -896,7 +892,10 @@ export function createController(deps: ControllerDeps): Controller {
         return dark();
       case 'source':
         if (p === 'tap' && c.leaving === true) return keep(c);
-        if (p === 'tap') return show({ k: 'answer', person: c.person, text: c.text, source: c.source });
+        if (p === 'tap') {
+          show({ k: 'answer', person: c.person, text: c.text, source: c.source });
+          return stillAbout(card);
+        }
         return dark();
       case 'catch':
         if (p === 'tap') return;
@@ -1020,6 +1019,7 @@ export function createController(deps: ControllerDeps): Controller {
     notSetup = false;
     // Another inbox has other chats: who was picked goes, and the server says who is picked there.
     picked = null;
+    arrived = false;
     people = [];
     everyone = false;
     changed();
@@ -1076,7 +1076,9 @@ export function createController(deps: ControllerDeps): Controller {
     setVoices,
     setRecord,
     hello: () => {
-      const base: Hello = key && keeps ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone } : { mode: 'sample', listen, zone: deps.zone };
+      const base: Hello = key && keeps
+        ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone }
+        : { mode: 'sample', listen, zone: deps.zone, ...(arrived ? { arrived: true as const } : {}) };
       // The server hears the whole conversation unless it is told otherwise, so only `mine` is said.
       const told: Hello = voices === 'mine' ? { ...base, voices } : base;
       return picked === null ? told : { ...told, picked };
@@ -1086,6 +1088,11 @@ export function createController(deps: ControllerDeps): Controller {
     at: () => ({ listen, record }),
     card: () => card,
     shown() {
+      if (card.k === 'draft' && card.state === 'window') {
+        if (windowAt !== null) return;
+        windowAt = clock.now();
+        return schedule();
+      }
       if (readAt !== null) return;
       if (card.k === 'whisper') {
         // A whisper's time on the lens runs from when its words are whole there.

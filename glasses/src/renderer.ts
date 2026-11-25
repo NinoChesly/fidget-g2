@@ -144,6 +144,7 @@ const METER = { id: 22, name: 'meter', x: 528, y: 9, w: 40, h: 20 };
 const ID = { title: 1, right: 2, words: 3, under: 4, step: 5, more: 6, hint: 7 } as const;
 const AT_REST = '111';     // the meter's five dots
 const MARK_ROOM = '      ';   // six spaces: the room a title leaves for the mark
+const UNKNOWN = '\u0000';    // what a box holds after a failed write: unlike any text, so it is written again
 const LISTENING = 'Listening';
 const GRACE = 150;         // how long his old words stay when a question comes over his own card with nothing heard yet
 const PULSE: Level[] = [3, 2, 1, 2, 3, 4];   // a failed card's title, once, one write a step
@@ -289,6 +290,9 @@ const rows = (n: number): string => ' \n'.repeat(n);
 
 const blank = (text: string): boolean => text.trim() === '';
 
+/** Whether a box showing `on` must be written to show `want`: an empty box is empty whatever blanks it holds. */
+const differsText = (on: string, want: string): boolean => blank(on) !== blank(want) || (!blank(want) && on !== want);
+
 /** The row a stacked line stands on, or -1 when it is empty. */
 const rowOf = (text: string): number => (blank(text) ? -1 : (text.match(/\n/gu) ?? []).length);
 
@@ -411,8 +415,9 @@ export function createRenderer(
   measure: Measure,
   // freeze: told when a write that is not a letter goes out while letters are being typed, and when it has landed, so the
   // letters' clock stops for it and the letters go on at their pace instead of jumping
-  opts: { notes?: LaneNotes; now?: () => number; freeze?: (on: boolean) => void } = {},
-): { show(screen: Screen): Promise<void>; reset(): void; hold(on: boolean): void; meter(frame: string | null): void } {
+  // landed: told after each write has landed, so whoever waits for the glass to show a card can look again
+  opts: { notes?: LaneNotes; now?: () => number; freeze?: (on: boolean) => void; landed?: () => void } = {},
+): { show(screen: Screen): Promise<void>; reset(): void; hold(on: boolean): void; meter(frame: string | null): void; caughtUp(): boolean } {
   const notes = opts.notes ?? NO_NOTES;
   const now = opts.now ?? (() => Date.now());
   let glass: Glass | null = null;
@@ -420,6 +425,9 @@ export function createRenderer(
   let held = false;
   let meterFrame: string | null = null;
   let running = false;
+  let flying: 'text' | 'picture' | null = null;   // the kind of write that is out and has not landed yet
+  let paged = false;   // a page has gone out: from then on none goes under a held finger
+  let doubt = false;   // a write failed, so a page goes out once no finger is held
   let idle: (() => void)[] = [];
   let pulse: { title: string; k: number } | null = null;   // the title a pulse belongs to, and how many of its steps went out
   let turn: string | null = null;   // the title of a card that is turning into the next, until its words and lines have landed too
@@ -465,7 +473,7 @@ export function createRenderer(
     return on.map((t) => (t.id === ID.hint ? { ...t, text: said, level: 4 as Level } : t.id === ID.right ? { ...t, text: '' } : t));
   }
 
-  type Job = { name: string; run: (due: number) => Promise<void>; typed?: boolean; stalls?: boolean };
+  type Job = { name: string; run: (due: number) => Promise<void>; typed?: boolean; stalls?: boolean; picture?: boolean };
 
   function next(): Job | null {
     const w = want;
@@ -473,7 +481,9 @@ export function createRenderer(
     const dark = glass !== null && [...glass.texts.values()].every((t) => blank(t.text)) && ![...glass.pictures.values()].some((k) => k !== 'blank');
     const menu = JSON.stringify(w.menu);
     const pageDue = glass === null || glass.layout !== w.layout || (w.screen.dark === true && (!dark || glass.menu !== menu));
-    if (pageDue && (glass === null || !held)) {
+    // Under a held finger only the very first page goes: a page there can make the glasses report a release that did
+    // not happen. After a failed write the boxes are written again one by one, and a lens with no known page waits for the release.
+    if ((pageDue || doubt) && (!paged || !held)) {
       return {
         name: 'page',
         run: async (due) => {
@@ -481,11 +491,14 @@ export function createRenderer(
           const page = pageOf(w);
           glass = { layout: w.layout, menu, texts: new Map(page.texts.map((t) => [t.id, { name: t.name, text: t.text, level: t.level }])), pictures: new Map() };
           stale = new Set();
+          paged = true;
+          doubt = false;
           await writer.page(page, due);
         },
       };
     }
-    const g = glass!;
+    if (glass === null) return null;
+    const g = glass;
     const titleOn = g.texts.get(ID.title)?.text ?? '';
     const shared = w.screen.chat === undefined;
     // `Listening` after a title that had a mark keeps its room, so it goes first without standing over the old mark, the
@@ -507,7 +520,7 @@ export function createRenderer(
     const home = w.screen.lead !== undefined;
     const typedId = home ? ID.under : ID.words;   // the box what Fidget writes is typed into
     const leads: number[] = home && !bars ? [ID.title, ID.words, ID.under] : [ID.title, ID.words];
-    const differs = (on: string, want: string) => blank(on) !== blank(want) || (!blank(want) && on !== want);
+    const differs = differsText;
 
     const text = (t: Text): Job => ({
       name: t.name,
@@ -523,6 +536,7 @@ export function createRenderer(
     });
     const pic = (name: Picture, key: string): Job => ({
       name,
+      picture: true,
       stalls: typing,
       run: async (due) => {
         g.pictures.set(name, key);
@@ -659,6 +673,21 @@ export function createRenderer(
     return due[0]?.job ?? null;
   }
 
+  /**
+   * A write that failed: what the lens holds is no longer known. After a failed page nothing of it is; after another
+   * write the page stands, but every box and picture is written again, one by one under a held finger, as a new page
+   * once the finger is up.
+   */
+  function lost(job: Job): void {
+    if (job.name === 'page' || glass === null) {
+      glass = null;
+      return;
+    }
+    for (const [id, t] of glass.texts) glass.texts.set(id, { ...t, text: UNKNOWN });
+    glass.pictures.clear();
+    doubt = true;
+  }
+
   /** Notes when each box first differed from the glass, so the lane's log can tell how long words waited. */
   function stamp(names: string[]): void {
     const t = now();
@@ -674,14 +703,17 @@ export function createRenderer(
         const due = dueSince.get(job.name) ?? now();
         dueSince.delete(job.name);
         if (job.stalls === true) opts.freeze?.(true);
+        flying = job.picture === true ? 'picture' : 'text';
         try {
           await job.run(due);
         } catch {
-          glass = null;   // what the lens holds is unknown, so the next screen goes out whole
+          lost(job);
         } finally {
+          flying = null;
           if (job.stalls === true) opts.freeze?.(false);
         }
         lastTyped = job.typed === true;
+        opts.landed?.();
       }
     } finally {
       running = false;
@@ -714,6 +746,14 @@ export function createRenderer(
     },
     reset() {
       glass = null;
+    },
+    caughtUp() {
+      // Every word the stage wants is on the glass and no text or page is still on its way there. Levels, pictures
+      // and the network blanked under a held finger do not count: they are not what the wearer reads.
+      const w = want;
+      const g = glass;
+      if (w === null || g === null || flying === 'text' || g.layout !== w.layout) return false;
+      return target(w, false).every((t) => !differsText(g.texts.get(t.id)?.text ?? '', t.text));
     },
     hold(on) {
       held = on;

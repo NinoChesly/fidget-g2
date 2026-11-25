@@ -59,12 +59,25 @@ describe('the meter', () => {
     expect(frames).toEqual(['111', '115', '153']);
   });
 
-  it('comes back to five dots once the voice has been quiet for three tenths, and says nothing new while it stays quiet', () => {
+  it('comes back to five dots once the voice has been quiet for half a second, and says nothing new while it stays quiet', () => {
     const { frames, meter } = rig();
     meter.hold(true);
     meter.audio(tenth(-12));
-    for (let i = 0; i < 6; i++) meter.audio(tenth(null));
+    for (let i = 0; i < 4; i++) meter.audio(tenth(null));
+    expect(frames).toEqual(['111', '115', '151', '511']);
+    meter.audio(tenth(null));
     expect(frames).toEqual(['111', '115', '151', '511', '111']);
+    for (let i = 0; i < 4; i++) meter.audio(tenth(null));
+    expect(frames).toHaveLength(5);
+  });
+
+  it('does not rest in a pause shorter than half a second', () => {
+    const { frames, meter } = rig();
+    meter.hold(true);
+    meter.audio(tenth(-12));
+    for (let i = 0; i < 4; i++) meter.audio(tenth(null));
+    meter.audio(tenth(-24));
+    expect(frames).toEqual(['111', '115', '151', '511', '113']);
   });
 
   it('hears nothing while the finger is up, and starts from five dots at the next hold', () => {
