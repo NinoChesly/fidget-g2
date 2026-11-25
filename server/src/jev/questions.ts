@@ -649,13 +649,32 @@ export function scanQuestions(messages: InboxMessage[], who: string, zone: strin
   return out;
 }
 
-/** The messages scoring at the scan bar or over, best first, at most six. */
-export function topHits(answers: Record<string, unknown>, messages: InboxMessage[]): InboxMessage[] {
+/**
+ * When the writer of a question about one chat finds no answer in the hits, it reads them once more beside the scan's best three
+ * messages scoring 0.3 or more: the right message may score just under the bar while another passes it (the dinner message, for
+ * "What time did Sophia say dinner was?", scored 0.34 to 0.86). A bar on the judge's score; the writer still decides, and names
+ * the message its answer came from. Handed them from the start, it answered a question whose answer no message holds from one of
+ * them ("Where is Anna's party?": her pizzeria booking).
+ */
+export const NEAR = { floor: 0.3, most: 3 } as const;
+
+/** The messages scoring at `floor` or over, best first, at most `most`. */
+function scoredOver(answers: Record<string, unknown>, messages: InboxMessage[], floor: number, most: number): InboxMessage[] {
   const scored: { m: InboxMessage; p: number; i: number }[] = [];
   messages.forEach((m, i) => {
     const p = noul(answers[`m${i}`]);
-    if (p !== null && p >= BAR.scan) scored.push({ m, p, i });
+    if (p !== null && p >= floor) scored.push({ m, p, i });
   });
   scored.sort((a, b) => b.p - a.p || a.i - b.i);
-  return scored.slice(0, MAX_HITS).map((s) => s.m);
+  return scored.slice(0, most).map((s) => s.m);
+}
+
+/** The messages scoring at the scan bar or over, best first, at most six. */
+export function topHits(answers: Record<string, unknown>, messages: InboxMessage[]): InboxMessage[] {
+  return scoredOver(answers, messages, BAR.scan, MAX_HITS);
+}
+
+/** The best three messages scoring at NEAR's floor or over, best first, hits at the bar included. */
+export function nearHits(answers: Record<string, unknown>, messages: InboxMessage[]): InboxMessage[] {
+  return scoredOver(answers, messages, NEAR.floor, NEAR.most);
 }

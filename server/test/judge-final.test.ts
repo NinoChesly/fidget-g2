@@ -1,9 +1,31 @@
 import { describe, expect, it } from 'vitest';
+import type { ServerEvent } from '@fidget/shared';
+import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import type { InboxMessage } from '../src/inbox/types';
-import { judgeQuestions, scanQuestions } from '../src/jev/questions';
+import { NEAR, judgeQuestions, nearHits, scanQuestions, topHits } from '../src/jev/questions';
+import type { WriteJob } from '../src/writer/prompts';
+import { NAMES, NOW, ZONE, recorder, recordingInbox, scriptedJev, scriptedWriter, type JevScript, type WriteScript } from './fakes';
 
 const JONAS = 'Jonas Berg';
 const message = (id: string, text: string, mine = false): InboxMessage => ({ id, mine, from: mine ? 'You' : JONAS, text, at: '2026-11-24T15:10:00Z' });
+
+function rig(script: JevScript, writes: WriteScript[]) {
+  const { events, emit } = recorder();
+  const jev = scriptedJev(script);
+  const writer = scriptedWriter(writes);
+  const inbox = recordingInbox(() => NOW);
+  let n = 0;
+  const deps: TurnDeps = { inbox, jev, writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => `d${++n}` };
+  return { deps, events, writer, jev, inbox };
+}
+
+const start = (over: Partial<TurnStart> = {}): TurnStart => ({ held: false, lens: null, ...over });
+const texts = (job: WriteJob | undefined) => (job?.kind === 'ask' ? job.messages.map((m) => m.text) : []);
+const words = (events: ServerEvent[]) => events.filter((e) => e.t === 'words');
+
+const DINNER = 'Dinner on Friday is at the little Thai place by the market, I booked for eight';
+const BOATHOUSE = 'The venue is the old boathouse on Rantatie, doors at seven';
+const ASKED = { judge: { for_fidget: 0.98, verb: 'ask', person: 's_sophia' } } as const;
 
 describe('the scan of one chat', () => {
   it('counts, for a question about what someone said, what they said or asked about it, a question of theirs included', () => {
@@ -15,6 +37,73 @@ describe('the scan of one chat', () => {
       );
       expect(q.criteria?.false).toBe('This message does not answer the question.');
     }
+  });
+
+  it('gives its best three at 0.3 or more beside the hits at the bar, hits included', () => {
+    const msgs = ['a', 'b', 'c', 'd', 'e'].map((id) => message(id, id));
+    const answers = { m0: { noul: 0.29 }, m1: { noul: 0.45 }, m2: { noul: 0.7 }, m3: { noul: 0.3 }, m4: { noul: 0.5 } };
+    expect(NEAR).toEqual({ floor: 0.3, most: 3 });
+    expect(topHits(answers, msgs).map((m) => m.id)).toEqual(['c']);
+    expect(nearHits(answers, msgs).map((m) => m.id)).toEqual(['c', 'e', 'b']);
+    expect(nearHits({ m0: { noul: 0.2 }, m1: 'yes' }, msgs)).toEqual([]);
+  });
+});
+
+describe('a question about one chat whose answer scored just under the bar', () => {
+  it('is read once more beside the best messages under the bar when the writer finds no answer in the hits, with its source', async () => {
+    const { deps, events, writer } = rig({ ...ASKED, scan: { [BOATHOUSE]: 0.62, [DINNER]: 0.45 } }, [
+      { result: { ok: false, why: 'notfound' } },
+      { words: ['At eight, at the little Thai place by the market.'], steps: [{ head: ['from', '2'] }] },
+    ]);
+    const end = await new Turn(deps, start()).final('What time did Sophia say dinner was?');
+    expect(writer.jobs).toHaveLength(2);
+    expect(texts(writer.jobs[0])).toContain(BOATHOUSE);
+    expect(texts(writer.jobs[0])).not.toContain(DINNER);
+    expect(texts(writer.jobs[1])).toEqual(['That venue last year had terrible sound, I hope this one is better', DINNER, 'Where is the party again?', BOATHOUSE]);
+    expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'At eight, at the little Thai place by the market.', source: { text: DINNER } });
+    expect(events.filter((e) => e.t === 'notfound')).toEqual([]);
+    expect(words(events)).toEqual([{ t: 'words', text: 'At eight, at the little Thai place by the market.' }]);
+    expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
+  });
+
+  it('is never read twice when the writer answers from the hits', async () => {
+    const { deps, events, writer } = rig({ ...ASKED, scan: { [DINNER]: 0.8, [BOATHOUSE]: 0.45 } }, [
+      { words: ['At eight, at the little Thai place by the market.'], steps: [{ head: ['from', '2'] }] },
+    ]);
+    await new Turn(deps, start()).final('What time did Sophia say dinner was?');
+    expect(writer.jobs).toHaveLength(1);
+    expect(texts(writer.jobs[0])).not.toContain(BOATHOUSE);
+    expect(events.at(-1)).toMatchObject({ t: 'answer', source: { text: DINNER } });
+  });
+
+  it('says not found, with no writer, when no message passes the bar, whatever scored under it', async () => {
+    const { deps, events, writer } = rig({ ...ASKED, scan: { [DINNER]: 0.45 } }, [{ words: ['At eight.'] }]);
+    const end = await new Turn(deps, start()).final('What did Sophia say the hotel is called?');
+    expect(writer.jobs).toHaveLength(0);
+    expect(events.at(-1)).toMatchObject({ t: 'notfound', person: { chat: 's_sophia' } });
+    expect(end).toEqual({ kind: 'nothing' });
+  });
+
+  it('says not found after one writer when nothing scored under the bar beside the hits', async () => {
+    const { deps, events, writer } = rig({ ...ASKED, scan: { [BOATHOUSE]: 0.62 } }, [{ result: { ok: false, why: 'notfound' } }, { words: ['x'] }]);
+    await new Turn(deps, start()).final('What time did Sophia say dinner was?');
+    expect(writer.jobs).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({ t: 'notfound', person: { chat: 's_sophia' } });
+    expect(words(events)).toEqual([]);
+  });
+
+  it('says not found when the writer finds no answer beside the best messages under the bar either', async () => {
+    const { deps, events, writer } = rig({ ...ASKED, scan: { [BOATHOUSE]: 0.62, [DINNER]: 0.45 } }, [{ result: { ok: false, why: 'notfound' } }]);
+    await new Turn(deps, start()).final('What did Sophia say the hotel is called?');
+    expect(writer.jobs).toHaveLength(2);
+    expect(events.at(-1)).toMatchObject({ t: 'notfound', person: { chat: 's_sophia' } });
+    expect(events.filter((e) => e.t === 'notfound')).toHaveLength(1);
+  });
+
+  it('leaves a whisper\'s skip as it is: no second read', async () => {
+    const { deps, writer } = rig({ ...ASKED, scan: { [BOATHOUSE]: 0.62, [DINNER]: 0.45 } }, [{ result: { ok: false, why: 'skipped' } }]);
+    await new Turn(deps, start()).final('What time did Sophia say dinner was?');
+    expect(writer.jobs).toHaveLength(1);
   });
 });
 

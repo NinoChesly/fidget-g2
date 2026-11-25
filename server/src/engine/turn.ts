@@ -6,7 +6,7 @@ import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
   ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
-  rewriteCheck, talkKey, topHits, withoutName,
+  nearHits, rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
 import { quoted } from '../quote';
@@ -69,6 +69,9 @@ export interface Around {
   // The new message the draft that waits is his suggestion for, while it waits: the wearer's own answer to it replaces it.
   arrival?: { person: InboxPerson; text: string } | null;
 }
+
+/** The judge's scan of messages for a question: the hits at the bar, and the best three at NEAR's floor or over, hits included. */
+interface Scanned { hits: InboxMessage[]; near: InboxMessage[] }
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
 const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null };
@@ -207,7 +210,7 @@ export class Turn {
   private matched: InboxPerson[] = [];                     // everyone the line may mean, newest first
   private readonly queried = new Set<string>();            // the queries already looked up
   private reads = new Map<string, Promise<InboxMessage[]>>();   // newest 100 of a chat, read once
-  private early: { chat: string; question: string; hits: Promise<{ hits: InboxMessage[]; read: InboxMessage[] }> } | null = null;
+  private early: { chat: string; question: string; hits: Promise<Scanned & { read: InboxMessage[] }> } | null = null;
   private ended = false;                                   // final() has been called: partial lines no longer count
   private line = '';
   private asked = '';                                      // the line without Fidget's name at the front: what the writer is given
@@ -1047,7 +1050,7 @@ export class Turn {
   private async ask(person: InboxPerson): Promise<TurnEnd> {
     this.emit({ t: 'step', step: 'reading' });
     const early = this.early?.chat === person.chat && this.early.question === this.line ? this.early.hits : null;
-    let { hits, read } = await (early ?? this.scan(person.chat, this.line));
+    let { hits, near, read } = await (early ?? this.scan(person.chat, this.line));
     this.check();
     if (hits.length === 0) {
       this.emit({ t: 'step', step: 'further' });
@@ -1055,7 +1058,7 @@ export class Turn {
       const older = oldest ? await this.deps.inbox.messages(person.chat, READ, oldest.at) : [];
       this.check();
       read = older;
-      hits = await this.scanMessages(older, person);
+      ({ hits, near } = await this.scanned(older, person));
       this.check();
     }
     if (hits.length === 0) {
@@ -1064,24 +1067,42 @@ export class Turn {
     }
 
     this.emit({ t: 'step', step: 'writing' });
-    const chosen = new Map<string, InboxMessage>();
-    for (const hit of hits) {
-      const before = read[read.indexOf(hit) + 1];
-      if (before) chosen.set(before.id, before);
-      chosen.set(hit.id, hit);
+    let messages = this.withBefore(hits, read);
+    let result = await this.askWriter(person, messages);
+    // The writer found no answer in the hits: it reads them once more beside the scan's best messages just under the bar, when
+    // there are any. Its "Not found." never reached the lens.
+    const under = near.filter((m) => !hits.includes(m));
+    if (!result.ok && result.why === 'notfound' && under.length > 0) {
+      this.check();
+      messages = this.withBefore([...hits, ...under], read);
+      result = await this.askWriter(person, messages);
     }
-    const messages = [...chosen.values()].sort((a, b) => a.at.localeCompare(b.at));
-    this.from = null;
-    const result = await this.write(
-      { kind: 'ask', question: this.asked, who: person.name, network: person.network, messages: messages.map(prompt), ...this.beforeJob(), ...this.skipJob() },
-      { head: (key, value) => this.head(key, value) },
-    );
     if (!result.ok) return this.failed(result.why, person);
 
     // The message under the tap is the one the writer says the answer came from; when it names none, the judge's best hit.
     const source = (this.from !== null ? messages[this.from - 1] : undefined) ?? hits[0];
     this.answer(result.text, this.personEvent(person), sourceOf(source, person.network, read), 'person', person);
     return { kind: 'answer', person };
+  }
+
+  /** The ask writer, on messages of one chat oldest first: it names the one its answer came from, by its number. */
+  private askWriter(person: InboxPerson, messages: InboxMessage[]): Promise<WriteResult> {
+    this.from = null;
+    return this.write(
+      { kind: 'ask', question: this.asked, who: person.name, network: person.network, messages: messages.map(prompt), ...this.beforeJob(), ...this.skipJob() },
+      { head: (key, value) => this.head(key, value) },
+    );
+  }
+
+  /** Each hit with the message just before it in the chat as it was read (newest first), once each, oldest first. */
+  private withBefore(hits: InboxMessage[], read: InboxMessage[]): InboxMessage[] {
+    const chosen = new Map<string, InboxMessage>();
+    for (const hit of hits) {
+      const before = read[read.indexOf(hit) + 1];
+      if (before) chosen.set(before.id, before);
+      chosen.set(hit.id, hit);
+    }
+    return [...chosen.values()].sort((a, b) => a.at.localeCompare(b.at));
   }
 
   // ---- helpers ----
@@ -1118,16 +1139,21 @@ export class Turn {
     return read;
   }
 
-  private async scan(chat: string, question: string): Promise<{ hits: InboxMessage[]; read: InboxMessage[] }> {
+  private async scan(chat: string, question: string): Promise<Scanned & { read: InboxMessage[] }> {
     const read = await this.readOf(chat);
     const person = this.matched.find((p) => p.chat === chat) ?? this.picked ?? this.start.lens;
-    return { hits: await this.scanMessages(read, person, question), read };
+    return { ...(await this.scanned(read, person, question)), read };
   }
 
   private async scanMessages(messages: InboxMessage[], person: InboxPerson | null, question = this.line): Promise<InboxMessage[]> {
-    if (messages.length === 0) return [];
+    return (await this.scanned(messages, person, question)).hits;
+  }
+
+  /** The judge's scan of messages for a question: its hits at the bar, and its best three at NEAR's floor or over. */
+  private async scanned(messages: InboxMessage[], person: InboxPerson | null, question = this.line): Promise<Scanned> {
+    if (messages.length === 0) return { hits: [], near: [] };
     const { answers } = await this.deps.jev.ask(scanState(question, this.deps.now(), this.deps.zone), scanQuestions(messages, person?.name ?? '', this.deps.zone));
-    return topHits(answers, messages);
+    return { hits: topHits(answers, messages), near: nearHits(answers, messages) };
   }
 
   private write(job: WriteJob, hooks?: WriteHooks): Promise<WriteResult> {
