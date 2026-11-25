@@ -184,6 +184,7 @@ const PROMISES_SYSTEM = [
   FULL_SENTENCES,
   'Name people by their first names, and say when a promise is due when it has a time.',
   'Say an hour only when the promise gives one, and never an hour it does not give.',
+  'With no hour, say the day, and the part of the day when it has one, as in: tonight, this afternoon, by the end of the day.',
   'Use only the promises given. When none fits the question, say so in plain words, such as: You have promised Leo nothing.',
   NO_OFFERS,
   QUOTE_RULE,
@@ -254,10 +255,18 @@ function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): s
   ].join('\n');
 }
 
-/** When a promise is due, for an answer: 09:00 is only when a day with no hour is brought up, so it is said with no hour. */
+/**
+ * The hours the promise writer fills in when none was said (PLEDGE_SYSTEM): a day alone is 09:00, "this afternoon" 13:00,
+ * "by the end of the day" 17:00, "tonight" and "this evening" 18:00. Said in an answer, only the part of the day is true.
+ */
+const FILLED: Record<string, string> = { '09:00': '', '13:00': 'in the afternoon, ', '17:00': 'by the end of the day, ', '18:00': 'in the evening, ' };
+
+/** When a promise is due, for an answer: an hour the promise writer filled in is said as the part of the day, with no hour. */
 function dueWhen(due: string, zone: string): string {
   const at = when(due, zone);
-  return at.endsWith(', 09:00') ? `${at.slice(0, -', 09:00'.length)}, with no hour` : at;
+  const hour = /, (\d{2}:\d{2})$/.exec(at);
+  const part = hour ? FILLED[hour[1]] : undefined;
+  return hour && part !== undefined ? `${at.slice(0, -hour[0].length)}, ${part}with no hour` : at;
 }
 
 function pledgeLine(p: PromptPledge, zone: string): string {

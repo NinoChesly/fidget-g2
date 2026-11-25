@@ -717,6 +717,20 @@ describe('an answer about promises', () => {
     expect(systemFor('promises')).toContain('Say an hour only when the promise gives one, and never an hour it does not give.');
   });
 
+  it('says the part of the day, never the hour, for the hours the promise writer fills in for one', () => {
+    const one = (due: string) => userFor({ ...ASKED, open: [{ ...ASKED.open[0], due }] }, 'Europe/Helsinki');
+    // "this afternoon" is 13:00, "by the end of the day" 17:00, "tonight" and "this evening" 18:00.
+    expect(one('2026-11-25T13:00:00+02:00')).toContain('Due Wed, 25 Nov 2026, in the afternoon, with no hour.');
+    expect(one('2026-11-25T17:00:00+02:00')).toContain('Due Wed, 25 Nov 2026, by the end of the day, with no hour.');
+    expect(one('2026-11-25T18:00:00+02:00')).toContain('Due Wed, 25 Nov 2026, in the evening, with no hour.');
+    for (const h of ['13', '17', '18']) expect(one(`2026-11-25T${h}:00:00+02:00`)).not.toMatch(/\b(13|17|18):00\b|\b[156] ?p\.?m/i);
+    // An hour the wearer said is said: 20:00 is no hour the writer fills in.
+    expect(one('2026-11-25T20:00:00+02:00')).toContain('Due Wed, 25 Nov 2026, 20:00.');
+    const s = systemFor('promises');
+    expect(s).toContain('With no hour, say the day, and the part of the day when it has one, as in: tonight, this afternoon, by the end of the day.');
+    expect(s).not.toMatch(/\bAI\b|—/);
+  });
+
   it('is cut at 16 words, at the last clause', async () => {
     const text = 'You owe Leo the deck by Friday. Alex owes you money, and Mia owes you a call back soon.';
     const client = fakeClient([{ deltas: [text] }]);
