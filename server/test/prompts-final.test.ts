@@ -88,6 +88,24 @@ describe('the reply to a new message nobody asked about', () => {
   });
 });
 
+describe('the last sentence of a message\'s writer names every hidden line it may write', () => {
+  it('a message to send: the first line, the uses line after a look, then the message or Nothing to send', () => {
+    const s = systemFor('tell');
+    expect(s).toContain('Reply with the first line, then the uses line when you looked, then the message only; or with those lines and Nothing to send.');
+    expect(s).not.toContain('Reply with the first line and the message only');
+  });
+
+  it('a reply: the same, with Nothing to suggest', () => {
+    const s = systemFor('reply');
+    expect(s).toContain('Reply with the first line, then the uses line when you looked, then the message only; or with those lines and Nothing to suggest.');
+    expect(s).not.toContain('Reply with the first line and the message only');
+  });
+
+  it('is the line the looks ask for', () => {
+    for (const kind of ['tell', 'reply'] as const) expect(systemFor(kind)).toContain('After a look, write one line that names the found messages your message takes its facts from, as in: uses: L2, or uses: none.');
+  });
+});
+
 describe('what every writer is told', () => {
   it('holds no em dash for a writer to copy, and never names the model or its maker', () => {
     for (const kind of KINDS) {
