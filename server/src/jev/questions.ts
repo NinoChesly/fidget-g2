@@ -341,7 +341,7 @@ export function rewriteCheck(who: string, old: string, said: string, written: st
 }
 
 /** How a new promise came: said by the wearer, said by someone with them, or written in a message sent or come in. */
-export type PledgeCame = { from: 'talk'; wearer: boolean; said: string; talk: TalkLine[] } | { from: 'sent' | 'message'; person: string; said: string };
+export type PledgeCame = { from: 'talk'; wearer: boolean; said: string } | { from: 'sent' | 'message'; person: string; said: string };
 
 /** The option key of an open promise, for the question whether a new promise is that one again. */
 export function againKey(id: string): string {
@@ -360,7 +360,6 @@ export function againCheck(open: { id: string; text: string }[], came: PledgeCam
       : came.from === 'sent' ? `The viewer just sent ${quoted(came.person)} this message: ${quoted(came.said)}` : `${quoted(came.person)} just sent the viewer this message: ${quoted(came.said)}`,
     now: nowLine(now, zone),
   };
-  if (came.from === 'talk' && came.talk.length > 0) state.talk = talkLines(came.talk, now);
   const questions: Record<string, JevQuestion> = {};
   for (const p of open) {
     questions[againKey(p.id)] = {

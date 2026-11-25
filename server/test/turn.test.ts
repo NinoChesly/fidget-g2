@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
-import { Turn, type Around, type Before, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { CONFIRM_MS, Turn, type Around, type Before, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { InboxError, type InboxPerson } from '../src/inbox/types';
 import { JevError } from '../src/jev/client';
 import { quoted } from '../src/quote';
@@ -358,7 +358,7 @@ describe('a turn', () => {
       }
     });
 
-    it('a confirm that fails, or has not answered in 2.5 seconds, is Leave.', async () => {
+    it('a confirm that fails, or has not answered in CONFIRM_MS (5 seconds), is Leave.', async () => {
       const failed = rig({ judge: SCREENED, writes: [{ result: { ok: false, why: 'failed' } }] });
       expect(await new Turn(failed.deps, start({ around: await waits() })).final('Go ahead.')).not.toEqual({ kind: 'sendit' });
       const clock = fakeClock(NOW);
@@ -366,7 +366,7 @@ describe('a turn', () => {
       const deps = { ...late.deps, after: (ms: number, fn: () => void) => { const h = clock.set(fn, ms); return () => clock.clear(h); } };
       let end: unknown = null;
       void new Turn(deps, start({ around: await waits() })).final('Go ahead.').then((e) => { end = e; });
-      await clock.advance(2_499);
+      await clock.advance(CONFIRM_MS - 1);
       expect(end).toBeNull();
       await clock.advance(1);
       expect(end).not.toBeNull();

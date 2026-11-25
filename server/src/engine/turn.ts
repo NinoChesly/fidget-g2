@@ -99,7 +99,7 @@ const INBOX_READ = 3;
 const THREAD_BEFORE = 2;
 const THREAD_AFTER = 1;
 const BUBBLE_MAX = 280;
-export const CONFIRM_MS = 2_500;     // confirm's answer later than this is Leave.
+export const CONFIRM_MS = 5_000;     // confirm's answer later than this is Leave: a slow minute of the large model made 2.5 s miss sends.
 
 /** A turn was cancelled: unwinds the work without an event. */
 class Cancelled extends Error {}
@@ -631,7 +631,7 @@ export class Turn {
     this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
     // Whether it is an open promise again is asked of the judge while the card types, and waited for at most AGAIN_WAIT_MS after.
     const open = this.deps.pledges?.() ?? [];
-    const again = againOf(this.deps, open, { from: 'talk', wearer: this.voice === 'self', said: this.asked, talk: around.talk });
+    const again = againOf(this.deps, open, { from: 'talk', wearer: this.voice === 'self', said: this.asked });
     const result = await this.write({
       kind: 'pledge', said: this.asked, voice: this.voice === 'self' ? 'wearer' : 'other', from: 'talk', to: null,
       talk: around.talk.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text })), now: this.deps.now().toISOString(), names: this.deps.names,

@@ -312,11 +312,13 @@ describe('what a model decides: a reply left to him, a changed draft, a promise 
 
   it('a promise kept twice: one question per open promise, keyed by its id, with the new one as it came', () => {
     const open = [{ id: 'p-1', text: 'Send Leo the deck by Friday.' }, { id: 'p2', text: 'Pay Anna back.' }];
-    const said = againCheck(open, { from: 'talk', wearer: true, said: "I'll get the deck to Leo before Friday.", talk: [] }, NOW_AT, 'UTC');
+    const said = againCheck(open, { from: 'talk', wearer: true, said: "I'll get the deck to Leo before Friday." }, NOW_AT, 'UTC');
     expect(Object.keys(said.questions)).toEqual([againKey('p-1'), againKey('p2')]);
     expect(said.questions[againKey('p-1')].instructions).toContain('«Send Leo the deck by Friday.»');
     expect(said.state.new).toBe("The viewer just said: «I'll get the deck to Leo before Friday.»");
-    expect(againCheck(open, { from: 'talk', wearer: false, said: 'x', talk: [] }, NOW_AT, 'UTC').state.new).toBe('Someone with the viewer just said: «x»');
+    // The talk is never in front of it: with it, earlier lines were read as part of the new promise (bench/README.md).
+    expect(said.state).not.toHaveProperty('talk');
+    expect(againCheck(open, { from: 'talk', wearer: false, said: 'x' }, NOW_AT, 'UTC').state.new).toBe('Someone with the viewer just said: «x»');
     expect(againCheck(open, { from: 'sent', person: 'Leo Salminen', said: 'y' }, NOW_AT, 'UTC').state.new).toBe('The viewer just sent «Leo Salminen» this message: «y»');
     expect(againCheck(open, { from: 'message', person: 'Leo Salminen', said: 'z' }, NOW_AT, 'UTC').state.new).toBe('«Leo Salminen» just sent the viewer this message: «z»');
   });
