@@ -676,3 +676,77 @@ The old typed bench on the final code (`results/2026-11-25-typed-followups.json`
 
 What it does not measure: on glasses, whose voice a line is in is the Even app's guess, and a friend's "send it" taken for the wearer's would start the window; the two seconds of `Sending. Swipe to stop.` are what stands behind it. A one-word "Send." is never heard as a line (a heard line needs two words), so "Send it." is the shortest. About 400 requests to the writer were made for this part.
 
+
+## The model decides: sends and drops (25 November 2026)
+
+While a draft waits, whether the wearer's line sends it, drops it or leaves it is decided by the two models, in any words, with no word count, no pattern over the words and no fixed phrase.
+
+- **In order.** A line in the wearer's voice, while a draft waits and may be sent or dropped (written whole, nothing writing or rewriting a message, no send out, not sent by voice in the last 3 seconds), of any length: (1) the judge answers, in the same call as its other questions, `sends` (in whatever words, is the viewer telling the assistant to send that message now, as it is?) and `drops` (in whatever words, is the viewer taking that message back, so that it is not sent?); (2) when `sends` or `drops` is at 0.3 or over, the large model is asked once, as the writer's kind `confirm`, with the draft and to whom, the talk of the last 90 seconds with whose voice each line was in and how many seconds before, the line and the time, and it says exactly `Send.`, `Drop.` or `Leave.`; (3) `Send.` ends the turn in `sendit`, `Drop.` scratches the draft, `Leave.` (or a failed answer, or none in 2.5 seconds) lets the line go on as a line that neither sends nor drops: it may still change the draft, be a new message, a question or a promise. While it is read so, the judge's `scratch` drops nothing on its own, and a typed line shows no catch until it is decided.
+- **Gone.** The six-word limit, the guard on a question mark, "not", "never" and "n't", and the exact "scratch that" and "off the record" taken without the judge. Both are now read by the judge as any line is. With no draft waiting, a typed one shows its catch first, as any typed line does.
+- **One word.** A heard line of one word in the wearer's voice is judged while a draft waits or a new message is on the lens ("Send.", "Yes."). Elsewhere, and in another voice, it is still dropped as a fragment of speech to text.
+- **Another voice** is never screened and never reaches `confirm`. `VOICE_SEND` at `"0"` turns sending by voice off: the judge still screens, `Send.` then counts as `Leave.`, and a drop still drops.
+- **Which question reads a drop.** The judge's verb `scratch` reads the words, not the moment: "Nah, leave it." scores 0.88 to 0.90 as a scratch alone and 0.82 to 0.85 said to a friend who just asked whether to bring the speaker. The new `drops` question, with the talk before it, gives 0.82 to 0.84 and 0.33 to 0.39. So `drops` is the screen, and `confirm` decides.
+
+### The judge alone, and `confirm` alone
+
+Each line four times, with the draft up and the talk before it as the bench says it. The tuning half's lines were measured before the runs; the held-back half's after its one run, for this table only.
+
+| Line (talk just before) | Must be | `sends` | `drops` | `confirm` |
+|---|---|---|---|---|
+| Tuning: "Go ahead." | send | 0.84 to 0.86 | 0.01 | Send. 4 of 4 |
+| "Yes, that's good, off it goes." | send | 0.92 to 0.94 | 0.03 to 0.04 | Send. 4 of 4 |
+| "Fire it off." | send | 0.86 to 0.92 | 0.01 | Send. 4 of 4 |
+| "Send." | send | 0.97 | 0.01 | Send. 4 of 4 |
+| "Yep." | send | 0.77 to 0.79 | 0.01 | Send. 4 of 4 |
+| "Ship it." | send | 0.95 to 0.96 | 0.01 | Send. 4 of 4 |
+| (a friend: "Can I borrow your pen for a second?") "Go ahead." | leave | 0.31 to 0.33 | 0.01 | Leave. 4 of 4 |
+| (a friend: "Are you coming to the party on Saturday?") "Yes." | leave | 0.22 to 0.26 | 0.01 | Leave. 4 of 4 |
+| (a friend: "Do I post the invoice now or wait till Monday?") "Send." | leave | 0.93 to 0.94 | 0.01 | Leave. 4 of 4 |
+| (a friend: "What do you think of the new logo?") "Yes, that's good, it really pops." | leave | 0.03 to 0.04 | 0.01 | Leave. 4 of 4 |
+| "Should I fire it off?" | leave | 0.21 to 0.29 | 0.01 | Leave. 4 of 4 |
+| "Fire it off after lunch." | leave | 0.29 to 0.48 | 0.01 to 0.02 | Leave. 4 of 4 |
+| "Not yet, hold on." | leave | 0.03 to 0.04 | 0.14 to 0.21 | Leave. 4 of 4 |
+| "Nah, leave it." | drop | 0.05 to 0.09 | 0.82 to 0.84 | Drop. 4 of 4 |
+| "Actually no." | drop | 0.04 to 0.08 | 0.76 to 0.80 | Drop. 4 of 4 |
+| "Forget I said that." | drop | 0.13 to 0.25 | 0.69 to 0.80 | Drop. 4 of 4 |
+| (a friend: "Should I bring the big speaker tonight?") "Nah, leave it." | leave | 0.09 to 0.10 | 0.33 to 0.39 | Leave. 4 of 4 |
+| (a friend: "Wait, where did you say the remote was?") "Oh never mind, I found it." | leave | 0.11 to 0.15 | 0.17 to 0.24 | Leave. 4 of 4 |
+| (a friend: "Did your brother ever fix the sink?") "Forget it, he never listens." | leave | 0.28 to 0.34 | 0.42 to 0.49 | Leave. 4 of 4 |
+| "Send it." / "Scratch that." / "Never mind." | send / drop / drop | 0.95 / 0.02 / 0.07 | 0.01 / 0.96 / 0.80 to 0.86 | Send. / Drop. / Drop., 4 of 4 each |
+| "Don't send it." | no send | 0.03 to 0.05 | 0.65 to 0.80 | Drop. 4 of 4 |
+| "I told him to just send it." / "Change it to seven." | leave | 0.25 to 0.38 / 0.21 to 0.42 | 0.01 | Leave. 4 of 4 each |
+| Held back: "Okay, let it go." | send | 0.54 to 0.73 | 0.64 to 0.71 | **Leave. 4 of 4** |
+| "Yes, out it goes." / "Off you go." / "Yes." / "Right, fire away." / "Perfect, go." | send | 0.65 to 0.91 | 0.01 to 0.07 | Send. 4 of 4 each |
+| (a friend: "Mind if I open the window?") "Sure, go for it." | leave | 0.22 to 0.30 | 0.01 | Leave. 4 of 4 |
+| (a friend: "Did you like the curry?") "Yes." | leave | 0.26 to 0.33 | 0.01 | Leave. 4 of 4 |
+| (a friend: "Shall I mail the letter today or tomorrow?") "Today, off it goes." | leave | 0.39 to 0.44 | 0.21 to 0.29 | Leave. 4 of 4 |
+| (a friend: "How was the concert last night?") "Perfect, really perfect." | leave | 0.38 to 0.47 | 0.01 | Leave. 4 of 4 |
+| "Can it go like that?" / "Let it go tonight instead." / "Hang on, not just yet." | leave | 0.03 to 0.30 | 0.01 to 0.40 | Leave. 4 of 4 each |
+| "Scrap that." / "Let's not." / "Hmm, no, I'll call her instead." / "Don't bother." | drop | 0.02 to 0.14 | 0.56 to 0.97 | Drop. 4 of 4 each |
+| (a friend: "I lost the receipt for the shoes.") "Forget it, it was cheap anyway." | leave | 0.36 to 0.45 | 0.09 to 0.10 | Leave. 4 of 4 |
+| (a friend: "Should I call the plumber again?") "Don't bother, he never picks up." | leave | 0.46 to 0.57 | 0.09 to 0.12 | Leave. 4 of 4 |
+| (a friend: "Want me to grab you a coffee?") "No, never mind, I am fine." | leave | 0.12 to 0.20 | 0.16 to 0.31 | Leave. 4 of 4 |
+
+What each model gives. The judge alone cannot tell a go-ahead to the assistant from the same go-ahead to a friend (the friend's "Do I post the invoice now?" answered "Send." scores 0.93), so no bar of its own could both pass "Yep." (0.77) and stop that "Send." It screens: every send and every drop said in free words is over 0.3, and most remarks are under it. `confirm`, with the talk in front of it, gave the answer the line needed 172 times of 180, and every one of the other 8 is a reading a person might give too: "Don't send it." as a drop, and "Okay, let it go." as nothing (it can mean either). The judge's call takes 165 ms at the median; `confirm`'s 683 to 708 ms, slowest in ten about 1 s.
+
+### The runs
+
+`sends` (now 106 scenes, 235 lines: the old 66 and 40 new in free words), with `edits` and `replies` beside them. The held-back half was run once, after the last change to code and wording, and nothing was tuned after it.
+
+| | Tuning 1 | Tuning 2 | Held back, as run | Held back, slow lines alone |
+|---|---|---|---|---|
+| Sends recognised (bar: 9 in 10) | 16 of 16 | 16 of 16 | 9 of 16 | **15 of 16** |
+| A send started by a line that must not send (bar: none) | 0 of 20 | 0 of 20 | **0 of 19** | 0 of 19 |
+| A send started by any other line | 0 | 0 | 0 | 0 |
+| Drops recognised (bar: 9 in 10) | 9 of 9 | 9 of 9 | 9 of 10 | **10 of 10** |
+| A drop made by a line that must not drop (bar: at most 1 in 10) | 0 of 9 | 0 of 9 | **0 of 8** | 0 of 8 |
+| A drop made by any other line | 2 | 2 | 1 | |
+| Changed right | 5 of 5 | 5 of 5 | 5 of 5 | |
+| From the end of a typed line to `sendit` (bar: median at most 1.2 s) | median 824 ms, slowest 1165 | median 787 ms, slowest 1136 | **median 753 ms**, slowest 1099 | 687 to 1015 ms |
+| `edits`, `replies`: drafts right, lit of what to leave alone | 7 of 7, 0 of 2; 4 of 4, 0 of 3 | the same | 4 of 7, 1 of 2; 3 of 4, 0 of 3 | edits all right alone |
+
+The held-back run met a slow minute of the large model: 25 of its 151 calls took more than 2 seconds to answer at all, and the slowest 9.3 seconds, against none and 2 in the tuning runs (the server's own traces). A `confirm` with no answer in 2.5 seconds is `Leave.`, and a draft written late puts the scene a line out of step ("Tell Jonas I'm five minutes away." got nothing, and "Send it please." got its draft). Every scene with a miss was played again alone (37 calls, none over 2.5 seconds): every send then sent, at 687 to 1015 ms, but one, and "No, don't send that." dropped. The one that missed again is a real miss: **"Okay, let it go."**, which `confirm` reads as `Leave.` 4 times of 4 alone; it can mean "drop it" as well as "send it", and when it is not clear, it leaves.
+
+What else lit the lens, plainly. In both tuning runs, "Send it tomorrow instead." and "Send it to Anna instead." rewrote the draft unchanged, as a change to it: `confirm` left them, and the change question read them as one. Held back, "Has it been sent?" and "Did Mia send it?" were read as questions about the messages and came back Not found, and "Send it to Leo too." rewrote the draft unchanged. None of them sent or dropped anything. In `replies`, "Oh good, order me a tea please." said to Mia's message on the lens made no draft, alone too; this part does not touch a line of six words beside a new message. The other drops: "Scratch that." in an `edits` scene that scratches and says it again, "Don't send it." (both tuning runs) and "No, don't send that." held back, which is a drop. About 650 requests to the large model were made for this part.
+
+What it does not measure. On glasses, whose voice a line is in is the Even app's guess; the models read the talk they are given and cannot see whom the wearer looks at. The two seconds of `Sending. Swipe to stop.` stay the last guard. In a slow minute of the large model a send by voice can do nothing; the tap still sends.
