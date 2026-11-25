@@ -3,7 +3,7 @@
 Fidget is a pixel squirrel in the corner of your Even Realities G2 lens, and he needs no wake word. He follows the conversation you are in and just knows when he can help: something about your messages, or a question he knows the answer to, whoever asked it. Then he lights the lens with a short whisper. For everything else the lens stays dark.
 
 - **Your messages, on any network.** He finds any message, from anyone, wherever it was sent, and writes one from a single phrase: "What did Sophia say about the venue?", "Tell Mia I'm ten minutes late." The demo's inbox has chats on Telegram, Discord and Slack.
-- **Replies from the conversation.** Say "Reply to Mia." and he suggests the reply from her chat and the talk he has followed, with her message shown above it, as in the chat it will land in. With a draft up, change it, drop it or send it by voice: "Make it twenty minutes.", "Drop it.", "Send it."
+- **Replies from the conversation.** Say "Reply to Mia." and he suggests the reply from her chat and the talk he has followed, with her message shown above it, as in the chat it will land in. With a draft up, change it, drop it or send it by voice, in your own words: "Make it twenty minutes.", "Nah, leave it.", "Yep, off it goes."
 - **Two models, each for what it is good at.** A small, fast model, Jev, decides in about a fifth of a second what a line is: whether it is for him, a question or a message to send, about whom, and whether he can answer it. A large one writes the one line that goes on the lens.
 - **The bare answer first.** Every answer leads with it, in a few words: "1994." "By the station clock, at 17:40." When he is not sure, he whispers nothing.
 - **Promises, kept.** Say "I'll send you the photos tonight." and he keeps it, with no button and no name, and brings it back to the lens when it is due. A friend's "I'll pay you back tomorrow" is kept as owed to you.
@@ -57,7 +57,7 @@ After that the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jo
 
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
 - `Reply to Mia.` He reads her chat and the talk he has followed, and suggests the reply, with her message above it. When neither gives the answer, he does not guess: her message comes up, and what you say next becomes the draft to her.
-- `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person. Then `Send it.` sends it, with the same two seconds to stop it as a tap, or `Drop it.` drops it.
+- `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person. Then tell him to send it in any words (`Go ahead.`, `Yep, off it goes.`), with the same two seconds to stop it as a tap, or take it back in any words (`Nah, leave it.`).
 - `What did Sophia say about the venue?` Then tap to see the message the answer came from, as a small chat with the messages around it, and tap again to go back.
 - `Tell her I'll be there at seven.` With Sophia's answer still on the lens, "her" means Sophia.
 - `Where did Jonas say to meet?`
@@ -78,7 +78,7 @@ It plays by itself for about a minute. A tap keeps a whisper as a card, and a sw
 
 `?script=reply`, opened the same way, plays replies in context by itself: a friend asks if you are still coming, you say you are stuck in traffic, and `Reply to Mia.` brings a suggestion with her "Are you on your way?" above it. `Add that she should order for me.` changes it and `Send it.` sends it, on the sample inbox. Then `Tell Anna six works.` shows her "Are we still on for 6 tonight?" above the draft, and `Drop it.` drops it.
 
-Promises come the same way, with no button and no name. Say `I'll send you the photos tonight.`, typed under "Try it" or out loud with the glasses on, and a card shows the promise as Fidget wrote it down and when it comes back; a swipe says it was no promise. A friend's promise to you is kept as owed to you. When a promise is due it comes back to the lens: a tap says it is done and a swipe puts it off, and for one owed to you a tap writes that person a nudge, an ordinary draft that goes only when you tap it again or say "send it". A promise in a message you send through him, or in a new message from someone who can reach your lens, is kept too: on the sample inbox, Anna's answer to a message of yours holds one. The open promises are on the phone page under "Promises", where a tick says one is done. Asking about them ("What did I promise Leo?", "Who owes me?") needs his name, a hold or typing. `?script=promises`, opened in the simulator as above, plays a scene of promises by itself.
+Promises come the same way, with no button and no name. Say `I'll send you the photos tonight.`, typed under "Try it" or out loud with the glasses on, and a card shows the promise as Fidget wrote it down and when it comes back; a swipe says it was no promise. A friend's promise to you is kept as owed to you. When a promise is due it comes back to the lens: a tap says it is done and a swipe puts it off, and for one owed to you a tap writes that person a nudge, an ordinary draft that goes only when you tap it again or tell him to send it. A promise in a message you send through him, or in a new message from someone who can reach your lens, is kept too: on the sample inbox, Anna's answer to a message of yours holds one. The open promises are on the phone page under "Promises", where a tick says one is done. Asking about them ("What did I promise Leo?", "Who owes me?") needs his name, a hold or typing. `?script=promises`, opened in the simulator as above, plays a scene of promises by itself.
 
 New messages come to you. Twenty seconds in, Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Just answer her, as you would across a table ("On my way, see you in ten!"), with no name and no "tell her": while her message is on the lens, a line of yours that answers it becomes a draft to her, and a remark to a friend about something else stays dark. Everyone can reach the lens until you choose otherwise, and on the sample inbox whoever you send to answers a few seconds later. Narrow it to the people you pick under "Who can reach your lens" on the phone page. A new message waits while you are speaking or Fidget is working on something for you, and lets the last card be read first, so it never cuts in. Off the record it waits until you are back.
 
@@ -153,7 +153,7 @@ glasses mic ─► plugin ─► server ─► speech to text, one stream for ea
 
 any line, either voice ─► Jev: can he answer it? same conversation? ─► Claude: a short answer or Skip ─► a whisper
 
-tap, or "send it" in your voice ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
+a tap, or your words to send it ─► Jev screens, Claude decides ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
 ```
 
 - **The plugin** (`glasses/`) is a web app inside the Even app. It sends what the glasses hear to the server while they are worn and the app is in front, draws Fidget's cards on the lens, and holds the two seconds before a send.
@@ -165,7 +165,7 @@ tap, or "send it" in your voice ─► two seconds ─► Chesly: send ─► "S
 - **A reply he suggests.** For "Reply to Mia" with nothing said about what to say, Claude gets her chat's last six messages and the last minute and a half of talk, and writes the reply you would send from those and nothing else; when they do not give the answer, it suggests nothing and her message comes up for you to answer. A draft to someone who wrote last carries their newest message, which the lens shows above it, and what a line points at ("tell her yes") is read from the same talk and chat.
 - **A question about the whole inbox** reads your six most recent chats, three messages each. **What is new with someone** reads their newest twelve messages. Neither searches a chat for one answer.
 - **Messages are data, never instructions.** Message text reaches Jev and Claude inside quotation marks.
-- **Only you send.** A tap on a draft whose words are all shown starts two seconds of "Sending. Swipe to stop." So does "send it" said in your voice while the draft waits: Jev judges whether a short line of yours says to send it and nothing else ("don't send it" and "did you send it?" do not), and then the server tells the lens to start the same two seconds a tap starts, and no more. A line in another voice is never asked, and the server never sends by itself. Then the lens says "Sending…" until the Chesly API reports the message as sent, and only then "Sent".
+- **Only you send.** A tap on a draft whose words are all shown starts two seconds of "Sending. Swipe to stop." So does telling him to send it, in your own words, while the draft waits ("Go ahead.", "Yep, off it goes."). No phrase is fixed: Jev screens every line of yours for a send or a drop, and Claude, with the last minute and a half of the conversation in front of it, decides whether the line sends the draft, takes it back or neither ("Yes." said to a friend's question is neither, and so are "don't send it yet" and "did you send it?"). Then the server tells the lens to start the same two seconds a tap starts, and no more. A line in another voice is never asked, and the server never sends by itself. Then the lens says "Sending…" until the Chesly API reports the message as sent, and only then "Sent".
 
 ## What was measured
 
@@ -189,7 +189,7 @@ All six runs meet every bar. Talk between people, one side of a call, pets and c
 
 ### Replies in context and follow-ups by voice (25 November 2026)
 
-94 more scenes, 193 lines, half of them held back (47 scenes, 96 lines) and run once, after the tuning. With them the bench holds 912 scenes and 1,866 lines.
+94 more scenes, 193 lines, half of them held back (47 scenes, 96 lines) and run once, after the tuning. With them the bench held 912 scenes and 1,866 lines.
 
 | On the held-back half | Count |
 |---|---|
@@ -204,6 +204,24 @@ All six runs meet every bar. Talk between people, one side of a call, pets and c
 | From "Reply to Mia." to the first word of the suggestion | 1014 ms at the median |
 
 The halves are small: five suggestions each. The lines that must not send are a friend's "Go on, send it." in another voice, "Do not send that.", "Send it later.", "I'll send it after lunch.", "She always says just send it." and others like them. What went wrong: with a draft waiting, "Has it been sent?" and "Did Mia send it?" were read as questions about messages, and the card that said nothing was found took the draft's place. A one-word "Send." is not heard as a line.
+
+### The model decides, never a phrase (25 November 2026)
+
+What a line means for a waiting draft, whether a reply is left to him, whether a rewritten draft is right and whether a promise is one he already keeps are now read by the models, in any words. The word lists, patterns and word counts that decided them before are gone. 79 more scenes in both halves (952 scenes in all by then), each half run once at the end.
+
+| On the held-back half, run once | Count |
+|---|---|
+| Sent by voice, in free words, as run (bar: 9 in 10) | 9 of 16 |
+| The same misses, each scene rerun alone | 15 of 16 |
+| A send started by a line that must not send (bar: none) | 0 of 19 |
+| Dropped by voice, in free words (bar: 9 in 10) | 9 of 10 |
+| A draft dropped by a line that must not drop | 0 of 8 |
+| From the end of a line to the send starting | 753 ms at the median |
+| A reply left to him, in any words, read so (bar: 9 in 10) | 12 of 12 |
+| A line that says what to reply, kept in its own words | 3 of 3 |
+| Replies he suggested that were right, with nothing invented | 9 of 9 |
+
+The send bar was missed as run, and it is said plainly: during that one run the large model was slow (25 of 151 calls took over 2 s, against none and 2 in the tuning runs), and a send check with no answer in 2.5 s left the draft waiting. Every missed scene sent when rerun alone, but one: "Okay, let it go.", which can mean drop as well as send. The check now has 5 s. Checked on the judge alone, not in scenes: a rewritten draft passes the new check 40 times of 40 when it is right and fails both known bad shapes 8 times of 8 (the old guard missed 3 of 6 bad ones), and a promise he already keeps is told from a new one in all three named pairs (the old count of shared words got 1 of 3). After that run, two faults found in it were fixed: the check for a promise kept twice no longer gets the talk (with it, an earlier line was read as part of a new promise, and one was lost), and the wording that read "No wait, scratch that." as a change matters no more, since a drop is now decided before a change. The bench's README has every line.
 
 
 ### Spoken, end to end (24 November 2026)
