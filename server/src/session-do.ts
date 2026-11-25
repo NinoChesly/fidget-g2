@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from './engine/session';
 import { numberVar, type Env } from './env';
-import { FrameGate, guardedCap } from './meter';
+import { FrameGate, RenewGrace, guardedCap } from './meter';
 import { PLACE_HEADER, readPlace } from './live/place';
 import type { Connect, SocketLike, SttOptions } from './stt/scribe';
 import { anthropicClient } from './writer/claude';
@@ -57,8 +57,15 @@ export class SessionDO extends DurableObject<Env> {
 
     const meter = env.METER.getByName('meter');
     const address = request.headers.get('CF-Connecting-IP') ?? 'local';
+    // A while after the session asks to be renewed, the socket closes: the lens is on its new one by then.
+    const grace = new RenewGrace(
+      numberVar(env.RENEW_GRACE_SECS, 45) * 1000,
+      { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
+      () => end(),
+    );
     const emit = (e: ServerEvent): void => {
       try { server.send(JSON.stringify(e)); } catch { /* the socket is gone */ }
+      grace.saw(e);
     };
     const session = new Session({
       anthropic: anthropicClient(env.ANTHROPIC_API_KEY),
@@ -106,6 +113,7 @@ export class SessionDO extends DurableObject<Env> {
     const end = (): void => {
       if (ended) return;
       ended = true;
+      grace.end();
       session.close();
       try { server.close(1000); } catch { /* already closed */ }
       meter.closed(this.ctx.id.toString()).catch(() => { /* the meter lets an old place go by itself */ });

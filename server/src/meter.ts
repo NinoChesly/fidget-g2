@@ -2,7 +2,8 @@
 // many Jev tokens the sample inbox may spend in one UTC day, how many tokens its writer (Claude) may spend in one UTC day,
 // and how many seconds of its audio go to speech to text in one UTC day, from one address and from everyone. An IPv6
 // address counts by its /64. A plain class, so it is tested in Node; the Durable Object that wraps it keeps the day's
-// totals and shares. Beside it, the bound on one socket's text frames, in either mode.
+// totals and shares. Beside it, two bounds on every socket, in either mode: its text frames a minute, and its close once
+// its session's renewal has had its time.
 
 import type { StreamLike } from './writer/claude';
 
@@ -219,9 +220,34 @@ function namesVoice(raw: string): boolean {
 }
 
 /**
- * One session's way of asking the meter about a daily cap (Jev tokens, or seconds of audio). A meter call that fails
- * once or twice reads as allowed, so a hiccup does not end a demo; from the third failure in a row it reads as refused,
- * so a broken meter cannot leave the owner's keys without a cap.
+ * Closes a socket a while after its session asked to be renewed. By then the lens has its new socket and has let this one go,
+ * so only a client that never renews still holds it. Nothing is refused meanwhile: a line said in that time still lands.
+ */
+export class RenewGrace {
+  private timer: unknown = null;
+
+  constructor(
+    private readonly ms: number,
+    private readonly timers: { set: (fn: () => void, ms: number) => unknown; clear: (h: unknown) => void },
+    private readonly close: () => void,
+  ) {}
+
+  /** An event the session sent: the first renew starts the grace. */
+  saw(e: { t: string }): void {
+    if (e.t !== 'renew' || this.timer !== null) return;
+    this.timer = this.timers.set(() => this.close(), this.ms);
+  }
+
+  /** The socket ended before the grace did. */
+  end(): void {
+    if (this.timer !== null) this.timers.clear(this.timer);
+  }
+}
+
+/**
+ * One session's way of asking the meter about a daily cap (Jev tokens, the writer's tokens, or seconds of audio). A meter
+ * call that fails once or twice reads as allowed, so a hiccup does not end a demo; from the third failure in a row it reads
+ * as refused, so a broken meter cannot leave the owner's keys without a cap.
  */
 export function guardedCap(ask: (amount: number) => Promise<boolean>, failuresAllowed = 2): (amount: number) => Promise<boolean> {
   let failures = 0;

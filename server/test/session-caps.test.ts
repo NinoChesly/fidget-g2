@@ -1,11 +1,11 @@
 // The session's own bounds on the hosted server: how many writer requests one session may start, what each one spent, told to
 // the sample inbox's meter once it is over, a sample hello on a day already spent, and taps and nudges spaced. And one socket's
-// bound on its text frames.
+// bound on its text frames, and its close once its session's renewal has had its time.
 
 import { describe, expect, it } from 'vitest';
 import type { Pledge, ServerEvent } from '@fidget/shared';
 import { PRESS_GAP_MS, Session, type SessionDeps } from '../src/engine/session';
-import { FrameGate } from '../src/meter';
+import { FrameGate, RenewGrace } from '../src/meter';
 import type { AnthropicLike, StreamLike } from '../src/writer/claude';
 import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type JevScript } from './fakes';
 
@@ -267,5 +267,39 @@ describe('taps and nudges', () => {
     await s.session.onText(JSON.stringify({ t: 'nudge', id: 'p1' }));
     await s.session.onText(JSON.stringify({ t: 'nudge', id: 'p9' }));
     expect(s.events.filter((e) => e.t === 'dismiss')).toEqual([{ t: 'dismiss', why: 'dropped' }, { t: 'dismiss', why: 'dropped' }]);
+  });
+});
+
+describe('a socket whose session asked to be renewed', () => {
+  function grace() {
+    const clock = fakeClock(NOW);
+    let closes = 0;
+    const g = new RenewGrace(45_000, { set: clock.set, clear: clock.clear }, () => { closes += 1; });
+    return { g, clock, closes: () => closes };
+  }
+
+  it('closes 45 seconds after the renew, and nothing else starts the wait', async () => {
+    const r = grace();
+    for (const e of [{ t: 'ready' }, { t: 'answer' }, { t: 'error' }]) r.g.saw(e);
+    await r.clock.advance(600_000);
+    expect(r.closes()).toBe(0);
+    r.g.saw({ t: 'renew' });
+    await r.clock.advance(44_999);
+    expect(r.closes()).toBe(0);
+    r.g.saw({ t: 'renew' });   // a later renew does not start the wait over
+    await r.clock.advance(1);
+    expect(r.closes()).toBe(1);
+    await r.clock.advance(600_000);
+    expect(r.closes()).toBe(1);
+  });
+
+  it('is not closed again once the socket ended in the meantime, as the lens ends it on its new socket\'s ready', async () => {
+    const r = grace();
+    r.g.saw({ t: 'renew' });
+    await r.clock.advance(1_500);
+    r.g.end();
+    await r.clock.advance(600_000);
+    expect(r.closes()).toBe(0);
+    expect(r.clock.pending()).toBe(0);
   });
 });
