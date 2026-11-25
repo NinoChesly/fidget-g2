@@ -87,7 +87,11 @@ describe('the copy', () => {
       hold: 'Hold your temple and say anything.',
     });
     expect(P4_CHOICES).toEqual({ always: 'Always listen', hold: 'Hold to talk', all: 'The whole conversation', mine: 'Only my voice' });
-    expect(HOLD_LINE).toEqual({ G12: 'Hold your temple and ask anything.' });
+    expect(HOLD_LINE).toEqual({
+      G5: 'Hold your temple and say it.',
+      G8: 'Mia wrote back. Hold your temple and answer her.',
+      G12: 'Hold your temple and ask anything.',
+    });
     expect(FOR_ME).toEqual({
       G5: "Tell Mia I'm ten minutes late.",
       G8: 'On my way, see you in ten!',
@@ -103,7 +107,10 @@ describe('the copy', () => {
     expect(copyFor(view('P4', { listen: 'hold', voices: 'mine' })).quiet).toBe(P4_QUIET.hold);
     expect(copyFor(view('G12', { listen: 'hold' })).line).toBe('Hold your temple and ask anything.');
     expect(copyFor(view('G12', { listen: 'hold' })).field).toBe('How far away is the moon?');
-    expect(copyFor(view('G5', { listen: 'hold' })).line).toBe('Say it out loud.');
+    expect(copyFor(view('G5', { listen: 'hold' })).line).toBe('Hold your temple and say it.');
+    expect(copyFor(view('G5', { listen: 'hold' })).field).toBe("Tell Mia I'm ten minutes late.");
+    expect(copyFor(view('G8', { listen: 'hold' })).line).toBe('Mia wrote back. Hold your temple and answer her.');
+    expect(copyFor(view('G9', { listen: 'hold' })).line).toBe('Ask me about a message.');
     expect(copyFor(view('watch', { says: ['Hi! I’m Fidget.', 'I do your messages.'] })).line).toBe('Hi! I’m Fidget. I do your messages.');
   });
 });

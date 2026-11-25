@@ -38,7 +38,6 @@ export interface Motion { pose: PoseName; frames: number[]; ms: number; loop: bo
 export type ErrorKind = 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off' | 'offline';
 export type Card =
   | { k: 'dark' }
-  | { k: 'splash' }
   | { k: 'home'; text: string; state: 'waiting' | 'writing' | 'done' | 'none'; leaving?: boolean }   // waiting: bars where the words will be; none: no answer is coming
   | { k: 'catch'; kind: 'tell' | 'ask' | null; heard: string; person: Person | null; step: 'finding' | 'reading' | 'further' | 'writing' | 'thinking' | null; guess?: true; asked?: true }   // thinking: Fidget answers a question about the world himself; guess: the person is the one the lens showed last, not yet confirmed by the server; asked: it came while his own card (an answer about no one chat) was up
   | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending' }   // id is null while it is being written
@@ -54,7 +53,10 @@ export type Card =
   | { k: 'notfound'; person: Person | null; heard: string }
   | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
   | { k: 'offrecord' }
-  | { k: 'error'; kind: ErrorKind; retryIn?: number };
+  | { k: 'error'; kind: ErrorKind; retryIn?: number }
+  // The tour's own card on the shared page: a prompt where the wearer's words will land, a hint alone, or the home card as
+  // the tour shows it (lead: its state line). whispers: a whisper may take its place, as on a dark lens.
+  | { k: 'tour'; title: string; titleLevel: Level; words: string; wordsLevel: Level; hint: string; lead?: string; whispers?: true };
 
 export type Input =
   | { t: 'tap' } | { t: 'double' } | { t: 'up' } | { t: 'down' }

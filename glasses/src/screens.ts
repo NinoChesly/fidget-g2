@@ -207,8 +207,6 @@ function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
 
 function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
   switch (card.k) {
-    case 'splash':
-      return { title: 'Fidget', mark: null, words: "Say it. I'll handle it.", wordsLevel: 2, pace: 0 };
     case 'home':
       return homeCopy(card, at);
     case 'catch':
@@ -272,6 +270,11 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         : later;
       return { title, mark: null, words, wordsLevel: 4, pace: 0, under: line(under, 2) };
     }
+    case 'tour':
+      return {
+        title: card.title, titleLevel: card.titleLevel, mark: null, words: card.words, wordsLevel: card.wordsLevel, pace: 0, hint: card.hint,
+        ...(card.lead === undefined ? {} : { lead: line(card.lead, 2) }),
+      };
   }
 }
 
@@ -365,8 +368,6 @@ export function motionFor(card: Card): Motion | null {
   switch (card.k) {
     case 'dark':
       return null;
-    case 'splash':
-      return move('wave', [0, 1], 330, true);
     case 'home':
       // Still while the bars and the words come: the lane carries one thing that moves at a time.
       if (card.state === 'done') return move('now', [0, 1, 0, 1, 0], 430, false);
@@ -403,5 +404,8 @@ export function motionFor(card: Card): Motion | null {
       return move('pause', [0], 430, false, 'idle');
     case 'whisper':
       return move('idea', [0, 1], 430, false);
+    case 'tour':
+      // The tour moves him itself, in its yard.
+      return move('idle', [0], 430, false);
   }
 }

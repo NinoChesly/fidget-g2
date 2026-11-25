@@ -308,7 +308,7 @@ interface Want {
   screen: Screen;
 }
 
-/** The shared page: dark, the splash, home, every catch, draft, sent card and answer, each as text in the same boxes. */
+/** The shared page: dark, home, every catch, draft, sent card and answer, each as text in the same boxes. */
 function layShared(screen: Screen, measure: Measure): Text[] {
   const one = (text: string, width: number) => fit(measure, text, width, 1);
   const box = (id: number, name: string, y: number, h: number, w: number, text: string, level: Level): Text => ({ id, name, x: EDGE, y, w, h, text, level });

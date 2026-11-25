@@ -1,0 +1,789 @@
+// The tour: Fidget shows the app himself, first on the phone (P0 to P5), then on the glasses (G0 to G14), on the
+// sample inbox. Input and the server's events come here first; what the tour does not use goes on to the controller.
+// The cards the wearer meets are the app's own; the tour adds his speech box and the yard he moves in, and its own
+// cards for the prompts. A step that teaches a gesture waits for it, and after 15 s of waiting (with nothing heard
+// for 5) Fidget does it himself, as the phone's button would.
+
+import type { ServerEvent } from '@fidget/shared';
+import type { Clock } from './clock';
+import { CORNER, FOR_ME, PROMPT, STAGE } from './tour-copy';
+import type { TourView } from './tour-phone';
+import type { Card, Input, Level } from './types';
+import { SPOT, TOUR_FRAMES, type YardFrame } from './yard';
+import type { Measure } from './renderer';
+
+export type PhoneStep = 'P0' | 'P1' | 'P2' | 'P3' | 'P4' | 'P5';
+export type LensStep = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G11' | 'G12' | 'G14' | 'off';
+export type Stored = '' | 'phone' | 'done' | 'skipped';
+/** What the phone's black card shows: the splash, a screen's sample card (never sent to the glasses), or the lens itself. */
+export type LensCard = 'splash' | 'P1' | 'P2' | 'P3' | 'P4' | 'live';
+
+type Two = readonly [string, string];
+export interface SayBox { place: 'stage' | 'corner'; lines: Two; level: Level }
+/** What the tour lays over the lens: his speech box, and where he stands in the yard (null: the empty yard). */
+export interface TourLook { box: SayBox | null; yard: YardFrame | null }
+
+export const TOUR_KEY = 'fidget.tour';
+export const HELP_MS = 15_000;       // a waiting step's help, after this long
+export const QUIET_MS = 5_000;       // and only once nothing has been heard for this long
+export const HELP_ACT_MS = 1_500;    // what he says he will do, then he does it
+export const ASK_WAIT_MS = 12_000;   // G12: how long the tour waits for a question of the wearer's
+export const FRIEND_WAIT_MS = 12_000;  // G12: how long after the friend's line the tour waits for its whisper
+export const REPLY_WAIT_MS = 8_000;  // G7: how long after the send Mia's reply may take
+export const AWAY_MS = 3_000;        // an error's line, before the next step
+export const SOURCE_MS = 5_000;      // G11: her message, before G12
+export const AWAKE_MS = 3_000;       // G4, before G5
+export const SENT_ON_MS = 2_000;     // G8b: the sent card, before G9
+export const FADE_IN_MS = 300;       // G1's fade, before G2
+const ON_MS = 2_500;                 // a line that only tells ("Later, then. Let's go on."), before the next step
+const BOUND_MS = 170;                // a frame of a hop
+const TALK_MS = 260;                 // a frame of his talking
+const HEAR_MS = 190;                 // a frame of his hearing
+const POINT_MS = 300;                // a frame of his pointing
+const READ_MS = 320;                 // a frame of his reading
+const POSE_MS = 430;                 // a frame of a pose that is not a loop
+const WAVE_MS = 330;                 // a frame of his wave
+const BLINK = { every: 4000, ms: 160, times: 3 };   // G1: three blinks, then he rests (no loop without an end)
+const PASSES = 3;
+const SETTLE_POLL_MS = 100;
+// G2, from its first page: the call from off stage, his bounds in, the two lines, and on.
+const HELLO = { bound: 300, first: 1200, second: 3600, end: 6000 };
+// G3: the line, his bounds off, the box going out, the dark lens, its hint and his peek.
+const SIGHT = { leave: 2200, fade: 2900, step: 80, hint: 1500, peek: 6000 };
+const BYE = { fade: 3000, step: 150 };
+
+const F = TOUR_FRAMES;
+const twice = <T>(list: readonly T[], n = PASSES): T[] => Array.from({ length: n }, () => list).flat();
+
+/** The speech box's two places, measured from every line each ever holds: lens text in a box of the chat cards' family. */
+export function sayBoxes(measure: Measure): Record<SayBox['place'], { x: number; y: number; w: number; h: number }> {
+  const room = 2 * (1 + 4 + measure.width('  '));   // border, padding and the two spaces each line starts with, on both sides
+  const widest = (all: Two[]) => Math.ceil(Math.max(...all.flat().map((l) => measure.width(l)))) + room;
+  const flat = (v: unknown): Two[] => (Array.isArray(v) ? [v as unknown as Two] : Object.values(v as Record<string, Two>));
+  const stage = widest(Object.values(STAGE));
+  const corner = widest(Object.values(CORNER).flatMap(flat));
+  return {
+    stage: { x: 228, y: 110, w: stage, h: 64 },
+    corner: { x: 568 - corner, y: 146, w: corner, h: 64 },
+  };
+}
+
+export interface TourHost {
+  clock: Clock;
+  store: { get(key: string): Promise<string>; set(key: string, value: string): Promise<void> };
+  keeps: boolean;                                   // fidget.tour is read and stored: not while a script plays
+  look(look: TourLook | null): void;               // the box and the yard over the lens; null gives the lens back to the app
+  splash(): Promise<void>;                         // G0, every start: resolves once the lens is dark again
+  put(card: Card): void;                           // a card on the lens, through the controller
+  card(): Card;                                    // the card that is up
+  settled(): boolean;                              // the lens shows it whole
+  input(i: Input): void;                           // a gesture as the wearer's, to the controller
+  say(text: string, who?: 'self' | 'other'): void; // typed to him, or with who, overheard in that voice
+  pass(e: ServerEvent): void;                      // an event the tour held, let through to the controller
+  drop(): void;                                    // a line the tour has no use for ends on the server
+  touring(on: boolean): void;                      // the session on the sample inbox, hearing everything; then back
+  reschedule(): void;                              // what the tour keeps up has changed
+  listen(): 'always' | 'hold';
+  voices(): 'all' | 'mine';
+  setListen(mode: 'always' | 'hold'): void;
+  setVoices(mode: 'all' | 'mine'): void;
+  phone(view: TourView | null): void;              // the tour's phone screens; null gives the page back
+  lensCard(what: LensCard): void;
+}
+
+export interface Tour {
+  start(how: 'stored' | 'fresh' | 'none'): Promise<void>;   // stored: as fidget.tour says; fresh: as a first open (a script); none: the splash only
+  again(): void;                                    // "Show me around again": straight to G2, fidget.tour as it was
+  input(i: Input): boolean;                         // true when the tour used it
+  event(e: ServerEvent): boolean;                   // true when the tour held it or has no use for it
+  seen(card: Card): void;                           // the controller put this card up
+  stays(card: Card): boolean;                       // the controller keeps it past its own time
+  act(): void; second(): void; end(): void;         // the phone's buttons
+  setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void;   // P4's choices
+  step(): LensStep;
+  phoneStep(): PhoneStep | null;
+}
+
+/** The steps that hear the wearer: anywhere else a line of his is ended and the tour goes on. */
+const HEARS: ReadonlySet<LensStep> = new Set<LensStep>(['G5', 'G6', 'G8', 'G8b', 'G9', 'G10', 'G12']);
+/** The events of a line, which a step that does not hear ends unseen. */
+const LINE: ReadonlySet<string> = new Set<ServerEvent['t']>(['catch', 'heard', 'person', 'step', 'words', 'draft', 'notfound', 'dismiss', 'offrecord']);
+/** After an error card, the step the tour goes on to. */
+const ON_AFTER: Partial<Record<LensStep, LensStep>> = { G5: 'G9', G6: 'G9', G7: 'G9', G8: 'G9', G8b: 'G9', G9: 'G12', G10: 'G12', G11: 'G12', G12: 'G14' };
+const PHONE_NEXT: Record<PhoneStep, PhoneStep | null> = { P0: 'P1', P1: 'P2', P2: 'P3', P3: 'P4', P4: 'P5', P5: null };
+
+export function createTour(host: TourHost): Tour {
+  const { clock } = host;
+  let lens: LensStep = 'off';
+  let phoneAt: PhoneStep | null = null;
+  let glasses = false;           // the glasses part runs (G2 to G14)
+  let again = false;             // shown again: fidget.tour is left as it was
+  let stored: Stored = '';
+  let before: Stored = '';       // fidget.tour before the glasses part began: what it goes back to when the network fails
+  let pending: 'start' | 'again' | 'end' | null = null;   // asked for during the splash
+  let paused = false;
+  let net = false;               // the network went: fidget.tour goes back to what it was
+  let heardAt = -Infinity;
+  let beganAt = 0;
+  let box: SayBox | null = null;
+  let yard: YardFrame | null = null;
+  let beats: (() => void)[] = [];
+  const held = new Map<string, Extract<ServerEvent, { t: 'incoming' }>>();   // new messages that came outside G7, newest per chat
+  let lastIncoming: Extract<ServerEvent, { t: 'incoming' }> | null = null;
+  let drops = 0;                 // G6: drafts swiped away
+  let swiped = false;            // G8: the wearer left her message for later
+  let replied = false;           // G7: her reply has come
+  let answered = false;          // G12: a whisper or an answer came
+  let phoneShown = '';
+
+  const now = () => clock.now();
+
+  // ---- the lens and the phone
+
+  function paint(): void {
+    if (lens === 'off' || lens === 'G0') return;
+    host.look({ box, yard });
+    tell();
+  }
+
+  function say(lines: Two, place: SayBox['place'] = 'corner', level: Level = 4): void {
+    box = { place, lines, level };
+    paint();
+  }
+
+  function level(l: Level): void {
+    if (box === null) return;
+    box = { ...box, level: l };
+    paint();
+  }
+
+  function hush(): void {
+    box = null;
+    paint();
+  }
+
+  function stand(f: YardFrame | null): void {
+    yard = f;
+    paint();
+  }
+
+  /** The phone's screen for where the tour is. */
+  function view(): TourView | null {
+    const choices = { listen: host.listen(), voices: host.voices() };
+    if (phoneAt !== null) return { screen: phoneAt, ...choices, says: null };
+    if (!glasses) return null;
+    const says = box === null ? null : box.lines;
+    switch (lens) {
+      case 'G3': case 'G5': case 'G6': case 'G8': case 'G8b': case 'G9': case 'G10':
+        return { screen: lens, ...choices, says: null };
+      case 'G12':
+        return { screen: answered ? 'G12w' : 'G12', ...choices, says: null };
+      case 'G14': case 'off':
+        return { screen: 'G14', ...choices, says: null };
+      default:
+        return { screen: 'watch', ...choices, says: says === null ? null : [says[0], says[1]] };
+    }
+  }
+
+  function tell(): void {
+    const v = view();
+    const key = JSON.stringify(v);
+    if (key === phoneShown) return;
+    phoneShown = key;
+    host.phone(v);
+    host.lensCard(phoneAt === null || phoneAt === 'P5' ? 'live' : phoneAt === 'P0' ? 'splash' : phoneAt);
+  }
+
+  function persist(value: Stored): void {
+    if (!host.keeps || again) return;
+    stored = value;
+    void host.store.set(TOUR_KEY, value);
+  }
+
+  // ---- time
+
+  function at(ms: number, fn: () => void): void {
+    beats.push(clock.after(ms, fn));
+  }
+
+  function clear(): void {
+    for (const cancel of beats) cancel();
+    beats = [];
+  }
+
+  /** His frames one after another from `from` ms; returns when the last one is done. */
+  function frames(list: readonly (YardFrame | null)[], ms: number, from = 0): number {
+    list.forEach((f, i) => at(from + i * ms, () => stand(f)));
+    return from + list.length * ms;
+  }
+
+  /** A motion that draws the eye: three passes at most, then he rests on `rest`. */
+  function passes(list: readonly (YardFrame | null)[], ms: number, from: number, rest: YardFrame | null): number {
+    const end = frames(twice(list), ms, from);
+    at(end, () => stand(rest));
+    return end;
+  }
+
+  /** The waiting step's help: after `ms`, once nothing has been heard for 5 s, he says what he will do, then does it. */
+  function help(lines: Two, act: () => void, ms = HELP_MS): void {
+    const fire = (): void => {
+      const quiet = now() - heardAt;
+      if (quiet < QUIET_MS) return at(QUIET_MS - quiet, fire);
+      say(lines);
+      at(HELP_ACT_MS, act);
+    };
+    at(ms, fire);
+  }
+
+  /** Waits for the card the step wants to be up and whole on the lens, then runs `fn`; a change of step ends the wait. */
+  function whenSettled(ok: (c: Card) => boolean, fn: () => void): void {
+    const check = (): void => {
+      if (ok(host.card()) && host.settled()) fn();
+      else at(SETTLE_POLL_MS, check);
+    };
+    check();
+  }
+
+  // ---- the cards the tour puts up
+
+  const card = (title: string, words: string, hint: string, more: Partial<Extract<Card, { k: 'tour' }>> = {}): Extract<Card, { k: 'tour' }> =>
+    ({ k: 'tour', title, titleLevel: 2, words, wordsLevel: 2, hint, ...more });
+  const blank = (hint = '') => card('', '', hint);
+  const prompt = (words: string, whispers = false) => card(host.listen() === 'hold' ? PROMPT.holdTitle : PROMPT.title, words, PROMPT.hint, whispers ? { whispers: true } : {});
+  const promptFor = (step: LensStep) => (step === 'G5' ? prompt(FOR_ME.G5) : step === 'G9' ? prompt(FOR_ME.G9) : prompt(FOR_ME.G12, host.listen() === 'always'));
+  const boxFor = (step: LensStep): Two => (step === 'G5' ? CORNER.tell[host.listen()] : step === 'G9' ? CORNER.ask : CORNER.anything[host.listen()]);
+
+  // ---- the steps
+
+  function go(step: LensStep): void {
+    clear();
+    lens = step;
+    if (step === 'G12') answered = false;
+    host.reschedule();
+    if (!paused) begin(step);
+    tell();
+  }
+
+  /** A step from its first line. A step reached by a real card (a draft, the sent card) keeps that card. */
+  function begin(step: LensStep): void {
+    beganAt = now();
+    clear();
+    switch (step) {
+      case 'G1': {
+        const ready = phoneAt === 'P5' || phoneAt === null;
+        host.put(blank(ready ? '' : PROMPT.waiting));
+        box = { place: 'corner', lines: ready ? CORNER.ready : CORNER.waiting, level: 4 };
+        stand(F.idle[0]);
+        for (let i = 1; i <= BLINK.times; i++) {
+          at(i * BLINK.every, () => stand(F.idle[1]));
+          at(i * BLINK.every + BLINK.ms, () => stand(F.idle[0]));
+        }
+        return;
+      }
+      case 'G2':
+        host.put(blank());
+        box = { place: 'stage', lines: STAGE.hi, level: 4 };
+        stand(null);
+        frames(F.helloIn, BOUND_MS, HELLO.bound);
+        at(HELLO.first, () => say(STAGE.hello, 'stage'));
+        passes(F.helloTalk, TALK_MS, HELLO.first, F.helloStand[0]);
+        at(HELLO.second, () => say(STAGE.talk, 'stage'));
+        passes(F.helloTalk, TALK_MS, HELLO.second, F.helloStand[0]);
+        at(HELLO.end, () => go('G3'));
+        return;
+      case 'G3': {
+        host.put(blank());
+        box = { place: 'stage', lines: STAGE.sight, level: 4 };
+        stand(F.helloTalk[0]);
+        passes(F.helloTalk, TALK_MS, 0, F.helloStand[0]);
+        frames(F.leave, BOUND_MS, SIGHT.leave);
+        at(SIGHT.fade, () => level(2));
+        at(SIGHT.fade + SIGHT.step, () => level(0));
+        const dark = SIGHT.fade + 2 * SIGHT.step;
+        at(dark, () => hush());
+        at(dark + SIGHT.hint, () => host.put(blank(PROMPT.temple)));
+        at(dark + SIGHT.peek, () => stand(F.peek[0]));
+        help(CORNER.shyTap, () => go('G4'), dark + HELP_MS);
+        return;
+      }
+      case 'G4':
+        host.put(card(PROMPT.home, '', PROMPT.homeHint, { titleLevel: 4, lead: host.listen() === 'hold' ? PROMPT.holding : PROMPT.listening }));
+        box = { place: 'corner', lines: CORNER.awake[host.listen()], level: 4 };
+        stand(F.woke[0]);
+        at(POSE_MS, () => stand(F.woke[1]));
+        at(AWAKE_MS, () => go('G5'));
+        return;
+      case 'G5':
+      case 'G9':
+        host.put(promptFor(step));
+        say(boxFor(step));
+        hearing();
+        help(CORNER.shySay, () => sayFor(step));
+        return;
+      case 'G6':
+      case 'G8b':
+        say(step === 'G6' ? CORNER.tell[host.listen()] : CORNER.same);
+        stand(F.read[0]);
+        passes(F.read, READ_MS, 0, F.read[0]);
+        whenSettled((c) => c.k === 'draft' && c.state === 'waiting', () => {
+          if (step === 'G6') say(CORNER.promise);
+          point();
+        });
+        help(CORNER.shyTap, tap);
+        return;
+      case 'G7':
+        say(CORNER.sent);
+        stand(F.sent[0]);
+        at(POSE_MS, () => stand(F.sent[1]));
+        replied = false;
+        at(REPLY_WAIT_MS, noReply);
+        return;
+      case 'G8':
+        swiped = false;
+        say(CORNER.incoming[host.listen()]);
+        stand(F.idle[0]);
+        help(CORNER.shyAnswer, () => sayFor('G8'));
+        return;
+      case 'G10':
+        stand(F.read[0]);
+        whenSettled((c) => c.k === 'answer' && c.source !== null, () => {
+          say(CORNER.where);
+          point();
+        });
+        help(CORNER.shyTap, tap);
+        return;
+      case 'G11':
+        hush();
+        passes(F.read, READ_MS, away() ? frames(F.hopHome, BOUND_MS) : 0, F.read[0]);
+        at(SOURCE_MS, () => go('G12'));
+        return;
+      case 'G12':
+        host.put(promptFor('G12'));
+        say(boxFor('G12'));
+        hearing();
+        if (host.listen() === 'hold') {
+          help(CORNER.shySay, () => sayFor('G12'), ASK_WAIT_MS);
+        } else {
+          const fire = (): void => {
+            const quiet = now() - heardAt;
+            if (quiet < QUIET_MS) return at(QUIET_MS - quiet, fire);
+            say(CORNER.friend);
+            at(HELP_ACT_MS, () => {
+              host.say(FOR_ME.G12, 'other');
+              at(FRIEND_WAIT_MS, () => go('G14'));
+            });
+          };
+          at(ASK_WAIT_MS, fire);
+        }
+        return;
+      case 'G14': {
+        const c = host.card();
+        if (c.k !== 'dark') host.put({ k: 'dark' });
+        say(CORNER.bye[host.listen()]);
+        stand(F.bye[0]);
+        passes(F.bye, WAVE_MS, 0, F.bye[0]);
+        at(BYE.fade, () => level(1));
+        at(BYE.fade + BYE.step, () => level(0));
+        frames(F.byeFade, BYE.step, BYE.fade + 2 * BYE.step);
+        at(BYE.fade + (2 + F.byeFade.length) * BYE.step, finish);
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  /** He hears, at home: 0, 1, 2, then 1 held. */
+  function hearing(): void {
+    stand(F.hears[0]);
+    frames([...F.hears.slice(1), F.hears[1]], HEAR_MS, HEAR_MS);
+  }
+
+  /** He hops to the point spot and points at the hint line: three passes, then he holds his point. */
+  function point(): void {
+    const end = frames(F.hopOut, BOUND_MS);
+    passes(F.point, POINT_MS, end, F.point[0]);
+  }
+
+  /** Whether he stands away from home, at the point spot. */
+  const away = (): boolean => yard !== null && yard.x !== SPOT.home;
+
+  /** Back home from the point spot, during the window. */
+  function home(): void {
+    if (!away()) return;
+    clear();
+    at(frames(F.hopHome, BOUND_MS), () => stand(F.idle[0]));
+  }
+
+  function noReply(): void {
+    if (replied) return;
+    const mia = held.get('s_mia') ?? [...held.values()].at(-1);
+    if (mia !== undefined) {
+      held.delete(mia.person.chat);
+      replied = true;
+      host.pass(mia);
+      return;
+    }
+    say(CORNER.quiet);
+    at(ON_MS, () => go('G9'));
+  }
+
+  /** The end of G14: the box and Fidget have faded, and the lens is the app's again. */
+  function finish(): void {
+    clear();
+    lens = 'off';
+    box = null;
+    yard = null;
+    host.look(null);
+    host.touring(false);
+    held.clear();
+    persist(net ? before : 'done');
+    tell();
+  }
+
+  // ---- what the wearer does
+
+  /** A tap, as from the glasses: the tour's own first, then the controller's. */
+  function tap(): void {
+    feed({ t: 'tap' });
+  }
+
+  function feed(i: Input): void {
+    if (!input(i)) host.input(i);
+  }
+
+  /** What a "for me" button says: the field's sentence typed, or G12's overheard in the wearer's voice (so it is whispered). */
+  function sayFor(step: 'G5' | 'G8' | 'G9' | 'G12'): void {
+    if (step === 'G12' && host.listen() === 'always') host.say(FOR_ME.G12, 'self');
+    else host.say(FOR_ME[step]);
+  }
+
+  /** The glasses part begins: from G1 with its fade, or straight away. */
+  function startGlasses(): void {
+    if (lens === 'G0') {
+      pending = 'start';
+      return;
+    }
+    glasses = true;
+    phoneAt = null;
+    before = stored;
+    persist('skipped');   // leaving the app before the end leaves it skipped; the end says done
+    host.touring(true);
+    if (lens === 'G1' && !paused) {
+      clear();
+      level(1);
+      stand(F.idleFade[0]);
+      at(FADE_IN_MS, () => go('G2'));
+      tell();
+    } else {
+      go('G2');
+    }
+  }
+
+  function input(i: Input): boolean {
+    if (lens === 'off') return false;
+    switch (i.t) {
+      case 'double':
+      case 'menu':
+        return false;
+      case 'worn':
+      case 'front':
+        if (!i.on) pause();
+        else resume();
+        return false;
+      case 'hold':
+        return !HEARS.has(lens);
+      default:
+        break;
+    }
+    const press = i.t;
+    const c = host.card();
+    const own = c.k === 'tour' || c.k === 'dark';
+    switch (lens) {
+      case 'G1':
+        if (press === 'tap') startGlasses();
+        return true;
+      case 'G2':
+        if (press === 'tap' && now() - beganAt >= HELLO.second) go('G3');
+        return true;
+      case 'G3':
+        if (press === 'tap') go('G4');
+        return true;
+      case 'G5':
+      case 'G9':
+      case 'G12':
+        return own;
+      case 'G8':
+        if (press !== 'tap') swiped = true;
+        return false;
+      case 'G6':
+      case 'G8b':
+      case 'G10':
+        return false;
+      case 'G11':
+        if (press === 'tap') go('G12');
+        return true;
+      default:
+        return true;   // G0, G4, G7, G14
+    }
+  }
+
+  function pause(): void {
+    if (paused) return;
+    paused = true;
+    clear();
+  }
+
+  function resume(): void {
+    if (!paused) return;
+    paused = false;
+    if (lens === 'G0' || lens === 'off') return;
+    begin(lens);
+    tell();
+  }
+
+  // ---- the server's events
+
+  function event(e: ServerEvent): boolean {
+    if (lens === 'off') return false;
+    if (e.t === 'heard' || e.t === 'catch') heardAt = now();
+    if (e.t === 'incoming') {
+      if (lens === 'G7' && !replied) {
+        replied = true;
+        return false;
+      }
+      held.delete(e.person.chat);
+      held.set(e.person.chat, e);
+      return true;
+    }
+    if (e.t === 'wake') {
+      // His name alone wakes him in G3; anywhere else in the tour it is not the moment for who is waiting.
+      if (lens === 'G3') go('G4');
+      return true;
+    }
+    if (HEARS.has(lens)) return false;
+    if (LINE.has(e.t) || (e.t === 'answer' && e.quiet !== true)) {
+      if (e.t === 'catch') host.drop();
+      return true;
+    }
+    return false;
+  }
+
+  // ---- the cards the controller puts up
+
+  function seen(c: Card): void {
+    if (lens === 'off' || !glasses) return;
+    if (c.k === 'error' && ON_AFTER[lens] !== undefined) return gotAway(c.kind === 'off' || c.kind === 'offline');
+    switch (lens) {
+      case 'G5':
+        if (c.k === 'draft') return go('G6');
+        return promptStep(c);
+      case 'G9':
+        if (c.k === 'answer' && c.person !== null && c.source !== null) return go('G10');
+        return promptStep(c);
+      case 'G12':
+        return lastStep(c);
+      case 'G6':
+      case 'G8b':
+        if (c.k === 'draft' && c.state === 'window') return home();
+        if (c.k === 'sent') {
+          if (lens === 'G6') return go('G7');
+          at(SENT_ON_MS, () => go('G9'));
+          return;
+        }
+        if (c.k === 'gone') {
+          drops++;
+          return say(lens === 'G6' && drops === 1 ? CORNER.again : CORNER.dropped);
+        }
+        if (c.k === 'failed') return gotAway(false);
+        if (c.k === 'dark') return go(lens === 'G6' && drops === 1 ? 'G5' : 'G9');
+        return;
+      case 'G7':
+        if (c.k === 'incoming') {
+          lastIncoming = { t: 'incoming', person: c.person, message: c.message, gist: c.gist };
+          return go('G8');
+        }
+        return;
+      case 'G8':
+        if (c.k === 'incoming') lastIncoming = { t: 'incoming', person: c.person, message: c.message, gist: c.gist };
+        if (c.k === 'draft') return go('G8b');
+        if (c.k === 'dark') {
+          if (swiped || lastIncoming === null) {
+            say(CORNER.later);
+            at(ON_MS, () => go('G9'));
+            return;
+          }
+          host.pass(lastIncoming);
+        }
+        return;
+      case 'G10':
+        if (c.k === 'source') return go('G11');
+        if (c.k === 'dark') return go('G12');
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** G5 and G9: what came up in place of what the step asks for, and the prompt back once it has gone. */
+  function promptStep(c: Card): void {
+    if (c.k === 'dark') {
+      host.put(promptFor(lens));
+      say(boxFor(lens));
+        return;
+    }
+    if (c.k === 'tour' || c.k === 'catch') return;
+    if (c.k === 'answer' || c.k === 'whisper') say(lens === 'G5' ? CORNER.question : boxFor(lens));
+    else if (c.k === 'draft') say(lens === 'G9' ? CORNER.message : boxFor(lens));
+    else if (c.k === 'notfound') say(CORNER.notFound);
+  }
+
+  /** G12: a whisper (or an answer) is the step; once it has gone, the bye. */
+  function lastStep(c: Card): void {
+    if (c.k === 'whisper' || (c.k === 'answer' && (c.source !== null || c.done === true))) {
+      if (!answered) {
+        answered = true;
+        clear();
+        say(CORNER.whisper);
+        whenSettled((x) => x.k === 'whisper' || x.k === 'answer', () => frames(F.idea, POSE_MS));
+      }
+      return;
+    }
+    if (c.k === 'dark') {
+      if (answered) return go('G14');
+      host.put(promptFor('G12'));
+      say(boxFor('G12'));
+      return;
+    }
+    if (c.k === 'draft') say(CORNER.message);
+  }
+
+  /** An error card: his line, and 3 s later the next step; with no network, or the sample inbox resting, the bye. */
+  function gotAway(network: boolean): void {
+    clear();
+    say(CORNER.away);
+    const next = network ? 'G14' : ON_AFTER[lens] ?? 'G14';
+    if (network) net = true;
+    at(AWAY_MS, () => {
+      if (host.card().k === 'error') host.put({ k: 'dark' });
+      go(next);
+    });
+  }
+
+  // ---- the phone
+
+  function act(): void {
+    if (phoneAt !== null) {
+      const next = PHONE_NEXT[phoneAt];
+      if (next === null) return startGlasses();
+      phoneAt = next;
+      if (next === 'P5') {
+        persist('phone');
+        if (lens === 'G1') {
+          host.put(blank());
+          say(CORNER.ready);
+        }
+      }
+      tell();
+      return;
+    }
+    switch (lens) {
+      case 'G3':
+      case 'G6':
+      case 'G8b':
+      case 'G10':
+        return tap();
+      case 'G5':
+      case 'G8':
+      case 'G9':
+      case 'G12':
+        if (lens === 'G12' && answered) return;
+        return sayFor(lens);
+      case 'G14':
+      case 'off':
+        glasses = false;
+        phoneShown = '';
+        host.phone(null);
+        return;
+      default:
+        return;
+    }
+  }
+
+  function second(): void {
+    if (lens === 'G8' && phoneAt === null) feed({ t: 'down' });
+  }
+
+  /** Skip, or End tour: the lens dark at once, the phone page back, and fidget.tour skipped. */
+  function end(): void {
+    persist('skipped');
+    phoneAt = null;
+    glasses = false;
+    phoneShown = '';
+    host.phone(null);
+    if (lens === 'G0') {
+      pending = 'end';
+      return;
+    }
+    if (lens === 'off') return;
+    clear();
+    lens = 'off';
+    box = null;
+    yard = null;
+    host.look(null);
+    host.put({ k: 'dark' });
+    host.touring(false);
+    held.clear();
+  }
+
+  return {
+    async start(how) {
+      stored = how === 'stored' && host.keeps ? ((await host.store.get(TOUR_KEY).catch(() => '')) as Stored) : how === 'fresh' ? '' : 'done';
+      if (stored === '') phoneAt = 'P0';
+      else if (stored === 'phone') phoneAt = 'P5';
+      lens = 'G0';
+      tell();
+      await host.splash();
+      lens = 'off';
+      const asked = pending;
+      pending = null;
+      if (asked === 'again') return this.again();
+      if (asked === 'start') return startGlasses();
+      if (asked !== 'end' && phoneAt !== null) return go('G1');
+      // No tour: what came during the splash goes on to the controller.
+      for (const e of held.values()) host.pass(e);
+      held.clear();
+    },
+    again() {
+      if (lens === 'G0') {
+        pending = 'again';
+        return;
+      }
+      again = true;
+      net = false;
+      glasses = true;
+      phoneAt = null;
+      host.touring(true);
+      go('G2');
+    },
+    input,
+    event,
+    seen,
+    stays(c) {
+      return (lens === 'G7' && c.k === 'sent') || (lens === 'G8' && c.k === 'incoming') || (lens === 'G10' && c.k === 'answer');
+    },
+    act,
+    second,
+    end,
+    setListen(mode) {
+      host.setListen(mode);
+      tell();
+    },
+    setVoices(mode) {
+      host.setVoices(mode);
+      tell();
+    },
+    step: () => lens,
+    phoneStep: () => phoneAt,
+  };
+}

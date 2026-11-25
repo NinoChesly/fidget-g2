@@ -59,12 +59,13 @@ export interface ControllerDeps {
   exit: () => void; phone: (state: PhoneState) => void; scripted: boolean;   // scripted: a script plays, so the sample inbox is used and nothing of the wearer's is read or stored
   fits?: (text: string) => boolean;                                            // whether the lens shows a draft whole; every draft fits without it
   onLens?: (card: Extract<Card, { k: 'source' }>) => string[];                 // the words of a message view's cards as the lens shows them; every message whole without it
+  stays?: (card: Card) => boolean;                                             // the tour still wants this card up: its time does not run out while it does
 }
 
 export interface Controller {
-  start(): Promise<void>;                            // reads fidget.key and fidget.listen, then shows the splash (1.5 s, then dark); resolves once the stored values are read
+  start(): Promise<void>;                            // reads fidget.key, fidget.listen and the rest; resolves once the stored values are read (the lens's splash is the tour's)
   event(e: ServerEvent): void; link(up: boolean): void; micOk(ok: boolean): void;
-  input(i: Input, from?: 'glasses' | 'script'): void;
+  input(i: Input, from?: 'glasses' | 'script' | 'tour'): void;   // the tour's own gestures (its help, the phone's buttons) count as the wearer's, even while a script plays
   say(text: string, who?: 'self' | 'other'): void;   // a typed line spoken to him; with who, a line heard in that voice (a script's scene)
   setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
   setVoices(mode: 'all' | 'mine'): Promise<void>;    // whose voices Fidget may hear, from the phone page; stored as fidget.voices
@@ -72,6 +73,9 @@ export interface Controller {
   clearTrail(): void;                                // today's trail is emptied, from the phone page
   hello(): Hello; at(): { listen: Listen; record: boolean }; card(): Card;
   shown(): void;                                     // the lens shows the card that is up whole: its time to read, or the window's two seconds, run from here
+  put(card: Card): void;                             // the tour's own card on the lens, or the dark lens it wants
+  tour(on: boolean): void;                           // the tour runs: the sample inbox and the whole conversation, nothing kept or counted; then back as the wearer chose
+  reschedule(): void;                                // what the tour wants up has changed: the card's time runs again
 }
 
 /** Today's trail as stored: the entries it can read, at most 40. */
@@ -136,6 +140,7 @@ export function createController(deps: ControllerDeps): Controller {
   // (not shown, hushed, cleared or replaced), whose words, answer and dismiss then change nothing.
   let whisperFlow: 'up' | 'kept' | 'gone' | null = null;
   let whisperFrom: { person: Person | null; source: Source | null } = { person: null, source: null };   // what a whole whisper's answer came from
+  let touring = false;                  // the tour runs: on the sample inbox, hearing the whole conversation, keeping and counting nothing
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -277,8 +282,10 @@ export function createController(deps: ControllerDeps): Controller {
   /** The next thing that happens to the card that is up, by the clock. */
   function due(): { at: number; run: () => void } | null {
     const c = card;
+    if (deps.stays?.(c) === true) return null;
     switch (c.k) {
       case 'dark':
+      case 'tour':
         return null;
       case 'catch': {
         if (held) return null;
@@ -344,6 +351,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** Keeps an exchange that ended, newest first, for the day. A new day starts a fresh trail and removes the old one. */
   function keepTrail(kind: TrailEntry['kind'], saidText: string, person: Person | null, text: string): void {
+    if (touring) return;   // the tour's exchanges are a demonstration, not the wearer's day
     const day = deps.today();
     if (day !== trailDay) {
       if (trailDay !== '' && keeps) void store.set(`fidget.trail.${trailDay}`, '');
@@ -552,7 +560,7 @@ export function createController(deps: ControllerDeps): Controller {
   /** An answer nobody asked for is on its way: up on a dark lens or in place of another whisper, and nowhere else. */
   function whisperEvent(asked: string): void {
     const c = card;
-    if (c.k !== 'dark' && c.k !== 'whisper') {
+    if (c.k !== 'dark' && c.k !== 'whisper' && !(c.k === 'tour' && c.whispers === true)) {
       whisperFlow = 'gone';
       return;
     }
@@ -594,7 +602,8 @@ export function createController(deps: ControllerDeps): Controller {
   function pressWhisper(c: Whisper, p: Press): void {
     if (c.state === 'hushed') return;
     if (p !== 'tap') {
-      session.send({ t: 'hush' });
+      // In the tour he only shows that he would be quiet, so a whisper can be tried right after it.
+      if (!touring) session.send({ t: 'hush' });
       if (c.state === 'writing') whisperFlow = 'gone';
       show({ ...c, state: 'hushed' });
       return;
@@ -667,7 +676,7 @@ export function createController(deps: ControllerDeps): Controller {
         } else if (c.k === 'catch') {
           if (said === '') dark();   // nothing was heard, so there is nothing to cross out
           else show({ k: 'gone', text: said, why: 'scratched', person: c.person });
-        } else if (c.k !== 'dark' && c.k !== 'splash' && c.k !== 'offrecord') {
+        } else if (c.k !== 'dark' && c.k !== 'offrecord' && c.k !== 'tour') {
           dark();
         }
         return;
@@ -917,7 +926,7 @@ export function createController(deps: ControllerDeps): Controller {
         // What the wearer says next answers it; a tap only keeps it, and a swipe leaves it for later.
         if (p === 'tap') return c.leaving === true ? keep(c) : undefined;
         return dark();
-      case 'splash':
+      case 'tour':
         return;
       default:
         return dark();   // failed, error, notfound, gone, sent
@@ -957,7 +966,7 @@ export function createController(deps: ControllerDeps): Controller {
     schedule();
   }
 
-  function input(i: Input, from: 'glasses' | 'script' = 'glasses'): void {
+  function input(i: Input, from: 'glasses' | 'script' | 'tour' = 'glasses'): void {
     if (deps.scripted && from === 'glasses' && SCRIPTED.has(i.t)) return;
     switch (i.t) {
       case 'double':
@@ -1055,8 +1064,26 @@ export function createController(deps: ControllerDeps): Controller {
     const n = Number.parseInt(storedCount, 10);
     sentCount = Number.isFinite(n) && n > 0 ? n : 0;
     changed();
-    show({ k: 'splash' });
     if (!linkUp) armOffline();
+  }
+
+  /** The hello for the next socket: the wearer's own inbox and choices, or, while the tour runs, the sample inbox as it comes. */
+  function hello(): Hello {
+    if (touring) return { mode: 'sample', listen, zone: deps.zone, ...(arrived ? { arrived: true as const } : {}) };
+    const base: Hello = key && keeps
+      ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone }
+      : { mode: 'sample', listen, zone: deps.zone, ...(arrived ? { arrived: true as const } : {}) };
+    // The server hears the whole conversation unless it is told otherwise, so only `mine` is said.
+    const told: Hello = voices === 'mine' ? { ...base, voices } : base;
+    return picked === null ? told : { ...told, picked };
+  }
+
+  /** The tour begins or ends: the session reconnects when its hello is not the one it has. */
+  function tour(on: boolean): void {
+    if (on === touring) return;
+    const was = JSON.stringify(hello());
+    touring = on;
+    if (JSON.stringify(hello()) !== was) session.reconnect();
   }
 
   return {
@@ -1075,14 +1102,7 @@ export function createController(deps: ControllerDeps): Controller {
     setListen,
     setVoices,
     setRecord,
-    hello: () => {
-      const base: Hello = key && keeps
-        ? { mode: 'account', cheslyKey: key, listen, zone: deps.zone }
-        : { mode: 'sample', listen, zone: deps.zone, ...(arrived ? { arrived: true as const } : {}) };
-      // The server hears the whole conversation unless it is told otherwise, so only `mine` is said.
-      const told: Hello = voices === 'mine' ? { ...base, voices } : base;
-      return picked === null ? told : { ...told, picked };
-    },
+    hello,
     setPicked,
     clearTrail,
     at: () => ({ listen, record }),
@@ -1103,6 +1123,14 @@ export function createController(deps: ControllerDeps): Controller {
       }
       if (!isRead(card)) return;
       readAt = clock.now();
+      schedule();
+    },
+    put: (next) => show(next),
+    tour,
+    reschedule() {
+      // The card was kept for the tour: its own time starts again from now.
+      shownAt = clock.now();
+      if (readAt !== null) readAt = clock.now();
       schedule();
     },
   };
