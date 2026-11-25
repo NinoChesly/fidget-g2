@@ -3,7 +3,6 @@
 
 /** A card with a fixed life, before the lens goes dark. */
 export const LIFE_MS = {
-  splash: 1500,
   sent: 2500,
   notfound: 4000,
   gone: 2300,
