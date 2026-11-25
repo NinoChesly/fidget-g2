@@ -86,14 +86,6 @@ function shownOf(job: WriteJob, text: string): string {
   return clean(ONE_LINE.has(job.kind) ? text.trimStart().split('\n')[0] : text);
 }
 
-/** What of a text still being written may be shown: nothing more once a whole line is a set reply, and never a last line that may yet become one. */
-function streamed(job: WriteJob, body: string, sets: SetReply[]): string {
-  const lines = body.split('\n');
-  if (maySet(lines[lines.length - 1], sets)) lines.pop();
-  if (lines.some((l) => setIn(l, sets) !== undefined)) return '';
-  return shownOf(job, lines.join('\n'));
-}
-
 function wordCount(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
@@ -111,6 +103,33 @@ function capped(job: WriteJob, text: string): string {
     if (/[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ').replace(/[;:]$/u, '.');
   }
   return text;
+}
+
+/**
+ * For a capped kind, a text still being written up to its last clause end within the cap: all that capped() could keep of it, so
+ * the answer is never shorter than what the lens typed. whole: whether its last word is whole (more text came after it).
+ */
+function clauses(job: WriteJob, text: string, whole: boolean): string {
+  const cap = CAPPED[job.kind];
+  if (cap === undefined) return text;
+  const words = text.split(/\s+/).filter(Boolean);
+  for (let i = Math.min(cap, whole ? words.length : words.length - 1) - 1; i >= 0; i--) {
+    if (/[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ');
+  }
+  return '';
+}
+
+/**
+ * What of a text still being written may be shown: nothing more once a whole line is a set reply, never a last line that may yet
+ * become one, and for a capped kind only whole clauses within the cap.
+ */
+function streamed(job: WriteJob, body: string, sets: SetReply[]): string {
+  const lines = body.split('\n');
+  const held = maySet(lines[lines.length - 1], sets);
+  if (held) lines.pop();
+  if (lines.some((l) => setIn(l, sets) !== undefined)) return '';
+  const kept = lines.join('\n');
+  return clauses(job, shownOf(job, kept), held || /\s$/u.test(kept));
 }
 
 /** A whisper or an answer about anything ends with a full stop: one that ends in a letter or a digit gets one. */
@@ -457,8 +476,9 @@ export function createWriter(opts: {
         const calls = o.stop === 'tool_use' && looking ? toolUses(o.content) : [];
         if (calls.length === 0) {
           const result = read(o, view);
-          // Read whole, its words come once they are known to be the message, right before it.
-          if (whole && result.ok && result.text !== shown) {
+          // Its words, once they are known to be the message, right before it: for a request read whole, and for a capped
+          // answer, whose last clause is shown only once it has ended.
+          if ((whole || CAPPED[job.kind] !== undefined) && result.ok && result.text !== shown) {
             shown = result.text;
             onWords(result.text);
           }

@@ -286,3 +286,43 @@ describe('the note a reply\'s writer writes before a look, on a session', () => 
     expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ text: 'See you at the boathouse at seven!' })]);
   });
 });
+
+// ---- a capped answer as it streams ----
+
+const SUMMARY: WriteJob = { kind: 'summary', question: 'Catch me up on Jonas.', who: 'Jonas Berg', network: 'slack', now: NOW, messages: JONAS_CHAT };
+const INBOX: WriteJob = { kind: 'inbox', question: 'What did I miss?', now: NOW, chats: [{ name: 'Jonas Berg', network: 'slack', lastAt: '2026-11-25T14:54:00Z', unread: 1, messages: JONAS_CHAT }] };
+const PROMISES: WriteJob = { kind: 'promises', question: 'What did I promise Leo?', now: NOW, open: [{ text: 'Bring Leo the snacks on Sunday.', mine: true, name: 'Leo', due: null, at: NOW }] };
+
+/** A text streamed word by word, each word with the space after it. */
+const pieces = (text: string): ClaudeScript => ({ steps: text.split(/(?<= )/u).map((t) => ({ text: t })) });
+const count = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+describe('a capped answer as it streams', () => {
+  it('never shows more than the answer keeps: the second sentence past the cap is never typed', async () => {
+    const kept = 'Jonas asks if Leo still hosts Sunday game night, and when.';
+    const r = await write(SUMMARY, [pieces(`${kept} The call is tomorrow at 10.`)]);
+    expect(r.result).toEqual({ ok: true, text: kept });
+    expect(r.seen).toEqual([kept]);
+  });
+
+  it('shows whole clauses of an answer within the cap, each the start of what it lands as, and the answer itself once it has ended', async () => {
+    const text = 'Anna asks if six still works; she booked the pizzeria for four.';
+    const r = await write(SUMMARY, [pieces(text)]);
+    expect(r.result).toEqual({ ok: true, text });
+    expect(r.seen).toEqual(['Anna asks if six still works;', text]);
+    for (const w of r.seen) expect(text.startsWith(w)).toBe(true);
+    const one = await write(INBOX, [wrote('Jonas asks if Leo still hosts on Sunday.')]);
+    expect(one.seen).toEqual(['Jonas asks if Leo still hosts on Sunday.']);
+  });
+
+  it('does the same for the inbox and the promises, and leaves other answers streaming word by word', async () => {
+    const long = 'Jonas asks about Sunday. Mia is waiting in a yellow coat at the cafe with the green door, by the window.';
+    for (const job of [INBOX, PROMISES]) {
+      const r = await write(job, [pieces(long)]);
+      expect(r.result).toEqual({ ok: true, text: 'Jonas asks about Sunday.' });
+      expect(Math.max(...r.seen.map(count))).toBeLessThanOrEqual(count('Jonas asks about Sunday.'));
+    }
+    const whisper = await write(WHISPER, [pieces('About 384,000 km.')]);
+    expect(whisper.seen).toEqual(['About', 'About 384,000', 'About 384,000 km.']);
+  });
+});
