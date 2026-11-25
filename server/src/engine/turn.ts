@@ -537,7 +537,8 @@ export class Turn {
     // Just after an answer, the judge reads a remark of the wearer's in its light ("I finally booked the flights for March."
     // after "Fidget, what did I miss?"): an overheard question about his messages may then be no question at all.
     const lately = around.before !== null;
-    const overheardAsk = act.act === 'messages' && act.overheard && !act.quiet && lately;
+    // A question just under the judge's bar is such a line too: its writer decides.
+    const overheardAsk = act.act === 'messages' && act.overheard && !act.quiet && (lately || act.skip === true);
     this.mayskip = (act.act === 'follow' && act.overheard) || overheardAsk;
     // Overheard, a follow-up in the card, a message to write, or a question just after an answer may come to nothing (a
     // remark, no words to send, nothing found): it lights nothing until its writer has begun.

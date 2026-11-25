@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { UNDER_BAR, decide, type Signals } from '../src/engine/world';
 import type { InboxMessage } from '../src/inbox/types';
 import { NEAR, judgeQuestions, nearHits, scanQuestions, topHits } from '../src/jev/questions';
 import type { WriteJob } from '../src/writer/prompts';
@@ -159,5 +160,52 @@ describe('the questions asked of a whole line', () => {
       expect('new_message' in judged!.questions, `held ${held}`).toBe(!held);
       expect('edits' in judged!.questions, `held ${held}`).toBe(true);
     }
+  });
+});
+
+describe('a question about the wearer\'s messages just under the judge\'s bar', () => {
+  const pick = (choice: string, p = 0.95) => ({ choice, confidence: p, probabilities: { [choice]: p } });
+  const signals = (for_fidget: number, verb: string, about: string, over: Partial<Signals> = {}): Signals => ({
+    answers: { for_fidget: { noul: for_fidget }, verb: pick(verb), about: pick(about), person: pick('none'), answerable: { noul: 0.05 }, pledge: { noul: 0.05 } },
+    voice: 'self', held: false, nameAlone: false, saysName: false, person: false, stranger: false, shows: 'nothing', spokeAgoMs: null,
+    hushed: false, busy: false, follow: null, incoming: false, drafting: false, ...over,
+  });
+  const UNDER = { act: 'messages', quiet: false, overheard: true, skip: true };
+
+  it('goes to its writer, which may reply Skip, for the inbox, or for a fact from someone named or in the talk', () => {
+    expect(UNDER_BAR).toBe(0.4);
+    expect(decide(signals(0.5, 'ask', 'inbox'))).toEqual({ ...UNDER, about: 'inbox' });
+    expect(decide(signals(0.4, 'ask', 'fact', { person: true }))).toEqual({ ...UNDER, about: 'fact' });
+    expect(decide(signals(0.59, 'ask', 'fact', { person: true }))).toEqual({ ...UNDER, about: 'fact' });
+  });
+
+  it('stays as it was otherwise: at the bar, under the band, a fact from nobody, a message to write, a summary or promises', () => {
+    expect(decide(signals(0.6, 'ask', 'fact', { person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: true });
+    expect(decide(signals(0.39, 'ask', 'inbox'))).toEqual({ act: 'dark' });
+    expect(decide(signals(0.5, 'ask', 'fact'))).toEqual({ act: 'dark' });
+    expect(decide(signals(0.5, 'tell', 'fact', { person: true }))).toEqual({ act: 'dark' });
+    expect(decide(signals(0.5, 'none', 'inbox'))).toEqual({ act: 'dark' });
+    expect(decide(signals(0.5, 'ask', 'summary', { person: true }))).toEqual({ act: 'dark' });
+    expect(decide(signals(0.5, 'ask', 'promises', { person: true }))).toEqual({ act: 'dark' });
+  });
+
+  it('waits while something of the wearer\'s is going on or a new message is on the lens, and never comes from another voice', () => {
+    expect(decide(signals(0.5, 'ask', 'inbox', { busy: true }))).toEqual({ act: 'dark' });
+    expect(decide(signals(0.5, 'ask', 'inbox', { shows: 'incoming' }))).toEqual({ act: 'dark' });
+    const other = signals(0.5, 'ask', 'fact', { voice: 'other', person: true, spokeAgoMs: 5_000 });
+    other.answers.same_talk = { noul: 0.9 };
+    expect(decide(other)).toEqual({ act: 'dark' });
+  });
+
+  it('lights nothing when its writer replies Skip, and comes whole once it has words', async () => {
+    const script = { judge: { for_fidget: 0.5, verb: 'ask', person: 's_sophia' }, scan: { [DINNER]: 0.9 } } as const;
+    const skipped = rig(script, [{ words: ['Skip.'] }]);
+    expect(await new Turn(skipped.deps, start()).final('So what time did Sophia say dinner was?')).toEqual({ kind: 'nothing' });
+    expect(skipped.events).toEqual([]);
+    const job = skipped.writer.jobs[0];
+    expect(job.kind === 'ask' && job.overheard).toBe(true);
+    const answered = rig(script, [{ words: ['At eight.', 'At eight, at the little Thai place by the market.'], steps: [{ head: ['from', '2'] }] }]);
+    await new Turn(answered.deps, start()).final('So what time did Sophia say dinner was?');
+    expect(answered.events.map((e) => e.t)).toEqual(['catch', 'heard', 'person', 'words', 'words', 'answer']);
   });
 });
