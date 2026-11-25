@@ -291,8 +291,12 @@ function editsQuestion(draft: { name: string; text: string }): JevQuestion {
 
 // ---- last-rules: a line beside a waiting draft, read as a new message or not (in place of a match of its words against names) ----
 
-/** new_message's bar, found by probing the judge alone (bench/README.md, "The last word rules"). */
-export const NEW_MESSAGE_BAR = 0.5;
+/**
+ * new_message's bar, found by probing the judge alone (bench/README.md, "The last word rules"): a new message beside a draft read
+ * 0.93 to 0.98, every line of the sends tuning half 0.02 to 0.20 but an addition, "Add that I'm bringing wine.", at 0.30 to 0.50,
+ * which the change question reads first.
+ */
+export const NEW_MESSAGE_BAR = 0.7;
 
 /**
  * While a message the wearer has not sent yet waits on the lens: whether the line asks for one more message, besides the waiting
