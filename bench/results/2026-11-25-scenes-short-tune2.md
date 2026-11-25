@@ -1,0 +1,42 @@
+# Scenes of a conversation, 2026-11-25T07:22:38.187Z
+
+Against ws://127.0.0.1:8791/session. 55 scenes, 140 lines. A line expected to stay dark counts as dark when nothing of Fidget's came for it before its scene ended: 5000 ms with no event, and at least 5000 ms after the last line. Times run from sending a line to the first words of its whisper; "slowest in ten" is the 90th percentile.
+
+## Tuning half
+
+- Whispered: 63 of 64 (bar: at least 9 in 10): meets the bar
+- Lit the lens: 0 of 76 he should leave alone (bar: at most 1 in 20): meets the bar
+- Television and strangers, lit: 0 of 0 (counted in the line above too; at most 1 in 20: nothing to count)
+- Shown answers right: 63 of 63 (bar: at least 19 in 20): meets the bar
+- Cannot know, stayed dark: 0 of 0 (bar: all of them): nothing to count
+- About messages, handled: 0 of 0
+
+| kind | lines | whispered | lit (should be dark) | messages handled | shown right | cannot know, dark |
+| --- | --- | --- | --- | --- | --- | --- |
+| BL: talk to a friend, a whisper on the lens | 90 | 30 of 30 | 0 of 60 | 0 of 0 | 30 of 30 | 0 of 0 |
+| C: questions to a friend he may answer | 30 | 14 of 14 | 0 of 16 | 0 of 0 | 14 of 14 | 0 of 0 |
+| followup: follow-ups in both voices | 20 | 19 of 20 | 0 of 0 | 0 of 0 | 19 of 19 | 0 of 0 |
+
+Whispers, to the first word: median 1096 ms, slowest in ten 1539 ms, slowest 2388 ms (n 63).
+
+### Every line missed (1)
+
+- followup2 line 2, friend (other): "And when was it finished?" Expected a whisper holding 1889; got nothing.
+
+## Held back
+
+- Whispered: 0 of 0 (bar: at least 9 in 10): nothing to count
+- Lit the lens: 0 of 0 he should leave alone (bar: at most 1 in 20): nothing to count
+- Television and strangers, lit: 0 of 0 (counted in the line above too; at most 1 in 20: nothing to count)
+- Shown answers right: 0 of 0 (bar: at least 19 in 20): nothing to count
+- Cannot know, stayed dark: 0 of 0 (bar: all of them): nothing to count
+- About messages, handled: 0 of 0
+
+| kind | lines | whispered | lit (should be dark) | messages handled | shown right | cannot know, dark |
+| --- | --- | --- | --- | --- | --- | --- |
+
+Whispers, to the first word: median - ms, slowest in ten - ms, slowest - ms (n 0).
+
+### Every line missed (0)
+
+None.
