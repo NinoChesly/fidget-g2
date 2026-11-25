@@ -868,7 +868,7 @@ describe('a reply he suggests', () => {
     expect(u).toContain('A new message from «Mia Korhonen» just came in, and nobody asked you to answer it.');
     expect(u).toContain('Suggest a reply only when their message wants one and the chat or the talk gives what it needs');
     expect(u).toContain('Otherwise reply exactly: Nothing to suggest.');
-    expect(u).toContain('- «Mia Korhonen», Tue, 24 Nov 2026, 15:48: «Are you on your way?»');
+    expect(u).toContain('2. «Mia Korhonen», Tue, 24 Nov 2026, 15:48: «Are you on your way?»');
     expect(userFor(REPLY, 'UTC')).not.toContain('nobody asked you');
   });
 

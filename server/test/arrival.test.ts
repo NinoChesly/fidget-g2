@@ -119,7 +119,7 @@ describe('a new message with its reply ready', () => {
 
   it('a line of the wearer\'s that starts before the suggestion\'s first word cancels it, typed or heard', async () => {
     for (const start of ['typed', 'partial'] as const) {
-      const s = await rig({ lines: [{ words: [SUGGESTION], hold: true }, { words: ['On my way, see you in ten!'] }], judge: { for_fidget: 0.1, verb: 'none', person: 'none', replies: 0.9 } });
+      const s = await rig({ lines: [{ words: [SUGGESTION], hold: true }, { words: ['answers: 11\nOn my way, see you in ten!'] }], judge: { for_fidget: 0.1, verb: 'none', person: 'none', replies: 0.9 } });
       await s.clock.advance(20_000);
       await flush();
       expect(s.replies()).toHaveLength(1);
@@ -168,7 +168,7 @@ describe('a new message with its reply ready', () => {
 
   it('while it waits, the wearer\'s own answer out loud replaces it with their words, answering the same message', async () => {
     const own = 'Ha, you star, see you in five!';
-    const s = await rig({ lines: [{ words: [SUGGESTION] }, { words: [own] }], judge: { for_fidget: 0.1, verb: 'none', person: 'none', own_reply: 0.9, edits: 0.8 } });
+    const s = await rig({ lines: [{ words: [SUGGESTION] }, { words: [`answers: 11\n${own}`] }], judge: { for_fidget: 0.1, verb: 'none', person: 'none', own_reply: 0.9, edits: 0.8 } });
     await s.clock.advance(20_000);
     await flush();
     await s.session.onText(heard(own));

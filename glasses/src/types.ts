@@ -1,10 +1,10 @@
-import type { Bubble, ClientMessage, Person, Pledge, ServerEvent, Source } from '@fidget/shared';
+import type { Arrive, Bubble, ClientMessage, Person, Pledge, ServerEvent, Source, Used } from '@fidget/shared';
 
 // The wire's own shapes that shared's index does not export by name: read off the events that carry them.
 /** A message in someone else's chat that a draft took what it says from. */
-export type { Used } from '@fidget/shared';
+export type { Used };
 /** Sample mode only: one more new message from a sample chat, this long after `ready`. */
-export type { Arrive } from '@fidget/shared';
+export type { Arrive };
 
 export type Level = 0 | 1 | 2 | 3 | 4;
 export type Mark = 'bubble' | 'sent' | 'bulb' | null;       // an open bubble, a full bubble, a lightbulb

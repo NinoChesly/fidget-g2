@@ -1,7 +1,7 @@
 // One turn: a spoken or typed line becomes a draft, an answer, a command or nothing.
 // Every event goes through emit(), which goes quiet for good once cancel() is called.
 
-import type { Bubble, Person, Pledge, ServerEvent, Source } from '@fidget/shared';
+import type { Bubble, Person, Pledge, ServerEvent, Source, Used } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
@@ -238,6 +238,7 @@ export class Turn {
   private answering: Bubble | null = null;                 // the newest message of theirs the draft answers
   private more: Bubble[] = [];                             // the earlier ones it answers too, oldest first
   private theirs: InboxMessage[] = [];                     // all of them, oldest first: with nothing to suggest, the newest comes up
+  private arrivedMessage: InboxMessage | null = null;      // his reply to a new message: that message, which the reply answers whatever else it does
   private replied = false;                                 // `replying` has gone out
   private shownChat: InboxMessage[] = [];                  // the chat as the writer read it, oldest first: line n is shownChat[n - 1]
   private found: { m: InboxMessage; network: string }[] = [];   // what his looks found, as he read it: L n is found[n - 1]
@@ -330,7 +331,8 @@ export class Turn {
       this.talkHeard = around.talk90 ?? around.talk;
       this.verb = 'tell';
       this.current = person;
-      const read = await this.deps.inbox.messages(person.chat, TELL_READ);
+      const read = await this.deps.inbox.messages(person.chat, WRITER_READ);
+      this.arrivedMessage = read.find((m) => !m.mine) ?? null;   // read newest first: the message that just came
       return this.suggest(person, read);
     });
     this.last = end;
@@ -965,7 +967,20 @@ export class Turn {
   }
 
   /** A draft, with the messages of theirs it answers, whether he proposed its words, and what it took from other chats. */
+  /**
+   * His reply to a new message answers that message: when the writer's first line did not name it, it is added to what the draft
+   * answers, so that the new message's card turns into the reply look (the writer's other choices stand).
+   */
+  private withArrived(): void {
+    const m = this.arrivedMessage;
+    if (!this.unasked || m === null || this.theirs.includes(m)) return;
+    this.theirs = [...this.theirs, m].sort((a, b) => a.at.localeCompare(b.at));
+    this.answering = bubble(this.theirs[this.theirs.length - 1]);
+    this.more = this.theirs.slice(0, -1).map(bubble);
+  }
+
   private draftEvent(id: string, person: InboxPerson, text: string): ServerEvent {
+    this.withArrived();
     const uses = this.usedOnDraft();
     return {
       t: 'draft', id, person: this.personEvent(person), text,
@@ -1225,6 +1240,7 @@ export class Turn {
       }
       if (this.current) this.out({ t: 'person', person: this.personEvent(this.current) });
     }
+    if ((e.t === 'words' || e.t === 'draft') && !this.replied && this.current) this.withArrived();
     if ((e.t === 'words' || e.t === 'draft') && this.answering && !this.replied && this.current) {
       // The messages the draft answers come once, right before the draft's first words.
       this.replied = true;
