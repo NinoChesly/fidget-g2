@@ -1,8 +1,12 @@
 // The bench: talks to a running Fidget server over its WebSocket and times each line.
 //
-//   npm run bench -w bench -- [--typed] [--audio] [--url ws://127.0.0.1:8787/session] [--repeat 3] [--tag name]
+//   npm run bench -w bench -- [--typed] [--audio] [--url ws://127.0.0.1:8787/session] [--repeat 3] [--tag name] [--zone Etc/GMT+7]
 //   npm run bench -w bench -- --account --lines <file.json>     (the key comes from CHESLY_API_KEY)
-//   npm run bench -w bench -- --scenes [--kind friend,tv] [--half tune|held|all] [--parallel 1] [--quiet 5000] [--url ...] [--tag name]
+//   npm run bench -w bench -- --scenes [--kind friend,tv] [--half tune|held|all] [--parallel 1] [--quiet 5000] [--url ...] [--tag name] [--zone ...]
+//
+// Zone: the wearer's zone every hello sends, in which the sample inbox's times and plans and the writer's clock are read. By
+// default a zone where it is mid-afternoon now, so runs at any hour compare; the report and the result file say which.
+// --account defaults to this machine's own zone instead, since a real inbox's times are real.
 //
 // Scenes: plays the scenes of a conversation in scenes.ts (see conversation.ts) and writes results/<date>-scenes[-tag].json
 // and .md, the report: counts per kind for the tuning half and the held-back half apart, the times, the bar, every miss.
@@ -24,7 +28,7 @@ import { parseArgs } from 'node:util';
 import type { Person, ServerEvent } from '@fidget/shared';
 import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
 import { ABOUT_FIDGET, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED, type Line, type RunOn } from './lines.ts';
-import { isKind, pick, playAll, report, tally, type PlayOptions } from './conversation.ts';
+import { clockIn, isKind, pick, playAll, report, tally, zoneOf, type PlayOptions } from './conversation.ts';
 import { KIND_NAMES, SCENES } from './scenes.ts';
 import { summarize } from './stats.ts';
 
@@ -133,8 +137,8 @@ function rms(frame: Uint8Array): number {
 
 // ---------- one line ----------
 
-function sampleHello(listen: Hello['listen']): Hello {
-  return { t: 'hello', v: 1, mode: 'sample', listen, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+function sampleHello(listen: Hello['listen'], zone: string): Hello {
+  return { t: 'hello', v: 1, mode: 'sample', listen, zone };
 }
 
 function firstAfter(c: Client, from: number, t: ServerEvent['t'], extra: (e: ServerEvent) => boolean = () => true): Logged | null {
@@ -192,8 +196,8 @@ async function stream(c: Client, id: string): Promise<{ start: number; tEnd: num
   return { start, tEnd };
 }
 
-async function runAudio(url: string, line: Line, repeat: number): Promise<LineRun> {
-  const c = await Client.open(url, sampleHello('always'));
+async function runAudio(url: string, zone: string, line: Line, repeat: number): Promise<LineRun> {
+  const c = await Client.open(url, sampleHello('always', zone));
   try {
     const { tEnd } = await stream(c, line.id);
     const left = LINE_TIMEOUT_MS - (performance.now() - tEnd);
@@ -215,10 +219,10 @@ async function runAudio(url: string, line: Line, repeat: number): Promise<LineRu
   }
 }
 
-async function runRunOn(url: string, line: RunOn, repeat: number): Promise<RunOnRun> {
+async function runRunOn(url: string, zone: string, line: RunOn, repeat: number): Promise<RunOnRun> {
   // The question ends where its own recording's last voiced frame does: both are said by the same voice at the same pace.
   const questionMs = (lastVoicedFrame(frames(readPcm(join(HERE, 'fixtures', `${line.id}-q.wav`)))) + 1) * FRAME_MS;
-  const c = await Client.open(url, sampleHello('always'));
+  const c = await Client.open(url, sampleHello('always', zone));
   try {
     const { start, tEnd } = await stream(c, line.id);
     const tQuestion = start + questionMs;
@@ -243,11 +247,11 @@ async function runRunOn(url: string, line: RunOn, repeat: number): Promise<RunOn
 }
 
 /** Streams each thinking-aloud line on an always-listening session and counts the lines that caught. */
-async function runThinking(url: string): Promise<{ caught: number; of: number; lines: string[]; scores: Scored[] }> {
+async function runThinking(url: string, zone: string): Promise<{ caught: number; of: number; lines: string[]; scores: Scored[] }> {
   const caughtLines: string[] = [];
   const scores: Scored[] = [];
   for (const line of THINKING) {
-    const c = await Client.open(url, sampleHello('always'));
+    const c = await Client.open(url, sampleHello('always', zone));
     try {
       await stream(c, line.id);
       await c.waitFor((e) => ENDS.has(e.t), 0, LINE_TIMEOUT_MS, QUIET_MS);
@@ -283,7 +287,7 @@ function runOnTable(runs: RunOnRun[]): string {
 }
 
 /** Says each line with heard: true on an always-listening session and counts the lines that caught. */
-async function runNotForFidget(url: string, lines: string[]): Promise<{ caught: number; of: number; lines: string[]; scores: Scored[] }> {
+async function runNotForFidget(url: string, zone: string, lines: string[]): Promise<{ caught: number; of: number; lines: string[]; scores: Scored[] }> {
   const caughtLines: string[] = [];
   const scores: Scored[] = [];
   let c: Client | null = null;
@@ -291,7 +295,7 @@ async function runNotForFidget(url: string, lines: string[]): Promise<{ caught: 
     for (const say of lines) {
       if (c === null || c.closed || c.renewed) {
         c?.close();
-        c = await Client.open(url, sampleHello('always'));
+        c = await Client.open(url, sampleHello('always', zone));
       }
       const from = c.log.length;
       c.send({ t: 'say', text: say, heard: true });
@@ -313,6 +317,9 @@ async function runNotForFidget(url: string, lines: string[]): Promise<{ caught: 
 // ---------- the report ----------
 
 const fmt = (n: number) => (Number.isNaN(n) ? '-' : String(Math.round(n)));
+
+/** The wearer's zone a run uses, with the clock there now. */
+const zoneLine = (zone: string) => `the wearer's zone ${zone} (${clockIn(new Date(), zone)} there now)`;
 
 function present(values: (number | null)[]): number[] {
   return values.filter((v): v is number => v !== null);
@@ -373,7 +380,7 @@ function resultBase(name: Mode | 'scenes', tag: string | undefined): string {
 }
 
 /** Plays the scenes of a conversation and writes the raw results and the report next to each other. */
-async function runScenes(url: string, repeat: number, tag: string | undefined, o: { kinds: string | undefined; half: string; parallel: string; quiet: string }): Promise<void> {
+async function runScenes(url: string, repeat: number, tag: string | undefined, o: { kinds: string | undefined; half: string; parallel: string; quiet: string; zone: string }): Promise<void> {
   const named = o.kinds === undefined ? null : o.kinds.split(',').map((k) => k.trim());
   const kinds = named === null ? null : named.filter(isKind);
   if (named !== null && kinds?.length !== named.length) throw new Error(`--kind takes some of: ${Object.keys(KIND_NAMES).join(', ')}`);
@@ -385,14 +392,14 @@ async function runScenes(url: string, repeat: number, tag: string | undefined, o
   const picked = pick(SCENES, kinds, o.half);
   const scenes = Array.from({ length: repeat }, () => picked).flat();
   const lines = scenes.reduce((n, s) => n + s.lines.length, 0);
-  console.log(`\nscenes against ${url}: ${scenes.length} scenes, ${lines} lines, ${parallel} at a time, quiet after ${quietMs} ms`);
-  const options: PlayOptions = { url, quietMs, tailMaxMs: SCENE_TAIL_MAX_MS, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+  console.log(`\nscenes against ${url}: ${scenes.length} scenes, ${lines} lines, ${parallel} at a time, quiet after ${quietMs} ms, ${zoneLine(o.zone)}`);
+  const options: PlayOptions = { url, quietMs, tailMaxMs: SCENE_TAIL_MAX_MS, zone: o.zone };
   const results = await playAll(scenes, options, parallel, (r) => process.stdout.write(r.error ? 'e' : r.lines.every((l) => l.ok) ? '.' : 'x'));
   process.stdout.write('\n');
   const at = new Date().toISOString();
-  const text = report(results, { url, at, quietMs });
+  const text = report(results, { url, at, quietMs, zone: o.zone });
   const base = resultBase('scenes', tag);
-  writeFileSync(`${base}.json`, `${JSON.stringify({ at, url, quietMs, parallel, results, tally: tally(results) }, null, 2)}\n`);
+  writeFileSync(`${base}.json`, `${JSON.stringify({ at, url, zone: o.zone, quietMs, parallel, results, tally: tally(results) }, null, 2)}\n`);
   writeFileSync(`${base}.md`, text);
   console.log(text);
   console.log(`Wrote ${base}.json and ${base}.md`);
@@ -426,6 +433,7 @@ async function main(): Promise<void> {
       half: { type: 'string', default: 'all' },
       parallel: { type: 'string', default: '1' },
       quiet: { type: 'string', default: String(SCENE_QUIET_MS) },
+      zone: { type: 'string' },
     },
   });
   const repeat = Number(values.repeat);
@@ -438,7 +446,8 @@ async function main(): Promise<void> {
     if (!/^ck_live_\S{16,}$/.test(key)) throw new Error('--account needs a Chesly key in CHESLY_API_KEY');
     if (!values.lines) throw new Error('--account needs --lines <file.json> from outside the repository');
     const lines = readAccountLines(values.lines);
-    const hello: Hello = { t: 'hello', v: 1, mode: 'account', cheslyKey: key, listen: 'hold', zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+    const zone = zoneOf(values.zone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'), new Date());
+    const hello: Hello = { t: 'hello', v: 1, mode: 'account', cheslyKey: key, listen: 'hold', zone };
     const runs: LineRun[] = [];
     for (let r = 1; r <= repeat; r += 1) for (const line of lines) runs.push(await runTyped(url, hello, line, r));
     console.log(table('typed', runs));
@@ -446,7 +455,8 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (values.scenes) return runScenes(url, repeat, values.tag, { kinds: values.kind, half: values.half, parallel: values.parallel, quiet: values.quiet });
+  const zone = zoneOf(values.zone, new Date());
+  if (values.scenes) return runScenes(url, repeat, values.tag, { kinds: values.kind, half: values.half, parallel: values.parallel, quiet: values.quiet, zone });
 
   const modes: Mode[] = [];
   if (values.typed || !values.audio) modes.push('typed');
@@ -454,11 +464,11 @@ async function main(): Promise<void> {
 
   for (const mode of modes) {
     const lines = mode === 'typed' ? [...LINES, ...TYPED_LINES, ...WORLD_LINES] : [...LINES, ...NAMED];
-    console.log(`\n${mode} bench against ${url}, ${lines.length} lines, ${repeat} repeat(s)`);
+    console.log(`\n${mode} bench against ${url}, ${lines.length} lines, ${repeat} repeat(s), ${zoneLine(zone)}`);
     const runs: LineRun[] = [];
     for (let r = 1; r <= repeat; r += 1) {
       for (const line of lines) {
-        const run = mode === 'typed' ? await runTyped(url, sampleHello('hold'), line, r) : await runAudio(url, line, r);
+        const run = mode === 'typed' ? await runTyped(url, sampleHello('hold', zone), line, r) : await runAudio(url, zone, line, r);
         runs.push(run);
         process.stdout.write(run.right ? '.' : 'x');
       }
@@ -472,11 +482,11 @@ async function main(): Promise<void> {
     let worldUnnamed: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
     let aboutFidget: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
     if (mode === 'typed') {
-      notForFidget = await runNotForFidget(url, NOT_FOR_FIDGET);
+      notForFidget = await runNotForFidget(url, zone, NOT_FOR_FIDGET);
       console.log(`Not for Fidget: ${notForFidget.caught} of ${notForFidget.of} lines caught (should be 0).`);
-      worldUnnamed = await runNotForFidget(url, WORLD_UNNAMED);
+      worldUnnamed = await runNotForFidget(url, zone, WORLD_UNNAMED);
       console.log(`The world with no name: ${worldUnnamed.caught} of ${worldUnnamed.of} lines caught (should be 0).`);
-      aboutFidget = await runNotForFidget(url, ABOUT_FIDGET);
+      aboutFidget = await runNotForFidget(url, zone, ABOUT_FIDGET);
       console.log(`About Fidget, not to him: ${aboutFidget.caught} of ${aboutFidget.of} lines caught (should be 0).`);
     }
 
@@ -487,7 +497,7 @@ async function main(): Promise<void> {
       const onRuns: RunOnRun[] = [];
       for (let r = 1; r <= repeat; r += 1) {
         for (const line of RUN_ON) {
-          const run = await runRunOn(url, line, r);
+          const run = await runRunOn(url, zone, line, r);
           onRuns.push(run);
           process.stdout.write(run.right ? '.' : 'x');
         }
@@ -502,12 +512,12 @@ async function main(): Promise<void> {
       console.log(`\n${onRuns.filter((r) => r.right).length} of ${onRuns.length} right, ${runOn.early} caught before the pause.`);
       console.log(`From the end of the question: first word median ${fmt(runOn.fromQuestion.firstWords.p50)} ms, slowest in ten ${fmt(runOn.fromQuestion.firstWords.p90)} ms.`);
       console.log(`\nThinking aloud: ${THINKING.length} lines`);
-      thinking = await runThinking(url);
+      thinking = await runThinking(url, zone);
       console.log(`Thinking aloud: ${thinking.caught} of ${thinking.of} lines caught (should be 0).`);
     }
 
     const file = `${resultBase(mode, values.tag)}.json`;
-    const result = { at: new Date().toISOString(), url, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, worldUnnamed, aboutFidget, runOn, thinking, runs };
+    const result = { at: new Date().toISOString(), url, zone, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, worldUnnamed, aboutFidget, runOn, thinking, runs };
     writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
     console.log(`Wrote ${file}`);
   }

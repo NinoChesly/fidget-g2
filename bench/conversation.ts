@@ -22,8 +22,36 @@ export interface PlayOptions {
   url: string;
   quietMs: number;      // a scene is over after this long with no event
   tailMaxMs: number;    // and at most this long after its last line
-  zone: string;
+  zone: string;         // the wearer's zone, sent in every hello: the sample's times and the writer's clock read in it
   openTries?: number;
+}
+
+// ---------- the wearer's zone ----------
+
+/**
+ * A zone where the clock reads mid-afternoon at this moment: the hour 15, or 14 when no Etc zone is far enough ahead (at 00:xx UTC).
+ * The sample's plans and the writer's sense of the day depend on the hour, so runs compare only at the same hour.
+ */
+export function afternoonZone(now: Date): string {
+  const n = Math.max(now.getUTCHours() - 15, -14);   // Etc zones run from UTC-12 to UTC+14, and their signs are inverted
+  return n >= 0 ? `Etc/GMT+${n}` : `Etc/GMT${n}`;
+}
+
+/** The zone a run uses: the one given, which must be a zone the runtime knows, or one where it is mid-afternoon now. */
+export function zoneOf(given: string | undefined, now: Date): string {
+  if (given === undefined) return afternoonZone(now);
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: given }).format(now);
+  } catch {
+    throw new Error(`--zone takes a time zone the runtime knows, such as Europe/Helsinki or Etc/GMT+7, not ${JSON.stringify(given)}`);
+  }
+  return given;
+}
+
+/** The clock in a zone at an instant, as HH:MM; null for a time that is not one. */
+export function clockIn(at: Date, zone: string): string | null {
+  if (Number.isNaN(at.getTime())) return null;
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
 }
 
 export interface Outcome {
@@ -1106,14 +1134,22 @@ function replySection(lines: LineResult[]): string[] {
   ];
 }
 
-export interface ReportMeta { url: string; at: string; quietMs: number }
+/** zone: the wearer's zone the run sent in its hellos. */
+export interface ReportMeta { url: string; at: string; quietMs: number; zone?: string }
+
+/** The report's line on the wearer's zone, with the clock there when the run ended. */
+function zoneText(meta: ReportMeta): string {
+  if (meta.zone === undefined) return '';
+  const clock = clockIn(new Date(meta.at), meta.zone);
+  return ` The wearer's zone was ${meta.zone}${clock === null ? '' : `, where the clock read ${clock} when the run ended`}.`;
+}
 
 export function report(results: SceneResult[], meta: ReportMeta): string {
   const t = tally(results);
   const out = [
     `# Scenes of a conversation, ${meta.at}`,
     '',
-    `Against ${meta.url}. ${results.length} scenes, ${results.reduce((n, r) => n + r.lines.length, 0)} lines. A line expected to stay dark counts as dark when nothing of Fidget's came for it before its scene ended: ${meta.quietMs} ms with no event, and at least ${meta.quietMs} ms after the last line. Times run from sending a line to the first words of its whisper; "slowest in ten" is the 90th percentile.`,
+    `Against ${meta.url}.${zoneText(meta)} ${results.length} scenes, ${results.reduce((n, r) => n + r.lines.length, 0)} lines. A line expected to stay dark counts as dark when nothing of Fidget's came for it before its scene ended: ${meta.quietMs} ms with no event, and at least ${meta.quietMs} ms after the last line. Times run from sending a line to the first words of its whisper; "slowest in ten" is the 90th percentile.`,
   ];
   for (const [h, title] of [['tune', 'Tuning half'], ['held', 'Held back']] as const) {
     const x = t[h];
