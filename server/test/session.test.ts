@@ -326,7 +326,9 @@ describe('a session', () => {
     await s.session.onText(say('Tell Mia I am twenty minutes late.'));  // four calls, but a draft waits
     expect(kinds(s.events)).not.toContain('renew');
     await s.session.onText(send(drafts(s.events)[1].id));
-    expect(kinds(s.events.slice(-2))).toEqual(['sent', 'renew']);
+    expect(s.events.at(-1)).toMatchObject({ t: 'sent' });               // Mia's reply is owed: the sample inbox waits for it
+    await s.clock.advance(5_000);
+    expect(s.events.at(-1)).toMatchObject({ t: 'renew' });
     await s.session.onText('{"t":"drop"}');
     expect(s.events.filter((e) => e.t === 'renew')).toHaveLength(1);
   });
@@ -336,7 +338,7 @@ describe('a session', () => {
     await s.session.onText(say('Tell Mia I am ten minutes late.'));
     expect(kinds(s.events)).not.toContain('renew');
     await s.clock.advance(DRAFT_LIFE_MS);
-    expect(s.events.at(-1)).toEqual({ t: 'renew' });
+    expect(s.events.at(-1)).toMatchObject({ t: 'renew' });
   });
 
   it('stops a sample session when the daily Jev cap is reached', async () => {

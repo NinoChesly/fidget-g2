@@ -33,6 +33,19 @@ export class Talk {
     return this.lines.slice(-SHOWN).map((l) => ({ ...l }));
   }
 
+  /** Every line still held, oldest first: what a renewal hands the next session. */
+  all(): TalkLine[] {
+    this.forget();
+    return this.lines.map((l) => ({ ...l }));
+  }
+
+  /** Takes up the lines the session before held, on this clock, in place of what is held; those whose 90 seconds are up are let go. */
+  restore(lines: TalkLine[]): void {
+    this.lines = [...lines].sort((a, b) => a.at - b.at).map((l) => ({ ...l }));
+    this.forget();
+    this.arm();
+  }
+
   /** When the wearer last said something, or null when nothing of theirs is held. */
   lastSelf(): number | null {
     this.forget();

@@ -1,5 +1,5 @@
 import { ME, SAMPLE_ARRIVAL, SAMPLE_CHATS, type SampleLine } from './sample-data';
-import { InboxError, type Arrival, type Delivery, type Inbox, type InboxMessage, type InboxPerson, type WatchLife } from './types';
+import { InboxError, type Added, type Arrival, type Delivery, type Inbox, type InboxMessage, type InboxPerson, type WatchLife } from './types';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -28,8 +28,11 @@ interface Chat { person: Omit<InboxPerson, 'lastAt' | 'unread'>; messages: Inbox
  * so one session's sends never show in another's.
  * While it is watched it is alive: Mia writes once, and each person answers a send with their own line.
  */
-/** `arrived`: Mia's first new message has already come to this lens, on an earlier socket, so it does not come again. */
-export function createSampleInbox(now: () => Date, opts: { arrived?: boolean } = {}): Inbox {
+/**
+ * `arrived`: Mia's first new message has already come to this lens, on an earlier socket, so it does not come again.
+ * `added`: the messages a session before gained, handed over at its renewal: they are the newest of their chats, answered by nobody.
+ */
+export function createSampleInbox(now: () => Date, opts: { arrived?: boolean; added?: Added[] } = {}): Inbox {
   const made = now();
   const chats = new Map<string, Chat>();
   for (const c of SAMPLE_CHATS) {
@@ -48,7 +51,10 @@ export function createSampleInbox(now: () => Date, opts: { arrived?: boolean } =
 
   const sentByKey = new Map<string, string>();   // idempotency key -> message id
   const sentIds = new Set<string>();
+  const gained: Added[] = [];                      // in the order they were added
   let counter = 0;
+  let owed = 0;                                    // replies to sends still to come
+  let arrived = opts.arrived === true;
   let watcher: { on: (a: Arrival) => void; life: WatchLife } | null = null;
 
   function chatOf(id: string): Chat {
@@ -69,22 +75,33 @@ export function createSampleInbox(now: () => Date, opts: { arrived?: boolean } =
       .sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
   }
 
-  /** Adds a message to the chat, as its newest. */
-  function add(c: Chat, message: Omit<InboxMessage, 'at'>): InboxMessage {
+  /** Adds a message to the chat, as its newest, at `when` or now. */
+  function add(c: Chat, message: Omit<InboxMessage, 'at'>, when = now().getTime()): InboxMessage {
     const last = c.messages.at(-1)?.at;
-    let at = now().toISOString();
+    let at = new Date(when).toISOString();
     if (last && at <= last) at = new Date(Date.parse(last) + 1).toISOString();   // stays the newest
     const m = { ...message, at };
     c.messages.push(m);
+    gained.push({ chat: c.person.chat, mine: m.mine, text: m.text, at: Date.parse(at) });
     return m;
   }
 
-  /** After a wait, the other person of a chat writes a line, while the inbox is still watched. */
-  function writeLater(id: string, text: string, ms: number): void {
+  // What a session before gained comes first, only into chats this inbox has.
+  for (const a of [...(opts.added ?? [])].sort((x, y) => x.at - y.at)) {
+    const c = chats.get(a.chat);
+    if (!c || !a.text.trim()) continue;
+    add(c, { id: `${a.chat}_kept_${++counter}`, mine: a.mine, from: a.mine ? ME : c.person.name, text: a.text }, a.at);
+  }
+
+  /** After a wait, the other person of a chat writes a line, while the inbox is still watched. reply: it answers a send. */
+  function writeLater(id: string, text: string, ms: number, reply: boolean): void {
     const w = watcher;
     if (!w || w.life.signal.aborted) return;
+    if (reply) owed += 1;
     w.life.after(ms, () => {
+      if (reply) owed -= 1;
       if (w.life.signal.aborted) return;
+      if (!reply) arrived = true;
       const c = chatOf(id);
       const message = add(c, { id: `sample_in_${++counter}`, mine: false, from: c.person.name, text });
       const person = recent().find((p) => p.chat === id)!;
@@ -130,7 +147,7 @@ export function createSampleInbox(now: () => Date, opts: { arrived?: boolean } =
       add(c, { id, mine: true, from: ME, text });
       sentByKey.set(key, id);
       sentIds.add(id);
-      writeLater(chat, c.reply, REPLY_MS);
+      writeLater(chat, c.reply, REPLY_MS, true);
       return { id, delivery: { ...sent } };
     },
 
@@ -141,7 +158,15 @@ export function createSampleInbox(now: () => Date, opts: { arrived?: boolean } =
 
     watch(on, life) {
       watcher = { on, life };
-      if (opts.arrived !== true) writeLater(SAMPLE_ARRIVAL.chat, SAMPLE_ARRIVAL.text, SAMPLE_ARRIVAL.afterMs);
+      if (!arrived) writeLater(SAMPLE_ARRIVAL.chat, SAMPLE_ARRIVAL.text, SAMPLE_ARRIVAL.afterMs, false);
+    },
+
+    handover() {
+      return { added: gained.map((m) => ({ ...m })), arrived };
+    },
+
+    owes() {
+      return owed > 0;
     },
   };
 }
