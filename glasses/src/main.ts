@@ -17,7 +17,7 @@ import { createMirror, mirroring } from './mirror';
 import { mountPhone } from './phone';
 import { chatOnLens, createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
-import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
+import { ARRIVALS, GALLERY_PARTS, pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
 import { playSplash } from './splash';
 import { createStage } from './stage';
@@ -36,16 +36,26 @@ function dayIn(zone: string, at: number): string {
 
 /**
  * What is logged for a card: its kind, and the state of a draft, a whisper, a promise or the home card, which exchange of
- * today is up, or a card that is leaving; then `answering` when it shows the message it answers, and `suggested` for a
- * draft he proposed. Never its text.
+ * today is up, or a card that is leaving; then `answering` when it shows the message it answers, `several` when it shows
+ * more than one, `suggested` for a draft he proposed, `arrived` for one he proposed for a new message, `from` when it says
+ * where its facts came from, `unsure` while it asks, and `looking` while he looks in someone else's chat. Never its text.
  */
 function cardLine(card: Card): string {
   const answering = ('answers' in card && card.answers !== undefined) || (card.k === 'catch' && card.reply !== undefined) ? ' answering' : '';
-  const suggested = card.k === 'draft' && card.suggested === true ? ' suggested' : '';
+  const more = 'more' in card ? card.more : card.k === 'catch' ? card.reply?.more : undefined;
+  const flags = [
+    answering,
+    more !== undefined && more.length > 0 ? ' several' : '',
+    card.k === 'draft' && card.suggested === true ? ' suggested' : '',
+    card.k === 'draft' && card.arrived === true ? ' arrived' : '',
+    'uses' in card && card.uses !== undefined && card.uses.length > 0 ? ' from' : '',
+    card.k === 'draft' && card.unsure === true ? ' unsure' : '',
+    'looking' in card && card.looking !== undefined ? ' looking' : '',
+  ].join('');
   if ('leaving' in card && card.leaving === true) return `fidget:card ${card.k} leaving`;
-  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper' || card.k === 'pledge' || card.k === 'due') return `fidget:card ${card.k} ${card.state}${answering}${suggested}`;
+  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper' || card.k === 'pledge' || card.k === 'due') return `fidget:card ${card.k} ${card.state}${flags}`;
   if (card.k === 'today') return `fidget:card today ${card.i}`;
-  return `fidget:card ${card.k}${answering}`;
+  return `fidget:card ${card.k}${flags}`;
 }
 
 /** The scripts named in the address (?script=tour,twenty), or none. */
@@ -69,8 +79,8 @@ function lensFor(bridge: Bridge, clock: Clock, stage: () => ReturnType<typeof cr
   return { renderer: createRenderer(lane, art, pretextMeasure, { notes: lane, now: clock.now, freeze, landed, ...tours }), writer: lane };
 }
 
-/** The gallery: only the bridge, the renderer and the stage, playing the cards of the `gallery` script. */
-async function gallery(): Promise<void> {
+/** The gallery: only the bridge, the renderer and the stage, playing the cards of the `gallery` script, or one part of it (?gallery=reads). */
+async function gallery(part: string): Promise<void> {
   const bridge = await realBridge();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const clock = createClock();
@@ -110,12 +120,14 @@ async function gallery(): Promise<void> {
     },
     speak: () => Promise.reject(new Error('fidget:gallery no voice')),
   };
-  await runScript(SCRIPTS.gallery, host, clock, (line) => console.log(line), 'gallery');
+  const steps = Object.hasOwn(GALLERY_PARTS, part) ? GALLERY_PARTS[part]() : SCRIPTS.gallery;
+  await runScript(steps, host, clock, (line) => console.log(line), 'gallery');
   console.log('fidget:scripts over');
 }
 
 async function main(): Promise<void> {
-  if (new URLSearchParams(location.search).get('gallery') === '1') return gallery();
+  const part = new URLSearchParams(location.search).get('gallery');
+  if (part !== null && part !== '') return gallery(part);
   let controller: Controller | null = null;
   const actions = {
     say: (text: string, who?: 'self' | 'other', played?: boolean) => controller?.say(text, who, played),
@@ -148,6 +160,8 @@ async function main(): Promise<void> {
 
   const names = scriptNames();
   const scripted = names.length > 0;
+  // A script whose scene needs one more new message on the sample inbox asks for it in the hello.
+  const arrive = names.map((name) => (Object.hasOwn(ARRIVALS, name) ? ARRIVALS[name] : undefined)).find((a) => a !== undefined);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const clock = createClock();
   const yard = createYard(art);
@@ -240,6 +254,7 @@ async function main(): Promise<void> {
     stays: (card) => tour?.stays(card) ?? false,
     free: () => tour === null || tour.step() === 'off',
     fits: (text) => wordsShown(pretextMeasure, text) === text.length,
+    ...(arrive === undefined ? {} : { arrive }),
     onLens(card) {
       const { chat } = screenFor(card, { now: new Date(clock.now()), zone, ...ctl.at() });
       return chat === undefined ? [] : chatOnLens(chat, pretextMeasure);

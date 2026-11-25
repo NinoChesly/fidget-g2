@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LINES } from '../../bench/lines';
 import { createRenderer, pretextMeasure } from '../src/renderer';
-import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptsHost, type Step } from '../src/script';
+import { ARRIVALS, GALLERY_PARTS, pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptsHost, type Step } from '../src/script';
 import { screenFor } from '../src/screens';
 import type { ServerEvent } from '@fidget/shared';
 import type { Art, Card, Input, Page } from '../src/types';
@@ -796,10 +796,13 @@ describe('SCRIPTS', () => {
       for (const x of said.slice(0, 2)) expect(steps[x.i + 1]).toMatchObject({ dark: expect.any(Number) });
     });
 
-    it('asks for a reply to Mia, changes it, sends it by voice, then tells Anna six works and drops it, each waited for', () => {
+    it('asks for a reply to Mia, changes it, sends it by voice, tells Anna six works and drops it, then has him look up Sophia\'s train for Mia and drops it, each waited for', () => {
       expect(said.slice(2).map((x) => [x.say, x.who])).toEqual([
         ['Reply to Mia.', 'self'], ['Add that she should order for me.', 'self'], ['Send it.', 'self'], ['Tell Anna six works.', 'self'], ['Drop it.', 'self'],
+        ["Tell Mia when Sophia's train gets in.", 'self'], ['Drop it.', 'self'],
       ]);
+      expect(after("Tell Mia when Sophia's train gets in.")).toEqual({ until: 'draft' });
+      expect(steps[said.at(-1)!.i + 1]).toEqual({ until: 'gone' });
       expect(after('Reply to Mia.')).toEqual({ until: 'draft' });
       expect(after('Add that she should order for me.')).toEqual({ until: 'draft' });
       expect(after('Send it.')).toEqual({ until: 'sent' });
@@ -808,7 +811,7 @@ describe('SCRIPTS', () => {
     });
 
     it('rests on each draft before the next line, and lets the sent card go dark before Anna', () => {
-      for (const line of ['Reply to Mia.', 'Add that she should order for me.', 'Tell Anna six works.']) {
+      for (const line of ['Reply to Mia.', 'Add that she should order for me.', 'Tell Anna six works.', "Tell Mia when Sophia's train gets in."]) {
         const i = said.find((x) => x.say === line)!.i;
         expect(steps[i + 2]).toMatchObject({ rest: expect.any(Number) });
         expect((steps[i + 2] as { rest: number }).rest).toBeGreaterThanOrEqual(2500);
@@ -816,6 +819,41 @@ describe('SCRIPTS', () => {
       const anna = said.find((x) => x.say === 'Tell Anna six works.')!.i;
       expect(steps.slice(0, anna).filter((x) => 'until' in x).at(-1)).toEqual({ until: 'dark' });
       expect(steps.at(-1)).toEqual({ until: 'dark' });
+    });
+  });
+
+  describe('arrives', () => {
+    const steps = SCRIPTS.arrives;
+    const said = steps.flatMap((x, i) => ('say' in x ? [{ ...x, i }] : []));
+
+    it('lets Mia and Leo reach the lens, and nobody after it', () => {
+      expect(steps[0]).toEqual({ pick: ['s_mia', 's_leo'] });
+      expect(steps.at(-1)).toEqual({ pick: [] });
+    });
+
+    it('is heard for real: typed lines in both voices, nothing typed to him, the friend asking if the wearer is still coming, the wearer stuck in traffic, both left dark', () => {
+      expect(said.every((x) => x.heard === true && x.who !== undefined)).toBe(true);
+      expect(said.some((x) => /fidget/i.test(x.say))).toBe(false);
+      expect([said[0].who, said[1].who]).toEqual(['other', 'self']);
+      expect(said[0].say).toMatch(/still coming/i);
+      expect(said[1].say).toMatch(/stuck in traffic, twenty minutes at least/i);
+      for (const x of said.slice(0, 2)) expect(steps[x.i + 1]).toMatchObject({ dark: expect.any(Number) });
+    });
+
+    it('waits for Mia\'s new message and her reply ready under it, which one tap sends; then Leo\'s, whose reply the wearer sends by voice', () => {
+      expect(untils(steps)).toEqual(['incoming', 'draft', 'sent', 'incoming', 'dark', 'incoming', 'draft', 'sent', 'incoming', 'dark']);
+      expect(steps.filter((x) => 'tap' in x)).toHaveLength(1);
+      const tap = steps.findIndex((x) => 'tap' in x);
+      expect(steps.slice(0, tap).filter((x) => 'until' in x).map((x) => ('until' in x ? x.until : ''))).toEqual(['incoming', 'draft']);
+      expect(said.slice(2).map((x) => [x.say, x.who])).toEqual([['Send it.', 'self']]);
+      expect(steps[said[2].i + 1]).toEqual({ until: 'sent' });
+      // the answers to them are left for later, and Leo's new message may take a minute to come
+      expect(steps.filter((x) => 'swipe' in x)).toHaveLength(2);
+      expect(steps).toContainEqual({ until: 'incoming', ms: 60_000 });
+    });
+
+    it('asks in its hello for Leo\'s message, from his chat on the sample inbox, a minute after ready', () => {
+      expect(ARRIVALS).toEqual({ arrives: { chat: 's_leo', text: 'Where are you meeting Jonas before the match?', afterMs: 60_000 } });
     });
   });
 
@@ -974,6 +1012,29 @@ describe('SCRIPTS', () => {
 
     it('fits every page of the gallery in eight text boxes', async () => {
       for (const card of cards.filter((c) => c.k !== 'dark')) expect((await texts(card)).length).toBeLessThanOrEqual(8);
+    });
+
+    it('shows every state of Fidget reads the conversation, and plays them alone as its reads part', async () => {
+      const reads = GALLERY_PARTS.reads().flatMap((x) => ('show' in x ? [x.show] : []));
+      expect(cards.slice(-reads.length)).toEqual(reads.map((c) => expect.objectContaining({ k: c.k })));
+      const draftOf = (c: Card) => (c.k === 'draft' ? c : null);
+      expect(reads.some((c) => draftOf(c)?.more?.length === 1)).toBe(true);
+      expect(reads.some((c) => draftOf(c)?.more?.length === 2)).toBe(true);
+      expect(reads.some((c) => c.k === 'catch' && c.step === 'looking' && c.person !== null)).toBe(true);
+      expect(reads.some((c) => c.k === 'catch' && c.step === 'looking' && c.person === null)).toBe(true);
+      expect(reads.some((c) => draftOf(c)?.uses?.length === 1 && draftOf(c)?.state === 'window')).toBe(true);
+      expect(reads.some((c) => c.k === 'sent' && c.uses !== undefined)).toBe(true);
+      expect(reads.some((c) => draftOf(c)?.unsure === true && draftOf(c)?.arrived === true)).toBe(true);
+      expect(reads.some((c) => draftOf(c)?.unsure === true && draftOf(c)?.arrived !== true)).toBe(true);
+      expect(reads.some((c) => c.k === 'incoming' && c.suggest === true && c.looking !== undefined)).toBe(true);
+      expect(reads.some((c) => c.k === 'incoming' && c.suggest === true && c.leaving === true)).toBe(true);
+      expect(reads.some((c) => draftOf(c)?.uses?.length === 2)).toBe(true);
+      // a new message turns into the reply look on its own page: every card from it to its sent card lays the same boxes
+      const from = reads.findIndex((c) => c.k === 'incoming' && c.suggest === true && c.message.text.startsWith('I got us the table by the window.'));
+      const to = reads.findIndex((c, i) => i > from && c.k === 'sent');
+      const boxes = async (c: Card) => JSON.stringify((await texts(c)).map(({ id, x, y, w, h, border }) => [id, x, y, w, h, border ?? null]));
+      const first = await boxes(reads[from]);
+      for (const c of reads.slice(from, to + 1)) expect([c.k, await boxes(c)]).toEqual([c.k, first]);
     });
   });
 });

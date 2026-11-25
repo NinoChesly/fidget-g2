@@ -1,3 +1,4 @@
+import { parseClientMessage } from '@fidget/shared';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { ClientMessage, ServerEvent } from '@fidget/shared';
 import { openSession, type Hello, type WebSocketLike } from '../src/session';
@@ -142,6 +143,18 @@ describe('openSession', () => {
     const u = setup({ mode: 'sample', listen: 'always', zone: 'UTC', picked: ['s_mia'], voices: 'mine', arrived: true });
     u.last().open();
     expect(u.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC', picked: ['s_mia'], voices: 'mine', arrived: true });
+  });
+
+  it('says in the hello the one more new message a script asks for, and that the tour wants no reply suggested for a new message', () => {
+    const arrive = { chat: 's_leo', text: 'Where are you meeting Jonas before the match?', afterMs: 60_000 };
+    const t = setup({ mode: 'sample', listen: 'always', zone: 'UTC', picked: [], arrive });
+    t.last().open();
+    expect(t.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC', picked: [], arrive });
+    const u = setup({ mode: 'sample', listen: 'always', zone: 'UTC', arrived: true, suggest: false });
+    u.last().open();
+    expect(u.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC', arrived: true, suggest: false });
+    // and the server's own reading keeps both
+    expect(parseClientMessage(JSON.stringify(t.last().messages()[0]))).toBeTruthy();
   });
 
   it('passes events on to onEvent', () => {
