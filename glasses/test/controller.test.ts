@@ -683,7 +683,7 @@ describe('only a tap or send it on a settled waiting draft sends', () => {
     expect([...seen].sort()).toEqual(
       ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'due', 'offrecord', 'pledge', 'sent', 'source', 'today', 'tour', 'whisper'].sort(),
     );
-  });
+  }, 60_000);   // about 8,000 cases, each a fresh controller and 70 s of its clock: seconds on a busy machine
 
   it('writes exactly one send for a tap on a settled waiting draft, from the glasses or the script, or for send it', async () => {
     const drafts: [string, (h: H) => void][] = [
@@ -1085,6 +1085,13 @@ describe('Fidget reads the conversation, on the lens', () => {
     r.c.event({ t: 'replying', person: mia, message: TABLE, more: [ARE_YOU] });
     r.c.event({ t: 'replying', person: mia, message: ARE_YOU });
     expect(r.card()).toEqual({ k: 'draft', id: null, person: mia, text: 'Stuck', state: 'writing', answers: ARE_YOU });
+  });
+
+  it('its message is the same one when the chat writes its time or its sender differently: the card keeps its page', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event({ t: 'replying', person: mia, message: { ...TABLE, from: 'Mia', at: '2026-11-24T14:28:00.000+00:00', text: ` ${TABLE.text}` } });
+    expect(h.card()).toMatchObject({ k: 'draft', answers: TABLE, tall: true, arrived: true });
   });
 
   it('a new message whose reply answers another message of theirs, or a long one with a gist: the reply look is built with all it answers', async () => {

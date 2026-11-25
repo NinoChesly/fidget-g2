@@ -338,9 +338,13 @@ export function createController(deps: ControllerDeps): Controller {
     return r === undefined || r.chat !== person.chat ? {} : endOf({ answers: r.message, more: r.more, tall: r.tall });
   }
 
-  /** Two messages are the same message: the same sender, time and words. */
+  /**
+   * Two messages are the same one on the lens: theirs, with the same words. A new message and the chat's copy of it may
+   * write its time or its sender's name differently (an account's live event against its chat), and the card shows the words.
+   */
   function same(a: Bubble, b: Bubble): boolean {
-    return a.text === b.text && a.from === b.from && a.at === b.at;
+    const words = (x: Bubble) => x.text.replace(/\s+/gu, ' ').trim();
+    return a.mine === b.mine && words(a) === words(b);
   }
 
   /** How long the wearer has to read an answer, a message view or the home card: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */
