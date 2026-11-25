@@ -122,28 +122,17 @@ export function owedForm(text: string, who: string | null): boolean {
   return lead === 'they' || (who !== null && lead === firstWord(who));
 }
 
-// Words that say nothing of what is owed: whether a promise is a double is told by the rest.
-const LIGHT = new Set(['the', 'a', 'an', 'to', 'by', 'on', 'at', 'in', 'for', 'of', 'you', 'your', 'i', 'me', 'my', 'it', 'and', 'them', 'they', 'their', 'back', 'about']);
-
-function gist(text: string): Set<string> {
-  const words = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-  return new Set(words.filter((w) => !LIGHT.has(w)).map((w) => w.replace(/s$/u, '')));
-}
-
 function fold(name: string | null): string | null {
   return name === null ? null : firstWord(name);
 }
 
-/** Whether a promise says what an open one already says: the same way round, the same person, and the same thing. */
-export function sameAs(a: Pledge, b: Pledge): boolean {
+/**
+ * Whether two promises are the same way round and with the same person: what the code holds of them. Whether they say the same
+ * thing is the judge's reading (keep.ts), never a count of their words.
+ */
+export function sameSides(a: Pledge, b: Pledge): boolean {
   if (a.mine !== b.mine) return false;
-  const samePerson = a.person && b.person ? a.person.chat === b.person.chat : fold(a.name) === fold(b.name);
-  if (!samePerson) return false;
-  const x = gist(a.text);
-  const y = gist(b.text);
-  const shared = [...x].filter((w) => y.has(w)).length;
-  const all = new Set([...x, ...y]).size;
-  return all > 0 && shared / all >= 0.6;
+  return a.person && b.person ? a.person.chat === b.person.chat : fold(a.name) === fold(b.name);
 }
 
 /** Whether a promise is due by the end of the wearer's day, overdue included. */

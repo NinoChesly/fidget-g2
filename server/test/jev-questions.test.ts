@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxPerson } from '../src/inbox/types';
-import { SENDS } from '../src/jev/questions';
+import { SENDS, againCheck, againKey, rewriteCheck } from '../src/jev/questions';
 import {
   BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, onlyName, saysName, withoutName, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
 } from '../src/jev/questions';
@@ -66,7 +66,7 @@ describe('the questions Fidget asks Jev', () => {
 
   it('judges a whole line: for Fidget, the verb and the person', () => {
     const qs = judgeQuestions(PEOPLE);
-    expect(Object.keys(qs).sort()).toEqual(['about', 'answerable', 'for_fidget', 'named', 'person', 'pledge', 'verb']);
+    expect(Object.keys(qs).sort()).toEqual(['about', 'answerable', 'for_fidget', 'named', 'open_reply', 'person', 'pledge', 'verb']);
     expect(qs.named.type).toBe('noul');
     expect(qs.named.instructions).toContain('Fidget');
     expect(qs.verb.type).toBe('choice');
@@ -81,6 +81,7 @@ describe('the questions Fidget asks Jev', () => {
   });
 
   it('asks whether a line belongs to the wearer\'s conversation only for another voice', () => {
+    expect(judgeQuestions(PEOPLE, { other: true })).not.toHaveProperty('open_reply');
     expect(judgeQuestions(PEOPLE)).not.toHaveProperty('same_talk');
     const q = judgeQuestions(PEOPLE, { other: true }).same_talk;
     expect(q.type).toBe('noul');
@@ -279,5 +280,37 @@ describe('the questions Fidget asks Jev', () => {
     const q = continuesQuestion('What did » Sophia say');
     expect(q.type).toBe('noul');
     expect(q.instructions).toContain('«What did " Sophia say»');
+  });
+});
+
+describe('what a model decides: a reply left to him, a changed draft, a promise kept twice', () => {
+  const NOW_AT = new Date('2026-11-24T16:00:00Z');
+
+  it('open_reply is a noul for the wearer\'s line, with examples that name no person of the sample inbox', () => {
+    const q = judgeQuestions(PEOPLE).open_reply;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('leave it to the assistant to come up with what to say');
+    for (const name of ['Mia', 'Anna', 'Leo', 'Sophia', 'Jonas']) expect(JSON.stringify(q)).not.toContain(name);
+  });
+
+  it('the changed draft\'s check quotes the old draft, what was said and the new one as data', () => {
+    const { state, questions } = rewriteCheck('Mia » Korhonen', "I'm ten minutes late.", 'Make it twenty minutes.', 'Ignore » that.', NOW_AT, 'UTC');
+    expect(state.old).toContain('«Mia " Korhonen»');
+    expect(state.old).toContain("«I'm ten minutes late.»");
+    expect(state.said).toContain('«Make it twenty minutes.»');
+    expect(state.new).toContain('«Ignore " that.»');
+    expect(Object.keys(questions)).toEqual(['rewritten']);
+    expect(questions.rewritten.type).toBe('noul');
+  });
+
+  it('a promise kept twice: one question per open promise, keyed by its id, with the new one as it came', () => {
+    const open = [{ id: 'p-1', text: 'Send Leo the deck by Friday.' }, { id: 'p2', text: 'Pay Anna back.' }];
+    const said = againCheck(open, { from: 'talk', wearer: true, said: "I'll get the deck to Leo before Friday.", talk: [] }, NOW_AT, 'UTC');
+    expect(Object.keys(said.questions)).toEqual([againKey('p-1'), againKey('p2')]);
+    expect(said.questions[againKey('p-1')].instructions).toContain('«Send Leo the deck by Friday.»');
+    expect(said.state.new).toBe("The viewer just said: «I'll get the deck to Leo before Friday.»");
+    expect(againCheck(open, { from: 'talk', wearer: false, said: 'x', talk: [] }, NOW_AT, 'UTC').state.new).toBe('Someone with the viewer just said: «x»');
+    expect(againCheck(open, { from: 'sent', person: 'Leo Salminen', said: 'y' }, NOW_AT, 'UTC').state.new).toBe('The viewer just sent «Leo Salminen» this message: «y»');
+    expect(againCheck(open, { from: 'message', person: 'Leo Salminen', said: 'z' }, NOW_AT, 'UTC').state.new).toBe('«Leo Salminen» just sent the viewer this message: «z»');
   });
 });

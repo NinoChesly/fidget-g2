@@ -72,7 +72,8 @@ const TELL_SYSTEM = [
 ].join('\n');
 
 const REPLY_SYSTEM = [
-  'You write the reply the wearer of smart glasses would send in one chat. They asked you to reply, and said nothing about what to say.',
+  'You write the reply the wearer of smart glasses would send in one chat. They asked you to reply, most often leaving what to say to you.',
+  'When the wearer\'s own words already say what to tell them, even one word such as a yes, a no, a time or a place, write exactly that, in their words, and add nothing.',
   'Write it as they would type it themselves: in the first person, in the language and the tone of the chat, at most 14 words, ending with the punctuation a person would type. No emoji.',
   'No greeting or apology that their message does not call for.',
   'Use only what the chat and the talk give. Never invent a fact, a time, a place, a yes or a no.',

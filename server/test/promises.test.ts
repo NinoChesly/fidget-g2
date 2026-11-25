@@ -35,7 +35,7 @@ async function rig(given: Options = {}) {
   };
   const session = new Session(deps);
   await session.onText(JSON.stringify({ ...HELLO, ...script.hello }));
-  return { session, events, clock, anthropic, script, get sends() { return inbox?.sends ?? []; } };
+  return { session, events, clock, anthropic, script: Object.assign(script, { calls: () => fetch.jevCalls }), get sends() { return inbox?.sends ?? []; } };
 }
 
 const PLEDGE_JUDGE = { for_fidget: 0.1, verb: 'none' as const, person: 'none', pledge: 0.9 };
@@ -46,7 +46,7 @@ const userText = (call: Record<string, unknown>) => ((call.messages as { content
 
 describe('a promise heard', () => {
   it('goes out as pledging, its words and the promise, and is not kept twice, even before the phone says so', async () => {
-    const s = await rig({ judge: PLEDGE_JUDGE, lines: [{ words: THREE('Call Mia back tonight.', 'Mia', '2026-11-24T21:00') }] });
+    const s = await rig({ judge: PLEDGE_JUDGE, again: { 'Call Mia back tonight.': 0.9 }, lines: [{ words: THREE('Call Mia back tonight.', 'Mia', '2026-11-24T21:00') }] });
     await s.session.onText(heard("I'll call Mia back tonight."));
     expect(kinds(s.events).slice(2)).toEqual(['pledging', 'words', 'pledge']);
     const [p] = of(s.events, 'pledge');
@@ -55,6 +55,45 @@ describe('a promise heard', () => {
     await s.session.onText(heard("I'll call Mia back tonight, promise."));
     expect(of(s.events, 'pledge')).toHaveLength(1);
     expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+  });
+
+  it('whether it is an open promise again is the judge\'s reading, asked beside the writer with the line and every open promise quoted', async () => {
+    const s = await rig({ judge: PLEDGE_JUDGE, again: { 'Send Leo the deck by Friday.': 0.9 }, lines: [{ words: THREE('Get the deck to Leo before Friday.', 'Leo', 'none'), hold: true }] });
+    await s.session.onText(JSON.stringify({ t: 'pledges', open: [MINE, OWED] }));
+    const line = s.session.onText(heard("I'll get the deck to Leo before Friday."));
+    await s.clock.advance(10);
+    // The judge is asked while the writer still writes: nothing waits for it.
+    const asked = s.script.calls().filter((c) => Object.keys(c.questions).some((k) => k.startsWith('again_')));
+    expect(asked).toHaveLength(1);
+    expect(asked[0].state.new).toBe('The viewer just said: «I\'ll get the deck to Leo before Friday.»');
+    expect(Object.values(asked[0].questions).map((q) => q.instructions)).toEqual([
+      expect.stringContaining('«Send Leo the deck by Friday.»'), expect.stringContaining('«Anna brings your charger back tomorrow.»'),
+    ]);
+    s.anthropic.release();
+    await line;
+    expect(of(s.events, 'pledge')).toEqual([]);
+  });
+
+  it('another thing for the same person, read as another promise, is kept: no count of shared words decides it', async () => {
+    const s = await rig({ judge: PLEDGE_JUDGE, again: { 'Send Leo the deck by Friday.': 0.04 }, lines: [{ words: THREE('Send Leo the contract by Friday.', 'Leo', 'none') }] });
+    await s.session.onText(JSON.stringify({ t: 'pledges', open: [MINE] }));
+    await s.session.onText(heard("I'll send Leo the contract by Friday."));
+    expect(of(s.events, 'pledge')).toEqual([expect.objectContaining({ pledge: expect.objectContaining({ text: 'Send Leo the contract by Friday.' }) })]);
+  });
+
+  it('read as the same thing, but the other way round or for another person, is kept', async () => {
+    const s = await rig({ judge: PLEDGE_JUDGE, again: { 'Send Leo the deck by Friday.': 0.95 }, lines: [{ words: THREE('Send Mia the deck by Friday.', 'Mia', 'none') }] });
+    await s.session.onText(JSON.stringify({ t: 'pledges', open: [MINE] }));
+    await s.session.onText(heard("I'll send Mia the deck by Friday."));
+    expect(of(s.events, 'pledge')).toHaveLength(1);
+  });
+
+  it('a judge that fails keeps the promise: a double is better than a promise lost', async () => {
+    const s = await rig({ judge: PLEDGE_JUDGE, lines: [{ words: THREE('Send Leo the deck by Friday.', 'Leo', 'none') }] });
+    await s.session.onText(JSON.stringify({ t: 'pledges', open: [MINE] }));
+    s.script.failAgain = true;
+    await s.session.onText(heard("I'll send Leo the deck by Friday."));
+    expect(of(s.events, 'pledge')).toHaveLength(1);
   });
 
   it('is dropped while a draft waits', async () => {
@@ -133,6 +172,23 @@ describe('promises in messages', () => {
     await s.clock.advance(10);
     expect(of(s.events, 'pledge')).toEqual([{ t: 'pledge', quiet: true, pledge: expect.objectContaining({ mine: false, name: 'Anna', person: ANNA, from: 'message', due: '2026-11-25T09:00:00+02:00' }) }]);
     expect(userText(s.anthropic.calls[2])).toContain(`In a message «Anna Virtanen» sent to the wearer: «${reply}»`);
+  });
+
+  it('a promise said out loud and then written in a message sent is one, by the judge\'s reading', async () => {
+    const s = await rig({ judge: PLEDGE_JUDGE, again: { 'Bring Anna the board game tonight.': 0.95 }, lines: [
+      { words: THREE('Bring Anna the board game tonight.', 'Anna', '2026-11-24T21:00') }, { words: ["I'll bring the board game tonight."] },
+      { words: THREE('Bring Anna the board game tonight.', 'Anna', '2026-11-24T21:00') },
+    ] });
+    await s.session.onText(heard("I'll bring Anna the board game tonight."));
+    expect(of(s.events, 'pledge')).toHaveLength(1);
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_anna' };
+    await s.clock.advance(20_000);
+    await s.session.onText(typed('Tell Anna I will bring the board game tonight.'));
+    await s.session.onText(JSON.stringify({ t: 'send', draft: of(s.events, 'draft')[0].id }));
+    await s.clock.advance(10);
+    const sent = s.script.calls().filter((c) => Object.keys(c.questions).some((k) => k.startsWith('again_')));
+    expect(sent.at(-1)?.state.new).toBe('The viewer just sent «Anna Virtanen» this message: «I\'ll bring the board game tonight.»');
+    expect(of(s.events, 'pledge')).toHaveLength(1);
   });
 
   it('a reading that fails is silent', async () => {
