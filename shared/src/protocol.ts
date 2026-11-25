@@ -4,7 +4,7 @@
 export const PROTOCOL_VERSION = 1;
 
 export type ClientMessage =
-  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true }   // arrived: the sample inbox's first new message has already come to this lens
+  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; carry?: string }   // arrived: the sample inbox's first new message has already come to this lens; carry: what the session before handed over with its renew
   | { t: 'say'; text: string; heard?: boolean; who?: 'self' | 'other' }   // a typed sentence; heard: true sends it through the judge like speech; who: whose voice a heard line is in; without it, the wearer's
   | { t: 'hold'; on: boolean }
   | { t: 'send'; draft: string }
@@ -61,12 +61,17 @@ export type ServerEvent =
   // the judge's scores for a line judged whole (his name, a request about messages, a question about the world, the same talk, a follow-up),
   // null when not asked; only when the server's SCORES is 1, for the bench
   | { t: 'judged'; named: number | null; for_fidget: number | null; answerable: number | null; same_talk: number | null; follows: number | null }
-  | { t: 'renew' };                                // open a new session; this one is near its limits
+  // open a new session; this one is near its limits. carry: what the next session needs to follow on, opaque to the app,
+  // which keeps it in memory only and gives it back once, in the hello of the session it opens in answer
+  | { t: 'renew'; carry?: string };
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;
 const SAY_MAX = 300;
 const PICKED_MAX = 50;
 const CHAT_ID_MAX = 200;
+
+/** The most a carry may be, in bytes of UTF-8. */
+export const CARRY_MAX = 16_384;
 
 const PLEDGES_MAX = 50;
 const PLEDGE_TEXT_MAX = 200;
@@ -129,6 +134,21 @@ export function pledgesOf(x: unknown): Pledge[] | null {
   return all.every((p) => p !== null) ? (all as Pledge[]) : null;
 }
 
+/** A carry: a string of 1 byte to 16 KB. Anything else is null. Its content is the server's to read, and to distrust. */
+export function carryOf(x: unknown): string | null {
+  if (typeof x !== 'string' || x.length === 0 || x.length > CARRY_MAX) return null;
+  return utf8Bytes(x) <= CARRY_MAX ? x : null;
+}
+
+function utf8Bytes(x: string): number {
+  let n = 0;
+  for (const ch of x) {
+    const c = ch.codePointAt(0)!;
+    n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+  }
+  return n;
+}
+
 function hello(m: Fields): ClientMessage | null {
   if (m.v !== PROTOCOL_VERSION) return null;
   if (m.mode !== 'sample' && m.mode !== 'account') return null;
@@ -138,10 +158,12 @@ function hello(m: Fields): ClientMessage | null {
   const picked = m.picked === undefined ? undefined : pickedOf(m.picked);
   if (picked === null) return null;
   if (m.voices !== undefined && !isVoices(m.voices)) return null;
+  const carry = carryOf(m.carry);   // a bad carry is no carry: the hello is still good
   const pick = {
     ...(picked === undefined ? {} : { picked }),
     ...(m.voices === undefined ? {} : { voices: m.voices }),
     ...(m.arrived === true ? { arrived: true as const } : {}),
+    ...(carry === null ? {} : { carry }),
   };
   const key = typeof m.cheslyKey === 'string' && CHESLY_KEY.test(m.cheslyKey) ? m.cheslyKey : null;
   if (m.mode === 'account') {

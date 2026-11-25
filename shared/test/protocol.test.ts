@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseClientMessage } from '../src/protocol';
+import { CARRY_MAX, carryOf, parseClientMessage } from '../src/protocol';
 
 describe('parseClientMessage', () => {
   it('accepts a sample hello', () => {
@@ -35,6 +35,21 @@ describe('parseClientMessage', () => {
     const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC' };
     expect(parseClientMessage(JSON.stringify({ ...hello, arrived: true }))).toEqual({ ...hello, arrived: true });
     for (const arrived of [false, 'yes', 1]) expect(parseClientMessage(JSON.stringify({ ...hello, arrived }))).toEqual(hello);
+  });
+  it('takes on hello what the session before carried over, as an opaque string of at most 16 KB, and a bad one is no carry', () => {
+    const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC' };
+    expect(CARRY_MAX).toBe(16_384);
+    expect(parseClientMessage(JSON.stringify({ ...hello, carry: '{"v":1}' }))).toEqual({ ...hello, carry: '{"v":1}' });
+    expect(parseClientMessage(JSON.stringify({ ...hello, carry: 'x'.repeat(CARRY_MAX) }))).toEqual({ ...hello, carry: 'x'.repeat(CARRY_MAX) });
+    // Counted in bytes: 8,193 two-byte letters are over the limit though they are fewer characters.
+    for (const carry of ['', 'x'.repeat(CARRY_MAX + 1), 'é'.repeat(8_193), 3, null, ['a'], { v: 1 }, true])
+      expect(parseClientMessage(JSON.stringify({ ...hello, carry }))).toEqual(hello);
+    const account = { t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC' };
+    expect(parseClientMessage(JSON.stringify({ ...account, carry: 'c' }))).toEqual({ ...account, carry: 'c' });
+  });
+  it('reads a carry the same way wherever it comes from', () => {
+    expect(carryOf('abc')).toBe('abc');
+    for (const x of [undefined, '', 'x'.repeat(CARRY_MAX + 1), 1, {}]) expect(carryOf(x)).toBeNull();
   });
   it('takes a keep: the card that is up was kept', () => {
     expect(parseClientMessage('{"t":"keep"}')).toEqual({ t: 'keep' });
