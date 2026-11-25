@@ -9,11 +9,11 @@ import { quoted } from '../quote';
 export { quoted } from '../quote';
 
 // answerable, same_talk and follows were tuned on the conversation bench's tuning half (bench/README.md).
-export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5 } as const;
+export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, pledge: 0.6 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
-/** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, or none of the viewer's messages. */
-export type About = 'fact' | 'summary' | 'inbox' | 'world';
+/** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, none of the viewer's messages, or their promises. */
+export type About = 'fact' | 'summary' | 'inbox' | 'world' | 'promises';
 
 const VIEWER = 'The viewer';
 const CUT_MIN = 3;       // the fewest words a question taken early may have
@@ -170,6 +170,7 @@ const ABOUT_CRITERIA: Record<About, string> = {
   summary: 'The viewer asks what is new with one person, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.',
   inbox: 'The viewer asks about the inbox as a whole and means no one person: who wrote, who the viewer last talked to, what they missed or what is new, or what or who is in it. A question about what they missed, with nobody named, is always this, whatever was said before it.',
   world: 'The line is not about the viewer\'s messages or anyone they write to: a question or request about anything else, such as a fact, a word, an idea, a sum or a joke.',
+  promises: 'The viewer asks about promises: what they promised someone, what they owe or still have to do for someone, or who owes them something and what.',
 };
 
 /** What a question is about, when the judge picks it at the bar or over; a fact otherwise. */
@@ -185,6 +186,16 @@ const ANSWERABLE_QUESTION: JevQuestion = {
   criteria: {
     true: 'A question or a request for something anyone could look up or work out: a date, a number, a distance, a place, a name, who made something, a word, its meaning, spelling, synonym or translation, a conversion or a sum, the time difference between two places, or how something is generally done.',
     false: 'Not a question or a request for knowledge, or one about the speaker, the people around them, their plans, things or messages, or the here and now, such as the time, the weather, opening hours, scores or where something is. Asking a person nearby to do something, or what they think, feel or would do ("Do you think ...?", "..., you reckon?"), is not one.',
+  },
+};
+
+// Found by measuring on the promises bench's tuning half (bench/README.md, part "Promises").
+const PLEDGE_QUESTION: JevQuestion = {
+  type: 'noul',
+  instructions: 'Does the speaker, in this line, commit to do a particular thing later for someone, or tell of such a commitment someone made to them?',
+  criteria: {
+    true: 'A promise to act later for someone, as in "I\'ll send you the deck by Friday", "Let me check and get back to you tomorrow" or "I\'ll pay you back"; a promise made to the speaker told of, as in "Alex will pay me back tomorrow" or "Leo said he\'d send the contract Monday"; or asking the assistant to remind them to do something later.',
+    false: 'Something done right now, as in "I\'ll get the door" or "I\'ll have the soup"; a plan nobody is owed, as in "I\'ll go for a run tomorrow"; a wish, a maybe, a refusal or a question; a promise between other people, as in "She\'ll call him"; or anything else.',
   },
 };
 
@@ -226,7 +237,7 @@ export function partialQuestions(people: InboxPerson[]): Record<string, JevQuest
 
 /**
  * For a whole line: whether it is for Fidget, whether it speaks to him by name, what it asks for, what a question is about,
- * who it means, and whether it is a question about the world. For another voice, whether it belongs to the wearer's conversation;
+ * who it means, whether it is a question about the world, and whether it makes or tells of a promise. For another voice, whether it belongs to the wearer's conversation;
  * just after an answer, whether it follows on from it.
  */
 export function judgeQuestions(
@@ -239,6 +250,7 @@ export function judgeQuestions(
     about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA } },
     person: personQuestion(people),
     answerable: ANSWERABLE_QUESTION,
+    pledge: PLEDGE_QUESTION,
     ...(more.other ? { same_talk: SAME_TALK_QUESTION } : {}),
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
   };

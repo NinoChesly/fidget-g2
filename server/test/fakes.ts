@@ -59,7 +59,7 @@ export function recorder(): { events: ServerEvent[]; emit: (e: ServerEvent) => v
 export interface JevScript {
   partial?: { for_fidget: number; person: string };
   // about: 'fact', and named, answerable, same_talk and follows 0.1, when left out
-  judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number };
+  judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number; pledge?: number };
   scan?: Record<string, number>;
   cut?: { at: string; p: number };   // words still coming in: the question that ends at these words, picked with p
   continues?: number;                // a line after a question taken early: whether it carries that question on (default 0.1)
@@ -101,7 +101,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
       for_fidget: { noul: j.for_fidget }, verb: pick(j.verb), about: pick(j.about ?? 'fact'), person: personAnswer(questions.person, j.person), named: { noul: j.named ?? 0.1 },
     };
     if ('continues' in questions) out.continues = { noul: script.continues ?? 0.1 };
-    for (const key of ['answerable', 'same_talk', 'follows'] as const) if (key in questions) out[key] = { noul: j[key] ?? 0.1 };
+    for (const key of ['answerable', 'same_talk', 'follows', 'pledge'] as const) if (key in questions) out[key] = { noul: j[key] ?? 0.1 };
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
@@ -159,7 +159,7 @@ function resultOf(job: WriteJob, s: WriteScript): WriteResult {
   const text = s.words?.at(-1);
   if (!text) return { ok: false, why: 'failed' };
   if ((job.kind === 'ask' || job.kind === 'summary') && /^not found\.?$/i.test(text.trim())) return { ok: false, why: 'notfound' };
-  if ((job.kind === 'whisper' || ('overheard' in job && job.overheard === true)) && /^skip\.?$/i.test(text.trim())) return { ok: false, why: 'skipped' };
+  if ((job.kind === 'whisper' || job.kind === 'pledge' || ('overheard' in job && job.overheard === true)) && /^skip\.?$/i.test(text.trim())) return { ok: false, why: 'skipped' };
   if (job.kind === 'tell' && /^nothing to send\.?$/i.test(text.trim())) return { ok: false, why: 'empty' };
   return { ok: true, text };
 }

@@ -1,7 +1,7 @@
 // One turn: a spoken or typed line becomes a draft, an answer, a command or nothing.
 // Every event goes through emit(), which goes quiet for good once cancel() is called.
 
-import type { Bubble, Person, ServerEvent, Source } from '@fidget/shared';
+import type { Bubble, Person, Pledge, ServerEvent, Source } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
@@ -12,6 +12,8 @@ import {
 import type { WriteResult, Writer } from '../writer/claude';
 import type { PromptMessage, WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
+import { makePledge, wirePerson } from './keep';
+import { dueLine } from './pledges';
 import { decide, near, type Signals } from './world';
 
 /** The judge's scores for a line judged whole, for the bench. */
@@ -20,6 +22,7 @@ export type Scores = Omit<Extract<ServerEvent, { t: 'judged' }>, 't'>;
 export interface TurnDeps {
   inbox: Inbox; jev: Jev; writer: Writer; emit: (e: ServerEvent) => void; now: () => Date; zone: string; names: string[]; newId: () => string;
   judged?: (scores: Scores) => void;   // the judge's scores, for each line judged whole
+  pledges?: () => Pledge[];            // the open promises: for no doubles, the answers about them and the home card
 }
 
 /**
@@ -41,7 +44,7 @@ export interface TurnStart {
  * An answer that went out, as a line that follows on from it needs it. topic: what it was about; person: the chat it came
  * from. tell: it asked the wearer what to tell that person, so the wearer's next words are the message.
  */
-export interface Before { question: string; answer: string; quiet: boolean; topic: 'world' | 'inbox' | 'person'; person: InboxPerson | null; tell?: boolean }
+export interface Before { question: string; answer: string; quiet: boolean; topic: 'world' | 'inbox' | 'person' | 'promises'; person: InboxPerson | null; tell?: boolean }
 
 /** What the session knows around a line when it is judged. */
 export interface Around {
@@ -60,6 +63,7 @@ export type TurnEnd =
   | { kind: 'draft'; id: string; person: InboxPerson; text: string }
   | { kind: 'answer'; person: InboxPerson | null }   // null: the answer is not about one chat
   | { kind: 'command'; command: 'scratch' | 'off_record' }
+  | { kind: 'pledge' }                               // a promise was kept
   | { kind: 'nothing' };
 
 export function toPerson(p: InboxPerson, others: number): Person {
@@ -196,6 +200,7 @@ export class Turn {
   private mayskip = false;                                 // a follow-up nobody asked him for: its writer may reply Skip.
   private holding = false;                                 // nothing goes out until the writer has begun: then the card comes whole
   private lastAnswer: Before | null = null;
+  private keeping: 'quiet' | 'card' | 'silent' | null = null;   // the line is a promise: overheard, asked for, or kept with no card
 
   readonly voice: Voice;                                   // whose voice the line is in
 
@@ -212,6 +217,11 @@ export class Turn {
   /** The line became a whisper. */
   get quiet(): boolean {
     return this.whispering;
+  }
+
+  /** How the line's promise is kept: overheard ('quiet'), in his card ('card'), with no card at all ('silent'); null when it is none. */
+  get keeps(): 'quiet' | 'card' | 'silent' | null {
+    return this.keeping;
   }
 
   /** The last answer this turn gave, for a line that may follow on from it. */
@@ -243,6 +253,14 @@ export class Turn {
   async now(): Promise<TurnEnd> {
     this.ended = true;
     const end = await this.guard(() => this.whoIsWaiting());
+    this.last = end;
+    return end;
+  }
+
+  /** A promise owed to the wearer: a draft that asks them for it, kept and sent as any draft is, only on a tap. */
+  async nudge(pledge: Pledge): Promise<TurnEnd> {
+    this.ended = true;
+    const end = await this.guard(() => this.nudging(pledge));
     this.last = end;
     return end;
   }
@@ -386,6 +404,7 @@ export class Turn {
     }
     if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
     if (act.act === 'command') return { kind: 'command', command: act.command };
+    if (act.act === 'pledge') return this.pledge(act.quiet, around);
     this.overheard = act.act === 'tell' || act.act === 'messages' || act.act === 'follow' ? act.overheard : false;
     // Just after an answer, the judge reads a remark of the wearer's in its light ("I finally booked the flights for March."
     // after "Fidget, what did I miss?"): an overheard question about his messages may then be no question at all.
@@ -407,6 +426,7 @@ export class Turn {
     const verb = act.act === 'tell' ? 'tell' : 'ask';
     if (act.act === 'messages') this.about = act.about;
     if (this.about === 'inbox') return this.inbox();
+    if (this.about === 'promises') return this.promises();
     const person = chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
     if (!person) {
       if (act.overheard) return this.notForFidget();   // nobody to look in, and nobody spoke to him: dark, with no word
@@ -440,7 +460,64 @@ export class Turn {
       this.verb = 'ask';
       return this.deliver(before.person, 'ask');
     }
+    if (before.topic === 'promises') return this.promises();
     return before.topic === 'inbox' ? this.inbox() : this.chat();
+  }
+
+  /**
+   * A promise heard: written down by the writer, which may still say Skip., and kept. Overheard, its events are exactly
+   * `pledging`, its `words`, then `pledge`; asked for, the same in his card; hushed, only the `pledge`, with no card of its own.
+   */
+  private async pledge(quiet: boolean, around: Around): Promise<TurnEnd> {
+    this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
+    const result = await this.write({
+      kind: 'pledge', said: this.asked, voice: this.voice === 'self' ? 'wearer' : 'other', from: 'talk', to: null,
+      talk: around.talk.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text })), now: this.deps.now().toISOString(), names: this.deps.names,
+    });
+    this.check();
+    if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);
+    const pledge = result.ok
+      ? await makePledge({ ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() })
+      : null;
+    this.check();
+    if (!pledge) return this.notForFidget();
+    this.emit({ t: 'pledge', pledge, quiet: this.keeping !== 'card' });
+    return { kind: 'pledge' };
+  }
+
+  /** A question about the open promises: answered from them alone, with nothing read. */
+  private async promises(): Promise<TurnEnd> {
+    this.emitCatch('ask');
+    this.emit({ t: 'step', step: 'writing' });
+    const open = (this.deps.pledges?.() ?? []).map(({ text, mine, name, due, at }) => ({ text, mine, name, due, at }));
+    const result = await this.write({ kind: 'promises', question: this.asked, now: this.deps.now().toISOString(), open });
+    if (!result.ok) return this.failed(result.why, null);
+    this.answer(result.text, null, null, 'promises', null);
+    return { kind: 'answer', person: null };
+  }
+
+  private async nudging(pledge: Pledge): Promise<TurnEnd> {
+    const said = pledge.person;
+    const person = said ? (await this.deps.inbox.people(firstName(said.name))).find((p) => p.chat === said.chat) ?? null : null;
+    this.check();
+    this.emitCatch('tell');
+    if (!person) {
+      this.emit({ t: 'notfound', person: null });
+      return NOTHING;
+    }
+    this.verb = 'tell';
+    this.current = person;
+    this.emitPerson(person);
+    this.emit({ t: 'step', step: 'writing' });
+    const recent = (await this.deps.inbox.messages(person.chat, TELL_READ)).slice(0, TELL_RECENT).reverse().map(prompt);
+    this.check();
+    const result = await this.write({
+      kind: 'nudge', to: person.name, network: person.network, promise: pledge.text, said: pledge.at, now: this.deps.now().toISOString(), recent,
+    });
+    if (!result.ok) return this.failed(result.why, person);
+    const id = this.deps.newId();
+    this.emit({ t: 'draft', id, person: wirePerson(person), text: result.text });
+    return { kind: 'draft', id, person, text: result.text };
   }
 
   /** Steps 5 to 8: show the person, then write the draft or find and write the answer. */
@@ -471,8 +548,9 @@ export class Turn {
     this.check();
     const chats = recent.map((person, i) => ({ person, read: reads[i] })).filter((c) => c.read.length > 0);
     if (this.waiting && !chats.some((c) => c.person.unread > 0)) {
-      this.emit({ t: 'words', text: WAITING.nobody });
-      this.answer(WAITING.nobody, null, null, 'inbox', null);
+      const text = this.withDue(WAITING.nobody);
+      this.emit({ t: 'words', text });
+      this.answer(text, null, null, 'inbox', null);
       return { kind: 'answer', person: null };
     }
     if (chats.length === 0) {
@@ -493,7 +571,9 @@ export class Turn {
 
     const { person, read } = chats.find((c) => holdsWord(result.text, firstName(c.person.name))) ?? chats[0];
     const best = read.find((m) => !m.mine) ?? read[0];
-    this.answer(result.text, toPerson(person, 0), sourceOf(best, person.network, read), 'inbox', null);
+    const text = this.waiting ? this.withDue(result.text) : result.text;
+    if (text !== result.text) this.emit({ t: 'words', text });
+    this.answer(text, toPerson(person, 0), sourceOf(best, person.network, read), 'inbox', null);
     return { kind: 'answer', person };
   }
 
@@ -649,6 +729,12 @@ export class Turn {
     return { kind: 'answer', person };
   }
 
+  /** The home card's answer, ending with what is due today or overdue. */
+  private withDue(text: string): string {
+    const due = dueLine(this.deps.pledges?.() ?? [], this.deps.now(), this.deps.zone);
+    return due ? `${text} ${due}` : text;
+  }
+
   /** For the writer of a follow-up nobody asked him for: it may skip a line that asks nothing of him. */
   private skipJob(): { overheard?: true } {
     return this.mayskip ? { overheard: true } : {};
@@ -669,7 +755,14 @@ export class Turn {
   }
 
   private notForFidget(): TurnEnd {
-    if (this.caught) this.emit({ t: 'dismiss', why: 'not_for_fidget' });
+    if (this.caught) {
+      this.whole = true;
+      this.emit({ t: 'dismiss', why: 'not_for_fidget' });
+    } else if (this.worded && !this.whole) {
+      // A promise's words are out with no card before them: closed once, as a whisper's are.
+      this.whole = true;
+      this.out({ t: 'dismiss', why: 'not_for_fidget' });
+    }
     return NOTHING;
   }
 
@@ -707,6 +800,17 @@ export class Turn {
         this.out({ t: 'heard', text: this.line, final: true });
       }
       if (this.current) this.out({ t: 'person', person: this.personEvent(this.current) });
+    }
+    if (this.keeping !== null) {
+      // A promise's words come after `pledging`; overheard or hushed, nothing else of the turn goes out.
+      if (e.t === 'words') {
+        if (this.keeping === 'silent') return;
+        if (!this.worded) this.out({ t: 'pledging', said: this.asked });
+        this.worded = true;
+      }
+      if (e.t === 'pledge') this.whole = true;
+      if (e.t === 'words' || e.t === 'pledge' || this.keeping === 'card') this.out(e);
+      return;
     }
     if (!this.whispering) {
       this.out(e);

@@ -102,7 +102,7 @@ describe('the sample inbox, alive', () => {
     await s.clock.advance(4_999);
     expect(s.events.at(-1)).toMatchObject({ t: 'sent' });
     await s.clock.advance(1);
-    expect(s.events.at(-1)).toMatchObject({ t: 'incoming', person: { chat: 's_anna' }, message: { text: 'Perfect, see you at six.', mine: false }, gist: null });
+    expect(s.events.at(-1)).toMatchObject({ t: 'incoming', person: { chat: 's_anna' }, message: { text: "Perfect, see you at six. I'll bring your charger back tomorrow.", mine: false }, gist: null });
   });
 });
 
@@ -297,14 +297,17 @@ describe('a real account', () => {
       t: 'incoming', person: { name: 'Mia Korhonen', network: 'telegram', chat: 'chat_mia', others: 0 }, gist: null,
       message: { from: 'Mia Korhonen', mine: false, at: '2026-11-24T16:00:20.000Z', text: 'Short and sweet' },
     }]);
-    expect(s.anthropic.calls).toHaveLength(0);
+    // A short message gets no gist; each new message is read for a promise on the side.
+    const gists = () => s.anthropic.calls.filter((call) => String(call.system).startsWith('Someone just wrote a long message'));
+    expect(gists()).toHaveLength(0);
+    expect(s.anthropic.calls).toHaveLength(1);
 
     await s.clock.advance(8_000);                                        // the first is read
     c.push(sse('evt_5', 'message.received', said({ id: 'msg_5', text: LONG })));
     await flush();
     expect(s.events.at(-1)).toMatchObject({ t: 'incoming', gist: 'Asks if you can make it by half past six.', message: { text: LONG } });
-    expect(s.anthropic.calls).toHaveLength(1);
-    expect(String((s.anthropic.calls[0].messages as { content: string }[])[0].content)).toContain(LONG);
+    expect(gists()).toHaveLength(1);
+    expect(String((gists()[0].messages as { content: string }[])[0].content)).toContain(LONG);
 
     await s.session.onText(JSON.stringify({ t: 'people', picked: 'all' }));
     await s.clock.advance(25_000);

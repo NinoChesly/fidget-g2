@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { PLEDGE_WORDS_MAX } from '../engine/pledges';
 import { clean, systemFor, userFor, type WriteJob } from './prompts';
 
 /** skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no words to send. */
@@ -32,16 +33,22 @@ export function anthropicClient(apiKey: string): AnthropicLike {
 const FAILED: WriteResult = { ok: false, why: 'failed' };
 /** A line a little over the prompt's limit is shown as written; only a runaway this long reads as failed. */
 // A gist sits above a message: a longer one shows the message alone. A whisper that runs on is not one he is sure of.
-export const MAX_WORDS = { tell: 40, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20 } as const;
+// A promise's first line is at most 16 words (the prompt asks for 10); its two hidden lines are not counted.
+export const MAX_WORDS = { tell: 40, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20, pledge: PLEDGE_WORDS_MAX, promises: 40, nudge: 30 } as const;
 const NOT_FOUND = 'not found.';
 const SKIP = 'skip.';
 const NOTHING_TO_SEND = 'nothing to send.';
 /** The kinds of job whose "Not found." means nothing was found. */
 const FINDS = new Set<WriteJob['kind']>(['ask', 'summary']);
 
-/** A job that may end in "Skip.": a whisper, or a line nobody spoke to him. */
+/** A job that may end in "Skip.": a whisper, a promise, or a line nobody spoke to him. */
 function skippable(job: WriteJob): boolean {
-  return job.kind === 'whisper' || ('overheard' in job && job.overheard === true);
+  return job.kind === 'whisper' || job.kind === 'pledge' || ('overheard' in job && job.overheard === true);
+}
+
+/** What of a text is shown: all of it, or for a promise its first line only (the two after it are never shown). */
+function shownOf(job: WriteJob, text: string): string {
+  return clean(job.kind === 'pledge' ? text.trimStart().split('\n')[0] : text);
 }
 
 function wordCount(text: string): number {
@@ -49,7 +56,7 @@ function wordCount(text: string): number {
 }
 
 /** The inbox and what is new are at most this many words on the lens. */
-const CAPPED: Partial<Record<WriteJob['kind'], number>> = { summary: 16, inbox: 16 };
+const CAPPED: Partial<Record<WriteJob['kind'], number>> = { summary: 16, inbox: 16, promises: 16 };
 const CLAUSE_MIN = 4;   // the fewest words a cut answer keeps
 
 /** An answer over its cap, cut after the last clause that ends within it; as written when none does. */
@@ -130,12 +137,14 @@ export function createWriter(opts: {
 
         const read = (o: Extract<Outcome, { kind: 'done' }>): WriteResult => {
           if (o.stop === 'refusal') return { ok: false, why: 'declined' };
-          if (!o.text) return FAILED;
-          if (FINDS.has(job.kind) && /^not found\.?$/i.test(o.text)) return { ok: false, why: 'notfound' };
-          if (skippable(job) && /^skip\.?$/i.test(o.text)) return { ok: false, why: 'skipped' };
-          if (job.kind === 'tell' && /^nothing to send\.?$/i.test(o.text)) return { ok: false, why: 'empty' };
-          if (wordCount(o.text) > MAX_WORDS[job.kind]) return FAILED;
-          return { ok: true, text: capped(job, o.text) };
+          const shown = shownOf(job, o.text);
+          if (!shown) return FAILED;
+          if (FINDS.has(job.kind) && /^not found\.?$/i.test(shown)) return { ok: false, why: 'notfound' };
+          if (skippable(job) && /^skip\.?$/i.test(shown)) return { ok: false, why: 'skipped' };
+          if (job.kind === 'tell' && /^nothing to send\.?$/i.test(shown)) return { ok: false, why: 'empty' };
+          if (wordCount(shown) > MAX_WORDS[job.kind]) return FAILED;
+          // A promise comes back with its lines, for the caller to read; anything else as the one line shown.
+          return { ok: true, text: job.kind === 'pledge' ? o.text : capped(job, shown) };
         };
 
         const run = async (i: number): Promise<Outcome> => {
@@ -159,7 +168,7 @@ export function createWriter(opts: {
                   return { kind: 'lost' };
                 }
                 text += ev.delta.text;
-                const now = clean(text);
+                const now = shownOf(job, text);
                 // An answer that may still turn out to be "Not found.", "Skip." or "Nothing to send." is held back until it cannot.
                 const lower = now.toLowerCase();
                 const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(lower);
@@ -172,7 +181,7 @@ export function createWriter(opts: {
               }
               if (ctrl.signal.aborted || finished) return { kind: 'lost' };
               const final = await stream.finalMessage();
-              return { kind: 'done', text: clean(text), stop: final.stop_reason };
+              return { kind: 'done', text: text.trim(), stop: final.stop_reason };
             } catch (e) {
               if (ctrl.signal.aborted || finished) return { kind: 'lost' };
               if (i === 0 && !retried && text === '' && winner === null && isRateLimit(e)) {

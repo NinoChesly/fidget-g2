@@ -36,9 +36,10 @@ export type Act =
   | { act: 'wake' }
   | { act: 'command'; command: 'scratch' | 'off_record' }
   | { act: 'tell'; overheard: boolean }
-  | { act: 'messages'; about: 'fact' | 'summary' | 'inbox'; quiet: boolean; overheard: boolean }
+  | { act: 'messages'; about: 'fact' | 'summary' | 'inbox' | 'promises'; quiet: boolean; overheard: boolean }
   | { act: 'world'; quiet: boolean }
-  | { act: 'follow'; quiet: boolean; overheard: boolean };
+  | { act: 'follow'; quiet: boolean; overheard: boolean }
+  | { act: 'pledge'; quiet: boolean };   // a promise to keep; quiet: nobody spoke to him. It never writes, changes or sends a message
 
 const DARK: Act = { act: 'dark' };
 const VERBS: readonly Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
@@ -83,6 +84,10 @@ export function decide(s: Signals): Act {
   // 7 and 8: a whisper is dropped while he is hushed and while something of the wearer's is going on. The three seconds
   // between whispers are kept by the session, which holds the newest line inside them back until they are up.
   const whisper = (act: Act): Act => (s.hushed || s.busy ? DARK : act);
+  // A promise: never from a line that answers a message on the lens. Overheard, it is dropped like a whisper while something of
+  // the wearer's is going on, but neither hushed nor held back by the three seconds: it is kept, not answered.
+  const pledged = at(a.pledge, BAR.pledge) && !(s.voice === 'self' && s.shows === 'incoming');
+  const keep: Act = s.busy ? DARK : { act: 'pledge', quiet: true };
   // 5: a follow-up nobody spoke to him is a whisper, as everything overheard is. Only while his own card is still on the lens
   // does it come in that card, since a whisper cannot show over it; it then lights nothing until its writer has begun.
   const followUp = (): Act => (s.follow === 'card' && s.shows === 'answer'
@@ -97,6 +102,8 @@ export function decide(s: Signals): Act {
     if (spoken) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       if (verb === 'tell' && (s.person || about !== 'world')) return { act: 'tell', overheard: false };
+      if (pledged) return { act: 'pledge', quiet: false };
+      if (about === 'promises') return { act: 'messages', about, quiet: false, overheard: false };
       if (follows) return { act: 'follow', quiet: false, overheard: false };
       if (about === 'world') return { act: 'world', quiet: false };
       if (verb === 'ask') return { act: 'messages', about, quiet: false, overheard: false };
@@ -113,6 +120,7 @@ export function decide(s: Signals): Act {
       if (verb === 'ask' && about !== 'world' && !followFirst) return { act: 'messages', about, quiet: false, overheard: true };
     }
     if (follows) return followUp();
+    if (pledged) return keep;
     // 4: about the world, with nobody spoken to.
     return answerable ? whisper({ act: 'world', quiet: true }) : DARK;
   }
@@ -123,6 +131,8 @@ export function decide(s: Signals): Act {
   if (follows) return whisper({ act: 'follow', quiet: true, overheard: true });
   // 3: about the wearer's messages, a question about one person only, as a whisper.
   if (forFidget && verb === 'ask' && (about === 'fact' || about === 'summary')) return whisper({ act: 'messages', about, quiet: true, overheard: true });
+  // A promise made to the wearer, or told of: kept, and owed to the wearer.
+  if (pledged) return keep;
   // 4: about the world.
   return answerable ? whisper({ act: 'world', quiet: true }) : DARK;
 }
