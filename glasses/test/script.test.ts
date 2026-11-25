@@ -5,6 +5,7 @@ import { LINES } from '../../bench/lines';
 import { createRenderer, pretextMeasure } from '../src/renderer';
 import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptsHost, type Step } from '../src/script';
 import { screenFor } from '../src/screens';
+import type { ServerEvent } from '@fidget/shared';
 import type { Art, Card, Input, Page } from '../src/types';
 import { fakeClock } from './fake-clock';
 
@@ -315,6 +316,58 @@ describe('runScript', () => {
     await run(clock, 50);
     expect(result).toBe(false);
     expect(log).toEqual(['fidget:script start voice draft', 'fidget:script failed voice 1']);
+  });
+});
+
+describe('server events and the clock, for a scene the server cannot play yet', () => {
+  it('feeds a server event as it is, or made at the moment it plays, and moves the clock on', async () => {
+    const clock = fakeClock(5000);
+    const fake = fakeHost(clock);
+    const fed: ServerEvent[] = [];
+    const moved: number[] = [];
+    const host = { ...fake.host, feed: (e: ServerEvent) => void fed.push(e), later: (ms: number) => void moved.push(ms) };
+    const steps: Step[] = [
+      { feed: { t: 'pledging', said: 'x' } }, { rest: 100 },
+      { feed: (now: number) => ({ t: 'words', text: String(now) }) },
+      { later: 3_600_000 },
+    ];
+    let result: boolean | null = null;
+    void runScript(steps, host, clock, () => {}, 'promises').then((r) => (result = r));
+    await run(clock, 200);
+    expect(fed).toEqual([{ t: 'pledging', said: 'x' }, { t: 'words', text: '5100' }]);
+    expect(moved).toEqual([3_600_000]);
+    expect(result).toBe(true);
+  });
+
+  it('fails a feed or a later where nothing can take it', async () => {
+    for (const step of [{ feed: { t: 'wake' } }, { later: 1000 }] as Step[]) {
+      const clock = fakeClock(0);
+      const log: string[] = [];
+      void runScript([step], fakeHost(clock).host, clock, (l) => log.push(l), 'promises');
+      await run(clock, 100);
+      expect(log.at(-1)).toBe('fidget:script failed promises 1');
+    }
+  });
+
+  it('counts a promise heard once it is whole and shown, and one that is due once it is up and shown', async () => {
+    const heard: Card = { k: 'pledge', id: null, said: 'x', text: 'Send', due: null, asked: false, state: 'writing' };
+    const due: Card = { k: 'due', pledge: { id: 'p1', text: 'Send it.', mine: true, name: null, person: null, due: null, at: '', from: 'talk' }, asked: false, state: 'up' };
+    for (const [until, card, settled, counts] of [
+      ['pledge', heard, true, false],
+      ['pledge', { ...heard, id: 'p1', state: 'whole' }, false, false],
+      ['pledge', { ...heard, id: 'p1', state: 'whole' }, true, true],
+      ['due', due, false, false],
+      ['due', due, true, true],
+      ['due', { ...due, state: 'done' }, true, false],
+    ] as [Card['k'], Card, boolean, boolean][]) {
+      const clock = fakeClock(0);
+      const fake = fakeHost(clock);
+      let result: boolean | null = null;
+      void runScript([{ until }], fake.host, clock, () => {}).then((r) => (result = r));
+      fake.set(card, settled);
+      await run(clock, 200);
+      expect(result).toBe(counts ? true : null);
+    }
   });
 });
 
@@ -652,6 +705,57 @@ describe('SCRIPTS', () => {
     });
   });
 
+  describe('promises', () => {
+    const steps = SCRIPTS.promises;
+    const NOW = Date.parse('2026-11-25T10:00:00+02:00');
+    const fed = (x: Step): ServerEvent | null => ('feed' in x ? (typeof x.feed === 'function' ? x.feed(NOW) : x.feed) : null);
+    const events = steps.map(fed).filter((e): e is ServerEvent => e !== null);
+    const kept = events.flatMap((e) => (e.t === 'pledge' ? [e.pledge] : []));
+    const at = (pred: (x: Step) => boolean, from = 0) => steps.findIndex((x, i) => i >= from && pred(x));
+
+    it('plays with fed events, rests, gestures and a moving clock alone: nothing is said to the server', () => {
+      expect(steps.every((x) => 'feed' in x || 'rest' in x || 'until' in x || 'tap' in x || 'swipe' in x || 'later' in x || 'dark' in x)).toBe(true);
+    });
+
+    it('hears each promise in order: pledging, its words growing, then the promise', () => {
+      const t = events.map((e) => e.t).filter((x) => x === 'pledging' || x === 'pledge');
+      expect(t.length).toBeGreaterThanOrEqual(6);
+      for (let i = 0; i < t.length; i += 2) expect([t[i], t[i + 1]]).toEqual(['pledging', 'pledge']);
+      events.forEach((e, i) => {
+        if (e.t !== 'pledge') return;
+        const words = events.slice(0, i).reverse();
+        const lastWords = words.find((w) => w.t === 'words');
+        expect(lastWords).toEqual({ t: 'words', text: e.pledge.text });
+      });
+    });
+
+    it('the wearer promises a friend something with a time, and a friend promises the wearer, someone the inbox has', () => {
+      expect(kept.some((p) => p.mine && p.due !== null && p.name !== null)).toBe(true);
+      expect(kept.some((p) => !p.mine && p.person !== null && p.due !== null)).toBe(true);
+      expect(new Set(kept.map((p) => p.id)).size).toBe(kept.length);
+    });
+
+    it('a swipe forgets one, right after it is whole', () => {
+      const swipe = at((x) => 'swipe' in x);
+      expect(steps.slice(0, swipe).filter((x) => 'until' in x).at(-1)).toEqual({ until: 'pledge' });
+      expect(steps[swipe + 1]).toEqual({ until: 'dark' });
+    });
+
+    it('a promise falls due and is ticked off; another falls due and is nudged up to its draft, which is never tapped', () => {
+      const first = at((x) => 'later' in x);
+      const done = at((x) => 'tap' in x, first);
+      expect(steps.slice(first, done)).toContainEqual({ until: 'due' });
+      const second = at((x) => 'later' in x, done);
+      const nudge = at((x) => 'tap' in x, second);
+      expect(steps.slice(second, nudge)).toContainEqual({ until: 'due' });
+      const after = steps.slice(nudge + 1);
+      expect(after.map(fed).some((e) => e?.t === 'draft')).toBe(true);
+      expect(after).toContainEqual({ until: 'draft' });
+      expect(after.some((x) => 'tap' in x)).toBe(false);
+      expect(steps.some((x) => 'until' in x && x.until === 'sent')).toBe(false);
+    });
+  });
+
   describe('gallery', () => {
     const steps = SCRIPTS.gallery;
     const cards = steps.flatMap((x) => ('show' in x ? [x.show] : []));
@@ -750,6 +854,28 @@ describe('SCRIPTS', () => {
       const hushed = cards.findIndex((c) => c.k === 'whisper' && c.state === 'hushed');
       expect(cards[hushed - 1]).toMatchObject({ k: 'whisper', state: 'whole', text: (cards[hushed] as { text: string }).text });
       expect(whispers.some((w) => pretextMeasure.width(`└  ${w.asked}`) > 556)).toBe(true);
+    });
+
+    it('shows a promise heard: typed, whole with a time and with none, forgotten, and one asked for', () => {
+      const heard = cards.filter((c): c is Extract<Card, { k: 'pledge' }> => c.k === 'pledge');
+      expect(new Set(heard.map((c) => c.state))).toEqual(new Set(['writing', 'whole', 'forgotten']));
+      const i = cards.findIndex((c) => c.k === 'pledge' && c.state === 'writing');
+      expect(cards[i + 1]).toMatchObject({ k: 'pledge', state: 'writing' });
+      expect(heard.some((c) => c.state === 'whole' && c.due === null)).toBe(true);
+      expect(heard.some((c) => c.state === 'whole' && c.due !== null && !c.asked)).toBe(true);
+      expect(heard.some((c) => c.state === 'whole' && c.asked)).toBe(true);
+      const forgotten = cards.findIndex((c) => c.k === 'pledge' && c.state === 'forgotten');
+      expect(cards[forgotten - 1]).toMatchObject({ k: 'pledge', state: 'whole' });
+    });
+
+    it('shows a promise that is due under every title, with a nudge, done, later, and leaving', () => {
+      const due = cards.filter((c): c is Extract<Card, { k: 'due' }> => c.k === 'due');
+      const titles = new Set(due.map((c) => screenFor(c, at).title.text.trim()));
+      for (const t of ['You promised Leo', 'You promised', 'Leo promised you', 'Promised to you', 'Remember']) expect(titles).toContain(t);
+      expect(due.some((c) => screenFor(c, at).hint.startsWith('tap: nudge'))).toBe(true);
+      expect(new Set(due.map((c) => c.state))).toEqual(new Set(['up', 'done', 'later']));
+      expect(due.some((c) => c.leaving === true)).toBe(true);
+      expect(new Set(due.map((c) => c.pledge.from))).toEqual(new Set(['talk', 'sent', 'message']));
     });
 
     it('fits every page of the gallery in eight text boxes', async () => {

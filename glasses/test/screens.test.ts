@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Person, Source } from '@fidget/shared';
+import type { Person, Pledge, Source } from '@fidget/shared';
 import { DARK, motionFor, screenFor } from '../src/screens';
 import { calledBy, clock, firstName, networkName, when } from '../src/words';
 import type { Card, ErrorKind, Level, Mark, Motion, PoseName, Screen, TrailEntry } from '../src/types';
@@ -787,5 +787,110 @@ describe('a whisper', () => {
   it('no other card is quiet', () => {
     expect(screen({ k: 'answer', person: null, text: SAID, source: null, done: true }).quiet).toBeUndefined();
     expect(screen({ k: 'catch', kind: 'ask', heard: ASKED, person: null, step: 'thinking' }).quiet).toBeUndefined();
+  });
+});
+
+describe('a promise he heard', () => {
+  const TEXT = 'Send Leo the deck by Friday.';
+  const heard = (state: 'writing' | 'whole' | 'forgotten', due: string | null = null, asked = false, text = TEXT): Card =>
+    ({ k: 'pledge', id: state === 'writing' ? null : 'p1', said: "I'll send you the deck by Friday.", text, due, asked, state });
+
+  it('is titled Fidget at level 1 with no mark, its promise typed at level 4, 22 ms a letter', () => {
+    for (const state of ['writing', 'whole', 'forgotten'] as const) {
+      const s = screen(heard(state));
+      expect([s.title.text, s.title.level, s.title.mark, s.right.text]).toEqual(['Fidget', 1, null, '']);
+      expect(s.words).toEqual({ text: TEXT, full: TEXT, level: 4, pace: 22 });
+      expect(s.quiet).toBe(true);
+    }
+    expect(screen(heard('writing')).streaming).toBe(true);
+    expect(screen(heard('whole')).streaming).toBeUndefined();
+  });
+
+  it('has nothing under it while it is written, then when he brings it up again, and the hint', () => {
+    expect([screen(heard('writing')).under, screen(heard('writing')).hint]).toEqual([{ text: '', level: 0 }, '']);
+    const at = (due: string | null) => screen(heard('whole', due));
+    expect(at('2026-11-24T19:00:00Z').under).toEqual({ text: "└  I'll remind you tonight", level: 1 });
+    expect(at('2026-11-24T16:00:00Z').under.text).toBe("└  I'll remind you in an hour");
+    expect(at('2026-11-24T17:30:00Z').under.text).toBe("└  I'll remind you at 17:30");
+    expect(at('2026-11-25T09:00:00Z').under.text).toBe("└  I'll remind you tomorrow");
+    expect(at('2026-11-27T09:00:00Z').under.text).toBe("└  I'll remind you on Friday");
+    expect(at('2026-12-03T09:00:00Z').under.text).toBe("└  I'll remind you on 3 December");
+    expect(at(null).under).toEqual({ text: "└  I'll keep it for you", level: 1 });
+    expect(at(null).hint).toBe('swipe: not a promise');
+  });
+
+  it('says forgotten at level 2 once swiped, under the same words, with no hint', () => {
+    const s = screen(heard('forgotten', '2026-11-25T09:00:00Z'));
+    expect([s.under, s.hint]).toEqual([{ text: '└  forgotten', level: 2 }, '']);
+  });
+
+  it('is his own card when he was asked to remember it: his name at 4 with the bulb, the same words and line', () => {
+    const s = screen(heard('whole', '2026-11-25T09:00:00Z', true, 'Call mum.'));
+    expect(read(s)).toEqual(row({
+      title: [`${M}Fidget`, 4], mark: 'bulb', words: ['Call mum.', 4], under: ["└  I'll remind you tomorrow", 1], hint: 'swipe: forget it', pose: 'todo',
+    }));
+    expect(s.quiet).toBeUndefined();
+    expect(screen(heard('writing', null, true)).hint).toBe('');
+  });
+
+  it('Fidget writes it down, frames 0 then 1, once; and tosses a forgotten one', () => {
+    expect(motionFor(heard('writing'))).toEqual({ pose: 'todo', frames: [0, 1], ms: 430, loop: false });
+    expect(motionFor(heard('whole'))).toEqual({ pose: 'todo', frames: [0, 1], ms: 430, loop: false });
+    expect(motionFor(heard('forgotten'))).toEqual({ pose: 'toss', frames: [0, 1], ms: 360, loop: false });
+  });
+});
+
+describe('a promise that is due', () => {
+  const leo: Person = { name: 'Leo Virtanen', network: 'whatsapp', chat: 'c-leo', others: 0 };
+  const base: Pledge = { id: 'p1', text: 'Send Leo the deck.', mine: true, name: 'Leo', person: null, due: '2026-11-24T15:00:00Z', at: '2026-11-24T14:05:00Z', from: 'talk' };
+  const due = (p: Partial<Pledge>, state: 'up' | 'done' | 'later' = 'up', asked = false): Card =>
+    ({ k: 'due', pledge: { ...base, ...p }, asked, state });
+
+  it('says who promised whom, with the bulb, the promise at level 4, when it was said, and done or later', () => {
+    expect(read(screen(due({})))).toEqual(row({
+      title: [`${M}You promised Leo`, 4], mark: 'bulb', words: ['Send Leo the deck.', 4], under: ['└  said today at 14:05', 1],
+      hint: 'tap: done  ·  swipe: later', pose: 'todo',
+    }));
+    expect(screen(due({})).words.pace).toBe(0);
+  });
+
+  it('names them by first name, or says it plainly with nobody named', () => {
+    const title = (c: Card) => screen(c).title.text;
+    expect(title(due({ name: null }))).toBe(`${M}You promised`);
+    expect(title(due({ mine: false, name: 'Alex Moore' }))).toBe(`${M}Alex promised you`);
+    expect(title(due({ mine: false, name: null }))).toBe(`${M}Promised to you`);
+    expect(title(due({ name: null }, 'up', true))).toBe(`${M}Remember`);
+  });
+
+  it('offers a nudge for a promise owed by someone the inbox has, with their network on the right', () => {
+    const s = screen(due({ mine: false, name: 'Leo', person: leo }));
+    expect(s.hint).toBe('tap: nudge Leo  ·  swipe: later');
+    expect(s.right).toMatchObject({ text: 'WhatsApp', level: 1 });
+    expect(screen(due({ mine: true, person: leo })).hint).toBe('tap: done  ·  swipe: later');
+    expect(screen(due({ mine: false, name: null, person: leo })).hint).toBe('tap: nudge Leo  ·  swipe: later');
+  });
+
+  it('says where it was made: said, in your message, or in their message', () => {
+    const under = (c: Card) => screen(c).under.text;
+    expect(under(due({ from: 'sent', at: '2026-11-23T21:14:00Z' }))).toBe('└  in your message, yesterday at 21:14');
+    expect(under(due({ from: 'message', mine: false, name: 'Alex Moore' }))).toBe("└  in Alex's message, today at 14:05");
+    expect(under(due({ from: 'message', mine: false, name: null, person: leo }))).toBe("└  in Leo's message, today at 14:05");
+    expect(under(due({ from: 'message', mine: false, name: null }))).toBe('└  in their message, today at 14:05');
+    expect(under(due({ at: '' }))).toBe('');
+  });
+
+  it('says done or later at level 2 with no hint, and dims like any card when leaving', () => {
+    for (const [state, word] of [['done', '└  done'], ['later', '└  later']] as const) {
+      const s = screen(due({}, state));
+      expect([s.under, s.hint]).toEqual([{ text: word, level: 2 }, '']);
+    }
+    const s = screen({ ...(due({}) as Extract<Card, { k: 'due' }>), leaving: true });
+    expect([s.hint, s.words.level, s.leaving]).toEqual(['tap: keep it', 3, true]);
+  });
+
+  it('Fidget holds up the note, ticks it off, and rests when it waits', () => {
+    expect(motionFor(due({}))).toEqual({ pose: 'todo', frames: [0, 1, 0, 1, 0], ms: 430, loop: false });
+    expect(motionFor(due({}, 'done'))).toEqual({ pose: 'done', frames: [1, 2], ms: 330, loop: false });
+    expect(motionFor(due({}, 'later'))).toEqual({ pose: 'todo', frames: [0], ms: 430, loop: false });
   });
 });

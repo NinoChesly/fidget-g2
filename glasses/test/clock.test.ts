@@ -60,6 +60,21 @@ describe('createClock', () => {
     expect(ran).toEqual([]);
   });
 
+  it('moves on when a script moves it, and runs at once what that makes due', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const clock = createClock();
+    const ran: string[] = [];
+    clock.after(3_600_000, () => ran.push('an hour'));
+    clock.after(7_200_000, () => ran.push('two hours'));
+    clock.shift(3_600_000);
+    expect(clock.now()).toBe(3_600_000);
+    expect(ran).toEqual(['an hour']);
+    vi.advanceTimersByTime(3_600_000);
+    expect(ran).toEqual(['an hour', 'two hours']);
+    expect(clock.now()).toBe(7_200_000);
+  });
+
   it('a late wake-up runs everything that is due, in time order', () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);

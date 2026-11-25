@@ -33,10 +33,10 @@ function dayIn(zone: string, at: number): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** What is logged for a card: its kind, and a draft's, a whisper's or the home card's state, which exchange of today is up, or a card that is leaving. Never its text. */
+/** What is logged for a card: its kind, and the state of a draft, a whisper, a promise or the home card, which exchange of today is up, or a card that is leaving. Never its text. */
 function cardLine(card: Card): string {
   if ('leaving' in card && card.leaving === true) return `fidget:card ${card.k} leaving`;
-  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper') return `fidget:card ${card.k} ${card.state}`;
+  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper' || card.k === 'pledge' || card.k === 'due') return `fidget:card ${card.k} ${card.state}`;
   if (card.k === 'today') return `fidget:card today ${card.i}`;
   return `fidget:card ${card.k}`;
 }
@@ -216,6 +216,7 @@ async function main(): Promise<void> {
     },
     scripted,
     stays: (card) => tour?.stays(card) ?? false,
+    free: () => tour === null || tour.step() === 'off',
     fits: (text) => wordsShown(pretextMeasure, text) === text.length,
     onLens(card) {
       const { chat } = screenFor(card, { now: new Date(clock.now()), zone, ...ctl.at() });
@@ -312,6 +313,11 @@ async function main(): Promise<void> {
       await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => ears.frame(frame, 'self'), clock);
     },
     pick: ctl.setPicked,
+    // A scene the server cannot play yet: its events go where the server's go, and the clock moves on as the scene says.
+    feed(e) {
+      if (!touring.event(e)) ctl.event(e);
+    },
+    later: (ms) => clock.shift(ms),
     ready: () => ready,
     record: () => ctl.at().record,
     setRecord: ctl.setRecord,

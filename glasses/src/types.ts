@@ -1,4 +1,4 @@
-import type { Bubble, Person, Source } from '@fidget/shared';
+import type { Bubble, Person, Pledge, Source } from '@fidget/shared';
 
 export type Level = 0 | 1 | 2 | 3 | 4;
 export type Mark = 'bubble' | 'sent' | 'bulb' | null;       // an open bubble, a full bubble, a lightbulb
@@ -33,7 +33,7 @@ export interface Screen {
 
 export type Glow = 'title' | 'right' | 'under' | 'step';
 
-export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'dropped' | 'notfound' | 'incoming' }   // one exchange of today, kept on the phone
+export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'dropped' | 'notfound' | 'incoming' | 'pledge' }   // one exchange of today, kept on the phone; pledge: a promise he heard and keeps
 
 export interface Motion { pose: PoseName; frames: number[]; ms: number; loop: boolean; arrive?: PoseName }   // the frames Fidget shows in order and how long each stays; arrive: the pose he shows while the lights come on
 
@@ -52,6 +52,11 @@ export type Card =
   // An answer nobody asked him for, shown quietly. writing: its words are still coming; whole: its answer has come and its time on the
   // lens runs; hushed: the wearer swiped it away, and it says he is quiet.
   | { k: 'whisper'; asked: string; text: string; state: 'writing' | 'whole' | 'hushed' }
+  // A promise he heard, in the whisper's family: written down as its words come (writing), whole with when it comes back
+  // (whole), or swiped away (forgotten). asked: he was asked to remember it, so it is his own card. id: null until it is whole.
+  | { k: 'pledge'; id: string | null; said: string; text: string; due: string | null; asked: boolean; state: 'writing' | 'whole' | 'forgotten' }
+  // A promise that is due, up as a new message is: up, ticked off (done), or put off (later). asked: one he was asked to remember.
+  | { k: 'due'; pledge: Pledge; asked: boolean; state: 'up' | 'done' | 'later'; leaving?: boolean }
   | { k: 'notfound'; person: Person | null; heard: string; name?: string }   // name: whom it named, whom the chats do not have
   | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
   | { k: 'offrecord' }
