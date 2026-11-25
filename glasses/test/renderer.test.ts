@@ -1295,6 +1295,130 @@ describe('a message view', () => {
   });
 });
 
+describe('a draft that answers a message', () => {
+  // the fake measure: 8 px a letter, so a card's room on each side is 1 + 4 + 16, and a line of a card holds 55 letters
+  const ROOM = 21;
+  const ASKED = 'Are you on your way?';
+  const LONG_ASKED = 'Are you still coming tonight? We are all at the boathouse already and the band starts at nine, so we kept you a seat by the window.';
+  const SHORT = "Stuck in traffic, I'll be there in twenty minutes.";
+  const FOUR_ROWS = Array.from({ length: 4 }, (_, i) => `row${i} ${'x'.repeat(60)}`).join(' ');   // 4 rows of the words box and no more
+  const above = (text: string) => ({ text, level: 2 as Level, border: 3 });
+  const replyScreen = (words: string, asked = ASKED, over: Partial<Screen> = {}): Screen => screen({
+    title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 },
+    words: { text: words, full: words, level: 4, pace: 0 },
+    under: { text: 'Not sent yet.', level: 2 },
+    hint: 'tap or say "send it"  ·  swipe: drop it',
+    above: above(asked),
+    ...over,
+  });
+  async function laid(s: Screen): Promise<TextBox[]> {
+    const r = recorder();
+    await createRenderer(r.bridge, art, measure).show(s);
+    return r.pages()[0].texts;
+  }
+  const byName = (boxes: TextBox[], name: string) => boxes.find((b) => b.name === name)!;
+
+  it('puts their message in a dim card of the chat look under the title, and the words, the lines and the hint under it', async () => {
+    const boxes = await laid(replyScreen(SHORT));
+    // the shared page's third line, for the home card's bars, is never used here: without it, the tour's box still fits in eight
+    expect(boxes.map((b) => b.name)).toEqual(['title', 'right', 'theirs', 'words', 'under', 'step', 'hint']);
+    expect(byName(boxes, 'theirs')).toEqual({
+      id: 8, name: 'theirs', x: 8, y: 44, w: 8 * ASKED.length + 2 * ROOM, h: 37, text: `  ${ASKED}`, level: 2, z: 5,
+      border: { width: 1, color: 3, radius: 6, padding: 4 },
+    });
+    // 6 px under the card, as the chat cards are apart; four rows of words, and the lines 6 px under them
+    expect(byName(boxes, 'words')).toMatchObject({ x: 8, y: 87, w: 560, h: 111, text: SHORT, level: 4 });
+    expect(byName(boxes, 'under')).toMatchObject({ x: 8, y: 93, h: 165, text: ' \nNot sent yet.' });
+    expect(byName(boxes, 'hint')).toMatchObject({ y: 258, text: 'tap or say "send it"  ·  swipe: drop it' });
+  });
+
+  it('gives a long message of theirs two lines, cut with …, and the words three rows', async () => {
+    const boxes = await laid(replyScreen(SHORT, LONG_ASKED));
+    const theirs = byName(boxes, 'theirs');
+    expect(theirs.text.split('\n')).toHaveLength(2);
+    expect(theirs.text.endsWith('…')).toBe(true);
+    expect([theirs.y, theirs.h]).toEqual([44, 64]);
+    expect(byName(boxes, 'words')).toMatchObject({ y: 114, h: 84 });
+    expect(byName(boxes, 'under')).toMatchObject({ y: 120, h: 138 });
+  });
+
+  it('their card gives way first: with words of four rows it keeps one line, and the words are not cut', async () => {
+    const boxes = await laid(replyScreen(FOUR_ROWS, LONG_ASKED));
+    const theirs = byName(boxes, 'theirs');
+    expect(theirs.text.split('\n')).toHaveLength(1);
+    expect(theirs.text.endsWith('…')).toBe(true);
+    expect(theirs.h).toBe(37);
+    const words = byName(boxes, 'words');
+    expect(words.text.split('\n')).toHaveLength(4);
+    expect(words.text.replace(/\n/gu, ' ')).toBe(FOUR_ROWS);
+    expect(byName(boxes, 'under').text).toBe(`${' \n'.repeat(4)}Not sent yet.`);
+  });
+
+  it('keeps every line clear of the card, of the others, of Fidget\'s corner and of the hint, at every length', async () => {
+    for (const asked of [ASKED, LONG_ASKED]) {
+      for (const words of ['Yes.', SHORT, `${SHORT} ${SHORT}`, FOUR_ROWS]) {
+        const boxes = await laid(replyScreen(words, asked, { step: { text: '└  writing it…', level: 2 } }));
+        const theirs = byName(boxes, 'theirs');
+        const w = byName(boxes, 'words');
+        const rows = w.text.split('\n').length;
+        expect(w.y).toBe(theirs.y + theirs.h + 6);
+        expect(w.y + 27 * rows).toBeLessThanOrEqual(198);   // the last row of words ends above Fidget's head (y 218)
+        const under = byName(boxes, 'under');
+        const row = under.text.split('\n').length - 1;
+        expect(row).toBe(rows);
+        expect(under.y + 27 * row).toBeLessThanOrEqual(201);
+        const step = byName(boxes, 'step');
+        expect(step.y + 27 * (step.text.split('\n').length - 1) + 27).toBeLessThanOrEqual(258);   // a catch's step line ends on the hint's row
+      }
+    }
+  });
+
+  it('is one page from the catch it begins on to the sent card: every state after it is text and picture writes', async () => {
+    const message = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:20:00Z', text: ASKED };
+    const mia = { name: 'Mia Korhonen', network: 'telegram', chat: 'c1', others: 0 };
+    const at = { now: new Date('2026-11-24T15:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
+    const text = SHORT;
+    const cards: Card[] = [
+      { k: 'catch', kind: 'tell', heard: 'Reply to Mia.', person: mia, step: 'writing', reply: { chat: 'c1', message } },
+      { k: 'draft', id: null, person: mia, text: 'Stuck in', state: 'writing', answers: message },
+      { k: 'draft', id: null, person: mia, text, state: 'writing', answers: message },
+      { k: 'draft', id: 'd1', person: mia, text, state: 'waiting', answers: message, suggested: true },
+      { k: 'draft', id: 'd1', person: mia, text, state: 'window', answers: message, suggested: true },
+      { k: 'draft', id: 'd1', person: mia, text, state: 'stopped', answers: message, suggested: true },
+      { k: 'draft', id: 'd1', person: mia, text, state: 'sending', answers: message, suggested: true },
+      { k: 'sent', person: mia, text, at: '2026-11-24T15:00:00Z', sample: true, count: 0, answers: message },
+      { k: 'failed', person: mia, text, certain: true, answers: message },
+      { k: 'gone', text, why: 'dropped', person: mia, answers: message },
+    ];
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    for (const card of cards) await renderer.show(screenFor(card, at));
+    expect(order(r).filter((c) => c === 'page')).toHaveLength(1);
+    expect(r.calls[0].c).toBe('page');
+    // their message is written with the page, and never again
+    expect(r.calls.filter((c) => c.c === 'text' && c.name === 'theirs')).toEqual([]);
+  });
+
+  it('comes with one page from a card that shows no message', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen());
+    r.clear();
+    await renderer.show(replyScreen(''));
+    expect(order(r)[0]).toBe('page');
+    expect(order(r).filter((c) => c === 'page')).toHaveLength(1);
+  });
+
+  const order = (r: ReturnType<typeof recorder>) => r.calls.map((c) => (c.c === 'page' ? 'page' : c.name));
+
+  it('by the lens\'s own measure, the hint of a waiting draft and every line under a reply fit their boxes and keep clear of Fidget', () => {
+    expect(pretextMeasure.width('tap or say "send it"  ·  swipe: drop it')).toBeLessThanOrEqual(356);
+    for (const under of ['My suggestion. Not sent yet.', 'My suggestion. Swipe up for another chat.', 'Not sent yet. Swipe up for another chat.', 'Sample inbox. No real message was sent.', 'It may have gone. Check the chat.', 'It waited a minute. Nothing was sent.']) {
+      expect([under, 8 + pretextMeasure.width(under) < 376]).toEqual([under, true]);
+    }
+  });
+});
+
 describe('the stage and the renderer together', () => {
   it('sends no Fidget frame between the first and the last letter of an answer written in pieces after a hold, even when the letters catch up with the words', async () => {
     const r = recorder();
@@ -1590,7 +1714,7 @@ describe('the controller, the stage and the renderer over a slow lane', () => {
       expect(words.replace(/\s+/g, ' ')).toBe(LONG);
       expect(r.landed.some((l) => l.name === 'under' && l.text.includes('Not sent yet.'))).toBe(true);
       expect(r.landed.at(-1)?.at ?? Infinity).toBeLessThanOrEqual(r.clock.now());
-      expect(r.landed.some((l) => l.name === 'hint' && l.text.startsWith('tap: send'))).toBe(true);
+      expect(r.landed.some((l) => l.name === 'hint' && l.text.startsWith('tap or say "send it"'))).toBe(true);
     }
   });
 
@@ -1622,7 +1746,7 @@ describe('the controller, the stage and the renderer over a slow lane', () => {
     await r.until(() => r.stage.settled());
     const after = r.landed.slice(back);
     expect(after.some((l) => l.name === 'under' && l.text.includes('Not sent yet.'))).toBe(true);
-    expect(after.some((l) => l.name === 'hint' && l.text.startsWith('tap: send'))).toBe(true);
+    expect(after.some((l) => l.name === 'hint' && l.text.startsWith('tap or say "send it"'))).toBe(true);
     expect(r.written.filter((m) => m.t === 'send')).toEqual([]);
   });
 });
@@ -1654,6 +1778,19 @@ describe('the tour on the lens', () => {
     expect(page.texts).toHaveLength(8);
     expect(page.texts.at(-1)).toEqual({ ...SAY, z: 10 });
     expect(r.calls.slice(1)).toEqual([{ c: 'picture', id: 23, name: 'yard', png: 'yard hears 0 536' }]);
+  });
+
+  it('keeps a page with their message above a draft to eight text boxes with its own box on top', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look());
+    await lens.show(screen({
+      title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 },
+      words: { text: 'On my way!', full: 'On my way!', level: 4, pace: 0 },
+      above: { text: 'Are you on your way?', level: 2, border: 3 },
+    }));
+    const page = r.pages()[0];
+    expect(page.texts.map((t) => t.name)).toEqual(['title', 'right', 'theirs', 'words', 'under', 'step', 'hint', 'say']);
   });
 
   it('moves him with one picture write, says a new line with one text write, and his words go first', async () => {

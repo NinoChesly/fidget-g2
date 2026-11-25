@@ -98,7 +98,7 @@ describe('the lens card on the phone', () => {
     expect(sample.calls[0]).toBe('page');
     expect(sample.texts.get(1)?.text).toContain('To Mia');
     expect(sample.texts.get(3)?.text).toBe('Running ten minutes late, sorry!');
-    expect(sample.texts.get(7)?.text).toBe('tap: send  ·  swipe: drop it');
+    expect(sample.texts.get(7)?.text).toBe('tap or say "send it"  ·  swipe: drop it');
     expect(sample.m.el.hidden).toBe(false);
     expect(live.m.el.hidden).toBe(true);
   });

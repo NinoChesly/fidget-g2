@@ -29,9 +29,14 @@ export interface Screen {
   pulse?: true;     // the title pulses once, 3, 2, 1, 2, 3, 4, one write a step, once the card's lines are on the glass
   quiet?: true;     // a whisper: it comes up in one step with the line under its words, and is settled once its words are whole
   eye?: Glow[];     // lines whose change of level only draws the eye (a light-up step, a flash, a pulse): they go after the mark
+  above?: Above;    // their message, which the words answer: a dim card above the words, in the chat cards' family
 }
 
+export interface Above { text: string; level: Level; border: number }   // border: its colour, 0 to 15
+
 export type Glow = 'title' | 'right' | 'under' | 'step';
+
+export interface Reply { chat: string; message: Bubble }   // a message of theirs that a line answers, and the chat it is in
 
 export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'dropped' | 'notfound' | 'incoming' | 'pledge' }   // one exchange of today, kept on the phone; pledge: a promise he heard and keeps
 
@@ -41,13 +46,18 @@ export type ErrorKind = 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_lim
 export type Card =
   | { k: 'dark' }
   | { k: 'home'; text: string; state: 'waiting' | 'writing' | 'done' | 'none'; leaving?: boolean }   // waiting: bars where the words will be; none: no answer is coming
-  | { k: 'catch'; kind: 'tell' | 'ask' | null; heard: string; person: Person | null; step: 'finding' | 'reading' | 'further' | 'writing' | 'thinking' | null; guess?: true; asked?: true }   // thinking: Fidget answers a question about the world himself; guess: the person is the one the lens showed last, not yet confirmed by the server; asked: it came while his own card (an answer about no one chat) was up
-  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending' }   // id is null while it is being written
-  | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number }
-  | { k: 'failed'; person: Person; text: string; certain: boolean }
+  // thinking: Fidget answers a question about the world himself; guess: the person is the one the lens showed last, not yet
+  // confirmed by the server; asked: it came while his own card (an answer about no one chat) was up; reply: the message of
+  // theirs the line most likely answers (the server said so, or the lens showed it last), and in whose chat it is
+  | { k: 'catch'; kind: 'tell' | 'ask' | null; heard: string; person: Person | null; step: 'finding' | 'reading' | 'further' | 'writing' | 'thinking' | null; guess?: true; asked?: true; reply?: Reply }
+  // id is null while it is being written. answers: the message of theirs it answers, shown above it. suggested: Fidget
+  // proposed the words; the wearer did not say them.
+  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; suggested?: true }
+  | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number; answers?: Bubble }
+  | { k: 'failed'; person: Person; text: string; certain: boolean; answers?: Bubble }
   | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean }   // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its time to read is nearly over
   | { k: 'source'; person: Person; text: string; source: Source; leaving?: boolean }
-  | { k: 'incoming'; person: Person; message: Bubble; gist: string | null; leaving?: boolean }
+  | { k: 'incoming'; person: Person; message: Bubble; gist: string | null; leaving?: boolean; asked?: true }   // asked: the wearer asked to answer it; it did not just arrive
   | { k: 'today'; entry: TrailEntry | null; i: number; n: number; leaving?: boolean }   // one exchange of today's trail, the i-th of n in the order they happened; entry is null when there is none yet
   // An answer nobody asked him for, shown quietly. writing: its words are still coming; whole: its answer has come and its time on the
   // lens runs; hushed: the wearer swiped it away, and it says he is quiet.
@@ -58,7 +68,7 @@ export type Card =
   // A promise that is due, up as a new message is: up, ticked off (done), or put off (later). asked: one he was asked to remember.
   | { k: 'due'; pledge: Pledge; asked: boolean; state: 'up' | 'done' | 'later'; leaving?: boolean }
   | { k: 'notfound'; person: Person | null; heard: string; name?: string }   // name: whom it named, whom the chats do not have
-  | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
+  | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null; answers?: Bubble }   // person: whose draft or request it was, when known; answers: the message of theirs the draft answered
   | { k: 'offrecord' }
   | { k: 'error'; kind: ErrorKind; retryIn?: number }
   // The tour's own card on the shared page: a prompt where the wearer's words will land, a hint alone, or the home card as

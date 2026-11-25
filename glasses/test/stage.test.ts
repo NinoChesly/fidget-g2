@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Person } from '@fidget/shared';
 import { createStage } from '../src/stage';
+import { motionFor, screenFor } from '../src/screens';
 import type { Card, Motion, PoseName, Screen } from '../src/types';
 import { fakeClock } from './fake-clock';
 
@@ -1051,5 +1052,32 @@ describe('a whisper', () => {
     for (let i = 1; i < texts.length; i++) expect(texts[i].startsWith(texts[i - 1])).toBe(true);
     expect(texts.at(-1)).toBe('About 384,000 km.');
     expect(told).toHaveLength(1);
+  });
+});
+
+describe('a draft that answers a message', () => {
+  it('carries their message on every screen of the card, from the catch through the window to sent, and while it fades', () => {
+    const at = { now: new Date('2026-11-24T15:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
+    const clock = fakeClock(0);
+    const shown: Screen[] = [];
+    const stage = createStage({ show: (s) => shown.push(s), clock, screen: (c) => screenFor(c, at), motion: motionFor, frames: () => 2 });
+    const message = { from: 'Ada Lind', mine: false, at: '2026-11-24T14:20:00Z', text: 'Are you on your way?' };
+    const above = { text: 'Are you on your way?', level: 2, border: 3 };
+    const text = 'Stuck in traffic, twenty minutes.';
+    const cards: Card[] = [
+      { k: 'catch', kind: 'tell', heard: 'Reply to Ada.', person: ada, step: 'writing', reply: { chat: ada.chat, message } },
+      { k: 'draft', id: null, person: ada, text: 'Stuck in', state: 'writing', answers: message },
+      { k: 'draft', id: 'd1', person: ada, text, state: 'waiting', answers: message, suggested: true },
+      { k: 'draft', id: 'd1', person: ada, text, state: 'window', answers: message, suggested: true },
+      { k: 'sent', person: ada, text, at: '2026-11-24T15:00:00Z', sample: true, count: 0, answers: message },
+    ];
+    for (const card of cards) {
+      stage.set(card);
+      clock.advance(3000);
+    }
+    stage.set({ k: 'dark' });
+    const lit = shown.filter((s) => s.dark !== true);
+    expect(lit.length).toBeGreaterThan(cards.length);
+    expect(lit.every((s) => JSON.stringify(s.above) === JSON.stringify(above))).toBe(true);
   });
 });

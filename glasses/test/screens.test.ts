@@ -58,7 +58,7 @@ describe('the copy, one case per row', () => {
     ['draft writing', { k: 'draft', id: null, person: mia, text: 'Running ten', state: 'writing' },
       row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten', 4], pose: 'read' })],
     ['draft waiting', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'waiting' },
-      row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet.', 2], hint: 'tap: send  ·  swipe: drop it', pose: 'read' })],
+      row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet.', 2], hint: 'tap or say "send it"  ·  swipe: drop it', pose: 'read' })],
     ['draft waiting, others over 0', { k: 'draft', id: 'd1', person: mias, text: 'Running ten minutes late, sorry!', state: 'waiting' },
       row({ title: [`${M}To Mia Korhonen`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet. Swipe up for another chat.', 2], hint: 'tap: send  ·  down: drop it', pose: 'read' })],
     ['draft window', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'window' },
@@ -616,6 +616,56 @@ describe('the home card', () => {
     ['none', { pose: 'idle', frames: [0], ms: 430, loop: false }],
   ] as const)('Fidget, %s', (state, motion) => {
     expect(motionFor({ k: 'home', text: '', state })).toEqual(motion);
+  });
+});
+
+describe('a draft that answers a message', () => {
+  const asked = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:20:00Z', text: 'Are you on your\n way?' };
+  const above = { text: 'Are you on your way?', level: 2, border: 3 };
+  const text = "Stuck in traffic, I'll be there in twenty minutes at least.";
+  const draft = (over: Partial<Extract<Card, { k: 'draft' }>>): Card => ({ k: 'draft', id: 'd1', person: mia, text, state: 'waiting', answers: asked, ...over });
+
+  it('shows their message above the words, dim, in every state of the draft', () => {
+    for (const state of ['writing', 'waiting', 'window', 'stopped', 'sending'] as const) {
+      expect([state, screenFor(draft({ state }), AT).above]).toEqual([state, above]);
+    }
+    expect(screenFor({ k: 'sent', person: mia, text, at: '2026-11-24T14:32:00Z', sample: true, count: 0, answers: asked }, AT).above).toEqual(above);
+    expect(screenFor({ k: 'failed', person: mia, text, certain: true, answers: asked }, AT).above).toEqual(above);
+    for (const why of ['dropped', 'scratched', 'expired'] as const) expect(screenFor({ k: 'gone', text, why, person: mia, answers: asked }, AT).above).toEqual(above);
+    expect(screenFor({ k: 'catch', kind: 'tell', heard: 'Reply to Mia.', person: mia, step: 'writing', reply: { chat: 'c1', message: asked } }, AT).above).toEqual(above);
+  });
+
+  it('shows none for a draft that answers nothing', () => {
+    expect(screenFor(draft({ answers: undefined }), AT)).not.toHaveProperty('above');
+    expect(screenFor({ k: 'catch', kind: 'tell', heard: 'Tell Mia hi.', person: mia, step: null }, AT)).not.toHaveProperty('above');
+  });
+
+  it('otherwise reads as any draft: the same title, words, lines and Fidget', () => {
+    for (const state of ['writing', 'waiting', 'window', 'stopped', 'sending'] as const) {
+      const { above: _above, ...rest } = screenFor(draft({ state }), AT);
+      expect(rest).toEqual(screenFor(draft({ state, answers: undefined }), AT));
+    }
+  });
+
+  it('a suggestion says so under its words while it waits; the wearer\'s own words say they are not sent yet', () => {
+    expect(screenFor(draft({ suggested: true }), AT).under).toEqual({ text: 'My suggestion. Not sent yet.', level: 2 });
+    expect(screenFor(draft({}), AT).under).toEqual({ text: 'Not sent yet.', level: 2 });
+    expect(screenFor(draft({ suggested: true, person: mias }), AT).under).toEqual({ text: 'My suggestion. Swipe up for another chat.', level: 2 });
+    for (const state of ['window', 'stopped', 'sending'] as const) {
+      expect(screenFor(draft({ suggested: true, state }), AT).under).toEqual(screenFor(draft({ state }), AT).under);
+    }
+  });
+
+  it('its hint says a tap or "send it" sends it; with another chat on offer, the hint stays as it was', () => {
+    expect(screenFor(draft({}), AT).hint).toBe('tap or say "send it"  ·  swipe: drop it');
+    expect(screenFor(draft({ person: mias }), AT).hint).toBe('tap: send  ·  down: drop it');
+  });
+});
+
+describe('a new message the wearer asked to answer', () => {
+  it('is the incoming card as it is', () => {
+    const message = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:28:00Z', text: 'I got us the table by the window.' };
+    expect(screenFor({ k: 'incoming', person: mia, message, gist: null, asked: true }, AT)).toEqual(screenFor({ k: 'incoming', person: mia, message, gist: null }, AT));
   });
 });
 
