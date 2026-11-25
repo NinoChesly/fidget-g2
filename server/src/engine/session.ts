@@ -1,7 +1,7 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, type ClientMessage, type ServerEvent } from '@fidget/shared';
+import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type ClientMessage, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
@@ -40,8 +40,10 @@ const CHATS_SHOWN = 8;              // the recent direct chats the phone page ca
 const SAMPLE_PICKED = ['s_mia', 's_anna'];
 const GIST_OVER = 90;               // a new message longer than this, in characters, gets a gist
 const GIST_READ_MAX = 2_000;        // the most of one message the gist is written from
-const WHISPER_SHOWN_MS = 14_000;    // the longest a whisper stays on the lens
+const LENS_SLACK_MS = 1_000;        // a card's time on the lens runs from when the glasses show it whole, a little after its event
 const CUTS_MAX = 3;                 // questions caught early in one stretch of speech, at most
+// Another voice gets no early catch and no check that a line carries on, so a pause inside its question must not end it.
+const OTHER_SILENCE_SECS = 0.7;
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
@@ -73,7 +75,8 @@ export class Session {
   private draft: Waiting | null = null;
   private sending = 0;
   private lens: { person: InboxPerson; at: number } | null = null;
-  private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number } | null = null;   // what is on the lens, besides a draft
+  // What is on the lens, besides a draft: until its own time is up (a whisper's, or an answer's or a message's time to read).
+  private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number; ms: number; texts: string[] } | null = null;
   private readonly timers = new Set<unknown>();
   private readonly stretches: Record<Voice, Stretch> = { self: { pending: null, cut: null, cuts: 0 }, other: { pending: null, cut: null, cuts: 0 } };
 
@@ -86,6 +89,7 @@ export class Session {
   // whispers
   private hushedUntil = 0;
   private readonly whisperAt: Record<Voice, number | null> = { self: null, other: null };   // when the last whisper in each voice started
+  private gapLine: { turn: Turn; wake: () => void } | null = null;   // the newest line to be whispered, waiting for the 3 seconds since the last to pass
 
   // new messages that come to the lens
   private picked: string[] | 'all' = [];
@@ -111,6 +115,11 @@ export class Session {
     const m = parseClientMessage(raw);
     if (!m) return;
     if (m.t === 'hello') return this.hello(m);
+    // The phone streams audio as soon as its hello is out: whose voice it is in counts while the hello is still handled.
+    if (m.t === 'voice') {
+      this.voice = m.who;
+      return;
+    }
     if (!this.inbox || this.stopped) return;
     switch (m.t) {
       case 'say': {
@@ -118,9 +127,6 @@ export class Session {
         if (m.heard && (this.offRecord || !this.hears(who))) return;
         return this.line(m.text, !m.heard, null, who, m.heard === true);
       }
-      case 'voice':
-        this.voice = m.who;
-        return;
       case 'hush':
         this.hushedUntil = this.deps.now().getTime() + HUSH_MS;
         this.stopWhispers(null);
@@ -154,8 +160,9 @@ export class Session {
       case 'now':
         return this.now();
       case 'keep':
-        // The card is up for longer: whoever it is about stays on the lens for a spoken answer.
+        // The card is up for longer: whoever it is about stays on the lens for a spoken answer, and the card for its time to read.
         if (this.lens) this.lens.at = this.deps.now().getTime();
+        if (this.shown) this.shown = { ...this.shown, at: this.deps.now().getTime(), ms: readMs(this.shown.texts) + LENS_SLACK_MS };
         return;
       case 'people':
         this.picked = m.picked;
@@ -285,8 +292,8 @@ export class Session {
     const before = this.before;
     return {
       talk: (said?.talk ?? []).filter((l) => this.hears(l.who)), shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
-      hushed: now < this.hushedUntil, busy: this.inTheWay(turn), whisperAgoMs: this.whisperAgo(turn.voice, now),
-      before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person },
+      hushed: now < this.hushedUntil, busy: this.inTheWay(turn),
+      before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
     };
   }
 
@@ -308,15 +315,26 @@ export class Session {
   }
 
   /**
-   * Whether a whisper may start now: not hushed, nothing in the way, the lens dark or showing a whisper (the glasses ignore
-   * one over anything else), and none that counts for this voice started in the last 3 seconds.
+   * Whether a whisper may start: not hushed, nothing in the way, and the lens dark or showing a whisper (the glasses ignore
+   * one over anything else). At most one that counts for this voice starts in 3 seconds: the newest line inside them waits
+   * for their end, and a line that waited is dropped when a newer one comes.
    */
-  private startWhisper(who: Voice): boolean {
+  private async startWhisper(turn: Turn, who: Voice): Promise<boolean> {
+    for (;;) {
+      const ago = this.whisperAgo(who, this.deps.now().getTime());
+      if (ago === null || ago >= WHISPER_GAP_MS) break;
+      this.gapLine?.wake();                            // an older line waiting is dropped at once
+      await new Promise<void>((resolve) => {
+        const timer = this.timer(resolve, WHISPER_GAP_MS - ago);
+        this.gapLine = { turn, wake: () => { this.untimer(timer); resolve(); } };
+      });
+      if (this.gapLine?.turn !== turn || this.dead.has(turn) || this.closed) return false;
+      this.gapLine = null;
+    }
     const now = this.deps.now().getTime();
     const shows = this.shows();
     const covered = shows === 'incoming' || (shows === 'answer' && this.shown?.kind !== 'whisper');
-    const ago = this.whisperAgo(who, now);
-    if (now < this.hushedUntil || this.inTheWay() || covered || (ago !== null && ago < WHISPER_GAP_MS)) return false;
+    if (now < this.hushedUntil || this.inTheWay() || covered) return false;
     if (who === 'other' && this.wearerWhispering(null)) return false;
     this.whisperAt[who] = now;
     return true;
@@ -358,7 +376,7 @@ export class Session {
       // A score is no event of the turn's own: it takes nothing over.
       ...(this.deps.scores ? { judged: (scores) => this.emit({ t: 'judged', ...scores }) } : {}),
     }, {
-      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(who),
+      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(turn, who),
       cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
     });
     return turn;
@@ -469,7 +487,7 @@ export class Session {
         break;
       case 'answer': {
         if (end.person) this.see(end.person);
-        this.show(turn.quiet ? 'whisper' : 'answer');
+        this.show(turn.quiet ? 'whisper' : 'answer', [turn.answered?.answer ?? '']);
         const answered = turn.answered;
         if (answered) this.keepBefore({ ...answered, who: turn.voice });
         break;
@@ -554,7 +572,7 @@ export class Session {
   private ear(who: Voice): Ear {
     return new Ear({
       open: (on) => openScribe(
-        { ...this.deps.stt, key: this.deps.sttKey, keyterms: keyterms(this.turnDeps?.names ?? []) },
+        { ...this.deps.stt, ...(who === 'other' ? { silenceSecs: Math.max(this.deps.stt.silenceSecs, OTHER_SILENCE_SECS) } : {}), key: this.deps.sttKey, keyterms: keyterms(this.turnDeps?.names ?? []) },
         this.deps.connect,
         { partial: on.partial, final: on.final, error: () => on.error() },
       ),
@@ -727,7 +745,7 @@ export class Session {
       : e.t === 'notfound' ? LIFE_MS.notfound
       : e.t === 'error' ? LIFE_MS.error
       : e.t === 'dismiss' && e.why !== 'not_for_fidget' ? LIFE_MS.gone
-      : e.t === 'answer' ? readMs([e.text])
+      : e.t === 'answer' ? (e.quiet === true ? whisperMs(e.text) : readMs([e.text]))
       : e.t === 'incoming' ? readMs([e.message.text, e.gist ?? ''])
       : 0;
     // A new card stands in place of the last: a catch begins one with no time of its own yet.
@@ -756,7 +774,7 @@ export class Session {
         return;
       }
       this.see(a.person);
-      this.show('incoming');
+      this.show('incoming', [a.message.text, gist ?? '']);
       this.emit({ t: 'incoming', person: toPerson(a.person, 0), message: bubble(a.message), gist });
     } finally {
       this.arriving = false;
@@ -779,15 +797,16 @@ export class Session {
     this.lens = { person, at: this.deps.now().getTime() };
   }
 
-  private show(kind: 'answer' | 'whisper' | 'incoming'): void {
-    this.shown = { kind, at: this.deps.now().getTime() };
+  private show(kind: 'answer' | 'whisper' | 'incoming', texts: string[]): void {
+    const ms = kind === 'whisper' ? whisperMs(texts[0] ?? '') : readMs(texts);
+    this.shown = { kind, at: this.deps.now().getTime(), ms: ms + LENS_SLACK_MS, texts };
   }
 
   /** What is on the lens: a draft while one waits, else an answer (a whisper is one) or a message that came in while it stays, else nothing. */
   private shows(): Shows {
     if (this.draft) return 'draft';
     const s = this.shown;
-    if (!s || this.deps.now().getTime() - s.at > (s.kind === 'whisper' ? WHISPER_SHOWN_MS : LENS_LIFE_MS)) return 'nothing';
+    if (!s || this.deps.now().getTime() - s.at > s.ms) return 'nothing';
     return s.kind === 'whisper' ? 'answer' : s.kind;
   }
 

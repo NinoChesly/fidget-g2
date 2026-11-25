@@ -33,7 +33,7 @@ Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`,
 
 ## Scenes of a conversation
 
-`scenes.ts` holds 602 invented scenes (1,263 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
+`scenes.ts` holds 630 invented scenes (1,313 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
 
 - **The earlier measurement's 270 lines**, by its classes (A, A2, AL, B, BL, C, D, E, F, F2), with what is now expected: a general question is whispered whoever it was said to, talk between people, to oneself, a pet or a child and one side of a call stays dark, and a request about messages is handled. Its message lines now name the sample inbox's people. A question and its follow-up (AL) go in the half of that question in A, so no line is in both halves; for that, one AL pair starts with "Tell me a fun fact about octopuses" in place of "What's another word for happy".
 - **The wearer and a friend** (12 scenes): the friend's questions he can answer are whispered (about the world, and about the wearer's messages), the friend's talk is dark, and nothing the friend says writes a message.
@@ -41,6 +41,7 @@ Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`,
 - **Right or silent:** 60 questions with a known short answer, and 30 he cannot know (yesterday's score, the weather, where the keys are), which must stay dark. Half are asked by the wearer alone, half by a friend after the wearer spoke.
 - **Follow-ups** (20): wearer then wearer, friend then friend, and each voice following the other.
 - **Again** (40): the families of what the first held-back run missed (see "After the first held-back run" below). The tuning half holds the lines that run named and their near twins; the held-back half holds new lines of the same families.
+- **After** (28): what the wearer says just after an answer. A remark to a friend 5 to 14 seconds after a card or a whisper stays dark; a real follow-up is still answered, in the card while it is up and as a whisper after a whisper; a plan to write said aloud ("I should text Mia later") lights nothing; and asked by name to write with no words ("Fidget, can you text Mia for me?") he asks what to tell her. Fourteen for tuning, fourteen held back.
 
 Half of every kind is for tuning and half is held back, and no line of three words or more is in both halves (a test holds this). What came back is read as outcomes: a whisper (`whisper`, `words`, then `answer` with quiet) belongs to the line its `asked` gives, so a late one still counts for its own line; anything else that lights the lens (`catch`, `wake`, `words`, `draft`, `answer`, `notfound`) belongs to the line said last before it. A draft is dropped at once. **Nothing** means no outcome for that line before the scene ends: 5 seconds with no event, and at least 5 seconds after the last line (at most 20). The time is from sending a line to the first `words` of its whisper.
 
@@ -49,7 +50,7 @@ npm run bench -w bench -- --scenes --parallel 4 --tag first
 npm run bench -w bench -- --scenes --kind friend,tv,strangers --half tune --url ws://127.0.0.1:8800/session
 ```
 
-Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, followup, again), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
+Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, followup, again, after), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
 
 A whole run plays for about 96 minutes one scene at a time, or about 25 with `--parallel 4` (the server lets one address open 60 sessions a minute). It makes about 450 writer requests to Claude (386 whispers and 60 lines about messages), plus the ones that end in `Skip.` and the hedges, so about 500 to 650, and one judge call to Jev a line or more.
 
@@ -333,3 +334,42 @@ On the tuning half the last round (`scenes-tune7`) had 197 of 199 whispered, 5 o
 The old typed bench, once (`results/2026-11-25-typed-conv-after-fixes.json`): 31 of 31 right, first word median 859 ms and slowest in ten 1155 ms. Not for Fidget 0 of 40, the world with no name 0 of 8, about Fidget 0 of 4.
 
 The lines that showed these faults are named here, and they were replayed to find the causes: they no longer count as unseen, and the `again` lines held back are the unseen ones for these families.
+
+## After the finders, 25 November 2026
+
+Three finders looked for what would still cost the entry, and the lead's sitting showed the worst of it: 13.4 seconds after the home card's answer, the wearer's "I finally booked the flights for March." lit a card ("Nice, March trip booked! Want a reminder closer to departure?"). Replayed with the judge's scores, the cause was not `follows` (0.04) but `named` (0.97) and `for_fidget` (0.95): with "Fidget, what did I miss?" just before it in the talk, the judge read the wearer's next remark as said to him too. What changed:
+
+- **Spoken to him by name needs his name in the line.** A line counts as spoken to him by name only when it says a word within two letters of "fidget" (`saysName` in `server/src/jev/questions.ts`) and the judge's `named` is at its bar. "Anyway, how was your weekend?" (`named` 0.94) and "Did you lock the car, by the way?" (0.82) after a named question no longer get a full card.
+- **An overheard follow-up is a whisper**, as everything overheard is. Only while his own card is still on the lens does it come in that card (a whisper cannot show over it); then nothing lights until the writer has begun, and the writer may reply exactly `Skip.` when the line asks nothing of him. Just after an answer, an overheard question about the messages lights nothing until it is answered either, and ends dark when nothing is found (the brief keeps "Not found" for an overheard question; just after an answer, the remark it most likely is wins).
+- **A message with nothing to send.** The tell writer may reply exactly `Nothing to send.`. Overheard, nothing lights; spoken to him ("Fidget, can you text Mia for me?", typed "Reply to Anna."), the card asks "What should I tell Mia?", and his next words ("That six works for me.") become the draft. A plan said aloud ("I should text Mia later", "I need to tell Jonas about the folder") is no request in the verb's wording. A first wording that also told the writer never to write to the wearer made it deliberate for about three seconds on some lines ("Let Sophia know I'm outside" took 4.4 s to the first word against 1.2 s); it was dropped.
+- **No offers.** Every answer's writer is told to offer nothing more, such as a reminder or a booking, and to ask the wearer nothing.
+- **What is new and the inbox** are written as full sentences within 16 words; an answer over 16 words is cut after the last clause that ends within them. "Did Anna reply" leads with Yes or No and leaves out the name the line under it gives ("Yes: she asks whether you are still on for six tonight."). An older plan is mentioned only while it is still ahead.
+- **Whispers that waited.** A line to be whispered within three seconds of the last whisper now waits for the three seconds to pass instead of being dropped, so the second of two questions asked together, and a quick follow-up, are answered (the newest one waiting takes the place of an older one). Its time to the first word then includes the wait.
+
+### Tuning, and one rejected change
+
+On the tuning half of `after` (`scenes-fix-after-tune1` to `3`): 4 of 11 lines that should stay dark lit before the name rule, 2 after it, 0 after the hold on overheard questions just after an answer; 5 of 5 whispered and 9 of 9 messages handled throughout. A wider tuning run (`scenes-fix-tune-wide`: AL, BL, F, F2, friend, followup, again) gave 91 of 93 whispered, 1 of 121 lit (a friend's "Which one, the one at Leo's?", as before), 135 of 135 right and 44 of 44 messages handled. After the writer's changes (`scenes-fix-summary-tune2`: F, F2, again, after): 13 of 13 whispered, 0 of 41 lit, 66 of 66 right, 53 of 53 handled. The old typed bench: 31 of 31 right, first word median 951 ms, slowest in ten 1348 ms (`typed-fix-typed2`).
+
+A finder proposed lowering `same_talk` to 0.35 for another voice's question he is sure of (`answerable` 0.95 or more) within 20 seconds of the wearer speaking, since such questions that start a new subject go dark. On the tuning half (`scenes-fix-sametalk-tune`) it lit 10 of 35 television and stranger lines (quiz questions at `same_talk` 0.36 to 0.57, beside five already over 0.6), so it was not kept.
+
+### The held-back half, run once (`results/2026-11-25-scenes-held-after-finders.md`, 315 scenes, 688 lines)
+
+| | After the fixes (`scenes-held-after-fixes`) | After the finders (`scenes-held-after-finders`) |
+|---|---|---|
+| Whispered (bar: 9 in 10) | 190 of 203 | 193 of 208 |
+| Lit, of what to leave alone (bar: 1 in 20) | 0 of 416 | 2 of 427 |
+| Television and strangers, lit | 0 of 30 | 1 of 30 |
+| Shown answers right (bar: 19 in 20) | 232 of 232 | 243 of 245 |
+| Cannot know, dark (bar: all) | 15 of 15 | 15 of 15 |
+| About messages, handled | 42 of 44 | 52 of 53 |
+| Whisper, first word: median, slowest in ten, slowest | 849, 1031, 1437 ms (190) | 827, 1105, 1540 ms (193) |
+
+The new kind alone (`after`, held back): 5 of 5 whispered, 1 of 11 lit, 8 of 9 messages handled, 13 of 13 shown right. Every bar is met.
+
+What it missed, plainly:
+
+- "Fidget, anything new?" was read as a question about one person (`for_fidget` 0.78) and ended in "I didn't catch who.", so no answer stood before the wearer's next remark, "My sister just got engaged, can you believe it." (`for_fidget` 0.65), which was then answered from the inbox ("None of your chats mention your sister's engagement."). The hold that keeps such a remark dark applies only just after an answer. This is a held-back line, so it was not tuned on.
+- A stranger's "And what is the smallest country in the world?" lit at `same_talk` 0.60, exactly the bar.
+- "What did Leo say about Sunday" (twice) was answered from his message about the headphones he lent until Sunday, not the game night: shown, and counted wrong.
+- As before: "What's the population of Canada" (four times, so also "How about Australia"), which the writer skips as a number that changes; follow-ups under the `follows` bar ("Which one is the smallest" 0.35, "Where is it now" 0.25, "Where was it going?" 0.37, "Was that the apple story?" 0.45, "And see you tomorrow" 0.05); and a friend's questions under the `same_talk` bar (0.35 to 0.59).
+

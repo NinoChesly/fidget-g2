@@ -159,6 +159,8 @@ function resultOf(job: WriteJob, s: WriteScript): WriteResult {
   const text = s.words?.at(-1);
   if (!text) return { ok: false, why: 'failed' };
   if ((job.kind === 'ask' || job.kind === 'summary') && /^not found\.?$/i.test(text.trim())) return { ok: false, why: 'notfound' };
+  if ((job.kind === 'whisper' || ('overheard' in job && job.overheard === true)) && /^skip\.?$/i.test(text.trim())) return { ok: false, why: 'skipped' };
+  if (job.kind === 'tell' && /^nothing to send\.?$/i.test(text.trim())) return { ok: false, why: 'empty' };
   return { ok: true, text };
 }
 
@@ -174,8 +176,11 @@ export function scriptedWriter(scripts: WriteScript | WriteScript[] = {}): Write
       const s = list[Math.min(jobs.length, list.length - 1)] ?? {};
       jobs.push(job);
       if (s.hold) await new Promise<void>((resolve) => waiting.push(resolve));
-      for (const w of s.words ?? []) onWords(w);
-      return resultOf(job, s);
+      const result = resultOf(job, s);
+      // As the real writer does, words that end in "Skip." or "Nothing to send." are never handed over.
+      const held = !result.ok && (result.why === 'skipped' || result.why === 'empty');
+      if (!held) for (const w of s.words ?? []) onWords(w);
+      return result;
     },
   };
 }

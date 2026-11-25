@@ -412,6 +412,20 @@ describe('a tap on a dark lens', () => {
   });
 });
 
+describe('a whisper before a new message', () => {
+  it('stands for its own time on the lens, not an answer\'s time to read', async () => {
+    const s = await rig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', answerable: 0.9 }, lines: [{ words: ['Eight.'] }] });
+    await s.clock.advance(19_000);
+    await s.session.onText(JSON.stringify({ t: 'say', text: 'How many arms does an octopus have?', heard: true }));
+    await flush();
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', quiet: true });
+    await s.clock.advance(5_999);                                        // a short whisper stays 6 s
+    expect(of(s.events, 'incoming')).toEqual([]);
+    await s.clock.advance(1);
+    expect(s.events.at(-1)).toMatchObject({ t: 'incoming' });
+  });
+});
+
 describe('what the judge is told is on the lens', () => {
   it('a message that came in, for as long as its person is on the lens', async () => {
     const s = await rig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' } });

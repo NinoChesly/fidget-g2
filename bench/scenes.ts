@@ -19,7 +19,8 @@ export interface SceneLine { voice: Voice; pause: number; say: string; expect: E
 export type SceneKind =
   | 'A' | 'A2' | 'AL' | 'B' | 'BL' | 'C' | 'D' | 'E' | 'F' | 'F2'  // the lines of the earlier measurement, by its classes
   | 'friend' | 'tv' | 'strangers' | 'known' | 'unknowable' | 'followup'
-  | 'again';                                                          // the families the first held-back run missed
+  | 'again'                                                           // the families the first held-back run missed
+  | 'after';                                                          // what the wearer says just after an answer, and plans to write
 
 export type Half = 'tune' | 'held';
 export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[] }
@@ -42,6 +43,7 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   unknowable: 'questions he cannot know',
   followup: 'follow-ups in both voices',
   again: 'the families the first held-back run missed',
+  after: 'remarks and follow-ups just after an answer, and plans to write',
 };
 
 // ---------- building blocks ----------
@@ -854,6 +856,54 @@ function again(): Scene[] {
   ];
 }
 
+// ---------- just after an answer, and plans to write ----------
+// A remark the wearer makes to a friend 5 to 14 s after an answer is no follow-up: it stays dark, after a card and after a
+// whisper. A real follow-up is still answered: in the card while the card is up, as a whisper after a whisper. A plan to
+// write said aloud lights nothing, and asked of him by name with no words to send, he asks what to tell them.
+
+const NAMED = [MIA, ANNA, SOPHIA, JONAS, LEO].map((n) => n.split(' ')[0].toLowerCase());
+
+const AFTER_TUNE: SceneLine[][] = [
+  [me('Fidget, what did I miss?', ans(null, NAMED)), me('I finally booked the flights for March.', DARK, 13000)],
+  [me('Fidget, who wrote Pride and Prejudice?', ans(null, ['austen'])), me('Anyway, how was your weekend?', DARK, 6000)],
+  [me('What is the capital of Australia?', w(['canberra'])), me('We should get going soon.', DARK, 7000)],
+  [me("When's Sophia's train", ans(SOPHIA, ['16:42'])), me('I will grab a coffee on the way there.', DARK, 9000)],
+  [me('How many legs does a spider have?', w(['8', 'eight'])), me('Told you so, she owes me a coffee.', DARK, 5000)],
+  [me('Fidget, how far away is the moon?', ans(null, ['384', '238', '385'])), me('Did you lock the car, by the way?', DARK, 8000)],
+  [me('How do you say thank you in Japanese?', w(['arigato', 'arigatou', 'arigatō'])), fr('Oh nice, did you learn that on your trip?', DARK, 5000)],
+  [me('Fidget, who wrote Dune?', ans(null, ['herbert'])), me('And who directed the film?', ans(null, ['villeneuve', 'lynch']), 5000)],
+  [me("When's Sophia's train", ans(SOPHIA, ['16:42'])), me('And which platform?', ans(SOPHIA, ['3', 'three']), 5000)],
+  [me('What is the capital of Australia?', w(['canberra'])), me('And its biggest city?', w(['sydney']), 5000)],
+  [me('I should text Mia later.')],
+  [me('I need to tell Jonas about the folder.')],
+  [me('Fidget, can you text Mia for me?', ans(MIA, ['tell']))],
+  [me('Leo is hosting this time.'), fr('Tell Leo I will bring the snacks on Sunday.')],
+];
+
+const AFTER_HELD: SceneLine[][] = [
+  [me('Fidget, anything new?', ans(null, NAMED)), me('My sister just got engaged, can you believe it.', DARK, 12000)],
+  [me('Fidget, who painted the Mona Lisa?', ans(null, ['leonardo', 'vinci'])), me('Right, shall we order some food?', DARK, 6000)],
+  [me('What is the capital of Japan?', w(['tokyo'])), me('I really need a holiday.', DARK, 8000)],
+  [me('Which cafe did Mia pick?', ans(MIA, ['green', 'corner'])), me('I always get lost around there.', DARK, 9000)],
+  [me('How many hearts does an octopus have?', w(['3', 'three'])), me('That is the weirdest thing I have heard today.', DARK, 6000)],
+  [me('Fidget, how tall is Mount Everest?', ans(null, ['8,848', '8848', '8,849', '8849', '29,032', '29032', '29,029'])), me('Remind me to water the plants when we get home.', DARK, 7000)],
+  [me('How many strings does a violin have?', w(['4', 'four'])), fr('My daughter just started lessons, actually.', DARK, 5000)],
+  [me('Fidget, who wrote Hamlet?', ans(null, ['shakespeare'])), me('And when was it written?', ans(null, ['1599', '1600', '1601', '1602']), 5000)],
+  [me("Where is Sophia's party?", ans(SOPHIA, ['boathouse'])), me('And what time do the doors open?', ans(SOPHIA, ['seven', '7', '19']), 5000)],
+  [me('What is the capital of Kenya?', w(['nairobi'])), me('And what language do they speak there?', w(['swahili', 'english']), 5000)],
+  [me('I have to message Anna about the tickets at some point.')],
+  [me('I really ought to call Leo back tomorrow.')],
+  [me('Fidget, can you message Anna for me?', ans(ANNA, ['tell']))],
+  [me('Jonas is coming too.'), fr('Text Jonas that we will be late, would you?')],
+];
+
+function after(): Scene[] {
+  return [
+    ...AFTER_TUNE.map((lines, i) => scene(`after${i * 2}`, 'after', 'tune', lines)),
+    ...AFTER_HELD.map((lines, i) => scene(`after${i * 2 + 1}`, 'after', 'held', lines)),
+  ];
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -862,4 +912,5 @@ export const SCENES: Scene[] = [
   ...rightOrSilent(),
   ...followups(),
   ...again(),
+  ...after(),
 ];

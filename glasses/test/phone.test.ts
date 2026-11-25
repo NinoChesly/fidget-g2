@@ -152,7 +152,7 @@ describe('mountPhone', () => {
     expect(chips()).toEqual(['Who did I talk to last?', 'What did I miss?', 'How far away is the moon?']);
     page.update(base);
     expect(chips()).toEqual(sample);
-    expect(visibleText(tryIt)).toEqual(['Say it', 'Or just say it with your glasses on.', ...sample]);
+    expect(visibleText(tryIt)).toEqual(['Say it', 'Or just say it with your glasses on.', ...sample, 'Play a conversation', 'You and a friend talk. Fidget whispers what he knows.']);
     for (const chip of tryIt.querySelectorAll('.fp-chip')) expect(chip.getAttribute('type')).toBe('button');
   });
 
@@ -231,7 +231,7 @@ describe('mountPhone', () => {
       hold: 'Hold to talk',
       offrecord: 'Off the record',
       offline: 'No connection',
-      notsetup: 'Not set up. See below.',
+      notsetup: 'Not set up. See Your messages.',
       paused: 'The sample inbox is resting. Use your own key below.',
       nomic: 'No microphone. Type below.',
       nohear: 'Hearing is down for a moment. Type below.',
@@ -258,6 +258,15 @@ describe('mountPhone', () => {
     expect(visibleText(messages)).toEqual(['Fidget is reading your own messages.', 'Back to the sample inbox']);
     button(messages, 'Back to the sample inbox').click();
     expect(actions.setKey).toHaveBeenCalledWith(null);
+  });
+
+  it('says in the status line what went wrong with the key, and where to fix it', () => {
+    const { root, page } = mount();
+    const status = root.querySelector('[data-status]') as HTMLElement;
+    page.update({ ...base, status: 'notsetup', mode: 'account', keyProblem: 'refused' });
+    expect(status.textContent).toBe('Key refused. See Your messages.');
+    page.update({ ...base, status: 'notsetup', mode: 'account', keyProblem: 'plan' });
+    expect(status.textContent).toBe('No API plan yet. See Your messages.');
   });
 
   it('shows a refused key and a missing plan', () => {
@@ -363,6 +372,46 @@ describe('mountPhone', () => {
     expect(visibleText(keeps)).toEqual(['He listens to your voice only. What the glasses hear as another voice never leaves the phone.', ...KEEPS_ALL.slice(1)]);
     page.update(base);
     expect(visibleText(keeps)).toEqual(KEEPS_ALL);
+    // Hold to talk only: he hears nothing until the temple is held, whichever voices were chosen.
+    for (const voices of ['all', 'mine'] as const) {
+      page.update({ ...base, listen: 'hold', voices });
+      expect(visibleText(keeps)).toEqual(['He listens only while you hold your temple.', ...KEEPS_ALL.slice(1)]);
+    }
+  });
+
+  it('plays a conversation of the wearer and a friend on the live session, so the lens can be seen to whisper', () => {
+    vi.useFakeTimers();
+    try {
+      const { root, actions, page } = mount();
+      page.update(base);
+      const tryIt = section(root, 'try');
+      const play = button(tryIt, 'Play a conversation');
+      expect(play.getAttribute('type')).toBe('button');
+      expect(visibleText(tryIt)).toContain('You and a friend talk. Fidget whispers what he knows.');
+      play.click();
+      expect(actions.say).toHaveBeenLastCalledWith('Are you coming to the match with Jonas later?', 'self');
+      expect(play.disabled).toBe(true);
+      expect(play.textContent).toBe('Playing…');
+      vi.advanceTimersByTime(30_000);
+      const said = actions.say.mock.calls.map(([text, who]) => [text, who]);
+      expect(said).toEqual([
+        ['Are you coming to the match with Jonas later?', 'self'],
+        ['Yes! Where did Jonas say to meet before the match?', 'other'],
+        ['I read that octopuses can open jars.', 'self'],
+        ['How many hearts does an octopus have?', 'other'],
+      ]);
+      expect(play.disabled).toBe(false);
+      expect(play.textContent).toBe('Play a conversation');
+      // On the wearer's own messages, the friend asks only what Fidget knows.
+      actions.say.mockClear();
+      page.update({ ...base, mode: 'account' });
+      play.click();
+      vi.advanceTimersByTime(30_000);
+      expect(actions.say.mock.calls.map(([, who]) => who)).toEqual(['self', 'other', 'self', 'other']);
+      expect(actions.say.mock.calls.flat().join(' ')).not.toContain('Jonas');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says the sample inbox is used while a script plays, whatever key is saved', () => {

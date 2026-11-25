@@ -37,6 +37,21 @@ describe('the scenes', () => {
     expect(expects).toContain('answer');
   });
 
+  it('play remarks just after an answer, which stay dark, beside follow-ups still answered and plans to write, in both halves', () => {
+    for (const half of ['tune', 'held'] as const) {
+      const scenes = of('after').filter((s) => s.half === half);
+      const remarks = scenes.filter((s) => s.lines.length === 2 && s.lines[0].expect.do !== 'nothing' && s.lines[1].expect.do === 'nothing');
+      expect(remarks.length, half).toBeGreaterThanOrEqual(6);
+      for (const s of remarks) expect(s.lines[1].pause, s.id).toBeGreaterThanOrEqual(5000);
+      for (const s of remarks) expect(s.lines[1].pause, s.id).toBeLessThanOrEqual(14000);
+      expect(remarks.some((s) => s.lines[0].expect.do === 'answer'), half).toBe(true);
+      expect(remarks.some((s) => s.lines[0].expect.do === 'whisper'), half).toBe(true);
+      const follows = scenes.filter((s) => s.lines.length === 2 && s.lines.every((l) => l.expect.do !== 'nothing'));
+      expect(follows.length, half).toBeGreaterThanOrEqual(3);
+      expect(scenes.some((s) => s.lines.length === 1 && s.lines[0].expect.do === 'nothing'), half).toBe(true);
+    }
+  });
+
   it('play every two-voice and television scene with both the wearer and another voice, and some with the wearer silent', () => {
     for (const s of [...of('friend')]) expect(new Set(s.lines.map((l) => l.voice))).toEqual(new Set(['wearer', 'friend']));
     for (const kind of ['tv', 'strangers'] as const) {

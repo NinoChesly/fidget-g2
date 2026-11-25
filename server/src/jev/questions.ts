@@ -74,6 +74,14 @@ export function withoutName(line: string): string {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
+/**
+ * Whether a line says his name anywhere, as speech to text may spell it ("Fidget", "fidgit", "Fidgets"). Only such a line can
+ * be spoken to him by name: the judge, seeing "Fidget, ..." just before in the talk, may read the next line as his too.
+ */
+export function saysName(line: string): boolean {
+  return plainWords(line).some((w) => w.length >= 5 && w.startsWith('fi') && editDistance(w, 'fidget') <= 2);
+}
+
 /** A line that is only his name, as "Fidget" or "Hey Fidget?". */
 export function onlyName(line: string): boolean {
   return NAME_FIRST.test(line) && withoutName(line) === '';
@@ -144,14 +152,14 @@ function forFidgetQuestion(partial: boolean): JevQuestion {
       : 'Is the viewer speaking to the assistant, asking about their messages or having it write to someone, rather than talking to a person nearby?' + FOR_FIDGET_HOW,
     criteria: {
       true: 'A request to the assistant: a question about what a person the viewer knows wrote or a fact they sent, a question about their inbox as a whole or what is new with someone, or a message to write to someone.',
-      false: 'Talk to someone nearby, a question about the here and now, thinking aloud, or anything else.',
+      false: 'Talk to someone nearby, a question about the here and now, thinking aloud, a plan to write to someone later, or anything else.',
     },
   };
 }
 
 const VERB_CRITERIA: Record<Verb, string> = {
   ask: 'The viewer asks a question their messages can answer: what a person wrote, said or sent, a fact from that chat such as a time, place, number, plan or password, whether they replied, what is new with someone, or a question about the inbox as a whole such as who wrote or what they missed. A short question that names the person and the thing, as in "Leo\'s address?", is one. Having the assistant put a question to someone, as in "ask Leo if ...", is not: that is a message to write.',
-  tell: 'The viewer wants a message written to someone: tell, text, message, reply or let them know, or ask or check something with them, as in "ask Leo if he can come", "ask Jonas what time" or "check with Anna whether six works".',
+  tell: 'The viewer wants a message written to someone: tell, text, message, reply or let them know, or ask or check something with them, as in "ask Leo if he can come", "ask Jonas what time" or "check with Anna whether six works". Saying that they should or need to write to someone later, as in "I should text Mia later" or "I need to tell Jonas about the folder", is a plan, not a request: that is none.',
   scratch: 'The viewer takes back the draft on the lens: never mind, cancel, scratch that.',
   off_record: 'The viewer asks the assistant to stop listening for now: off the record, stop listening.',
   none: 'None of these.',
@@ -189,8 +197,18 @@ const SAME_TALK_QUESTION: JevQuestion = {
   },
 };
 
-/** For a line just after an answer went out: whether it follows on from that question. */
-function followsQuestion(before: { question: string; answer: string }): JevQuestion {
+/** For a line just after an answer went out: whether it follows on from that question; after he asked what to tell someone, whether it is the words. */
+function followsQuestion(before: { question: string; answer: string; tell?: boolean }): JevQuestion {
+  if (before.tell) {
+    return {
+      type: 'noul',
+      instructions: `A moment ago the viewer asked the assistant ${quoted(before.question)}, and it asked back ${quoted(before.answer)}. Is the line what the viewer wants the message to say, answering that?`,
+      criteria: {
+        true: 'The line gives the words of the message or what it should say, as in "That I am running late" or "Six works for me".',
+        false: 'The line is about something else: another request, a remark, or talk to someone nearby.',
+      },
+    };
+  }
   return {
     type: 'noul',
     instructions: `A moment ago the assistant was asked ${quoted(before.question)} and answered ${quoted(before.answer)}. Does the line follow on from that question, asking more about the same thing or the same question about something else, as in "And who directed it?", "What about Spain?" or, after a translation, "And thank you"?`,
@@ -212,7 +230,7 @@ export function partialQuestions(people: InboxPerson[]): Record<string, JevQuest
  * just after an answer, whether it follows on from it.
  */
 export function judgeQuestions(
-  people: InboxPerson[], more: { other?: boolean; before?: { question: string; answer: string } | null } = {},
+  people: InboxPerson[], more: { other?: boolean; before?: { question: string; answer: string; tell?: boolean } | null } = {},
 ): Record<string, JevQuestion> {
   return {
     for_fidget: forFidgetQuestion(false),

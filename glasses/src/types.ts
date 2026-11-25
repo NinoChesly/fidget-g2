@@ -5,7 +5,9 @@ export type Mark = 'bubble' | 'sent' | 'bulb' | null;       // an open bubble, a
 export type PoseName = 'idle' | 'hears' | 'catch' | 'idea' | 'todo' | 'done' | 'now' | 'dig' | 'read' | 'crack' | 'back' | 'pause' | 'sleep' | 'lost' | 'wave' | 'toss';
 export type Dim = 0 | 1 | 2 | 3;                              // 0 is full brightness
 
-export interface Line { text: string; level: Level; flash?: number }   // flash: when this line's text changes on a lit card it shows at level 4 for that many ms, then at its level
+// flash: when this line's text changes on a lit card it shows at level 4 for that many ms, then at its level.
+// keep: a line too long for its row is cut at its start after this many characters (its corner), not at its end.
+export interface Line { text: string; level: Level; flash?: number; keep?: number }
 export interface ChatCard { text: string; mine: boolean; level: Level; border: number; lines: number; keep: number }   // border: its colour, 0 to 15; lines: the most it may take; keep: when the cards do not all fit, the lowest gives way first
 export interface Chat { cards: ChatCard[]; source: number; time: Line }   // source: the card the time line sits under
 export interface Screen {
@@ -51,7 +53,7 @@ export type Card =
   // An answer nobody asked him for, shown quietly. writing: its words are still coming; whole: its answer has come and its time on the
   // lens runs; hushed: the wearer swiped it away, and it says he is quiet.
   | { k: 'whisper'; asked: string; text: string; state: 'writing' | 'whole' | 'hushed' }
-  | { k: 'notfound'; person: Person | null; heard: string }
+  | { k: 'notfound'; person: Person | null; heard: string; name?: string }   // name: whom it named, whom the chats do not have
   | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
   | { k: 'offrecord' }
   | { k: 'error'; kind: ErrorKind; retryIn?: number };

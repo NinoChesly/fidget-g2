@@ -16,6 +16,7 @@ export const WINDOW_MS = 2000;
 export const HOLD_END_MS = 350;      // the end of a hold is sent this long after the release, so the last word's audio arrives first
 
 const HUSHED_MS = 1200;              // a hushed whisper's quiet line, before the lens goes dark
+const HUSH_MS = 5 * 60_000;          // a hush lasts this long, and a new session is told again while it does
 const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for it
 const CATCH_QUIET_MS = 2500;         // a catch no server event has reached, after it was shown or the hold ended
 const WRITING_QUIET_MS = 8000;       // a draft or an answer being written, after its last words
@@ -136,6 +137,8 @@ export function createController(deps: ControllerDeps): Controller {
   // (not shown, hushed, cleared or replaced), whose words, answer and dismiss then change nothing.
   let whisperFlow: 'up' | 'kept' | 'gone' | null = null;
   let whisperFrom: { person: Person | null; source: Source | null } = { person: null, source: null };   // what a whole whisper's answer came from
+  let keptText: string | null = null;   // the words of a whisper kept with a tap, while its answer card is up: a newer whisper may take its place
+  let hushedUntil = -Infinity;          // no whispers until then: a new session is told again
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -212,6 +215,7 @@ export function createController(deps: ControllerDeps): Controller {
     }
     if (next.k === 'home') homeCard = next.leaving === true ? { k: 'home', text: next.text, state: next.state } : next;
     if (whisperFlow === 'up' && next.k !== 'whisper') whisperFlow = 'gone';
+    if (next.k !== 'answer' || next.text !== keptText) keptText = null;
     card = next;
     shownAt = clock.now();
     deps.set(next);
@@ -373,7 +377,8 @@ export function createController(deps: ControllerDeps): Controller {
         return keepTrail('dropped', said, p, 'Scratched. Nothing was sent.');
       }
       case 'notfound':
-        return keepTrail('notfound', said, next.person, next.person === null ? "I didn't catch who." : `Nothing about that from ${firstName(next.person.name)}.`);
+        return keepTrail('notfound', said, next.person, next.person !== null ? `Nothing about that from ${firstName(next.person.name)}.`
+          : next.name === undefined ? "I didn't catch who." : `No ${next.name} in your chats.`);
       case 'incoming':
         return keepTrail('incoming', '', next.person, `${firstName(next.person.name)}: ${next.message.text}`);
       default:
@@ -552,7 +557,8 @@ export function createController(deps: ControllerDeps): Controller {
   /** An answer nobody asked for is on its way: up on a dark lens or in place of another whisper, and nowhere else. */
   function whisperEvent(asked: string): void {
     const c = card;
-    if (c.k !== 'dark' && c.k !== 'whisper') {
+    const kept = c.k === 'answer' && keptText !== null && c.text === keptText && !writing(c);
+    if (c.k !== 'dark' && c.k !== 'whisper' && !kept) {
       whisperFlow = 'gone';
       return;
     }
@@ -576,7 +582,11 @@ export function createController(deps: ControllerDeps): Controller {
     const flow = whisperFlow;
     whisperFlow = null;
     const c = card;
-    if (flow === 'kept') return answerEvent(e);
+    if (flow === 'kept') {
+      answerEvent(e);
+      keptText = e.text;
+      return;
+    }
     if (flow !== 'up' || c.k !== 'whisper' || c.state !== 'writing') return;
     whisperFrom = { person: e.person, source: e.source };
     keepTrail('answer', c.asked, e.person, e.text);
@@ -595,17 +605,20 @@ export function createController(deps: ControllerDeps): Controller {
     if (c.state === 'hushed') return;
     if (p !== 'tap') {
       session.send({ t: 'hush' });
+      hushedUntil = clock.now() + HUSH_MS;
       if (c.state === 'writing') whisperFlow = 'gone';
       show({ ...c, state: 'hushed' });
       return;
     }
     said = c.asked;
+    session.send({ t: 'keep' });   // the server counts it as on the lens for an answer's time to read
     if (c.state === 'writing') {
       whisperFlow = 'kept';
       return show({ k: 'answer', person: null, text: c.text, source: null });
     }
     const { person, source } = whisperFrom;
     show(person !== null && source !== null ? { k: 'answer', person, text: c.text, source } : { k: 'answer', person: null, source: null, done: true, text: c.text });
+    keptText = c.text;
   }
 
   /** The recent direct chats for the phone page, and who of them may reach the lens. */
@@ -719,8 +732,9 @@ export function createController(deps: ControllerDeps): Controller {
     voices = e.voices;
     changed();
     if (relisten) deps.restyle();
-    // A new session starts on the record; tell it the wearer is still off it.
+    // A new session starts on the record and unhushed; tell it the wearer is still off it, and still hushed.
     if (record) session.send({ t: 'record', off: true });
+    if (clock.now() < hushedUntil) session.send({ t: 'hush' });
     if (card.k === 'error' && card.kind === 'offline') dark();
   }
 
@@ -768,7 +782,7 @@ export function createController(deps: ControllerDeps): Controller {
         if (e.quiet === true) return whisperAnswer(e);
         return answerEvent(e);
       case 'notfound':
-        return show({ k: 'notfound', person: e.person, heard: said });
+        return show(e.name === undefined ? { k: 'notfound', person: e.person, heard: said } : { k: 'notfound', person: e.person, name: e.name, heard: said });
       case 'sending':
         return;
       case 'sent':

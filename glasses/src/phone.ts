@@ -11,7 +11,8 @@ export interface PhoneState {
   scripted: boolean;     // a script plays: the sample inbox is used, whatever key is saved
 }
 export interface PhoneActions {
-  say(text: string): void; setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void; setRecord(off: boolean): void;
+  say(text: string, who?: 'self' | 'other'): void;   // with who: a line heard in that voice, as in a conversation
+  setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void; setRecord(off: boolean): void;
   setPicked(picked: string[] | 'all'): void; clearTrail(): void;
 }
 
@@ -21,17 +22,19 @@ const STATUS: Record<PhoneStatus, string> = {
   hold: 'Hold to talk',
   offrecord: 'Off the record',
   offline: 'No connection',
-  notsetup: 'Not set up. See below.',
+  notsetup: 'Not set up. See Your messages.',
   paused: 'The sample inbox is resting. Use your own key below.',
   nomic: 'No microphone. Type below.',
   nohear: 'Hearing is down for a moment. Type below.',
 };
 
 const KEY_PROBLEM = { refused: 'That key was refused.', plan: 'That account has no API plan yet.' } as const;
+const NOT_SET_UP = { refused: 'Key refused. See Your messages.', plan: 'No API plan yet. See Your messages.' } as const;
 const KEY_LOOKS_WRONG = "That doesn't look like a Chesly key.";
 
-// What Fidget hears and keeps: only the first line follows whose voices he hears.
+// What Fidget hears and keeps: only the first line follows how he listens and whose voices he hears.
 const HEARS = {
+  hold: 'He listens only while you hold your temple.',
   all: 'He listens to the conversation you are in, to catch what he can answer.',
   mine: 'He listens to your voice only. What the glasses hear as another voice never leaves the phone.',
 } as const;
@@ -52,6 +55,25 @@ const TRY_SAMPLE = [
 ];
 const TRY_ACCOUNT = ['Who did I talk to last?', 'What did I miss?', 'How far away is the moon?'];
 const SAMPLE_PEOPLE = 'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.';
+
+// A conversation of the wearer and a friend, said on the live session as heard lines in their voices, so the lens can be
+// seen to follow it: the friend's questions are whispered. Each line waits its time after the one before (ms).
+type Played = { say: string; who: 'self' | 'other'; after: number };
+const PLAY_SAMPLE: Played[] = [
+  { say: 'Are you coming to the match with Jonas later?', who: 'self', after: 0 },
+  { say: 'Yes! Where did Jonas say to meet before the match?', who: 'other', after: 2500 },
+  { say: 'I read that octopuses can open jars.', who: 'self', after: 6500 },
+  { say: 'How many hearts does an octopus have?', who: 'other', after: 2500 },
+];
+const PLAY_ACCOUNT: Played[] = [
+  { say: "My nephew keeps asking me science questions I can't answer.", who: 'self', after: 0 },
+  { say: 'Like, why is the sky blue?', who: 'other', after: 2500 },
+  { say: 'I read that octopuses can open jars.', who: 'self', after: 6500 },
+  { say: 'How many hearts does an octopus have?', who: 'other', after: 2500 },
+];
+const PLAY_LAST_MS = 7000;   // the last whisper's time on the lens, before the button can play again
+const PLAY = 'Play a conversation';
+const PLAYING = 'Playing…';
 
 const PICTURE = { w: 192, h: 64 };
 
@@ -136,6 +158,23 @@ export function mountPhone(
     );
   const sampleChips = chips(TRY_SAMPLE);
   const accountChips = chips(TRY_ACCOUNT);
+  const playButton = el('button', { class: 'fp-button fp-play', type: 'button' }, PLAY);
+  playButton.addEventListener('click', () => {
+    if (playButton.disabled) return;
+    const lines = state?.mode === 'account' ? PLAY_ACCOUNT : PLAY_SAMPLE;
+    playButton.disabled = true;
+    playButton.textContent = PLAYING;
+    let at = 0;
+    for (const line of lines) {
+      at += line.after;
+      if (at === 0) actions.say(line.say, line.who);
+      else setTimeout(() => actions.say(line.say, line.who), at);
+    }
+    setTimeout(() => {
+      playButton.disabled = false;
+      playButton.textContent = PLAY;
+    }, at + PLAY_LAST_MS);
+  });
   const tryIt = el(
     'section',
     { class: 'fp-section', 'data-section': 'try' },
@@ -144,6 +183,8 @@ export function mountPhone(
     el('p', { class: 'fp-note' }, 'Or just say it with your glasses on.'),
     sampleChips,
     accountChips,
+    playButton,
+    el('p', { class: 'fp-note' }, 'You and a friend talk. Fidget whispers what he knows.'),
   );
 
   // Your messages
@@ -230,7 +271,7 @@ export function mountPhone(
     mine.setAttribute('aria-checked', String(voices === 'mine'));
     voiceChoices.hidden = listen === 'hold';
     hearsNote.textContent = HEARS_NOTE[listen === 'hold' ? 'hold' : voices];
-    hears.textContent = HEARS[voices];
+    hears.textContent = HEARS[listen === 'hold' ? 'hold' : voices];
   }
   const recordButton = el('button', { class: 'fp-button', type: 'button' }, 'Go off the record');
   recordButton.addEventListener('click', () => actions.setRecord(!(state?.record ?? false)));
@@ -299,7 +340,7 @@ export function mountPhone(
     const s = state;
     const problem = s && s.keyProblem !== 'none' ? KEY_PROBLEM[s.keyProblem] : '';
     const inAccount = s?.mode === 'account';
-    if (s) status.textContent = STATUS[s.status];
+    if (s) status.textContent = s.status === 'notsetup' && s.keyProblem !== 'none' ? NOT_SET_UP[s.keyProblem] : STATUS[s.status];
 
     sampleChips.hidden = inAccount;
     accountChips.hidden = !inAccount;

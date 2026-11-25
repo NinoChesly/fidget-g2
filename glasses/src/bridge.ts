@@ -138,10 +138,12 @@ export function openBridge(sdk: SdkLike): Bridge {
   });
 
   // Every status push carries the wearing flag (the SDK fills a missing one with false), so only a change is passed on.
+  // Glasses that never report wearing (wear detection off, or a host that leaves the flag out) count as worn: not worn
+  // is passed on only once worn has been seen.
   let worn: boolean | null = null;
   sdk.onDeviceStatusChanged((status) => {
     const on = status.isWearing === true;
-    if (on === worn) return;
+    if (on === worn || (!on && worn === null)) return;
     worn = on;
     emit({ t: 'worn', on });
   });

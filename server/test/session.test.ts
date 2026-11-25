@@ -1012,15 +1012,19 @@ describe('what he answers, whoever asked', () => {
     expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
   });
 
-  it('starts at most one whisper every three seconds, and a newer one stops an older one still being written', async () => {
+  it('starts at most one whisper every three seconds: the newest line inside them waits for their end, and a newer one stops an older one still being written', async () => {
     const s = await sample({ judge: WORLD, lines: [{ words: ['1994.'], hold: true }, { words: ['Frank Herbert.'] }] });
     const first = s.session.heard('When did the Channel Tunnel open?', true);
     for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
-    await s.clock.advance(2_999);
-    await s.session.heard('Who wrote Dune?', true);
+    await s.clock.advance(1_000);
+    const peru = s.session.heard('What is the capital of Peru?', true);
+    await s.clock.advance(1_000);
+    const dune = s.session.heard('Who wrote Dune?', true);
+    await peru;                                          // the newer line takes its place: Peru is dropped
+    await s.clock.advance(999);
     expect(s.anthropic.calls).toHaveLength(1);
     await s.clock.advance(1);
-    await s.session.heard('Who wrote Dune?', true);
+    await dune;
     expect(s.anthropic.calls).toHaveLength(2);
     s.anthropic.release();
     await first;
@@ -1029,6 +1033,15 @@ describe('what he answers, whoever asked', () => {
       { t: 'whisper', asked: 'Who wrote Dune?' },
       { t: 'answer', text: 'Frank Herbert.', person: null, source: null, quiet: true },
     ]);
+  });
+
+  it('answers two questions asked at once one after the other, three seconds apart', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['Lima.'] }, { words: ['Leonardo da Vinci.'] }] });
+    await s.session.heard('What is the capital of Peru?', true);
+    const second = s.session.heard('Who painted the Mona Lisa?', true, 'other');
+    await s.clock.advance(3_000);
+    await second;
+    expect(whispers(s.events).filter((e) => e.t === 'answer').map((e) => (e as { text: string }).text)).toEqual(['Lima.', 'Leonardo da Vinci.']);
   });
 
   it('a line of the wearer\'s that takes over stops a whisper still being written, which then sends nothing', async () => {
@@ -1236,8 +1249,12 @@ describe('what he answers, whoever asked', () => {
     const s = await sample({ judge: WORLD, lines: [{ words: ['About 150 C.'] }, { words: ['Lima.'] }] });
     await s.session.heard('What temperature does butter start to burn at?', true);
     await s.clock.advance(2_000);
-    await s.session.heard('What is the capital city of Peru?', true, 'other');
+    const peru = s.session.heard('What is the capital city of Peru?', true, 'other');
+    await s.clock.advance(999);
     expect(s.anthropic.calls).toHaveLength(1);
+    await s.clock.advance(1);
+    await peru;
+    expect(s.anthropic.calls).toHaveLength(2);
   });
 
   it('a newer whisper that turns out to be Skip. leaves the older one to finish', async () => {
@@ -1303,7 +1320,123 @@ describe('what he answers, whoever asked', () => {
     await s.session.heard('Who wrote Dune?', true);
     await s.session.onText('{"t":"record","off":true}');
     await s.session.onText('{"t":"record","off":false}');
+    await s.clock.advance(3_000);
     await s.session.heard('And who directed the film?', true);
     expect(judgeCalls(s.fetch).at(-1)?.questions.follows).toBeUndefined();
+  });
+});
+
+describe('after the finders', () => {
+  const voice = (who: 'self' | 'other') => JSON.stringify({ t: 'voice', who });
+  const DARK_LINE = { for_fidget: 0.1, verb: 'none' as const, person: 'none' };
+  const WORLD = { ...DARK_LINE, answerable: 0.9, same_talk: 0.9 };
+  const whispers = (events: ServerEvent[]) => events.filter((e) => e.t === 'whisper' || (e.t === 'answer' && e.quiet));
+
+  it('takes a change of voice that comes while the hello is still being handled', async () => {
+    const s = await sample({ ...MIA_TELL, hello: false });
+    const hello = s.session.onText(HELLO);
+    await s.session.onText(voice('other'));
+    await hello;
+    s.session.onAudio(frame(5));
+    await flush();
+    await s.session.onText(voice('self'));
+    s.session.onAudio(frame(6));
+    await flush();
+    const sizes = (i: number) => chunks(s.connect.opened[i].sock).map((c) => atob(c.audio_base_64).length);
+    expect(s.connect.opened).toHaveLength(2);
+    expect(sizes(0)).toEqual([5]);
+    expect(sizes(1)).toEqual([6]);
+  });
+
+  it('ends a line of a voice that stops sending, though its speech to text heard no silence', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    await flush();
+    const mine = s.connect.opened[0].sock;
+    mine.message({ message_type: 'partial_transcript', text: 'Tell Mia I am' });
+    await s.session.onText(voice('other'));
+    for (let t = 0; t < 10; t += 1) {
+      s.session.onAudio(frame());
+      await s.clock.advance(100);
+    }
+    expect(chunks(mine).filter((c) => c.commit)).toHaveLength(1);
+    expect(chunks(s.connect.opened[1].sock).filter((c) => c.commit)).toHaveLength(0);
+  });
+
+  it('asks nothing of a stream that stops after its line was already heard whole', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    await flush();
+    const mine = s.connect.opened[0].sock;
+    mine.message({ message_type: 'partial_transcript', text: 'Nice' });
+    mine.message({ message_type: 'committed_transcript', text: 'Nice.' });
+    await s.clock.advance(2_000);
+    expect(chunks(mine).filter((c) => c.commit)).toHaveLength(0);
+  });
+
+  it('gives another voice a longer pause before its line ends: a question with a pause in it stays one line', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    await s.session.onText(voice('other'));
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened[0].url).toBe(scribeUrl({ ...STT, keyterms: keyterms(NAMES) }));
+    expect(s.connect.opened[1].url).toBe(scribeUrl({ ...STT, silenceSecs: 0.7, keyterms: keyterms(NAMES) }));
+  });
+
+  it('counts the wearer\'s card as on the lens for its time to read only: then a question he knows is whispered again', async () => {
+    const s = await sample({ judge: { ...DARK_LINE, about: 'world' }, lines: [{ words: ['Ridley Scott.'] }, { words: ['Eight.'] }] });
+    await s.session.onText(say('Who directed Alien?'));
+    s.script.judge = WORLD;
+    await s.clock.advance(8_999);                        // 8 s to read, and a second for the lens
+    await s.session.heard('How many legs does a spider have?', true);
+    expect(whispers(s.events)).toEqual([]);
+    await s.clock.advance(2);
+    await s.session.heard('How many legs does a spider have?', true);
+    expect(whispers(s.events)).toHaveLength(2);
+  });
+
+  it('counts a whisper as on the lens for its own time, and for an answer\'s time to read once the wearer keeps it', async () => {
+    const s = await sample({ judge: WORLD, words: ['Eight.'] });
+    const shows = () => judgeCalls(s.fetch).at(-1)?.state.shows;
+    await s.session.heard('How many arms does an octopus have?', true);
+    s.script.judge = DARK_LINE;
+    await s.clock.advance(6_999);                        // 6 s for a short whisper, and a second for the lens
+    await s.session.heard('That is a lot of arms.', true);
+    expect(shows()).toBe('An answer from the assistant is on the lens.');
+    await s.clock.advance(2);
+    await s.session.heard('That is a lot of arms.', true);
+    expect(shows()).toBe('The lens is dark.');
+
+    const k = await sample({ judge: WORLD, words: ['Eight.'] });
+    await k.session.heard('How many arms does an octopus have?', true);
+    await k.clock.advance(5_000);
+    await k.session.onText('{"t":"keep"}');
+    k.script.judge = DARK_LINE;
+    await k.clock.advance(8_999);
+    await k.session.heard('That is a lot of arms.', true);
+    expect(judgeCalls(k.fetch).at(-1)?.state.shows).toBe('An answer from the assistant is on the lens.');
+  });
+
+  it('starts no whisper while a tap on the dark lens is asking who is waiting', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['Anna asks about six.'], hold: true }, { words: ['Eight.'] }] });
+    const asking = s.session.onText('{"t":"now"}');
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.session.heard('How many arms does an octopus have?', true);
+    s.anthropic.release();
+    await asking;
+    await flush();
+    expect(whispers(s.events)).toEqual([]);
+    expect(s.events.filter((e) => e.t === 'words').map((e) => (e as { text: string }).text)).toEqual(['Anna asks about six.']);
+  });
+
+  it('after he asked what to tell someone, takes the wearer\'s next words as the message', async () => {
+    const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, lines: [{ words: ['Nothing to send.'] }, { words: ['Running late!'] }] });
+    await s.session.onText(say('Can you text Mia for me?'));
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Mia?' });
+    s.script.judge = { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9 };
+    await s.session.onText(say('That I am running late.'));
+    expect(judgeCalls(s.fetch).at(-1)?.questions.follows?.instructions).toContain('Is the line what the viewer wants the message to say');
+    expect(drafts(s.events)).toEqual([expect.objectContaining({ text: 'Running late!', person: expect.objectContaining({ chat: 's_mia' }) })]);
   });
 });

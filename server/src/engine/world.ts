@@ -17,16 +17,20 @@ export interface Signals {
   voice: Voice;
   held: boolean;                       // held or typed
   nameAlone: boolean;                  // the line is only his name, and the judge is not asked
+  saysName: boolean;                   // the line says his name: only then can it be spoken to him by name
   person: boolean;                     // the line names someone the inbox has, or the judge picked one
+  stranger: boolean;                   // the line names someone, as a name, whom the inbox does not have
   shows: Shows;                        // what is on the lens; a whisper is an answer
   spokeAgoMs: number | null;           // since the wearer last said something; null when nothing of theirs is in the talk
   hushed: boolean;
   busy: boolean;                       // a line of the wearer's is being worked on, a draft waits or a send is out
-  whisperAgoMs: number | null;         // since the last whisper started; null when none has
   follow: 'card' | 'whisper' | null;   // the style of an answer that went out in the last 15 seconds
 }
 
-/** What a line becomes. quiet: a whisper. overheard: nobody spoke to him, so a line with no person to look in ends dark. */
+/**
+ * What a line becomes. quiet: a whisper. overheard: nobody spoke to him, so a line with no person to look in ends dark,
+ * and a follow-up or a message lights nothing until its writer has begun (it may skip a line that asks nothing of him).
+ */
 export type Act =
   | { act: 'dark' }
   | { act: 'wake' }
@@ -34,7 +38,7 @@ export type Act =
   | { act: 'tell'; overheard: boolean }
   | { act: 'messages'; about: 'fact' | 'summary' | 'inbox'; quiet: boolean; overheard: boolean }
   | { act: 'world'; quiet: boolean }
-  | { act: 'follow'; quiet: boolean };
+  | { act: 'follow'; quiet: boolean; overheard: boolean };
 
 const DARK: Act = { act: 'dark' };
 const VERBS: readonly Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
@@ -62,7 +66,7 @@ function someone(answer: unknown): boolean {
 export function decide(s: Signals): Act {
   const a = s.answers;
   const forFidget = at(a.for_fidget, BAR.judge);
-  const spoken = s.voice === 'self' && (s.held || at(a.named, BAR.judge));
+  const spoken = s.voice === 'self' && (s.held || (s.saysName && at(a.named, BAR.judge)));
   // A line for him that names someone the inbox has is first a question about their messages: it is not about the world
   // ("Where's Leo's cafe?"), and in the wearer's voice, with no verb the judge is sure of, it is a question. Another voice's
   // line needs the judge's ask: a friend's "Which one, the one at Leo's?" is said to the wearer.
@@ -76,10 +80,14 @@ export function decide(s: Signals): Act {
   const about = inbox ? 'inbox' : read === 'world' && aboutSomeone ? 'fact' : read;
   const follows = s.follow !== null && at(a.follows, BAR.follows);
   const answerable = at(a.answerable, BAR.answerable);
-  // 7 and 8: a whisper is dropped while he is hushed, while something of the wearer's is going on, and within 3 seconds of the last.
-  const whisper = (act: Act): Act => (s.hushed || s.busy || (s.whisperAgoMs !== null && s.whisperAgoMs < WHISPER_GAP_MS) ? DARK : act);
-  // 5: in the style of the answer before it.
-  const followUp = (): Act => (s.follow === 'whisper' ? whisper({ act: 'follow', quiet: true }) : { act: 'follow', quiet: false });
+  // 7 and 8: a whisper is dropped while he is hushed and while something of the wearer's is going on. The three seconds
+  // between whispers are kept by the session, which holds the newest line inside them back until they are up.
+  const whisper = (act: Act): Act => (s.hushed || s.busy ? DARK : act);
+  // 5: a follow-up nobody spoke to him is a whisper, as everything overheard is. Only while his own card is still on the lens
+  // does it come in that card, since a whisper cannot show over it; it then lights nothing until its writer has begun.
+  const followUp = (): Act => (s.follow === 'card' && s.shows === 'answer'
+    ? { act: 'follow', quiet: false, overheard: true }
+    : whisper({ act: 'follow', quiet: true, overheard: true }));
 
   // His name alone wakes him, as a tap on a dark lens does: in the wearer's voice only.
   if (s.nameAlone) return s.voice === 'self' ? { act: 'wake' } : DARK;
@@ -89,9 +97,11 @@ export function decide(s: Signals): Act {
     if (spoken) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       if (verb === 'tell' && (s.person || about !== 'world')) return { act: 'tell', overheard: false };
-      if (follows) return { act: 'follow', quiet: false };
+      if (follows) return { act: 'follow', quiet: false, overheard: false };
       if (about === 'world') return { act: 'world', quiet: false };
       if (verb === 'ask') return { act: 'messages', about, quiet: false, overheard: false };
+      // Held or typed, a line that names someone the inbox does not have is answered with the card that says so.
+      if (s.held && s.stranger) return { act: 'messages', about, quiet: false, overheard: false };
       return DARK;
     }
     // 2: about the wearer's messages, overheard: as today, in the full card.
@@ -110,7 +120,7 @@ export function decide(s: Signals): Act {
   // 6: another voice counts only in the wearer's conversation, and is never in the way.
   if (!near(s.spokeAgoMs, s.shows) || !at(a.same_talk, BAR.same_talk) || s.busy) return DARK;
   // 5: another voice's follow-up is always a whisper, so it never takes over the lens or shows what it could not find.
-  if (follows) return whisper({ act: 'follow', quiet: true });
+  if (follows) return whisper({ act: 'follow', quiet: true, overheard: true });
   // 3: about the wearer's messages, a question about one person only, as a whisper.
   if (forFidget && verb === 'ask' && (about === 'fact' || about === 'summary')) return whisper({ act: 'messages', about, quiet: true, overheard: true });
   // 4: about the world.

@@ -252,6 +252,18 @@ body {
   filter: brightness(0.94);
 }
 
+/* Play a conversation: under the examples, as quiet as they are; while it plays it waits, greyed. */
+.fp-button.fp-play {
+  margin-top: 12px;
+}
+
+.fp-button.fp-play:disabled {
+  color: var(--quiet);
+  cursor: default;
+  transform: none;
+  background: var(--ground);
+}
+
 /* Off the record, the way back is filled with ink. */
 .fp-button.fp-ink,
 .fp-button.fp-ink:active {
