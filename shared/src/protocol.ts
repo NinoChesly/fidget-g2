@@ -16,7 +16,8 @@ export type ClientMessage =
   | { t: 'now' }                                   // a tap on a dark lens: who is waiting on the wearer
   | { t: 'voice'; who: 'self' | 'other' }         // the audio frames that follow are in this voice
   | { t: 'voices'; mode: 'all' | 'mine' }          // whose voices Fidget may hear
-  | { t: 'hush' }                                  // no whispers for five minutes
+  // no whispers for five minutes, or for forMs when it is given: what is left of a hush, told again to a session after a ready
+  | { t: 'hush'; forMs?: number }
   | { t: 'keep' }                                  // the wearer kept the card that is up: whoever it is about stays on the lens
   | { t: 'closed' }                                // the wearer swiped away the new message on the lens: it is no longer up
   | { t: 'pledges'; open: Pledge[] }               // the open promises the phone keeps, after every ready and on every change; the server holds them in memory only
@@ -94,6 +95,7 @@ export const CARRY_MAX = 16_384;
 const PLEDGES_MAX = 50;
 const PLEDGE_TEXT_MAX = 200;
 const ARRIVE_MAX_MS = 600_000;   // the latest a sample arrival asked for on hello may come after `ready`
+const HUSH_MAX_MS = 300_000;     // a hush lasts five minutes at most
 
 type Fields = Record<string, unknown>;
 
@@ -253,8 +255,13 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return isWho(f.who) ? { t: 'voice', who: f.who } : null;
     case 'voices':
       return isVoices(f.mode) ? { t: 'voices', mode: f.mode } : null;
-    case 'hush':
-      return { t: 'hush' };
+    case 'hush': {
+      // How long it lasts: more than nothing, at most five minutes, in whole milliseconds.
+      if (f.forMs === undefined) return { t: 'hush' };
+      const ms = f.forMs;
+      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return null;
+      return { t: 'hush', forMs: Math.min(Math.ceil(ms), HUSH_MAX_MS) };
+    }
     case 'keep':
       return { t: 'keep' };
     case 'closed':

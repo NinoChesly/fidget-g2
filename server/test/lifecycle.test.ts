@@ -1,8 +1,8 @@
-// A session's life: how it opens when the wearer's inbox is down for a moment, a card the wearer keeps, and the menu's Off
-// the record. Fakes only: nothing here touches the network.
+// A session's life: how it opens when the wearer's inbox is down for a moment, a card the wearer keeps, the menu's Off the
+// record, and a hush told again after a ready. Fakes only: nothing here touches the network.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ServerEvent } from '@fidget/shared';
+import { parseClientMessage, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../src/inbox/chesly';
 import { Session, type SessionDeps } from '../src/engine/session';
 import type { AnthropicLike, StreamLike } from '../src/writer/claude';
@@ -324,5 +324,68 @@ describe('the menu\'s Off the record', () => {
     s.anthropic.release();
     await flush();
     expect(of(s.events, 'answer')).toEqual([expect.objectContaining({ text: 'The wifi password is pinecone42.' })]);
+  });
+});
+
+describe('a hush', () => {
+  const BERLIN = 'What year did the Berlin wall fall?';
+  const scene = () => sampleSession({
+    judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 },
+    lines: { whisper: [{ words: ['1989.'] }] },
+  });
+  const whispers = (events: ServerEvent[]) => events.filter((e) => e.t === 'whisper' || (e.t === 'answer' && e.quiet === true));
+
+  it('ends when the wearer\'s hush ends, though a change of voices at 4 minutes brought a ready and the app told it again', async () => {
+    const s = await scene();
+    await s.session.onText(JSON.stringify({ t: 'hush' }));                      // the wearer swipes a whisper away: 5 minutes
+    await s.clock.advance(4 * 60_000);
+    await s.session.onText(JSON.stringify({ t: 'voices', mode: 'all' }));        // the phone page's voices switch
+    expect(of(s.events, 'ready')).toHaveLength(2);
+    await s.session.onText(JSON.stringify({ t: 'hush', forMs: 60_000 }));        // the app: what is left of the hush
+    await s.clock.advance(2 * 60_000);                                          // 6 minutes after the swipe
+    await s.session.onText(heard(BERLIN));
+    await flush();
+    expect(whispers(s.events)).toEqual([
+      { t: 'whisper', asked: BERLIN },
+      { t: 'answer', text: '1989.', person: null, source: null, quiet: true },
+    ]);
+  });
+
+  it('keeps him quiet for what it says is left, and no longer', async () => {
+    const s = await scene();
+    await s.session.onText(JSON.stringify({ t: 'hush', forMs: 90_000 }));
+    await s.clock.advance(80_000);
+    await s.session.onText(heard(BERLIN));
+    await s.clock.advance(5_000);
+    expect(whispers(s.events)).toEqual([]);
+    const t = await scene();
+    await t.session.onText(JSON.stringify({ t: 'hush', forMs: 90_000 }));
+    await t.clock.advance(95_000);
+    await t.session.onText(heard(BERLIN));
+    await flush();
+    expect(whispers(t.events)).toHaveLength(2);
+  });
+
+  it('lasts five minutes when it says nothing more, as a swipe sends it', async () => {
+    const s = await scene();
+    await s.session.onText(JSON.stringify({ t: 'hush' }));
+    await s.clock.advance(4 * 60_000 + 50_000);
+    await s.session.onText(heard(BERLIN));
+    await s.clock.advance(5_000);
+    expect(whispers(s.events)).toEqual([]);
+    const t = await scene();
+    await t.session.onText(JSON.stringify({ t: 'hush' }));
+    await t.clock.advance(5 * 60_000 + 10_000);
+    await t.session.onText(heard(BERLIN));
+    await flush();
+    expect(whispers(t.events)).toHaveLength(2);
+  });
+
+  it('is read off the wire with its time left: more than nothing, five minutes at most, whole milliseconds', () => {
+    expect(parseClientMessage('{"t":"hush"}')).toEqual({ t: 'hush' });
+    expect(parseClientMessage('{"t":"hush","forMs":60000}')).toEqual({ t: 'hush', forMs: 60_000 });
+    expect(parseClientMessage('{"t":"hush","forMs":1.2}')).toEqual({ t: 'hush', forMs: 2 });
+    expect(parseClientMessage('{"t":"hush","forMs":86400000}')).toEqual({ t: 'hush', forMs: 300_000 });
+    for (const bad of ['0', '-5', '"60000"', 'null', '1e999', '[60000]']) expect(parseClientMessage(`{"t":"hush","forMs":${bad}}`)).toBeNull();
   });
 });

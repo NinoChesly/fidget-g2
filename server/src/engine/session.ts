@@ -166,7 +166,8 @@ export class Session {
         return this.line(m.text, !m.heard, null, who, m.heard === true);
       }
       case 'hush':
-        this.hushedUntil = this.deps.now().getTime() + HUSH_MS;
+        // Its own end when it says one: the app tells a session after a ready what is left of the wearer's hush.
+        this.hushedUntil = this.deps.now().getTime() + (m.forMs ?? HUSH_MS);
         this.stopWhispers(null);
         return;
       case 'hold':

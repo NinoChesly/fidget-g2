@@ -1,5 +1,5 @@
-// A session's life on the app's side: a session that could not start because the wearer's inbox did not answer, and what
-// the phone says until one is ready. Fakes only.
+// A session's life on the app's side: a session that could not start because the wearer's inbox did not answer, what the
+// phone says until one is ready, and what a session is told after a ready. Fakes only.
 
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, ServerEvent } from '@fidget/shared';
@@ -268,5 +268,49 @@ describe('what the phone says while no session is ready', () => {
     g.c.link(true);
     g.c.event({ t: 'error', kind: 'off' });
     expect(g.status()).toBe('paused');
+  });
+});
+
+describe('what a session is told after a ready', () => {
+  const ASKED = 'How far away is the moon?';
+  const SAID = 'About 384,000 km, a little over a light-second.';
+  /** A whisper as the server sends it, whole on the lens, then a swipe that hushes him. */
+  function hushed(h: ReturnType<typeof controller>): void {
+    h.c.event({ t: 'whisper', asked: ASKED });
+    h.c.event({ t: 'words', text: SAID });
+    h.c.event({ t: 'answer', text: SAID, person: null, source: null, quiet: true });
+    h.c.input({ t: 'down' });
+  }
+  const hushes = (h: ReturnType<typeof controller>) => h.written.filter((m) => m.t === 'hush');
+
+  it('is what is left of the hush, never a new five minutes, and nothing once it is over', async () => {
+    const h = controller();
+    await h.c.start();
+    h.c.link(true);
+    h.c.event({ ...READY, mode: 'sample' } as ServerEvent);
+    hushed(h);
+    expect(hushes(h)).toEqual([{ t: 'hush' }]);
+    h.clock.advance(4 * 60_000);
+    h.c.event({ ...READY, mode: 'sample', voices: 'mine' } as ServerEvent);   // the phone page changed whose voices he hears
+    expect(hushes(h)).toEqual([{ t: 'hush' }, { t: 'hush', forMs: 60_000 }]);
+    h.clock.advance(59_000);
+    h.c.event({ ...READY, mode: 'sample' } as ServerEvent);                   // a new session, a second before the end
+    expect(hushes(h).at(-1)).toEqual({ t: 'hush', forMs: 1_000 });
+    h.clock.advance(1_000);
+    h.c.event({ ...READY, mode: 'sample' } as ServerEvent);
+    expect(hushes(h)).toHaveLength(3);
+  });
+
+  it('is still that he is off the record, and the open promises, as each ready brings', async () => {
+    const leo = { id: 'p1', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: null, due: null, at: '2026-11-24T14:05:00+02:00', from: 'talk' as const };
+    const h = controller();
+    h.store.set('fidget.pledges', JSON.stringify([leo]));
+    await h.c.start();
+    h.c.link(true);
+    h.c.event({ ...READY, mode: 'sample' } as ServerEvent);
+    h.c.setRecord(true);
+    h.written.length = 0;
+    h.c.event({ ...READY, mode: 'sample' } as ServerEvent);
+    expect(h.written).toEqual([{ t: 'record', off: true }, { t: 'pledges', open: [leo] }]);
   });
 });
