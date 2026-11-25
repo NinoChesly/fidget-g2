@@ -44,13 +44,13 @@ There is no inbox on the lens. A tap wakes it and shows who is waiting on you.
 
 Fidget reads and sends your actual messages through the **[Chesly API](https://agents.chesly.app)**: one hosted API for your own chats on 17 networks and email, from WhatsApp, iMessage, Telegram and Signal to Instagram, Messenger, Slack, Discord, LinkedIn and X.
 
-- **Nothing to run.** It is hosted and always on: no desktop app to keep open, no server to set up, nothing to self-host. Paste one key on the phone page, and Fidget works on your real accounts.
+- **Nothing to set up.** The Chesly API is hosted and always on: no desktop app to keep open, no server, nothing to self-host. Speech to text, Jev and Claude run on Fidget's own server, on its own keys. On your real messages, the one thing you add is your Chesly key, pasted on the phone page.
 - **Safe by design.** It sends only to chats you already have, with send limits for every account, and Fidget adds its own rule on top: nothing goes out without your tap or your words.
 - **A business from day one.** The Chesly API is a product of its own, made by the same author before the hackathon, on the backend that runs the Chesly apps. Fidget is free to try on the sample inbox; on your own messages it runs on a Chesly API plan.
 
 ## Try it in two minutes
 
-No keys and no sign-in: the app talks to Fidget's hosted server and starts on an invented sample inbox, with Mia, Anna, Sophia, Jonas, Leo and Sofia. You need Node 22.18 or later.
+No keys and no sign-in. Speech to text (ElevenLabs), Jev (TypeSafe) and Claude (Anthropic) all run on Fidget's hosted server, on its own keys, and the app starts on an invented sample inbox with Mia, Anna, Sophia, Jonas, Leo and Sofia. You need Node 22.18 or later.
 
 ```bash
 npm install
@@ -112,7 +112,7 @@ Every run, every miss, and how to run the bench yourself: [docs/measured.md](doc
 
 ## Run your own server
 
-The server is a Cloudflare Worker with a Durable Object for each session. On your own computer it needs no Cloudflare account, only three keys (Anthropic, TypeSafe for Jev, ElevenLabs): copy `server/.dev.vars.example` to `server/.dev.vars` and fill them in. Then:
+Only for changing the server: nobody using Fidget needs this, or any of these keys. The server is a Cloudflare Worker with a Durable Object for each session. On your own computer it needs no Cloudflare account, only three keys (Anthropic, TypeSafe for Jev, ElevenLabs): copy `server/.dev.vars.example` to `server/.dev.vars` and fill them in. Then:
 
 ```bash
 npm run dev -w server                                                # serves http://127.0.0.1:8787
