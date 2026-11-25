@@ -22,8 +22,8 @@ export class MeterDO extends DurableObject<Env> {
       jevPerAddress: numberVar(env.JEV_SAMPLE_TOKENS_PER_ADDRESS, 5_000_000),
       audioPerAddress: numberVar(env.SAMPLE_AUDIO_SECS_PER_ADDRESS, 10_800),
       audioPerDay: numberVar(env.SAMPLE_AUDIO_SECS_PER_DAY, 360_000),
-      claudePerDay: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_DAY, 75_000_000),
-      claudePerAddress: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS, 15_000_000),
+      claudePerDay: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_DAY, 25_000_000),
+      claudePerAddress: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS, 5_000_000),
     });
     const sql = ctx.storage.sql;
     for (const spend of SPENDS) sql.exec(`CREATE TABLE IF NOT EXISTS ${spend} (day TEXT PRIMARY KEY, total INTEGER NOT NULL)`);
