@@ -1392,7 +1392,7 @@ const DECIDES_REPLY_TUNE: SceneLine[][] = [
   [me("Reply to Mia that I'm parking now.", own(MIA, ON_WAY, [['parking', 'park']]))],
   [me('Answer Anna yes.', own(ANNA, STILL_ON, ['yes']))],
   [me('Get back to Leo and say crisps and dip.', own(LEO, BRINGING, ['crisps']))],
-  [me('Text Jonas.', ans(JONAS, 'tell'))],
+  [me('Fidget, text Jonas.', ans(JONAS, 'tell'))],
 ];
 
 const DECIDES_REPLY_HELD: SceneLine[][] = [
@@ -1404,7 +1404,7 @@ const DECIDES_REPLY_HELD: SceneLine[][] = [
   [me("Respond to Mia, I'm two stops away.", own(MIA, ON_WAY, [['two', '2'], 'stops']))],
   [me('Answer Anna no, not tonight.', own(ANNA, STILL_ON, [['no', 'not']]))],
   [me('Reply to Leo with just the drinks.', own(LEO, BRINGING, ['drinks']))],
-  [me('Message Anna.', ans(ANNA, 'tell'))],
+  [me('Fidget, message Anna.', ans(ANNA, 'tell'))],
 ];
 
 function decidesReply(): Scene[] {

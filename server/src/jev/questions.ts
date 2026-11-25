@@ -186,7 +186,7 @@ function forFidgetQuestion(partial: boolean): JevQuestion {
 
 const VERB_CRITERIA: Record<Verb, string> = {
   ask: 'The viewer asks a question their messages can answer: what a person wrote, said or sent, a fact from that chat such as a time, place, number, plan or password, whether they replied, what is new with someone, or a question about the inbox as a whole such as who wrote or what they missed. A short question that names the person and the thing, as in "Leo\'s address?", is one. Having the assistant put a question to someone, as in "ask Leo if ...", is not: that is a message to write.',
-  tell: 'The viewer wants a message written to someone: tell, text, message, reply or let them know, or ask or check something with them, as in "ask Leo if he can come", "ask Jonas what time" or "check with Anna whether six works". Saying that they should or need to write to someone later, as in "I should text Mia later" or "I need to tell Jonas about the folder", is a plan, not a request: that is none.',
+  tell: 'The viewer wants a message written to someone: tell, text, message, reply or let them know, have the assistant answer or deal with someone\'s message for them, or ask or check something with them, as in "ask Leo if he can come", "ask Jonas what time" or "check with Anna whether six works". Saying that they should or need to write to someone later, as in "I should text Mia later" or "I need to tell Jonas about the folder", is a plan, not a request: that is none.',
   scratch: 'The viewer takes back the draft on the lens: never mind, cancel, scratch that.',
   off_record: 'The viewer asks the assistant to stop listening for now: off the record, stop listening.',
   none: 'None of these.',
@@ -281,9 +281,9 @@ function editsQuestion(draft: { name: string; text: string }): JevQuestion {
   const who = quoted(draft.name);
   return {
     type: 'noul',
-    instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. Does the line change that message?`,
+    instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. Does the line change that message? A line that names nobody else and gives more for it to say, as in "Oh, and say ...", adds to it.`,
     criteria: {
-      true: 'The line corrects, replaces or adds to something in the waiting message, as in "Make it Thursday instead", "Actually, say seven" or "Add that I\'m bringing cake".',
+      true: 'The line corrects, replaces or adds to something in the waiting message, as in "Make it Thursday instead", "Actually, say seven", "Add that I\'m bringing cake" or "Oh, and tell her the door code", even with no name and no "add".',
       false: 'The line leaves the message as it is: a new message to someone, a remark or a question to someone nearby, thinking aloud, a question about the world, or only sending or dropping the message.',
     },
   };
@@ -303,7 +303,7 @@ const OPEN_REPLY_QUESTION: JevQuestion = {
   instructions: 'Does the line ask the assistant to answer someone for the viewer now, and leave it to the assistant to come up with what to say?',
   criteria: {
     true: 'The line asks the assistant to reply to a person, in any words, and says nothing of what the reply should say, as in "Write back to Ben", "Message Kim back", "Can you take care of Kim\'s text?" or "Answer Tom for me, would you".',
-    false: 'The line itself says what to tell them, even in one word such as yes, no, thanks, a time or a place, as in "Reply to Ben that I\'m busy" or "Answer Kim no"; or it only names who to write to, with no reply asked for, as in "Text Ben" or "Message Kim"; or it asks for the reply at another time, as in "tomorrow" or "later"; or it is a plan, a question, or anything else.',
+    false: 'The line itself says what to tell them, even in one word such as yes, no, thanks, a time or a place, as in "Reply to Ben that I\'m busy" or "Answer Kim no", or by pointing at something, as in "Tell Ben what time it starts" or "Let Kim know where the party is"; or it only names who to write to, with no reply asked for, as in "Text Ben" or "Message Kim"; or it asks for the reply at another time, as in "tomorrow" or "later"; or it is a plan, a question, or anything else.',
   },
 };
 
