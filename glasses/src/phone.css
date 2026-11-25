@@ -573,6 +573,128 @@ body {
   color: var(--quiet);
 }
 
+/* Promises: rows like Today's, the promise in ink and who and when quiet under it, a round tick at the right. */
+
+.fp-pledge-group + .fp-pledge-group {
+  margin-top: 20px;
+}
+
+.fp-pledge-group h3 {
+  margin: 0 0 4px;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.fp-pledges {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fp-pledge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 64px;
+  padding: 8px 0;
+}
+
+/* Hairlines only between promises: the group's name above and the settings' hairline below close the list. */
+.fp-pledge + .fp-pledge {
+  border-top: 1px solid var(--hairline);
+}
+
+.fp-pledge-what {
+  overflow-wrap: anywhere;
+  transition: color 160ms ease-out;
+}
+
+.fp-pledge-when {
+  margin-top: 2px;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+/* The tick: a 44 px target, drawn as a quiet 22 px ring whose edge lines up with the page's right edge. */
+.fp-tick {
+  position: relative;
+  right: -11px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.fp-tick::before {
+  content: '';
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--card-quiet);
+  border-radius: 50%;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+
+/* The check is there all along, drawn only once the promise is ticked. */
+.fp-tick::after {
+  content: '';
+  position: absolute;
+  top: 17px;
+  left: 19px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--on-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+.fp-tick:active::before {
+  background: var(--well);
+}
+
+.fp-tick[aria-pressed='true']::before {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.fp-tick[aria-pressed='true']::after {
+  opacity: 1;
+}
+
+.fp-pledge:has(.fp-tick[aria-pressed='true']) .fp-pledge-what {
+  color: var(--quiet);
+}
+
+.fp-tick:focus-visible {
+  outline: none;
+}
+
+.fp-tick:focus-visible::before {
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink);
+}
+
+[data-section='promises'] h2:focus {
+  outline: none;
+}
+
+.fp-promises-more {
+  margin-top: 4px;
+}
+
 /* What Fidget hears and keeps: the foot of the page, small and quiet, each line set off by a dot. */
 
 .fp-keeps {
@@ -623,7 +745,10 @@ body {
   .fp-choice,
   .fp-option,
   .fp-chip,
-  .fp-text-button {
+  .fp-text-button,
+  .fp-tick::before,
+  .fp-tick::after,
+  .fp-pledge-what {
     transition: none;
   }
 

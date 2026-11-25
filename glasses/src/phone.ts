@@ -1,7 +1,7 @@
 import './phone.css';
 import type { Pledge } from '@fidget/shared';
 import type { Art, PoseName, TrailEntry } from './types';
-import { clock, firstName, networkName } from './words';
+import { calledBy, clock, firstName, networkName } from './words';
 
 export type PhoneStatus = 'starting' | 'listening' | 'hold' | 'offrecord' | 'offline' | 'notsetup' | 'paused' | 'nomic' | 'nohear';
 export interface PhoneState {
@@ -46,6 +46,7 @@ const KEEPS = [
   'Words go to a speech service and an AI. Nothing is stored.',
   'The last minute and a half stays in memory so he can follow, then it is gone.',
   'Only your voice can write a message, and nothing is sent until you tap.',
+  'Promises stay on this phone until you tick them off.',
   "Today's trail stays on this phone and is gone tomorrow.",
 ];
 
@@ -68,12 +69,14 @@ const PLAY_SAMPLE: Played[] = [
   { say: 'Yes! Where did Jonas say to meet before the match?', who: 'other', after: 2500 },
   { say: 'I read that octopuses can open jars.', who: 'self', after: 6500 },
   { say: 'How many hearts does an octopus have?', who: 'other', after: 2500 },
+  { say: "I'll send you the photos tonight.", who: 'self', after: 6500 },
 ];
 const PLAY_ACCOUNT: Played[] = [
   { say: "My nephew keeps asking me science questions I can't answer.", who: 'self', after: 0 },
   { say: 'Like, why is the sky blue?', who: 'other', after: 2500 },
   { say: 'I read that octopuses can open jars.', who: 'self', after: 6500 },
   { say: 'How many hearts does an octopus have?', who: 'other', after: 2500 },
+  { say: "I'll send you the photos tonight.", who: 'self', after: 6500 },
 ];
 const PLAY_LAST_MS = 7000;   // the last whisper's time on the lens, before the button can play again
 const PLAY = 'Play a conversation';
@@ -91,6 +94,60 @@ const HEARS_NOTE = {
 const SCRIPT_PLAYS = 'A script is playing, so Fidget uses the sample inbox, whatever key is saved.';
 const NOTHING_TODAY = 'Nothing yet today.';
 const TODAY_FOLDED = 3;   // the newest exchanges shown before Today folds, so it never pushes the settings away
+const NO_PROMISES = 'Nothing yet. Promise someone something out loud, and Fidget keeps it.';
+const PROMISES_FOLDED = 5;   // the promises shown before the list folds
+const TICK_MS = 400;         // a ticked promise shows its tick this long before it leaves the list
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAY_MS = 86_400_000;
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
+function dayOf(date: Date, zone: string): { day: number; date: number; month: number; year: number; weekday: string; hour: number; time: string } {
+  let f = dayFormats.get(zone);
+  if (f === undefined) {
+    f = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    dayFormats.set(zone, f);
+  }
+  const p: Record<string, string> = {};
+  for (const { type, value } of f.formatToParts(date)) p[type] = value;
+  const [year, month, d] = [Number(p.year), Number(p.month), Number(p.day)];
+  return { day: Date.UTC(year, month - 1, d) / DAY_MS, date: d, month, year, weekday: p.weekday ?? '', hour: Number(p.hour), time: `${p.hour}:${p.minute}` };
+}
+
+/** When a promise is due, in the lens's words: 'in an hour', 'at 15:00', 'tonight', 'tomorrow', 'on Friday', 'on 3 December'.
+ *  One that fell due reads as plainly: 'at 09:00' earlier today, 'yesterday', 'on Monday', 'on 2 November'. Empty when the time cannot be read. */
+export function dueWords(iso: string, now: Date, zone: string): string {
+  const due = new Date(iso);
+  if (iso === '' || Number.isNaN(due.getTime())) return '';
+  const a = dayOf(due, zone);
+  const b = dayOf(now, zone);
+  const days = a.day - b.day;
+  const ahead = due.getTime() - now.getTime();
+  if (days === 0) {
+    if (ahead > 30 * 60_000 && ahead <= 61 * 60_000) return 'in an hour';
+    return ahead > 0 && a.hour >= 18 ? 'tonight' : `at ${a.time}`;
+  }
+  if (days === 1) return 'tomorrow';
+  if (days === -1) return 'yesterday';
+  if (Math.abs(days) <= 6) return `on ${a.weekday}`;
+  const date = `${a.date} ${MONTHS[a.month - 1]}`;
+  return a.year === b.year ? `on ${date}` : `on ${date} ${a.year}`;
+}
+
+/** The quiet line under a promise: '{first name} · {when}', one of the two, or 'no date'. */
+function pledgeLine(p: Pledge, now: Date, zone: string): string {
+  const name = p.person ? calledBy(p.person) : p.name?.trim() ? firstName(p.name) : '';
+  const due = p.due === null ? '' : dueWords(p.due, now, zone);
+  return [name, due].filter(Boolean).join(' \u00b7 ') || 'no date';
+}
+
+/** The order of a group: dated ones by their time, the soonest first; then those with no date, the newest first. */
+function inOrder(pledges: Pledge[]): Pledge[] {
+  const time = (iso: string | null) => (iso === null ? Number.NaN : new Date(iso).getTime());
+  const dated = pledges.filter((p) => !Number.isNaN(time(p.due))).sort((x, y) => time(x.due) - time(y.due));
+  const undated = pledges.filter((p) => Number.isNaN(time(p.due))).reverse();
+  return [...dated, ...undated];
+}
 
 export function keyLooksRight(key: string): boolean {
   return /^ck_live_\S{16,}$/.test(key.trim());
@@ -131,6 +188,7 @@ export function mountPhone(
   actions: PhoneActions,
   art: Art,
   zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  now: () => Date = () => new Date(),
 ): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void } {
   let state: PhoneState | null = null;
 
@@ -326,6 +384,97 @@ export function mountPhone(
   let trailFor = '';
   const today = el('section', { class: 'fp-section', 'data-section': 'today' }, el('h2', {}, 'Today'), nothingToday, turns, todayActions);
 
+  // Promises: what you owe, then what is owed to you. A row is made once per promise and kept, so a focused tick keeps its focus.
+  const promisesTitle = el('h2', { tabindex: '-1' }, 'Promises');
+  const noPromises = el('p', { class: 'fp-empty' }, NO_PROMISES);
+  const oweList = el('ul', { class: 'fp-pledges' });
+  const owedList = el('ul', { class: 'fp-pledges' });
+  const owe = el('div', { class: 'fp-pledge-group' }, el('h3', {}, 'You owe'), oweList);
+  const owed = el('div', { class: 'fp-pledge-group' }, el('h3', {}, 'Owed to you'), owedList);
+  const promisesMore = el('button', { class: 'fp-text-button fp-promises-more', type: 'button', 'aria-expanded': 'false' });
+  let promisesUnfolded = false;
+  promisesMore.addEventListener('click', () => {
+    promisesUnfolded = !promisesUnfolded;
+    renderPledges();
+  });
+  type Row = { li: HTMLLIElement; what: HTMLParagraphElement; line: HTMLParagraphElement; tick: HTMLButtonElement };
+  const rows = new Map<string, Row>();
+  const ticking = new Map<string, Pledge>();   // ticked, still showing the tick
+  const ticked = new Set<string>();             // ticked and gone from the list, until the state agrees
+  let shownOrder: string[] = [];
+  const promises = el('section', { class: 'fp-section', 'data-section': 'promises' }, promisesTitle, noPromises, owe, owed, promisesMore);
+
+  function tickOff(p: Pledge): void {
+    if (ticking.has(p.id) || ticked.has(p.id)) return;
+    ticking.set(p.id, p);
+    actions.donePledge(p.id);
+    renderPledges();
+    setTimeout(() => {
+      const row = rows.get(p.id);
+      const focused = row !== undefined && document.activeElement === row.tick;
+      const at = shownOrder.indexOf(p.id);
+      ticking.delete(p.id);
+      ticked.add(p.id);
+      renderPledges();
+      if (!focused) return;
+      // The focus goes on to the next promise, or the one before, or the title when none is left.
+      const next = shownOrder[at] ?? shownOrder[at - 1];
+      (next === undefined ? promisesTitle : rows.get(next)?.tick ?? promisesTitle).focus();
+    }, TICK_MS);
+  }
+
+  function rowFor(p: Pledge): Row {
+    let row = rows.get(p.id);
+    if (row === undefined) {
+      const what = el('p', { class: 'fp-pledge-what' });
+      const line = el('p', { class: 'fp-pledge-when' });
+      const tick = el('button', { class: 'fp-tick', type: 'button', 'aria-pressed': 'false' });
+      tick.addEventListener('click', () => tickOff(p));
+      row = { li: el('li', { class: 'fp-pledge' }, el('div', { class: 'fp-pledge-text' }, what, line), tick), what, line, tick };
+      rows.set(p.id, row);
+    }
+    if (row.what.textContent !== p.text) row.what.textContent = p.text;
+    const line = pledgeLine(p, now(), zone);
+    if (row.line.textContent !== line) row.line.textContent = line;
+    row.tick.setAttribute('aria-label', `Done: ${p.text}`);
+    row.tick.setAttribute('aria-pressed', String(ticking.has(p.id)));
+    return row;
+  }
+
+  // Puts the rows in order, moving only what moved, so a row that stays is never taken out of the page.
+  function place(list: HTMLUListElement, items: HTMLLIElement[]): void {
+    items.forEach((li, i) => {
+      if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null);
+    });
+    while (list.children.length > items.length) list.lastElementChild?.remove();
+  }
+
+  function renderPledges(): void {
+    const open = state?.pledges ?? [];
+    for (const id of ticked) if (!open.some((p) => p.id === id)) ticked.delete(id);
+    const all = [...open.filter((p) => !ticked.has(p.id)), ...[...ticking.values()].filter((t) => !open.some((p) => p.id === t.id))];
+    const mine = inOrder(all.filter((p) => p.mine));
+    const theirs = inOrder(all.filter((p) => !p.mine));
+    shownOrder = [...mine, ...theirs].map((p) => p.id);
+    for (const id of [...rows.keys()]) if (!shownOrder.includes(id)) rows.delete(id);
+    if (shownOrder.length === 0) promisesUnfolded = false;
+    const folds = shownOrder.length > PROMISES_FOLDED;
+    let i = 0;
+    const show = (p: Pledge): HTMLLIElement => {
+      const { li } = rowFor(p);
+      li.hidden = folds && !promisesUnfolded && i++ >= PROMISES_FOLDED;
+      return li;
+    };
+    place(oweList, mine.map(show));
+    place(owedList, theirs.map(show));
+    owe.hidden = !mine.some((p) => !rows.get(p.id)?.li.hidden);
+    owed.hidden = !theirs.some((p) => !rows.get(p.id)?.li.hidden);
+    noPromises.hidden = shownOrder.length > 0;
+    promisesMore.hidden = !folds;
+    promisesMore.textContent = promisesUnfolded ? 'Show fewer' : `Show all ${shownOrder.length}`;
+    promisesMore.setAttribute('aria-expanded', String(promisesUnfolded));
+  }
+
   // What Fidget hears and keeps
   const keeps = el(
     'section',
@@ -341,7 +490,7 @@ export function mountPhone(
 
   // What he does comes first; what is set once sits lower, together; what he hears and keeps closes the page.
   const settings = el('div', { class: 'fp-settings' }, messages, listening, reach);
-  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, settings, keeps, foot));
+  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, promises, settings, keeps, foot));
   // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
   root.addEventListener('touchstart', () => undefined, { passive: true });
 
@@ -368,6 +517,7 @@ export function mountPhone(
 
     renderPeople();
     renderTrail(s?.trail ?? []);
+    renderPledges();
   }
 
   // The chips are made again only when the people change, so a chip keeps its focus across updates.

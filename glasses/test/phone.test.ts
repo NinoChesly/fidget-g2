@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { keyLooksRight, mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
+import type { Pledge } from '@fidget/shared';
+import { dueWords, keyLooksRight, mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
 import type { Art, TrailEntry } from '../src/types';
 import { clock } from '../src/words';
 
@@ -28,6 +29,8 @@ const PEOPLE: PhoneState['people'] = [
 ];
 
 const ZONE = 'Europe/Helsinki';
+// Wednesday 25 November 2026, noon in Helsinki.
+const NOW = new Date('2026-11-25T12:00:00+02:00');
 
 function mount() {
   document.head.innerHTML = '';
@@ -37,7 +40,7 @@ function mount() {
   document.body.innerHTML = '<div id="app"></div>';
   const root = document.getElementById('app') as HTMLElement;
   const actions = { say: vi.fn(), setKey: vi.fn(), setListen: vi.fn(), setVoices: vi.fn(), setRecord: vi.fn(), setPicked: vi.fn(), clearTrail: vi.fn(), again: vi.fn(), donePledge: vi.fn() };
-  const page = mountPhone(root, actions, fakeArt, ZONE);
+  const page = mountPhone(root, actions, fakeArt, ZONE, () => NOW);
   return { root, actions, page };
 }
 
@@ -75,6 +78,7 @@ const KEEPS_ALL = [
   'Words go to a speech service and an AI. Nothing is stored.',
   'The last minute and a half stays in memory so he can follow, then it is gone.',
   'Only your voice can write a message, and nothing is sent until you tap.',
+  'Promises stay on this phone until you tick them off.',
   "Today's trail stays on this phone and is gone tomorrow.",
 ];
 
@@ -106,10 +110,10 @@ describe('mountPhone', () => {
     expect(actions.again).toHaveBeenCalledTimes(1);
   });
 
-  it('builds the seven parts in order: what he does first, then what is set once, then what he hears and keeps', () => {
+  it('builds the eight parts in order: what he does first, then what is set once, then what he hears and keeps', () => {
     const { root } = mount();
     const titles = [...root.querySelectorAll('h1, h2')].map((h) => h.textContent);
-    expect(titles).toEqual(['Fidget', 'Try it', 'Today', 'Your messages', 'Listening', 'Who can reach your lens', 'What Fidget hears and keeps']);
+    expect(titles).toEqual(['Fidget', 'Try it', 'Today', 'Promises', 'Your messages', 'Listening', 'Who can reach your lens', 'What Fidget hears and keeps']);
     const settings = root.querySelector('.fp-settings') as HTMLElement;
     expect([...settings.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'))).toEqual(['messages', 'listening', 'people']);
     expect(visibleText(section(root, 'keeps'))).toEqual(KEEPS_ALL);
@@ -388,6 +392,13 @@ describe('mountPhone', () => {
       page.update({ ...base, listen: 'hold', voices });
       expect(visibleText(keeps)).toEqual(['He listens only while you hold your temple.', ...KEEPS_ALL.slice(1)]);
     }
+    // The line about promises comes before the last, whatever the choice.
+    for (const choice of [{ listen: 'always', voices: 'all' }, { listen: 'always', voices: 'mine' }, { listen: 'hold', voices: 'all' }] as const) {
+      page.update({ ...base, ...choice });
+      const lines = visibleText(keeps);
+      expect(lines.at(-2)).toBe('Promises stay on this phone until you tick them off.');
+      expect(lines).toHaveLength(6);
+    }
   });
 
   it('plays a conversation of the wearer and a friend on the live session, so the lens can be seen to whisper', () => {
@@ -410,6 +421,7 @@ describe('mountPhone', () => {
         ['Yes! Where did Jonas say to meet before the match?', 'other'],
         ['I read that octopuses can open jars.', 'self'],
         ['How many hearts does an octopus have?', 'other'],
+        ["I'll send you the photos tonight.", 'self'],
       ]);
       expect(play.disabled).toBe(false);
       expect(play.textContent).toBe('Play a conversation');
@@ -418,7 +430,8 @@ describe('mountPhone', () => {
       page.update({ ...base, mode: 'account' });
       play.click();
       vi.advanceTimersByTime(30_000);
-      expect(actions.say.mock.calls.map(([, who]) => who)).toEqual(['self', 'other', 'self', 'other']);
+      expect(actions.say.mock.calls.map(([, who]) => who)).toEqual(['self', 'other', 'self', 'other', 'self']);
+      expect(actions.say.mock.calls.at(-1)).toEqual(["I'll send you the photos tonight.", 'self']);
       expect(actions.say.mock.calls.flat().join(' ')).not.toContain('Jonas');
     } finally {
       vi.useRealTimers();
@@ -632,7 +645,7 @@ describe('mountPhone', () => {
 
   it('gives every control a tap target of 44 px or more', () => {
     const { root, page } = mount();
-    page.update({ ...base, people: PEOPLE, trail: TRAIL });
+    page.update({ ...base, people: PEOPLE, trail: TRAIL, pledges: PLEDGES });
     const px = (v: string) => Number.parseFloat(v) || 0;
     for (const b of root.querySelectorAll<HTMLElement>('button, input')) {
       const style = getComputedStyle(b);
@@ -650,6 +663,225 @@ describe('mountPhone', () => {
     expect(actions.clearTrail).toHaveBeenCalledTimes(1);
     page.update(base);
     expect(visibleText(today)).toEqual(['Nothing yet today.']);
+  });
+});
+
+describe('dueWords', () => {
+  const at = (iso: string) => dueWords(iso, NOW, ZONE);
+  it('says when a promise is due, as the lens says it', () => {
+    expect(at('2026-11-25T13:00:00+02:00')).toBe('in an hour');
+    expect(at('2026-11-25T12:45:00+02:00')).toBe('in an hour');
+    expect(at('2026-11-25T12:20:00+02:00')).toBe('at 12:20');
+    expect(at('2026-11-25T15:00:00+02:00')).toBe('at 15:00');
+    expect(at('2026-11-25T18:00:00+02:00')).toBe('tonight');
+    expect(at('2026-11-25T22:30:00+02:00')).toBe('tonight');
+    expect(at('2026-11-26T09:00:00+02:00')).toBe('tomorrow');
+    expect(at('2026-11-26T23:59:00+02:00')).toBe('tomorrow');
+    expect(at('2026-11-27T09:00:00+02:00')).toBe('on Friday');
+    expect(at('2026-12-01T09:00:00+02:00')).toBe('on Tuesday');
+    expect(at('2026-12-02T09:00:00+02:00')).toBe('on 2 December');
+    expect(at('2026-12-03T09:00:00+02:00')).toBe('on 3 December');
+    expect(at('2027-01-03T09:00:00+02:00')).toBe('on 3 January 2027');
+  });
+
+  it('reads the day in the wearer’s zone, whatever offset the time carries', () => {
+    expect(at('2026-11-25T22:30:00Z')).toBe('tomorrow');   // 00:30 on Thursday in Helsinki
+  });
+
+  it('says when a promise that fell due was, as plainly', () => {
+    expect(at('2026-11-25T09:00:00+02:00')).toBe('at 09:00');
+    expect(at('2026-11-24T09:00:00+02:00')).toBe('yesterday');
+    expect(at('2026-11-23T09:00:00+02:00')).toBe('on Monday');
+    expect(at('2026-11-02T09:00:00+02:00')).toBe('on 2 November');
+  });
+
+  it('is empty for a time it cannot read', () => {
+    expect(at('')).toBe('');
+    expect(at('soon')).toBe('');
+  });
+});
+
+const LEO = { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 };
+function pledge(id: string, text: string, rest: Partial<Pledge> = {}): Pledge {
+  return { id, text, mine: true, name: null, person: null, due: null, at: '2026-11-25T08:00:00+02:00', from: 'talk', ...rest };
+}
+// Three the wearer owes and two owed to them, in the order they were made.
+const PLEDGES: Pledge[] = [
+  pledge('p_deck', 'Send Leo the deck by Friday.', { name: 'Leo', person: LEO, due: '2026-11-27T09:00:00+02:00', at: '2026-11-24T10:00:00+02:00' }),
+  pledge('p_pay', 'Alex pays you back tomorrow.', { mine: false, name: 'Alex', due: '2026-11-26T09:00:00+02:00', at: '2026-11-25T09:00:00+02:00' }),
+  pledge('p_call', 'Call mum back.', { name: 'Mum', at: '2026-11-25T09:30:00+02:00' }),
+  pledge('p_photos', 'Send the photos.', { at: '2026-11-25T10:00:00+02:00' }),
+  pledge('p_book', 'They return your book.', { mine: false, due: '2026-11-25T18:30:00+02:00', at: '2026-11-25T11:00:00+02:00', from: 'message' }),
+];
+
+describe('the Promises section', () => {
+  const rows = (root: HTMLElement) =>
+    [...section(root, 'promises').querySelectorAll<HTMLElement>('li')].filter(shown).map((li) => visibleText(li).filter((t) => t !== ''));
+
+  it('sits after Today and before the settings, and says how it starts when nothing is kept', () => {
+    const { root, page } = mount();
+    const promises = section(root, 'promises');
+    expect(promises.previousElementSibling?.getAttribute('data-section')).toBe('today');
+    expect(promises.nextElementSibling?.classList.contains('fp-settings')).toBe(true);
+    expect(promises.querySelector('h2')?.textContent).toBe('Promises');
+    const empty = ['Nothing yet. Promise someone something out loud, and Fidget keeps it.'];
+    expect(visibleText(promises)).toEqual(empty);
+    page.update(base);
+    expect(visibleText(promises)).toEqual(empty);
+    expect([...promises.querySelectorAll<HTMLElement>('h3')].filter(shown)).toHaveLength(0);
+  });
+
+  it('groups what you owe first, then what is owed to you, naming a group only when it has any', () => {
+    const { root, page } = mount();
+    const promises = section(root, 'promises');
+    const groups = () => [...promises.querySelectorAll<HTMLElement>('h3')].filter(shown).map((h) => h.textContent);
+    page.update({ ...base, pledges: PLEDGES });
+    expect(groups()).toEqual(['You owe', 'Owed to you']);
+    expect(visibleText(promises)).not.toContain('Nothing yet. Promise someone something out loud, and Fidget keeps it.');
+    // A dated one comes by its time, the soonest first; one with no date after them, the newest first.
+    expect(rows(root).map((r) => r[0])).toEqual([
+      'Send Leo the deck by Friday.',
+      'Send the photos.',
+      'Call mum back.',
+      'They return your book.',
+      'Alex pays you back tomorrow.',
+    ]);
+    page.update({ ...base, pledges: PLEDGES.filter((p) => p.mine) });
+    expect(groups()).toEqual(['You owe']);
+    page.update({ ...base, pledges: PLEDGES.filter((p) => !p.mine) });
+    expect(groups()).toEqual(['Owed to you']);
+  });
+
+  it('puts under each promise, quietly, the first name and when, one of the two, or no date', () => {
+    const { root, page } = mount();
+    page.update({ ...base, pledges: PLEDGES });
+    expect(rows(root)).toEqual([
+      ['Send Leo the deck by Friday.', 'Leo · on Friday'],
+      ['Send the photos.', 'no date'],
+      ['Call mum back.', 'Mum'],
+      ['They return your book.', 'tonight'],
+      ['Alex pays you back tomorrow.', 'Alex · tomorrow'],
+    ]);
+    // The tick is a button with no text of its own: its name says what it does.
+    for (const tick of section(root, 'promises').querySelectorAll('.fp-tick')) expect(tick.textContent).toBe('');
+  });
+
+  it('names the person by the inbox’s first name, or the first name said', () => {
+    const { root, page } = mount();
+    page.update({ ...base, pledges: [pledge('a', 'Send Leo the deck.', { name: 'leo', person: LEO }), pledge('b', 'Anna sends the menu.', { mine: false, name: 'Anna Virtanen' })] });
+    expect(rows(root).map((r) => r[1])).toEqual(['Leo', 'Anna']);
+  });
+
+  it('ticks a promise off with a round 44 px button: donePledge once, and the row leaves', () => {
+    vi.useFakeTimers();
+    try {
+      const { root, actions, page } = mount();
+      page.update({ ...base, pledges: PLEDGES });
+      const promises = section(root, 'promises');
+      const tick = promises.querySelector<HTMLButtonElement>('button[aria-label="Done: Send the photos."]') as HTMLButtonElement;
+      expect(tick.getAttribute('type')).toBe('button');
+      expect(getComputedStyle(tick).width).toBe('44px');
+      expect(getComputedStyle(tick).height).toBe('44px');
+      tick.click();
+      tick.click();
+      expect(actions.donePledge).toHaveBeenCalledTimes(1);
+      expect(actions.donePledge).toHaveBeenCalledWith('p_photos');
+      expect(actions.say).not.toHaveBeenCalled();   // a tick never writes or sends anything
+      vi.advanceTimersByTime(1000);
+      expect(rows(root).map((r) => r[0])).not.toContain('Send the photos.');
+      expect(rows(root)).toHaveLength(4);
+      // The state that follows agrees, and the row stays gone.
+      page.update({ ...base, pledges: PLEDGES.filter((p) => p.id !== 'p_photos') });
+      expect(rows(root)).toHaveLength(4);
+      expect(actions.donePledge).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a ticked row in place while it shows the tick, even when the state drops it first', () => {
+    vi.useFakeTimers();
+    try {
+      const { root, page } = mount();
+      page.update({ ...base, pledges: PLEDGES });
+      const promises = section(root, 'promises');
+      const tick = promises.querySelector<HTMLButtonElement>('button[aria-label="Done: Call mum back."]') as HTMLButtonElement;
+      tick.click();
+      page.update({ ...base, pledges: PLEDGES.filter((p) => p.id !== 'p_call') });
+      expect(rows(root).map((r) => r[0])).toContain('Call mum back.');
+      expect(tick.getAttribute('aria-pressed')).toBe('true');
+      vi.advanceTimersByTime(1000);
+      expect(rows(root).map((r) => r[0])).not.toContain('Call mum back.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves the focus to the next tick when a focused one leaves, then the one before, then the title', () => {
+    vi.useFakeTimers();
+    try {
+      const { root, page } = mount();
+      const promises = section(root, 'promises');
+      const two = PLEDGES.filter((p) => p.mine && p.due === null);   // Send the photos, then Call mum back
+      page.update({ ...base, pledges: two });
+      const ticks = () => [...promises.querySelectorAll<HTMLButtonElement>('.fp-tick')].filter(shown);
+      const [first, second] = ticks();
+      first.focus();
+      first.click();
+      vi.advanceTimersByTime(1000);
+      expect(document.activeElement).toBe(second);
+      second.click();
+      vi.advanceTimersByTime(1000);
+      expect(document.activeElement).toBe(promises.querySelector('h2'));
+      expect(visibleText(promises)).toEqual(['Nothing yet. Promise someone something out loud, and Fidget keeps it.']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('follows a new state without remaking the rows, so a focused tick keeps its focus', () => {
+    const { root, page } = mount();
+    const promises = section(root, 'promises');
+    page.update({ ...base, pledges: PLEDGES.slice(0, 2) });
+    const tick = promises.querySelector<HTMLButtonElement>('button[aria-label="Done: Send Leo the deck by Friday."]') as HTMLButtonElement;
+    tick.focus();
+    page.update({ ...base, pledges: PLEDGES });
+    expect(promises.querySelector('button[aria-label="Done: Send Leo the deck by Friday."]')).toBe(tick);
+    expect(document.activeElement).toBe(tick);
+    page.update({ ...base, pledges: PLEDGES, trail: TRAIL });
+    expect(document.activeElement).toBe(tick);
+    expect(rows(root)).toHaveLength(5);
+  });
+
+  it('folds after five, as Today folds, so the settings stay near, and unfolds on a tap', () => {
+    const { root, page } = mount();
+    const promises = section(root, 'promises');
+    const more = Array.from({ length: 3 }, (_, i) => pledge(`x${i}`, `Thing ${i}.`, { at: `2026-11-25T11:1${i}:00+02:00` }));
+    page.update({ ...base, pledges: PLEDGES });
+    expect(rows(root)).toHaveLength(5);
+    expect(visibleText(promises).some((t) => t.startsWith('Show all'))).toBe(false);
+    page.update({ ...base, pledges: [...PLEDGES, ...more] });
+    expect(rows(root)).toHaveLength(5);
+    const fold = button(promises, 'Show all 8');
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    fold.click();
+    expect(rows(root)).toHaveLength(8);
+    expect(fold.textContent).toBe('Show fewer');
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    button(promises, 'Show fewer').click();
+    expect(rows(root)).toHaveLength(5);
+    // A group with none of its rows showing is not named.
+    page.update({ ...base, pledges: [...more, ...PLEDGES.filter((p) => p.mine)] });
+    expect([...promises.querySelectorAll<HTMLElement>('h3')].filter(shown).map((h) => h.textContent)).toEqual(['You owe']);
+  });
+
+  it('wraps a long promise', () => {
+    const { root, page } = mount();
+    const long = 'Send Leo the signed contract, the deck and the two invoices from October before the board meets.';
+    page.update({ ...base, pledges: [pledge('l', long, { name: 'Leo', person: LEO })] });
+    const what = section(root, 'promises').querySelector<HTMLElement>('.fp-pledge-what') as HTMLElement;
+    expect(what.textContent).toBe(long);
+    expect(getComputedStyle(what).overflowWrap).toBe('anywhere');
   });
 });
 
