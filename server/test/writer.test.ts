@@ -654,9 +654,20 @@ describe('an answer about promises', () => {
   it('quotes each open promise with whose it is and when it is due', () => {
     const u = userFor(ASKED, 'Europe/Helsinki');
     expect(u).toContain('The wearer asks: «What did I promise Leo?»');
-    expect(u).toContain('- The wearer owes «Leo»: «Send Leo the deck by Friday.» Due Fri, 27 Nov 2026, 09:00.');
+    expect(u).toContain('- The wearer owes «Leo»: «Send Leo the deck by Friday.» Due Fri, 27 Nov 2026, with no hour.');
     expect(u).toContain('- «Alex» owes the wearer: «Alex pays you back tomorrow.» No time.');
     expect(userFor({ ...ASKED, open: [] }, 'UTC')).toContain('(none)');
+  });
+
+  it('says an hour only when the promise has one that is not 09:00, the hour a day with no hour is brought up', () => {
+    const one = (due: string) => userFor({ ...ASKED, open: [{ ...ASKED.open[0], due }] }, 'Europe/Helsinki');
+    expect(one('2026-11-26T09:00:00+02:00')).toContain('Due Thu, 26 Nov 2026, with no hour.');
+    expect(one('2026-11-26T09:00:00+02:00')).not.toMatch(/09:00|9 ?a\.?m/i);
+    expect(one('2026-11-26T15:00:00+02:00')).toContain('Due Thu, 26 Nov 2026, 15:00.');
+    expect(one('2026-11-26T09:30:00+02:00')).toContain('Due Thu, 26 Nov 2026, 09:30.');
+    // 09:00 is the wearer's clock: in another zone the same instant has an hour of its own.
+    expect(userFor({ ...ASKED, open: [{ ...ASKED.open[0], due: '2026-11-26T09:00:00+02:00' }] }, 'UTC')).toContain('Due Thu, 26 Nov 2026, 07:00.');
+    expect(systemFor('promises')).toContain('Say an hour only when the promise gives one, and never an hour it does not give.');
   });
 
   it('is cut at 16 words, at the last clause', async () => {

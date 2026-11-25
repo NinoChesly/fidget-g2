@@ -166,6 +166,7 @@ const PROMISES_SYSTEM = [
   'Lead with the bare answer, as it would be said across a table, in at most 16 words in all.',
   FULL_SENTENCES,
   'Name people by their first names, and say when a promise is due when it has a time.',
+  'Say an hour only when the promise gives one, and never an hour it does not give.',
   'Use only the promises given. When none fits the question, say so in plain words, such as: You have promised Leo nothing.',
   NO_OFFERS,
   QUOTE_RULE,
@@ -235,10 +236,16 @@ function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): s
   ].join('\n');
 }
 
+/** When a promise is due, for an answer: 09:00 is only when a day with no hour is brought up, so it is said with no hour. */
+function dueWhen(due: string, zone: string): string {
+  const at = when(due, zone);
+  return at.endsWith(', 09:00') ? `${at.slice(0, -', 09:00'.length)}, with no hour` : at;
+}
+
 function pledgeLine(p: PromptPledge, zone: string): string {
   const name = quoted(p.name ?? 'someone');
   const whose = p.mine ? `The wearer owes ${name}` : `${name} owes the wearer`;
-  return `- ${whose}: ${quoted(p.text)} ${p.due ? `Due ${when(p.due, zone)}.` : 'No time.'}`;
+  return `- ${whose}: ${quoted(p.text)} ${p.due ? `Due ${dueWhen(p.due, zone)}.` : 'No time.'}`;
 }
 
 function lines(messages: PromptMessage[], zone: string): string {

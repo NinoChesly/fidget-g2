@@ -132,6 +132,8 @@ describe('the home card\'s last line: what is due today or overdue', () => {
     expect(dueLine([at(null), at('2026-11-26T09:00:00+02:00')], NOW, ZONE)).toBeNull();
     expect(dueLine([at('2026-11-25T18:00:00+02:00', 'Call mum.')], NOW, ZONE)).toBe('Due today: Call mum.');
     expect(dueLine([at('2026-11-25T23:59:00+02:00', 'Call mum.')], NOW, ZONE)).toBe('Due today: Call mum.');
+    // 09:00 is only when a promise with no hour is brought up: the home card never says it.
+    expect(dueLine([at('2026-11-25T09:00:00+02:00', 'Leo pays you back.')], NOW, ZONE)).toBe('Due today: Leo pays you back.');
     expect(dueLine([
       at('2026-11-25T18:00:00+02:00', 'Call mum.', 'a'),
       at('2026-11-20T09:00:00+02:00', 'Send Leo the deck by Friday.', 'b'),     // overdue: it comes first
