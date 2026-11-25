@@ -288,6 +288,7 @@ export function createStage(deps: {
       fidget: ramp ? null : fidgetAt(b, t),
       menu: b.menu,
       ...(b.chat === undefined ? {} : { chat: b.chat }),
+      ...(b.above === undefined ? {} : { above: b.above }),
       ...(b.lead === undefined ? {} : { lead: b.lead }),
       ...(bars === undefined ? {} : { bars }),
       ...(b.leaving === true ? { leaving: true } : {}),
