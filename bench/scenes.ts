@@ -1441,7 +1441,7 @@ const DECIDES_PROMISES_TUNE: SceneLine[][] = [
 const DECIDES_PROMISES_HELD: SceneLine[][] = [
   [me("I'll ring Mia back this evening.", pl(true, MIA, TONIGHT)), me('Yes, I will call Mia back tonight.'), me("I'll text Mia the holiday photos tonight too.", pl(true, MIA, TONIGHT))],
   [me("I'll lend Jonas my drill on Saturday.", pl(true, JONAS, on(6))), me("I'll lend Jonas my ladder on Saturday as well.", pl(true, JONAS, on(6)))],
-  [me("I'll get Anna the receipts tomorrow.", pl(true, ANNA, TOMORROW)), me("Tell Anna I'll bring her the receipts tomorrow.", sendIt(ANNA, ['receipts'], null, null))],
+  [me("I'll get Anna the receipts tomorrow.", pl(true, ANNA, TOMORROW)), me("Tell Anna I'll bring her the receipts tomorrow.", sendIt(ANNA, ['receipts'], null, { mine: false, person: ANNA, due: TOMORROW }))],   // her sample reply holds a promise of its own
 ];
 
 function decidesPromises(): Scene[] {
