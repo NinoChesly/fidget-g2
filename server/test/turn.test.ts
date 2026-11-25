@@ -752,6 +752,21 @@ describe('a whisper', () => {
     expect(turn.answered).toEqual({ question: 'How far away is the moon?', answer: 'About 384,000 km.', quiet: true, topic: 'world', person: null });
   });
 
+  it('says as what was asked only the sentence that asks, with a capital letter, and the whole line when none can be told apart', async () => {
+    const cases: [string, string][] = [
+      ['Yes! Where did Jonas say to meet before the match?', 'Where did Jonas say to meet before the match?'],
+      ['Lisbon, and then the train up to Porto. what currency do they use in Portugal again?', 'What currency do they use in Portugal again?'],
+      ['Is it far? I always forget.', 'Is it far?'],
+      ['Oh my nephew asked me the other day, like, why is the sky blue?', 'Oh my nephew asked me the other day, like, why is the sky blue?'],
+      ['Tell me the capital of Peru', 'Tell me the capital of Peru'],
+    ];
+    for (const [line, asked] of cases) {
+      const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, words: ['Lima.'] });
+      await new Turn(deps, quietStart()).final(line);
+      expect(events[0], line).toEqual({ t: 'whisper', asked });
+    }
+  });
+
   it('sends words before the answer even when the writer handed none over', async () => {
     const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, writes: [{ result: { ok: true, text: '1994.' } }] });
     await new Turn(deps, quietStart()).final('When did the Channel Tunnel open?');

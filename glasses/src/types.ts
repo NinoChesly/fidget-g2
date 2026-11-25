@@ -5,7 +5,9 @@ export type Mark = 'bubble' | 'sent' | 'bulb' | null;       // an open bubble, a
 export type PoseName = 'idle' | 'hears' | 'catch' | 'idea' | 'todo' | 'done' | 'now' | 'dig' | 'read' | 'crack' | 'back' | 'pause' | 'sleep' | 'lost' | 'wave' | 'toss';
 export type Dim = 0 | 1 | 2 | 3;                              // 0 is full brightness
 
-export interface Line { text: string; level: Level; flash?: number }   // flash: when this line's text changes on a lit card it shows at level 4 for that many ms, then at its level
+// flash: when this line's text changes on a lit card it shows at level 4 for that many ms, then at its level.
+// keep: a line too long for its row is cut at its start after this many characters (its corner), not at its end.
+export interface Line { text: string; level: Level; flash?: number; keep?: number }
 export interface ChatCard { text: string; mine: boolean; level: Level; border: number; lines: number; keep: number }   // border: its colour, 0 to 15; lines: the most it may take; keep: when the cards do not all fit, the lowest gives way first
 export interface Chat { cards: ChatCard[]; source: number; time: Line }   // source: the card the time line sits under
 export interface Screen {

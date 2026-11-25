@@ -187,7 +187,8 @@ function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
 /** An answer nobody asked him for: his name, dim, the words as they come, and what was asked under them, or that he is quiet. */
 function whisperCopy(card: Extract<Card, { k: 'whisper' }>): Copy {
   const asked = plain(card.asked);
-  const under = card.state === 'hushed' ? line(`${CORNER}${HUSHED}`, 2) : asked === '' ? line('', 0) : line(`${CORNER}${asked}`, 1);
+  // A long heard line keeps its end, where the question is: it is cut at its start.
+  const under = card.state === 'hushed' ? line(`${CORNER}${HUSHED}`, 2) : asked === '' ? line('', 0) : { ...line(`${CORNER}${asked}`, 1), keep: CORNER.length };
   return { title: 'Fidget', titleLevel: 1, mark: null, words: card.text, wordsLevel: 4, pace: TYPED, under };
 }
 

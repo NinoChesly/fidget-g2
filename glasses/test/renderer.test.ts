@@ -1374,9 +1374,10 @@ describe('the stage and the renderer together', () => {
       r.clear();
       await set({ k: 'answer', person: null, text: SAID, source: null, done: true });
       await settle(3000);
-      expect(names()).toEqual(['title', 'under', 'mark']);
+      // The bulb lands in the room the title made right after it, before the line under the words goes.
+      expect(names()).toEqual(['title', 'mark', 'under']);
       expect(r.calls[0]).toMatchObject({ text: '      Fidget', level: 4 });
-      expect(r.calls[1]).toMatchObject({ text: '' });
+      expect(r.calls[2]).toMatchObject({ text: '' });
     });
 
     it('hushed, writes the quiet line and nothing else', async () => {
@@ -1388,6 +1389,17 @@ describe('the stage and the renderer together', () => {
       await set(whisper(SAID, 'hushed'));
       await settle(1000);
       expect(r.calls).toEqual([{ c: 'text', id: 4, name: 'under', text: ' \n└  quiet for five minutes', level: 2 }]);
+    });
+
+    it('cuts a long line under the words at its start, so the question it answers shows', async () => {
+      const { r, set, settle } = together();
+      await set({ k: 'dark' });
+      r.clear();
+      const asked = 'Oh my nephew asked me the other day, out of nowhere, like, why is the sky blue?';
+      await set(whisper('Sunlight scatters off air.', 'writing', asked));
+      await settle(500);
+      const under = r.calls.find((c) => c.c === 'text' && c.name === 'under');
+      expect(under).toMatchObject({ text: expect.stringMatching(/^ \n└  ….*why is the sky blue\?$/u) });
     });
 
     it('a newer one takes the place of the last with text writes alone: its line, then its letters', async () => {

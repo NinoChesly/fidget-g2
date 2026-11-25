@@ -111,6 +111,18 @@ function capitalWords(text: string): string[] {
     .filter((w) => /^\p{Lu}\p{L}+$/u.test(w));
 }
 
+/**
+ * What a whisper answers, for the line under it: the last sentence of the line that asks something, with its first letter
+ * in capitals ("Yes! Where did Jonas say to meet?" asks "Where did Jonas say to meet?"); the whole line when no sentence
+ * can be told apart from the rest.
+ */
+function askingSentence(line: string): string {
+  const sentences = line.trim().split(/(?<=[.!?])\s+/u).filter((x) => x !== '');
+  const asks = sentences.filter((x) => x.includes('?')).at(-1);
+  if (sentences.length < 2 || asks === undefined) return line;
+  return asks.charAt(0).toUpperCase() + asks.slice(1);
+}
+
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? '';
 }
@@ -702,7 +714,7 @@ export class Turn {
     // A whisper's events are exactly `whisper`, then `words`, then `answer` with quiet: nothing else of the turn goes out.
     if (e.t !== 'words' && e.t !== 'answer') return;
     if (!this.worded) {
-      this.out({ t: 'whisper', asked: this.asked });
+      this.out({ t: 'whisper', asked: askingSentence(this.asked) });
       this.out(e.t === 'words' ? e : { t: 'words', text: e.text });
       this.worded = true;
       if (e.t === 'words') return;

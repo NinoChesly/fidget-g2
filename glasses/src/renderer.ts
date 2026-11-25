@@ -314,8 +314,13 @@ function layShared(screen: Screen, measure: Measure): Text[] {
   const box = (id: number, name: string, y: number, h: number, w: number, text: string, level: Level): Text => ({ id, name, x: EDGE, y, w, h, text, level });
   const title: Text = { ...box(ID.title, 'title', TITLE.y, TITLE.h, TITLE.w, one(screen.title.text, TITLE.cut), screen.title.level), capture: true };
   const right: Text = { id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level };
+  const cut = (l: Line): string => {
+    if (l.keep === undefined) return one(l.text, WIDE.cut);
+    const corner = l.text.slice(0, l.keep);
+    return corner + tail(measure, l.text.slice(l.keep), WIDE.cut - measure.width(corner));
+  };
   const line = (id: number, name: string, row: number, l: Line): Text =>
-    box(id, name, LINES.y, LINES.h, WIDE.w, l.text === '' ? '' : rows(row) + one(l.text, WIDE.cut), l.level);
+    box(id, name, LINES.y, LINES.h, WIDE.w, l.text === '' ? '' : rows(row) + cut(l), l.level);
   const hint = box(ID.hint, 'hint', HINT.y, ROW, HINT.w, one(screen.hint, HINT.cut), HINT.level);
   const wordsBox = (text: string, level: Level) => box(ID.words, 'words', BODY, LINE * WORDS_LINES + 3, WIDE.w, text, level);
 
@@ -431,6 +436,7 @@ export function createRenderer(
   let idle: (() => void)[] = [];
   let pulse: { title: string; k: number } | null = null;   // the title a pulse belongs to, and how many of its steps went out
   let turn: string | null = null;   // the title of a card that is turning into the next, until its words and lines have landed too
+  let gaining: string | null = null;   // a title that is the same name with room made for a mark: the mark completes it
   let stale = new Set<number>();     // the words and stacked lines a new title went on over, until each has changed
   const dueSince = new Map<string, number>();
   let lastTyped = false;
@@ -566,6 +572,8 @@ export function createRenderer(
       turn = titleWanted;
     } else if (turn !== titleWanted) turn = null;
     const turning = turn !== null;
+    if (!blank(titleOn) && titleWanted === MARK_ROOM + titleOn) gaining = titleWanted;
+    else if (titleWanted !== gaining) gaining = null;
     const order = turning ? TURNING : ARRIVING;
     let settling = false;   // the words or a line of the turn are still to change
     const wordsOn = g.texts.get(ID.words)?.text ?? '';
@@ -638,7 +646,10 @@ export function createRenderer(
       // A title that keeps the mark's room lets the old mark wait for its lines. A new mark goes right after the title,
       // its words and what of the old card is still up.
       if (markKey !== undefined && markKey !== shows('mark')) {
-        const rank = markKey !== 'blank' ? 1.5 : held ? 2.01 : titleWanted.startsWith(MARK_ROOM) ? 4 : -0.5;
+        // A card that keeps its words and only gains its mark (a whisper kept with a tap): the mark lands in the room the
+        // title made right after it, before the old lines go, so the room and the mark come together.
+        const completes = gaining !== null && titleOn === gaining;
+        const rank = markKey !== 'blank' ? (completes ? 1.15 : 1.5) : held ? 2.01 : titleWanted.startsWith(MARK_ROOM) ? 4 : -0.5;
         due.push({ rank, job: pic('mark', markKey), name: 'mark' });
       }
       if (w.fidget !== null && w.fidget !== shows('fidget')) {

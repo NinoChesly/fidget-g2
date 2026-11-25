@@ -754,7 +754,7 @@ describe('a whisper', () => {
   });
 
   it('says what was asked under them at level 1, on one line of single spaces, from the first write', () => {
-    expect(screen(whisper('writing', '')).under).toEqual({ text: `└  ${ASKED}`, level: 1 });
+    expect(screen(whisper('writing', '')).under).toEqual({ text: `└  ${ASKED}`, level: 1, keep: 3 });   // cut at its start, after the corner
     expect(screen({ k: 'whisper', asked: '  How far\n away  is it? ', text: '', state: 'writing' }).under.text).toBe('└  How far away is it?');
     expect(screen({ k: 'whisper', asked: '', text: SAID, state: 'whole' }).under).toEqual({ text: '', level: 0 });
   });
