@@ -62,9 +62,137 @@ describe('the sample inbox\'s days, in the wearer\'s zone', () => {
   });
 });
 
+/** The wearer's date of an instant, as YYYY-MM-DD, and the hour on their clock. */
+const dateIn = (ms: number, zone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+const hourIn = (ms: number, zone: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(ms));
+const texts = (messages: InboxMessage[]) => messages.map((m) => m.text);
+
+const ANNA_TODAY = ['Thanks for yesterday, it was fun', "Same! Let's do it again", 'I booked a table for four at the pizzeria, under my name', 'Perfect',
+  'Can you bring the board game with the dragons?', 'Sure', 'Long day at work', 'Hang in there', 'Are we still on for 6 tonight?'];
+const JONAS_TODAY = ['Morning, quick sync today?', 'Sure, after lunch', 'The client call moved to Thursday at 10', 'Thanks for the heads up',
+  'Please bring the blue folder with the contracts', 'Will do', 'My new desk is number 214 on the third floor', 'Nice, near the window?', 'Right by it',
+  'Where should we meet before the match?', 'Meet by the station clock at 17:40', 'See you there', 'Is Leo still doing game night on Sunday? What time?'];
+
+describe('the day\'s plans, always still ahead', () => {
+  it('are today\'s, in their very words, at a mid-afternoon hour in any zone', async () => {
+    for (const [zone, now] of [['UTC', '2026-11-24T15:00:00Z'], ['America/New_York', '2026-11-24T20:30:00Z'], ['Asia/Tokyo', '2026-11-24T05:59:00Z'], ['Etc/GMT+7', '2026-11-25T23:10:00Z']] as const) {
+      const all = await chats(createSampleInbox(() => new Date(now), { zone }));
+      expect(texts(all.s_anna), zone).toEqual(ANNA_TODAY);
+      expect(texts(all.s_jonas), zone).toEqual(JONAS_TODAY);
+      const meet = all.s_jonas.find((m) => m.text === 'Meet by the station clock at 17:40')!;
+      expect(dateIn(Date.parse(meet.at), zone), zone).toBe(dateIn(Date.parse(now) - 86_400_000, zone));   // the evening before
+    }
+  });
+
+  it('are tomorrow\'s from 17:00 on the wearer\'s clock: her evening at six and his meeting at 17:40 are never already past', async () => {
+    const at1659 = await chats(createSampleInbox(() => new Date('2026-11-24T14:59:00Z'), { zone: 'Europe/Helsinki' }));
+    const at1700 = await chats(createSampleInbox(() => new Date('2026-11-24T15:00:00Z'), { zone: 'Europe/Helsinki' }));
+    expect(at1659.s_anna.at(-1)?.text).toBe('Are we still on for 6 tonight?');
+    expect(at1700.s_anna.at(-1)?.text).toBe('Are we still on for 6 tomorrow?');
+    // 22:00 in Helsinki: written today, before his question of 50 minutes ago, for tomorrow
+    const now = Date.parse('2026-11-24T20:00:00Z');
+    const night = await chats(createSampleInbox(() => new Date(now), { zone: 'Europe/Helsinki' }));
+    expect(texts(night.s_anna)).toEqual([...ANNA_TODAY.slice(0, -1), 'Are we still on for 6 tomorrow?']);
+    expect(texts(night.s_jonas).slice(-4)).toEqual(['Where should we meet before the match?', 'Meet by the station clock tomorrow at 17:40', 'See you there', 'Is Leo still doing game night on Sunday? What time?']);
+    const meet = night.s_jonas.find((m) => m.text === 'Meet by the station clock tomorrow at 17:40')!;
+    expect(meet.at).toBe('2026-11-24T11:14:00.000Z');   // 13:14 there
+    for (const m of [...night.s_anna, ...night.s_jonas]) expect(m.text, m.text).not.toMatch(/tonight/i);
+  });
+
+  it('just after midnight, her question of 25 minutes ago was asked yesterday, so the evening at six is tomorrow\'s, and his meeting stays as written', async () => {
+    const now = Date.parse('2026-11-24T22:10:00Z');   // 00:10 in Helsinki
+    const all = await chats(createSampleInbox(() => new Date(now), { zone: 'Europe/Helsinki' }));
+    const asked = all.s_anna.at(-1)!;
+    expect(asked.text).toBe('Are we still on for 6 tomorrow?');
+    expect(dateIn(Date.parse(asked.at), 'Europe/Helsinki')).toBe('2026-11-24');   // the day before the wearer's 25 November
+    expect(texts(all.s_jonas)).toEqual(JONAS_TODAY);
+  });
+
+  it('say tonight only on the day of the evening and before 17:00, and their meeting is always the day after it is set, at any hour in any zone', async () => {
+    for (const zone of ['UTC', 'America/Los_Angeles', 'Europe/Helsinki', 'Asia/Kolkata', 'Pacific/Kiritimati', 'Etc/GMT+12']) {
+      for (let h = 0; h < 24; h += 1) {
+        for (const minute of [0, 7, 30, 59]) {
+          const now = Date.UTC(2026, 10, 24, h, minute);
+          const all = await chats(createSampleInbox(() => new Date(now), { zone }));
+          const today = dateIn(now, zone);
+          const label = `${zone} ${dateIn(now, zone)} ${hourIn(now, zone)}h${minute}`;
+          const asked = all.s_anna.at(-1)!;
+          if (asked.text === 'Are we still on for 6 tonight?') {
+            expect(dateIn(Date.parse(asked.at), zone), label).toBe(today);
+            expect(hourIn(now, zone), label).toBeLessThan(17);
+          } else {
+            expect(asked.text, label).toBe('Are we still on for 6 tomorrow?');
+            expect(hourIn(now, zone) >= 17 || dateIn(Date.parse(asked.at), zone) !== today, label).toBe(true);
+          }
+          const meet = all.s_jonas.find((m) => m.text.startsWith('Meet by the station clock'))!;
+          if (hourIn(now, zone) < 17) {
+            expect(meet.text, label).toBe('Meet by the station clock at 17:40');
+            expect(dateIn(Date.parse(meet.at) + 86_400_000, zone), label).toBe(today);
+          } else {
+            expect(meet.text, label).toBe('Meet by the station clock tomorrow at 17:40');
+            expect(dateIn(Date.parse(meet.at), zone), label).toBe(today);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('Sophia\'s train, still to come at any hour', () => {
+  const TRAIN = 'My train gets in tomorrow at 16:42, platform 3';
+
+  it('is written earlier the same day, before now, as her newest exchange, from the first second of the day to its last', async () => {
+    const edges = ['00:00:01', '00:01', '00:30', '06:00', '08:41', '09:10', '09:11', '12:00', '15:00', '22:00', '23:59:59'];
+    for (const zone of ['UTC', 'America/New_York', 'Europe/Helsinki', 'Asia/Tokyo']) {
+      const midnight = Date.parse(new Date(createSampleMidnight(zone)).toISOString());
+      for (const edge of edges) {
+        const [h, m, s = '0'] = edge.split(':');
+        const now = midnight + ((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000;
+        const sophia = (await chats(createSampleInbox(() => new Date(now), { zone }))).s_sophia;
+        const label = `${zone} ${edge}`;
+        expect(sophia, label).toHaveLength(60);
+        expect(texts(sophia).slice(-4), label).toEqual(["I'm coming back to town tomorrow", 'When do you arrive?', TRAIN, "I'll meet you there"]);
+        expect(sophia.at(-1)?.mine, label).toBe(true);
+        for (const msg of sophia.slice(-4)) {
+          expect(dateIn(Date.parse(msg.at), zone), `${label}: ${msg.text}`).toBe(dateIn(now, zone));
+          expect(Date.parse(msg.at), `${label}: ${msg.text}`).toBeLessThan(now);
+        }
+        expect(sophia.at(-5)?.text, label).toBe('You too');   // yesterday's last
+        expect(sophia.at(-42)?.text, label).toBe('The wifi password at the cabin is pinecone42');
+      }
+    }
+  });
+
+  it('keeps her morning time once that hour has passed, and keeps the exchange\'s order when it is spread over the day so far', async () => {
+    const at15 = (await chats(createSampleInbox(() => new Date('2026-11-24T13:00:00Z'), { zone: 'Europe/Helsinki' }))).s_sophia;
+    expect(at15.find((m) => m.text === TRAIN)?.at).toBe('2026-11-24T06:40:00.000Z');   // 08:40 there
+    // 06:00 there: 08:30 to 08:41, and half an hour after, fill the six hours since midnight in the same proportions
+    const midnight = Date.parse('2026-11-23T22:00:00Z');
+    const now = Date.parse('2026-11-24T04:00:00Z');
+    const at6 = (await chats(createSampleInbox(() => new Date(now), { zone: 'Europe/Helsinki' }))).s_sophia;
+    const share = (now - midnight) / ((8 * 60 + 41 + 30) * 60_000);
+    expect(at6.slice(-4).map((m) => Math.round((Date.parse(m.at) - midnight) / share / 60_000))).toEqual([8 * 60 + 30, 8 * 60 + 31, 8 * 60 + 40, 8 * 60 + 41]);
+    expect(Date.parse(at6.at(-1)!.at)).toBeLessThan(now - 15 * 60_000);
+  });
+
+  it('leaves nothing in her chat that says she already came back: no train ride or lift home before it', async () => {
+    for (const now of ['2026-11-24T13:00:00Z', '2026-11-24T20:00:00Z']) {
+      const sophia = (await chats(createSampleInbox(() => new Date(now), { zone: 'Europe/Helsinki' }))).s_sophia;
+      for (const m of sophia) expect(m.text, m.text).not.toMatch(/home at last|lift from the station|seats on this train|coming back to town today/i);
+      expect(sophia.filter((m) => m.text.includes('16:42')).map((m) => m.text)).toEqual([TRAIN]);
+    }
+  });
+});
+
+/** The instant of midnight on 24 November in a zone, found by stepping a minute at a time from 23 November in UTC. */
+function createSampleMidnight(zone: string): number {
+  for (let t = Date.UTC(2026, 10, 23, 0, 0); ; t += 60_000) if (dateIn(t, zone) === '2026-11-24' && hourIn(t, zone) === 0) return t;
+}
+
 describe('a session\'s sample inbox', () => {
-  it('reads its times in the zone the hello gives', async () => {
-    const clock = fakeClock(NOW);   // 11:00 in New York
+  /** A tap on a dark lens in a sample session opened with this zone: what the writer was asked, as one string. */
+  async function tapIn(zone: string): Promise<string> {
+    const clock = fakeClock(NOW);
     const { events, emit } = recorder();
     const anthropic = fakeAnthropic([{ words: ['Mia asks if you are on your way.'] }]);
     const deps: SessionDeps = {
@@ -73,12 +201,21 @@ describe('a session\'s sample inbox', () => {
       connect: async () => { throw new Error('no speech in this test'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
     };
     const session = new Session(deps);
-    await session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'America/New_York', picked: [] }));
+    await session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked: [] }));
     await session.onText(JSON.stringify({ t: 'now' }));
     await flush();
     expect(events.map((e) => e.t)).toContain('answer');
-    const asked = anthropic.calls.map((c) => JSON.stringify(c.messages)).join('\n');
-    // Jonas wrote at 21:14 yesterday on the wearer's clock: in UTC that day anchor read 16:14 there
-    expect(asked).toContain('Mon, 23 Nov 2026, 21:14: «Meet by the station clock at 17:40»');
+    return anthropic.calls.map((c) => JSON.stringify(c.messages)).join('\n');
+  }
+
+  it('reads its times in the zone the hello gives', async () => {
+    // 11:00 in New York: Jonas wrote at 21:14 yesterday on the wearer's clock, which in UTC days read 16:14 there
+    expect(await tapIn('America/New_York')).toContain('Mon, 23 Nov 2026, 21:14: «Meet by the station clock at 17:40»');
+  });
+
+  it('has the day\'s plans for tomorrow when the hello\'s clock reads 22:00', async () => {
+    const asked = await tapIn('Asia/Dhaka');   // six hours ahead of UTC
+    expect(asked).toContain('«Are we still on for 6 tomorrow?»');
+    expect(asked).not.toContain('6 tonight');
   });
 });

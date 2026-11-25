@@ -1,20 +1,35 @@
 /**
  * The invented sample inbox. Every person and every message here is made up.
  *
- * A line's time is either `dN HH:MM` (N days before today, at that clock time in the wearer's zone)
- * or `mN` (N minutes before now). Times are worked out from `now()` and the hello's zone when an inbox
- * is made, so "yesterday at 21:14" stays true whenever and wherever the sample is tried.
+ * A line's time is worked out from `now()` and the hello's zone when an inbox is made, so "yesterday at 21:14"
+ * stays true whenever and wherever the sample is tried. It is one of:
+ * - `dN HH:MM`: N days before today, at that clock time in the wearer's zone;
+ * - `t HH:MM`: earlier today, at that clock time; before that hour has long passed, a chat's lines of today are
+ *   spread over the part of the day already gone, in their order, so each is still today and before now;
+ * - `mN`: N minutes before now.
  * Within one chat no two lines share a time, so paging back with `before` never skips one.
+ *
+ * The day's plans, Anna's evening at six and Jonas's meeting at 17:40, are always still ahead: they fall today while the
+ * wearer's clock is before PLANS_TURN_HOUR, and tomorrow from then on. A line that names them is a PlannedLine.
  */
 export type SampleLine = readonly [when: string, who: 'me' | 'them', text: string];
+
+/**
+ * A line that names a time of the day's plans, in forms each written for the plans falling that many days after the day the
+ * line itself is written (0: the same day, 1: the next). The form used is the first whose count is right where it falls.
+ */
+export interface PlannedLine { readonly plan: readonly (readonly [days: number, line: SampleLine])[] }
 
 export interface SampleChat {
   readonly name: string;
   readonly network: string;
   readonly chat: string;
-  readonly lines: readonly SampleLine[];
+  readonly lines: readonly (SampleLine | PlannedLine)[];
   readonly reply: string;   // what this person writes back, five seconds after each message the wearer sends them
 }
+
+/** The hour on the wearer's clock from which the day's plans are tomorrow's: before it, today's are at least an hour ahead. */
+export const PLANS_TURN_HOUR = 17;
 
 /** The name the sample inbox gives the wearer's own messages. */
 export const ME = 'You';
@@ -55,7 +70,8 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
       ['d1 19:10', 'me', 'Sure'],
       ['m180', 'them', 'Long day at work'],
       ['m170', 'me', 'Hang in there'],
-      ['m25', 'them', 'Are we still on for 6 tonight?'],
+      // Her evening at six: "tonight" when it falls the day she asks, "tomorrow" when it falls the day after.
+      { plan: [[0, ['m25', 'them', 'Are we still on for 6 tonight?']], [1, ['m25', 'them', 'Are we still on for 6 tomorrow?']]] },
     ],
   },
   {
@@ -109,21 +125,22 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
       ['d2 20:40', 'them', 'Good call'],
       ['d1 07:50', 'them', 'Morning'],
       ['d1 07:55', 'me', 'Morning! Coffee first'],
-      ['d1 08:30', 'them', "I'm coming back to town today"],
-      ['d1 08:31', 'me', 'When do you arrive?'],
-      ['d1 08:40', 'them', 'My train gets in at 16:42, platform 3'],
-      ['d1 08:41', 'me', "I'll meet you there"],
       ['d1 10:00', 'them', "I'm bringing a lemon cake on Saturday, so no need for dessert"],
       ['d1 10:02', 'me', "You're the best"],
       ['d1 13:15', 'them', 'Did you finish that book?'],
       ['d1 13:20', 'me', 'Two chapters left'],
       ['d1 13:21', 'them', 'No spoilers then'],
-      ['d1 17:30', 'them', 'Almost there, the seats on this train are comfy'],
-      ['d1 17:32', 'me', 'Enjoy'],
-      ['d1 21:10', 'them', 'Home at last'],
-      ['d1 21:14', 'them', 'Thanks for the lift from the station'],
+      ['d1 17:30', 'them', 'How are my plants doing?'],
+      ['d1 17:32', 'me', 'Still alive, I watered them this morning'],
+      ['d1 21:10', 'them', 'The lake is frozen, it looks unreal'],
+      ['d1 21:14', 'them', 'Thanks again for looking after my place'],
       ['d1 21:20', 'me', 'Sleep well'],
       ['d1 21:22', 'them', 'You too'],
+      // Her train is still to come at any hour: she writes of it earlier the same day. The cabin's wifi password stays 42 back.
+      ['t 08:30', 'them', "I'm coming back to town tomorrow"],
+      ['t 08:31', 'me', 'When do you arrive?'],
+      ['t 08:40', 'them', 'My train gets in tomorrow at 16:42, platform 3'],
+      ['t 08:41', 'me', "I'll meet you there"],
     ],
   },
   {
@@ -141,9 +158,10 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
       ['d2 16:20', 'them', 'My new desk is number 214 on the third floor'],
       ['d2 16:25', 'me', 'Nice, near the window?'],
       ['d2 16:26', 'them', 'Right by it'],
-      ['d1 20:50', 'me', 'Where should we meet before the match?'],
-      ['d1 21:14', 'them', 'Meet by the station clock at 17:40'],
-      ['d1 21:15', 'me', 'See you there'],
+      // The meeting at 17:40, before the match: settled the evening before while it is today, at midday once it is tomorrow.
+      { plan: [[1, ['d1 20:50', 'me', 'Where should we meet before the match?']], [1, ['t 12:50', 'me', 'Where should we meet before the match?']]] },
+      { plan: [[1, ['d1 21:14', 'them', 'Meet by the station clock at 17:40']], [1, ['t 13:14', 'them', 'Meet by the station clock tomorrow at 17:40']]] },
+      { plan: [[1, ['d1 21:15', 'me', 'See you there']], [1, ['t 13:15', 'me', 'See you there']]] },
       ['m50', 'them', 'Is Leo still doing game night on Sunday? What time?'],   // its answer is in Leo's chat: a reply he looks up
     ],
   },

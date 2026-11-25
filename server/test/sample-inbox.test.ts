@@ -31,7 +31,7 @@ describe('the sample inbox', () => {
     expect(new Set(sophia.map((m) => m.at)).size).toBe(60);
     const at = (text: string) => sophia.find((m) => !m.mine && m.text === text)?.at.slice(0, 10);
     expect(at('The venue is the old boathouse on Rantatie, doors at seven')).toBe('2026-11-22');
-    expect(at('My train gets in at 16:42, platform 3')).toBe('2026-11-23');
+    expect(at('My train gets in tomorrow at 16:42, platform 3')).toBe('2026-11-24');
     expect(at("Keys are with the neighbour in 4B, she's home after five")).toBe('2026-11-21');
     expect(at('Tickets were 38 euros each so you owe me 76')).toBe('2026-11-18');
     expect((await inbox.messages('s_jonas', 100)).find((m) => m.text === 'Meet by the station clock at 17:40'))
@@ -54,7 +54,7 @@ describe('the sample inbox', () => {
   it('lists the most recent chats first, with how many came after the wearer last wrote', async () => {
     const inbox = createSampleInbox(now);
     expect((await inbox.recent(6)).map((p) => [p.chat, p.unread])).toEqual([
-      ['s_mia', 3], ['s_anna', 1], ['s_jonas', 1], ['s_sophia', 1], ['s_leo', 2], ['s_sofia', 1],
+      ['s_mia', 3], ['s_anna', 1], ['s_jonas', 1], ['s_sophia', 0], ['s_leo', 2], ['s_sofia', 1],
     ]);
     expect((await inbox.recent(2)).map((p) => p.chat)).toEqual(['s_mia', 's_anna']);
     expect((await inbox.recent(6))[0]).toEqual({ name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', lastAt: '2026-11-24T15:48:00.000Z', unread: 3 });

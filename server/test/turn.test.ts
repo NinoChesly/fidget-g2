@@ -665,7 +665,7 @@ describe('a question about the whole inbox', () => {
     expect(job.question).toBe('Who did I talk to last?');
     expect(job.now).toBe(NOW.toISOString());
     expect(job.chats.map((c) => [c.name, c.unread, c.messages.length])).toEqual([
-      ['Mia Korhonen', 3, 3], ['Anna Virtanen', 1, 3], ['Jonas Berg', 1, 3], ['Sophia Lind', 1, 3], ['Leo Salminen', 2, 3], ['Sofia Marin', 1, 3],
+      ['Mia Korhonen', 3, 3], ['Anna Virtanen', 1, 3], ['Jonas Berg', 1, 3], ['Sophia Lind', 0, 3], ['Leo Salminen', 2, 3], ['Sofia Marin', 1, 3],
     ]);
     expect(job.chats[0].messages.map((m) => m.text)).toEqual(["I'm wearing the yellow coat, you can't miss me", 'They have cinnamon buns today', 'Are you on your way?']);
     expect(job.chats[0].lastAt).toBe(job.chats[0].messages[2].at);
@@ -765,10 +765,10 @@ describe('what is new with one person', () => {
   });
 
   it('gives the newest twelve of a long chat', async () => {
-    const { deps, writer } = rig({ judge: summaryJudge('s_sophia'), words: ['Sophia is home and thanked you for the lift.'] });
+    const { deps, writer } = rig({ judge: summaryJudge('s_sophia'), words: ['Her train gets in tomorrow at 16:42, and you will meet her.'] });
     await new Turn(deps, start()).final("What's new with Sophia?");
     const job = writer.jobs[0];
-    expect(job.kind === 'summary' && job.messages.map((m) => m.text).slice(-2)).toEqual(['Sleep well', 'You too']);
+    expect(job.kind === 'summary' && job.messages.map((m) => m.text).slice(-2)).toEqual(['My train gets in tomorrow at 16:42, platform 3', "I'll meet you there"]);
     expect(job.kind === 'summary' && job.messages).toHaveLength(12);
   });
 
@@ -1223,7 +1223,7 @@ describe('a follow-up', () => {
   it('about a person\'s messages: asks that person\'s chat, in the style before it', async () => {
     const sophia = await samplePerson('s_sophia');
     const { deps, events, writer } = rig({
-      judge: { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9 }, scan: { 'My train gets in at 16:42, platform 3': 0.9 }, words: ['Platform 3.'],
+      judge: { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9 }, scan: { 'My train gets in tomorrow at 16:42, platform 3': 0.9 }, words: ['Platform 3.'],
     });
     const end = await new Turn(deps, after(before({ question: 'When does Sophia\'s train get in?', answer: 'At 16:42.', quiet: false, topic: 'person', person: sophia }))).final('And which platform?');
     expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
@@ -1812,13 +1812,13 @@ describe('replies in context', () => {
 
     it('a dictated message that looks carries what it used, and answers nothing of theirs unless the writer says so', async () => {
       const { deps, events } = rig({
-        ...TELL_MIA, scan: { 'My train gets in at 16:42, platform 3': 0.96 },
-        writes: [{ words: ["Sophia's train gets in at 16:42, platform 3."], steps: [{ head: ['answers', 'none'] }, { look: ['Sophia Lind', 'When does her train get in?'] }] }],
+        ...TELL_MIA, scan: { 'My train gets in tomorrow at 16:42, platform 3': 0.96 },
+        writes: [{ words: ["Sophia's train gets in tomorrow at 16:42, platform 3."], steps: [{ head: ['answers', 'none'] }, { look: ['Sophia Lind', 'When does her train get in?'] }] }],
       });
       await new Turn(deps, start()).final("Tell Mia when Sophia's train gets in.");
       expect(kinds(events)).not.toContain('replying');
       // He named nothing he took: each look's best hit goes on the draft.
-      expect(events.at(-1)).toMatchObject({ t: 'draft', uses: [{ from: 'Sophia Lind', network: 'telegram', text: 'My train gets in at 16:42, platform 3' }] });
+      expect(events.at(-1)).toMatchObject({ t: 'draft', uses: [{ from: 'Sophia Lind', network: 'telegram', text: 'My train gets in tomorrow at 16:42, platform 3' }] });
       expect(events.at(-1)).not.toHaveProperty('answers');
     });
 
@@ -1846,7 +1846,7 @@ describe('replies in context', () => {
 
     it('overheard, a look brings the held card up whole at once, with where he looks; one that comes to nothing closes it', async () => {
       const { deps, events } = rig({
-        judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: { 'My train gets in at 16:42, platform 3': 0.96 },
+        judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: { 'My train gets in tomorrow at 16:42, platform 3': 0.96 },
         writes: [{ words: ['At 16:42.'], steps: [{ look: ['Sophia', 'When does her train get in?'] }] }],
       });
       await new Turn(deps, start()).final("Tell Mia when Sophia's train gets in.");
@@ -2020,10 +2020,10 @@ describe('replies in context', () => {
 
 describe('the next person on other(), in context', () => {
   it('a draft for the next person answers only what its writer names for them', async () => {
-    const { deps, events } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none' }, writes: [{ words: ['Running late!'], steps: answers('40') }, { words: ['Running late!'], steps: answers('none') }] });
+    const { deps, events } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none' }, writes: [{ words: ['Running late!'], steps: answers('39') }, { words: ['Running late!'], steps: answers('none') }] });
     const turn = new Turn(deps, start());
     await turn.final('Tell Sophia I am running late.');
-    expect(events.filter((e) => e.t === 'replying')).toEqual([expect.objectContaining({ message: expect.objectContaining({ text: 'You too' }) })]);
+    expect(events.filter((e) => e.t === 'replying')).toEqual([expect.objectContaining({ message: expect.objectContaining({ text: 'My train gets in tomorrow at 16:42, platform 3' }) })]);
     await turn.other();
     // Her writer names none of Sofia's messages: her draft answers nothing, and no replying comes for her.
     expect(events.filter((e) => e.t === 'replying')).toHaveLength(1);

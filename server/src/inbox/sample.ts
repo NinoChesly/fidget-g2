@@ -1,8 +1,10 @@
-import { ME, SAMPLE_ARRIVAL, SAMPLE_CHATS, type SampleLine } from './sample-data';
+import { ME, PLANS_TURN_HOUR, SAMPLE_ARRIVAL, SAMPLE_CHATS, type PlannedLine, type SampleLine } from './sample-data';
 import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxMessage, type InboxPerson, type WatchLife } from './types';
 
 const MINUTE = 60_000;
+const DAY = 86_400_000;
 const REPLY_MS = 5_000;
+const SPREAD_GAP = 30 * MINUTE;   // a chat's lines of today end at least this long before now, or are spread over the day so far
 
 /** Lower-cases and strips accents, so "Sofía" and "sofia" compare equal. */
 function fold(text: string): string {
@@ -50,13 +52,51 @@ function dayAt(now: Date, back: number, h: number, mi: number, zone: string): nu
   return instantOf({ y: day.getUTCFullYear(), mo: day.getUTCMonth() + 1, d: day.getUTCDate(), h, mi }, zone);
 }
 
-/** Turns a sample line's `dN HH:MM` (that clock time in the wearer's zone) or `mN` into an instant, counted back from `now`. */
+/**
+ * Turns a sample line's `dN HH:MM` or `t HH:MM` (that clock time in the wearer's zone, N days back or today) or `mN` into an
+ * instant, counted back from `now`. A line of today is placed at its clock time here, before it is spread (see spread).
+ */
 function timeOf(when: string, now: Date, zone: string): number {
   const minutes = /^m(\d+)$/.exec(when);
   if (minutes) return now.getTime() - Number(minutes[1]) * MINUTE;
+  const today = /^t (\d\d):(\d\d)$/.exec(when);
+  if (today) return dayAt(now, 0, Number(today[1]), Number(today[2]), zone);
   const day = /^d(\d+) (\d\d):(\d\d)$/.exec(when);
   if (!day) throw new Error(`bad sample time: ${when}`);
   return dayAt(now, Number(day[1]), Number(day[2]), Number(day[3]), zone);
+}
+
+/** The wearer's day a line's time falls on, as days after today (-1: yesterday). */
+function dayOf(when: string, now: Date, zone: string): number {
+  const a = wallAt(timeOf(when, now, zone), zone);
+  const b = wallAt(now.getTime(), zone);
+  return Math.round((Date.UTC(a.y, a.mo - 1, a.d) - Date.UTC(b.y, b.mo - 1, b.d)) / DAY);
+}
+
+/** The day the day's plans fall on, as days after today: today before PLANS_TURN_HOUR on the wearer's clock, tomorrow from then. */
+function plansDay(now: Date, zone: string): number {
+  return wallAt(now.getTime(), zone).h < PLANS_TURN_HOUR ? 0 : 1;
+}
+
+/** The line a chat's entry stands for: itself, or the form of a planned line written for the day its plans fall on. */
+function lineOf(entry: SampleLine | PlannedLine, now: Date, zone: string): SampleLine {
+  if (!('plan' in entry)) return entry;
+  const plans = plansDay(now, zone);
+  return entry.plan.find(([days, line]) => plans - dayOf(line[0], now, zone) === days)?.[1] ?? entry.plan[0][1];
+}
+
+/**
+ * A chat's lines of today, at their clock times, when the last of them is at least SPREAD_GAP before now. Earlier in the day
+ * they are spread over the part of it already gone, in their order, so each is still today and before now.
+ */
+function spread(times: number[], today: boolean[], now: Date, zone: string): number[] {
+  const of = times.filter((_, i) => today[i]);
+  if (of.length === 0) return times;
+  const end = Math.max(...of) + SPREAD_GAP;
+  if (end <= now.getTime()) return times;
+  const midnight = dayAt(now, 0, 0, 0, zone);
+  const share = (now.getTime() - midnight) / (end - midnight);
+  return times.map((t, i) => (today[i] ? midnight + Math.floor((t - midnight) * share) : t));
 }
 
 interface Chat { person: Omit<InboxPerson, 'lastAt' | 'unread'>; messages: InboxMessage[]; reply: string }   // messages oldest first
@@ -78,9 +118,11 @@ export function createSampleInbox(now: () => Date, opts: { arrived?: boolean; ad
   const zone = knownZone(opts.zone);
   const chats = new Map<string, Chat>();
   for (const c of SAMPLE_CHATS) {
-    const messages = c.lines
-      .map((line: SampleLine, i) => ({ line, i, t: timeOf(line[0], made, zone) }))
-      .sort((a, b) => a.t - b.t || a.i - b.i)
+    const lines = c.lines.map((entry) => lineOf(entry, made, zone));
+    const times = spread(lines.map((line) => timeOf(line[0], made, zone)), lines.map((line) => line[0].startsWith('t ')), made, zone);
+    const order = lines.map((line, i) => ({ line, i, t: times[i] })).sort((a, b) => a.t - b.t || a.i - b.i);
+    for (let k = 1; k < order.length; k += 1) if (order[k].t <= order[k - 1].t) order[k].t = order[k - 1].t + 1;   // never two at one time
+    const messages = order
       .map(({ line, t }, n): InboxMessage => ({
         id: `${c.chat}_${n + 1}`,
         mine: line[1] === 'me',
