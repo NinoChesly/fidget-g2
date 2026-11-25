@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Mirror } from '../src/mirror';
 import type { Measure } from '../src/renderer';
+import { screenFor } from '../src/screens';
 import { createLensCard, sampleCard } from '../src/tour-lens';
 import type { Art, Level, Page } from '../src/types';
 
@@ -45,6 +46,39 @@ describe('the lens card on the phone', () => {
     expect(sampleCard('P3', NOW, 'always')).toEqual({ k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' });
     expect(sampleCard('P4', NOW, 'always')).toMatchObject({ k: 'tour', title: 'Fidget', lead: 'Listening.', hint: 'up: today  ·  tap: close' });
     expect(sampleCard('P4', NOW, 'hold')).toMatchObject({ lead: 'Hold to talk.' });
+  });
+
+  it('has a promise as he caught it on P3b: not asked for, whole, Mia\'s photos, due an hour from now', () => {
+    expect(sampleCard('P3b', NOW, 'always')).toEqual({
+      k: 'pledge', id: 'sample', said: "I'll send you the photos in an hour.", text: 'Send Mia the photos.', due: new Date(NOW + 3_600_000).toISOString(), asked: false, state: 'whole',
+    });
+    expect(sampleCard('P3b', NOW, 'hold')).toEqual(sampleCard('P3b', NOW, 'always'));
+  });
+
+  it('says the promise comes back in an hour at any hour of the day, with its hint and Fidget writing it down', () => {
+    for (const zone of ['UTC', 'Europe/Helsinki', 'America/Los_Angeles'])
+      for (let h = 0; h < 24; h++) {
+        const now = new Date('2026-11-25T00:30:00Z').getTime() + h * 3_600_000;
+        const s = screenFor(sampleCard('P3b', now, 'always'), { now: new Date(now), zone, listen: 'always', record: false });
+        expect(s.under.text, `${zone} ${h}`).toBe("└  I'll remind you in an hour");
+        expect(s.hint).toBe('swipe: not a promise');
+        expect([s.title.text, s.title.level, s.title.mark, s.words.text, s.words.level]).toEqual(['Fidget', 1, null, 'Send Mia the photos.', 4]);
+        expect(s.fidget?.pose).toBe('todo');
+      }
+  });
+
+  it('draws the promise on its own copy of the lens, never on the live one', async () => {
+    const live = mirror();
+    const sample = mirror();
+    const card = createLensCard({ live: live.m, sample: sample.m, art, measure, now: () => NOW, zone: 'UTC', menu: () => MENU });
+    card.show('P3b', 'always');
+    await settle();
+    expect(live.calls).toEqual([]);
+    expect(sample.texts.get(1)).toEqual({ text: 'Fidget', level: 1 });
+    expect(sample.texts.get(3)).toEqual({ text: 'Send Mia the photos.', level: 4 });
+    expect(sample.texts.get(4)?.text.split('\n').at(-1)).toBe("└  I'll remind you in an hour");
+    expect(sample.texts.get(7)?.text).toBe('swipe: not a promise');
+    expect(sample.m.el.hidden).toBe(false);
   });
 
   it('dates Sophia\'s message yesterday at 23:43', () => {

@@ -12,11 +12,11 @@ import type { Card, Input, Level } from './types';
 import { SPOT, TOUR_FRAMES, type YardFrame } from './yard';
 import type { Measure } from './renderer';
 
-export type PhoneStep = 'P0' | 'P1' | 'P2' | 'P3' | 'P4' | 'P5';
+export type PhoneStep = 'P0' | 'P1' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5';
 export type LensStep = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G11' | 'G12' | 'G14' | 'off';
 export type Stored = '' | 'phone' | 'done' | 'skipped';
 /** What the phone's black card shows: the splash, a screen's sample card (never sent to the glasses), or the lens itself. */
-export type LensCard = 'splash' | 'P1' | 'P2' | 'P3' | 'P4' | 'live';
+export type LensCard = 'splash' | 'P1' | 'P2' | 'P3' | 'P3b' | 'P4' | 'live';
 
 type Two = readonly [string, string];
 export interface SayBox { place: 'stage' | 'corner'; lines: Two; level: Level }
@@ -119,7 +119,7 @@ const LINE: ReadonlySet<string> = new Set<ServerEvent['t']>(['catch', 'heard', '
 const ON_AFTER: Partial<Record<LensStep, LensStep>> = { G5: 'G9', G6: 'G9', G7: 'G9', G8: 'G9', G8b: 'G9', G9: 'G12', G10: 'G12', G11: 'G12', G12: 'G14' };
 /** The steps that wait for the server: with the link down they do not wait. */
 const SERVER: ReadonlySet<LensStep> = new Set<LensStep>(['G5', 'G8', 'G9', 'G12']);
-const PHONE_NEXT: Record<PhoneStep, PhoneStep | null> = { P0: 'P1', P1: 'P2', P2: 'P3', P3: 'P4', P4: 'P5', P5: null };
+const PHONE_NEXT: Record<PhoneStep, PhoneStep | null> = { P0: 'P1', P1: 'P2', P2: 'P3', P3: 'P3b', P3b: 'P4', P4: 'P5', P5: null };
 
 export function createTour(host: TourHost): Tour {
   const { clock } = host;

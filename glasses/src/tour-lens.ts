@@ -16,6 +16,7 @@ import type { Art, Card, Screen } from './types';
 // The sample inbox's people, as the design draws them on its sample cards.
 const MIA: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
 const SOPHIA: Person = { name: 'Sophia Lind', network: 'slack', chat: 's_sophia', others: 0 };
+const HOUR_MS = 3_600_000;
 const VENUE = 'They loved the hall! But they want the stage on the east wall, and a plan for the coat room by Friday.';
 
 /** Yesterday at 23:43, on the phone's own clock. */
@@ -27,7 +28,7 @@ function lateYesterday(now: number): string {
 }
 
 /** The card a phone screen shows on its copy of the lens. */
-export function sampleCard(what: 'P1' | 'P2' | 'P3' | 'P4', now: number, listen: 'always' | 'hold'): Card {
+export function sampleCard(what: 'P1' | 'P2' | 'P3' | 'P3b' | 'P4', now: number, listen: 'always' | 'hold'): Card {
   switch (what) {
     case 'P1':
       return { k: 'draft', id: 'sample', person: MIA, text: 'Running ten minutes late, sorry!', state: 'waiting' };
@@ -38,6 +39,9 @@ export function sampleCard(what: 'P1' | 'P2' | 'P3' | 'P4', now: number, listen:
     }
     case 'P3':
       return { k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' };
+    case 'P3b':
+      // A promise he caught, due an hour from now, so the line under it reads "in an hour" at any hour of the day.
+      return { k: 'pledge', id: 'sample', said: "I'll send you the photos in an hour.", text: 'Send Mia the photos.', due: new Date(now + HOUR_MS).toISOString(), asked: false, state: 'whole' };
     case 'P4':
       return { k: 'tour', title: PROMPT.home, titleLevel: 4, words: '', wordsLevel: 2, hint: PROMPT.homeHint, lead: listen === 'hold' ? PROMPT.holding : PROMPT.listening };
   }
