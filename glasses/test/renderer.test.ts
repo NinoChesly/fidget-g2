@@ -5,6 +5,8 @@ import type { Art, Card, Chat, ChatCard, Dim, Level, Page, PoseName, Screen, Tex
 import { createStage } from '../src/stage';
 import { motionFor, screenFor } from '../src/screens';
 import { fakeClock } from './fake-clock';
+import type { ClientMessage } from '@fidget/shared';
+import { createController } from '../src/controller';
 
 // 8 px a character, wrapping at spaces; a word wider than the line takes as many lines as it needs
 const measure: Measure = {
@@ -947,6 +949,36 @@ describe('a hold', () => {
     expect(heldRedraws).toEqual([]);
   });
 
+  it('sends no page under the finger after a write fails, or after the lens is reset: the boxes are written again one by one, or the page waits for the release', async () => {
+    const r = recorder();
+    let fail = 1;
+    const heldRedraws: number[] = [];
+    const renderer = createRenderer({
+      ...r.bridge,
+      async text(id, name, text, level) {
+        await r.bridge.text(id, name, text, level);
+        if (fail > 0 && name === 'title') {
+          fail--;
+          throw new Error('the write did not go');
+        }
+      },
+    }, art, measure, { notes: { drop: () => undefined, heldRedraw: () => heldRedraws.push(1) } });
+    await renderer.show(screen());
+    r.clear();
+    renderer.hold(true);
+    await renderer.show(catchScreen());
+    await renderer.show(catchScreen('tell Mia'));
+    expect(r.pages()).toEqual([]);
+    expect(order(r).filter((c) => c.startsWith('title'))).toEqual(['title "Listening" 4', 'title "Listening" 4']);
+    renderer.reset();
+    await renderer.show(catchScreen('tell Mia I am late'));
+    expect(r.pages()).toEqual([]);
+    renderer.hold(false);
+    await renderer.show(catchScreen('tell Mia I am late'));
+    expect(r.pages()).toHaveLength(1);
+    expect(heldRedraws).toEqual([]);
+  });
+
   it('lets Fidget arrive between the meter at rest and its next frames', async () => {
     const r = recorder();
     // the voice is loud from the start: a new frame is due each time a meter frame has gone out
@@ -1268,5 +1300,104 @@ describe('the stage and the renderer together', () => {
     expect(first).toBeGreaterThanOrEqual(0);
     expect(names.slice(first, last).filter((n) => n === 'fidget')).toEqual([]);
     expect(names.slice(last)).toContain('fidget');
+  });
+});
+
+describe('the controller, the stage and the renderer over a slow lane', () => {
+  const at = { now: new Date('2026-11-25T12:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
+  const mia = { name: 'Mia Korhonen', network: 'telegram', chat: 'c-mia', others: 0 };
+  const LONG = "We're five minutes away, save us the table by the window please.";
+
+  /** The three together, every text write taking `ms` of the fake clock; `landed` notes when each text write resolved. */
+  function rig(ms: number) {
+    const clock = fakeClock();
+    const landed: { name: string; text: string; at: number }[] = [];
+    const written: ClientMessage[] = [];
+    const wait = (d: number) => new Promise<void>((resolve) => clock.after(d, resolve));
+    const writer: Writer = {
+      page: () => wait(165),
+      async text(_id, name, text) {
+        await wait(ms);
+        landed.push({ name, text, at: clock.now() });
+      },
+      picture: () => wait(112),
+    };
+    const renderer = createRenderer(writer, art, measure, { freeze: (on) => stage.freeze(on), landed: () => stage.landed() });
+    const stage = createStage({
+      show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2,
+      caughtUp: () => renderer.caughtUp(), settle: () => ctl.shown(),
+    });
+    const ctl = createController({
+      set: (card) => stage.set(card), settled: stage.settled, redraw: () => undefined, restyle: () => undefined, hold: () => undefined,
+      session: { send: (m) => (written.push(m), true), reconnect: () => undefined },
+      hear: () => undefined, store: { get: async () => '', set: async () => undefined },
+      clock, today: () => '2026-11-25', zone: 'UTC', exit: () => undefined, phone: () => undefined, scripted: false,
+    });
+    const run = async (span: number) => {
+      for (let t = 0; t < span; t += 10) {
+        clock.advance(10);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    };
+    const until = async (ok: () => boolean, most = 20_000) => {
+      for (let t = 0; t < most && !ok(); t += 10) await run(10);
+    };
+    return { clock, landed, written, stage, ctl, run, until };
+  }
+
+  async function waitingDraft(r: ReturnType<typeof rig>): Promise<void> {
+    await r.ctl.start();
+    r.ctl.link(true);
+    r.ctl.event({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' });
+    await r.run(1600);
+    r.ctl.event({ t: 'catch', kind: 'tell' });
+    r.ctl.event({ t: 'heard', text: 'Tell Mia we are five minutes away.', final: true });
+    r.ctl.event({ t: 'person', person: mia });
+    r.ctl.event({ t: 'draft', id: 'd1', person: mia, text: LONG });
+  }
+
+  it('takes no tap before the whole draft, its line and its hint have landed on the glass', async () => {
+    for (const ms of [80, 300, 700]) {
+      const r = rig(ms);
+      await waitingDraft(r);
+      await r.until(() => r.stage.settled());
+      const words = r.landed.filter((l) => l.name === 'words').at(-1)?.text ?? '';
+      expect(words.replace(/\s+/g, ' ')).toBe(LONG);
+      expect(r.landed.some((l) => l.name === 'under' && l.text.includes('Not sent yet.'))).toBe(true);
+      expect(r.landed.at(-1)?.at ?? Infinity).toBeLessThanOrEqual(r.clock.now());
+      expect(r.landed.some((l) => l.name === 'hint' && l.text.startsWith('tap: send'))).toBe(true);
+    }
+  });
+
+  it('runs the two seconds from the moment the line that says so has landed, however slow the lane', async () => {
+    for (const ms of [80, 700]) {
+      const r = rig(ms);
+      await waitingDraft(r);
+      await r.until(() => r.stage.settled());
+      r.ctl.input({ t: 'tap' });
+      await r.until(() => r.written.some((m) => m.t === 'send'), 10_000);
+      const sentAt = r.clock.now();
+      const line = r.landed.find((l) => l.name === 'under' && l.text.includes('Sending. Swipe to stop.'));
+      expect(line).toBeDefined();
+      expect(sentAt - line!.at).toBeGreaterThanOrEqual(2000);
+      expect(sentAt - line!.at).toBeLessThan(2000 + ms + 100);   // the old hint is emptied right after it
+    }
+  });
+
+  it('takes no tap after a stopped send until its waiting line and hint are on the glass again', async () => {
+    const r = rig(300);
+    await waitingDraft(r);
+    await r.until(() => r.stage.settled());
+    r.ctl.input({ t: 'tap' });
+    await r.until(() => r.landed.some((l) => l.text.includes('Sending. Swipe to stop.')));
+    r.ctl.input({ t: 'down' });
+    await r.until(() => r.ctl.card().k === 'draft' && (r.ctl.card() as { state: string }).state === 'waiting', 5000);
+    const back = r.landed.length;
+    expect(r.stage.settled()).toBe(false);
+    await r.until(() => r.stage.settled());
+    const after = r.landed.slice(back);
+    expect(after.some((l) => l.name === 'under' && l.text.includes('Not sent yet.'))).toBe(true);
+    expect(after.some((l) => l.name === 'hint' && l.text.startsWith('tap: send'))).toBe(true);
+    expect(r.written.filter((m) => m.t === 'send')).toEqual([]);
   });
 });

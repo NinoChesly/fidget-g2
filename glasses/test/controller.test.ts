@@ -38,6 +38,7 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
     phones,
     store,
     settled: true,
+    windowLands: true,
     writable: true,
     redraws: 0,
     restyles: 0,
@@ -54,6 +55,8 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
     set: (card) => {
       cards.push(card);
       h.holds.push(`card ${card.k}`);
+      // The lens shows a window's line at once, unless a test holds it back.
+      if (card.k === 'draft' && card.state === 'window' && h.windowLands) h.c.shown();
     },
     settled: () => h.settled,
     redraw: () => h.redraws++,
@@ -153,6 +156,33 @@ describe('the two seconds before a send', () => {
     expect(state(h)).toBe('draft sending');
     h.clock.advance(60_000);
     expect(h.sends()).toHaveLength(1);
+  });
+
+  it('runs the two seconds from when the lens shows the window, not from the tap', async () => {
+    const h = await ready();
+    h.windowLands = false;
+    waiting(h);
+    h.c.input({ t: 'tap' });
+    expect(state(h)).toBe('draft window');
+    h.clock.advance(1500);
+    h.c.shown();
+    h.clock.advance(1999);
+    expect(h.sends()).toEqual([]);
+    h.c.shown();   // told again: the two seconds do not start over
+    h.clock.advance(1);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+  });
+
+  it('never sends while the lens has not shown the window, and lets the draft go at its end of life', async () => {
+    const h = await ready();
+    h.windowLands = false;
+    waiting(h);
+    h.c.input({ t: 'tap' });
+    h.clock.advance(54_999);
+    expect(state(h)).toBe('draft window');
+    h.clock.advance(1);
+    expect(h.card().k).toBe('gone');
+    expect(h.sends()).toEqual([]);
   });
 
   it('writes nothing, then or later, for a tap while the words are still appearing', async () => {
@@ -1267,7 +1297,7 @@ describe('how long a card stays', () => {
     h.c.input({ t: 'tap' });
     expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
     expect(h.cards.length).toBe(shown + 1);
-    expect(h.written).toEqual([]);
+    expect(h.written).toEqual([{ t: 'keep' }]);   // Mia stays on the lens for as long
     h.clock.advance(5999);
     expect(h.card()).not.toHaveProperty('leaving');
     h.clock.advance(1);
@@ -1287,6 +1317,7 @@ describe('how long a card stays', () => {
     h.clock.advance(3000);
     h.c.input({ t: 'tap' });
     expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
+    expect(h.written).toEqual([{ t: 'keep' }, { t: 'keep' }, { t: 'keep' }]);
     h.clock.advance(10_000);
     expect(h.card().k).toBe('answer');
     h.c.shown();
@@ -1663,6 +1694,37 @@ describe('a tap on a dark lens', () => {
     expect(g.written).toEqual([{ t: 'now' }, { t: 'drop' }, { t: 'hold', on: true }]);
   });
 
+  it('gives way to an ask of another line after its own catch, keeping its source and its words', async () => {
+    for (const open of ['tap', 'wake'] as const) {
+      const h = await ready();
+      if (open === 'tap') h.c.input({ t: 'tap' });
+      else h.c.event({ t: 'wake' });
+      h.c.event({ t: 'catch', kind: 'ask' });
+      expect(h.card()).toEqual({ k: 'home', text: '', state: 'waiting' });
+      h.c.event({ t: 'catch', kind: 'ask' });
+      h.c.event({ t: 'heard', text: 'What did Sophia say about the venue?', final: true });
+      h.c.event({ t: 'person', person: mia });
+      expect(h.card()).toMatchObject({ k: 'catch', kind: 'ask', person: mia });
+      h.c.event({ t: 'words', text: ANSWER });
+      h.c.event({ t: 'answer', text: ANSWER, person: mia, source });
+      expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
+      expect(h.phone().trail).toMatchObject([{ said: 'What did Sophia say about the venue?', text: ANSWER, kind: 'answer' }]);
+    }
+  });
+
+  it('gives way to a tell, even before its own catch, so the draft is never typed on the home card', async () => {
+    for (const first of [false, true]) {
+      const h = await ready();
+      h.c.input({ t: 'tap' });
+      if (first) h.c.event({ t: 'catch', kind: 'ask' });
+      h.c.event({ t: 'catch', kind: 'tell' });
+      h.c.event({ t: 'heard', text: 'Tell Mia I am ten minutes late.', final: true });
+      h.c.event({ t: 'person', person: mia });
+      h.c.event({ t: 'words', text: 'Running ten' });
+      expect(h.card()).toEqual({ k: 'draft', id: null, person: mia, text: 'Running ten', state: 'writing' });
+    }
+  });
+
   it('closes at a tap or a swipe down, ending a line still being worked on', async () => {
     for (const t of ['tap', 'down'] as const) {
       const h = await ready();
@@ -1778,6 +1840,41 @@ describe('a new message', () => {
       expect(g.card().k).toBe('dark');
       expect(g.written).toEqual([]);
     }
+  });
+
+  it('says on the next hello that the sample inbox has already brought its new message, until the inbox changes', async () => {
+    const h = await ready();
+    expect(h.c.hello()).not.toHaveProperty('arrived');
+    h.c.event(INCOMING);
+    expect(h.c.hello()).toMatchObject({ mode: 'sample', arrived: true });
+    await h.c.setKey('ck_live_0123456789abcdef');
+    expect(h.c.hello()).not.toHaveProperty('arrived');
+    h.c.event({ t: 'ready', v: 1, mode: 'account', listen: 'always', voices: 'all' });
+    h.c.event(INCOMING);
+    expect(h.c.hello()).not.toHaveProperty('arrived');
+  });
+
+  it('tells the server when the wearer keeps a card about someone, so a spoken answer still reaches them', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.shown();
+    h.clock.advance(6000);
+    h.c.input({ t: 'tap' });
+    expect(h.written).toEqual([{ t: 'keep' }]);
+    const g = await ready();
+    g.c.event({ t: 'answer', text: ANSWER, person: mia, source });
+    g.c.shown();
+    g.c.input({ t: 'tap' });
+    expect(g.card().k).toBe('source');
+    expect(g.written).toEqual([{ t: 'keep' }]);
+    const k = await ready();
+    k.c.input({ t: 'tap' });
+    k.c.event({ t: 'answer', text: NOBODY, person: null, source: null });
+    k.c.shown();
+    k.clock.advance(6000);
+    k.c.input({ t: 'tap' });
+    expect(k.card()).toMatchObject({ k: 'home' });
+    expect(k.written).toEqual([{ t: 'now' }]);
   });
 
   it('gives way to a hold, so the wearer can answer', async () => {

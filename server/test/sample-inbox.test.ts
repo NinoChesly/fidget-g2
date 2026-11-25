@@ -87,6 +87,18 @@ describe('the sample inbox, alive', () => {
     expect(came).toHaveLength(1);
   });
 
+  it('does not have Mia write when her message has already come to this lens, and still answers a send', async () => {
+    const inbox = createSampleInbox(() => new Date('2026-11-24T16:00:00Z'), { arrived: true });
+    const w = fakeLife();
+    const came: Arrival[] = [];
+    inbox.watch((a) => came.push(a), w.life);
+    await w.advance(600_000);
+    expect(came).toEqual([]);
+    await inbox.send('s_anna', 'See you', 'k1');
+    await w.advance(5_000);
+    expect(came.map((a) => a.message.text)).toEqual(['Perfect, see you at six.']);
+  });
+
   it('answers each send five seconds later with that person\'s own line', async () => {
     let clock = new Date('2026-11-24T16:00:00Z');
     const inbox = createSampleInbox(() => clock);

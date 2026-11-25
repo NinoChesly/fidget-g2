@@ -476,6 +476,19 @@ describe('a session', () => {
     expect(s.events.filter((e) => e.t === 'error')).toEqual([]);
   });
 
+  it('lets a line still coming in go when its speech socket closes, so a new message does not wait for it', async () => {
+    const s = await sample({ ...MIA_TELL, hello: JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: ['s_mia'] }) });
+    s.session.onAudio(frame());
+    await flush();
+    await s.clock.advance(19_000);
+    s.connect.opened[0].sock.message({ message_type: 'partial_transcript', text: 'so anyway' });
+    await s.clock.advance(2_000);
+    expect(s.events.filter((e) => e.t === 'incoming')).toEqual([]);
+    s.connect.opened[0].sock.fire('close');
+    await flush();
+    expect(s.events.at(-1)).toMatchObject({ t: 'incoming', person: { chat: 's_mia' } });
+  });
+
   it('waits before opening speech to text again', async () => {
     const s = await sample(MIA_TELL);
     const errors = () => s.events.filter((e) => e.t === 'error');

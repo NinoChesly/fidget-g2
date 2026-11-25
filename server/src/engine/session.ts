@@ -1,7 +1,7 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { PROTOCOL_VERSION, parseClientMessage, type ClientMessage, type ServerEvent } from '@fidget/shared';
+import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, type ClientMessage, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
@@ -24,7 +24,7 @@ export interface SessionDeps {
   jevAllowed: (tokens: number) => Promise<boolean>;       // the sample inbox's daily Jev cap; true in account mode
   connect: Connect; sttKey: string; stt: Omit<SttOptions, 'key' | 'keyterms'>;
   /** A test seam: builds the inbox instead of the sample or Chesly one. `fetch` is the session's counted fetch. */
-  makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string }, counted: typeof fetch) => Inbox;
+  makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string; arrived?: true }, counted: typeof fetch) => Inbox;
   /** Whether a question is caught while the wearer keeps talking (true when left out). */
   earlyCatch?: boolean;
   /** Whether each judged line's scores go out as a `judged` event, for the bench (false when left out). */
@@ -92,6 +92,8 @@ export class Session {
   private readonly life = new AbortController();     // the watch of the inbox, and a gist being written, end with it
   private readonly arrivals = new Map<string, Arriving>();   // the newest new message of each chat, waiting its turn
   private arriving = false;                          // a new message is being made ready for the lens
+  private restUntil = 0;                             // the card that ended the last thing stands until then: no new message before
+  private restTimer: unknown = null;
 
   // speech to text: one stream per voice
   private voice: Voice = 'self';                     // whose voice the audio frames that come are in
@@ -151,6 +153,10 @@ export class Session {
         return;
       case 'now':
         return this.now();
+      case 'keep':
+        // The card is up for longer: whoever it is about stays on the lens for a spoken answer.
+        if (this.lens) this.lens.at = this.deps.now().getTime();
+        return;
       case 'people':
         this.picked = m.picked;
         for (const chat of [...this.arrivals.keys()]) if (!this.isPicked(chat)) this.arrivals.delete(chat);
@@ -194,6 +200,7 @@ export class Session {
     if (said === null) {                               // only words a question caught early took
       if (final && stretch.pending) this.kill(stretch.pending);
       if (final) stretch.pending = null;
+      this.calm();
       return;
     }
     if (!final) {
@@ -217,9 +224,10 @@ export class Session {
     this.opening = true;
     try {
       const fetch = this.countedFetch();
+      const arrived = m.arrived === true;   // a new socket of the same lens: the sample's first new message has come already
       const inbox = this.deps.makeInbox
-        ? this.deps.makeInbox({ mode: m.mode, ...(m.cheslyKey ? { cheslyKey: m.cheslyKey } : {}) }, fetch)
-        : m.mode === 'sample' ? createSampleInbox(this.deps.now) : createCheslyInbox({ key: m.cheslyKey ?? '', fetch });
+        ? this.deps.makeInbox({ mode: m.mode, ...(m.cheslyKey ? { cheslyKey: m.cheslyKey } : {}), ...(arrived ? { arrived } : {}) }, fetch)
+        : m.mode === 'sample' ? createSampleInbox(this.deps.now, { arrived }) : createCheslyInbox({ key: m.cheslyKey ?? '', fetch });
       const names = await inbox.names();
       if (this.closed) return;
       const sample = m.mode === 'sample';
@@ -512,7 +520,8 @@ export class Session {
     // The line said during the hold ends with it: ask for its text now, and treat it as held when it comes.
     // When the hold's line was already heard whole and nothing more is coming in, the next line is not held.
     this.endHoldTail();
-    if (this.stretches.self.pending || !this.holdFinal) this.holdTail = this.timer(() => { this.holdTail = null; }, HOLD_TAIL_MS);
+    if (this.stretches.self.pending || !this.holdFinal) this.holdTail = this.timer(() => { this.holdTail = null; this.calm(); }, HOLD_TAIL_MS);
+    else this.calm();
     this.ears.self.commit();
   }
 
@@ -536,7 +545,7 @@ export class Session {
       untimer: (h) => this.untimer(h),
       heard: (text, final) => { this.heard(text, final, who).catch(() => {}); },
       failed: () => { if (who === 'self') this.emit({ t: 'error', kind: 'speech' }); },
-      closed: () => this.endStretch(who),
+      closed: () => this.earClosed(who),
       counted: () => { this.calls += 1; },             // the speech-to-text connect is an outbound call too
     });
   }
@@ -544,6 +553,16 @@ export class Session {
   private closeEars(): void {
     this.ears.self.close();
     this.ears.other.close();
+  }
+
+  /** A voice's speech to text has closed. A line of its that was still coming in never ends now, so it goes. */
+  private earClosed(who: Voice): void {
+    this.endStretch(who);
+    const stretch = this.stretches[who];
+    if (!stretch.pending) return;
+    this.kill(stretch.pending);
+    stretch.pending = null;
+    this.calm();
   }
 
   private clearWaits(): void {
@@ -663,14 +682,44 @@ export class Session {
     this.calm();
   }
 
-  /** While a line is worked on, a draft waits or a send is out, a new message waits. */
+  /**
+   * While a finger is held, a line is still coming in or is worked on, a draft waits or a send is out, a new message
+   * waits; off the record too, since nothing would hear an answer.
+   */
   private busy(): boolean {
-    return this.running.size > 0 || Object.values(this.stretches).some((x) => x.pending !== null && this.tookOver.has(x.pending)) || this.draft !== null || this.sending > 0;
+    // A line of the wearer's that is still coming in counts from its first word. Another voice's counts only once it has taken over,
+    // or the talk around the wearer would keep every new message waiting.
+    const theirs = this.stretches.other.pending;
+    return this.holding || this.holdTail !== null || this.stretches.self.pending !== null || (theirs !== null && this.tookOver.has(theirs))
+      || this.running.size > 0 || this.draft !== null || this.sending > 0 || this.offRecord;
+  }
+
+  /** Whether the card that ended the last thing still stands; if so, the next new message is asked for once it has had its time. */
+  private resting(): boolean {
+    const left = this.restUntil - this.deps.now().getTime();
+    if (left <= 0) return false;
+    if (this.restTimer === null) this.restTimer = this.timer(() => { this.restTimer = null; this.calm(); }, left);
+    return true;
+  }
+
+  /** How long the lens shows the card an event brings before a new message may take its place: the card's own life, or its time to read. */
+  private standFor(e: ServerEvent): void {
+    const ms = e.t === 'sent' ? LIFE_MS.sent
+      : e.t === 'failed' ? LIFE_MS.failed
+      : e.t === 'notfound' ? LIFE_MS.notfound
+      : e.t === 'error' ? LIFE_MS.error
+      : e.t === 'dismiss' && e.why !== 'not_for_fidget' ? LIFE_MS.gone
+      : e.t === 'answer' ? readMs([e.text])
+      : e.t === 'incoming' ? readMs([e.message.text, e.gist ?? ''])
+      : 0;
+    // A new card stands in place of the last: a catch begins one with no time of its own yet.
+    if (ms > 0) this.restUntil = this.deps.now().getTime() + ms;
+    else if (e.t === 'catch' || e.t === 'wake') this.restUntil = 0;
   }
 
   /** Brings the new message that waits longest to the lens, with its gist, once nothing is going on. */
   private async nextArrival(): Promise<void> {
-    if (this.arriving || this.closed || this.busy()) return;
+    if (this.arriving || this.closed || this.busy() || this.resting()) return;
     const a = this.arrivals.values().next().value;
     if (!a) return;
     const chat = a.person.chat;
@@ -820,7 +869,9 @@ export class Session {
   }
 
   private emit(e: ServerEvent): void {
-    if (!this.closed) this.deps.emit(e);
+    if (this.closed) return;
+    this.standFor(e);
+    this.deps.emit(e);
   }
 }
 

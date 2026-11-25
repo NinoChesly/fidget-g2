@@ -1,0 +1,22 @@
+// How long cards stay on the lens. The glasses keep each card this long, and the server lets the card that ended a line
+// stand this long before a new message takes the lens, so what the wearer did can be read first.
+
+/** A card with a fixed life, before the lens goes dark. */
+export const LIFE_MS = {
+  splash: 1500,
+  sent: 2500,
+  notfound: 4000,
+  gone: 2300,
+  failed: 6000,
+  error: 5000,
+  offrecord: 4000,
+} as const;
+
+/** An answer, a message view, a new message or the home card: 6 s and 60 ms a character, from 8 to 25 s, the last 2 s of it leaving. */
+export const READ = { base: 6000, letter: 60, least: 8000, most: 25_000, leaving: 2000 } as const;
+
+/** The time to read texts shown on the lens, counted from when the lens shows them whole. */
+export function readMs(texts: string[]): number {
+  const letters = texts.reduce((sum, text) => sum + text.replace(/\s+/g, ' ').trim().length, 0);
+  return Math.min(READ.most, Math.max(READ.least, READ.base + READ.letter * letters));
+}

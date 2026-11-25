@@ -4,7 +4,7 @@
 export const PROTOCOL_VERSION = 1;
 
 export type ClientMessage =
-  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine' }
+  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true }   // arrived: the sample inbox's first new message has already come to this lens
   | { t: 'say'; text: string; heard?: boolean; who?: 'self' | 'other' }   // a typed sentence; heard: true sends it through the judge like speech; who: whose voice a heard line is in; without it, the wearer's
   | { t: 'hold'; on: boolean }
   | { t: 'send'; draft: string }
@@ -16,7 +16,8 @@ export type ClientMessage =
   | { t: 'now' }                                   // a tap on a dark lens: who is waiting on the wearer
   | { t: 'voice'; who: 'self' | 'other' }         // the audio frames that follow are in this voice
   | { t: 'voices'; mode: 'all' | 'mine' }          // whose voices Fidget may hear
-  | { t: 'hush' };                                 // no whispers for five minutes
+  | { t: 'hush' }                                  // no whispers for five minutes
+  | { t: 'keep' };                                 // the wearer kept the card that is up: whoever it is about stays on the lens
 
 export interface Person { name: string; network: string; chat: string; others: number }
 export interface Bubble { from: string; mine: boolean; at: string; text: string }
@@ -87,7 +88,11 @@ function hello(m: Fields): ClientMessage | null {
   const picked = m.picked === undefined ? undefined : pickedOf(m.picked);
   if (picked === null) return null;
   if (m.voices !== undefined && !isVoices(m.voices)) return null;
-  const pick = { ...(picked === undefined ? {} : { picked }), ...(m.voices === undefined ? {} : { voices: m.voices }) };
+  const pick = {
+    ...(picked === undefined ? {} : { picked }),
+    ...(m.voices === undefined ? {} : { voices: m.voices }),
+    ...(m.arrived === true ? { arrived: true as const } : {}),
+  };
   const key = typeof m.cheslyKey === 'string' && CHESLY_KEY.test(m.cheslyKey) ? m.cheslyKey : null;
   if (m.mode === 'account') {
     if (key === null) return null;
@@ -145,6 +150,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return isVoices(f.mode) ? { t: 'voices', mode: f.mode } : null;
     case 'hush':
       return { t: 'hush' };
+    case 'keep':
+      return { t: 'keep' };
     default:
       return null;
   }
