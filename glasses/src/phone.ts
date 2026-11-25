@@ -283,8 +283,11 @@ export function mountPhone(
     if (key !== chipsFor) {
       chipsFor = key;
       personChips.clear();
+      // A first name another chat shares would make two chips alike, so those show the whole name, as the lens does.
+      const shared = (p: PhoneState['people'][number]) => people.some((q) => q.chat !== p.chat && firstName(q.name) === firstName(p.name));
       const chips = people.map((p) => {
-        const chip = el('button', { class: 'fp-chip', type: 'button', 'aria-pressed': 'false' }, el('span', { class: 'fp-name' }, firstName(p.name)), el('span', { class: 'fp-net' }, networkName(p.network)));
+        const name = shared(p) ? p.name.replace(/\s+/g, ' ').trim() : firstName(p.name);
+        const chip = el('button', { class: 'fp-chip', type: 'button', 'aria-pressed': 'false' }, el('span', { class: 'fp-name' }, name), el('span', { class: 'fp-net' }, networkName(p.network)));
         // From Everyone, a person tap narrows it to that person; otherwise it toggles them.
         chip.addEventListener('click', () =>
           pick(everyone ? [p.chat] : people.filter((q) => (q.chat === p.chat ? !q.picked : q.picked)).map((q) => q.chat)),

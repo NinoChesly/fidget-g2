@@ -507,6 +507,24 @@ describe('SCRIPTS', () => {
       expect(steps.slice(menus[0], menus[1]).some((x) => 'show' in x && x.show.k === 'home')).toBe(true);
     });
 
+    it('shows what the third round left unfilmed: a long draft and a window that end whole, a long thing said in Today, an inbox answer about no one chat', () => {
+      // every waiting draft as long as the lens takes is typed out before it waits, so the run's stills of it show it
+      // whole (22 ms a letter, its pauses, and the lane), with its line and hint
+      steps.forEach((x, i) => {
+        if (!('show' in x) || x.show.k !== 'draft' || x.show.state !== 'waiting' || pretextMeasure.lines(x.show.text, 556) <= 4) return;
+        expect(steps[i - 2]).toMatchObject({ show: { k: 'draft', state: 'writing', text: x.show.text } });
+        expect((steps[i - 1] as { rest: number }).rest).toBeGreaterThanOrEqual(22 * x.show.text.length + 3000);
+      });
+      // a window and a stop always come over a draft that is already shown whole
+      steps.forEach((x, i) => {
+        if (!('show' in x) || x.show.k !== 'draft' || (x.show.state !== 'window' && x.show.state !== 'stopped')) return;
+        const before = steps.slice(0, i).filter((y) => 'show' in y).at(-1);
+        expect(before).toMatchObject({ show: { k: 'draft', text: x.show.text } });
+      });
+      expect(cards.some((c) => c.k === 'today' && c.entry !== null && c.entry.said.length >= 70)).toBe(true);
+      expect(cards.some((c) => c.k === 'answer' && c.person === null && c.source === null && c.done !== true)).toBe(true);
+    });
+
     it('fits every page of the gallery in eight text boxes', async () => {
       for (const card of cards.filter((c) => c.k !== 'dark')) expect((await texts(card)).length).toBeLessThanOrEqual(8);
     });

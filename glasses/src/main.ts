@@ -40,11 +40,14 @@ function scriptNames(): string[] {
   return asked.split(',').map((name) => name.trim()).filter((name) => name !== '');
 }
 
-/** The renderer, writing straight to the bridge, or through the lane when the address asks for it (?lane=1). */
-function lensFor(bridge: Bridge, clock: Clock): ReturnType<typeof createRenderer> {
-  if (new URLSearchParams(location.search).get('lane') !== '1') return createRenderer(bridge, art, pretextMeasure, { now: clock.now });
+/**
+ * The renderer, writing straight to the bridge, or through the lane when the address asks for it (?lane=1).
+ * `freeze` stops the letters' clock while the lane carries another write.
+ */
+function lensFor(bridge: Bridge, clock: Clock, freeze: (on: boolean) => void): ReturnType<typeof createRenderer> {
+  if (new URLSearchParams(location.search).get('lane') !== '1') return createRenderer(bridge, art, pretextMeasure, { now: clock.now, freeze });
   const lane: Writer & LaneNotes = createLane(bridge, clock, (line) => console.log(line));
-  return createRenderer(lane, art, pretextMeasure, { notes: lane, now: clock.now });
+  return createRenderer(lane, art, pretextMeasure, { notes: lane, now: clock.now, freeze });
 }
 
 /** The gallery: only the bridge, the renderer and the stage, playing the cards of the `gallery` script. */
@@ -52,7 +55,7 @@ async function gallery(): Promise<void> {
   const bridge = await realBridge();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const clock = createClock();
-  const renderer = lensFor(bridge, clock);
+  const renderer = lensFor(bridge, clock, (on) => stage.freeze(on));
   let listen: 'always' | 'hold' = 'always';
   let record = false;   // off the record
   const stage = createStage({
@@ -110,7 +113,7 @@ async function main(): Promise<void> {
   const scripted = names.length > 0;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const clock = createClock();
-  const renderer = lensFor(bridge, clock);
+  const renderer = lensFor(bridge, clock, (on) => stage.freeze(on));
   const meter = createMeter((frame) => renderer.meter(frame));
 
   const stage = createStage({

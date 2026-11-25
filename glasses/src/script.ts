@@ -149,6 +149,10 @@ function gallery(): Step[] {
     { show: { k: 'incoming', person: sophia, message: theirs('Sophia Lind', 0, VENUE_CALLED), gist: 'She needs the headcount by noon tomorrow to keep Saturday.' } }, { rest: 4000 },
     { show: { k: 'incoming', person: mia, message: theirs('Mia Korhonen', 0, 'I got us the table by the window.'), gist: null, leaving: true } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
+    // An answer about the whole inbox, typed while it is written, before it is about any one chat.
+    { show: { k: 'answer', person: null, text: WHO_WAITS, source: null } }, { rest: 5000 },
+    { show: { k: 'answer', person: null, text: WHO_WAITS, source: null, done: true } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
     // Answers that are not about one chat: short, as long as they get, the one that needs something live, and leaving.
     { show: { k: 'answer', person: null, text: 'Water boils at 100 degrees at sea level.', source: null, done: true } }, { rest: 4000 },
     { show: { k: 'dark' } }, { rest: 1500 },
@@ -166,7 +170,7 @@ function gallery(): Step[] {
     { show: { k: 'dark' } }, { rest: 1500 },
     // Today's trail, walked from the newest: a send, a long answer, a new message, a drop, a not found, and an empty day.
     { show: { k: 'today', entry: kept(2, 'sent', "Tell Mia I'm ten minutes late.", 'Sent to Mia: Running ten minutes late, sorry!', mia), i: 5, n: 5 } }, { rest: 4000 },
-    { show: { k: 'today', entry: kept(9, 'answer', 'What did Sophia say about the venue?', 'They loved the hall but want the stage moved to the east wall, the chairs in rows of ten, and a plan for the coat room by Friday.', sophia), i: 4, n: 5 } }, { rest: 4000 },
+    { show: { k: 'today', entry: kept(9, 'answer', 'What did Sophia say about the venue, the stage, the chairs and the plan for the coat room?', 'They loved the hall but want the stage moved to the east wall, the chairs in rows of ten, and a plan for the coat room by Friday.', sophia), i: 4, n: 5 } }, { rest: 4000 },
     { show: { k: 'today', entry: kept(15, 'incoming', '', 'Mia: I got us the table by the window.', mia), i: 3, n: 5 } }, { rest: 4000 },
     { show: { k: 'today', entry: kept(31, 'dropped', "Tell Jonas I'll bring the tea.", "Not sent to Jonas: I'll bring the tea!", jonas), i: 2, n: 5 } }, { rest: 4000 },
     { show: { k: 'today', entry: kept(48, 'notfound', 'What did Sophia say about the boat?', 'Nothing about that from Sophia.', sophia), i: 1, n: 5, leaving: true } }, { rest: 3000 },
@@ -186,7 +190,9 @@ function gallery(): Step[] {
     { show: { k: 'dark' } }, { rest: 1500 },
     { show: { k: 'catch', kind: 'ask', heard: 'What did Sophia say about the venue, the caterer and whether the florist can come over on Thursday after lunch?', person: sophia, step: 'reading' } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
-    { show: { k: 'draft', id: 'gallery-long', person: mia, text: LONG_DRAFT, state: 'waiting' } }, { rest: 6000 },
+    // typed out first, so the run's stills of the waiting draft show it whole, with its line and hint
+    { show: { k: 'draft', id: null, person: mia, text: LONG_DRAFT, state: 'writing' } }, { rest: 9000 },
+    { show: { k: 'draft', id: 'gallery-long', person: mia, text: LONG_DRAFT, state: 'waiting' } }, { rest: 4000 },
     { show: { k: 'failed', person: mia, text: LONG_DRAFT, certain: false } }, { rest: 3500 },
     { show: { k: 'dark' } }, { rest: 1500 },
     { show: { k: 'gone', text: "I'll be there at seven.", why: 'scratched', person: mia } }, { rest: 3000 },
@@ -233,7 +239,8 @@ function gallery(): Step[] {
     { show: { k: 'dark' } }, { rest: 1500 },
     { menu: 1 }, { menu: 2 }, { rest: 1500 },
     { show: { k: 'dark' } }, { rest: 1500 },
-    // What the second round left unfilmed. A send stopped in its window.
+    // What the second round left unfilmed. A send stopped in its window, over its draft already shown, as in use.
+    { show: { k: 'draft', id: 'gallery-stop', person: mia, text: 'Running ten minutes late, sorry!', state: 'waiting' } }, { rest: 3000 },
     { show: { k: 'draft', id: 'gallery-stop', person: mia, text: 'Running ten minutes late, sorry!', state: 'window' } }, { rest: 1500 },
     { show: { k: 'draft', id: 'gallery-stop', person: mia, text: 'Running ten minutes late, sorry!', state: 'stopped' } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },

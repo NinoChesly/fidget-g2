@@ -48,36 +48,74 @@ export function fit(measure: Measure, text: string, width: number, maxLines: num
   return kept > 0 ? ended(upTo(kept)) : CUT;
 }
 
+/**
+ * Where a text breaks into lines of `width`: only at a space, each line as long as it fits. A word wider than a line
+ * stands alone. The lens font's own wrap also breaks after a comma or a hyphen, which cut '405,000' after '405,', so
+ * what the words box shows carries these breaks itself, and the glass never wraps a line again.
+ */
+function breaks(measure: Measure, text: string, width: number): { at: number; gap: number }[] {
+  const out: { at: number; gap: number }[] = [];
+  let line = '';
+  for (const m of text.matchAll(/(\s*)(\S+)/gu)) {
+    const next = line === '' ? m[2] : `${line}${m[1]}${m[2]}`;
+    if (line !== '' && m[1] !== '' && measure.width(next) > width) {
+      out.push({ at: (m.index ?? 0) + m[1].length, gap: m[1].length });   // at: where the next line starts
+      line = m[2];
+    } else {
+      line = next;
+    }
+  }
+  return out;
+}
+
+/** The same measure, but lines break only where `breaks` breaks them. */
+function spaced(measure: Measure): Measure {
+  return {
+    width: measure.width,
+    lines(text, width) {
+      if (text.trim() === '') return 0;
+      let from = 0;
+      let lines = 0;
+      for (const b of [...breaks(measure, text, width), { at: text.length, gap: 0 }]) {
+        lines += Math.max(1, measure.lines(text.slice(from, b.at - b.gap).trim(), width));
+        from = b.at;
+      }
+      return lines;
+    },
+  };
+}
+
 /** How many characters of a text the words box shows before its cut: all of them when it fits its four lines. */
 export function wordsShown(measure: Measure, text: string): number {
-  const whole = fit(measure, text, WIDE.cut, WORDS_LINES);
+  const whole = fit(spaced(measure), text, WIDE.cut, WORDS_LINES);
   return whole === text ? text.length : whole.length - CUT.length;
 }
 
 /**
- * Words that are still appearing, broken into lines where the whole text breaks, so a word being typed
- * never starts at the end of one line and jumps to the next when it no longer fits.
- * Once the shown text reaches the whole text's cut, the cut text is shown.
+ * Words as the words box shows them, broken into lines where the whole text breaks, finished or still appearing,
+ * so a word being typed never starts at the end of one line and jumps to the next when it no longer fits, and the
+ * last letter never makes the text flow again. Once the shown text reaches the whole text's cut, the cut text is shown.
  */
 function shownWords(measure: Measure, shown: string, full: string, width: number, maxLines: number): string {
-  const whole = fit(measure, full, width, maxLines);
-  if (shown === full || shown === whole) return whole;
-  const body = whole === full ? full : whole.slice(0, -CUT.length);
-  if (!body.startsWith(shown)) return full.startsWith(shown) ? whole : fit(measure, shown, width, maxLines);
-  let out = '';
-  let from = 0;
-  let lines = 1;
-  for (const m of body.matchAll(/(\s*)(\S+)/gu)) {
-    const start = (m.index ?? 0) + m[1].length;
-    if (start >= shown.length) break;
-    const needs = measure.lines(body.slice(0, start + m[2].length), width);
-    if (needs > lines && m[1] !== '') {
-      out += `${shown.slice(from, m.index)}\n`;
-      from = start;
+  const wrapped = (text: string, along: string) => {
+    let out = '';
+    let from = 0;
+    for (const b of breaks(measure, along, width)) {
+      if (b.at > text.length) break;
+      out += `${text.slice(from, b.at - b.gap)}\n`;
+      from = b.at;
     }
-    lines = needs;
+    return out + text.slice(from);
+  };
+  const whole = fit(spaced(measure), full, width, maxLines);
+  const body = whole === full ? full : whole.slice(0, -CUT.length);
+  if (shown === full || shown.length >= body.length) return wrapped(whole, whole);
+  if (!body.startsWith(shown)) {
+    if (full.startsWith(shown)) return wrapped(whole, whole);
+    const cut = fit(spaced(measure), shown, width, maxLines);
+    return wrapped(cut, cut);
   }
-  return out + shown.slice(from);
+  return wrapped(shown, whole);
 }
 
 const EDGE = 8;
@@ -105,11 +143,17 @@ const MARK = { id: 21, name: 'mark', x: 8, y: 9, w: 20, h: 20 };
 const METER = { id: 22, name: 'meter', x: 528, y: 9, w: 40, h: 20 };
 const ID = { title: 1, right: 2, words: 3, under: 4, step: 5, more: 6, hint: 7 } as const;
 const AT_REST = '111';     // the meter's five dots
+const MARK_ROOM = '      ';   // six spaces: the room a title leaves for the mark
+const LISTENING = 'Listening';
+const GRACE = 150;         // how long his old words stay when a question comes over his own card with nothing heard yet
 const PULSE: Level[] = [3, 2, 1, 2, 3, 4];   // a failed card's title, once, one write a step
 // The lines that come after a card's title and words: on a card from dark the network first, on a turn from one card to
-// the next the line under the words first, since the old one stands there under the new words.
+// the next the line under the words first, since the old one stands there under the new words. On a turn, what of the
+// old card's lines is still up goes before them all, the line under the words first and then the hint, whose gesture
+// no longer holds.
 const ARRIVING: number[] = [ID.right, ID.under, ID.step, ID.more, ID.hint];
 const TURNING: number[] = [ID.under, ID.step, ID.more, ID.right, ID.hint];
+const OLD_LINES: number[] = [ID.under, ID.hint, ID.step, ID.more];
 const STACKED = new Set<number>([ID.under, ID.step, ID.more]);   // the lines that share their rows, each pushed down with empty rows
 
 // A message view's cards, as in the chat look the owner chose: a 1 px border with 6 px corners and 4 px of padding,
@@ -286,7 +330,7 @@ function layShared(screen: Screen, measure: Measure): Text[] {
       hint,
     ];
   }
-  const lines = Math.max(1, measure.lines(fit(measure, screen.words.full, WIDE.cut, WORDS_LINES), WIDE.cut));
+  const lines = Math.max(1, spaced(measure).lines(fit(spaced(measure), screen.words.full, WIDE.cut, WORDS_LINES), WIDE.cut));
   return [
     title,
     right,
@@ -306,7 +350,7 @@ function layChatLook(screen: Screen, chat: Chat, measure: Measure): Text[] {
   texts.push({ id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level });
   let top = CARD.top;
   if (screen.words.full !== '') {
-    const above = Math.max(1, measure.lines(fit(measure, screen.words.full, WIDE.cut, ABOVE_CARDS_LINES), WIDE.cut));
+    const above = Math.max(1, spaced(measure).lines(fit(spaced(measure), screen.words.full, WIDE.cut, ABOVE_CARDS_LINES), WIDE.cut));
     const text = shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, ABOVE_CARDS_LINES);
     texts.push({ id: ID.words, name: 'words', x: EDGE, y: BODY, w: WIDE.w, h: LINE * above + 3, text, level: screen.words.level });
     top = BODY + LINE * above + 3 + CARD.gap;
@@ -365,7 +409,9 @@ export function createRenderer(
   writer: Writer,
   art: Art,
   measure: Measure,
-  opts: { notes?: LaneNotes; now?: () => number } = {},
+  // freeze: told when a write that is not a letter goes out while letters are being typed, and when it has landed, so the
+  // letters' clock stops for it and the letters go on at their pace instead of jumping
+  opts: { notes?: LaneNotes; now?: () => number; freeze?: (on: boolean) => void } = {},
 ): { show(screen: Screen): Promise<void>; reset(): void; hold(on: boolean): void; meter(frame: string | null): void } {
   const notes = opts.notes ?? NO_NOTES;
   const now = opts.now ?? (() => Date.now());
@@ -379,6 +425,9 @@ export function createRenderer(
   let turn: string | null = null;   // the title of a card that is turning into the next, until its words and lines have landed too
   let stale = new Set<number>();     // the words and stacked lines a new title went on over, until each has changed
   const dueSince = new Map<string, number>();
+  let lastTyped = false;
+  let poseStale = false;   // Fidget still wears the pose of the card before this turn: his first new pose may go early   // the write that went last was letters of the words being typed
+  let grace: { since: number; cancel: () => void } | null = null;   // his old words, still up for a moment over a question with nothing heard yet
 
   const picture = (name: Picture, key: string): Uint8Array => {
     if (name !== 'fidget' && key === 'blank') return art.blank(name);
@@ -416,7 +465,7 @@ export function createRenderer(
     return on.map((t) => (t.id === ID.hint ? { ...t, text: said, level: 4 as Level } : t.id === ID.right ? { ...t, text: '' } : t));
   }
 
-  type Job = { name: string; run: (due: number) => Promise<void> };
+  type Job = { name: string; run: (due: number) => Promise<void>; typed?: boolean; stalls?: boolean };
 
   function next(): Job | null {
     const w = want;
@@ -437,9 +486,13 @@ export function createRenderer(
       };
     }
     const g = glass!;
-    let texts = target(w, pageDue);
-    const typing = w.screen.typing === true;
     const titleOn = g.texts.get(ID.title)?.text ?? '';
+    const shared = w.screen.chat === undefined;
+    // `Listening` after a title that had a mark keeps its room, so it goes first without standing over the old mark, the
+    // mark waits for the lines, and the kind the catch turns into writes its mark once, straight from the old one.
+    const roomy = shared && !pageDue && w.screen.title.mark === null && w.screen.title.text === LISTENING && titleOn.startsWith(MARK_ROOM) && !blank(titleOn);
+    let texts = target(w, pageDue).map((t) => (roomy && t.id === ID.title ? { ...t, text: MARK_ROOM + LISTENING } : t));
+    const typing = w.screen.typing === true;
     const titleWanted = texts.find((t) => t.id === ID.title)?.text ?? '';
     // One pulse a title: while it runs the title's level is the step last written, so nothing else writes it.
     if (w.screen.pulse !== true) pulse = null;
@@ -449,7 +502,6 @@ export function createRenderer(
     const eye = new Set<number>((w.screen.eye ?? []).map((k) => ID[k]));
     const bars = w.screen.bars !== undefined;
     if (bars) for (const id of STACKED) eye.add(id);
-    const shared = w.screen.chat === undefined;
     const leaving = w.screen.leaving === true;
     const first = (t: Text) => t.id === ID.hint && (pageDue || leaving);
     const home = w.screen.lead !== undefined;
@@ -459,18 +511,22 @@ export function createRenderer(
 
     const text = (t: Text): Job => ({
       name: t.name,
+      typed: typing && t.id === typedId,
+      stalls: typing && t.id !== typedId,
       run: async (due) => {
         const retitled = t.id === ID.title && differs(g.texts.get(t.id)?.text ?? '', t.text);
         g.texts.set(t.id, { name: t.name, text: t.text, level: t.level });
         stale.delete(t.id);
-        if (retitled) stale = new Set(texts.filter((x) => (x.id === ID.words || STACKED.has(x.id)) && differs(g.texts.get(x.id)?.text ?? '', x.text)).map((x) => x.id));
+        if (retitled) stale = new Set(texts.filter((x) => (x.id === ID.words || x.id === ID.hint || STACKED.has(x.id)) && differs(g.texts.get(x.id)?.text ?? '', x.text)).map((x) => x.id));
         await writer.text(t.id, t.name, t.text, t.level, due);
       },
     });
     const pic = (name: Picture, key: string): Job => ({
       name,
+      stalls: typing,
       run: async (due) => {
         g.pictures.set(name, key);
+        if (name === 'fidget') poseStale = false;
         const box = name === 'fidget' ? FIDGET : name === 'mark' ? MARK : METER;
         await writer.picture(box.id, box.name, picture(name, key), due);
       },
@@ -479,18 +535,22 @@ export function createRenderer(
     // Every write that is due, ranked. The answer to the wearer goes first. A card's title, then its words in place of
     // whatever words stood there (on a turn from one card to the next, whether they empty or change, so the old words
     // never outlive the new title by more than one write; typed words with their first letters), with an old mark put out
-    // before a title that has no room for it; then the lines under the words (the one right under them first on a turn, and
-    // any old line that stands on the row a new line takes before that new line), the network and the hint; then the
-    // shapes the card arrives with: the meter at rest, its mark, Fidget's arriving pose (before the first letter, or once
-    // the last has landed); then more letters of words being typed, a failed card's pulse, what only draws the eye,
-    // and last Fidget's frames, which wait while letters are still to come. On the same title, new words that replace
-    // the old ones go after the lines that empty, so the letters come at an even pace. While the meter runs under a held
-    // finger, Fidget does not move.
+    // before a title that has no room for it. On a turn, the old card's under, hint, step and more lines go next (a hint
+    // names a gesture that no longer holds), and words that only change their level after them. Then the card's mark,
+    // then Fidget's first new pose of the turn when it replaces the old card's, then the lines on empty rows (any old line that stands on
+    // the row a new line takes before that new line), the network and the hint; then the meter's moving frames and
+    // Fidget's arriving pose on a card from dark (before the first letter, or once the last has landed). Letters being
+    // typed take every other write, so at most one other write stands between two of theirs; then a failed card's pulse,
+    // what only draws the eye, and last Fidget's frames, which wait while letters are still to come. On the same title,
+    // new words that replace the old ones go after the lines that empty. While the meter runs under a held finger,
+    // Fidget does not move.
     const due: { rank: number; job: Job; name: string }[] = [];
     const typedOn = g.texts.get(typedId)?.text ?? '';
     const lettering = typing && !blank(typedOn);
-    if (!blank(titleOn) && !blank(titleWanted) && titleOn !== titleWanted) turn = titleWanted;
-    else if (turn !== titleWanted) turn = null;
+    if (!blank(titleOn) && !blank(titleWanted) && titleOn !== titleWanted) {
+      if (turn === null) poseStale = true;   // a turn begins: a second title before it settles is part of it
+      turn = titleWanted;
+    } else if (turn !== titleWanted) turn = null;
     const turning = turn !== null;
     const order = turning ? TURNING : ARRIVING;
     let settling = false;   // the words or a line of the turn are still to change
@@ -498,6 +558,17 @@ export function createRenderer(
     const wordsWanted = texts.find((t) => t.id === ID.words);
     const wordsDue = wordsWanted !== undefined && differs(wordsOn, wordsWanted.text);
     const replacing = shared && !turning && !home && wordsDue && !blank(wordsOn) && !wordsWanted.text.startsWith(wordsOn.trimEnd());
+    // A question over his own card with nothing heard yet: his words stay a moment, so the heard line replaces them in one write.
+    const graceDue = shared && !home && !held && !turning && w.screen.dark !== true && titleOn === titleWanted
+      && wordsWanted !== undefined && blank(wordsWanted.text) && !blank(wordsOn);
+    if (!graceDue) {
+      grace?.cancel();
+      grace = null;
+    } else if (grace === null) {
+      const timer = setTimeout(() => void kick(), GRACE + 1);
+      grace = { since: now(), cancel: () => clearTimeout(timer) };
+    }
+    const waiting = grace !== null && now() - grace.since < GRACE;
     const stacked: { id: number; rank: number; to: number; from: number; changed: boolean }[] = [];
     texts.forEach((t, i) => {
       const on = g.texts.get(t.id);
@@ -505,6 +576,7 @@ export function createRenderer(
       const changed = differs(on.text, t.text);
       const relevel = !changed && !blank(t.text) && on.level !== t.level;
       if (!changed && !relevel) return;
+      if (t.id === ID.words && waiting) return;
       // A change of level alone that only draws the eye: a light-up step, a flash and its step down, a leaving dim.
       if (relevel && !first(t) && (eye.has(t.id) || t.id === ID.right || (leaving && t.id !== ID.hint))) {
         if (!typing) due.push({ rank: 300 + i, job: text(t), name: t.name });
@@ -515,11 +587,13 @@ export function createRenderer(
       const line = shared ? order.indexOf(t.id) : -1;
       // What an earlier title left of the old card goes before a second new title: one turn ends before the next begins.
       const left = changed && stale.has(t.id) && !blank(titleOn) && titleOn !== titleWanted;
+      const old = turning && changed && OLD_LINES.includes(t.id) && !blank(on.text);   // a line of the old card, still on the glass
       let rank: number;
       if (first(t)) rank = -1;
-      else if (left) rank = t.id === ID.words ? -0.3 : -0.2 + Math.max(0, line) / 20;
+      else if (left) rank = t.id === ID.words ? -0.3 : -0.2 + Math.max(0, OLD_LINES.indexOf(t.id)) / 20;
       else if (lead === 0) rank = 0;
-      else if (lead > 0) rank = goesOn ? 50 : 1 + (lead - 1) / 10;
+      else if (lead > 0) rank = goesOn ? (lastTyped ? 50 : 1.1) : !changed && turning ? 1.45 : 1 + (lead - 1) / 10;
+      else if (old) rank = 1.2 + OLD_LINES.indexOf(t.id) / 20;
       else if (line >= 0) rank = (replacing && blank(t.text) && STACKED.has(t.id) ? 0.5 : 2) + line / 20;
       else rank = 10 + i;
       if (turning && (lead > 0 || line >= 0) && !goesOn) settling = true;
@@ -547,14 +621,19 @@ export function createRenderer(
       // A title with no room for the old mark never goes on over it: the mark goes out first, and the title and its
       // words follow. Under a held finger `Listening` answers first, and the mark goes after its words and the line under them.
       const markKey = w.mark ?? (lit('mark') ? 'blank' : undefined);
-      if (markKey !== undefined && markKey !== shows('mark')) due.push({ rank: markKey === 'blank' ? (held ? 2.01 : -0.5) : 4, job: pic('mark', markKey), name: 'mark' });
+      // A title that keeps the mark's room lets the old mark wait for its lines. A new mark goes right after the title,
+      // its words and what of the old card is still up.
+      if (markKey !== undefined && markKey !== shows('mark')) {
+        const rank = markKey !== 'blank' ? 1.5 : held ? 2.01 : titleWanted.startsWith(MARK_ROOM) ? 4 : -0.5;
+        due.push({ rank, job: pic('mark', markKey), name: 'mark' });
+      }
       if (w.fidget !== null && w.fidget !== shows('fidget')) {
         // A new pose is an arrival: before the first letter when the lane is free for it, else once the last letter has
         // landed, so the typing never stops for it. Under a held finger only his first arrival goes, and his frames wait
         // while letters are to come.
         const poseOn = shows('fidget')?.split(' ')[0];
         const arriving = !lit('fidget') || (!held && poseOn !== w.fidget.split(' ')[0]);
-        if (arriving && !lettering) due.push({ rank: 4.1, job: pic('fidget', w.fidget), name: 'fidget' });
+        if (arriving && !lettering) due.push({ rank: turning && poseStale && lit('fidget') ? 1.6 : 4.1, job: pic('fidget', w.fidget), name: 'fidget' });
         else if (!arriving && !typing && !held) due.push({ rank: 400, job: pic('fidget', w.fidget), name: 'fidget' });
       }
     }
@@ -594,11 +673,15 @@ export function createRenderer(
       for (let job = next(); job !== null; job = next()) {
         const due = dueSince.get(job.name) ?? now();
         dueSince.delete(job.name);
+        if (job.stalls === true) opts.freeze?.(true);
         try {
           await job.run(due);
         } catch {
           glass = null;   // what the lens holds is unknown, so the next screen goes out whole
+        } finally {
+          if (job.stalls === true) opts.freeze?.(false);
         }
+        lastTyped = job.typed === true;
       }
     } finally {
       running = false;

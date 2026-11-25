@@ -70,6 +70,7 @@ function stand(card: Card): Screen {
         words: { text: card.text, full: card.text, level: 4, pace: 22 },
         under: { text: card.state === 'waiting' ? 'Not sent yet.' : card.state === 'window' ? 'Sending. Swipe to stop.' : '', level: card.state === 'window' ? 4 : 2 },
         hint: card.state === 'waiting' ? 'tap: send  ·  swipe: drop it' : '',
+        ...(card.state === 'writing' ? { streaming: true as const } : {}),
       };
     case 'sent':
       return {
@@ -853,12 +854,44 @@ describe('what the stage tells the renderer', () => {
   it('says the words are still typing until their last letter, so Fidget waits', () => {
     const { clock, shown, stage, settle } = setup();
     settle(catchCard('Tell Ada', ada, 'writing'));
-    stage.set(draft('See you at eight', 'writing'));
+    stage.set(draft('See you at eight', 'waiting'));
     clock.advance(5000);
     const typing = shown.filter((x) => x.s.typing === true);
     expect(typing.length).toBeGreaterThan(5);
     expect(typing.every((x) => x.s.words.text !== 'See you at eight')).toBe(true);
     expect(shown.at(-1)?.s.typing).toBeUndefined();
+  });
+
+  it('says letters are still to come while more words are being written, even when the shown ones have caught up', () => {
+    const { clock, shown, stage, settle } = setup();
+    settle(catchCard('Tell Ada', ada, 'writing'));
+    const writing = (text: string): Card => draft(text, 'writing');
+    // the stand-in screen marks a draft being written as streaming, as screenFor does
+    stage.set(writing('See you'));
+    clock.advance(1000);
+    expect(shown.at(-1)?.s.words.text).toBe('See you');
+    expect(shown.at(-1)?.s.typing).toBe(true);
+    stage.set(draft('See you at eight.', 'waiting'));
+    clock.advance(2000);
+    expect(shown.at(-1)?.s.words.text).toBe('See you at eight.');
+    expect(shown.at(-1)?.s.typing).toBeUndefined();
+  });
+
+  it('stops the clock of the letters while the lane carries another write, and goes on at the same pace after it', () => {
+    const { clock, shown, stage, settle } = setup();
+    settle(catchCard('Tell Ada', ada, 'writing'));
+    stage.set(draft('abcdefghij', 'waiting'));
+    clock.advance(44);
+    expect(shown.at(-1)?.s.words.text).toBe('abc');
+    stage.freeze(true);
+    clock.advance(80);
+    expect(shown.at(-1)?.s.words.text).toBe('abc');
+    stage.freeze(false);
+    expect(shown.at(-1)?.s.words.text).toBe('abc');
+    clock.advance(22);
+    expect(shown.at(-1)?.s.words.text).toBe('abcd');
+    clock.advance(22);
+    expect(shown.at(-1)?.s.words.text).toBe('abcde');
   });
 
   it('lights a card under a held finger at once, with no light-up steps', () => {

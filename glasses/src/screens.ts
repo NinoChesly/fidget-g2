@@ -313,6 +313,12 @@ function leaving(s: Screen): Screen {
   };
 }
 
+/** Whether more of a card's words are still being written: a draft, an answer, and the home card's answer. */
+function streaming(card: Card): boolean {
+  if (card.k === 'draft' || card.k === 'home') return card.state === 'writing';
+  return card.k === 'answer' && card.source === null && card.done !== true;
+}
+
 /** A card as it looks once everything on it is shown. The stage reveals it from here. */
 export function screenFor(card: Card, at: At): Screen {
   if (card.k === 'dark') return darkFor(at);
@@ -332,6 +338,7 @@ export function screenFor(card: Card, at: At): Screen {
     ...(c.lead === undefined ? {} : { lead: c.lead }),
     ...(c.bars === true ? { bars: [1, 1, 1] as [Level, Level, Level] } : {}),
     ...(card.k === 'failed' ? { pulse: true as const } : {}),
+    ...(streaming(card) ? { streaming: true as const } : {}),
   };
   return 'leaving' in card && card.leaving === true ? leaving(screen) : screen;
 }

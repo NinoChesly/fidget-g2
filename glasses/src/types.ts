@@ -23,6 +23,7 @@ export interface Screen {
   dark?: true;   // the dark lens, reached by a page, which empties every picture
   leaving?: true;   // its time to read is nearly over: `tap: keep it` goes first, and the dims follow
   typing?: true;    // the words still have letters to come: Fidget waits
+  streaming?: true; // more of the words are still being written: letters are to come even when the shown ones have caught up
   pulse?: true;     // the title pulses once, 3, 2, 1, 2, 3, 4, one write a step, once the card's lines are on the glass
   eye?: Glow[];     // lines whose change of level only draws the eye (a light-up step, a flash, a pulse): they go after the mark
 }

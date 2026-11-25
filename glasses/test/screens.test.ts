@@ -138,6 +138,19 @@ describe('the copy, one case per row', () => {
   });
 });
 
+describe('words still being written', () => {
+  it('are streaming on a draft, an answer and the home card while they are written, and on nothing else', () => {
+    expect(screen({ k: 'draft', id: null, person: mia, text: 'Run', state: 'writing' }).streaming).toBe(true);
+    expect(screen({ k: 'answer', person: mia, text: 'She', source: null }).streaming).toBe(true);
+    expect(screen({ k: 'answer', person: null, text: 'The', source: null }).streaming).toBe(true);
+    expect(screen({ k: 'home', text: 'Mia', state: 'writing' }).streaming).toBe(true);
+    expect(screen({ k: 'draft', id: 'd', person: mia, text: 'Run', state: 'waiting' }).streaming).toBeUndefined();
+    expect(screen({ k: 'answer', person: mia, text: 'She', source: said }).streaming).toBeUndefined();
+    expect(screen({ k: 'answer', person: null, text: 'The tower.', source: null, done: true }).streaming).toBeUndefined();
+    expect(screen({ k: 'home', text: 'Mia', state: 'done' }).streaming).toBeUndefined();
+  });
+});
+
 describe('a failed card', () => {
   it('asks for its title to pulse once, and no other card does', () => {
     expect(screen({ k: 'failed', person: mia, text: 'x', certain: true }).pulse).toBe(true);

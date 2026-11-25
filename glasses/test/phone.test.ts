@@ -372,6 +372,20 @@ describe('mountPhone', () => {
     expect(getComputedStyle(chip.querySelector('.fp-net')!).flexShrink).toBe('0');
   });
 
+  it('names a chip by the whole name when another chat has the same first name, as the lens does', () => {
+    const { root, page } = mount();
+    const people = section(root, 'people');
+    page.update({
+      ...base,
+      people: [
+        { chat: 's_a1', name: 'Anna  Lee', network: 'whatsapp', picked: false },
+        { chat: 's_a2', name: 'Anna Berg', network: 'whatsapp', picked: false },
+        { chat: 's_leo', name: 'Leo Salminen', network: 'discord', picked: false },
+      ],
+    });
+    expect(visibleText(people).slice(0, 3)).toEqual(['Anna LeeWhatsApp', 'Anna BergWhatsApp', 'LeoDiscord']);
+  });
+
   it('shows Everyone alone before any chats arrive', () => {
     const { root } = mount();
     const people = section(root, 'people');

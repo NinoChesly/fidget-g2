@@ -90,7 +90,7 @@ export function createStage(deps: {
   frames: (pose: PoseName) => number;
   visible?: (full: string) => number;      // how many characters of a text the lens shows before its cut; all of them when left out
   settle?: () => void;                     // told once, the moment a card has settled
-}): { set(card: Card): void; card(): Card; settled(): boolean; redraw(): void; hold(on: boolean): void } {
+}): { set(card: Card): void; card(): Card; settled(): boolean; redraw(): void; hold(on: boolean): void; freeze(on: boolean): void } {
   const { clock } = deps;
   const limit = (words: Screen['words']): number => deps.visible?.(words.full) ?? words.full.length;
 
@@ -101,6 +101,7 @@ export function createStage(deps: {
   let cancelWake: (() => void) | null = null;
 
   let held = false;                         // a finger is on the temple: a card comes at once, with no steps
+  let frozenAt: number | null = null;       // the lane carries a write that is not a letter: the letters wait for it
   // A lit card.
   let lightFrom: number | null = null;      // when its lights began to come on in steps; null for a card that came whole
   let cardAt = 0;                           // when the card came
@@ -128,7 +129,8 @@ export function createStage(deps: {
       fadeFrom = null;
     }
     if (phase !== 'lit') return;
-    while (words.doneAt === null && words.nextAt <= t) {
+    const lettersAt = frozenAt ?? t;
+    while (words.doneAt === null && words.nextAt <= lettersAt) {
       const at = words.nextAt;
       if (words.shown < words.units.length) {
         words.shown = words.pace === 0 ? words.units.length : words.shown + 1;
@@ -235,9 +237,9 @@ export function createStage(deps: {
     return out;
   }
 
-  /** Whether letters are still to come. */
-  function typingAt(t: number): boolean {
-    return t >= wordsAt && words.doneAt === null && words.pace > 0 && words.units.length > 0;
+  /** Whether letters are still to come: some not shown yet, or more words still being written. */
+  function typingAt(b: Screen, t: number): boolean {
+    return t >= wordsAt && (words.doneAt === null || b.streaming === true) && words.pace > 0 && words.units.length > 0;
   }
 
   /** The lit card's screen at time t. Called once per wake, as time moves on, since it starts and ends flashes. */
@@ -278,7 +280,7 @@ export function createStage(deps: {
       ...(b.lead === undefined ? {} : { lead: b.lead }),
       ...(bars === undefined ? {} : { bars }),
       ...(b.leaving === true ? { leaving: true } : {}),
-      ...(typingAt(t) ? { typing: true } : {}),
+      ...(typingAt(b, t) ? { typing: true } : {}),
       ...(b.pulse === true ? { pulse: true } : {}),
       eye,
     };
@@ -413,6 +415,26 @@ export function createStage(deps: {
 
     hold(on) {
       held = on;
+    },
+
+    freeze(on) {
+      const t = clock.now();
+      if (on) {
+        if (frozenAt !== null) return;
+        advance(t);
+        frozenAt = t;
+        return;
+      }
+      if (frozenAt === null) return;
+      // The letters go on from where they stopped, at their own pace, as if the write had taken no time.
+      const d = t - frozenAt;
+      frozenAt = null;
+      if (phase === 'lit' && words.doneAt === null && words.shown > 0) {
+        words.nextAt += d;
+        if (words.lastAt !== null) words.lastAt += d;
+      }
+      advance(t);
+      paint(t);
     },
 
     settled() {
