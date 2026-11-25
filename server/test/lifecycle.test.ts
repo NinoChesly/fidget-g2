@@ -1,13 +1,17 @@
-// A session's life: how it opens when the wearer's inbox is down for a moment. Fakes only: nothing here touches the network.
+// A session's life: how it opens when the wearer's inbox is down for a moment, and a card the wearer keeps. Fakes only:
+// nothing here touches the network.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../src/inbox/chesly';
 import { Session, type SessionDeps } from '../src/engine/session';
+import type { AnthropicLike, StreamLike } from '../src/writer/claude';
+import { systemFor } from '../src/writer/prompts';
 import { fake } from './fake-fetch';
-import { NOW, fakeAnthropic, fakeClock, flush, jevFetch, recorder } from './fakes';
+import { NOW, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbox, type JevScript } from './fakes';
 
 const STT = { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 } as const;
+const say = (text: string) => JSON.stringify({ t: 'say', text });
 const CHATS = { chats: [
   { id: 'chat_mia', network: 'telegram', name: 'Mia Korhonen', type: 'dm', last_message_at: '2026-11-24T15:00:00Z', is_archived: false, is_message_request: false },
   { id: 'chat_leo', network: 'discord', name: 'Leo Salminen', type: 'dm', last_message_at: '2026-11-23T10:00:00Z', is_archived: false, is_message_request: false },
@@ -51,6 +55,67 @@ async function accountSession(api: ReturnType<typeof cheslyApi>) {
   await session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef0123', listen: 'always', zone: 'Europe/Helsinki' }));
   await flush();
   return { session, events, waits, clock };
+}
+
+/** A request's words as they grow; hold: they wait for release(). */
+type Line = { words: string[]; hold?: boolean };
+const KINDS = ['pledge', 'reply', 'tell', 'ask', 'summary', 'inbox', 'gist', 'chat', 'whisper', 'promises', 'nudge', 'confirm'] as const;
+
+/** A writer client whose requests answer by the kind of job (its system prompt), each kind's lines in order, the last repeating. */
+function byKind(lines: Partial<Record<(typeof KINDS)[number], Line[]>>) {
+  const used: Record<string, number> = {};
+  const calls: { kind: string }[] = [];
+  let waiting: (() => void)[] = [];
+  const stream = (line: Line, signal?: AbortSignal): StreamLike => ({
+    async *[Symbol.asyncIterator]() {
+      if (line.hold) await new Promise<void>((resolve) => waiting.push(resolve));
+      let sent = '';
+      for (const w of line.words) {
+        if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+        yield { type: 'content_block_delta', delta: { type: 'text_delta', text: w.slice(sent.length) } };
+        sent = w;
+      }
+    },
+    finalMessage: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: line.words.at(-1) ?? '' }] }),
+  });
+  const client: AnthropicLike & { calls: { kind: string }[]; release(): void } = {
+    calls,
+    release: () => { const w = waiting; waiting = []; w.forEach((go) => go()); },
+    beta: {
+      messages: {
+        stream: (params, options) => {
+          const kind = KINDS.find((k) => params.system === systemFor(k)) ?? 'unknown';
+          calls.push({ kind });
+          const list = lines[kind as (typeof KINDS)[number]];
+          if (!list || list.length === 0) return stream({ words: kind === 'pledge' ? ['Skip.'] : [] }, options?.signal);
+          const i = Math.min(used[kind] ?? 0, list.length - 1);
+          used[kind] = (used[kind] ?? 0) + 1;
+          return stream(list[i], options?.signal);
+        },
+      },
+    },
+  };
+  return client;
+}
+
+/** A session on the sample inbox, whose first new message has come, on a clock that moves only when the test moves it. */
+async function sampleSession(given: JevScript & { hello?: Record<string, unknown>; lines?: Parameters<typeof byKind>[0]; callBudget?: number } = {}) {
+  const script = { ...given };
+  const clock = fakeClock(NOW);
+  const { events, emit } = recorder();
+  const fetch = jevFetch(script);
+  const anthropic = byKind(script.lines ?? {});
+  let n = 0;
+  const deps: SessionDeps = {
+    anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+    newId: () => { n += 1; return `d${n}`; },
+    sampleOff: false, callBudget: script.callBudget ?? 1000, hedgeMs: 60_000, jevAllowed: async () => true,
+    makeInbox: (h) => recordingInbox(clock.now, {}, { ...(h.arrived ? { arrived: true } : {}), ...(h.arrive ? { arrive: h.arrive } : {}) }),
+    connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: STT,
+  };
+  const session = new Session(deps);
+  await session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', arrived: true, ...script.hello }));
+  return { session, events, clock, anthropic, script, calls: (kind: string) => anthropic.calls.filter((c) => c.kind === kind) };
 }
 
 describe('the names a session opens with', () => {
@@ -139,5 +204,45 @@ describe('a session that opens while the inbox is down for a moment', () => {
     expect(api.names()).toBe(3);
     expect(s.waits).toEqual([500, 1_500]);
     s.session.close();
+  });
+});
+
+describe('a card the wearer keeps', () => {
+  const ASKED = 'What did Sophia say the cabin wifi password is?';
+  const scene = () => sampleSession({
+    hello: { arrive: { chat: 's_leo', text: 'Squash at five?', afterMs: 3_000 } },
+    judge: { for_fidget: 0.9, verb: 'ask', person: 's_sophia' },
+    scan: { 'The wifi password at the cabin is pinecone42': 0.9 },
+    lines: { ask: [{ words: ['from: 2\nThe wifi password is pinecone42.'] }] },
+  });
+
+  /** When, after `from`, Leo's message takes the lens; -1 when it has not within 30 s. */
+  async function leoAt(s: Awaited<ReturnType<typeof scene>>, from: number): Promise<number> {
+    for (let i = 0; i < 120; i += 1) {
+      if (of(s.events, 'incoming').length > 0) return s.clock.now().getTime() - from;
+      await s.clock.advance(250);
+    }
+    return -1;
+  }
+
+  it('holds a waiting new message back for the kept card\'s new time to read, not its first', async () => {
+    const s = await scene();
+    const t0 = s.clock.now().getTime();
+    await s.session.onText(say(ASKED));
+    await flush();
+    expect(of(s.events, 'answer')).toEqual([expect.objectContaining({ text: 'The wifi password is pinecone42.' })]);
+    await s.clock.advance(6_000);                        // Leo wrote at 3 s: he waits for the answer's time to read
+    expect(of(s.events, 'incoming')).toEqual([]);
+    await s.session.onText(JSON.stringify({ t: 'keep' })); // the wearer taps at 6 s: 8 s to read and the lens's 1 s, from then
+    expect(await leoAt(s, t0)).toBe(15_000);
+    expect(of(s.events, 'incoming')[0]).toMatchObject({ person: { chat: 's_leo' }, message: { text: 'Squash at five?' } });
+  });
+
+  it('control: with no tap, Leo\'s message comes when the answer\'s first time to read ends', async () => {
+    const s = await scene();
+    const t0 = s.clock.now().getTime();
+    await s.session.onText(say(ASKED));
+    await flush();
+    expect(await leoAt(s, t0)).toBe(8_000);
   });
 });

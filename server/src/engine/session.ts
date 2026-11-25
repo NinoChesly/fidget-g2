@@ -197,11 +197,17 @@ export class Session {
         return;
       case 'now':
         return this.now();
-      case 'keep':
-        // The card is up for longer: whoever it is about stays on the lens for a spoken answer, and the card for its time to read.
-        if (this.lens) this.lens.at = this.deps.now().getTime();
-        if (this.shown) this.shown = { ...this.shown, at: this.deps.now().getTime(), ms: readMs(this.shown.texts) + LENS_SLACK_MS };
+      case 'keep': {
+        // The card is up for longer: whoever it is about stays on the lens for a spoken answer, and the card for its time to read,
+        // which a new message that waits waits for too (the rest timer, set for the old end, sets itself again then).
+        const now = this.deps.now().getTime();
+        if (this.lens) this.lens.at = now;
+        if (this.shown) {
+          this.shown = { ...this.shown, at: now, ms: readMs(this.shown.texts) + LENS_SLACK_MS };
+          this.restUntil = Math.max(this.restUntil, now + this.shown.ms);
+        }
         return;
+      }
       case 'closed':
         // Her message left the lens: what the wearer says next is no answer to her. The reply he suggests for it goes with it,
         // still being written or waiting.
