@@ -119,7 +119,7 @@ const TELL_SYSTEM = [
   FOUND_DAYS,
   NOTHING_AFTER,
   QUOTE_RULE,
-  'Reply with the first line, then the uses line when you looked, then the message only; or with those lines and Nothing to send.',
+  'Reply with the first line and the message only, or with the first line and Nothing to send; after a look, the uses line comes between them.',
 ].join('\n');
 
 const REPLY_SYSTEM = [
@@ -143,7 +143,7 @@ const REPLY_SYSTEM = [
   LOOKS,
   NOTHING_AFTER,
   QUOTE_RULE,
-  'Reply with the first line, then the uses line when you looked, then the message only; or with those lines and Nothing to suggest.',
+  'Reply with the first line and the message only, or with the first line and Nothing to suggest; after a look, the uses line comes between them.',
 ].join('\n');
 
 // "Oh, and say I need a lift home." to "I'll bring a salad." came back as "I need a lift home." in 2 of 5: "say" read as the whole message.

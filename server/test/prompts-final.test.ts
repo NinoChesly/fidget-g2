@@ -89,16 +89,12 @@ describe('the reply to a new message nobody asked about', () => {
 });
 
 describe('the last sentence of a message\'s writer names every hidden line it may write', () => {
-  it('a message to send: the first line, the uses line after a look, then the message or Nothing to send', () => {
-    const s = systemFor('tell');
-    expect(s).toContain('Reply with the first line, then the uses line when you looked, then the message only; or with those lines and Nothing to send.');
-    expect(s).not.toContain('Reply with the first line and the message only');
+  it('a message to send: the first line and the message, or Nothing to send, with the uses line between them after a look', () => {
+    expect(systemFor('tell')).toContain('Reply with the first line and the message only, or with the first line and Nothing to send; after a look, the uses line comes between them.');
   });
 
   it('a reply: the same, with Nothing to suggest', () => {
-    const s = systemFor('reply');
-    expect(s).toContain('Reply with the first line, then the uses line when you looked, then the message only; or with those lines and Nothing to suggest.');
-    expect(s).not.toContain('Reply with the first line and the message only');
+    expect(systemFor('reply')).toContain('Reply with the first line and the message only, or with the first line and Nothing to suggest; after a look, the uses line comes between them.');
   });
 
   it('is the line the looks ask for', () => {
