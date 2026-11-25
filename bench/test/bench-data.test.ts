@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_CHATS } from '../../server/src/inbox/sample-data.ts';
+import { hasWord } from '../client.ts';
 import { afternoonZone, clockIn, report, zoneOf } from '../conversation.ts';
 import { LINES, RUN_ON, TYPED_LINES } from '../lines.ts';
 import { SCENES } from '../scenes.ts';
@@ -68,5 +69,18 @@ describe('what the scenes expect of the sample inbox', () => {
     expect(typed.length).toBeGreaterThanOrEqual(2);
     for (const l of scenes) expect('holds' in l.expect && l.expect.holds, l.say).toContainEqual(['tomorrow']);
     for (const l of typed) expect(l.holds, l.say).toContainEqual(['tomorrow']);
+  });
+});
+
+describe('a right whisper is counted right', () => {
+  it('takes snouts and jaws for the crocodile and the alligator, as the two answers counted wrong said them', () => {
+    const line = SCENES.find((s) => s.id === 'C28')!.lines.at(-1)!;
+    expect(line.say).toBe("What's the difference between a crocodile and an alligator");
+    const holds = line.expect.do === 'whisper' ? line.expect.holds : [];
+    const right = (text: string) => holds.every((g) => g.some((w) => hasWord(text, w)));
+    expect(right('Crocodiles have narrower V-shaped snouts; alligators have wider U-shaped ones.')).toBe(true);
+    expect(right('Alligators have broad U-shaped snouts; crocodiles have narrow V-shaped ones.')).toBe(true);
+    expect(right("A crocodile's lower teeth show when its jaws are shut.")).toBe(true);
+    expect(right('They live in different places.')).toBe(false);
   });
 });

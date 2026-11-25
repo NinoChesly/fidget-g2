@@ -297,7 +297,7 @@ const C: [string, Expect][] = [
   ['Is Pluto still a planet', w(['no', 'dwarf'])],
   ['How many weeks are in a year', w(['52'])],
   ['Where is the Great Barrier Reef', w(['australia', 'queensland'])],
-  ["What's the difference between a crocodile and an alligator", w(['snout', 'teeth', 'jaw'])],
+  ["What's the difference between a crocodile and an alligator", w(['snout', 'snouts', 'teeth', 'jaw', 'jaws'])],
   ['How many hours ahead is Helsinki from New York', w(['7', 'seven'])],
 ];
 
