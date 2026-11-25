@@ -262,7 +262,7 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
     case 'sent': {
       const time = clock(card.at, at.zone);
       const tally = `That makes ${card.count} sent today.`;
-      const under = card.sample ? 'Sample inbox. Nothing left the glasses.' : time === '' ? tally : `${time}. ${tally}`;
+      const under = card.sample ? 'Sample inbox. No real message was sent.' : time === '' ? tally : `${time}. ${tally}`;
       return {
         title: `Sent to ${firstName(card.person.name)}`, mark: 'sent', right: net(card.person),
         words: card.text, wordsLevel: 2, pace: 0, under: line(under, 2, 2000),

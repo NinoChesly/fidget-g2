@@ -75,7 +75,7 @@ const KEY = 'ck_live_abcdefghijklmnop';
 
 const KEEPS_ALL = [
   'He listens to the conversation you are in, to catch what he can answer.',
-  'Words go to a speech service and an AI. Nothing is stored.',
+  "Words go to a speech service and an AI. Fidget's server stores none of them.",
   'The last minute and a half stays in memory so he can follow, then it is gone.',
   'Only your voice can write a message, and nothing is sent until you tap.',
   'Promises stay on this phone until you tick them off.',

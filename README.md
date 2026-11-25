@@ -205,13 +205,15 @@ What these numbers leave out: the phone's network, the time the lens takes to re
 From the phone page, while he listens to the whole conversation (the default):
 
 - He listens to the conversation you are in, to catch what he can answer.
-- Words go to a speech service and an AI. Nothing is stored.
+- Words go to a speech service and an AI. Fidget's server stores none of them.
 - The last minute and a half stays in memory so he can follow, then it is gone.
 - Only your voice can write a message, and nothing is sent until you tap.
 - Promises stay on this phone until you tick them off.
 - Today's trail stays on this phone and is gone tomorrow.
 
 With "Only my voice", the first line reads: He listens to your voice only. What the glasses hear as another voice never leaves the phone. In hold to talk it reads: He listens only while you hold your temple.
+
+The speech service (ElevenLabs), the small model that judges a line (Jev, by TypeSafe) and the model that writes (Claude, by Anthropic) each handle what they are sent under their own terms.
 
 The server stores no sound, no transcript and no message. The last minute and a half of the conversation is held in the session's memory only, never logged, and cleared when the session closes or you go off the record; so are the open promises the phone tells it of. When a session renews, the next one is handed that conversation through the app, in memory only. The one thing it writes down is two daily counts for the sample inbox, of Jev's use and of the seconds of sound sent to speech to text, so that the sample inbox cannot use up the credit; what each address used is counted in memory only. A swipe on a whisper keeps him quiet for five minutes; "Hold to talk" on the phone page makes him hear only what you say while holding your temple.
 
