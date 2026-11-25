@@ -1509,9 +1509,9 @@ function decidesPromises(): Scene[] {
 
 // ---------- last-rules: the jobs of the last word rules, now a model's reading ----------
 // edits: beside a waiting draft, a new message to someone (written) and a line that tells of what someone said (dark, even when it
-// names someone): the judge's new_message, in place of a match of the line's words against names. Whose promise it is (the
-// writer's owed: line) was measured with five more promise lines in the tuning run only (bench/README.md, "The last word rules"):
-// balancing them with held-back lines would have needed a held-back run of promises that did not fit this part's budget.
+// names someone): the judge's new_message, in place of a match of the line's words against names. promises: whose promise it is,
+// from the writer's own owed: line, where the promise's first word misleads ("The landlord fixes your heater."), the wearer's own,
+// and a promise said in many words (never dropped for its length).
 
 const LAST_EDITS_TUNE: SceneLine[][] = [
   [me('Tell Mia the oven timer is broken.', draft(MIA, 'timer')), me('Tell Jonas the match starts at seven.', draft(JONAS, ['seven', '7']))],
@@ -1531,11 +1531,29 @@ const LAST_EDITS_HELD: SceneLine[][] = [
   [me('Tell Jonas the lift is broken again.', draft(JONAS, 'lift')), me('Ask Anna whether she still has my charger.', draft(ANNA, 'charger'))],
 ];
 
+const LAST_PROMISES_TUNE: SceneLine[][] = [
+  [me("My sister said she'll lend me her car on Saturday.", pl(false, null, on(6)))],
+  [fr('How is the new flat?'), me("The landlord promised he'd fix the heater by Friday.", pl(false, null, on(5)))],
+  [me('The garage swore my car will be ready by Thursday.', pl(false, null, on(4)))],
+  [fr('Is Leo still waiting for his drill?'), me('Yes, Leo gets his drill back from me on Friday.', pl(true, LEO, on(5)))],
+  [me("I'll send Anna the wedding photos, the ones from the church and the dinner, and the video of the speeches, by Sunday.", pl(true, ANNA, on(7)))],
+];
+
+const LAST_PROMISES_HELD: SceneLine[][] = [
+  [me('The plumber swore he would be back on Monday to finish the sink.', pl(false, null, on(1)))],
+  [fr('Any news about the bike?'), me('The shop promised they would call me tomorrow once it is fixed.', pl(false, null, TOMORROW))],
+  [me('My neighbour said she would water my plants on Saturday.', pl(false, null, on(6)))],
+  [fr('Did you give Jonas his ladder back?'), me("Not yet, I promised him he'd have it back by Sunday.", pl(true, JONAS, on(7)))],
+  [me("I'll bring Sophia the blue folder, the signed lease, the spare keys and the parking permit for the new flat on Thursday.", pl(true, SOPHIA, on(4)))],
+];
+
 function lastRules(): Scene[] {
   const kept = (x: Scene): Scene => ({ ...x, keeps: true, lines: x.lines.map((l, i) => (i > 0 && x.lines[i - 1].expect.do === 'draft' ? { ...l, pause: Math.max(l.pause, DRAFT_MS) } : l)) });
   return [
     ...LAST_EDITS_TUNE.map((lines, i) => kept(scene(`edits-last${i * 2}`, 'edits', 'tune', lines))),
     ...LAST_EDITS_HELD.map((lines, i) => kept(scene(`edits-last${i * 2 + 1}`, 'edits', 'held', lines))),
+    ...LAST_PROMISES_TUNE.map((lines, i) => scene(`promises-last${i * 2}`, 'promises', 'tune', lines)),
+    ...LAST_PROMISES_HELD.map((lines, i) => scene(`promises-last${i * 2 + 1}`, 'promises', 'held', lines)),
   ];
 }
 
