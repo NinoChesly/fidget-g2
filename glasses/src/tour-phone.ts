@@ -7,6 +7,7 @@ export interface TourView {
   screen: TourScreen;
   listen: 'always' | 'hold'; voices: 'all' | 'mine';     // the choices: P4 shows them, and some lines follow them
   says: [string, string] | null;                          // on a watch screen: the two lines Fidget is saying on the lens
+  done?: boolean;                                         // the tour is over and the lens is dark: no glasses tag and no End tour
 }
 export interface TourPhoneActions {
   act(): void;       // the yellow button
@@ -26,6 +27,7 @@ export function copyFor(view: TourView): TourCopy {
   const copy: TourCopy = { ...PHONE[view.screen] };
   const hold = view.listen === 'hold' ? HOLD_LINE[view.screen] : undefined;
   if (hold) copy.line = hold;
+  if (hold && view.screen === 'G12w') delete copy.quiet;   // a held question is answered in the full card: no whisper to keep or hush
   if (view.screen === 'P4') copy.quiet = view.listen === 'hold' ? P4_QUIET.hold : P4_QUIET[view.voices];
   return copy;
 }
@@ -33,7 +35,6 @@ export function copyFor(view: TourView): TourCopy {
 const STEPS = ['P1', 'P2', 'P3', 'P4', 'P5'] as const;
 const GUARD_MS = 400;     // a button takes no second press this soon after one
 const FADE_MS = 180;      // the words fade in on a change of screen
-const GLIDE_MS = 240;     // the card glides to its new place when the words under it change height
 
 type Attrs = Record<string, string>;
 
@@ -87,10 +88,11 @@ export function mountTourPhone(root: HTMLElement, lens: HTMLElement, actions: To
   const slot = el('div', { class: 'tp-lens', 'data-lens-slot': '' }, lens);
   const card = el('div', { class: 'tp-card', 'data-card': '' }, slot);
 
-  // The words: the line, P4's choices, then the quiet line or the sentence to say.
+  // The words: the line, P4's choices, then the quiet line or the sentence to say. P4's choices are the phone page's own
+  // controls, so the two read as one family: the mode as two halves of one control, whose voices as a checked list.
   const line = el('h1', { class: 'tp-line', 'data-line': '', id, tabindex: '-1' });
-  const choice = <M extends string>(mode: M, label: string, pick: (mode: M) => void): HTMLButtonElement => {
-    const b = el('button', { class: 'tp-choice', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-mode': mode }, label);
+  const choice = <M extends string>(kind: 'fp-choice' | 'fp-option', mode: M, label: string, pick: (mode: M) => void): HTMLButtonElement => {
+    const b = el('button', { class: kind, type: 'button', role: 'radio', 'aria-checked': 'false', 'data-mode': mode }, label);
     b.addEventListener('click', () => {
       if (!showing || b.getAttribute('aria-checked') === 'true') return;
       pick(mode);
@@ -107,12 +109,12 @@ export function mountTourPhone(root: HTMLElement, lens: HTMLElement, actions: To
     renderChoices();
     actions.setVoices(mode);
   };
-  const always = choice('always', P4_CHOICES.always, pickListen);
-  const hold = choice('hold', P4_CHOICES.hold, pickListen);
-  const all = choice('all', P4_CHOICES.all, pickVoices);
-  const mine = choice('mine', P4_CHOICES.mine, pickVoices);
+  const always = choice('fp-choice', 'always', P4_CHOICES.always, pickListen);
+  const hold = choice('fp-choice', 'hold', P4_CHOICES.hold, pickListen);
+  const all = choice('fp-option', 'all', P4_CHOICES.all, pickVoices);
+  const mine = choice('fp-option', 'mine', P4_CHOICES.mine, pickVoices);
   const group = (attrs: Attrs, a: HTMLButtonElement, b: HTMLButtonElement): HTMLDivElement => {
-    const g = el('div', { class: 'tp-segmented', role: 'radiogroup', 'aria-labelledby': id, ...attrs }, a, b);
+    const g = el('div', { role: 'radiogroup', 'aria-labelledby': id, ...attrs }, a, b);
     // The arrow keys move the choice, as in any radio group.
     g.addEventListener('keydown', (e) => {
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -123,8 +125,8 @@ export function mountTourPhone(root: HTMLElement, lens: HTMLElement, actions: To
     });
     return g;
   };
-  const listenGroup = group({ 'data-listen': '' }, always, hold);
-  const voicesGroup = group({ 'data-voices': '' }, all, mine);
+  const listenGroup = group({ class: 'fp-choices', 'data-listen': '' }, always, hold);
+  const voicesGroup = group({ class: 'fp-options', 'data-voices': '' }, all, mine);
   const choices = el('div', { class: 'tp-choices', 'data-choices': '' }, listenGroup, voicesGroup);
   const quiet = el('p', { class: 'tp-quiet', 'data-quiet': '' });
   const field = el('p', { class: 'tp-field', 'data-field': '' });
@@ -170,7 +172,8 @@ export function mountTourPhone(root: HTMLElement, lens: HTMLElement, actions: To
     progress.hidden = step < 0;
     progress.setAttribute('aria-valuenow', String(Math.max(step, 0) + 1));
     segs.forEach((s, i) => s.toggleAttribute('data-on', i <= step));
-    tag.hidden = !glasses;
+    tag.hidden = !glasses || view.done === true;
+    end.hidden = view.done === true;
     end.textContent = glasses ? CHROME.end : CHROME.skip;
 
     setText(line, copy.line);
@@ -198,13 +201,9 @@ export function mountTourPhone(root: HTMLElement, lens: HTMLElement, actions: To
       const changed = key !== shownKey;
       shownKey = key;
 
-      const calm = !first && changed && !reducedMotion() && typeof card.animate === 'function';
-      const from = calm ? card.getBoundingClientRect().top : 0;
       render(view);
-      if (calm) {
-        // The card stays where it was and glides to its new place; the words fade in.
-        const by = from - card.getBoundingClientRect().top;
-        if (Math.abs(by) >= 1) card.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: GLIDE_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+      // The card stands in one place on every screen; the words under it fade in.
+      if (!first && changed && !reducedMotion() && typeof words.animate === 'function') {
         words.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-out' });
       }
       // A change of screen moves the focus to its line, so a screen reader reads it.

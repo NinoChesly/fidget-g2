@@ -311,7 +311,8 @@ function gallery(): Step[] {
 // The tour, from the first phone screen to the dark lens. The phone part can only be walked with the phone's buttons;
 // on the glasses `tour` does every step as a wearer would, by gesture and typed line (the last one overheard, so it is
 // whispered), `tour-phone` only with the phone's buttons, and `tour-idle` does nothing at all once the glasses part has
-// begun, so the help of each step carries it to the end.
+// begun, so the help of each step carries it to the end. Both of those wait in G12 for its whisper, so a pass proves
+// that the step which teaches it whispers for a judge with no microphone.
 const at = (step: string): Step => ({ step });
 const press = (button: 'act' | 'second' | 'end' = 'act'): Step => ({ phone: button });
 const READ_MS = 1800;   // a phone screen, read before its button
@@ -328,11 +329,11 @@ const tourPhone: Step[] = [
   ...phonePart, at('P5'), at('G1'), { rest: READ_MS }, press(),
   at('G2'), at('G3'), { rest: 5000 }, press(), at('G4'), at('G5'), { rest: 2500 }, press(), at('G6'), { rest: 3000 }, press(), at('G7'),
   at('G8'), { rest: 3000 }, press(), at('G8b'), { rest: 3000 }, press(), at('G9'), { rest: 2500 }, press(), at('G10'), { rest: 3000 }, press(),
-  at('G11'), at('G12'), { rest: 2500 }, press(), at('G14'), at('off'), { rest: 1500 }, press(),
+  at('G11'), at('G12'), { rest: 2500 }, press(), { until: 'whisper' }, at('G14'), at('off'), { rest: 1500 }, press(),
 ];
 const tourIdle: Step[] = [
   ...phonePart, at('P5'), at('G1'), { rest: READ_MS }, press(),
-  ...['G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12', 'G14', 'off'].map(at),
+  ...['G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12'].map(at), { until: 'whisper' }, at('G14'), at('off'),
 ];
 
 export const SCRIPTS: Record<string, Step[]> = {

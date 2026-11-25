@@ -241,6 +241,8 @@ async function main(): Promise<void> {
     say: (text, who) => ctl.say(text, who),
     pass: (e) => ctl.event(e),
     drop: () => void session?.send({ t: 'drop' }),
+    keep: ctl.keep,
+    online: ctl.online,
     touring: ctl.tour,
     reschedule: ctl.reschedule,
     listen: () => ctl.at().listen,

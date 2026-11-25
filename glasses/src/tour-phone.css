@@ -2,7 +2,6 @@
 
 .tp {
   --tp-field: #f4f4f2;
-  --tp-track: #f2f2f0;
   --tp-green: #3cfa44;
   --tp-green-ring: rgba(60, 250, 68, 0.18);
   --tp-side: 20px;
@@ -123,14 +122,14 @@
   opacity: 0.5;
 }
 
-/* The middle block, centred between the bar and the button */
+/* The middle block: the card stands at one height under the bar on every screen, and the words flow under it */
 
 .tp-middle {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  justify-content: center;
-  padding-bottom: 32px;
+  justify-content: flex-start;
+  padding: 40px 0 32px;
 }
 
 .tp-card {
@@ -203,64 +202,19 @@
   overflow-wrap: break-word;
 }
 
-/* P4: two segmented choices */
+/* P4: the phone page's own controls (phone.css), with the tour's spacing */
 
 .tp-choices {
   display: grid;
-  gap: 10px;
   margin-top: 40px;
 }
 
+.tp-choices .fp-options {
+  margin-top: 8px;
+}
+
 .tp-choices:not([hidden]) + .tp-quiet {
-  margin-top: 10px;
-}
-
-.tp-segmented {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 4px;
-  border-radius: 14px;
-  background: var(--tp-track);
-  container-type: inline-size;
-}
-
-.tp-choice {
-  position: relative;
-  min-width: 0;
-  height: 42px;
-  margin: 0;
-  padding: 0 2px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--quiet, #7b7b7b);
-  font: inherit;
-  /* The longest label fits its half at 15 px on a 390 px phone, and shrinks a little on a narrower one. */
-  font-size: clamp(12px, calc((50cqi - 10px) / 11), 15px);
-  line-height: 18px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  text-wrap: balance;   /* never cut: a label that still cannot fit takes two lines */
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  appearance: none;
-  -webkit-appearance: none;
-  transition: background-color 160ms ease-out, color 160ms ease-out, box-shadow 160ms ease-out;
-}
-
-/* The hit area reaches the track's edge: 50 px tall. */
-.tp-choice::after {
-  content: '';
-  position: absolute;
-  inset: -4px 0;
-}
-
-.tp-choice[aria-checked='true'] {
-  background: var(--ground, #ffffff);
-  color: var(--ink, #232323);
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.1);
+  margin-top: 12px;
 }
 
 /* The buttons */
@@ -323,8 +277,7 @@
 
 .tp-end:focus-visible,
 .tp-act:focus-visible,
-.tp-second:focus-visible,
-.tp-choice:focus-visible {
+.tp-second:focus-visible {
   outline: 2px solid var(--ink, #232323);
   outline-offset: 2px;
 }
@@ -332,8 +285,7 @@
 @media (prefers-reduced-motion: reduce) {
   .tp-end,
   .tp-act,
-  .tp-second,
-  .tp-choice {
+  .tp-second {
     transition: none;
   }
 
