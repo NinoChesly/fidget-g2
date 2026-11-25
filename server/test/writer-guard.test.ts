@@ -104,3 +104,42 @@ describe('head lines, wherever they sit', () => {
     expect(splitHead('from: 1\nBy the clock.\nfrom', false)).toEqual({ heads: [['from', '1']], body: 'By the clock.', pending: true });
   });
 });
+
+const WHISPER: WriteJob = { kind: 'whisper', question: 'How far away is the moon?', now: NOW };
+
+describe('a set reply on any line', () => {
+  it('reads "Nothing to suggest." on a later line of a reply as nothing to suggest', async () => {
+    const r = await write(REPLY, [wrote('answers: 1\nMessage 1 asks whether Leo hosts, and nothing in the chat says.\nNothing to suggest.')]);
+    expect(r.result).toEqual({ ok: false, why: 'empty' });
+    expect(r.heads).toEqual([['answers', '1']]);
+  });
+
+  it('reads "Nothing to send." on a later line of a message to send as nothing to send', async () => {
+    const r = await write(TELL, [wrote('answers: none\nThe wearer gave no words to pass on.\nNothing to send.')]);
+    expect(r.result).toEqual({ ok: false, why: 'empty' });
+  });
+
+  it('reads "Not found." on a later line of an answer about messages as nothing found', async () => {
+    const r = await write(ASK, [wrote('from: none\nNo message says where to meet.\nNot found.')]);
+    expect(r.result).toEqual({ ok: false, why: 'notfound' });
+  });
+
+  it('reads "Skip." on a later line of a whisper as skipped, and shows nothing of it', async () => {
+    const r = await write(WHISPER, [{ steps: [{ text: 'It depends on where it is in its orbit.' }, { text: '\nSkip.' }] }]);
+    expect(r.result).toEqual({ ok: false, why: 'skipped' });
+    const after = await write(WHISPER, [{ steps: [{ text: 'Skip.\n' }, { text: 'About 384,000 km.' }] }]);
+    expect(after.result).toEqual({ ok: false, why: 'skipped' });
+    expect(after.seen).toEqual([]);
+  });
+
+  it('holds back a last line that may still become a set reply, and shows the lines before it', async () => {
+    const r = await write(ASK, [{ steps: [{ text: 'from: 1\nBy the station clock, at 17:40.\n' }, { text: 'Not' }, { text: ' bad.' }] }]);
+    expect(r.result).toEqual({ ok: true, text: 'By the station clock, at 17:40. Not bad.' });
+    expect(r.seen).toEqual(['By the station clock, at 17:40.', 'By the station clock, at 17:40. Not bad.']);
+  });
+
+  it('keeps a set reply as words for a job not asked for it', async () => {
+    expect((await write(TELL, [wrote('answers: none\nNot found.')])).result).toEqual({ ok: true, text: 'Not found.' });
+    expect((await write({ kind: 'chat', question: 'What do you say to a dog that sits?', now: NOW }, [wrote('Good dog.\nSkip.')])).result).toEqual({ ok: true, text: 'Good dog. Skip.' });
+  });
+});

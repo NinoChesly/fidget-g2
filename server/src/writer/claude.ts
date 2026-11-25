@@ -45,10 +45,6 @@ const FAILED: WriteResult = { ok: false, why: 'failed' };
 // A gist sits above a message: a longer one shows the message alone. A whisper that runs on is not one he is sure of.
 // A promise is never failed for its length (last-rules): the prompt asks for a short one, and pledges.ts fits a runaway to the wire.
 export const MAX_WORDS = { tell: 40, reply: 30, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20, promises: 40, nudge: 30, confirm: 3 } as const;
-const NOT_FOUND = 'not found.';
-const SKIP = 'skip.';
-const NOTHING_TO_SEND = 'nothing to send.';
-const NOTHING_TO_SUGGEST = 'nothing to suggest.';
 /** The kinds of job whose "Not found." means nothing was found. */
 const FINDS = new Set<WriteJob['kind']>(['ask', 'summary']);
 
@@ -57,12 +53,41 @@ function skippable(job: WriteJob): boolean {
   return job.kind === 'whisper' || job.kind === 'pledge' || ('overheard' in job && job.overheard === true);
 }
 
+/** A reply the writer gives in place of an answer, on a line of its own: what it means, and the jobs it is asked of. */
+interface SetReply { text: string; why: 'notfound' | 'skipped' | 'empty'; asked: (job: WriteJob) => boolean }
+const SET_REPLIES: SetReply[] = [
+  { text: 'not found.', why: 'notfound', asked: (job) => FINDS.has(job.kind) },
+  { text: 'skip.', why: 'skipped', asked: skippable },
+  { text: 'nothing to send.', why: 'empty', asked: (job) => job.kind === 'tell' },
+  { text: 'nothing to suggest.', why: 'empty', asked: (job) => job.kind === 'reply' },
+];
+
+/** The set reply a whole line is, in any case, with or without its full stop. */
+function setIn(line: string, sets: SetReply[]): SetReply | undefined {
+  const l = clean(line).toLowerCase();
+  return l === '' ? undefined : sets.find((s) => l === s.text || l === s.text.slice(0, -1));
+}
+
+/** Whether a line still being written may yet become a set reply. */
+function maySet(line: string, sets: SetReply[]): boolean {
+  const l = clean(line).toLowerCase();
+  return sets.some((s) => s.text.startsWith(l));
+}
+
 /** The kinds whose shown text is one line: a promise (its two lines after it are never shown), and a message or reply (a note after it is never sent). */
 const ONE_LINE = new Set<WriteJob['kind']>(['pledge', 'tell', 'reply']);
 
 /** What of a text is shown: all of it, or for a promise, a message or a reply its first line only. */
 function shownOf(job: WriteJob, text: string): string {
   return clean(ONE_LINE.has(job.kind) ? text.trimStart().split('\n')[0] : text);
+}
+
+/** What of a text still being written may be shown: nothing more once a whole line is a set reply, and never a last line that may yet become one. */
+function streamed(job: WriteJob, body: string, sets: SetReply[]): string {
+  const lines = body.split('\n');
+  if (maySet(lines[lines.length - 1], sets)) lines.pop();
+  if (lines.some((l) => setIn(l, sets) !== undefined)) return '';
+  return shownOf(job, lines.join('\n'));
 }
 
 function wordCount(text: string): number {
@@ -369,20 +394,20 @@ export function createWriter(opts: {
       const looking = hooks?.look !== undefined && LOOKING.has(job.kind);
       const base = paramsFor(job, opts.zone);
       const messages: unknown[] = [...(base.messages as unknown[])];
+      const sets = SET_REPLIES.filter((s) => s.asked(job));
       let shown = '';
       let looks = 0;
 
-      const read = (o: Extract<Outcome, { kind: 'done' }>, body: string): WriteResult => {
+      const read = (o: Extract<Outcome, { kind: 'done' }>, view: { body: string; lines: string[] }): WriteResult => {
         if (o.stop === 'refusal') return { ok: false, why: 'declined' };
-        const shownText = shownOf(job, body);
+        // A set reply on any line of its own is the writer's answer, whatever else it wrote around it.
+        const set = view.lines.map((l) => setIn(l, sets)).find((s) => s !== undefined);
+        if (set) return { ok: false, why: set.why };
+        const shownText = shownOf(job, view.body);
         if (!shownText) return FAILED;
-        if (FINDS.has(job.kind) && /^not found\.?$/i.test(shownText)) return { ok: false, why: 'notfound' };
-        if (skippable(job) && /^skip\.?$/i.test(shownText)) return { ok: false, why: 'skipped' };
-        if (job.kind === 'tell' && /^nothing to send\.?$/i.test(shownText)) return { ok: false, why: 'empty' };
-        if (job.kind === 'reply' && /^nothing to suggest\.?$/i.test(shownText)) return { ok: false, why: 'empty' };
         if (job.kind !== 'pledge' && wordCount(shownText) > MAX_WORDS[job.kind]) return FAILED;   // last-rules: a promise is never failed for its length
         // A promise comes back with its lines, for the caller to read; anything else as the one line shown.
-        return { ok: true, text: job.kind === 'pledge' ? body : stopped(job, capped(job, OWN.has(job.kind) ? selfCorrected(shownText) : shownText)) };
+        return { ok: true, text: job.kind === 'pledge' ? view.body : stopped(job, capped(job, OWN.has(job.kind) ? selfCorrected(shownText) : shownText)) };
       };
 
       for (;;) {
@@ -394,15 +419,11 @@ export function createWriter(opts: {
           // What may still be a head line, or a note after a head value, is never in the body.
           const view = headed ? parse(text, false) : { heads: [], body: text };
           heads(view.heads);
-          const now = shownOf(job, view.body);
           // An answer that may still turn out to be "Not found.", "Skip." or "Nothing to send." is held back until it cannot.
-          const lower = now.toLowerCase();
-          const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(lower);
-          const maybeSkip = skippable(job) && SKIP.startsWith(lower);
-          const maybeEmpty = (job.kind === 'tell' && NOTHING_TO_SEND.startsWith(lower)) || (job.kind === 'reply' && NOTHING_TO_SUGGEST.startsWith(lower));
+          const now = streamed(job, view.body, sets);
           // A correction of his own is never shown as it streams: the answer comes whole, corrected.
           const correcting = OWN.has(job.kind) && mayCorrect(now);
-          if (now && now !== shown && !maybeNotFound && !maybeSkip && !maybeEmpty && !correcting) {
+          if (now && now !== shown && !correcting) {
             shown = now;
             onWords(now);
           }
@@ -412,10 +433,10 @@ export function createWriter(opts: {
           : { ...base, messages: [...messages] };
         const o = await hedged(params, onText, signal);
         if (signal?.aborted || o.kind !== 'done') return FAILED;
-        const view = headed ? parse(o.text, true) : { heads: [], body: o.text };
+        const view = headed ? parse(o.text, true) : { heads: [], body: o.text, lines: o.text.split('\n') };
         heads(view.heads);
         const calls = o.stop === 'tool_use' && looking ? toolUses(o.content) : [];
-        if (calls.length === 0) return read(o, view.body);
+        if (calls.length === 0) return read(o, view);
         // He looks: each call runs today's search of one chat, at most MAX_LOOKS for a message, and he goes on with what came back.
         const results = await Promise.all(calls.map(async (call) => {
           const input = lookInput(call.input);
