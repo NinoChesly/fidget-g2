@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
-import { DRAFT_LIFE_MS, LENS_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
+import { AUDIO_REPORT_SECS, DRAFT_LIFE_MS, LENS_LIFE_MS, SESSION_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import { FOLLOW_MS } from '../src/engine/world';
 import { InboxError, type Delivery } from '../src/inbox/types';
 import { keyterms, scribeUrl, type SocketLike } from '../src/stt/scribe';
@@ -46,7 +46,7 @@ const chunks = (sock: { sent: string[] }) => sock.sent.map((x) => JSON.parse(x) 
 type Line = { words: string[]; hold?: boolean };
 type Options = JevScript & InboxScript & {
   words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number; earlyCatch?: boolean; scores?: boolean;
-  jevAllowed?: (tokens: number) => Promise<boolean>; hello?: boolean | string;
+  jevAllowed?: (tokens: number) => Promise<boolean>; audioAllowed?: (secs: number) => Promise<boolean>; hello?: boolean | string;
 };
 
 // Nobody picked: the sample inbox's own new messages stay off the lens in these tests (see incoming.test.ts).
@@ -71,6 +71,7 @@ async function sample(given: Options) {
     newId: () => { n += 1; return `d${n}`; },
     sampleOff: script.sampleOff ?? false, callBudget: script.callBudget ?? 100, hedgeMs: 60_000, earlyCatch: script.earlyCatch ?? true, scores: script.scores ?? false,
     jevAllowed: script.jevAllowed ?? (async () => true),
+    ...(script.audioAllowed ? { audioAllowed: script.audioAllowed } : {}),
     makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
     connect, sttKey: 'ek_test', stt: STT,
   };
@@ -338,6 +339,44 @@ describe('a session', () => {
     await s.session.onText(say('Tell Mia I am ten minutes late.'));
     expect(kinds(s.events)).not.toContain('renew');
     await s.clock.advance(DRAFT_LIFE_MS);
+    expect(s.events.at(-1)).toMatchObject({ t: 'renew' });
+  });
+
+  it(`tells the meter of every ${AUDIO_REPORT_SECS} s of sample audio heard, and stops the session when the meter says no`, async () => {
+    const secs: number[] = [];
+    let allow = true;
+    const s = await sample({ ...MIA_TELL, audioAllowed: async (n) => { secs.push(n); return allow; } });
+    const second = new Uint8Array(32_000).fill(7);   // one second of 16 kHz, 16-bit audio
+    for (let i = 0; i < AUDIO_REPORT_SECS - 1; i += 1) s.session.onAudio(second);
+    await flush();
+    expect(secs).toEqual([]);
+    s.session.onAudio(second);
+    await flush();
+    expect(secs).toEqual([AUDIO_REPORT_SECS]);
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([]);
+    allow = false;
+    for (let i = 0; i < AUDIO_REPORT_SECS; i += 1) s.session.onAudio(second);
+    await flush();
+    expect(secs).toEqual([AUDIO_REPORT_SECS, AUDIO_REPORT_SECS]);
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([{ t: 'error', kind: 'off' }]);
+    const sent = s.connect.opened[0].sock.sent.length;
+    s.session.onAudio(second);
+    expect(s.connect.opened[0].sock.sent).toHaveLength(sent);
+  });
+
+  it('counts no audio against the sample\'s meter on the wearer\'s own messages', async () => {
+    const secs: number[] = [];
+    const s = await sample({ ...MIA_TELL, audioAllowed: async (n) => { secs.push(n); return false; }, hello: HELLO.replace('"sample"', '"account","cheslyKey":"ck_live_0123456789abcdef0123"') });
+    for (let i = 0; i < AUDIO_REPORT_SECS * 2; i += 1) s.session.onAudio(new Uint8Array(32_000));
+    await flush();
+    expect(secs).toEqual([]);
+  });
+
+  it(`asks for a new session once it has lived ${SESSION_LIFE_MS / 3_600_000} hours, as soon as nothing is going on`, async () => {
+    const s = await sample(MIA_TELL);
+    await s.clock.advance(SESSION_LIFE_MS - 1);
+    expect(kinds(s.events)).not.toContain('renew');
+    await s.clock.advance(1);
     expect(s.events.at(-1)).toMatchObject({ t: 'renew' });
   });
 

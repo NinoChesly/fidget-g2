@@ -190,8 +190,10 @@ export function createEars(deps: {
       }
       if (pcm.length === 0) return;
 
-      // While the temple is held the line is the wearer's, whatever the glasses guessed of a frame.
-      const wearer = last?.held === true || role === 'self' || (role === 'unknown' && !tagged);
+      // While the temple is held the line is the wearer's, whatever the glasses guessed of a frame. With only the
+      // wearer's voice it is not: what the glasses tag as another voice never leaves the phone, held or not.
+      const held = last?.held === true && last.voices !== 'mine';
+      const wearer = held || role === 'self' || (role === 'unknown' && !tagged);
       // Hold to talk, or only the wearer's voice: everything goes in his voice, anyone else's as silence.
       const all = last?.voices === 'all' && last.listen === 'always';
       // A copy either way: the host may reuse its buffer, and silence keeps the length.

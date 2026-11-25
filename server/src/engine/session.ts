@@ -24,6 +24,8 @@ export interface SessionDeps {
   newId: () => string;
   sampleOff: boolean; callBudget: number; hedgeMs: number;
   jevAllowed: (tokens: number) => Promise<boolean>;       // the sample inbox's daily Jev cap; true in account mode
+  /** The sample inbox's daily cap on seconds of audio sent to speech to text, by address and in all (allowed when left out). */
+  audioAllowed?: (secs: number) => Promise<boolean>;
   connect: Connect; sttKey: string; stt: Omit<SttOptions, 'key' | 'keyterms'>;
   /** A test seam: builds the inbox instead of the sample or Chesly one. `fetch` is the session's counted fetch. */
   makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string; arrived?: true; added?: Added[] }, counted: typeof fetch) => Inbox;
@@ -47,6 +49,10 @@ const CUTS_MAX = 3;                 // questions caught early in one stretch of 
 // Another voice gets no early catch and no check that a line carries on, so a pause inside its question must not end it.
 const OTHER_SILENCE_SECS = 0.7;
 const OPEN_MAX = 50;                 // the open promises held, as the phone keeps them
+export const AUDIO_REPORT_SECS = 60;  // the sample inbox's audio is told to the meter in pieces this long
+const AUDIO_REPORT_BYTES = AUDIO_REPORT_SECS * 32_000;   // 16 kHz, 16-bit mono
+// However quiet, a session asks for a new one after this long, as it does when its calls run out.
+export const SESSION_LIFE_MS = 2 * 3_600_000;
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
@@ -70,6 +76,8 @@ export class Session {
   private closed = false;
   private renewed = false;
   private calls = 0;
+  private aged = false;                // the session has lived SESSION_LIFE_MS
+  private audioBytes = 0;              // the sample inbox's audio not yet told to the meter
 
   private readonly running = new Set<Turn>();   // lines that have ended, being judged or worked on
   private last: Turn | null = null;             // the last turn that took over, for `other`
@@ -173,6 +181,12 @@ export class Session {
         if (this.lens) this.lens.at = this.deps.now().getTime();
         if (this.shown) this.shown = { ...this.shown, at: this.deps.now().getTime(), ms: readMs(this.shown.texts) + LENS_SLACK_MS };
         return;
+      case 'closed':
+        // Her message left the lens: what the wearer says next is no answer to her.
+        if (this.shown?.kind === 'incoming') this.shown = null;
+        this.came = null;
+        this.calm();
+        return;
       case 'pledges':
         this.open = m.open;
         return;
@@ -192,6 +206,19 @@ export class Session {
     if (!this.hears(who)) return;
     if (this.listen === 'hold' && !this.holding) return;
     this.ears[who].audio(pcm);
+    if (this.mode === 'sample') this.heardAudio(pcm.length);
+  }
+
+  /** Counts the sample inbox's audio, and tells the meter of each AUDIO_REPORT_SECS of it: past its cap, the session stops. */
+  private heardAudio(bytes: number): void {
+    const allowed = this.deps.audioAllowed;
+    if (!allowed) return;
+    this.audioBytes += bytes;
+    while (this.audioBytes >= AUDIO_REPORT_BYTES) {
+      this.audioBytes -= AUDIO_REPORT_BYTES;
+      this.calls += 1;                                 // asking the meter is an outbound call too
+      allowed(AUDIO_REPORT_SECS).then((ok) => { if (!ok) this.stop(); }, () => {});
+    }
   }
 
   close(): void {
@@ -266,6 +293,10 @@ export class Session {
       this.picked = m.picked ?? (sample ? SAMPLE_PICKED : []);
       this.voices = m.voices ?? 'all';
       if (carried) this.takeUp(carried);
+      this.timer(() => {
+        this.aged = true;
+        this.calm();
+      }, SESSION_LIFE_MS);
       this.ready();
     } catch (err) {
       this.emit({ t: 'error', kind: err instanceof InboxError ? cheslyKind(err) : 'chesly_down' });
@@ -950,9 +981,9 @@ export class Session {
     this.maybeRenew();
   }
 
-  /** Asks for a new session once the budget is used and nothing is going on: not while a reply to a send is still owed on the sample inbox. */
+  /** Asks for a new session once the budget is used, or the session has lived its time, and nothing is going on: not while a reply to a send is still owed on the sample inbox. */
   private maybeRenew(): void {
-    if (this.renewed || this.closed || this.calls < this.deps.callBudget) return;
+    if (this.renewed || this.closed || (this.calls < this.deps.callBudget && !this.aged)) return;
     if (this.running.size > 0 || this.stretches.self.pending || this.stretches.other.pending || this.draft || this.sending > 0 || this.arriving || this.arrivals.size > 0) return;
     if (this.inbox?.owes?.()) return;
     this.renewed = true;
@@ -965,7 +996,7 @@ export class Session {
     this.deps.jevAllowed(t).then((ok) => { if (!ok) this.stop(); }, () => {});
   }
 
-  /** The sample inbox's daily cap: no more lines in this session. */
+  /** The sample inbox's daily caps: no more lines in this session. */
   private stop(): void {
     if (this.stopped || this.closed) return;
     this.stopped = true;

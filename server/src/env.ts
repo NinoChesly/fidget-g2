@@ -10,12 +10,15 @@ export interface Env {
   CALL_BUDGET: string;
   OPENS_PER_MINUTE: string;
   JEV_SAMPLE_TOKENS_PER_DAY: string;
+  SAMPLE_AUDIO_SECS_PER_ADDRESS: string;
+  SAMPLE_AUDIO_SECS_PER_DAY: string;
   STT_STRATEGY: string;
   STT_MODEL: string;
   STT_SILENCE_SECS: string;
   HEDGE_MS: string;
   EARLY_CATCH: string;
   SCORES: string;
+  VERSION?: string;   // the commit a deploy was made from; set by npm run deploy, absent in wrangler dev
   ANTHROPIC_API_KEY: string;
   TYPESAFE_API_KEY: string;
   ELEVENLABS_API_KEY: string;

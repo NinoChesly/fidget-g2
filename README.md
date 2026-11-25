@@ -5,6 +5,7 @@ Fidget is a pixel squirrel in the corner of your Even Realities G2 lens, and he 
 - **Your messages, on any network.** He finds any message, from anyone, wherever it was sent, and writes one from a single phrase: "What did Sophia say about the venue?", "Tell Mia I'm ten minutes late." The demo's inbox has chats on Telegram, Discord and Slack.
 - **Two models, each for what it is good at.** A small, fast model, Jev, decides in about a fifth of a second what a line is: whether it is for him, a question or a message to send, about whom, and whether he can answer it. A large one writes the one line that goes on the lens.
 - **The bare answer first.** Every answer leads with it, in a few words: "1994." "By the station clock, at 17:40." When he is not sure, he whispers nothing.
+- **Promises, kept.** Say "I'll send you the photos tonight." and he keeps it, with no button and no name, and brings it back to the lens when it is due. A friend's "I'll pay you back tomorrow" is kept as owed to you.
 - **Only your voice writes, and only a tap sends.** A friend's "Tell Mia I'm running late" does nothing. A message goes out only after you have read it, tapped, and let two seconds pass.
 
 On 355 scenes held back from all tuning, he whispered 198 of the 215 questions he should answer, lit the lens for 4 of 461 lines he should leave alone, and got 253 of 254 shown answers right. [What was measured](#what-was-measured) has every run.
@@ -65,13 +66,15 @@ After that the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jo
 - `Fidget` or `Hey Fidget`, and nothing else, does what a tap on the dark lens does: it says who is waiting on you and what they want, or that nobody is.
 - `How far away is the moon?` No name needed: he follows the conversation you are in, and when anyone in it asks something he knows, the answer comes up quietly on the lens. A tap keeps it, and a swipe keeps him quiet for five minutes. A friend across the table asking "When does Sophia's train get in?" gets a whisper from Sophia's messages too.
 
-To see a whisper without a second person, tap "Play a conversation" under "Try it": four lines of you and a friend play on the live session, and the friend's question comes back as a whisper. To see the whole conversation, play the scene of two voices: the wearer and a friend talk, Fidget whispers what he can answer (the friend's questions too, and one from Jonas's messages), stays dark through the rest, and does nothing when the friend asks him to tell Mia something. Stop the simulator in the second terminal (Ctrl+C), then:
+To see a whisper without a second person, tap "Play a conversation" under "Try it": five lines of you and a friend play on the live session, and the friend's questions come back as whispers. Your last line is a promise: it is shown on the lens and under "Promises", but kept nowhere, since it is only a demonstration. To see the whole conversation, play the scene of two voices: the wearer and a friend talk, Fidget whispers what he can answer (the friend's questions too, and one from Jonas's messages), stays dark through the rest, and does nothing when the friend asks him to tell Mia something. Stop the simulator in the second terminal (Ctrl+C), then:
 
 ```bash
 npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=voices"
 ```
 
 It plays by itself for about a minute. A tap keeps a whisper as a card, and a swipe on a whisper keeps him quiet for five minutes.
+
+Promises come the same way, with no button and no name. Say `I'll send you the photos tonight.`, typed under "Try it" or out loud with the glasses on, and a card shows the promise as Fidget wrote it down and when it comes back; a swipe says it was no promise. A friend's promise to you is kept as owed to you. When a promise is due it comes back to the lens: a tap says it is done and a swipe puts it off, and for one owed to you a tap writes that person a nudge, an ordinary draft that only a second tap sends. A promise in a message you send through him, or in a new message from someone who can reach your lens, is kept too: on the sample inbox, Anna's answer to a message of yours holds one. The open promises are on the phone page under "Promises", where a tick says one is done. Asking about them ("What did I promise Leo?", "Who owes me?") needs his name, a hold or typing. `?script=promises`, opened in the simulator as above, plays a scene of promises by itself.
 
 New messages come to you. Twenty seconds in, Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Just answer her, as you would across a table ("On my way, see you in ten!"), with no name and no "tell her": while her message is on the lens, a line of yours that answers it becomes a draft to her, and a remark to a friend about something else stays dark. On the sample inbox Mia and Anna can reach the lens, and whoever you send to answers a few seconds later. Choose who can reach it under "Who can reach your lens" on the phone page. A new message waits while you are speaking or Fidget is working on something for you, and lets the last card be read first, so it never cuts in. Off the record it waits until you are back.
 
@@ -101,7 +104,7 @@ This is the second way, for changing the server. It is a Cloudflare Worker. Runn
    npm run dev -w server   # serves http://127.0.0.1:8787
    ```
 
-   `GET /health` answers `ok`. The glasses connect to `ws://127.0.0.1:8787/session`.
+   `GET /health` answers `ok`; a server deployed with `npm run deploy -w server` adds the commit it was deployed from. The glasses connect to `ws://127.0.0.1:8787/session`.
 3. Start the app pointed at it, in place of `npm run dev -w glasses` above:
 
    ```bash
@@ -119,7 +122,7 @@ This is the second way, for changing the server. It is a Cloudflare Worker. Runn
 
 The settings (the speech-to-text mode, the call budget per session, the sample inbox's limits) are the `vars` in `server/wrangler.jsonc`. Change one for a single run with `npx wrangler dev --var NAME:value` from `server/`.
 
-The package for the glasses (`glasses/app.json`) may reach only the hosted server. Your own server is for the simulator.
+The package for the glasses (`glasses/app.json`) may reach only the hosted server. Your own server is for the simulator. `npm run pack -w glasses` builds the app and packs it as `fidget.ehpk` at the repository's root, for real glasses; it fetches Even's packer the first time.
 
 The unit tests never call the network:
 
@@ -189,6 +192,10 @@ All five runs meet every bar. Talk between people, one side of a call, pets and 
 | the first word | 1673 | 1977 | 1484 | 1662 |
 | the whole line | 1802 | 2146 | 1506 | 1703 |
 
+### Promises (25 November 2026)
+
+The kind `promises` in the same bench: lines that hold a promise and lines that only sound like one, in both voices, and messages sent and received. On the held-back half of the run the server ships, by who says the line: a friend's promise that follows from the talk was kept 23 of 23, a friend's promise out of nowhere 3 of 8, and a stranger's promise said to a "you" was kept wrongly 3 of 14; a television, a radio, an advert or an announcement 0 of 5, and a friend's own plan or a refusal 0 of 4. In all he kept 40 of 45 (under the bar of 9 in 10, by the friends' promises out of nowhere, which the rule gives up so that a stranger's is not kept) and kept 4 of 108 wrongly (inside the bar of 1 in 20). For all 40 kept, whose it is, the person and the due time to the hour were right. Before a promise in another voice was let in, the first held-back run kept 16 of 16 and 0 of 28 wrongly. Said plainly, the halves are small: one line moves a share by several points.
+
 Typed, after the last fixes of 25 November: 33 of 33 lines right, the first word after 887 ms at the median and 1542 ms for the slowest in ten. One of 40 lines that were not for him lit the lens once, and did not when played again.
 
 What these numbers leave out: the phone's network, the time the lens takes to redraw, and the read from a real Chesly account.
@@ -201,11 +208,12 @@ From the phone page, while he listens to the whole conversation (the default):
 - Words go to a speech service and an AI. Nothing is stored.
 - The last minute and a half stays in memory so he can follow, then it is gone.
 - Only your voice can write a message, and nothing is sent until you tap.
+- Promises stay on this phone until you tick them off.
 - Today's trail stays on this phone and is gone tomorrow.
 
 With "Only my voice", the first line reads: He listens to your voice only. What the glasses hear as another voice never leaves the phone. In hold to talk it reads: He listens only while you hold your temple.
 
-The server stores no sound, no transcript and no message. The last minute and a half of the conversation is held in the session's memory only, never logged, and cleared when the session closes or you go off the record. The one thing it writes down is a daily count of Jev's use by the sample inbox, so that the sample inbox cannot use up the credit. A swipe on a whisper keeps him quiet for five minutes; "Hold to talk" on the phone page makes him hear only what you say while holding your temple.
+The server stores no sound, no transcript and no message. The last minute and a half of the conversation is held in the session's memory only, never logged, and cleared when the session closes or you go off the record; so are the open promises the phone tells it of. When a session renews, the next one is handed that conversation through the app, in memory only. The one thing it writes down is two daily counts for the sample inbox, of Jev's use and of the seconds of sound sent to speech to text, so that the sample inbox cannot use up the credit; what each address used is counted in memory only. A swipe on a whisper keeps him quiet for five minutes; "Hold to talk" on the phone page makes him hear only what you say while holding your temple.
 
 ## Your own messages
 
@@ -229,6 +237,8 @@ The glasses are away until December, so Fidget has not run on real glasses yet. 
 - How untagged sound is counted: as yours until the first tag; after that a quiet untagged stretch stays with whoever is speaking, and a voiced one counts as another voice.
 - How speech to text copes with two people at once on the glasses' microphones. The conversation scenes were typed: they show the judge, the rules and the writer, not the ear. Real speech brings cut-off and run-together lines, a friend's words heard in your voice and the other way round, and a television louder than the bench's.
 - Listening while the glasses are worn, through their own microphone.
+- Whose voice a promise is in. A friend's promise is kept as owed to you and a stranger's should not be, and on glasses that rests on the voice tag above.
+- A promise comes back to the lens only while the app runs on the phone; one that fell due while it was closed comes once it opens.
 - How fast the lens redraws, and whether the motion looks on glasses as it does in the simulator. The simulator can be made to pace each write to the lens as it was measured on G2 glasses (`?lane=1`), but that is not the glasses themselves.
 
 Where it will go wrong first is at the edges of who is speaking: a stranger's quiz question in a quiet café while you talk, or a friend's question of opinion just after a whisper. The first real sitting will tell how often.

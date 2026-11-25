@@ -19,6 +19,7 @@ const HUSHED_MS = 1200;              // a hushed whisper's quiet line, before th
 const LAST_LINE_MS = 1200;           // a promise's last line (forgotten, done, later) stands this long before the lens goes dark
 const PLEDGES_MOST = 50;             // the open promises the phone keeps; the oldest with no time gives way
 const DUE_QUIET_MS = 2000;           // a promise that is due comes once the lens has been dark this long
+const PLAYED_MS = 15_000;            // a promise heard in the talk this long after a line of the played conversation came from it
 const START_QUIET_MS = 5000;         // and one that fell due while the app was closed, this long
 const HUSH_MS = 5 * 60_000;          // a hush lasts this long, and a new session is told again while it does
 const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for it
@@ -74,7 +75,7 @@ export interface Controller {
   start(): Promise<void>;                            // reads fidget.key, fidget.listen and the rest; resolves once the stored values are read (the lens's splash is the tour's)
   event(e: ServerEvent): void; link(up: boolean): void; micOk(ok: boolean): void;
   input(i: Input, from?: 'glasses' | 'script' | 'tour'): void;   // the tour's own gestures (its help, the phone's buttons) count as the wearer's, even while a script plays
-  say(text: string, who?: 'self' | 'other'): boolean;   // a typed line spoken to him; with who, a line heard in that voice; false when the link could not take it
+  say(text: string, who?: 'self' | 'other', played?: boolean): boolean;   // a typed line spoken to him; with who, a line heard in that voice; played: a line of the phone's played conversation; false when the link could not take it
   setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
   setVoices(mode: 'all' | 'mine'): Promise<void>;    // whose voices Fidget may hear, from the phone page; stored as fidget.voices
   donePledge(id: string): void;                       // a promise is ticked off, from the phone page: it leaves the list, the phone and the server's memory
@@ -155,6 +156,10 @@ export function createController(deps: ControllerDeps): Controller {
   let listen: Listen = 'always';
   let voices: 'all' | 'mine' = 'all';   // whose voices Fidget may hear
   let pledges: Pledge[] = [];           // the open promises, kept on the phone as fidget.pledges
+  // Promises from the phone's played conversation: shown on the lens and the phone page as any, but a demonstration,
+  // so stored nowhere, told to no server, kept out of the trail and never brought back when due.
+  const played = new Set<string>();
+  let playedUntil = -Infinity;          // a promise heard in the talk before then came from a played line
   let record = false;                   // off the record
   let held = false;
   let holdEndedAt = -Infinity;
@@ -173,7 +178,7 @@ export function createController(deps: ControllerDeps): Controller {
   let whisperFrom: { person: Person | null; source: Source | null } = { person: null, source: null };   // what a whole whisper's answer came from
   let keptText: string | null = null;   // the words of a whisper kept with a tap, while its answer card is up: a newer whisper may take its place
   let hushedUntil = -Infinity;          // no whispers until then: a new session is told again
-  let touring = false;                  // the tour runs: on the sample inbox, hearing the whole conversation, keeping and counting nothing
+  let touring = false;                  // the tour runs: on the sample inbox, its session hearing the whole conversation, keeping and counting nothing
   // The promise whose words are still coming: up on the lens, kept with no card (another card is up), or swiped away
   // before it came, which keeps it from being kept at all.
   let pledgeFlow: 'up' | 'unseen' | 'forgotten' | null = null;
@@ -746,8 +751,13 @@ export function createController(deps: ControllerDeps): Controller {
     const c = card;
     const up = flow === 'up' && c.k === 'pledge' && c.state === 'writing';
     if ((!quiet || (up && c.asked)) && !asked.includes(p.id)) asked = [...asked, p.id];
+    if (p.from === 'talk' && clock.now() < playedUntil) {
+      // One played conversation's promise stands at a time: playing it again does not fill the list.
+      pledges = pledges.filter((x) => !played.has(x.id) || x.id === p.id);
+      played.add(p.id);
+    }
     // Every promise caught in the talk goes into today's trail; one from a message has its message there already.
-    if (keepPledge(p) && p.from === 'talk') keepTrail('pledge', flow === null ? '' : pledgeSaid, p.person, p.text);
+    if (keepPledge(p) && p.from === 'talk' && !played.has(p.id)) keepTrail('pledge', flow === null ? '' : pledgeSaid, p.person, p.text);
     if (up) show({ ...c, id: p.id, text: p.text, due: p.due, asked: c.asked || !quiet, state: 'whole' });
   }
 
@@ -776,9 +786,14 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   /** The open promises whose time has come, the oldest first. */
+  /** The open promises that are the wearer's own: all but those of a played conversation. */
+  function real(): Pledge[] {
+    return pledges.filter((p) => !played.has(p.id));
+  }
+
   function dueNow(): Pledge[] {
     const now = clock.now();
-    return pledges.filter((p) => p.due !== null && Date.parse(p.due) <= now).sort((a, b) => Date.parse(a.due ?? '') - Date.parse(b.due ?? ''));
+    return real().filter((p) => p.due !== null && Date.parse(p.due) <= now).sort((a, b) => Date.parse(a.due ?? '') - Date.parse(b.due ?? ''));
   }
 
   /** Whether nothing is going on: no finger down, no line, whisper or promise under way, no send out, and the lens the app's. */
@@ -805,7 +820,7 @@ export function createController(deps: ControllerDeps): Controller {
       at = Math.max(now, darkAt + quietFor(first));
       if (at <= now && !lensQuiet()) at = now + DUE_QUIET_MS;
     } else {
-      const times = pledges.flatMap((p) => (p.due === null ? [] : [Date.parse(p.due)])).filter((t) => t > now);
+      const times = real().flatMap((p) => (p.due === null ? [] : [Date.parse(p.due)])).filter((t) => t > now);
       if (times.length > 0) at = Math.min(...times);
     }
     if (at === null) return;
@@ -969,13 +984,14 @@ export function createController(deps: ControllerDeps): Controller {
     mode = e.mode;
     const relisten = e.listen !== listen;
     listen = e.listen;
-    voices = e.voices;
+    // The tour's own session hears the whole conversation; the ears and the phone keep the wearer's choice.
+    if (!touring) voices = e.voices;
     changed();
     if (relisten) deps.restyle();
     // A new session starts on the record and unhushed; tell it the wearer is still off it, and still hushed.
     if (record) session.send({ t: 'record', off: true });
     // A new session knows no promises: it is told the open ones.
-    if (pledges.length > 0) session.send({ t: 'pledges', open: pledges });
+    if (real().length > 0) session.send({ t: 'pledges', open: real() });
     if (clock.now() < hushedUntil) session.send({ t: 'hush' });
     if (card.k === 'error' && card.kind === 'offline') dark();
   }
@@ -1182,8 +1198,9 @@ export function createController(deps: ControllerDeps): Controller {
       case 'due':
         return pressDue(c, p);
       case 'incoming':
-        // What the wearer says next answers it; a tap only keeps it, and a swipe leaves it for later.
+        // What the wearer says next answers it; a tap only keeps it, and a swipe leaves it for later and tells the server it is gone.
         if (p === 'tap') return c.leaving === true ? keep(c) : undefined;
+        session.send({ t: 'closed' });
         return dark();
       case 'tour':
         return;
@@ -1282,9 +1299,9 @@ export function createController(deps: ControllerDeps): Controller {
   function pledgesChanged(): void {
     asked = asked.filter((id) => pledges.some((p) => p.id === id));
     changed();
-    session.send({ t: 'pledges', open: pledges });
+    session.send({ t: 'pledges', open: real() });
     if (keeps) {
-      void store.set('fidget.pledges', JSON.stringify(pledges));
+      void store.set('fidget.pledges', JSON.stringify(real()));
       void store.set('fidget.asked', JSON.stringify(asked));
     }
     armDue();
@@ -1385,7 +1402,8 @@ export function createController(deps: ControllerDeps): Controller {
       changed();
     },
     input,
-    say(text, who) {
+    say(text, who, fromPlay) {
+      if (fromPlay === true) playedUntil = clock.now() + PLAYED_MS;
       return session.send(who === undefined ? { t: 'say', text } : { t: 'say', text, heard: true, who });
     },
     setKey,

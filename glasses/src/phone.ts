@@ -13,7 +13,7 @@ export interface PhoneState {
   pledges: Pledge[];     // the open promises, in the order they were made
 }
 export interface PhoneActions {
-  say(text: string, who?: 'self' | 'other'): void;   // with who: a line heard in that voice, as in a conversation
+  say(text: string, who?: 'self' | 'other', played?: boolean): void;   // with who: a line heard in that voice, as in a conversation; played: a line of Play a conversation
   setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void; setRecord(off: boolean): void;
   setPicked(picked: string[] | 'all'): void; clearTrail(): void;
   again(): void;   // Fidget shows the app again, from the glasses part
@@ -194,8 +194,8 @@ export function mountPhone(
     let at = 0;
     for (const line of lines) {
       at += line.after;
-      if (at === 0) actions.say(line.say, line.who);
-      else setTimeout(() => actions.say(line.say, line.who), at);
+      if (at === 0) actions.say(line.say, line.who, true);
+      else setTimeout(() => actions.say(line.say, line.who, true), at);
     }
     setTimeout(() => {
       playButton.disabled = false;
@@ -204,7 +204,7 @@ export function mountPhone(
   });
   // A conversation can only be followed while he hears the whole of it, so the button shows only then.
   const sayNote = el('p', { class: 'fp-note' }, SAY_NOTE.always);
-  const playNote = el('p', { class: 'fp-note' }, 'You and a friend talk. Fidget whispers what he knows.');
+  const playNote = el('p', { class: 'fp-note' }, 'You and a friend talk. Fidget whispers what he knows and catches a promise, just to show you.');
   const tryIt = el(
     'section',
     { class: 'fp-section', 'data-section': 'try' },

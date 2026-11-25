@@ -398,6 +398,19 @@ describe('the ears: the whole conversation', () => {
     expect(sent.every((chunk) => chunk.every((b) => b === 9))).toBe(true);
   });
 
+  it('with only the wearer\'s voice, a frame tagged as another voice is silence even while the temple is held: it never leaves the phone', () => {
+    for (const listen of ['always', 'hold'] as const) {
+      const { ears, sent, voices, clock } = setup();
+      ears.want({ ...MINE, listen, held: true });
+      run(ears, voice(3200, 9), 'other');
+      ears.frame(voice(320, 9), 'self');
+      clock.advance(CHUNK_MS);
+      expect(voices.every((v) => v === 'self')).toBe(true);
+      expect(sent.slice(0, 3)).toEqual([new Uint8Array(3200), new Uint8Array(3200), new Uint8Array(3200)]);
+      expect(sent[3]).toEqual(voice(320, 9));
+    }
+  });
+
   it('in hold to talk, a frame tagged as another voice in the tail after the hold is still sent as silence', async () => {
     const { ears, sent, clock } = setup();
     ears.want({ ...ON, listen: 'hold', held: true });

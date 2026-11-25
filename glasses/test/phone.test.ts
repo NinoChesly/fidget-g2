@@ -167,7 +167,7 @@ describe('mountPhone', () => {
     expect(chips()).toEqual(['Who did I talk to last?', 'What did I miss?', 'How far away is the moon?']);
     page.update(base);
     expect(chips()).toEqual(sample);
-    expect(visibleText(tryIt)).toEqual(['Say it', 'Or just say it with your glasses on.', ...sample, 'Play a conversation', 'You and a friend talk. Fidget whispers what he knows.']);
+    expect(visibleText(tryIt)).toEqual(['Say it', 'Or just say it with your glasses on.', ...sample, 'Play a conversation', 'You and a friend talk. Fidget whispers what he knows and catches a promise, just to show you.']);
     for (const chip of tryIt.querySelectorAll('.fp-chip')) expect(chip.getAttribute('type')).toBe('button');
   });
 
@@ -176,7 +176,7 @@ describe('mountPhone', () => {
     const tryIt = section(root, 'try');
     page.update({ ...base, voices: 'mine' });
     expect(visibleText(tryIt)).not.toContain('Play a conversation');
-    expect(visibleText(tryIt)).not.toContain('You and a friend talk. Fidget whispers what he knows.');
+    expect(visibleText(tryIt)).not.toContain('You and a friend talk. Fidget whispers what he knows and catches a promise, just to show you.');
     expect(visibleText(tryIt)).toContain('Or just say it with your glasses on.');
     page.update({ ...base, listen: 'hold' });
     expect(visibleText(tryIt)).not.toContain('Play a conversation');
@@ -425,12 +425,14 @@ describe('mountPhone', () => {
       const tryIt = section(root, 'try');
       const play = button(tryIt, 'Play a conversation');
       expect(play.getAttribute('type')).toBe('button');
-      expect(visibleText(tryIt)).toContain('You and a friend talk. Fidget whispers what he knows.');
+      expect(visibleText(tryIt)).toContain('You and a friend talk. Fidget whispers what he knows and catches a promise, just to show you.');
       play.click();
-      expect(actions.say).toHaveBeenLastCalledWith('Are you coming to the match with Jonas later?', 'self');
+      // Every line goes out marked as played: what comes of it is shown, and kept nowhere.
+      expect(actions.say).toHaveBeenLastCalledWith('Are you coming to the match with Jonas later?', 'self', true);
       expect(play.disabled).toBe(true);
       expect(play.textContent).toBe('Playing…');
       vi.advanceTimersByTime(30_000);
+      expect(actions.say.mock.calls.every(([, , played]) => played === true)).toBe(true);
       const said = actions.say.mock.calls.map(([text, who]) => [text, who]);
       expect(said).toEqual([
         ['Are you coming to the match with Jonas later?', 'self'],
@@ -447,7 +449,7 @@ describe('mountPhone', () => {
       play.click();
       vi.advanceTimersByTime(30_000);
       expect(actions.say.mock.calls.map(([, who]) => who)).toEqual(['self', 'other', 'self', 'other', 'self']);
-      expect(actions.say.mock.calls.at(-1)).toEqual(["I'll send you the photos tonight.", 'self']);
+      expect(actions.say.mock.calls.at(-1)).toEqual(["I'll send you the photos tonight.", 'self', true]);
       expect(actions.say.mock.calls.flat().join(' ')).not.toContain('Jonas');
     } finally {
       vi.useRealTimers();

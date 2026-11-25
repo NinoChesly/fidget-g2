@@ -1947,7 +1947,7 @@ describe('a new message', () => {
     expect(h.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist: null });
   });
 
-  it('stays for the time to read its message and its gist, then dims, a tap keeps it, and a swipe closes it', async () => {
+  it('stays for the time to read its message and its gist, then dims, a tap keeps it, and a swipe closes it and tells the server', async () => {
     const h = await ready();
     const gist = 'She needs the headcount by noon.';
     h.c.event({ ...INCOMING, gist } as ServerEvent);
@@ -1966,7 +1966,8 @@ describe('a new message', () => {
       g.c.event(INCOMING);
       g.c.input({ t });
       expect(g.card().k).toBe('dark');
-      expect(g.written).toEqual([]);
+      // The server stops counting her message as up, so nothing he says next becomes an answer to her.
+      expect(g.written).toEqual([{ t: 'closed' }]);
     }
   });
 
@@ -2797,6 +2798,21 @@ describe('the tour', () => {
     expect(h.reconnects).toBe(2);
   });
 
+  it('keeps the wearer\'s Only my voice for the ears and the phone through the tour, though the tour\'s own session hears the whole conversation', async () => {
+    const h = harness({ stored: { 'fidget.voices': 'mine' } });
+    await h.c.start();
+    h.c.event({ ...READY, voices: 'mine' });
+    h.c.tour(true);
+    h.c.event(READY);   // the tour's session, told no voices, hears the whole conversation
+    expect(h.ears().voices).toBe('mine');
+    expect(h.phone().voices).toBe('mine');
+    h.c.tour(false);
+    expect(h.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', voices: 'mine' });
+    h.c.event({ ...READY, voices: 'mine' });
+    expect(h.ears().voices).toBe('mine');
+    expect(h.phone().voices).toBe('mine');
+  });
+
   it('does not reconnect when the wearer is already on the sample inbox, its first new message come, with the whole conversation and nobody picked', async () => {
     const h = await ready();
     h.c.event({ t: 'incoming', person: mia, message: TABLE, gist: null });
@@ -2922,6 +2938,33 @@ describe('a promise heard', () => {
     expect(k.card()).toMatchObject({ k: 'pledge', state: 'whole' });
     lasts(k, readMs([LEO_TEXT]), 'pledge');
     expect(k.phone().pledges).toHaveLength(1);
+  });
+
+  it('shows a promise from a played conversation on the lens and the phone page, but stores it nowhere, trails it not and never brings it back', async () => {
+    const h = await ready({ now: NOON });
+    const photos = pledge({ text: 'Send them the photos tonight.', name: null, due: '2026-11-25T18:00:00+02:00' });
+    h.c.say("I'll send you the photos tonight.", 'self', true);
+    expect(h.written.at(-1)).toEqual({ t: 'say', text: "I'll send you the photos tonight.", heard: true, who: 'self' });
+    h.clock.advance(1500);
+    heard(h, photos, true, "I'll send you the photos tonight.");
+    expect(h.card()).toMatchObject({ k: 'pledge', id: 'p1', state: 'whole' });
+    expect(h.phone().pledges).toEqual([photos]);
+    expect(stored(h)).toEqual([]);
+    expect(toldServer(h)).toEqual({ t: 'pledges', open: [] });
+    expect(h.phone().trail).toEqual([]);
+    h.c.shown();
+    h.clock.advance(7 * 3_600_000);
+    expect(h.cards.some((c) => c.k === 'due')).toBe(false);
+    // Played again, it takes the place of the one before.
+    h.c.say("I'll send you the photos tonight.", 'self', true);
+    heard(h, { ...photos, id: 'p9' }, true, "I'll send you the photos tonight.");
+    expect(h.phone().pledges).toEqual([{ ...photos, id: 'p9' }]);
+    // A promise said later, not from the played lines, is kept as ever, and the played one stays out of what is stored.
+    h.clock.advance(60_000);
+    heard(h, pledge({ id: 'p2' }));
+    expect(stored(h)).toEqual([pledge({ id: 'p2' })]);
+    expect(toldServer(h)).toEqual({ t: 'pledges', open: [pledge({ id: 'p2' })] });
+    expect(h.phone().pledges).toEqual([{ ...photos, id: 'p9' }, pledge({ id: 'p2' })]);
   });
 
   it('keeps a promise with no pledging before it, from a message, with no card and no line in the trail', async () => {

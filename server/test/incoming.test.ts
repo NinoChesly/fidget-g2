@@ -185,6 +185,18 @@ describe('a bare answer to a new message on the lens', () => {
     expect(of(friend.events, 'draft')).toEqual([]);
   });
 
+  it('asks nothing of her once the wearer swiped her card away', async () => {
+    const s = await rig({ judge: { ...NONE, replies: 0.9 }, lines: [{ words: ['Sure, sounds good, see you there.'] }] });
+    await s.clock.advance(20_000);
+    expect(of(s.events, 'incoming')).toHaveLength(1);
+    await s.session.onText('{"t":"closed"}');
+    await s.session.onText(heard('Sure, sounds good, see you there.'));
+    await flush();
+    expect(judgeCalls(s.fetch)[0].questions.replies).toBeUndefined();
+    expect(of(s.events, 'draft')).toEqual([]);
+    expect(of(s.events, 'dismiss')).toEqual([]);
+  });
+
   it('writes to whoever a tell names, not to her', async () => {
     const s = await rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna', replies: 0.7 } });
     await s.clock.advance(20_000);

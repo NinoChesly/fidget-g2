@@ -24,6 +24,10 @@
     "CALL_BUDGET": "40",
     "OPENS_PER_MINUTE": "60",
     "JEV_SAMPLE_TOKENS_PER_DAY": "25000000",
+    // Seconds of the sample inbox's audio that go to speech to text in one UTC day: from one address (3 hours),
+    // and from everyone together (100 hours). Past either, the session ends as the sample inbox resting.
+    "SAMPLE_AUDIO_SECS_PER_ADDRESS": "10800",
+    "SAMPLE_AUDIO_SECS_PER_DAY": "360000",
     "STT_STRATEGY": "vad",
     "STT_MODEL": "scribe_v2_realtime",
     "STT_SILENCE_SECS": "0.3",

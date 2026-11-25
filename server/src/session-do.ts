@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from './engine/session';
 import { numberVar, type Env } from './env';
-import { guardedJevCap } from './meter';
+import { guardedCap } from './meter';
 import type { Connect, SocketLike, SttOptions } from './stt/scribe';
 import { anthropicClient } from './writer/claude';
 
@@ -55,6 +55,7 @@ export class SessionDO extends DurableObject<Env> {
     server.binaryType = 'arraybuffer';
 
     const meter = env.METER.getByName('meter');
+    const address = request.headers.get('CF-Connecting-IP') ?? 'local';
     const emit = (e: ServerEvent): void => {
       try { server.send(JSON.stringify(e)); } catch { /* the socket is gone */ }
     };
@@ -71,7 +72,8 @@ export class SessionDO extends DurableObject<Env> {
       sampleOff: env.SAMPLE_OFF === '1' || env.SAMPLE_OFF === 'true',
       callBudget: numberVar(env.CALL_BUDGET, 40),
       hedgeMs: numberVar(env.HEDGE_MS, 900),
-      jevAllowed: guardedJevCap((tokens) => meter.jev(tokens)),
+      jevAllowed: guardedCap((tokens) => meter.jev(tokens)),
+      audioAllowed: guardedCap((secs) => meter.audio(address, secs)),
       connect,
       sttKey: env.ELEVENLABS_API_KEY,
       stt: sttFrom(env),

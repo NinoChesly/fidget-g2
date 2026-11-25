@@ -54,6 +54,9 @@ describe('parseClientMessage', () => {
   it('takes a keep: the card that is up was kept', () => {
     expect(parseClientMessage('{"t":"keep"}')).toEqual({ t: 'keep' });
   });
+  it('takes a closed: the new message on the lens was swiped away', () => {
+    expect(parseClientMessage('{"t":"closed"}')).toEqual({ t: 'closed' });
+  });
   it('takes the same picked on hello, and leaves it out when it is not given', () => {
     const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC' };
     expect(parseClientMessage(JSON.stringify({ ...hello, picked: ['s_leo'] }))).toEqual({ ...hello, picked: ['s_leo'] });
