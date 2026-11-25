@@ -134,6 +134,22 @@ describe('a session', () => {
     expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
   });
 
+  it('sends a reply he suggested only on send, and her message brought up to be answered sends nothing at all', async () => {
+    const s = await sample({ ...MIA_TELL, words: ['Stuck in traffic, twenty minutes.'] });
+    await s.session.onText(say('Reply to Mia.'));
+    const draft = drafts(s.events)[0];
+    expect(draft).toMatchObject({ suggested: true, answers: { text: 'Are you on your way?' } });
+    await s.clock.advance(10_000);
+    expect(s.inboxSends).toHaveLength(0);
+    await s.session.onText(send(draft.id));
+    expect(s.inboxSends).toEqual([{ chat: 's_mia', text: 'Stuck in traffic, twenty minutes.', key: draft.id }]);
+    const none = await sample({ ...MIA_TELL, words: ['Nothing to suggest.'] });
+    await none.session.onText(say('Reply to Mia.'));
+    await none.clock.advance(10_000);
+    expect(kinds(none.events)).toContain('incoming');
+    expect(none.inboxSends).toHaveLength(0);
+  });
+
   it('never sends for an id it does not hold, or after a minute', async () => {
     const s = await sample(MIA_TELL);
     await s.session.onText(say('Tell Mia I am ten minutes late.'));

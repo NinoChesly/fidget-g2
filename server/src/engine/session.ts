@@ -93,7 +93,7 @@ export class Session {
 
   // the talk he follows: in memory only, never logged
   readonly talk: Talk;
-  private readonly talkBefore = new WeakMap<Turn, { talk: TalkLine[]; lastSelf: number | null }>();   // the talk as it was when a line ended, until it is judged
+  private readonly talkBefore = new WeakMap<Turn, { talk: TalkLine[]; lastSelf: number | null; all?: TalkLine[] }>();   // the talk as it was when a line ended, until it is judged
   private readonly heardBy = new WeakMap<Turn, string>();   // the heard words of a line in the wearer's voice, by its turn
   private drafted: string | null = null;                     // the heard words that wrote the draft that waits, if it was heard
   private before: (Before & { who: Voice; at: number }) | null = null;   // the last answer that went out, for 15 seconds, for a line that follows on from it
@@ -285,7 +285,10 @@ export class Session {
       const sample = m.mode === 'sample';
       const jev = createJev({ key: this.deps.jevKey, fetch, ...(sample ? { onTokens: (t: number) => this.tokens(t) } : {}) });
       const writer = createWriter({ client: this.countedAnthropic(), zone: m.zone, hedgeMs: this.deps.hedgeMs });
-      this.turnDeps = { inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId, pledges: () => this.open };
+      this.turnDeps = {
+        inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId, pledges: () => this.open,
+        after: (ms, fn) => { const h = this.timer(fn, ms); return () => this.untimer(h); },
+      };
       this.inbox = inbox;
       this.mode = m.mode;
       this.listen = m.listen;
@@ -368,6 +371,7 @@ export class Session {
     const before = this.before;
     return {
       talk: (said?.talk ?? []).filter((l) => this.hears(l.who)), shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
+      talk90: (said?.all ?? said?.talk ?? []).filter((l) => this.hears(l.who)),
       hushed: now < this.hushedUntil, busy: this.inTheWay(turn),
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
       incoming: this.shows() === 'incoming' ? this.came : null,
@@ -522,7 +526,7 @@ export class Session {
    * A heard line, in either voice, joins the talk he follows; a typed one does not.
    */
   private async line(text: string, held: boolean, started: Turn | null = null, who: Voice = 'self', heard = false): Promise<void> {
-    const before = { talk: this.talk.recent(), lastSelf: this.talk.lastSelf() };
+    const before = { talk: this.talk.recent(), lastSelf: this.talk.lastSelf(), all: this.talk.all() };
     if (heard && text.trim() !== '') this.talk.add(who, text.trim());
     const words = text.trim().split(/\s+/).filter(Boolean).length;
     if (words === 0 || (words < 2 && !held && !onlyName(text))) {
@@ -632,6 +636,12 @@ export class Session {
         }
         break;
       }
+      case 'asked':
+        // Asked to reply with nothing to suggest: their message is up as a new message is, and the next words answer it.
+        this.see(end.person);
+        this.show('incoming', [end.message.text]);
+        this.came = { person: end.person, text: end.message.text };
+        break;
       case 'pledge':
       case 'nothing':
         break;

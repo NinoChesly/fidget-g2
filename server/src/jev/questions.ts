@@ -128,6 +128,30 @@ function personQuestion(people: InboxPerson[]): JevQuestion {
   };
 }
 
+/** A stable option key for a name said in the talk: the name with non-word characters as _. */
+export function talkKey(name: string): string {
+  return `talk_${name.replace(/\W/g, '_')}`;
+}
+
+/** For a line that names nobody, with nobody on the lens: which of the people named in the talk just before it the line means. */
+function talkPersonQuestion(names: string[]): JevQuestion {
+  const criteria: Record<string, string> = {};
+  for (const n of names) criteria[talkKey(n)] = `The line means ${quoted(n)}, named in the talk just before it, as he, she, him, her or them.`;
+  criteria.none = 'The line means nobody named in the talk, or it is not clear who it means.';
+  return {
+    type: 'choice',
+    instructions: 'The line names nobody. Which person named in the talk just before it does the viewer mean in it, if any?',
+    criteria,
+  };
+}
+
+/** The known full names said in the talk, newest first, each once. */
+export function namesInTalk(talk: TalkLine[], names: string[]): string[] {
+  const out: string[] = [];
+  for (const l of [...talk].reverse()) for (const n of candidateNames(l.text, names)) if (!out.includes(n)) out.push(n);
+  return out;
+}
+
 const FOR_FIDGET_HOW =
   ' The assistant has no wake word. A line is for it when it asks what a person the viewer knows wrote, or asks for a fact that person sent' +
   ' (a time, place, number, plan, booking or password), even without the words "said" or "wrote".' +
@@ -281,6 +305,7 @@ export function judgeQuestions(
   more: {
     other?: boolean; before?: { question: string; answer: string; tell?: boolean } | null; incoming?: { name: string; text: string } | null;
     draft?: { name: string; text: string } | null;
+    talk?: string[];   // the people named in the talk, offered in place of `people` for a line that names nobody
   } = {},
 ): Record<string, JevQuestion> {
   return {
@@ -288,7 +313,7 @@ export function judgeQuestions(
     named: NAMED_QUESTION,
     verb: { type: 'choice', instructions: 'What does the viewer want the assistant to do?', criteria: { ...VERB_CRITERIA } },
     about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA } },
-    person: personQuestion(people),
+    person: more.talk && more.talk.length > 0 ? talkPersonQuestion(more.talk) : personQuestion(people),
     answerable: ANSWERABLE_QUESTION,
     pledge: PLEDGE_QUESTION,
     ...(more.other ? { same_talk: SAME_TALK_QUESTION } : {}),

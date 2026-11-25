@@ -512,3 +512,46 @@ describe('what the judge is told is on the lens', () => {
     expect(judgeCalls(s.fetch).at(-1)?.state.shows).toBe('A new message that came in is on the lens.');
   });
 });
+
+describe('asked to reply with nothing to suggest', () => {
+  const heard = (text: string) => JSON.stringify({ t: 'say', text, heard: true, who: 'self' });
+  const ON_YOUR_WAY = 'Are you on your way?';
+
+  it('her newest message comes up as a new message does, and the next words become the draft to her, answering it', async () => {
+    const s = await rig({ hello: { picked: [] }, judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, lines: [{ words: ['Nothing to suggest.'] }, { words: ['Twenty minutes, sorry!'] }] });
+    await s.session.onText(say('Reply to Mia.'));
+    expect(of(s.events, 'incoming')).toEqual([{ t: 'incoming', person: MIA, message: expect.objectContaining({ text: ON_YOUR_WAY, mine: false }), gist: null, asked: true }]);
+    expect(of(s.events, 'draft')).toEqual([]);
+    s.script.judge = { for_fidget: 0.1, verb: 'none', person: 'none', replies: 0.9 };
+    await s.session.onText(heard('Twenty minutes, sorry!'));
+    expect(judgeCalls(s.fetch).at(-1)!.questions.replies.instructions).toContain(`«${ON_YOUR_WAY}»`);
+    const [draft] = of(s.events, 'draft');
+    expect(draft).toMatchObject({ person: MIA, text: 'Twenty minutes, sorry!', answers: { text: ON_YOUR_WAY } });
+    expect(draft).not.toHaveProperty('suggested');
+    const k = s.events.map((e) => e.t);
+    expect(k.indexOf('replying')).toBeLessThan(k.indexOf('draft'));
+  });
+
+  it('a swipe on her message puts it away as any new message', async () => {
+    const s = await rig({ hello: { picked: [] }, judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, lines: [{ words: ['Nothing to suggest.'] }] });
+    await s.session.onText(say('Reply to Mia.'));
+    await s.session.onText('{"t":"closed"}');
+    s.script.judge = { for_fidget: 0.1, verb: 'none', person: 'none', replies: 0.9 };
+    await s.session.onText(heard('Twenty minutes, sorry!'));
+    expect(judgeCalls(s.fetch).at(-1)!.questions.replies).toBeUndefined();
+  });
+
+  it('the writer of a suggestion and of a message to send gets all the talk of the last 90 seconds, not only its last six lines', async () => {
+    const s = await rig({ hello: { picked: [] }, judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, lines: [{ words: ['Skip.'] }] });
+    const said = ['We are meeting at the boathouse.', 'Lovely.', 'Is it far?', 'Not really.', 'Good.', 'Nice day.', 'Yes.', 'Very.'];
+    for (const line of said) {
+      await s.session.onText(heard(line));
+      await s.clock.advance(5_000);
+    }
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
+    const asked = s.anthropic.calls.length;
+    await s.session.onText(say("Tell Mia where we're meeting."));
+    const user = JSON.stringify(s.anthropic.calls.slice(asked)[0]);
+    for (const line of said) expect(user).toContain(line);
+  });
+});
