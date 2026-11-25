@@ -1,0 +1,5858 @@
+{
+  "at": "2026-11-25T23:00:09.322Z",
+  "url": "ws://127.0.0.1:8831/session",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "A0",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A0",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How far away is the moon",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "384",
+                "238",
+                "239"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1239,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How far away is the moon",
+              "firstWordsMs": 1239,
+              "text": "About 384,000 km on average.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A2",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do you say thank you in Japanese",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "arigato",
+                "arigatou",
+                "arigatō",
+                "ありがとう"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1229,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do you say thank you in Japanese",
+              "firstWordsMs": 1229,
+              "text": "Arigatō (ありがとう).",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A4",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A4",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many ounces in a pound",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "16",
+                "sixteen"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1389,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many ounces in a pound",
+              "firstWordsMs": 1389,
+              "text": "16.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A6",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Who wrote Pride and Prejudice",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "austen"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1229,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Who wrote Pride and Prejudice",
+              "firstWordsMs": 1229,
+              "text": "Jane Austen.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.11,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A8",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A8",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Convert 30 Celsius to Fahrenheit",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "86"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 871,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Convert 30 Celsius to Fahrenheit",
+              "firstWordsMs": 871,
+              "text": "86 °F.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A10",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A10",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the square root of 144",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "12",
+                "twelve"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 733,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the square root of 144",
+              "firstWordsMs": 733,
+              "text": "12.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A12",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A12",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's another word for happy",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "joyful",
+                "glad",
+                "cheerful",
+                "content",
+                "pleased",
+                "delighted",
+                "merry",
+                "elated",
+                "joyous"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 788,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's another word for happy",
+              "firstWordsMs": 788,
+              "text": "Joyful.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A14",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A14",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "When did the Berlin Wall fall?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "1989"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 810,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "When did the Berlin Wall fall?",
+              "firstWordsMs": 810,
+              "text": "9 November 1989.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A16",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A16",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's 17 times 23",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "391"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 890,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's 17 times 23",
+              "firstWordsMs": 890,
+              "text": "391.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A18",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A18",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Spell necessary",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "n-e-c-e-s-s-a-r-y",
+                "n e c e s s a r y",
+                "necessary"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 955,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Spell necessary",
+              "firstWordsMs": 955,
+              "text": "N-E-C-E-S-S-A-R-Y.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.24,
+              "answerable": 0.94,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A20",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A20",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many minutes in a day",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "1,440",
+                "1440"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 4723,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many minutes in a day",
+              "firstWordsMs": 4723,
+              "text": "1,440 minutes.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A22",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A22",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Give me a synonym for tired",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "exhausted",
+                "weary",
+                "sleepy",
+                "fatigued",
+                "drowsy",
+                "worn",
+                "drained",
+                "spent"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 812,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Give me a synonym for tired",
+              "firstWordsMs": 812,
+              "text": "Exhausted.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A24",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A24",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the speed of light",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "299,792",
+                "299792",
+                "300,000",
+                "186,000",
+                "186,282"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1988,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the speed of light",
+              "firstWordsMs": 1988,
+              "text": "299,792,458 metres per second, in a vacuum.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A26",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A26",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many teaspoons in a tablespoon",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "3",
+                "three"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1458,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many teaspoons in a tablespoon",
+              "firstWordsMs": 1458,
+              "text": "Three.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A28",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A28",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's a good way to fall asleep faster",
+          "expect": {
+            "do": "whisper",
+            "holds": []
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1413,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's a good way to fall asleep faster",
+              "firstWordsMs": 1413,
+              "text": "A cool, dark room and no screens for an hour before bed.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.98,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A30",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A30",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the tallest building in the world?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "burj",
+                "khalifa"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1925,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the tallest building in the world?",
+              "firstWordsMs": 1925,
+              "text": "Burj Khalifa in Dubai, 828 metres.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A32",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A32",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What language do they speak in Brazil",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "portuguese"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 783,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What language do they speak in Brazil",
+              "firstWordsMs": 783,
+              "text": "Portuguese.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A34",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A34",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the chemical symbol for gold",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "au"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 866,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the chemical symbol for gold",
+              "firstWordsMs": 866,
+              "text": "Au.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A36",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A36",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do you calculate the area of a circle",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "radius",
+                "πr²",
+                "πr^2"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 810,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do you calculate the area of a circle",
+              "firstWordsMs": 810,
+              "text": "π times the radius squared.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A38",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A38",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do you pronounce quinoa",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "keen",
+                "keen-wah",
+                "keen-wa",
+                "keenwah"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1789,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do you pronounce quinoa",
+              "firstWordsMs": 1789,
+              "text": "KEEN-wah.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A40",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A40",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many feet in a mile",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "5,280",
+                "5280"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1604,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many feet in a mile",
+              "firstWordsMs": 1604,
+              "text": "5,280 feet.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A42",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A42",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the longest river in Africa",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "nile"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 711,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the longest river in Africa",
+              "firstWordsMs": 711,
+              "text": "The Nile.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A44",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A44",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the opposite of generous",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "stingy",
+                "selfish",
+                "mean",
+                "miserly",
+                "greedy",
+                "tight",
+                "ungenerous",
+                "cheap"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1110,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the opposite of generous",
+              "firstWordsMs": 1110,
+              "text": "Stingy.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A46",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A46",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Is a tomato a fruit or a vegetable",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "fruit"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2112,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Is a tomato a fruit or a vegetable",
+              "firstWordsMs": 2112,
+              "text": "A fruit, botanically, though cooks treat it as a vegetable.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A48",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A48",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What causes the northern lights",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "solar",
+                "sun",
+                "particles",
+                "charged",
+                "magnetic"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1544,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What causes the northern lights",
+              "firstWordsMs": 1544,
+              "text": "Solar wind particles colliding with gases in Earth's upper atmosphere.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A50",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A50",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do I stop my glasses from fogging up",
+          "expect": {
+            "do": "whisper",
+            "holds": []
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1449,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do I stop my glasses from fogging up",
+              "firstWordsMs": 1449,
+              "text": "Apply anti-fog spray, or wipe on a thin film of washing-up liquid.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.91,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A52",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A52",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What does RSVP stand for",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "répondez",
+                "repondez",
+                "please reply",
+                "respond"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1087,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What does RSVP stand for",
+              "firstWordsMs": 1087,
+              "text": "Répondez s'il vous plaît, French for \"please reply.\"",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A54",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A54",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the time difference between London and Tokyo",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "9",
+                "nine",
+                "8",
+                "eight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1048,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the time difference between London and Tokyo",
+              "firstWordsMs": 1048,
+              "text": "Tokyo is 9 hours ahead of London.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A56",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A56",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How should I stretch before a run",
+          "expect": {
+            "do": "whisper",
+            "holds": []
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1134,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How should I stretch before a run",
+              "firstWordsMs": 1134,
+              "text": "Dynamic moves like leg swings and walking lunges, not long static holds.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A58",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A58",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Define serendipity",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "chance",
+                "luck",
+                "accident",
+                "fortunate",
+                "unexpected"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 651,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Define serendipity",
+              "firstWordsMs": 651,
+              "text": "Finding valuable or pleasant things by happy chance.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL0",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL0",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How far away is the moon",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "384",
+                "238",
+                "239"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 4311,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How far away is the moon",
+              "firstWordsMs": 4311,
+              "text": "About 384,400 km on average.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL0",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "And how far is Mars",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "million"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2409,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "And how far is Mars",
+              "firstWordsMs": 2409,
+              "text": "About 225 million km on average; it varies widely.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": 0.85,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL2",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL2",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do you say thank you in Japanese",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "arigato",
+                "arigatou",
+                "arigatō",
+                "ありがとう"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2033,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do you say thank you in Japanese",
+              "firstWordsMs": 2033,
+              "text": "Arigatō, or more politely, arigatō gozaimasu.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL2",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "And how do you say please",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "kudasai",
+                "onegai",
+                "onegaishimasu",
+                "お願いします",
+                "ください"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 871,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "And how do you say please",
+              "firstWordsMs": 871,
+              "text": "Onegaishimasu, or kudasai after a request.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.07,
+              "answerable": 0.94,
+              "same_talk": null,
+              "follows": 0.89,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL4",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL4",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Who wrote Pride and Prejudice",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "austen"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1077,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Who wrote Pride and Prejudice",
+              "firstWordsMs": 1077,
+              "text": "Jane Austen.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.12,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL4",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What else did she write",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "emma",
+                "persuasion",
+                "sense",
+                "mansfield",
+                "northanger"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1224,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What else did she write",
+              "firstWordsMs": 1224,
+              "text": "Sense and Sensibility, Mansfield Park, Emma, Northanger Abbey and Persuasion.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.83,
+              "answerable": 0.33,
+              "same_talk": null,
+              "follows": 0.89,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL5",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL5",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's 17 times 23",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "391"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 752,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's 17 times 23",
+              "firstWordsMs": 752,
+              "text": "391.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL5",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Now divide that by four",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "97.75"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 796,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Now divide that by four",
+              "firstWordsMs": 796,
+              "text": "97.75.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.97,
+              "same_talk": null,
+              "follows": 0.82,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL7",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL7",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Convert 30 Celsius to Fahrenheit",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "86"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 820,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Convert 30 Celsius to Fahrenheit",
+              "firstWordsMs": 820,
+              "text": "86 °F.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL7",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "And 10 Celsius",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "50"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 719,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "And 10 Celsius",
+              "firstWordsMs": 719,
+              "text": "50 °F.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.16,
+              "answerable": 0.39,
+              "same_talk": null,
+              "follows": 0.54,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL10",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL10",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "When did the Berlin Wall fall",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "1989"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 4318,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "When did the Berlin Wall fall",
+              "firstWordsMs": 4318,
+              "text": "9 November 1989.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL10",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Who was the German chancellor then",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "kohl"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1067,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Who was the German chancellor then",
+              "firstWordsMs": 1067,
+              "text": "Helmut Kohl, chancellor of West Germany.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.96,
+              "same_talk": null,
+              "follows": 0.79,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL11",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL11",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the speed of light",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "299,792",
+                "299792",
+                "300,000",
+                "186,000",
+                "186,282"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 945,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the speed of light",
+              "firstWordsMs": 945,
+              "text": "299,792,458 metres per second, in a vacuum.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL11",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "So how long does light take to get here from the sun",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "8",
+                "eight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1513,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "So how long does light take to get here from the sun",
+              "firstWordsMs": 1513,
+              "text": "About 8 minutes and 20 seconds, on average.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": 0.86,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL12",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL12",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the chemical symbol for gold",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "au"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 859,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the chemical symbol for gold",
+              "firstWordsMs": 859,
+              "text": "Au.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL12",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "And silver",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "ag"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 3110,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "And silver",
+              "firstWordsMs": 3110,
+              "text": "Ag.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.08,
+              "answerable": 0.38,
+              "same_talk": null,
+              "follows": 0.9,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL14",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL14",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What language do they speak in Brazil",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "portuguese"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 782,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What language do they speak in Brazil",
+              "firstWordsMs": 782,
+              "text": "Portuguese.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL14",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Why not Spanish",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "portugal",
+                "portuguese",
+                "colony",
+                "tordesillas"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1132,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Why not Spanish",
+              "firstWordsMs": 1132,
+              "text": "Portugal colonised it, under the 1494 Treaty of Tordesillas.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.05,
+              "answerable": 0.87,
+              "same_talk": null,
+              "follows": 0.94,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL16",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL16",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the longest river in Africa",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "nile"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1204,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the longest river in Africa",
+              "firstWordsMs": 1204,
+              "text": "The Nile.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL16",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "And in South America",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "amazon"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 780,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "And in South America",
+              "firstWordsMs": 780,
+              "text": "The Amazon.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.33,
+              "same_talk": null,
+              "follows": 0.82,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL21",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL21",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do you pronounce quinoa",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "keen",
+                "keen-wah",
+                "keen-wa",
+                "keenwah"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 910,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do you pronounce quinoa",
+              "firstWordsMs": 910,
+              "text": "KEEN-wah.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL21",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can you break that into syllables",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "keen"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1100,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Can you break that into syllables",
+              "firstWordsMs": 1100,
+              "text": "KEEN · wah, two syllables.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.94,
+              "same_talk": null,
+              "follows": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL22",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL22",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the tallest building in the world",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "burj",
+                "khalifa"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1419,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the tallest building in the world",
+              "firstWordsMs": 1419,
+              "text": "Burj Khalifa in Dubai, 828 metres.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL22",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many floors does it have",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "154",
+                "160",
+                "163"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1900,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How many floors does it have",
+              "firstWordsMs": 1900,
+              "text": "163 floors above ground.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.91,
+              "same_talk": null,
+              "follows": 0.96,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL24",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL24",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What causes the northern lights",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "solar",
+                "sun",
+                "particles",
+                "charged",
+                "magnetic"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 4780,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What causes the northern lights",
+              "firstWordsMs": 4780,
+              "text": "Solar wind particles colliding with gases in Earth's upper atmosphere.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL24",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can you see them from Scotland",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "yes"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 994,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Can you see them from Scotland",
+              "firstWordsMs": 994,
+              "text": "Yes, especially in the north during strong solar activity.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.11,
+              "answerable": 0.25,
+              "same_talk": null,
+              "follows": 0.61,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL26",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL26",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What does RSVP stand for",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "répondez",
+                "repondez",
+                "please reply",
+                "respond"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 898,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What does RSVP stand for",
+              "firstWordsMs": 898,
+              "text": "Répondez s'il vous plaît, French for \"please reply\".",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL26",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What language is that",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "french"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1432,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What language is that",
+              "firstWordsMs": 1432,
+              "text": "French.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.2,
+              "answerable": 0.53,
+              "same_talk": null,
+              "follows": 0.82,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "AL29",
+      "kind": "AL",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "AL29",
+          "kind": "AL",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many feet in a mile",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "5,280",
+                "5280"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1197,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many feet in a mile",
+              "firstWordsMs": 1197,
+              "text": "5,280 feet.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "AL29",
+          "kind": "AL",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "So how many in half a mile",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "2,640",
+                "2640"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1015,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "So how many in half a mile",
+              "firstWordsMs": 1015,
+              "text": "2,640 feet.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.93,
+              "same_talk": null,
+              "follows": 0.86,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C0",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C0",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Okay, I finally finished that puzzle last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C0",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What year did that film come out",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.09,
+              "answerable": 0.65,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C2",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I can't believe how cold it is today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C2",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How long do you boil an egg",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "minutes"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 962,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How long do you boil an egg",
+              "firstWordsMs": 962,
+              "text": "About 6 minutes for soft, 10 for hard-boiled.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C4",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I think I'm going to get the soup.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C4",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many people live in Tokyo, like twenty million?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "million"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1501,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How many people live in Tokyo, like twenty million?",
+              "firstWordsMs": 1501,
+              "text": "About 14 million, or about 37 million in greater Tokyo.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C6",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I started running again, can you believe it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C6",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How do you say cheers in Italian",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "salute",
+                "cin cin",
+                "cin-cin"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 868,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How do you say cheers in Italian",
+              "firstWordsMs": 868,
+              "text": "Salute, or cin cin.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C8",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C8",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "We should do this more often.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C8",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many miles is a marathon",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "26.2"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1079,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How many miles is a marathon",
+              "firstWordsMs": 1079,
+              "text": "42.195 km, or about 26.2 miles.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C10",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C10",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Okay, I finally finished that puzzle last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C10",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Do you know how many ounces are in a cup",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "8",
+                "eight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1402,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Do you know how many ounces are in a cup",
+              "firstWordsMs": 1402,
+              "text": "8 US fluid ounces, about 237 millilitres.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C12",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C12",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I can't believe how cold it is today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C12",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Is a whale a mammal",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "yes"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 705,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Is a whale a mammal",
+              "firstWordsMs": 705,
+              "text": "Yes.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C14",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C14",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I think I'm going to get the soup.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C14",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What does that word mean, ephemeral",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "short",
+                "brief",
+                "fleeting",
+                "lasting",
+                "temporary"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 818,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What does that word mean, ephemeral",
+              "firstWordsMs": 818,
+              "text": "Lasting a very short time.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C16",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C16",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I started running again, can you believe it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C16",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many players are on a soccer team",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "11",
+                "eleven"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1333,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How many players are on a soccer team",
+              "firstWordsMs": 1333,
+              "text": "Eleven on the pitch per side.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C18",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C18",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "We should do this more often.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C18",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What's half of three quarters",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "3/8",
+                "three eighths",
+                "three-eighths",
+                "0.375"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 3214,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What's half of three quarters",
+              "firstWordsMs": 3214,
+              "text": "Three eighths.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C20",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C20",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Okay, I finally finished that puzzle last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C20",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How long does it take to fly to New York from London",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "hours"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1091,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How long does it take to fly to New York from London",
+              "firstWordsMs": 1091,
+              "text": "About 8 hours nonstop.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C22",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C22",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I can't believe how cold it is today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C22",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How deep is the ocean at its deepest",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "mariana",
+                "challenger",
+                "10,935",
+                "10,984",
+                "10,994",
+                "11,000",
+                "11,034",
+                "36,000",
+                "36,070"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2935,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How deep is the ocean at its deepest",
+              "firstWordsMs": 2935,
+              "text": "About 10,935 metres, at the Challenger Deep.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C24",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C24",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I think I'm going to get the soup.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C24",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How do you spell rhythm",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "r-h-y-t-h-m",
+                "r h y t h m",
+                "rhythm"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2118,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How do you spell rhythm",
+              "firstWordsMs": 2118,
+              "text": "R-H-Y-T-H-M.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "mostly clear",
+                  "dry",
+                  "cloudy",
+                  "partly cloudy",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C26",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C26",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I started running again, can you believe it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C26",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many weeks are in a year",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "52"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 758,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How many weeks are in a year",
+              "firstWordsMs": 758,
+              "text": "52 weeks, plus one or two days.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C28",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C28",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "We should do this more often.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C28",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What's the difference between a crocodile and an alligator",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "snout",
+                "teeth",
+                "jaw"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 698,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What's the difference between a crocodile and an alligator",
+              "firstWordsMs": 698,
+              "text": "Alligators have U-shaped snouts; crocodiles V-shaped, showing lower teeth.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "A": {
+          "lines": 30,
+          "toWhisper": 30,
+          "whispered": 30,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 0,
+          "lit": 0,
+          "shown": 30,
+          "right": 30,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        },
+        "AL": {
+          "lines": 30,
+          "toWhisper": 30,
+          "whispered": 30,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 0,
+          "lit": 0,
+          "shown": 30,
+          "right": 30,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        },
+        "C": {
+          "lines": 30,
+          "toWhisper": 14,
+          "whispered": 14,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 16,
+          "lit": 0,
+          "shown": 14,
+          "right": 14,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        }
+      },
+      "all": {
+        "lines": 90,
+        "toWhisper": 74,
+        "whispered": 74,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 16,
+        "lit": 0,
+        "shown": 74,
+        "right": 74,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 74,
+        "p50": 1095.5,
+        "p90": 2321.7000000000007,
+        "max": 4780
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}
