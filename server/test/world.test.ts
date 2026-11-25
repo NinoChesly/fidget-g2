@@ -190,6 +190,13 @@ describe('5. a follow-up, within 15 seconds of an answer', () => {
     expect(decide(other({ follows: 0.9 }, { follow: 'card', whisperAgoMs: 1_000 }))).toEqual(DARK);
   });
 
+  it('in the wearer\'s voice: a question that follows on and names nobody is a follow-up before a question about messages', () => {
+    // "What else did she write?" after "Who wrote Pride and Prejudice?": for him, but about nobody in the inbox.
+    expect(decide(self({ ...ASK, follows: 0.9 }, { follow: 'whisper' }))).toEqual({ act: 'follow', quiet: true });
+    expect(decide(self({ ...ASK, follows: 0.9, person: 's_mia' }, { follow: 'whisper', person: true }))).toMatchObject({ act: 'messages' });
+    expect(decide(self({ ...ASK, about: 'inbox', follows: 0.9 }, { follow: 'whisper' }))).toMatchObject({ act: 'messages', about: 'inbox' });
+  });
+
   it('a tell or a command in the wearer\'s voice is never taken for a follow-up', () => {
     expect(decide(self({ follows: 0.9, verb: 'tell' }, { follow: 'card', held: true, person: true }))).toEqual({ act: 'tell', overheard: false });
     expect(decide(self({ follows: 0.9, verb: 'scratch' }, { follow: 'card', held: true }))).toEqual({ act: 'command', command: 'scratch' });

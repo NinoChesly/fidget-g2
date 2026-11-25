@@ -97,7 +97,9 @@ export function decide(s: Signals): Act {
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       if (verb === 'tell') return { act: 'tell', overheard: true };
-      if (verb === 'ask' && about !== 'world') return { act: 'messages', about, quiet: false, overheard: true };
+      // A question that follows on from the answer before and names nobody the inbox has ("What else did she write?") is a follow-up.
+      const followFirst = follows && !s.person && about !== 'inbox';
+      if (verb === 'ask' && about !== 'world' && !followFirst) return { act: 'messages', about, quiet: false, overheard: true };
     }
     if (follows) return followUp();
     // 4: about the world, with nobody spoken to.
