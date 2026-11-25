@@ -70,6 +70,14 @@ function visibleText(scope: HTMLElement): string[] {
 
 const KEY = 'ck_live_abcdefghijklmnop';
 
+const KEEPS_ALL = [
+  'He listens to the conversation you are in, to catch what he can answer.',
+  'Words go to a speech service and an AI. Nothing is stored.',
+  'The last minute and a half stays in memory so he can follow, then it is gone.',
+  'Only your voice can write a message, and nothing is sent until you tap.',
+  "Today's trail stays on this phone and is gone tomorrow.",
+];
+
 describe('keyLooksRight', () => {
   it('takes a live key of 16 characters or more after the prefix', () => {
     expect(keyLooksRight(KEY)).toBe(true);
@@ -91,13 +99,7 @@ describe('mountPhone', () => {
     const { root } = mount();
     const titles = [...root.querySelectorAll('h1, h2')].map((h) => h.textContent);
     expect(titles).toEqual(['Fidget', 'Try it', 'Your messages', 'Who can reach your lens', 'Listening', 'Today', 'What Fidget hears and keeps']);
-    expect(visibleText(section(root, 'keeps'))).toEqual([
-      'Only your own voice leaves the phone.',
-      'Your words go to a speech service and are not stored.',
-      'A few messages go to an AI to write one line, and are not stored.',
-      'Nothing is sent until you tap, and you get two seconds to stop it.',
-      "Today's trail stays on this phone and is gone tomorrow.",
-    ]);
+    expect(visibleText(section(root, 'keeps'))).toEqual(KEEPS_ALL);
     expect(visibleText(section(root, 'try'))).toContain('Or just say it with your glasses on.');
   });
 
@@ -129,7 +131,7 @@ describe('mountPhone', () => {
     expect(actions.say).not.toHaveBeenCalled();
   });
 
-  it('offers six things to try on the sample inbox and three on your own messages, in order, after the note, the last one asked of Fidget by name', () => {
+  it('offers six things to try on the sample inbox and three on your own messages, in order, after the note, the last one a question about the world with no name in front', () => {
     const { root, page } = mount();
     const tryIt = section(root, 'try');
     const chips = () => [...tryIt.querySelectorAll<HTMLButtonElement>('.fp-chip')].filter(shown).map((b) => b.textContent);
@@ -139,13 +141,13 @@ describe('mountPhone', () => {
       'Where did Jonas say to meet?',
       'Who did I talk to last?',
       "What's new with Anna?",
-      'Fidget, how far away is the moon?',
+      'How far away is the moon?',
     ];
     expect(chips()).toEqual(sample);
     page.update(base);
     expect(chips()).toEqual(sample);
     page.update({ ...base, mode: 'account' });
-    expect(chips()).toEqual(['Who did I talk to last?', 'What did I miss?', 'Fidget, how far away is the moon?']);
+    expect(chips()).toEqual(['Who did I talk to last?', 'What did I miss?', 'How far away is the moon?']);
     page.update(base);
     expect(chips()).toEqual(sample);
     expect(visibleText(tryIt)).toEqual(['Say it', 'Or just say it with your glasses on.', ...sample]);
@@ -283,18 +285,71 @@ describe('mountPhone', () => {
     expect(actions.setRecord).toHaveBeenCalledWith(false);
   });
 
-  it('says under the listening choices what needs his name, following the choice', () => {
+  it('says under the listening choices what Fidget hears, following the choices', () => {
     const { root, page } = mount();
     const listening = section(root, 'listening');
-    const note = () => visibleText(listening).filter((t) => t !== 'Always listen' && t !== 'Hold to talk only' && t !== 'Go off the record');
+    const CHOICES = ['Always listen', 'Hold to talk only', 'The whole conversation', 'Only my voice', 'Go off the record', 'Listen again'];
+    const note = () => visibleText(listening).filter((t) => !CHOICES.includes(t));
     page.update(base);
-    expect(note()).toEqual(['Messages need no name. For anything else, say Fidget first.']);
+    expect(note()).toEqual(['Fidget answers what he knows, whoever asks. Only your voice can write a message.']);
+    page.update({ ...base, voices: 'mine' });
+    expect(note()).toEqual(['Fidget listens to you only. What the glasses hear as another voice never leaves the phone.']);
     page.update({ ...base, listen: 'hold' });
     expect(note()).toEqual(['Hold your temple and say anything.']);
     button(listening, 'Always listen').click();
-    expect(note()).toEqual(['Messages need no name. For anything else, say Fidget first.']);
-    const order = [...listening.children].map((c) => c.className || c.tagName.toLowerCase());
-    expect(order).toEqual(['h2', 'fp-choices', 'fp-note', 'fp-button']);
+    expect(note()).toEqual(['Fidget answers what he knows, whoever asks. Only your voice can write a message.']);
+    expect(visibleText(listening).join(' ')).not.toContain('say Fidget first');
+  });
+
+  it('offers whose voices to hear under the two listening choices, only while always listening', () => {
+    const { root, page } = mount();
+    const listening = section(root, 'listening');
+    const groups = [...listening.querySelectorAll<HTMLElement>('[role="radiogroup"]')];
+    expect(groups.map((g) => [...g.querySelectorAll('button')].map((b) => b.textContent))).toEqual([
+      ['Always listen', 'Hold to talk only'],
+      ['The whole conversation', 'Only my voice'],
+    ]);
+    expect(groups[1].getAttribute('aria-label')).toBeTruthy();
+    page.update(base);
+    expect(shown(groups[1])).toBe(true);
+    page.update({ ...base, listen: 'hold' });
+    expect(shown(groups[1])).toBe(false);
+    button(listening, 'Always listen').click();
+    expect(shown(groups[1])).toBe(true);
+    const order = [...listening.querySelectorAll<HTMLElement>('h2, [role="radiogroup"], p, button:not([role])')].map((c) => c.getAttribute('role') ?? c.tagName.toLowerCase());
+    expect(order).toEqual(['h2', 'radiogroup', 'radiogroup', 'p', 'button']);
+  });
+
+  it('shows the choice of voices and acts on it at once, and leaves a chosen one alone', () => {
+    const { root, actions, page } = mount();
+    const listening = section(root, 'listening');
+    const whole = button(listening, 'The whole conversation');
+    const mine = button(listening, 'Only my voice');
+    page.update(base);
+    expect([whole.getAttribute('aria-checked'), mine.getAttribute('aria-checked')]).toEqual(['true', 'false']);
+    page.update({ ...base, voices: 'mine' });
+    expect([whole.getAttribute('aria-checked'), mine.getAttribute('aria-checked')]).toEqual(['false', 'true']);
+    mine.click();
+    expect(actions.setVoices).not.toHaveBeenCalled();
+    whole.click();
+    expect(actions.setVoices).toHaveBeenCalledWith('all');
+    expect([whole.getAttribute('aria-checked'), mine.getAttribute('aria-checked')]).toEqual(['true', 'false']);
+    expect(visibleText(section(root, 'keeps'))[0]).toBe('He listens to the conversation you are in, to catch what he can answer.');
+    mine.click();
+    expect(actions.setVoices).toHaveBeenLastCalledWith('mine');
+    expect(actions.setVoices).toHaveBeenCalledTimes(2);
+    for (const b of [whole, mine]) expect([b.getAttribute('type'), b.getAttribute('role')]).toEqual(['button', 'radio']);
+  });
+
+  it('says what Fidget hears and keeps for each choice of voices', () => {
+    const { root, page } = mount();
+    const keeps = section(root, 'keeps');
+    page.update(base);
+    expect(visibleText(keeps)).toEqual(KEEPS_ALL);
+    page.update({ ...base, voices: 'mine' });
+    expect(visibleText(keeps)).toEqual(['He listens to your voice only. What the glasses hear as another voice never leaves the phone.', ...KEEPS_ALL.slice(1)]);
+    page.update(base);
+    expect(visibleText(keeps)).toEqual(KEEPS_ALL);
   });
 
   it('says the sample inbox is used while a script plays, whatever key is saved', () => {

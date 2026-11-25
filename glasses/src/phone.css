@@ -350,11 +350,15 @@ body {
   filter: brightness(0.94);
 }
 
+.fp-choices + .fp-choices {
+  margin-top: 8px;
+}
+
 .fp-choices + .fp-note {
   margin-top: 8px;
 }
 
-.fp-choices + .fp-note + .fp-button {
+.fp-note + .fp-button {
   margin-top: 12px;
 }
 

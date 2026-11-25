@@ -30,11 +30,15 @@ const STATUS: Record<PhoneStatus, string> = {
 const KEY_PROBLEM = { refused: 'That key was refused.', plan: 'That account has no API plan yet.' } as const;
 const KEY_LOOKS_WRONG = "That doesn't look like a Chesly key.";
 
+// What Fidget hears and keeps: only the first line follows whose voices he hears.
+const HEARS = {
+  all: 'He listens to the conversation you are in, to catch what he can answer.',
+  mine: 'He listens to your voice only. What the glasses hear as another voice never leaves the phone.',
+} as const;
 const KEEPS = [
-  'Only your own voice leaves the phone.',
-  'Your words go to a speech service and are not stored.',
-  'A few messages go to an AI to write one line, and are not stored.',
-  'Nothing is sent until you tap, and you get two seconds to stop it.',
+  'Words go to a speech service and an AI. Nothing is stored.',
+  'The last minute and a half stays in memory so he can follow, then it is gone.',
+  'Only your voice can write a message, and nothing is sent until you tap.',
   "Today's trail stays on this phone and is gone tomorrow.",
 ];
 
@@ -44,15 +48,20 @@ const TRY_SAMPLE = [
   'Where did Jonas say to meet?',
   'Who did I talk to last?',
   "What's new with Anna?",
-  'Fidget, how far away is the moon?',
+  'How far away is the moon?',
 ];
-const TRY_ACCOUNT = ['Who did I talk to last?', 'What did I miss?', 'Fidget, how far away is the moon?'];
+const TRY_ACCOUNT = ['Who did I talk to last?', 'What did I miss?', 'How far away is the moon?'];
 const SAMPLE_PEOPLE = 'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.';
 
 const PICTURE = { w: 192, h: 64 };
 
 const REACH = 'Only their new messages light the lens. Everything else waits for you to ask.';
-const NEEDS_NAME = { always: 'Messages need no name. For anything else, say Fidget first.', hold: 'Hold your temple and say anything.' } as const;
+// The quiet line under the listening choices, following them.
+const HEARS_NOTE = {
+  all: 'Fidget answers what he knows, whoever asks. Only your voice can write a message.',
+  mine: 'Fidget listens to you only. What the glasses hear as another voice never leaves the phone.',
+  hold: 'Hold your temple and say anything.',
+} as const;
 const SCRIPT_PLAYS = 'A script is playing, so Fidget uses the sample inbox, whatever key is saved.';
 const NOTHING_TODAY = 'Nothing yet today.';
 
@@ -182,23 +191,45 @@ export function mountPhone(
 
   const messages = el('section', { class: 'fp-section', 'data-section': 'messages' }, el('h2', {}, 'Your messages'), sample, account);
 
-  // Listening
-  const choice = (mode: 'always' | 'hold', label: string): HTMLButtonElement => {
+  // Listening: a tap shows at once, and the next state from the app has the last word.
+  const radio = (label: string, chosen: () => boolean, choose: () => void): HTMLButtonElement => {
     const b = el('button', { class: 'fp-choice', type: 'button', role: 'radio', 'aria-checked': 'false' }, label);
     b.addEventListener('click', () => {
-      if (b.getAttribute('aria-checked') === 'true') return;
-      showListen(mode);
-      actions.setListen(mode);
+      if (chosen()) return;
+      choose();
+      showListen();
     });
     return b;
   };
-  const always = choice('always', 'Always listen');
-  const hold = choice('hold', 'Hold to talk only');
-  const needsName = el('p', { class: 'fp-note' }, NEEDS_NAME.always);
-  function showListen(mode: 'always' | 'hold'): void {
-    always.setAttribute('aria-checked', String(mode === 'always'));
-    hold.setAttribute('aria-checked', String(mode === 'hold'));
-    needsName.textContent = NEEDS_NAME[mode];
+  let listen: PhoneState['listen'] = 'always';
+  let voices: PhoneState['voices'] = 'all';
+  const always = radio('Always listen', () => listen === 'always', () => {
+    listen = 'always';
+    actions.setListen('always');
+  });
+  const hold = radio('Hold to talk only', () => listen === 'hold', () => {
+    listen = 'hold';
+    actions.setListen('hold');
+  });
+  const whole = radio('The whole conversation', () => voices === 'all', () => {
+    voices = 'all';
+    actions.setVoices('all');
+  });
+  const mine = radio('Only my voice', () => voices === 'mine', () => {
+    voices = 'mine';
+    actions.setVoices('mine');
+  });
+  const voiceChoices = el('div', { class: 'fp-choices', role: 'radiogroup', 'aria-label': 'Whose voices' }, whole, mine);
+  const hearsNote = el('p', { class: 'fp-note' }, HEARS_NOTE.all);
+  const hears = el('li', {}, HEARS.all);
+  function showListen(): void {
+    always.setAttribute('aria-checked', String(listen === 'always'));
+    hold.setAttribute('aria-checked', String(listen === 'hold'));
+    whole.setAttribute('aria-checked', String(voices === 'all'));
+    mine.setAttribute('aria-checked', String(voices === 'mine'));
+    voiceChoices.hidden = listen === 'hold';
+    hearsNote.textContent = HEARS_NOTE[listen === 'hold' ? 'hold' : voices];
+    hears.textContent = HEARS[voices];
   }
   const recordButton = el('button', { class: 'fp-button', type: 'button' }, 'Go off the record');
   recordButton.addEventListener('click', () => actions.setRecord(!(state?.record ?? false)));
@@ -207,7 +238,8 @@ export function mountPhone(
     { class: 'fp-section', 'data-section': 'listening' },
     el('h2', { id: 'fp-listening' }, 'Listening'),
     el('div', { class: 'fp-choices', role: 'radiogroup', 'aria-labelledby': 'fp-listening' }, always, hold),
-    needsName,
+    voiceChoices,
+    hearsNote,
     recordButton,
   );
 
@@ -246,7 +278,7 @@ export function mountPhone(
     'section',
     { class: 'fp-section', 'data-section': 'keeps' },
     el('h2', {}, 'What Fidget hears and keeps'),
-    el('ul', { class: 'fp-keeps' }, ...KEEPS.map((line) => el('li', {}, line))),
+    el('ul', { class: 'fp-keeps' }, hears, ...KEEPS.map((line) => el('li', {}, line))),
   );
 
   root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, messages, reach, listening, today, keeps));
@@ -270,7 +302,7 @@ export function mountPhone(
     accountAlert.hidden = !problem;
 
     scriptNote.hidden = s?.scripted !== true;
-    showListen(s?.listen ?? 'always');
+    showListen();
     recordButton.textContent = s?.record ? 'Listen again' : 'Go off the record';
 
     renderPeople();
@@ -363,6 +395,8 @@ export function mountPhone(
   return {
     update(next: PhoneState): void {
       state = next;
+      listen = next.listen;
+      voices = next.voices;
       people = next.people;
       everyone = next.everyone;
       render();
