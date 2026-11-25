@@ -1,0 +1,10 @@
+# gitleaks: its default rules, less the made-up Chesly keys the tests use (a Chesly key in a test file is never a real one).
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up Chesly keys in the tests"
+condition = "AND"
+paths = ['''(^|/)test/[^/]+\.test\.ts$''']
+regexes = ['''ck_live_[0-9a-z]+''']
