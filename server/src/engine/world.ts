@@ -119,11 +119,15 @@ export function decide(s: Signals): Act {
       if (pledged) return { act: 'pledge', quiet: false };
       if (about === 'promises') return { act: 'messages', about, quiet: false, overheard: false };
       if (follows) return { act: 'follow', quiet: false, overheard: false };
-      if (about === 'world') return { act: 'world', quiet: false };
+      // A question he can answer that means nobody the inbox has is his to answer, whatever the judge read it as about: "When was
+      // Donald Trump born?" reads as a question about one person, and that person is in no chat. Overheard it would be whispered.
+      if (about === 'world' || (about === 'fact' && answerable && !aboutSomeone)) return { act: 'world', quiet: false };
       if (verb === 'ask') return { act: 'messages', about, quiet: false, overheard: false };
       // Held or typed, a line that names someone the inbox does not have is answered with the card that says so.
       if (s.held && s.stranger) return { act: 'messages', about, quiet: false, overheard: false };
-      return DARK;
+      // Spoken to, he always answers, also to say that he cannot. Only beside a new message on the lens is a line that fits
+      // nothing left alone: it is most likely meant for the message's writer.
+      return s.shows === 'incoming' ? DARK : { act: 'world', quiet: false };
     }
     if (edit) return { act: 'tell', overheard: true, edit: true };
     // 2: about the wearer's messages, overheard: as today, in the full card.

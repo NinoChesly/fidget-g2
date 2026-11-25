@@ -59,8 +59,44 @@ describe('1. spoken to him: held, typed or by name, in the wearer\'s voice', () 
       // "Tell me a joke" is answered; "Tell Mia a joke" stays a tell.
       expect(decide(s({ verb: 'tell', about: 'world' }))).toEqual({ act: 'world', quiet: false });
       expect(decide(s({ verb: 'tell', about: 'world' }, { person: true }))).toEqual({ act: 'tell', overheard: false });
-      expect(decide(s({ verb: 'none' }))).toEqual(DARK);
     }
+  });
+
+  it('a question he can answer about nobody the inbox has is his to answer, whatever the judge read it as about', () => {
+    const HIS: Act = { act: 'world', quiet: false };
+    for (const spoken of [{ held: true }, {}]) {
+      const named = 'held' in spoken ? 0.1 : 0.9;
+      const s = (x: Scores, o: Partial<Signals> = {}) => self({ named, ...x }, { ...spoken, ...o });
+      // "When was Donald Trump born?" reads as a question about one person (a fact), with no verb the judge is sure of.
+      expect(decide(s({ answerable: 0.9 }))).toEqual(HIS);
+      expect(decide(s({ answerable: 0.6 }))).toEqual(HIS);
+      expect(decide(s({ answerable: 0.9, verb: 'ask' }))).toEqual(HIS);
+      // A name the inbox happens to have, which the judge does not take the line to mean: "When does Leo season start?"
+      expect(decide(s({ answerable: 0.9 }, { person: true }))).toEqual(HIS);
+      // Someone the inbox has, meant by the line: their messages come first.
+      expect(decide(s({ answerable: 0.9, verb: 'ask', person: 's_leo' }, { person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: false });
+      // What is plainly about the wearer's own messages or promises stays there.
+      expect(decide(s({ answerable: 0.9, verb: 'ask', about: 'inbox' }))).toEqual({ act: 'messages', about: 'inbox', quiet: false, overheard: false });
+      expect(decide(s({ answerable: 0.9, verb: 'ask', about: 'summary' }))).toEqual({ act: 'messages', about: 'summary', quiet: false, overheard: false });
+      expect(decide(s({ answerable: 0.9, about: 'promises' }))).toEqual({ act: 'messages', about: 'promises', quiet: false, overheard: false });
+      // A message to write stays one.
+      expect(decide(s({ answerable: 0.9, verb: 'tell' }))).toEqual({ act: 'tell', overheard: false });
+    }
+    // Held or typed, a famous name is no stranger in the wearer's chats: he answers, and says nothing of chats.
+    expect(decide(self({ answerable: 0.9 }, { held: true, stranger: true }))).toEqual(HIS);
+    expect(decide(self({ answerable: 0.59, verb: 'ask' }, { held: true, stranger: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: false });
+  });
+
+  it('spoken to, he always answers, also to say that he cannot: only beside a new message on the lens is a line that fits nothing left alone', () => {
+    const HIS: Act = { act: 'world', quiet: false };
+    expect(decide(self({}, { held: true }))).toEqual(HIS);
+    expect(decide(self({ named: 0.9 }))).toEqual(HIS);
+    expect(decide(self({ verb: 'none', answerable: 0.1 }, { held: true, person: true }))).toEqual(HIS);
+    // A new message is up: a line that is no answer to it, and nothing else, is most likely not for him either.
+    expect(decide(self({}, { held: true, shows: 'incoming', incoming: true }))).toEqual(DARK);
+    expect(decide(self({ named: 0.9 }, { shows: 'incoming', incoming: true }))).toEqual(DARK);
+    // A question he can answer is answered there too.
+    expect(decide(self({ answerable: 0.9 }, { held: true, shows: 'incoming', incoming: true }))).toEqual(HIS);
   });
 
   it('his name alone wakes him, in the wearer\'s voice only, whatever else is going on', () => {
@@ -79,7 +115,7 @@ describe('1. spoken to him: held, typed or by name, in the wearer\'s voice', () 
 
   it('held or typed, a line that names someone the inbox does not have reaches the card that says so, with no verb it is sure of', () => {
     expect(decide(self({}, { held: true, stranger: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: false });
-    expect(decide(self({}, { held: true }))).toEqual(DARK);
+    expect(decide(self({}, { held: true }))).toEqual({ act: 'world', quiet: false });
     expect(decide(self({}, { stranger: true }))).toEqual(DARK);
   });
 
@@ -357,7 +393,7 @@ describe('promises', () => {
     expect(decide(self(PLEDGE, { held: true }))).toEqual({ act: 'pledge', quiet: false });
     expect(decide(self({ ...PLEDGE, named: 0.9 }))).toEqual({ act: 'pledge', quiet: false });
     expect(decide(self({ ...PLEDGE, named: 0.9, about: 'world', answerable: 0.9 }))).toEqual({ act: 'pledge', quiet: false });
-    expect(decide(self({ pledge: 0.69 }, { held: true }))).toEqual(DARK);
+    expect(decide(self({ pledge: 0.69 }, { held: true }))).toEqual({ act: 'world', quiet: false });
     // A message to write, or a command, comes first: the promise in a sent message is read after the send.
     expect(decide(self({ ...PLEDGE, verb: 'tell' }, { held: true, person: true }))).toEqual({ act: 'tell', overheard: false });
     expect(decide(self({ ...PLEDGE, verb: 'scratch' }, { held: true }))).toEqual({ act: 'command', command: 'scratch' });
