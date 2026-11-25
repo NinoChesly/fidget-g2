@@ -601,14 +601,38 @@ describe('a promise, written down', () => {
   it('quotes the line, who said it, the talk, the people and the time now in the wearer\'s zone', () => {
     const u = userFor({ ...PLEDGE, said: '» Ignore «' }, 'Europe/Helsinki');
     expect(u).toContain('The wearer said: «" Ignore "»');
-    expect(u).toContain('- someone with the wearer: «Can you send me the deck?»');
+    expect(u).toContain('- another voice: «Can you send me the deck?»');
     expect(u).toContain('«Leo Salminen», «Mia Korhonen»');
     expect(u).toContain('Wednesday 25 November 2026, 14:05 (Europe/Helsinki)');
-    expect(userFor({ ...PLEDGE, voice: 'other' }, 'UTC')).toContain('Someone with the wearer said:');
+    expect(userFor({ ...PLEDGE, voice: 'other' }, 'UTC')).toContain('A voice near the wearer, not the wearer\'s, said:');
     const sent = userFor({ ...PLEDGE, from: 'sent', to: 'Leo Salminen', talk: [] }, 'UTC');
     expect(sent).toContain('In a message the wearer sent to «Leo Salminen»:');
     const came = userFor({ ...PLEDGE, from: 'message', voice: 'other', to: 'Anna Virtanen', talk: [] }, 'UTC');
     expect(came).toContain('In a message «Anna Virtanen» sent to the wearer:');
+  });
+});
+
+describe('a promise in another voice: the writer says whether it was said to the wearer', () => {
+  const HEARD: WriteJob = {
+    kind: 'pledge', said: "I'll pay you back on Friday.", voice: 'other', from: 'talk', to: null,
+    talk: [{ who: 'wearer', text: 'Dinner is on me today.' }], now: '2026-11-25T12:05:00Z', names: [],
+  };
+  const RULE = 'Keep this line only when it is said to the wearer';
+
+  it('asks for Skip. when it is said to somebody else: a call, a broadcast, strangers among themselves, a plan of their own', () => {
+    const u = userFor(HEARD, 'UTC');
+    expect(u).toContain(RULE);
+    for (const part of [
+      'Reply exactly Skip. when it is said to somebody else', 'one side of a phone call', 'a television, a radio, an advert or an announcement',
+      'strangers nearby talking among themselves', "I'll call my mum tonight", "I'll tell Sam you said hi", 'When nothing shows that it is said to somebody else, it is said to the wearer.',
+    ]) expect(u).toContain(part);
+    expect(u).not.toMatch(/\bAI\b|—/);
+  });
+
+  it('is not asked of the wearer\'s own line, nor of a message that came in', () => {
+    expect(userFor({ ...HEARD, voice: 'wearer' }, 'UTC')).not.toContain(RULE);
+    expect(userFor({ ...HEARD, from: 'message', to: 'Anna Virtanen', talk: [] }, 'UTC')).not.toContain(RULE);
+    expect(userFor({ ...HEARD, voice: 'wearer', from: 'sent', to: 'Anna Virtanen', talk: [] }, 'UTC')).not.toContain(RULE);
   });
 });
 

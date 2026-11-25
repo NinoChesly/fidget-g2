@@ -135,14 +135,16 @@ export function decide(s: Signals): Act {
   }
 
   // 6: another voice counts only in the wearer's conversation, and is never in the way.
-  if (!near(s.spokeAgoMs, s.shows) || !at(a.same_talk, BAR.same_talk) || s.busy) return DARK;
+  if (!near(s.spokeAgoMs, s.shows) || s.busy) return DARK;
+  // A promise made to the wearer: kept, and owed to the wearer. A friend's promise after an unrelated line scores under
+  // same_talk's bar ("Thanks for lending me the charger, I will bring it back on Friday."), so a promise has a lower one of its
+  // own, and its writer is the gate for whether it was said to the wearer: a call, a broadcast or strangers' talk is skipped.
+  if (!at(a.same_talk, BAR.same_talk)) return pledged && at(a.same_talk, BAR.pledge_talk) ? keep : DARK;
   // 5: another voice's follow-up is always a whisper, so it never takes over the lens or shows what it could not find.
   if (follows) return whisper({ act: 'follow', quiet: true, overheard: true });
   // 3: about the wearer's messages, a question about one person only, as a whisper.
   if (forFidget && verb === 'ask' && (about === 'fact' || about === 'summary')) return whisper({ act: 'messages', about, quiet: true, overheard: true });
-  // A promise made to the wearer: kept, and owed to the wearer. It stays on the phone for days, so the judge must be surer that
-  // it was said in the wearer's conversation than for a whisper, which is gone in seconds (a stranger's "I'll call you back").
-  if (pledged && at(a.same_talk, BAR.pledge_talk)) return keep;
+  if (pledged) return keep;
   // 4: about the world.
   return answerable ? whisper({ act: 'world', quiet: true }) : DARK;
 }

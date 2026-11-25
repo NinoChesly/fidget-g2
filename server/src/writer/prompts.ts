@@ -152,6 +152,15 @@ const PLEDGE_SYSTEM = [
   'Reply with the three lines only, or with Skip.',
 ].join('\n');
 
+// Another voice's line is kept only as a promise owed to the wearer, and only when it is said to them: whether it is, the
+// writer reads from the line and the talk before it (the judge's same_talk only says it may be in the wearer's conversation).
+const OTHER_VOICE = [
+  'Keep this line only when it is said to the wearer, as a promise to the wearer or to the people with them.',
+  'Reply exactly Skip. when it is said to somebody else: one side of a phone call (calling or ringing back, a goodbye, "love you", a name or a "Mum" for someone who is not there),',
+  'a television, a radio, an advert or an announcement, strangers nearby talking among themselves, or the speaker\'s own plan or a promise to somebody who is not there, as in "I\'ll call my mum tonight" or "I promised my boss I\'d finish it".',
+  'A promise to pass something on for the wearer, as in "I\'ll tell Sam you said hi", is to the wearer. When nothing shows that it is said to somebody else, it is said to the wearer.',
+].join(' ');
+
 const PROMISES_SYSTEM = [
   'You answer a question the wearer of smart glasses asked about the promises they are keeping: what they promised and what others promised them. Your answer is shown on a small lens.',
   'Lead with the bare answer, as it would be said across a table, in at most 16 words in all.',
@@ -213,11 +222,13 @@ function today(at: string, zone: string): string {
 function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): string {
   const head = job.from === 'sent' ? `In a message the wearer sent to ${quoted(job.to ?? '')}:`
     : job.from === 'message' ? `In a message ${quoted(job.to ?? '')} sent to the wearer:`
-    : job.voice === 'wearer' ? 'The wearer said:' : 'Someone with the wearer said:';
-  const talk = job.talk.length === 0 ? [] : ['', 'Said just before, oldest first:', ...job.talk.map((l) => `- ${l.who === 'wearer' ? 'the wearer' : 'someone with the wearer'}: ${quoted(l.text)}`)];
+    : job.voice === 'wearer' ? 'The wearer said:' : 'A voice near the wearer, not the wearer\'s, said:';
+  const talk = job.talk.length === 0 ? [] : ['', 'Said just before, oldest first:', ...job.talk.map((l) => `- ${l.who === 'wearer' ? 'the wearer' : 'another voice'}: ${quoted(l.text)}`)];
+  const heardOther = job.from === 'talk' && job.voice === 'other';
   return [
     `${head} ${quoted(job.said)}`,
     ...talk,
+    ...(heardOther ? ['', OTHER_VOICE] : []),
     '',
     `It is now ${today(job.now, zone)}.`,
     `People the wearer writes to: ${job.names.length === 0 ? '(none)' : job.names.map(quoted).join(', ')}.`,
