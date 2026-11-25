@@ -1073,6 +1073,20 @@ describe('Fidget reads the conversation, on the lens', () => {
     expect(h.sends()).toEqual([]);
   });
 
+  it('a replying over a reply being written puts the messages it names above it, and none it no longer names', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event({ t: 'replying', person: mia, message: TABLE });
+    h.c.event({ t: 'replying', person: mia, message: ARE_YOU });
+    expect(h.card()).toEqual({ k: 'draft', id: null, person: mia, text: '', state: 'writing', answers: ARE_YOU, suggested: true, arrived: true });
+    const r = await ready();
+    replyCatch(r);
+    r.c.event({ t: 'words', text: 'Stuck' });
+    r.c.event({ t: 'replying', person: mia, message: TABLE, more: [ARE_YOU] });
+    r.c.event({ t: 'replying', person: mia, message: ARE_YOU });
+    expect(r.card()).toEqual({ k: 'draft', id: null, person: mia, text: 'Stuck', state: 'writing', answers: ARE_YOU });
+  });
+
   it('a new message whose reply answers another message of theirs, or a long one with a gist: the reply look is built with all it answers', async () => {
     const h = await ready();
     h.c.event(INCOMING);

@@ -487,6 +487,7 @@ function reads(): Step[] {
   const BOTH = 'On my way, twenty minutes. Save me a cinnamon bun!';
   const SOPHIA = "Sophia's train gets in at 16:42, platform 3.";
   const CLOCK = 'By the station clock at 17:40.';
+  const GAME = "Game night is Sunday at six at Leo's, and Sophia gets in at 16:42.";
   const arrived = { answers: table, tall: true as const, suggested: true as const, arrived: true as const };
   const asked = { answers: leoAsks, tall: true as const, suggested: true as const, arrived: true as const };
   return [
@@ -524,7 +525,7 @@ function reads(): Step[] {
     // a new message whose reply he looks up in Jonas's chat: whose chat, then his words, where they came from, and a question
     { show: { k: 'incoming', person: leo, message: leoAsks, gist: null, suggest: true } }, { rest: 2000 },
     { show: { k: 'incoming', person: leo, message: leoAsks, gist: null, suggest: true, looking: 'Jonas Berg' } }, { rest: 2500 },
-    { show: draft(leo, '', 'writing', { ...asked, looking: 'Jonas Berg' }) }, { rest: 600 },
+    { show: draft(leo, '', 'writing', { ...asked, looking: 'Jonas Berg' }) }, { rest: 1800 },
     { show: draft(leo, CLOCK, 'writing', asked) }, { rest: typed(CLOCK) },
     { show: draft(leo, CLOCK, 'waiting', { ...asked, uses: [clock] }) }, { rest: 4000 },
     { show: draft(leo, CLOCK, 'waiting', { ...asked, uses: [clock], unsure: true }) }, { rest: 3500 },
@@ -537,7 +538,8 @@ function reads(): Step[] {
     { show: draft(mia, 'Perfect, twenty minutes!', 'waiting', { ...arrived, answers: harbour }) }, { rest: 3500 },
     { show: { k: 'dark' } }, { rest: 1500 },
     // a draft whose facts came from two people
-    { show: draft(jonas, "Game night is Sunday at six at Leo's, and Sophia gets in at 16:42.", 'waiting', { uses: [game, train] }) }, { rest: 3500 },
+    { show: draft(jonas, GAME, 'writing') }, { rest: typed(GAME) },
+    { show: draft(jonas, GAME, 'waiting', { uses: [game, train] }) }, { rest: 4000 },
     { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }

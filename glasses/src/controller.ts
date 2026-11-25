@@ -699,7 +699,10 @@ export function createController(deps: ControllerDeps): Controller {
       show({ ...rest, person: e.person, reply: tall ? { ...c.reply!, tall: true } : reply });
     } else if (c.k === 'draft' && c.state === 'writing' && c.person.chat === e.person.chat) {
       const tall = c.tall === true && c.answers !== undefined && same(c.answers, e.message);
-      if (!tall) show({ ...c, answers: e.message, ...more });
+      if (!tall) {
+        const { more: _more, tall: _tall, ...rest } = c;
+        show({ ...rest, answers: e.message, ...more });
+      }
     } else if (c.k === 'incoming' && c.asked !== true && c.person.chat === e.person.chat) {
       const keep = tallOn(c) && same(c.message, e.message);
       said = '';
