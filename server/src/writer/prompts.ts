@@ -49,9 +49,10 @@ const QUOTE_RULE =
 const NO_OFFERS = 'Offer nothing more, such as a reminder or a booking, and ask the wearer nothing.';
 const FULL_SENTENCES = 'Write full, natural sentences with their articles, as a friend would say them.';
 const OLDER_PLANS = 'Each message carries its day. Mention an older plan only while it is still ahead, and say when it is.';
-// A day a message names counts from the day it was written, and a time it gives is said as it stands now: a train that came in
-// yesterday is not given as if still to come, and a "tomorrow" written yesterday is today.
-const DAYS = 'a day it names counts from that day, so its "tomorrow" is the day after it was written, and a time it gives with no day is the next such time after it was written. Say a day as it is from now, and when a time it gives has already passed, say when it was, as in: Yesterday at 18:30.';
+// A day a message names counts from the day it was written, and a time it gives is said as it stands now: a "tomorrow" written
+// yesterday is today, and a train that came in yesterday is not given as if still to come. A time whose day lies elsewhere (an
+// event's day, or a standing time) goes with no day, never a guessed one, and a weekday or a date stays as written.
+const DAYS = 'a day it names counts from that day, so its "tomorrow" is the day after it was written. A time with no day is the next such time after it was written, unless the messages point to another day for it, as the day of an event they speak of does, or it is a standing time, as opening hours are: then give the time with no day. Say a today, tonight or tomorrow as it is from now, and keep a weekday or a date as the message gives it. When the time has already passed, say when it was, as in: Yesterday at 18:30.';
 const MESSAGE_DAYS = `Each message carries the day it was written, and ${DAYS}`;
 const FOUND_DAYS = `Each message, in the chat or found by a look, carries the day it was written, and ${DAYS}`;
 /** For a line nobody spoke to him, in the user turn. */

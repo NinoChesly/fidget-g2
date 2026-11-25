@@ -140,7 +140,7 @@ describe('a whisper answers a population', () => {
 });
 
 describe('a time a message gives is said as it stands now', () => {
-  const DAYS = 'a day it names counts from that day, so its "tomorrow" is the day after it was written, and a time it gives with no day is the next such time after it was written. Say a day as it is from now, and when a time it gives has already passed, say when it was, as in: Yesterday at 18:30.';
+  const DAYS = 'a day it names counts from that day, so its "tomorrow" is the day after it was written. A time with no day is the next such time after it was written, unless the messages point to another day for it, as the day of an event they speak of does, or it is a standing time, as opening hours are: then give the time with no day. Say a today, tonight or tomorrow as it is from now, and keep a weekday or a date as the message gives it. When the time has already passed, say when it was, as in: Yesterday at 18:30.';
 
   it('an answer about one chat: each message carries the day it was written', () => {
     expect(systemFor('ask')).toContain(`Each message carries the day it was written, and ${DAYS}`);
