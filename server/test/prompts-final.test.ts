@@ -106,6 +106,21 @@ describe('the last sentence of a message\'s writer names every hidden line it ma
   });
 });
 
+describe('an answer of his own comes once, with no working', () => {
+  const ONCE = 'Give it once, with no working, sum or check before or after it: for a sum, the result alone, as in: 156. Never write the sum out, such as 12 × 13 = 156.';
+
+  it('is told to the whisper and to a question about anything, right after the bare answer comes first', () => {
+    for (const kind of ['chat', 'whisper'] as const) {
+      const s = systemFor(kind);
+      expect(s).toContain(`Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km. ${ONCE} Round only what people round`);
+    }
+  });
+
+  it('is not told to the writers that answer from messages', () => {
+    for (const kind of ['ask', 'tell', 'reply', 'summary', 'inbox'] as const) expect(systemFor(kind)).not.toContain('no working');
+  });
+});
+
 describe('what every writer is told', () => {
   it('holds no em dash for a writer to copy, and never names the model or its maker', () => {
     for (const kind of KINDS) {

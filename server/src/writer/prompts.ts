@@ -186,6 +186,7 @@ const GIST_SYSTEM = [
 // Everest 8,850 m: only what people round is rounded. The lens is British English, so units are too.
 const ANSWER_FIRST = [
   'Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km.',
+  'Give it once, with no working, sum or check before or after it: for a sum, the result alone, as in: 156. Never write the sum out, such as 12 × 13 = 156.',
   'Round only what people round: give a height, a date or a record as it stands.',
   'Add at most one short clause, only when the answer would mislead without it, and never a second fact.',
   'Use metric units first, spelled the British way, as in metres. End with a full stop.',
