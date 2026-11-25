@@ -12,7 +12,7 @@ const MIA: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', 
 function script(m: ClientMessage, reply: Reply): void {
   if (m.t === 'drop') return reply({ t: 'dismiss', why: 'dropped' });
   if (m.t !== 'say') return;
-  reply({ t: 'judged', named: 0.02 }, 10);
+  reply({ t: 'judged', named: 0.02, for_fidget: null, answerable: null, same_talk: null, follows: null }, 10);
   switch (m.text) {
     case 'How far away is the moon?':
       reply({ t: 'whisper', asked: m.text }, 40);
@@ -73,7 +73,7 @@ describe('playing a scene', () => {
     expect(line.got).toEqual([expect.objectContaining({ type: 'whisper', end: 'quiet', text: 'About 384,000 km.', late: false })]);
     expect(line.firstWordsMs).toBeGreaterThanOrEqual(55);
     expect(line.firstWordsMs).toBeLessThan(1000);
-    expect(line.scores).toEqual([{ named: 0.02 }]);
+    expect(line.scores).toEqual([{ named: 0.02, for_fidget: null, answerable: null, same_talk: null, follows: null }]);
   });
 
   it('counts a full answer about messages for the right person', async () => {
