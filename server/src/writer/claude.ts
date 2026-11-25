@@ -12,7 +12,7 @@ export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declin
 export type HeadKey = 'answers' | 'uses' | 'from';
 
 export interface WriteHooks {
-  /** A head line, as soon as it is whole: its key and what follows the colon, as written. */
+  /** A head line, as soon as it is whole (from a request read whole, once it has ended): its key and what follows the colon, as written. */
   head?: (key: HeadKey, value: string) => void;
   /** The writer looks in another chat of the wearer's: what it found, as the tool's answer. Offered only to a message to send or a reply. */
   look?: (name: string, what: string) => Promise<string>;
@@ -458,8 +458,8 @@ export function createWriter(opts: {
           }
           return result;
         }
-        // A request that ends in a look shows none of its words: the message is written after the looks.
-        // He looks: each call runs today's search of one chat, at most MAX_LOOKS for a message, and he goes on with what came back.
+        // A request that ends in a look shows none of its words: the message is written after the looks. Each call searches one
+        // chat as a question about one chat does, at most MAX_LOOKS for a message, and he goes on with what came back.
         const results = await Promise.all(calls.map(async (call) => {
           const input = lookInput(call.input);
           if (looks >= MAX_LOOKS) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'No more looks for this message.' };
