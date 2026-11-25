@@ -107,19 +107,43 @@ function input(event: EvenHubEvent): Input | null {
   return null;
 }
 
+/** A call the glasses have not answered in this long has failed: glasses out of range must not block the queue for good. */
+export const CALL_TIMEOUT_MS = 3000;
+
+/** The call's answer, or a rejection once it has waited too long. */
+function inTime<T>(call: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('fidget:bridge no answer')), CALL_TIMEOUT_MS);
+  });
+  return Promise.race([call, late]).finally(() => clearTimeout(timer));
+}
+
 export function openBridge(sdk: SdkLike): Bridge {
   const inputs: ((input: Input) => void)[] = [];
   const audio: ((pcm: Uint8Array, role: Role) => void)[] = [];
   let created = false;
-  let tail: Promise<void> = Promise.resolve();
+  let tail: Promise<unknown> = Promise.resolve();
 
-  // Drawing calls run one at a time, each after the one before has answered; a failure is logged and the queue goes on.
+  // Every call to the glasses runs one at a time, each after the one before has answered or timed out: drawing, storage
+  // and the microphone alike, since calls that overlap can drop the connection. A failure never stops the queue.
+  function queued<T>(job: () => Promise<T>): Promise<T> {
+    const run = tail.then(() => inTime(job()));
+    tail = run.catch(() => undefined);
+    return run;
+  }
+
+  // A drawing call the glasses refuse is logged and fails, so the renderer knows the lens no longer shows what it wrote.
   function draw(name: 'page' | 'text' | 'picture', job: () => Promise<boolean>): Promise<void> {
-    tail = tail.then(async () => {
+    return queued(async () => {
       const ok = await job().catch(() => false);
-      if (!ok) console.warn('fidget:bridge', name);
+      if (ok) return;
+      console.warn('fidget:bridge', name);
+      throw new Error(`fidget:bridge ${name}`);
+    }).catch((err: unknown) => {
+      if (err instanceof Error && err.message === 'fidget:bridge no answer') console.warn('fidget:bridge', name);
+      throw err;
     });
-    return tail;
   }
 
   function emit(value: Input): void {
@@ -177,37 +201,31 @@ export function openBridge(sdk: SdkLike): Bridge {
       });
     },
 
-    async mic(on) {
-      try {
-        return (await (on ? sdk.audioControl(true, AudioInputSource.Glasses) : sdk.audioControl(false))) === true;
-      } catch {
-        return false;
-      }
+    mic(on) {
+      return queued(() => (on ? sdk.audioControl(true, AudioInputSource.Glasses) : sdk.audioControl(false)))
+        .then((ok) => ok === true, () => false);
     },
 
-    async get(key) {
-      try {
-        const value = await sdk.getLocalStorage(key);
-        return typeof value === 'string' ? value : '';
-      } catch {
-        return '';
-      }
+    get(key) {
+      return queued(() => sdk.getLocalStorage(key)).then((value) => (typeof value === 'string' ? value : ''), () => '');
     },
 
-    async set(key, value) {
-      try {
-        if (!(await sdk.setLocalStorage(key, value))) console.warn('fidget:bridge', 'set');
-      } catch {
-        console.warn('fidget:bridge', 'set');
-      }
+    set(key, value) {
+      return queued(() => sdk.setLocalStorage(key, value)).then(
+        (ok) => {
+          if (!ok) console.warn('fidget:bridge', 'set');
+        },
+        () => console.warn('fidget:bridge', 'set'),
+      );
     },
 
-    async exit() {
-      try {
-        if (!(await sdk.shutDownPageContainer(1))) console.warn('fidget:bridge', 'exit');
-      } catch {
-        console.warn('fidget:bridge', 'exit');
-      }
+    exit() {
+      return queued(() => sdk.shutDownPageContainer(1)).then(
+        (ok) => {
+          if (!ok) console.warn('fidget:bridge', 'exit');
+        },
+        () => console.warn('fidget:bridge', 'exit'),
+      );
     },
 
     onInput(fn) {

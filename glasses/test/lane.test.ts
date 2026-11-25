@@ -40,6 +40,30 @@ function rig() {
 }
 
 describe('the lane', () => {
+  it('fails a write the glasses refuse for its caller, and goes on with the next', async () => {
+    const clock = fakeClock(1000);
+    const calls: string[] = [];
+    const inner: Writer = {
+      async page() {},
+      async text(_id, name, text) {
+        calls.push(text);
+        if (text === 'refused') throw new Error('fidget:bridge text');
+      },
+      async picture() {},
+    };
+    const lane = createLane(inner, clock, () => undefined);
+    const first = lane.text(1, 'title', 'refused', 4);
+    const failed = expect(first).rejects.toThrow('fidget:bridge text');
+    const second = lane.text(1, 'title', 'Mia', 4);
+    for (let t = 0; t < 200; t++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      clock.advance(1);
+    }
+    await failed;
+    await second;
+    expect(calls).toEqual(['refused', 'Mia']);
+  });
+
   it('gives a text 80 ms, a picture 112 ms and 0.06 ms a byte, and one write at a time', async () => {
     const { calls, lines, lane, run } = rig();
     void lane.text(1, 'title', 'Mia', 4);

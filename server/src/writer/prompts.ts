@@ -16,12 +16,13 @@ export interface PromptPledge { text: string; mine: boolean; name: string | null
 // overheard: nobody spoke to him (a follow-up he was not asked), so the writer may reply Skip. to a line that asks nothing of him.
 export type WriteJob =
   | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; before?: PromptBefore; overheard?: boolean }    // oldest first
-  | { kind: 'tell'; said: string; to: string; network: string; recent: PromptMessage[] }          // oldest first, at most 8
+  | { kind: 'tell'; said: string; to: string; network: string; recent: PromptMessage[]; draft?: string }   // oldest first, at most 8; draft: the message that waits, which the wearer changes
   | { kind: 'summary'; question: string; who: string; network: string; now: string; messages: PromptMessage[]; overheard?: boolean }   // oldest first
   | { kind: 'inbox'; question: string; now: string; chats: PromptChat[]; before?: PromptBefore; overheard?: boolean }   // the most recent chat first
   | { kind: 'gist'; who: string; network: string; text: string }                                  // a long new message, for the line above it
-  | { kind: 'chat'; question: string; now: string; before?: PromptBefore; overheard?: boolean }    // not about the wearer's messages
-  | { kind: 'whisper'; question: string; now: string; before?: PromptBefore }                     // about the world, and nobody asked him
+  // talk: the heard lines just before the question, oldest first, so a question that points at them can be resolved
+  | { kind: 'chat'; question: string; now: string; before?: PromptBefore; overheard?: boolean; talk?: PromptTalk[] }    // not about the wearer's messages
+  | { kind: 'whisper'; question: string; now: string; before?: PromptBefore; talk?: PromptTalk[] }                     // about the world, and nobody asked him
   // A line heard, or a message sent or come in, read for a promise. voice: who said or wrote it. to: the other person of a
   // message (the one it was sent to, or the one who sent it); null for the talk. talk: the talk before a heard line, oldest first.
   | { kind: 'pledge'; said: string; voice: 'wearer' | 'other'; from: 'talk' | 'sent' | 'message'; to: string | null; talk: PromptTalk[]; now: string; names: string[] }
@@ -53,6 +54,7 @@ const TELL_SYSTEM = [
   'Write it in their voice, close to their own words, as they would type it themselves, and in the language of the chat.',
   'One or two natural sentences of at most 16 words, ending with the punctuation a person would type. No emoji.',
   'Add no fact the wearer did not say: no times, places, reasons or promises of your own.',
+  "Add no apology, greeting or words of your own, as in: Tell Mia I'm ten minutes late. becomes: I'm ten minutes late.",
   'The recent messages are there only so the message fits the conversation.',
   'When the wearer gave no words to pass on, only who to write to or a plan to write later, reply exactly: Nothing to send.',
   QUOTE_RULE,
@@ -98,8 +100,14 @@ const GIST_SYSTEM = [
 ].join('\n');
 
 // The tour's question, "How far away is the moon?", came back as two facts in nine words while the example itself carried a
-// second fact: the example is now the bare answer, and a clause must earn its place.
-const ANSWER_FIRST = 'Lead with the bare answer, as a few words, rounded as people say it, as in: 1994. Or: About 384,000 km. Add at most one short clause, only when the answer would mislead without it, and never a second fact.';
+// second fact: the example is now the bare answer, and a clause must earn its place. "Rounded as people say it" then made
+// Everest 8,850 m: only what people round is rounded. The lens is British English, so units are too.
+const ANSWER_FIRST = [
+  'Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km.',
+  'Round only what people round: give a height, a date or a record as it stands.',
+  'Add at most one short clause, only when the answer would mislead without it, and never a second fact.',
+  'Use metric units first, spelled the British way, as in metres. End with a full stop.',
+].join(' ');
 const NOT_AN_AI = 'Never say that you are an AI, and never name a model or the company that made it.';
 
 const CHAT_SYSTEM = [
@@ -247,6 +255,16 @@ function beforeLine(before: PromptBefore | undefined): string[] {
   return before ? [`It follows on from the question just before, ${quoted(before.question)}, which you answered: ${quoted(before.answer)}`] : [];
 }
 
+/** The talk just before a question, quoted and marked by voice, with the one rule for it. */
+function talkBefore(talk: PromptTalk[] | undefined): string[] {
+  if (talk === undefined || talk.length === 0) return [];
+  return [
+    'Said just before, oldest first:',
+    ...talk.map((l) => `- ${l.who === 'wearer' ? 'the wearer' : 'someone with the wearer'}: ${quoted(l.text)}`),
+    'The question may refer to what was just said: resolve it from these lines.',
+  ];
+}
+
 function overheardLine(job: WriteJob): string[] {
   return 'overheard' in job && job.overheard === true ? [OVERHEARD] : [];
 }
@@ -271,8 +289,8 @@ export function userFor(job: WriteJob, zone: string): string {
       lines(job.recent.slice(-8), zone),
     ].join('\n');
   }
-  if (job.kind === 'chat') return [`The wearer asks: ${quoted(job.question)}`, ...beforeLine(job.before), ...overheardLine(job), `It is now ${when(job.now, zone)}.`].join('\n');
-  if (job.kind === 'whisper') return [`The question heard: ${quoted(job.question)}`, ...beforeLine(job.before), `It is now ${when(job.now, zone)}.`].join('\n');
+  if (job.kind === 'chat') return [`The wearer asks: ${quoted(job.question)}`, ...beforeLine(job.before), ...talkBefore(job.talk), ...overheardLine(job), `It is now ${when(job.now, zone)}.`].join('\n');
+  if (job.kind === 'whisper') return [`The question heard: ${quoted(job.question)}`, ...beforeLine(job.before), ...talkBefore(job.talk), `It is now ${when(job.now, zone)}.`].join('\n');
   if (job.kind === 'summary') {
     return [
       `The wearer asks: ${quoted(job.question)}`,
@@ -309,6 +327,7 @@ export function userFor(job: WriteJob, zone: string): string {
   }
   return [
     `The wearer said: ${quoted(job.said)}`,
+    ...(job.draft === undefined ? [] : [`The message waiting to be sent: ${quoted(job.draft)} Write it again with the wearer's change, and keep the rest.`]),
     '',
     `Write the message to ${quoted(job.to)} on ${job.network}. The latest messages in that chat, oldest first:`,
     lines(job.recent.slice(-8), zone),

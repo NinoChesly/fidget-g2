@@ -26,6 +26,7 @@ export interface Signals {
   busy: boolean;                       // a line of the wearer's is being worked on, a draft waits or a send is out
   follow: 'card' | 'whisper' | null;   // the style of an answer that went out in the last 15 seconds
   incoming: boolean;                   // a new message is on the lens, and the line is in the wearer's voice: the judge was asked whether it answers it
+  drafting: boolean;                   // a draft waits, and the line is in the wearer's voice: the judge was asked whether it changes it
 }
 
 /**
@@ -36,7 +37,7 @@ export type Act =
   | { act: 'dark' }
   | { act: 'wake' }
   | { act: 'command'; command: 'scratch' | 'off_record' }
-  | { act: 'tell'; overheard: boolean; reply?: true }   // reply: the answer to the new message on the lens, for its writer
+  | { act: 'tell'; overheard: boolean; reply?: true; edit?: true }   // reply: the answer to the new message on the lens, for its writer; edit: a change to the draft that waits
   | { act: 'messages'; about: 'fact' | 'summary' | 'inbox' | 'promises'; quiet: boolean; overheard: boolean }
   | { act: 'world'; quiet: boolean }
   | { act: 'follow'; quiet: boolean; overheard: boolean }
@@ -85,6 +86,9 @@ export function decide(s: Signals): Act {
   // While a new message is on the lens, a line of the wearer's that answers it is a message to its writer, with no name
   // and no "tell her" needed ("On my way, see you in ten!"). Only the wearer's voice is ever asked this.
   const reply = s.voice === 'self' && s.incoming && at(a.replies, BAR.replies);
+  // While a draft waits, a line of the wearer's that changes it ("Make it Thursday instead.") writes it again. Only the
+  // wearer's voice is ever asked this.
+  const edit = s.voice === 'self' && s.drafting && at(a.edits, BAR.edits);
   // 7 and 8: a whisper is dropped while he is hushed and while something of the wearer's is going on. The three seconds
   // between whispers are kept by the session, which holds the newest line inside them back until they are up.
   const whisper = (act: Act): Act => (s.hushed || s.busy ? DARK : act);
@@ -106,6 +110,7 @@ export function decide(s: Signals): Act {
     if (spoken) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       if (verb === 'tell' && (s.person || about !== 'world')) return { act: 'tell', overheard: false };
+      if (edit) return { act: 'tell', overheard: false, edit: true };
       if (reply) return { act: 'tell', overheard: false, reply: true };
       if (pledged) return { act: 'pledge', quiet: false };
       if (about === 'promises') return { act: 'messages', about, quiet: false, overheard: false };
@@ -122,6 +127,7 @@ export function decide(s: Signals): Act {
       // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise.
       if (verb === 'tell' && !(pledged && !s.person)) return { act: 'tell', overheard: true };
     }
+    if (edit) return { act: 'tell', overheard: true, edit: true };
     if (reply) return { act: 'tell', overheard: true, reply: true };
     if (forFidget) {
       // A question that follows on from the answer before and names nobody the inbox has ("What else did she write?") is a follow-up.

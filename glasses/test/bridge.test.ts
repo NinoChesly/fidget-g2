@@ -13,9 +13,9 @@ import {
   type TextContainerUpgrade,
 } from '@evenrealities/even_hub_sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openBridge } from '../src/bridge';
+import { CALL_TIMEOUT_MS, openBridge } from '../src/bridge';
 import type { Input, Page } from '../src/types';
-import { fakeSdk, type FakeSdk } from './fake-sdk';
+import { fakeSdk, HANG, type FakeSdk } from './fake-sdk';
 
 const page: Page = {
   texts: [
@@ -160,13 +160,13 @@ describe('drawing', () => {
     expect(fake.maxOpen).toBe(1);
   });
 
-  it('logs a rejected text call by name and goes on with the next', async () => {
+  it('logs a rejected text call by name, fails it, and goes on with the next', async () => {
     const fake = fakeSdk();
     fake.answer('textContainerUpgrade', new Error('link lost'));
     const bridge = openBridge(fake);
     const first = bridge.text(1, 'title', 'Maya', 4);
     const second = bridge.text(1, 'title', 'Maya, Sam', 4);
-    await expect(first).resolves.toBeUndefined();
+    await expect(first).rejects.toThrow('fidget:bridge text');
     await second;
     expect(fake.calls.map((c) => (c.args[0] as TextContainerUpgrade).content)).toEqual(['Maya', 'Maya, Sam']);
     expect(warn).toHaveBeenCalledTimes(1);
@@ -177,7 +177,7 @@ describe('drawing', () => {
     const fake = fakeSdk();
     fake.answer('updateImageRawData', ImageRawDataUpdateResult.sendFailed);
     const bridge = openBridge(fake);
-    await bridge.picture(4, 'fidget', new Uint8Array([1]));
+    await expect(bridge.picture(4, 'fidget', new Uint8Array([1]))).rejects.toThrow();
     await bridge.picture(5, 'mark', new Uint8Array([2]));
     expect(fake.calls).toHaveLength(2);
     expect(warn).toHaveBeenCalledWith('fidget:bridge', 'picture');
@@ -188,9 +188,46 @@ describe('drawing', () => {
     const fake = fakeSdk();
     fake.answer('createStartUpPageContainer', new Error('refused'));
     fake.answer('rebuildPageContainer', false);
-    await openBridge(fake).page(page);
+    await expect(openBridge(fake).page(page)).rejects.toThrow();
     expect(fake.calls.map((c) => c.name)).toEqual(['createStartUpPageContainer', 'rebuildPageContainer']);
     expect(warn).toHaveBeenCalledWith('fidget:bridge', 'page');
+  });
+
+  it('fails a call the glasses never answer after 3 s, and goes on with the next', async () => {
+    vi.useFakeTimers();
+    try {
+      const fake = fakeSdk();
+      fake.answer('textContainerUpgrade', HANG);
+      const bridge = openBridge(fake);
+      const first = bridge.text(1, 'title', 'Maya', 4);
+      const failed = expect(first).rejects.toThrow();
+      const second = bridge.text(1, 'title', 'Maya, Sam', 4);
+      await vi.advanceTimersByTimeAsync(CALL_TIMEOUT_MS);
+      await failed;
+      await vi.advanceTimersByTimeAsync(10);
+      await second;
+      expect(fake.calls).toHaveLength(2);
+      expect(warn).toHaveBeenCalledWith('fidget:bridge', 'text');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('runs storage and the microphone in the same queue as drawing: no two calls to the glasses at once', async () => {
+    const fake = fakeSdk();
+    const bridge = openBridge(fake);
+    await Promise.all([
+      bridge.page(page),
+      bridge.set('fidget.trail', '[]'),
+      bridge.text(1, 'title', 'Maya', 4),
+      bridge.get('fidget.tour'),
+      bridge.mic(true),
+      bridge.picture(4, 'fidget', new Uint8Array([1])),
+    ]);
+    expect(fake.calls.map((c) => c.name)).toEqual([
+      'createStartUpPageContainer', 'setLocalStorage', 'textContainerUpgrade', 'getLocalStorage', 'audioControl', 'updateImageRawData',
+    ]);
+    expect(fake.maxOpen).toBe(1);
   });
 });
 

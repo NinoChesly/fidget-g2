@@ -889,6 +889,21 @@ describe('two voices', () => {
     expect(shows()).toBe('The lens is dark.');
   });
 
+  it('after "Scratch that." forgets the scratched line and the command, so the corrected line is judged on its own', async () => {
+    const s = await sample({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, words: ['I will be ten minutes late.'] });
+    await s.session.onText(heardSay('We should get going.', 'self'));
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_anna' };
+    await s.session.onText(heardSay('Tell Anna I will be ten minutes late.', 'self'));
+    expect(drafts(s.events)).toHaveLength(1);
+    s.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none' };
+    await s.session.onText(heardSay('Scratch that.', 'self'));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'scratched' });
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_anna' };
+    await s.session.onText(heardSay('Tell Anna I will be there at seven.', 'self'));
+    expect(talkOf(s.fetch)).toBe('Said just before, oldest first:\n- 0 s before, the viewer: «We should get going.»');
+    expect(s.session.talk.recent().map((l) => l.text)).toEqual(['We should get going.', 'Tell Anna I will be there at seven.']);
+  });
+
   it('forgets the talk when the session closes and when the wearer goes off the record', async () => {
     const s = await sample({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' } });
     await s.session.heard('Have you seen the new bridge?', true);

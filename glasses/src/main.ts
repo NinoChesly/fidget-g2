@@ -9,7 +9,8 @@ import { realBridge } from './bridge';
 import { createClock, type Clock } from './clock';
 import { SERVER_URL } from './config';
 import { createController, SCRIPTED, type Controller } from './controller';
-import { createEars } from './ears';
+import { createEars, type Hearing } from './ears';
+import { createFront } from './front';
 import { createLane, type LaneNotes, type Writer } from './lane';
 import { createMeter } from './meter';
 import { createMirror, mirroring } from './mirror';
@@ -123,9 +124,21 @@ async function main(): Promise<void> {
   };
   const phone = mountPhone(document.getElementById('app') ?? document.body, actions, art);
 
-  // The phone's copy of the lens is fed every write the glasses are sent, in the order it is sent.
+  // The phone's copy of the lens is fed every write the glasses are sent, in the order it is sent. The glasses refuse the
+  // microphone until the lens has its first page, so the ears hear of the server being ready only once one has landed.
   const live = createMirror(pretextMeasure);
-  const bridge = mirroring(await realBridge(), live);
+  const glass = mirroring(await realBridge(), live);
+  let lensUp = false;
+  let hearing: Hearing | null = null;
+  const bridge: Bridge = {
+    ...glass,
+    async page(page) {
+      await glass.page(page);
+      if (lensUp) return;
+      lensUp = true;
+      if (hearing !== null) ears.want(hearing);
+    },
+  };
 
   const names = scriptNames();
   const scripted = names.length > 0;
@@ -204,7 +217,10 @@ async function main(): Promise<void> {
       send: (msg) => session?.send(msg) ?? false,
       reconnect: () => session?.reconnect(),
     },
-    hear: ears.want,
+    hear(h) {
+      hearing = h;
+      ears.want({ ...h, ready: h.ready && lensUp });
+    },
     store: { get: bridge.get, set: bridge.set },
     clock,
     today: () => dayIn(zone, clock.now()),
@@ -233,7 +249,8 @@ async function main(): Promise<void> {
     async splash() {
       // His frames for the tour are made while the splash plays, so none is made on the lane.
       void yard.prewarm(Object.values(TOUR_FRAMES).flat());
-      await playSplash(writer, clock, darkMenu());
+      // A write the glasses refuse ends the splash early: the renderer's first page then brings the lens back.
+      await playSplash(writer, clock, darkMenu()).catch(() => undefined);
       renderer.reset();
     },
     put: ctl.put,
@@ -259,13 +276,13 @@ async function main(): Promise<void> {
 
   // A stalled page's timers catch up on anything that arrives from the glasses. The tour takes what it uses first; while
   // a script plays, gestures come from the script alone.
-  bridge.onInput((input) => {
+  const foreground = createFront(clock.now);
+  bridge.onInput((raw) => {
     clock.poke();
-    if (scripted && SCRIPTED.has(input.t)) return;
-    // While a script plays, the simulator's menu opening and closing (a foreground exit with no enter after it) would
-    // pause the tour for good: only the controller hears it then.
-    if (scripted && (input.t === 'front' || input.t === 'worn')) return ctl.input(input);
-    if (!touring.input(input)) ctl.input(input);
+    for (const input of foreground(raw)) {
+      if (scripted && SCRIPTED.has(input.t)) continue;
+      if (!touring.input(input)) ctl.input(input);
+    }
   });
   bridge.onAudio((pcm, role) => {
     clock.poke();

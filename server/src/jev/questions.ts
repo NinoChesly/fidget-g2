@@ -10,7 +10,7 @@ export { quoted } from '../quote';
 
 // answerable, same_talk and follows were tuned on the conversation bench's tuning half (bench/README.md); pledge, and pledge_talk
 // (how sure the judge must be that another voice's promise is said in the wearer's conversation), on the promises bench's.
-export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, pledge: 0.7, pledge_talk: 0.8 } as const;
+export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.8 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
 /** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, none of the viewer's messages, or their promises. */
@@ -247,6 +247,22 @@ function repliesQuestion(incoming: { name: string; text: string }): JevQuestion 
   };
 }
 
+/**
+ * While a message the wearer has not sent yet waits on the lens: whether the line changes it ("Make it Thursday instead").
+ * The draft is in front of the judge, quoted as data.
+ */
+function editsQuestion(draft: { name: string; text: string }): JevQuestion {
+  const who = quoted(draft.name);
+  return {
+    type: 'noul',
+    instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. Does the line change that message?`,
+    criteria: {
+      true: 'The line corrects, replaces or adds to something in the waiting message, as in "Make it Thursday instead", "Actually, say seven" or "Add that I\'m bringing cake".',
+      false: 'The line leaves the message as it is: a new message to someone, a remark or a question to someone nearby, thinking aloud, a question about the world, or only sending or dropping the message.',
+    },
+  };
+}
+
 /** For a half-said line: who it means, and whether it is for Fidget. */
 export function partialQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
   return { person: personQuestion(people), for_fidget: forFidgetQuestion(true) };
@@ -255,11 +271,15 @@ export function partialQuestions(people: InboxPerson[]): Record<string, JevQuest
 /**
  * For a whole line: whether it is for Fidget, whether it speaks to him by name, what it asks for, what a question is about,
  * who it means, whether it is a question about the world, and whether it makes or tells of a promise. For another voice, whether it belongs to the wearer's conversation;
- * just after an answer, whether it follows on from it; while a new message is on the lens, whether it answers that message.
+ * just after an answer, whether it follows on from it; while a new message is on the lens, whether it answers that message;
+ * while a draft waits, whether the line changes it.
  */
 export function judgeQuestions(
   people: InboxPerson[],
-  more: { other?: boolean; before?: { question: string; answer: string; tell?: boolean } | null; incoming?: { name: string; text: string } | null } = {},
+  more: {
+    other?: boolean; before?: { question: string; answer: string; tell?: boolean } | null; incoming?: { name: string; text: string } | null;
+    draft?: { name: string; text: string } | null;
+  } = {},
 ): Record<string, JevQuestion> {
   return {
     for_fidget: forFidgetQuestion(false),
@@ -272,6 +292,7 @@ export function judgeQuestions(
     ...(more.other ? { same_talk: SAME_TALK_QUESTION } : {}),
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
     ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
+    ...(more.draft ? { edits: editsQuestion(more.draft) } : {}),
   };
 }
 

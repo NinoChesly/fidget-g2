@@ -39,6 +39,14 @@ export class Talk {
     return this.lines.findLast((l) => l.who === 'self')?.at ?? null;
   }
 
+  /** Lets the newest line of the wearer's with these words go, as a line taken back with "Scratch that." */
+  unsay(text: string): void {
+    const at = this.lines.findLastIndex((l) => l.who === 'self' && l.text === text.trim());
+    if (at < 0) return;
+    this.lines.splice(at, 1);
+    this.arm();
+  }
+
   /** Lets every line in one voice go, as when another voice may no longer be heard. */
   drop(who: Voice): void {
     this.lines = this.lines.filter((l) => l.who !== who);

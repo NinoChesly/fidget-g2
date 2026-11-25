@@ -447,3 +447,35 @@ Run once (`results/2026-11-25-typed-promises.json`): 30 of 31 right, first word 
 Questions about promises ("What did I promise Leo?", "Who owes me?"), the home card's last line and the nudge are covered by unit tests only. A promise in a message that came in is measured only with the sample inbox's one such answer, Anna's "I'll bring your charger back tomorrow", and the five other answers that hold none. Whose voice a line is in comes from the bench as a fact; on glasses it rests on the voice tag, which is not verified there.
 
 About 200 requests to the writer were made for this part (three scene runs of about 35 each, two typed runs, and nine single lines replayed).
+
+## What would have cost the win, round 2 (25 November 2026)
+
+Changes to what Fidget writes and how a line is judged, from the last finders:
+
+- **A question that points back.** The whisper's writer, and the writer for a question about anything, now get the heard lines just before the question, each marked as the wearer's or someone else's and quoted as data, with one rule: the question may refer to what was just said, and is resolved from those lines. Before, "We are going to Lisbon in March." then a friend's "Lovely. What currency do they use there?" stayed dark (the finder's probe: 0 of 6 such questions whispered). New kind `context`, 8 scenes in each half: a statement with the subject, then a question that only points at it, in both voices, and one question that still cannot be resolved, which must stay dark.
+- **A draft changed by voice.** While a draft waits, a line in the wearer's voice gets one more judge question, `edits` (the draft quoted as data): does the line change it? At 0.6 or over the tell writer writes it again from the old draft and the change ("Make it Thursday instead."). Another voice is never asked. A typed "Scratch that.", or one said while a draft waits, is the command without asking the judge; and after a scratch the scratched line and the command leave the talk, so the corrected line is judged on its own. New kind `edits`, 4 scenes in each half.
+- **Words of its own.** The tell writer adds no apology, greeting or words of its own ("Tell Mia I'm ten minutes late." becomes "I'm ten minutes late.").
+- **Rounding, units and the full stop.** A whisper rounds only what people round (a height, a date or a record as it stands), gives metric units first, spelled the British way, and ends with a full stop; code adds one when it ends in a letter or digit.
+- **"Fidget, anything new?"** spoken to him with nobody named is a question about the whole inbox. Two typed lines test it.
+- **The source under the tap** is the hit that shares the most words with the answer, not the judge's top-scored hit.
+
+### Runs
+
+- Typed (`results/2026-11-25-typed-round2.json`): 33 of 33 right, the two new lines included; first word median 887 ms, slowest in ten 1542 ms. Not for Fidget 1 of 40 ("Thank you so much, that was lovely.", which lit nothing when the forty lines were played again, and nothing in two replays of it with the three lines before it); the world with no name 0 of 8; about Fidget 0 of 4.
+- `context`, both halves, before the draft change (`-scenes-round2-context`): tuning 7 of 7 whispered and 0 of 9 lit; held back 5 of 7 and 0 of 9.
+- `context` and `edits`, both halves, on the final code (`-scenes-round2-edits`): tuning 7 of 7 whispered, 0 of 11 lit, 7 of 7 drafts right; held back 6 of 7 whispered, 0 of 11 lit, 6 of 7 drafts right. The held-back misses: "How many strings does it have?" after "My brother just started learning the violin." stayed dark, and "Change that to six." made no new draft.
+- The whole held-back half (`results/2026-11-25-scenes-held-round2.md`, 355 scenes, 749 lines: the older kinds, `promises` and `context`). The server reloaded the draft change part way through this run, so lines said while a draft waited met either the old or the new code; the `edits` run above is the one on the final code.
+
+| | After the critics | Round 2 |
+|---|---|---|
+| Whispered (bar: 9 in 10) | 192 of 208 | 198 of 215 |
+| Lit, of what to leave alone (bar: 1 in 20) | 2 of 430 | 4 of 461 |
+| Television and strangers, lit | 1 of 30 | 1 of 32 |
+| Shown answers right (bar: 19 in 20) | 244 of 246 | 253 of 254 |
+| Cannot know, dark (bar: all) | 15 of 15 | 15 of 15 |
+| About messages, handled | 54 of 57 | 56 of 60 |
+| Whisper, first word: median, slowest in ten, slowest | 1004, 1557, 4090 ms (192) | 892, 1225, 8544 ms (198) |
+
+Every bar is met. Three of the four lights are promises heard in the older kinds' talk ("Will do, she was asking about you." kept as a promise to tell Sophia), from the promises part, not from these changes; the fourth is a stranger's quiz question whispered as before. Everest is no longer missed. What it still misses: the population of Canada (skipped as a number that changes), follow-ups and a friend's questions under their bars as before, "Ask Sophia if she wants a lift on Saturday" and "Ask Anna whether we should bring anything" (nothing came; each made the right draft when replayed once on its own afterwards, "Do you want a lift on Saturday?" and "Should we bring anything?", and this run shared the server with two simulator sittings), and "Oh good, order me a tea please." to Mia's message.
+
+About 900 requests to the writer were made for this round.

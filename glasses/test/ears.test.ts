@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHUNK_BYTES, CHUNK_MS, HOLD_TAIL_MS, LEVELS_MS, OTHER_HOLD_MS, QUIET_UNDER_DB, SWITCH_MS, createEars, type Hearing } from '../src/ears';
+import { CHUNK_BYTES, CHUNK_MS, HOLD_TAIL_MS, LEVELS_MS, MIC_RETRY_MS, OTHER_HOLD_MS, QUIET_UNDER_DB, SWITCH_MS, createEars, type Hearing } from '../src/ears';
 import { fakeClock } from './fake-clock';
 
 const ON: Hearing = { listen: 'always', held: false, record: false, front: true, worn: true, ready: true, voices: 'all' };
@@ -108,6 +108,55 @@ describe('the ears: when the microphone is on', () => {
     ears.want(ON);
     await settle();
     expect(reports).toEqual([false]);
+  });
+
+  it('asks again a second later when the glasses refuse, at most three times, and says when it is on', async () => {
+    const clock = fakeClock();
+    const calls: boolean[] = [];
+    const reports: boolean[] = [];
+    let refusals = 2;
+    const ears = createEars({
+      mic: async (on) => {
+        calls.push(on);
+        if (on && refusals > 0) {
+          refusals--;
+          return false;
+        }
+        return true;
+      },
+      out: () => {},
+      clock,
+      onMic: (ok) => reports.push(ok),
+    });
+    ears.want(ON);
+    await settle();
+    expect(calls).toEqual([true]);
+    clock.advance(MIC_RETRY_MS);
+    await settle();
+    clock.advance(MIC_RETRY_MS);
+    await settle();
+    expect(calls).toEqual([true, true, true]);
+    expect(reports).toEqual([false, false, true]);
+  });
+
+  it('stops asking after three tries more, and does not ask once the microphone is no longer wanted', async () => {
+    const { ears, mic, clock } = setup({ refuse: true });
+    ears.want(ON);
+    for (let i = 0; i < 6; i++) {
+      await settle();
+      clock.advance(MIC_RETRY_MS);
+    }
+    await settle();
+    expect(mic).toEqual([true, true, true, true]);
+
+    const second = setup({ refuse: true });
+    second.ears.want(ON);
+    await settle();
+    second.ears.want({ ...ON, front: false });
+    await settle();
+    second.clock.advance(MIC_RETRY_MS * 3);
+    await settle();
+    expect(second.mic).toEqual([true, false]);
   });
 
   it('tells onMic false when turning the microphone on throws', async () => {
@@ -338,13 +387,25 @@ describe('the ears: the whole conversation', () => {
     expect(voices.slice(8)).toEqual(Array(8).fill('other'));
   });
 
-  it('in hold to talk, sends every frame in the wearer\'s voice, another voice\'s as silence', () => {
+  it('while the temple is held, takes every frame as the wearer\'s, whatever the glasses tagged it: the held line keeps all its words', () => {
     const { ears, sent, voices, clock } = setup();
     ears.want({ ...ON, listen: 'hold', held: true });
     run(ears, voice(3200, 9), 'other');
+    ears.frame(voice(320, 9), 'self');
+    run(ears, voice(3200, 9), 'unknown');
     clock.advance(CHUNK_MS);
-    expect(voices).toEqual(['self', 'self', 'self']);
-    expect(sent[0]).toEqual(new Uint8Array(3200));
+    expect(voices.every((v) => v === 'self')).toBe(true);
+    expect(sent.every((chunk) => chunk.every((b) => b === 9))).toBe(true);
+  });
+
+  it('in hold to talk, a frame tagged as another voice in the tail after the hold is still sent as silence', async () => {
+    const { ears, sent, clock } = setup();
+    ears.want({ ...ON, listen: 'hold', held: true });
+    ears.want({ ...ON, listen: 'hold', held: false });
+    await settle();
+    ears.frame(voice(320, 9), 'other');
+    clock.advance(CHUNK_MS);
+    expect(sent).toEqual([new Uint8Array(320)]);
   });
 
   it(`sends another voice more than ${QUIET_UNDER_DB} dB under the median of the wearer's voiced chunks as silence of the same length`, () => {

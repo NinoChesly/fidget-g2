@@ -47,6 +47,26 @@ describe('a turn', () => {
     expect(job.kind === 'ask' && job.messages.some((m) => m.text === 'Meet by the station clock at 17:40')).toBe(true);
   });
 
+  it('gives as its source the message the answer came from, not the hit the judge scored highest', async () => {
+    const { deps, events } = rig({
+      judge: { for_fidget: 0.98, verb: 'ask', person: 's_sophia' },
+      scan: { 'That venue last year had terrible sound, I hope this one is better': 0.97, 'The venue is the old boathouse on Rantatie, doors at seven': 0.95 },
+      words: ["It's the old boathouse on Rantatie, doors at seven."],
+    });
+    await new Turn(deps, start()).final('What did Sophia say about the venue?');
+    expect(events.at(-1)).toMatchObject({ t: 'answer', source: { text: 'The venue is the old boathouse on Rantatie, doors at seven' } });
+  });
+
+  it('keeps the judge\'s order for the source when no hit shares more words with the answer', async () => {
+    const { deps, events } = rig({
+      judge: { for_fidget: 0.98, verb: 'ask', person: 's_sophia' },
+      scan: { 'That venue last year had terrible sound, I hope this one is better': 0.97, 'The venue is the old boathouse on Rantatie, doors at seven': 0.95 },
+      words: ['Yes.'],
+    });
+    await new Turn(deps, start()).final('What did Sophia say about the venue?');
+    expect(events.at(-1)).toMatchObject({ t: 'answer', source: { text: 'That venue last year had terrible sound, I hope this one is better' } });
+  });
+
   it('reads further back when the newest hundred hold nothing, then says not found', async () => {
     const { deps, events, writer, inbox } = rig({ judge: { for_fidget: 0.95, verb: 'ask', person: 's_sophia' }, scan: {}, words: ['x'] });
     const end = await new Turn(deps, start()).final('What did Sophia say about the moon?');
@@ -240,6 +260,28 @@ describe('a turn', () => {
     }
   });
 
+  it('takes a typed "Scratch that." as the command, whatever the judge made of it, and a spoken one while a draft waits', async () => {
+    const around = (): Around => ({ talk: [], shows: 'draft', spokeAgoMs: 1_000, hushed: false, busy: true, before: null, incoming: null });
+    for (const [held, shows] of [[true, false], [false, true]] as const) {
+      const { deps, events, writer } = rig({ judge: { for_fidget: 0.5, verb: 'ask', person: 'none', about: 'world' }, words: ['Okay, cancelled.'] });
+      const turn = new Turn(deps, start({ held, ...(shows ? { around } : {}) }));
+      expect(await turn.final('Scratch that.')).toEqual({ kind: 'command', command: 'scratch' });
+      expect(events).toEqual([]);
+      expect(writer.jobs).toHaveLength(0);
+    }
+  });
+
+  it('rewrites the draft that waits when the wearer changes it, for the same person, from the old words and the change', async () => {
+    const jonas = await samplePerson('s_jonas');
+    const around = (): Around => ({ talk: [], shows: 'draft', spokeAgoMs: 1_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: jonas, text: 'The meeting moved to Friday.' } });
+    const { deps, events, writer, jev } = rig({ judge: { for_fidget: 0.86, verb: 'none', person: 'none', edits: 0.9 }, words: ['The meeting moved to Thursday.'] });
+    const end = await new Turn(deps, start({ around })).final('Make it Thursday instead.');
+    expect(jev.calls[0].questions).toHaveProperty('edits');
+    expect(writer.jobs[0]).toMatchObject({ kind: 'tell', said: 'Make it Thursday instead.', to: 'Jonas Berg', draft: 'The meeting moved to Friday.' });
+    expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_jonas' }, text: 'The meeting moved to Thursday.' });
+    expect(events.at(-1)).toMatchObject({ t: 'draft', text: 'The meeting moved to Thursday.' });
+  });
+
   it('a held line that only starts like a command still shows its catch at once', async () => {
     const { deps, events } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 's_mia' }, words: ['Scratch the plan, sorry!'] });
     await new Turn(deps, start({ held: true })).final('Tell Mia to scratch that plan.');
@@ -377,6 +419,15 @@ describe('a question about the whole inbox', () => {
     if (e?.t !== 'answer' || !e.person || !e.source) throw new Error(`no answer about one chat: ${e?.t}`);
     return { ...e, person: e.person, source: e.source };
   };
+
+  it('takes what is new, asked of him with nobody named, as a question about the whole inbox', async () => {
+    for (const held of [true, false]) {
+      const { deps, events, writer } = rig({ judge: { for_fidget: 0.95, named: 0.95, verb: 'ask', person: 'none', about: 'summary' }, words: ['Mia got the table by the window.'] });
+      await new Turn(deps, start({ held })).final('Fidget, anything new?');
+      expect(writer.jobs[0]?.kind, String(held)).toBe('inbox');
+      expect(events.some((e) => e.t === 'notfound')).toBe(false);
+    }
+  });
 
   it('reads the six most recent chats, three messages each, and answers with no person first', async () => {
     const { deps, events, writer, inbox, jev } = rig({ judge: inboxJudge, words: ['You last talked to mia.'] });
@@ -743,6 +794,13 @@ describe('a whisper', () => {
     ...over,
   });
   const JONAS = { judge: { for_fidget: 0.95, verb: 'ask' as const, person: 's_jonas', same_talk: 0.9 }, scan: { 'Meet by the station clock at 17:40': 0.95 } };
+
+  it('gives the whisper\'s writer the talk just before the line, by voice, so "there" and "it" can be resolved', async () => {
+    const { deps, writer } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9, same_talk: 0.9 }, words: ['The euro.'] });
+    const talk = [{ who: 'self' as const, text: 'We are going to Lisbon in March.', at: 0 }];
+    await new Turn(deps, quietStart({ voice: 'other' }, { talk })).final('Lovely. What currency do they use there?');
+    expect(writer.jobs[0]).toMatchObject({ kind: 'whisper', talk: [{ who: 'wearer', text: 'We are going to Lisbon in March.' }] });
+  });
 
   it('answers a question about the world nobody asked him with exactly whisper, words and a quiet answer', async () => {
     const { deps, events, writer, inbox } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, words: ['About 384,000', 'About 384,000 km.'] });

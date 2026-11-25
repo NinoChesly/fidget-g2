@@ -80,6 +80,7 @@ const PLAY_ACCOUNT: Played[] = [
 ];
 const PLAY_LAST_MS = 7000;   // the last whisper's time on the lens, before the button can play again
 const PLAY = 'Play a conversation';
+const SAY_NOTE = { always: 'Or just say it with your glasses on.', hold: 'Or hold your temple and say it.' } as const;
 const PLAYING = 'Playing…';
 
 const PICTURE = { w: 192, h: 64 };
@@ -201,16 +202,19 @@ export function mountPhone(
       playButton.textContent = PLAY;
     }, at + PLAY_LAST_MS);
   });
+  // A conversation can only be followed while he hears the whole of it, so the button shows only then.
+  const sayNote = el('p', { class: 'fp-note' }, SAY_NOTE.always);
+  const playNote = el('p', { class: 'fp-note' }, 'You and a friend talk. Fidget whispers what he knows.');
   const tryIt = el(
     'section',
     { class: 'fp-section', 'data-section': 'try' },
     el('h2', {}, 'Try it'),
     el('div', { class: 'fp-row' }, sayField, sayButton),
-    el('p', { class: 'fp-note' }, 'Or just say it with your glasses on.'),
+    sayNote,
     sampleChips,
     accountChips,
     playButton,
-    el('p', { class: 'fp-note' }, 'You and a friend talk. Fidget whispers what he knows.'),
+    playNote,
   );
 
   // Your messages
@@ -298,6 +302,10 @@ export function mountPhone(
     voiceChoices.hidden = listen === 'hold';
     hearsNote.textContent = HEARS_NOTE[listen === 'hold' ? 'hold' : voices];
     hears.textContent = HEARS[listen === 'hold' ? 'hold' : voices];
+    sayNote.textContent = SAY_NOTE[listen];
+    const plays = listen === 'always' && voices === 'all';
+    playButton.hidden = !plays;
+    playNote.hidden = !plays;
   }
   const recordButton = el('button', { class: 'fp-button', type: 'button' }, 'Go off the record');
   recordButton.addEventListener('click', () => actions.setRecord(!(state?.record ?? false)));

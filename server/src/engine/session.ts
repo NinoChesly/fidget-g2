@@ -86,6 +86,8 @@ export class Session {
   // the talk he follows: in memory only, never logged
   readonly talk: Talk;
   private readonly talkBefore = new WeakMap<Turn, { talk: TalkLine[]; lastSelf: number | null }>();   // the talk as it was when a line ended, until it is judged
+  private readonly heardBy = new WeakMap<Turn, string>();   // the heard words of a line in the wearer's voice, by its turn
+  private drafted: string | null = null;                     // the heard words that wrote the draft that waits, if it was heard
   private before: (Before & { who: Voice }) | null = null;   // the last answer that went out, for 15 seconds, for a line that follows on from it
   private beforeTimer: unknown = null;
 
@@ -307,6 +309,7 @@ export class Session {
       hushed: now < this.hushedUntil, busy: this.inTheWay(turn),
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
       incoming: this.shows() === 'incoming' ? this.came : null,
+      draft: this.draft && { person: this.draft.person, text: this.draft.text },
     };
   }
 
@@ -467,6 +470,7 @@ export class Session {
     }
     const turn = started ?? this.newTurn(held, null, who);
     this.talkBefore.set(turn, before);
+    if (heard && who === 'self') this.heardBy.set(turn, text.trim());
     this.running.add(turn);
     const end = await turn.final(text);
     this.talkBefore.delete(turn);
@@ -539,6 +543,7 @@ export class Session {
     switch (end.kind) {
       case 'draft':
         this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime());
+        this.drafted = this.heardBy.get(turn) ?? null;
         this.see(end.person);
         break;
       case 'answer': {
@@ -548,10 +553,15 @@ export class Session {
         if (answered) this.keepBefore({ ...answered, who: turn.voice });
         break;
       }
-      case 'command':
-        // A command takes over too: the other turns stop and the draft goes.
+      case 'command': {
+        // A command takes over too: the other turns stop and the draft goes. A scratch takes back what it scratched: the
+        // line that wrote the draft and the command leave the talk, so what the wearer says instead is judged on its own.
+        const scratched = this.draft ? this.drafted : null;
         if (!this.tookOver.has(turn)) this.takeOver(turn);
         if (end.command === 'scratch') {
+          if (scratched !== null) this.talk.unsay(scratched);
+          const said = this.heardBy.get(turn);
+          if (said !== undefined) this.talk.unsay(said);
           this.shown = null;
           this.emit({ t: 'dismiss', why: 'scratched' });
         } else {
@@ -559,6 +569,7 @@ export class Session {
           this.setOffRecord(true);
         }
         break;
+      }
       case 'pledge':
       case 'nothing':
         break;

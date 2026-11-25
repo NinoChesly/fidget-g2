@@ -427,6 +427,9 @@ interface Glass {
 
 const NO_NOTES: LaneNotes = { drop: () => undefined, heldRedraw: () => undefined };
 
+/** How many pages the glasses may refuse in a row before the renderer waits for the next card. */
+const PAGE_TRIES = 3;
+
 /**
  * The renderer as a lane scheduler: it keeps what the glass shows and what the stage wants, and after each write
  * sends the single most important difference, so a newer screen never waits for an older one to finish.
@@ -455,6 +458,7 @@ export function createRenderer(
   let flying: 'text' | 'picture' | null = null;   // the kind of write that is out and has not landed yet
   let paged = false;   // a page has gone out: from then on none goes under a held finger
   let doubt = false;   // a write failed, so a page goes out once no finger is held
+  let refused = 0;     // pages the glasses refused in a row: after three, the next card tries again, so a failing page never loops
   let idle: (() => void)[] = [];
   let pulse: { title: string; k: number } | null = null;   // the title a pulse belongs to, and how many of its steps went out
   let turn: string | null = null;   // the title of a card that is turning into the next, until its words and lines have landed too
@@ -517,6 +521,7 @@ export function createRenderer(
     const pageDue = glass === null || glass.layout !== w.layout || (w.screen.dark === true && (!dark || glass.menu !== menu));
     // Under a held finger only the very first page goes: a page there can make the glasses report a release that did
     // not happen. After a failed write the boxes are written again one by one, and a lens with no known page waits for the release.
+    if ((pageDue || doubt) && refused >= PAGE_TRIES) return null;
     if ((pageDue || doubt) && (!paged || !held)) {
       return {
         name: 'page',
@@ -721,6 +726,7 @@ export function createRenderer(
    */
   function lost(job: Job): void {
     if (job.name === 'page' || glass === null) {
+      if (job.name === 'page') refused++;
       glass = null;
       return;
     }
@@ -747,6 +753,7 @@ export function createRenderer(
         flying = job.picture === true ? 'picture' : 'text';
         try {
           await job.run(due);
+          if (job.name === 'page') refused = 0;
         } catch {
           lost(job);
         } finally {
@@ -773,6 +780,7 @@ export function createRenderer(
 
   return {
     show(screen) {
+      refused = 0;
       const next = lay(screen, measure, look, opts.boxes);
       const before = want;
       // A frame that was wanted, never reached the glass, and is no longer wanted was dropped for words.

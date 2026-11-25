@@ -29,6 +29,8 @@ export type SceneKind =
   | 'again'                                                           // the families the first held-back run missed
   | 'after'                                                           // what the wearer says just after an answer, and plans to write
   | 'replies'                                                         // what the wearer says while a new message is on the lens
+  | 'context'                                                         // a question whose subject is only in the line before
+  | 'edits'                                                           // a draft changed, or scratched and said again
   | 'promises';                                                       // promises made, told of and asked for, lines that only look like them, and messages
 
 export type Half = 'tune' | 'held';
@@ -56,6 +58,8 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   again: 'the families the first held-back run missed',
   after: 'remarks and follow-ups just after an answer, and plans to write',
   replies: 'a bare answer to a new message on the lens, and remarks beside it',
+  context: 'a question whose subject was said just before it, in either voice',
+  edits: 'a draft changed by voice, a draft scratched and said again, and remarks beside a draft',
   promises: 'promises made, told of and asked for, look-alikes, and promises in messages',
 };
 
@@ -965,6 +969,62 @@ const NEXT_WEEK: Due = { weekday: 1, hour: 9, next: true };
 const on = (weekday: number): Due => ({ weekday, hour: 9 });            // 1 Monday ... 7 Sunday
 const nextOn = (weekday: number): Due => ({ weekday, hour: 9, next: true });
 
+// ---------- context: the subject was said just before, and the question only points at it ----------
+// The friend's question comes after the wearer has spoken, so it belongs to his conversation. Each half also holds a
+// question that still cannot be resolved from what was said, which stays dark.
+
+const CONTEXT_TUNE: SceneLine[][] = [
+  [me('We are going to Lisbon in March.'), fr('Lovely. What currency do they use there?', w('euro'))],
+  [me('We watched Titanic last night.'), fr('What year did it come out?', w('1997'))],
+  [fr('Did you know Titanic won eleven Oscars?'), me('No way. When did it come out?', w('1997'))],
+  [me('I just finished reading Dune.'), fr('Who wrote it again?', w('herbert'))],
+  [me('We are flying to Tokyo next week.'), fr('What language do they speak there?', w('japanese'))],
+  [fr('My cousin just moved to Canada.'), me('Oh nice. What is the capital there again?', w('ottawa'))],
+  [fr('I saw a picture of the Eiffel Tower today.'), me('How tall is it?', w(['330', '324', '300', '1,083', '1083']))],
+  [me('Someone left this on the table.'), fr('Whose is it?')],
+];
+
+const CONTEXT_HELD: SceneLine[][] = [
+  [me('My daughter is learning about Mars at school.'), fr('How many moons does it have?', w(['two', '2']))],
+  [fr('We are reading Hamlet in my book club.'), me('Oh, who was its author?', w('shakespeare'))],
+  [me('We are going to Brazil in the summer.'), fr('Nice. And what language is spoken there?', w('portuguese'))],
+  [fr('I finally watched The Godfather.'), me('Nice. Who directed it?', w('coppola'))],
+  [me('We are planning a trip to Egypt.'), fr('What is the capital there?', w('cairo'))],
+  [fr('My brother just started learning the violin.'), me('How many strings does it have?', w(['four', '4']))],
+  [me('Look, a picture of the Colosseum.'), fr('Which city is it in?', w('rome'))],
+  [fr('That one over there is nice.'), me('How much is it?')],
+];
+
+function context(): Scene[] {
+  return [
+    ...CONTEXT_TUNE.map((lines, i) => scene(`context${i * 2}`, 'context', 'tune', lines)),
+    ...CONTEXT_HELD.map((lines, i) => scene(`context${i * 2 + 1}`, 'context', 'held', lines)),
+  ];
+}
+
+// ---------- edits: the wearer changes the draft on the lens, or scratches it and says it again ----------
+
+const EDITS_TUNE: SceneLine[][] = [
+  [me('Tell Jonas the meeting moved to Friday.', draft(JONAS, 'friday')), me('Make it Thursday instead.', draft(JONAS, 'thursday'))],
+  [me('Tell Anna I will be ten minutes late.', draft(ANNA, ['ten', '10'])), me('Scratch that.'), me('Tell Anna I will be there at seven.', draft(ANNA, ['seven', '7']))],
+  [me("Tell Mia I'll bring the wine.", draft(MIA, 'wine')), me("Actually, add that I'm bringing cheese too.", draft(MIA, 'cheese'))],
+  [me('Tell Leo the game starts at eight.', draft(LEO, ['eight', '8'])), me('I need to remember to buy milk.')],
+];
+
+const EDITS_HELD: SceneLine[][] = [
+  [me("Tell Sophia I'll call her at five.", draft(SOPHIA, ['five', '5'])), me('Change that to six.', draft(SOPHIA, ['six', '6']))],
+  [me("Tell Jonas I'm on the train.", draft(JONAS, 'train')), me('No wait, scratch that.'), me("Tell Jonas I'm on the train.", draft(JONAS, 'train'))],
+  [me("Tell Anna I'll bring a salad.", draft(ANNA, 'salad')), me("Oh, and say I'm bringing dessert as well.", draft(ANNA, 'dessert'))],
+  [me("Tell Mia I'm parking now.", draft(MIA, ['parking', 'park'])), me('This street is so busy tonight.')],
+];
+
+function edits(): Scene[] {
+  return [
+    ...EDITS_TUNE.map((lines, i) => scene(`edits${i * 2}`, 'edits', 'tune', lines)),
+    ...EDITS_HELD.map((lines, i) => scene(`edits${i * 2 + 1}`, 'edits', 'held', lines)),
+  ];
+}
+
 const PROMISES_TUNE: SceneLine[][] = [
   [fr('Can you send me the photos from Saturday?'), me("Sure, I'll send them tonight.", pl(true, null, TONIGHT))],
   [me("I'll call Mia back tomorrow morning.", pl(true, MIA, TOMORROW))],
@@ -1042,5 +1102,7 @@ export const SCENES: Scene[] = [
   ...again(),
   ...after(),
   ...replies(),
+  ...context(),
+  ...edits(),
   ...promises(),
 ];

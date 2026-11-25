@@ -7,7 +7,7 @@ import type { About, Verb } from '../src/jev/questions';
 const pick = (choice: string, p = 0.95) => ({ choice, confidence: p, probabilities: { [choice]: p } });
 
 interface Scores {
-  for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number; replies?: number; pledge?: number;
+  for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number; replies?: number; pledge?: number; edits?: number;
   person?: string;   // the judge's pick of a person the inbox has: a chat key, or none (the default)
 }
 
@@ -20,6 +20,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
   if (s.same_talk !== undefined) out.same_talk = { noul: s.same_talk };
   if (s.follows !== undefined) out.follows = { noul: s.follows };
   if (s.replies !== undefined) out.replies = { noul: s.replies };
+  if (s.edits !== undefined) out.edits = { noul: s.edits };
   return out;
 }
 
@@ -27,7 +28,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
 function self(s: Scores = {}, over: Partial<Signals> = {}): Signals {
   return {
     answers: answers(s), voice: 'self', held: false, nameAlone: false, saysName: true, person: false, stranger: false, shows: 'nothing', spokeAgoMs: null,
-    hushed: false, busy: false, follow: null, incoming: false, ...over,
+    hushed: false, busy: false, follow: null, incoming: false, drafting: false, ...over,
   };
 }
 
@@ -314,6 +315,25 @@ describe('an answer to the new message on the lens', () => {
   it('counts only with the card up, and never for another voice', () => {
     expect(decide(self({ replies: 0.9 }))).toEqual(DARK);
     expect(decide(other({ replies: 0.9 }, up))).toEqual(DARK);
+  });
+});
+
+describe('a change to the draft on the lens', () => {
+  const up = { drafting: true, shows: 'draft' as const, busy: true, saysName: false };
+  it('rewrites the draft, overheard or spoken, when the wearer changes it', () => {
+    expect(decide(self({ edits: 0.9 }, up))).toEqual({ act: 'tell', overheard: true, edit: true });
+    expect(decide(self({ edits: 0.9 }, { ...up, held: true }))).toEqual({ act: 'tell', overheard: false, edit: true });
+  });
+
+  it('leaves a line that changes nothing alone, and lets scratch that and a tell to someone come first', () => {
+    expect(decide(self({ edits: 0.3 }, up))).toEqual(DARK);
+    expect(decide(self({ for_fidget: 0.95, verb: 'scratch', edits: 0.9 }, up))).toEqual({ act: 'command', command: 'scratch' });
+    expect(decide(self({ ...TELL, edits: 0.9 }, { ...up, person: true }))).toEqual({ act: 'tell', overheard: true });
+  });
+
+  it('counts only while a draft waits, and never for another voice', () => {
+    expect(decide(self({ edits: 0.9 }))).toEqual(DARK);
+    expect(decide(other({ edits: 0.9 }, up))).toEqual(DARK);
   });
 });
 
