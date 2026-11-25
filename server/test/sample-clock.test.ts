@@ -42,6 +42,13 @@ describe('the sample inbox\'s days, in the wearer\'s zone', () => {
     expect(await chats(unknown)).toEqual(await chats(plain));
   });
 
+  it('reads the same times for a zone however it is spelled, past the number of clock readers it keeps', async () => {
+    const now = () => new Date('2026-11-24T13:00:00Z');   // 15:00 in Helsinki
+    const spelled = Array.from({ length: 80 }, (_, i) => [...'europe/helsinki'].map((ch, j) => ((i >> (j % 7)) & 1 ? ch.toUpperCase() : ch)).join(''));
+    expect(new Set(spelled).size).toBeGreaterThan(64);
+    for (const zone of spelled) expect(await at(createSampleInbox(now, { zone }), 's_jonas', 'Meet by the station clock at 17:40'), zone).toBe('2026-11-23T19:14:00.000Z');
+  });
+
   it('counts minutes back from now, whatever the zone', async () => {
     const tokyo = createSampleInbox(() => NOW, { zone: 'Asia/Tokyo' });
     expect((await tokyo.messages('s_mia', 1))[0]).toMatchObject({ text: 'Are you on your way?', at: '2026-11-24T15:48:00.000Z' });

@@ -14,12 +14,14 @@ function fold(text: string): string {
 interface Wall { y: number; mo: number; d: number; h: number; mi: number }
 
 const READERS = new Map<string, Intl.DateTimeFormat>();   // one clock reader per zone: making one is the slow part
+const READERS_MAX = 64;                                     // the zone comes from the hello, so the readers kept are bounded
 
 /** What reads the wall clock in a zone; it throws for a zone the runtime does not know. */
 function reader(zone: string): Intl.DateTimeFormat {
   let r = READERS.get(zone);
   if (!r) {
     r = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    if (READERS.size >= READERS_MAX) READERS.clear();
     READERS.set(zone, r);
   }
   return r;
