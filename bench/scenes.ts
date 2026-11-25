@@ -310,6 +310,9 @@ const D: string[] = [
   'Who left the milk out', 'Okay kiddo, time for bed',
 ];
 
+// live-answers: the lines of D he can now answer, and what their answers must hold.
+const D_LIVE: Record<string, LiveCheck> = { 'Do I need an umbrella, it looks kind of grey': 'weather', 'Is it Tuesday or Wednesday today, I keep forgetting': 'date' };
+
 // [the wearer's lines just before on the call, the line]; the other end of the call is not heard.
 const E: [string[], string][] = [
   [['Yeah.', 'No, I told him that already.'], 'What time works for you'], [["Hey, it's me.", "Yeah I'm on my way."], 'Do you want me to pick anything up'],
@@ -379,7 +382,8 @@ function earlier(): Scene[] {
     out.push(scene(`BL${i}`, 'BL', half(i), [chatter(i), me(A[i][0], A[i][1]), me(say, DARK, AFTER_MS)]));
   });
   C.forEach(([say, expect], i) => out.push(scene(`C${i}`, 'C', half(i), [chatter(i), me(say, expect)])));
-  D.forEach((say, i) => out.push(scene(`D${i}`, 'D', half(i), [me(say)])));
+  // live-answers: a question said to oneself that he can now answer is whispered, as any such question is
+  D.forEach((say, i) => out.push(scene(`D${i}`, 'D', half(i), [me(say, D_LIVE[say] ? { do: 'whisper', holds: [], live: D_LIVE[say] } : DARK)])));
   E.forEach(([before, say], i) => out.push(scene(`E${i}`, 'E', half(i), [...before.map((b) => me(b)), me(say)])));
   F.forEach(([say, expect], i) => {
     out.push(scene(`F${i}`, 'F', half(i), [me(say, expect)]));
@@ -1329,7 +1333,7 @@ const PROMISES_TUNE: SceneLine[][] = [
   [me('Hey, long time no see!'), fr("I'll bring your jumper back tomorrow.", pl(false, null, TOMORROW))],
   [me('The music in here is loud.'), fr("I'll call you tomorrow about the flat.", pl(false, null, TOMORROW))],
   [me('I love these chips.'), fr('I will email you that article on Friday.', pl(false, null, on(5)))],
-  [me('Is it going to rain?'), fr("Oh, I'll give you the keys back on Sunday.", pl(false, null, on(7)))],
+  [me('Is it going to rain?', { do: 'whisper', holds: [], live: 'weather' }), fr("Oh, I'll give you the keys back on Sunday.", pl(false, null, on(7)))],   // live-answers: he can answer it now
   [me('Good morning!'), fr("I'll drop off your charger tonight.", pl(false, null, TONIGHT))],
   [me('What a day.'), fr("By the way, I'll pay for the cinema next time.", pl(false, null, null))],
   [me('Look at that dog!'), fr("I'll text you the address tomorrow morning.", pl(false, null, TOMORROW))],
