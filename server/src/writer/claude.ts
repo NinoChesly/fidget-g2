@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { clean, systemFor, userFor, type WriteJob } from './prompts';
 
-export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' };
+/** skipped: a whisper's writer was not sure, and said so with "Skip.". */
+export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' | 'skipped' };
 
 export interface Writer { write(job: WriteJob, onWords: (soFar: string) => void, signal?: AbortSignal): Promise<WriteResult> }
 
@@ -30,8 +31,10 @@ export function anthropicClient(apiKey: string): AnthropicLike {
 
 const FAILED: WriteResult = { ok: false, why: 'failed' };
 /** A line a little over the prompt's limit is shown as written; only a runaway this long reads as failed. */
-export const MAX_WORDS = { tell: 40, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40 } as const;   // a gist sits above a message: a longer one shows the message alone
+// A gist sits above a message: a longer one shows the message alone. A whisper that runs on is not one he is sure of.
+export const MAX_WORDS = { tell: 40, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20 } as const;
 const NOT_FOUND = 'not found.';
+const SKIP = 'skip.';
 /** The kinds of job whose "Not found." means nothing was found. */
 const FINDS = new Set<WriteJob['kind']>(['ask', 'summary']);
 
@@ -108,6 +111,7 @@ export function createWriter(opts: {
           if (o.stop === 'refusal') return { ok: false, why: 'declined' };
           if (!o.text) return FAILED;
           if (FINDS.has(job.kind) && /^not found\.?$/i.test(o.text)) return { ok: false, why: 'notfound' };
+          if (job.kind === 'whisper' && /^skip\.?$/i.test(o.text)) return { ok: false, why: 'skipped' };
           if (wordCount(o.text) > MAX_WORDS[job.kind]) return FAILED;
           return { ok: true, text: o.text };
         };
@@ -134,9 +138,10 @@ export function createWriter(opts: {
                 }
                 text += ev.delta.text;
                 const now = clean(text);
-                // An answer that may still turn out to be "Not found." is held back until it cannot.
+                // An answer that may still turn out to be "Not found.", or a whisper that may still be "Skip.", is held back until it cannot.
                 const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(now.toLowerCase());
-                if (now && now !== shown && !maybeNotFound) {
+                const maybeSkip = job.kind === 'whisper' && SKIP.startsWith(now.toLowerCase());
+                if (now && now !== shown && !maybeNotFound && !maybeSkip) {
                   shown = now;
                   onWords(now);
                 }

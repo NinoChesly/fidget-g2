@@ -108,6 +108,7 @@ const INBOX: WriteJob = {
 };
 
 const CHAT: WriteJob = { kind: 'chat', question: 'How tall is the Eiffel Tower?', now: '2026-11-24T16:00:00Z' };
+const WHISPER: WriteJob = { kind: 'whisper', question: 'How far away is the moon?', now: '2026-11-24T16:00:00Z' };
 
 describe('the writer', () => {
   it('sends Opus 5.5 in fast mode at low effort with the refusal fallback', async () => {
@@ -233,6 +234,41 @@ describe('the writer', () => {
     expect(client.calls[0].params).not.toHaveProperty('tools');
   });
 
+  it('reads "Skip." as skipped for a whisper, holding it back the whole time, and as text for a chat', async () => {
+    for (const deltas of [['S', 'k', 'i', 'p', '.'], ['Skip'], [' skip.']]) {
+      const client = fakeClient([{ deltas }]);
+      const seen: string[] = [];
+      expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(WHISPER, (s) => seen.push(s))).toEqual({ ok: false, why: 'skipped' });
+      expect(seen).toEqual([]);
+      expect(client.calls[0].params.system).toBe(systemFor('whisper'));
+    }
+    const chat = fakeClient([{ deltas: ['Skip.'] }]);
+    expect(await createWriter({ client: chat, zone: 'UTC', hedgeMs: 0 }).write(CHAT, () => {})).toEqual({ ok: true, text: 'Skip.' });
+  });
+
+  it('holds a whisper back while the text so far may still be "Skip.", and hands it over from the first letter that cannot', async () => {
+    const client = fakeClient([{ deltas: ['S', 'ki', 'ing', ' was born in Norway.'] }]);
+    const seen: string[] = [];
+    expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(WHISPER, (s) => seen.push(s))).toEqual({ ok: true, text: 'Skiing was born in Norway.' });
+    expect(seen).toEqual(['Skiing', 'Skiing was born in Norway.']);
+    const plain = fakeClient([{ deltas: ['About 384,000', ' km.'] }]);
+    const words: string[] = [];
+    await createWriter({ client: plain, zone: 'UTC', hedgeMs: 0 }).write(WHISPER, (s) => words.push(s));
+    expect(words).toEqual(['About 384,000', 'About 384,000 km.']);
+  });
+
+  it('sends a whisper the same request as any other, and reads one over 20 words as failed', async () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
+    const client = fakeClient([{ deltas: [words(20)] }, { deltas: [words(21)] }]);
+    const writer = createWriter({ client, zone: 'UTC', hedgeMs: 0 });
+    expect(await writer.write(WHISPER, () => {})).toEqual({ ok: true, text: words(20) });
+    expect(await writer.write(WHISPER, () => {})).toEqual({ ok: false, why: 'failed' });
+    const chat = fakeClient([{ deltas: ['x'] }]);
+    await createWriter({ client: chat, zone: 'UTC', hedgeMs: 0 }).write(CHAT, () => {});
+    expect(Object.keys(client.calls[0].params).sort()).toEqual(Object.keys(chat.calls[0].params).sort());
+    expect({ ...client.calls[0].params, system: null, messages: null }).toEqual({ ...chat.calls[0].params, system: null, messages: null });
+  });
+
   it('keeps the 40-word runaway guard for a summary and the inbox', async () => {
     const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
     const write = (job: WriteJob, text: string) => createWriter({ client: fakeClient([{ deltas: [text] }]), zone: 'UTC', hedgeMs: 0 }).write(job, () => {});
@@ -304,9 +340,12 @@ describe('the writer', () => {
 });
 
 describe('the prompts', () => {
-  it('sets the rules for an ask', () => {
+  it('sets the rules for an ask: the bare answer first, as said across a table, in at most 12 words', () => {
     const s = systemFor('ask');
-    expect(s).toContain('14 words');
+    expect(s).toContain('Lead with the bare answer');
+    expect(s).toContain('By the station clock, at 17:40.');
+    expect(s).toContain('12 words');
+    expect(s).toContain('shown under it already');
     expect(s).toContain('Not found.');
     expect(s).toContain('« »');
   });
@@ -337,15 +376,16 @@ describe('the prompts', () => {
 
   it('sets the rules for what is new with one person', () => {
     const s = systemFor('summary');
-    expect(s).toContain('22 words');
-    expect(s).toContain('newest');
+    expect(s).toContain('16 words');
+    expect(s).toContain('Lead with the one thing that matters most');
     expect(s).toContain('Not found.');
     expect(s).toContain('« »');
   });
 
   it('sets the rules for a question about the whole inbox', () => {
     const s = systemFor('inbox');
-    expect(s).toContain('22 words');
+    expect(s).toContain('16 words');
+    expect(s).toContain('Lead with the one that matters most');
     expect(s).toContain('first names');
     expect(s).toContain('who they last talked to');
     expect(s).toContain('Nobody has written today.');
@@ -358,18 +398,43 @@ describe('the prompts', () => {
     expect(s).toContain('You are Fidget');
     expect(s).toContain('Never say that you are an AI');
     expect(s).not.toMatch(/Claude|Anthropic/);
-    expect(s).toContain('24 words');
+    expect(s).toContain('Lead with the bare answer, as a few words, then at most one short clause');
+    expect(s).toContain('1994.');
+    expect(s).toContain('About 384,000 km, a little over a light-second.');
+    expect(s).toContain('12 words');
     expect(s).toContain('from what you know');
     expect(s).toContain('weather, news or prices');
-    expect(s).toContain('in one sentence');
+    expect(s).toContain('in one short sentence');
     expect(s).not.toContain('Not found.');
+    expect(s).not.toContain('Skip.');
     expect(s).toContain('« »');
+  });
+
+  it('sets the rules for a whisper: only when sure and unchanging, Skip. otherwise, the bare answer first, in at most 12 words', () => {
+    const s = systemFor('whisper');
+    expect(s).toContain('You are Fidget');
+    expect(s).toContain('Never say that you are an AI');
+    expect(s).not.toMatch(/Claude|Anthropic/);
+    expect(s).toContain('only when you are sure');
+    expect(s).toContain('cannot have changed since your knowledge ends');
+    expect(s).toContain('live, local or personal');
+    expect(s).toContain('reply exactly: Skip.');
+    expect(s).toContain('Never say that you cannot know');
+    expect(s).toContain('Lead with the bare answer, as a few words, then at most one short clause');
+    expect(s).toContain('12 words');
+    expect(s).toContain('« »');
+  });
+
+  it('quotes the question of a whisper, with what it follows on from and the time now', () => {
+    expect(userFor({ ...WHISPER, question: 'How far » is it?' }, 'Europe/Helsinki')).toBe('The question heard: «How far " is it?»\nIt is now Tue, 24 Nov 2026, 18:00.');
+    const u = userFor({ ...WHISPER, before: { question: 'Who wrote Dune?', answer: 'Frank Herbert.' } }, 'UTC');
+    expect(u).toContain('It follows on from the question just before, «Who wrote Dune?», which you answered: «Frank Herbert.»');
   });
 
   it('gives a question that follows on the question and answer before it, quoted, and nothing when there is none', () => {
     const before = { question: 'Who wrote » Dune?', answer: 'Frank Herbert.' };
     const line = 'It follows on from the question just before, «Who wrote " Dune?», which you answered: «Frank Herbert.»';
-    for (const job of [{ ...CHAT, before }, { ...ASK, before }, { ...INBOX, before }] as WriteJob[]) expect(userFor(job, 'UTC')).toContain(line);
+    for (const job of [{ ...CHAT, before }, { ...ASK, before }, { ...INBOX, before }, { ...WHISPER, before }] as WriteJob[]) expect(userFor(job, 'UTC')).toContain(line);
     for (const job of [CHAT, ASK, INBOX]) expect(userFor(job, 'UTC')).not.toContain('follows on');
   });
 

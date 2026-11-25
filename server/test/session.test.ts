@@ -964,6 +964,16 @@ describe('what he answers, whoever asked', () => {
     ]);
   });
 
+  it('a whisper he is not sure of sends nothing at all, though its writer streamed', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['S', 'Sk', 'Ski', 'Skip', 'Skip.'] }] });
+    const mark = s.events.length;
+    await s.session.heard('Who won the game last night?', true);
+    await flush();
+    expect(s.anthropic.calls).toHaveLength(1);
+    expect(s.events.slice(mark)).toEqual([]);
+    expect(s.session.talk.size).toBe(1);
+  });
+
   it('stays dark for a voice from the television while the wearer is silent', async () => {
     const s = await sample({ judge: WORLD, words: ['About 384,000 km.'] });
     const mark = s.events.length;

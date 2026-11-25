@@ -741,7 +741,7 @@ describe('a whisper', () => {
       { t: 'words', text: 'About 384,000 km.' },
       { t: 'answer', text: 'About 384,000 km.', person: null, source: null, quiet: true },
     ]);
-    expect(writer.jobs[0]).toMatchObject({ question: 'How far away is the moon?' });
+    expect(writer.jobs[0]).toEqual({ kind: 'whisper', question: 'How far away is the moon?', now: NOW.toISOString() });
     expect(inbox.reads).toEqual([]);
     expect(turn.quiet).toBe(true);
     expect(turn.answered).toEqual({ question: 'How far away is the moon?', answer: 'About 384,000 km.', quiet: true, topic: 'world', person: null });
@@ -752,6 +752,14 @@ describe('a whisper', () => {
     await new Turn(deps, quietStart()).final('When did the Channel Tunnel open?');
     expect(events.map((e) => e.t)).toEqual(['whisper', 'words', 'answer']);
     expect(events[1]).toEqual({ t: 'words', text: '1994.' });
+  });
+
+  it('sends nothing at all when the writer is not sure and skips', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, writes: [{ result: { ok: false, why: 'skipped' } }] });
+    const turn = new Turn(deps, quietStart());
+    expect(await turn.final('Who won the game last night?')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+    expect(turn.answered).toBeNull();
   });
 
   it('starts nothing when the session refuses the whisper', async () => {
@@ -854,11 +862,12 @@ describe('a follow-up', () => {
       const { deps, events, writer } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', follows: 0.9, same_talk: 0.9 }, words: ['Denis Villeneuve.'] });
       await new Turn(deps, after(before(), { voice })).final('And who directed the film?');
       expect(kinds(events)).toEqual(['whisper', 'words', 'answer']);
-      expect(writer.jobs[0]).toMatchObject({ question: 'And who directed the film?', before: { question: 'Who wrote Dune?', answer: 'Frank Herbert.' } });
+      expect(writer.jobs[0]).toMatchObject({ kind: 'whisper', question: 'And who directed the film?', before: { question: 'Who wrote Dune?', answer: 'Frank Herbert.' } });
     }
     const card = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', follows: 0.9 }, words: ['Denis Villeneuve.'] });
     await new Turn(card.deps, after(before({ quiet: false }))).final('And who directed the film?');
     expect(kinds(card.events)).toEqual(['catch', 'heard', 'step', 'words', 'answer']);
+    expect(card.writer.jobs[0].kind).toBe('chat');
     expect(card.events.at(-1)).toEqual({ t: 'answer', text: 'Denis Villeneuve.', person: null, source: null });
   });
 

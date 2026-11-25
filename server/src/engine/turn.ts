@@ -448,11 +448,12 @@ export class Turn {
     return { kind: 'answer', person };
   }
 
-  /** A question that is not about the wearer's messages: Claude answers from what it knows, and nothing is read. */
+  /** A question that is not about the wearer's messages: Claude answers from what it knows, and nothing is read. A whisper's writer may skip it. */
   private async chat(): Promise<TurnEnd> {
     this.emitCatch('ask');
     this.emit({ t: 'step', step: 'writing' });
-    const result = await this.write({ kind: 'chat', question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob() });
+    const kind = this.whispering ? 'whisper' : 'chat';
+    const result = await this.write({ kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob() });
     if (!result.ok) return this.failed(result.why, null);
     this.answer(result.text, null, null, 'world', null);
     return { kind: 'answer', person: null };
@@ -589,8 +590,9 @@ export class Turn {
     return this.following ? { before: { question: this.following.question, answer: this.following.answer } } : {};
   }
 
-  private failed(why: 'declined' | 'notfound' | 'failed', person: InboxPerson | null): TurnEnd {
+  private failed(why: 'declined' | 'notfound' | 'failed' | 'skipped', person: InboxPerson | null): TurnEnd {
     this.check();
+    if (why === 'skipped') return NOTHING;   // a whisper he was not sure of: nothing at all
     if (why === 'declined') this.emit({ t: 'dismiss', why: 'declined' });
     else if (why === 'notfound') this.emit({ t: 'notfound', person: person && this.personEvent(person) });
     else this.emit({ t: 'error', kind: 'engine' });
