@@ -64,6 +64,7 @@ const HEARS_NOTE = {
 } as const;
 const SCRIPT_PLAYS = 'A script is playing, so Fidget uses the sample inbox, whatever key is saved.';
 const NOTHING_TODAY = 'Nothing yet today.';
+const TODAY_FOLDED = 3;   // the newest exchanges shown before Today folds, so it never pushes the settings away
 
 export function keyLooksRight(key: string): boolean {
   return /^ck_live_\S{16,}$/.test(key.trim());
@@ -126,7 +127,7 @@ export function mountPhone(
   const chips = (lines: string[]): HTMLDivElement =>
     el(
       'div',
-      { class: 'fp-chips' },
+      { class: 'fp-chips fp-examples' },
       ...lines.map((line) => {
         const chip = el('button', { class: 'fp-chip', type: 'button' }, line);
         chip.addEventListener('click', () => actions.say(line));
@@ -192,8 +193,8 @@ export function mountPhone(
   const messages = el('section', { class: 'fp-section', 'data-section': 'messages' }, el('h2', {}, 'Your messages'), sample, account);
 
   // Listening: a tap shows at once, and the next state from the app has the last word.
-  const radio = (label: string, chosen: () => boolean, choose: () => void): HTMLButtonElement => {
-    const b = el('button', { class: 'fp-choice', type: 'button', role: 'radio', 'aria-checked': 'false' }, label);
+  const radio = (kind: 'fp-choice' | 'fp-option', label: string, chosen: () => boolean, choose: () => void): HTMLButtonElement => {
+    const b = el('button', { class: kind, type: 'button', role: 'radio', 'aria-checked': 'false' }, label);
     b.addEventListener('click', () => {
       if (chosen()) return;
       choose();
@@ -203,23 +204,23 @@ export function mountPhone(
   };
   let listen: PhoneState['listen'] = 'always';
   let voices: PhoneState['voices'] = 'all';
-  const always = radio('Always listen', () => listen === 'always', () => {
+  const always = radio('fp-choice', 'Always listen', () => listen === 'always', () => {
     listen = 'always';
     actions.setListen('always');
   });
-  const hold = radio('Hold to talk only', () => listen === 'hold', () => {
+  const hold = radio('fp-choice', 'Hold to talk only', () => listen === 'hold', () => {
     listen = 'hold';
     actions.setListen('hold');
   });
-  const whole = radio('The whole conversation', () => voices === 'all', () => {
+  const whole = radio('fp-option', 'The whole conversation', () => voices === 'all', () => {
     voices = 'all';
     actions.setVoices('all');
   });
-  const mine = radio('Only my voice', () => voices === 'mine', () => {
+  const mine = radio('fp-option', 'Only my voice', () => voices === 'mine', () => {
     voices = 'mine';
     actions.setVoices('mine');
   });
-  const voiceChoices = el('div', { class: 'fp-choices', role: 'radiogroup', 'aria-label': 'Whose voices' }, whole, mine);
+  const voiceChoices = el('div', { class: 'fp-options', role: 'radiogroup', 'aria-label': 'Whose voices' }, whole, mine);
   const hearsNote = el('p', { class: 'fp-note' }, HEARS_NOTE.all);
   const hears = el('li', {}, HEARS.all);
   function showListen(): void {
@@ -268,10 +269,17 @@ export function mountPhone(
   // Today
   const turns = el('ol', { class: 'fp-trail' });
   const nothingToday = el('p', { class: 'fp-empty' }, NOTHING_TODAY);
-  const clearButton = el('button', { class: 'fp-button', type: 'button' }, 'Clear today');
+  const clearButton = el('button', { class: 'fp-text-button fp-clear', type: 'button' }, 'Clear today');
   clearButton.addEventListener('click', () => actions.clearTrail());
+  const moreButton = el('button', { class: 'fp-text-button', type: 'button', 'aria-expanded': 'false' });
+  let unfolded = false;
+  moreButton.addEventListener('click', () => {
+    unfolded = !unfolded;
+    renderTrail(state?.trail ?? []);
+  });
+  const todayActions = el('div', { class: 'fp-today-actions' }, moreButton, clearButton);
   let trailFor = '';
-  const today = el('section', { class: 'fp-section', 'data-section': 'today' }, el('h2', {}, 'Today'), nothingToday, turns, clearButton);
+  const today = el('section', { class: 'fp-section', 'data-section': 'today' }, el('h2', {}, 'Today'), nothingToday, turns, todayActions);
 
   // What Fidget hears and keeps
   const keeps = el(
@@ -281,7 +289,9 @@ export function mountPhone(
     el('ul', { class: 'fp-keeps' }, hears, ...KEEPS.map((line) => el('li', {}, line))),
   );
 
-  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, messages, reach, listening, today, keeps));
+  // What he does comes first; what is set once sits lower, together; what he hears and keeps closes the page.
+  const settings = el('div', { class: 'fp-settings' }, messages, listening, reach);
+  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, settings, keeps));
   // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
   root.addEventListener('touchstart', () => undefined, { passive: true });
 
@@ -304,6 +314,7 @@ export function mountPhone(
     scriptNote.hidden = s?.scripted !== true;
     showListen();
     recordButton.textContent = s?.record ? 'Listen again' : 'Go off the record';
+    recordButton.classList.toggle('fp-ink', s?.record === true);
 
     renderPeople();
     renderTrail(s?.trail ?? []);
@@ -334,15 +345,20 @@ export function mountPhone(
   }
 
   function renderTrail(trail: TrailEntry[]): void {
-    const key = JSON.stringify(trail);
+    if (trail.length === 0) unfolded = false;
+    const folds = trail.length > TODAY_FOLDED;
+    const key = JSON.stringify([trail, folds && unfolded]);
     if (key === trailFor) return;
     trailFor = key;
     nothingToday.hidden = trail.length > 0;
     turns.hidden = trail.length === 0;
-    clearButton.hidden = trail.length === 0;
+    todayActions.hidden = trail.length === 0;
+    moreButton.hidden = !folds;
+    moreButton.textContent = unfolded ? 'Show fewer' : `Show all ${trail.length}`;
+    moreButton.setAttribute('aria-expanded', String(unfolded));
     turns.replaceChildren(
-      ...trail.map((turn) =>
-        el(
+      ...trail.map((turn, i) => {
+        const li = el(
           'li',
           { class: 'fp-turn' },
           el('p', { class: 'fp-turn-time' }, el('time', { datetime: turn.at }, clock(turn.at, zone))),
@@ -352,8 +368,10 @@ export function mountPhone(
             ...(turn.said ? [el('p', { class: 'fp-turn-said' }, `\u201c${turn.said}\u201d`)] : []),
             el('p', { class: 'fp-turn-back' }, turn.text),
           ),
-        ),
-      ),
+        );
+        li.hidden = folds && !unfolded && i >= TODAY_FOLDED;
+        return li;
+      }),
     );
   }
 

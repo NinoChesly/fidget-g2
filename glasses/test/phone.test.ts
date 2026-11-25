@@ -95,10 +95,12 @@ describe('keyLooksRight', () => {
 describe('mountPhone', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('builds the seven parts in order', () => {
+  it('builds the seven parts in order: what he does first, then what is set once, then what he hears and keeps', () => {
     const { root } = mount();
     const titles = [...root.querySelectorAll('h1, h2')].map((h) => h.textContent);
-    expect(titles).toEqual(['Fidget', 'Try it', 'Your messages', 'Who can reach your lens', 'Listening', 'Today', 'What Fidget hears and keeps']);
+    expect(titles).toEqual(['Fidget', 'Try it', 'Today', 'Your messages', 'Listening', 'Who can reach your lens', 'What Fidget hears and keeps']);
+    const settings = root.querySelector('.fp-settings') as HTMLElement;
+    expect([...settings.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'))).toEqual(['messages', 'listening', 'people']);
     expect(visibleText(section(root, 'keeps'))).toEqual(KEEPS_ALL);
     expect(visibleText(section(root, 'try'))).toContain('Or just say it with your glasses on.');
   });
@@ -283,6 +285,17 @@ describe('mountPhone', () => {
     page.update({ ...base, record: true, status: 'offrecord' });
     button(listening, 'Listen again').click();
     expect(actions.setRecord).toHaveBeenCalledWith(false);
+  });
+
+  it('fills Listen again with ink while off the record, so the way back is the first thing seen there', () => {
+    const { root, page } = mount();
+    const listening = section(root, 'listening');
+    const bg = (el: HTMLElement) => getComputedStyle(el).backgroundColor.replace(/\s/g, '').toLowerCase();
+    const ink = bg(button(listening, 'Always listen'));
+    page.update(base);
+    expect(bg(button(listening, 'Go off the record'))).not.toBe(ink);
+    page.update({ ...base, record: true, status: 'offrecord' });
+    expect(bg(button(listening, 'Listen again'))).toBe(ink);
   });
 
   it('says under the listening choices what Fidget hears, following the choices', () => {
@@ -509,6 +522,7 @@ describe('mountPhone', () => {
     const { root, page } = mount();
     const today = section(root, 'today');
     page.update({ ...base, trail: TRAIL });
+    button(today, 'Show all 6').click();
     const turns = [...today.querySelectorAll<HTMLElement>('li')];
     expect(turns.map((li) => visibleText(li))).toEqual([
       [clock(TRAIL[0].at, ZONE), "“What's new with Anna?”", 'She is in for six and asks if you can bring the cake.'],
@@ -520,6 +534,52 @@ describe('mountPhone', () => {
     ]);
     expect(clock(TRAIL[0].at, ZONE)).toBe('18:42');
     expect(turns[0].querySelector('time')?.getAttribute('datetime')).toBe(TRAIL[0].at);
+  });
+
+  it('folds today after the newest three, so the settings stay near, and unfolds it on a tap', () => {
+    const { root, page } = mount();
+    const today = section(root, 'today');
+    const turns = () => [...today.querySelectorAll<HTMLElement>('li')].filter(shown).map((li) => visibleText(li).at(-1));
+    page.update({ ...base, trail: TRAIL.slice(0, 3) });
+    expect(turns()).toEqual(TRAIL.slice(0, 3).map((t) => t.text));
+    expect(visibleText(today)).not.toContain('Show all 3');
+    expect(visibleText(today).at(-1)).toBe('Clear today');
+    page.update({ ...base, trail: TRAIL });
+    expect(turns()).toEqual(TRAIL.slice(0, 3).map((t) => t.text));
+    const more = button(today, 'Show all 6');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    more.click();
+    expect(turns()).toEqual(TRAIL.map((t) => t.text));
+    expect(more.textContent).toBe('Show fewer');
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    // A new exchange keeps it open.
+    page.update({ ...base, trail: [{ ...TRAIL[5], at: '2026-11-25T17:00:00.000Z' }, ...TRAIL] });
+    expect(turns()).toHaveLength(7);
+    button(today, 'Show fewer').click();
+    expect(turns()).toHaveLength(3);
+    expect(button(today, 'Show all 7').getAttribute('type')).toBe('button');
+  });
+
+  it('closes the fold again when today is cleared', () => {
+    const { root, page } = mount();
+    const today = section(root, 'today');
+    page.update({ ...base, trail: TRAIL });
+    button(today, 'Show all 6').click();
+    page.update(base);
+    page.update({ ...base, trail: TRAIL });
+    expect([...today.querySelectorAll<HTMLElement>('li')].filter(shown)).toHaveLength(3);
+  });
+
+  it('gives every control a tap target of 44 px or more', () => {
+    const { root, page } = mount();
+    page.update({ ...base, people: PEOPLE, trail: TRAIL });
+    const px = (v: string) => Number.parseFloat(v) || 0;
+    for (const b of root.querySelectorAll<HTMLElement>('button, input')) {
+      const style = getComputedStyle(b);
+      const hit = Math.max(px(style.height), px(style.minHeight));
+      const reach = b.classList.contains('fp-chip') && !b.closest('.fp-examples') ? hit + 8 : hit;   // a person chip reaches 4 px past its edge each way
+      expect(reach, b.textContent ?? '').toBeGreaterThanOrEqual(44);
+    }
   });
 
   it('clears today with Clear today', () => {
