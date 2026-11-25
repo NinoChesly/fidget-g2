@@ -1,0 +1,136 @@
+// The session's own bounds on the hosted server: how many writer requests one session may start, and what each one spent,
+// told to the sample inbox's meter once it is over.
+
+import { describe, expect, it } from 'vitest';
+import type { ServerEvent } from '@fidget/shared';
+import { Session, type SessionDeps } from '../src/engine/session';
+import type { AnthropicLike, StreamLike } from '../src/writer/claude';
+import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type JevScript } from './fakes';
+
+const STT = { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 } as const;
+const HELLO = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: [] };
+const ACCOUNT = { ...HELLO, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef0123' };
+const WORLD: JevScript['judge'] = { for_fidget: 0.2, verb: 'ask', person: 'none', about: 'world' };
+const say = (text: string) => JSON.stringify({ t: 'say', text });
+const errors = (events: ServerEvent[]) => events.filter((e) => e.t === 'error');
+const answers = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'answer' ? [e.text] : []));
+
+/** A writer whose every request writes `text`, reporting `input` tokens as its message starts and `output` tokens as it ends. */
+function spendingAnthropic(text: string, input: number, output: number): AnthropicLike & { calls: Record<string, unknown>[] } {
+  const calls: Record<string, unknown>[] = [];
+  return {
+    calls,
+    beta: {
+      messages: {
+        stream(params): StreamLike {
+          calls.push(params);
+          return {
+            async *[Symbol.asyncIterator]() {
+              const start = { type: 'message_start', message: { usage: { input_tokens: input, output_tokens: 1 } } };
+              yield start;
+              yield { type: 'content_block_delta', delta: { type: 'text_delta', text } };
+              const end = { type: 'message_delta', usage: { output_tokens: output } };
+              yield end;
+            },
+            finalMessage: async () => ({ stop_reason: 'end_turn' }),
+          };
+        },
+      },
+    },
+  };
+}
+
+async function rig(o: { hello?: Record<string, unknown>; streamsMax?: number; claudeAllowed?: (tokens: number) => Promise<boolean> } = {}) {
+  const clock = fakeClock(NOW);
+  const { events, emit } = recorder();
+  const script: JevScript = { judge: WORLD };
+  const fetch = jevFetch(script);
+  const anthropic = spendingAnthropic('About 330 metres tall.', 780, 40);
+  const told: number[] = [];
+  let n = 0;
+  const deps: SessionDeps = {
+    anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+    newId: () => { n += 1; return `d${n}`; },
+    sampleOff: false, callBudget: 9000, hedgeMs: 60_000, jevAllowed: async () => true,
+    claudeAllowed: o.claudeAllowed ?? (async (tokens) => { told.push(tokens); return true; }),
+    ...(o.streamsMax !== undefined ? { streamsMax: o.streamsMax } : {}),
+    makeInbox: () => recordingInbox(clock.now),
+    connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: STT,
+  };
+  const session = new Session(deps);
+  await session.onText(JSON.stringify(o.hello ?? HELLO));
+  return { session, events, clock, fetch, anthropic, script, told };
+}
+
+describe('the writer requests one session may start', () => {
+  it('end the session as a spent sample day does once one more would pass the bound, and that one never goes out', async () => {
+    const s = await rig({ streamsMax: 2 });
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    await s.session.onText(say('How tall is Big Ben?'));
+    expect(answers(s.events)).toHaveLength(2);
+    expect(errors(s.events)).toEqual([]);
+    await s.session.onText(say('How tall is the Space Needle?'));
+    await flush();
+    expect(s.anthropic.calls).toHaveLength(2);
+    expect(errors(s.events)).toEqual([{ t: 'error', kind: 'off' }]);
+    expect(answers(s.events)).toHaveLength(2);
+    const judged = s.fetch.jevCalls.length;
+    await s.session.onText(say('How tall is the CN Tower?'));
+    expect(s.fetch.jevCalls).toHaveLength(judged);
+    expect(s.anthropic.calls).toHaveLength(2);
+  });
+
+  it('bound a session on the wearer\'s own key too', async () => {
+    const s = await rig({ hello: ACCOUNT, streamsMax: 1 });
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    await s.session.onText(say('How tall is Big Ben?'));
+    await flush();
+    expect(s.anthropic.calls).toHaveLength(1);
+    expect(errors(s.events)).toEqual([{ t: 'error', kind: 'off' }]);
+  });
+
+  it('have no bound when none is given', async () => {
+    const s = await rig();
+    for (let i = 0; i < 5; i += 1) await s.session.onText(say(`How tall is tower number ${i + 1}?`));
+    expect(s.anthropic.calls).toHaveLength(5);
+    expect(errors(s.events)).toEqual([]);
+  });
+});
+
+describe('what each writer request spent', () => {
+  it('is told to the sample inbox\'s meter once the request is over: its input, and its output five times over', async () => {
+    const s = await rig();
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    await flush();
+    expect(answers(s.events)).toEqual(['About 330 metres tall.']);
+    expect(s.told).toEqual([780 + 5 * 40]);
+  });
+
+  it('is never waited for: the answer comes while the meter has not said a word', async () => {
+    const asked: number[] = [];
+    const s = await rig({ claudeAllowed: (tokens) => { asked.push(tokens); return new Promise<boolean>(() => {}); } });
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    await s.session.onText(say('How tall is Big Ben?'));
+    expect(answers(s.events)).toHaveLength(2);
+    expect(asked).toEqual([980, 980]);
+  });
+
+  it('ends the session once the meter says the writer\'s caps are reached', async () => {
+    const s = await rig({ claudeAllowed: async () => false });
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    await flush();
+    expect(errors(s.events)).toEqual([{ t: 'error', kind: 'off' }]);
+    const judged = s.fetch.jevCalls.length;
+    await s.session.onText(say('How tall is Big Ben?'));
+    expect(s.fetch.jevCalls).toHaveLength(judged);
+    expect(s.anthropic.calls).toHaveLength(1);
+  });
+
+  it('is never told on the wearer\'s own key', async () => {
+    const s = await rig({ hello: ACCOUNT });
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    await flush();
+    expect(answers(s.events)).toEqual(['About 330 metres tall.']);
+    expect(s.told).toEqual([]);
+  });
+});

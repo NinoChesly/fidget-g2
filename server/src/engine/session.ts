@@ -18,6 +18,7 @@ import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type T
 import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
 import { Live } from '../live/live';
 import type { Place } from '../live/place';
+import { counted, unsent } from '../meter';
 
 export interface SessionDeps {
   anthropic: AnthropicLike; jevKey: string; fetch: typeof fetch;
@@ -28,6 +29,10 @@ export interface SessionDeps {
   jevAllowed: (tokens: number) => Promise<boolean>;       // the sample inbox's daily Jev cap; true in account mode
   /** The sample inbox's daily cap on seconds of audio sent to speech to text, by address and in all (allowed when left out). */
   audioAllowed?: (secs: number) => Promise<boolean>;
+  /** The sample inbox's daily caps on the writer's tokens, by address and in all, told after each request (allowed when left out). */
+  claudeAllowed?: (tokens: number) => Promise<boolean>;
+  /** The most writer requests one session may start, hedges included; past it the session ends (no bound when left out). */
+  streamsMax?: number;
   connect: Connect; sttKey: string; stt: Omit<SttOptions, 'key' | 'keyterms'>;
   /** A test seam: builds the inbox instead of the sample or Chesly one. `fetch` is the session's counted fetch. */
   makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string; arrived?: true; added?: Added[]; arrive?: Arrive }, counted: typeof fetch) => Inbox;
@@ -1115,14 +1120,30 @@ export class Session {
     }) as typeof fetch;
   }
 
+  /**
+   * The writer's client, counted: each request is an outbound call, and one past streamsMax is not sent but ends the session.
+   * On the sample inbox, what each request spent is told to the meter once it is over, never waited for: past its caps, the
+   * session stops.
+   */
   private countedAnthropic(): AnthropicLike {
     const inner = this.deps.anthropic;
+    let streams = 0;   // the requests started, hedges included; one writer per session
     return {
       beta: {
         messages: {
           stream: (params, options) => {
             this.calls += 1;
-            return inner.beta.messages.stream(params, options);
+            streams += 1;
+            if (streams > (this.deps.streamsMax ?? Infinity)) {
+              this.stop();
+              return unsent();
+            }
+            return counted(inner.beta.messages.stream(params, options), (tokens) => {
+              const allowed = this.deps.claudeAllowed;
+              if (this.mode !== 'sample' || !allowed || tokens <= 0 || this.closed) return;
+              this.calls += 1;                         // asking the meter is an outbound call too
+              allowed(tokens).then((ok) => { if (!ok) this.stop(); }, () => {});
+            });
           },
         },
       },

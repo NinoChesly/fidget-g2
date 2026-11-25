@@ -26,6 +26,14 @@
     "CALL_BUDGET": "9000",
     "OPENS_PER_MINUTE": "60",
     "JEV_SAMPLE_TOKENS_PER_DAY": "25000000",
+    // The tokens the sample inbox's writer (Claude) may spend in one UTC day, an output token counted as five as it is priced:
+    // from one address (15 million), and from everyone together (75 million). Each request is told to the meter once it is
+    // over, never waited for. Past either cap, the session ends as the sample inbox resting.
+    "CLAUDE_SAMPLE_TOKENS_PER_DAY": "75000000",
+    "CLAUDE_SAMPLE_TOKENS_PER_ADDRESS": "15000000",
+    // The most writer requests one session may start, hedges included, in either mode: far above what a session uses.
+    // Past it, the session ends as the sample inbox resting.
+    "CLAUDE_STREAMS_PER_SESSION": "400",
     // Seconds of the sample inbox's audio that go to speech to text in one UTC day: from one address (3 hours),
     // and from everyone together (100 hours). Past either, the session ends as the sample inbox resting.
     "SAMPLE_AUDIO_SECS_PER_ADDRESS": "10800",

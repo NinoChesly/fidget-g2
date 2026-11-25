@@ -75,6 +75,8 @@ export class SessionDO extends DurableObject<Env> {
       hedgeMs: numberVar(env.HEDGE_MS, 900),
       jevAllowed: guardedCap((tokens) => meter.jev(tokens)),
       audioAllowed: guardedCap((secs) => meter.audio(address, secs)),
+      claudeAllowed: guardedCap((tokens) => meter.claude(address, tokens)),
+      streamsMax: numberVar(env.CLAUDE_STREAMS_PER_SESSION, 400),
       connect,
       sttKey: env.ELEVENLABS_API_KEY,
       stt: sttFrom(env),
