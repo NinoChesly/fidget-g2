@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
-import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import type { InboxMessage } from '../src/inbox/types';
 import { NEAR, judgeQuestions, nearHits, scanQuestions, topHits } from '../src/jev/questions';
 import type { WriteJob } from '../src/writer/prompts';
-import { NAMES, NOW, ZONE, recorder, recordingInbox, scriptedJev, scriptedWriter, type JevScript, type WriteScript } from './fakes';
+import { NAMES, NOW, ZONE, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter, type JevScript, type WriteScript } from './fakes';
 
 const JONAS = 'Jonas Berg';
 const message = (id: string, text: string, mine = false): InboxMessage => ({ id, mine, from: mine ? 'You' : JONAS, text, at: '2026-11-24T15:10:00Z' });
@@ -114,5 +114,50 @@ describe('what a question is about', () => {
     const criteria = about.criteria as Record<string, string>;
     expect(criteria.summary).toBe('The viewer asks what is new with one person, what that person wants or is asking for now, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.');
     expect(criteria.fact).not.toContain('wants');
+  });
+});
+
+describe('the questions asked of a whole line', () => {
+  it('leaves out whether a line speaks to him by name when told to, and a draft\'s new message for a held line', () => {
+    expect(judgeQuestions([])).toHaveProperty('named');
+    expect(judgeQuestions([], { named: true })).toHaveProperty('named');
+    expect(judgeQuestions([], { named: false })).not.toHaveProperty('named');
+    const draft = { name: 'Mia Korhonen', text: 'Running ten minutes late.' };
+    expect(judgeQuestions([], { draft })).toHaveProperty('new_message');
+    expect(judgeQuestions([], { draft, held: false })).toHaveProperty('new_message');
+    const held = judgeQuestions([], { draft, held: true });
+    expect(held).not.toHaveProperty('new_message');
+    expect(held).toHaveProperty('edits');
+    expect(held).toHaveProperty('about_draft');
+  });
+
+  it('asks whether a line speaks to him by name only of the wearer\'s voice, not held, when it says his name', async () => {
+    const nearby: Around = { talk: [], shows: 'nothing', spokeAgoMs: 2_000, hushed: false, busy: false, before: null, incoming: null };
+    const cases: { line: string; start: TurnStart; named: boolean }[] = [
+      { line: 'Fidget, what did Jonas say about Sunday?', start: start(), named: true },
+      { line: 'Fidgit, what did Jonas say about Sunday?', start: start(), named: true },
+      { line: 'What did Jonas say about Sunday?', start: start(), named: false },
+      { line: 'Fidget, what did Jonas say about Sunday?', start: start({ held: true }), named: false },
+      { line: 'Fidget, what did Jonas say about Sunday?', start: start({ voice: 'other', around: () => nearby }), named: false },
+    ];
+    for (const c of cases) {
+      const { deps, jev } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_jonas' } }, [{ result: { ok: false, why: 'notfound' } }]);
+      await new Turn(deps, c.start).final(c.line);
+      const judged = jev.calls.find((call) => 'verb' in call.questions);
+      expect(judged, c.line).toBeDefined();
+      expect('named' in judged!.questions, `${c.line} ${JSON.stringify(c.start)}`).toBe(c.named);
+    }
+  });
+
+  it('asks whether a line beside a waiting draft is one more message only when it is not held', async () => {
+    const mia = await samplePerson('s_mia');
+    const waiting: Around = { talk: [], shows: 'draft', spokeAgoMs: 2_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: mia, text: 'Running ten minutes late.' } };
+    for (const held of [false, true]) {
+      const { deps, jev } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 's_leo' } }, [{ words: ['On my way.'] }]);
+      await new Turn(deps, start({ held, around: () => waiting })).final('Tell Leo I am on my way.');
+      const judged = jev.calls.find((call) => 'verb' in call.questions);
+      expect('new_message' in judged!.questions, `held ${held}`).toBe(!held);
+      expect('edits' in judged!.questions, `held ${held}`).toBe(true);
+    }
   });
 });

@@ -487,11 +487,14 @@ export function judgeQuestions(
     talk?: string[];   // the people named in the talk, offered in place of `people` for a line that names nobody
     sends?: { name: string; text: string } | null;   // the draft that waits, when the line may send it or drop it by voice
     own?: { name: string; text: string; draft: string } | null;   // the new message his suggestion that waits answers, and the suggestion
+    // false: whether the line speaks to him by name is not asked (it is read only for the wearer's voice, not held, saying his name)
+    named?: boolean;
+    held?: boolean;    // the wearer held the temple or typed the line: spoken to him, so no draft's new message is asked of it
   } = {},
 ): Record<string, JevQuestion> {
   return {
     for_fidget: forFidgetQuestion(false),
-    named: NAMED_QUESTION,
+    ...(more.named === false ? {} : { named: NAMED_QUESTION }),
     verb: { type: 'choice', instructions: 'What does the viewer want the assistant to do?', criteria: { ...VERB_CRITERIA } },
     about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA } },
     person: more.talk && more.talk.length > 0 ? talkPersonQuestion(more.talk) : personQuestion(people),
@@ -501,7 +504,7 @@ export function judgeQuestions(
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
     ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
     ...(more.draft ? { edits: editsQuestion(more.draft), about_draft: aboutDraftQuestion(more.draft) } : {}),
-    ...(more.draft ? { new_message: newMessageQuestion(more.draft) } : {}),   // last-rules
+    ...(more.draft && !more.held ? { new_message: newMessageQuestion(more.draft) } : {}),   // last-rules
     ...(more.sends ? { sends: sendsQuestion(more.sends), drops: dropsQuestion(more.sends) } : {}),
     ...(more.own ? { own_reply: ownReplyQuestion(more.own) } : {}),
     ...(more.other ? {} : { open_reply: OPEN_REPLY_QUESTION }),

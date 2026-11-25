@@ -474,6 +474,8 @@ export class Turn {
     const questions = {
       ...judgeQuestions(options, {
         other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around), draft: this.draftFor(around), sends: follow,
+        // Whether it speaks to him by name is read only for the wearer's voice, not held, saying his name; a held line is spoken to him.
+        named: this.voice === 'self' && !this.start.held && saysName(line), held: this.start.held,
         ...(talkNames.length > 0 ? { talk: talkNames } : {}),
         ...(this.ownFor(around) ? { own: this.ownFor(around) } : {}),   // decides-more: his suggestion for a new message waits
       }),
