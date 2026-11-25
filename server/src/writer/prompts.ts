@@ -112,10 +112,11 @@ const TELL_SYSTEM = [
   'Add no fact the wearer did not say or point at: no times, places, reasons or promises of your own.',
   "Add no apology, greeting or words of your own, as in: Tell Mia I'm ten minutes late. becomes: I'm ten minutes late.",
   POINTS_AT,
-  FOUND_DAYS,
   'When the wearer gave no words to pass on, only who to write to or a plan to write later, or pointed at a fact that neither the chat, the talk nor a look gives, reply exactly: Nothing to send.',
   ANSWERS_LINE,
   LOOKS,
+  // After the answers line: ahead of it, the days line leads the writer to name none of their messages.
+  FOUND_DAYS,
   NOTHING_AFTER,
   QUOTE_RULE,
   'Reply with the first line, then the uses line when you looked, then the message only; or with those lines and Nothing to send.',

@@ -150,6 +150,13 @@ describe('a time a message gives is said as it stands now', () => {
     for (const kind of ['tell', 'reply'] as const) expect(systemFor(kind)).toContain(`Each message, in the chat or found by a look, carries the day it was written, and ${DAYS}`);
   });
 
+  it('a message to send hears it after its answers line and its looks, so it still names the messages it answers', () => {
+    const s = systemFor('tell');
+    const days = s.indexOf('Each message, in the chat or found by a look, carries the day it was written');
+    expect(days).toBeGreaterThan(s.indexOf('Start with one line that names which of their messages in the chat your message answers'));
+    expect(days).toBeGreaterThan(s.indexOf('After a look, write one line that names the found messages'));
+  });
+
   it('what an answer leaves out is when the message was written, which the lens shows under it', () => {
     expect(systemFor('ask')).toContain('Who wrote it and when it was written are shown under it already: leave them out, and add no "according to".');
   });
