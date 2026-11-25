@@ -31,6 +31,14 @@ describe('parseClientMessage', () => {
       expect(parseClientMessage(JSON.stringify({ t: 'people', picked }))).toBeNull();
     expect(parseClientMessage('{"t":"people"}')).toBeNull();
   });
+  it('takes on hello that the sample inbox\'s first new message has already come, and only as true', () => {
+    const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC' };
+    expect(parseClientMessage(JSON.stringify({ ...hello, arrived: true }))).toEqual({ ...hello, arrived: true });
+    for (const arrived of [false, 'yes', 1]) expect(parseClientMessage(JSON.stringify({ ...hello, arrived }))).toEqual(hello);
+  });
+  it('takes a keep: the card that is up was kept', () => {
+    expect(parseClientMessage('{"t":"keep"}')).toEqual({ t: 'keep' });
+  });
   it('takes the same picked on hello, and leaves it out when it is not given', () => {
     const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC' };
     expect(parseClientMessage(JSON.stringify({ ...hello, picked: ['s_leo'] }))).toEqual({ ...hello, picked: ['s_leo'] });

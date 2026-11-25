@@ -3,6 +3,7 @@
 // written `${l2}${l1}${l0}`. Five dots ('111') is the meter at rest.
 
 const TENTH = 3200;   // 100 ms of 16 kHz 16-bit mono, the ears' chunk
+const REST_AFTER = 5;  // quiet tenths in a row before the meter rests: half a second
 
 // From the RMS of a tenth, in dBFS. Tuned on the bench's spoken sentences: they peak at 4 and 5, and their pauses fall to 1.
 const FROM = [-38, -27, -20, -15];   // levels 2, 3, 4 and 5 start here
@@ -26,17 +27,19 @@ export function levelOf(pcm: Uint8Array): MeterLevel {
 
 /**
  * Tells `show` each new frame while a hold is on (five dots at the hold), and null at the release.
- * A frame equal to the last is not told, so after three quiet tenths the meter rests on five dots and says nothing more.
+ * A frame equal to the last is not told. In a pause the level moves outward for three tenths and then stands; after half
+ * a second of quiet the meter rests on five dots and says nothing more.
  */
 export function createMeter(show: (frame: string | null) => void): { hold(on: boolean): void; audio(pcm: Uint8Array): void } {
   let held = false;
   let levels: MeterLevel[] = [1, 1, 1];   // l2, l1, l0
   let frame = '';
   let rest = new Uint8Array(0);
+  let quiet = 0;   // quiet tenths in a row
 
   function tell(): void {
     const next = levels.join('');
-    if (next === frame) return;
+    if (next === frame || (next === '111' && quiet < REST_AFTER)) return;
     frame = next;
     show(frame);
   }
@@ -48,6 +51,7 @@ export function createMeter(show: (frame: string | null) => void): { hold(on: bo
       levels = [1, 1, 1];
       rest = new Uint8Array(0);
       frame = '';
+      quiet = REST_AFTER;
       if (on) tell();
       else show(null);
     },
@@ -59,6 +63,7 @@ export function createMeter(show: (frame: string | null) => void): { hold(on: bo
       let at = 0;
       for (; at + TENTH <= all.length; at += TENTH) {
         levels = [levels[1], levels[2], levelOf(all.subarray(at, at + TENTH))];
+        quiet = levels[2] === 1 ? quiet + 1 : 0;
         tell();
       }
       rest = all.slice(at);

@@ -17,7 +17,7 @@ export interface WebSocketLike {
   close(): void;
 }
 
-export interface Hello { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all' }
+export interface Hello { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; arrived?: true }
 export interface Session { send(msg: ClientMessage): boolean; audio(pcm: Uint8Array): void; reconnect(): void; close(): void }
 
 const OPEN = 1;
@@ -53,7 +53,7 @@ export function openSession(deps: {
 
   function helloMessage(): ClientMessage {
     const h = deps.hello();
-    const picked = h.picked === undefined ? {} : { picked: h.picked };
+    const picked = { ...(h.picked === undefined ? {} : { picked: h.picked }), ...(h.arrived === true ? { arrived: true as const } : {}) };
     return h.cheslyKey
       ? { t: 'hello', v: PROTOCOL_VERSION, mode: h.mode, cheslyKey: h.cheslyKey, listen: h.listen, zone: h.zone, ...picked }
       : { t: 'hello', v: PROTOCOL_VERSION, mode: h.mode, listen: h.listen, zone: h.zone, ...picked };

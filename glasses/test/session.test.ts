@@ -125,6 +125,12 @@ describe('openSession', () => {
     expect(u.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC', picked: 'all' });
   });
 
+  it('says in the hello that the sample inbox has already brought its new message', () => {
+    const t = setup({ mode: 'sample', listen: 'always', zone: 'UTC', arrived: true });
+    t.last().open();
+    expect(t.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC', arrived: true });
+  });
+
   it('passes events on to onEvent', () => {
     const t = setup();
     t.last().open();

@@ -18,17 +18,22 @@ Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026).
 
 ## Try it
 
-You need Node 22.18 or later. From the repository's root:
+You need Node 22.18 or later. The app keeps running in its terminal, so the simulator needs a second one. In the first, from the repository's root:
 
 ```bash
 npm install
 npm run dev -w glasses
+```
+
+In a second terminal:
+
+```bash
 npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 ```
 
 **The hosted server's address goes here before the repository is made public.**
 
-Until then, the app talks to a Fidget server on your own computer. Start one as described in [Run your own server](#run-your-own-server) before the second command, in its own terminal.
+Until then, the app talks to a Fidget server on your own computer. Start one in a third terminal, as described in [Run your own server](#run-your-own-server), before you open the simulator.
 
 Fidget starts on an invented sample inbox, so there is nothing to sign in to. The phone page beside the lens says who is in it: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. Some to start with:
 
@@ -44,7 +49,7 @@ Fidget starts on an invented sample inbox, so there is nothing to sign in to. Th
 
 You do not have to stop after a question. Fidget catches it while you keep talking, and answers.
 
-New messages come to you. Twenty seconds in, Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Say it, and it goes to her as any draft does. On the sample inbox Mia and Anna can reach the lens, and whoever you send to answers a few seconds later. Choose who can reach it under "Who can reach your lens" on the phone page. A new message waits while Fidget is working on something for you, so it never cuts in.
+New messages come to you. Twenty seconds in, Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Say it, and it goes to her as any draft does. On the sample inbox Mia and Anna can reach the lens, and whoever you send to answers a few seconds later. Choose who can reach it under "Who can reach your lens" on the phone page. A new message waits while you are speaking or Fidget is working on something for you, and lets the last card be read first, so it never cuts in. Off the record it waits until you are back.
 
 A tap on the dark lens shows Fidget with who is waiting on you. From there, swipe up for Today: what you said and what came back, one exchange at a time, with up for older and down for newer. The phone page shows the same list under "Today".
 

@@ -142,7 +142,8 @@ function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
   };
   return {
     title: calledBy(card.person), mark: 'bubble', right: net(card.person), words: gist, wordsLevel: lit ? 0 : 4, pace: 0,
-    hint: `say your answer${DOT}swipe: later`, chat,
+    // Only a held line is heard in hold to talk only. Off the record no new message comes (the server keeps it until then).
+    hint: `${at.listen === 'hold' ? 'hold to answer' : 'say your answer'}${DOT}swipe: later`, chat,
   };
 }
 

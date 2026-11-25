@@ -4,7 +4,7 @@
 export const PROTOCOL_VERSION = 1;
 
 export type ClientMessage =
-  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all' }
+  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; arrived?: true }   // arrived: the sample inbox's first new message has already come to this lens
   | { t: 'say'; text: string; heard?: boolean }   // a typed sentence; heard: true sends it through the judge like speech
   | { t: 'hold'; on: boolean }
   | { t: 'send'; draft: string }
@@ -13,7 +13,8 @@ export type ClientMessage =
   | { t: 'record'; off: boolean }
   | { t: 'listen'; mode: 'always' | 'hold' }
   | { t: 'people'; picked: string[] | 'all' }     // whose new messages may come to the lens: chat ids, or every direct chat
-  | { t: 'now' };                                  // a tap on a dark lens: who is waiting on the wearer
+  | { t: 'now' }                                   // a tap on a dark lens: who is waiting on the wearer
+  | { t: 'keep' };                                 // the wearer kept the card that is up: whoever it is about stays on the lens
 
 export interface Person { name: string; network: string; chat: string; others: number }
 export interface Bubble { from: string; mine: boolean; at: string; text: string }
@@ -72,7 +73,7 @@ function hello(m: Fields): ClientMessage | null {
   if (zone === null) return null;
   const picked = m.picked === undefined ? undefined : pickedOf(m.picked);
   if (picked === null) return null;
-  const pick = picked === undefined ? {} : { picked };
+  const pick = { ...(picked === undefined ? {} : { picked }), ...(m.arrived === true ? { arrived: true as const } : {}) };
   const key = typeof m.cheslyKey === 'string' && CHESLY_KEY.test(m.cheslyKey) ? m.cheslyKey : null;
   if (m.mode === 'account') {
     if (key === null) return null;
@@ -121,6 +122,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'now':
       return { t: 'now' };
+    case 'keep':
+      return { t: 'keep' };
     default:
       return null;
   }
