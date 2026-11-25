@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHROME, FOR_ME, HOLD_LINE, P4_CHOICES, P4_QUIET, PHONE, type TourScreen } from '../src/tour-copy';
+import { CHROME, CORNER, FOR_ME, HOLD_LINE, P4_CHOICES, P4_QUIET, PHONE, type TourScreen } from '../src/tour-copy';
 import { copyFor, mountTourPhone, type TourPhoneActions, type TourView } from '../src/tour-phone';
 
 type PhoneScreen = Exclude<TourScreen, 'watch'>;
@@ -67,15 +67,15 @@ describe('the copy', () => {
       P0: { line: 'Fidget', quiet: 'Your messages and the answers you need, on your glasses. You just talk.', action: 'Show me' },
       P1: { line: 'Say it, and I write it. You tap to send.', action: 'Next' },
       P2: { line: 'Ask me what someone said.', action: 'Next' },
-      P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. Nothing is sent until you tap.', action: 'Next' },
+      P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. Nothing is sent until you tap or say so.', action: 'Next' },
       P3b: { line: 'Promise something, and I keep it.', quiet: 'No button. I bring it back when it is due.', action: 'Next' },
       P4: { line: 'How should I listen?', quiet: 'I answer what I know, whoever asks. Only your voice can write a message.', action: 'Next' },
       P5: { line: "Put your glasses on. I'll show you the rest there.", action: 'Start on the glasses' },
       G3: { line: 'Tap your temple to wake me.', action: 'Tap for me' },
       G5: { line: 'Say it out loud.', field: "Tell Mia I'm ten minutes late.", action: 'Say it for me' },
-      G6: { line: 'Tap your temple to send.', quiet: 'Only your voice writes, and only a tap sends.', action: 'Tap for me' },
+      G6: { line: 'Tap your temple to send.', quiet: 'Only your voice writes, and only you can send.', action: 'Tap for me' },
       G8: { line: 'Mia wrote back. Answer her out loud.', action: 'Answer for me', second: 'Swipe for me' },
-      G8b: { line: 'Tap your temple to send.', action: 'Tap for me' },
+      G8b: { line: 'Tap, or say "send it".', action: 'Tap for me' },
       G9: { line: 'Ask me about a message.', field: 'What did Sophia say about the venue?', action: 'Ask it for me' },
       G10: { line: 'Tap your temple to see her message.', action: 'Tap for me' },
       G12: { line: 'Ask anything out loud. No name needed.', field: 'How far away is the moon?', action: 'Ask it for me' },
@@ -101,6 +101,9 @@ describe('the copy', () => {
       G12: 'How far away is the moon?',
     });
     expect(CHROME).toEqual({ skip: 'Skip', end: 'End tour', glasses: 'ON YOUR GLASSES' });
+    // the lens's two boxes on sending, G6's and G8b's: a tap or the wearer's own "send it"
+    expect(CORNER.promise).toEqual(['Only your voice writes,', 'and only you can send.']);
+    expect(CORNER.same).toEqual(['Tap again, or just', 'say "send it".']);
   });
 
   it('follows the listening choice where the design says so', () => {

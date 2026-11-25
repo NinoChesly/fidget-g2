@@ -45,13 +45,14 @@ const HEARS = {
 const KEEPS = [
   "Words go to a speech service and an AI. Fidget's server stores none of them.",
   'The last minute and a half stays in memory so he can follow, then it is gone.',
-  'Only your voice can write a message, and nothing is sent until you tap.',
+  'Only your voice can write a message, and nothing is sent until you tap or say "send it".',
   'Promises stay on this phone until you tick them off.',
   "Today's trail stays on this phone and is gone tomorrow.",
 ];
 
 const TRY_SAMPLE = [
   "Tell Mia I'm ten minutes late.",
+  'Reply to Mia.',
   'What did Sophia say about the venue?',
   'Where did Jonas say to meet?',
   'Who did I talk to last?',
