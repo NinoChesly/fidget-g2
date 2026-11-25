@@ -52,6 +52,15 @@ export function placeHeader(p: Place): string {
   return encodeURIComponent(JSON.stringify(p));
 }
 
+/** The request the session's object is handed: any place header a client sent is gone, and the place of `cf` is set when it has one. */
+export function handOver(request: Request, cf: unknown): Request {
+  const headers = new Headers(request.headers);
+  headers.delete(PLACE_HEADER);
+  const place = placeOf(cf);
+  if (place) headers.set(PLACE_HEADER, placeHeader(place));
+  return new Request(request, { headers });
+}
+
 /** The place the Worker handed over, or null when there is none or it does not read whole. */
 export function readPlace(value: string | null): Place | null {
   if (value === null || value === '') return null;

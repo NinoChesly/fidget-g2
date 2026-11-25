@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { LIVE_WAIT_MS, Live, REFRESH_MS, RETRY_MS, describe as describeLive } from '../src/live/live';
-import { PLACE_HEADER, countryName, placeHeader, placeOf, placeWords, readPlace, type Place } from '../src/live/place';
+import { PLACE_HEADER, countryName, handOver, placeHeader, placeOf, placeWords, readPlace, type Place } from '../src/live/place';
 import { MET_URL, USER_AGENT, fetchForecast, forecastUrl, readSteps, skyWords, weatherFacts, type Forecast } from '../src/live/weather';
 import { fakeClock } from './fakes';
 
@@ -62,6 +62,16 @@ describe('the rough place', () => {
     expect(readPlace(null)).toBeNull();
     expect(readPlace('%7Bnot json')).toBeNull();
     expect(readPlace(encodeURIComponent(JSON.stringify({ city: 'X', lat: 'north', lon: 2 })))).toBeNull();
+  });
+
+  it('hands the session\'s object the place of request.cf, never one a client sent, and keeps the upgrade', () => {
+    const asked = new Request('https://fidget.example/session', { headers: { Upgrade: 'websocket', [PLACE_HEADER]: placeHeader({ ...WELLINGTON, city: 'Spoofed' }) } });
+    const none = handOver(asked, undefined);
+    expect(none.headers.get(PLACE_HEADER)).toBeNull();
+    expect(none.headers.get('Upgrade')).toBe('websocket');
+    const placed = handOver(asked, { city: 'Wellington', region: 'Wellington Region', country: 'NZ', latitude: '-41.28664', longitude: '174.77557' });
+    expect(readPlace(placed.headers.get(PLACE_HEADER))).toEqual(WELLINGTON);
+    expect(placed.url).toBe('https://fidget.example/session');
   });
 
   it('says the place from the city out, each name once', () => {
