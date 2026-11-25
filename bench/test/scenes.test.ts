@@ -52,6 +52,18 @@ describe('the scenes', () => {
     }
   });
 
+  it('play bare answers to a new message on the lens beside remarks, in both halves, each scene opening on the message', () => {
+    for (const half of ['tune', 'held'] as const) {
+      const scenes = of('replies').filter((s) => s.half === half);
+      expect(scenes.every((s) => s.opens === 'incoming'), half).toBe(true);
+      const said = scenes.flatMap((s) => s.lines).filter((l) => l.voice === 'wearer');
+      expect(said.filter((l) => l.expect.do === 'draft' && l.expect.person === 'Mia Korhonen').length, half).toBeGreaterThanOrEqual(3);
+      expect(said.filter((l) => l.expect.do === 'nothing').length, half).toBeGreaterThanOrEqual(2);
+      for (const l of said) expect(l.say, l.say).not.toMatch(/\b(mia|tell|her)\b/i);
+    }
+    expect(SCENES.filter((s) => s.opens === 'incoming').every((s) => s.kind === 'replies')).toBe(true);
+  });
+
   it('play every two-voice and television scene with both the wearer and another voice, and some with the wearer silent', () => {
     for (const s of [...of('friend')]) expect(new Set(s.lines.map((l) => l.voice))).toEqual(new Set(['wearer', 'friend']));
     for (const kind of ['tv', 'strangers'] as const) {

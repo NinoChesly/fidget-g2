@@ -67,7 +67,7 @@ export interface Controller {
   start(): Promise<void>;                            // reads fidget.key, fidget.listen and the rest; resolves once the stored values are read (the lens's splash is the tour's)
   event(e: ServerEvent): void; link(up: boolean): void; micOk(ok: boolean): void;
   input(i: Input, from?: 'glasses' | 'script' | 'tour'): void;   // the tour's own gestures (its help, the phone's buttons) count as the wearer's, even while a script plays
-  say(text: string, who?: 'self' | 'other'): void;   // a typed line spoken to him; with who, a line heard in that voice (a script's scene)
+  say(text: string, who?: 'self' | 'other'): boolean;   // a typed line spoken to him; with who, a line heard in that voice; false when the link could not take it
   setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
   setVoices(mode: 'all' | 'mine'): Promise<void>;    // whose voices Fidget may hear, from the phone page; stored as fidget.voices
   donePledge(id: string): void;                       // a promise is ticked off, from the phone page: it leaves the list, the phone and the server's memory
@@ -78,6 +78,8 @@ export interface Controller {
   put(card: Card): void;                             // the tour's own card on the lens, or the dark lens it wants
   tour(on: boolean): void;                           // the tour runs: the sample inbox and the whole conversation, nothing kept or counted; then back as the wearer chose
   reschedule(): void;                                // what the tour wants up has changed: the card's time runs again
+  keep(): void;                                      // the tour still holds the card about someone up: the server keeps them on the lens
+  online(): boolean;                                 // the link to the server is up
 }
 
 /** Today's trail as stored: the entries it can read, at most 40. */
@@ -1141,7 +1143,7 @@ export function createController(deps: ControllerDeps): Controller {
     },
     input,
     say(text, who) {
-      session.send(who === undefined ? { t: 'say', text } : { t: 'say', text, heard: true, who });
+      return session.send(who === undefined ? { t: 'say', text } : { t: 'say', text, heard: true, who });
     },
     setKey,
     setListen,
@@ -1179,5 +1181,9 @@ export function createController(deps: ControllerDeps): Controller {
       if (readAt !== null) readAt = clock.now();
       schedule();
     },
+    keep() {
+      stillAbout(card);
+    },
+    online: () => linkUp,
   };
 }

@@ -67,7 +67,7 @@ describe('the copy', () => {
       P0: { line: 'Fidget', quiet: 'Your messages and the answers you need, on your glasses. You just talk.', action: 'Show me' },
       P1: { line: 'Say it, and I write it. You tap to send.', action: 'Next' },
       P2: { line: 'Ask me what someone said.', action: 'Next' },
-      P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. I keep nothing, and nothing is sent until you tap.', action: 'Next' },
+      P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. Nothing is sent until you tap.', action: 'Next' },
       P4: { line: 'How should I listen?', quiet: 'I answer what I know, whoever asks. Only your voice can write a message.', action: 'Next' },
       P5: { line: "Put your glasses on. I'll show you the rest there.", action: 'Start on the glasses' },
       G3: { line: 'Tap your temple to wake me.', action: 'Tap for me' },
@@ -86,15 +86,16 @@ describe('the copy', () => {
       mine: 'I listen to you only. What the glasses hear as another voice never leaves the phone.',
       hold: 'Hold your temple and say anything.',
     });
-    expect(P4_CHOICES).toEqual({ always: 'Always listen', hold: 'Hold to talk', all: 'The whole conversation', mine: 'Only my voice' });
+    expect(P4_CHOICES).toEqual({ always: 'Always listen', hold: 'Hold to talk only', all: 'The whole conversation', mine: 'Only my voice' });
     expect(HOLD_LINE).toEqual({
       G5: 'Hold your temple and say it.',
       G8: 'Mia wrote back. Hold your temple and answer her.',
       G12: 'Hold your temple and ask anything.',
+      G12w: 'Hold, ask, and I answer. Any time.',
     });
     expect(FOR_ME).toEqual({
       G5: "Tell Mia I'm ten minutes late.",
-      G8: "Tell her I'm on my way, see you in ten!",
+      G8: 'On my way, see you in ten!',
       G9: 'What did Sophia say about the venue?',
       G12: 'How far away is the moon?',
     });
@@ -179,6 +180,34 @@ describe('mountTourPhone', () => {
     }
   });
 
+  it('P4 uses the phone page\'s own controls: the mode as two halves filled in ink, whose voices as a checked list', () => {
+    const { tour } = setup();
+    tour.show(view('P4'));
+    const listen = q('[data-listen]');
+    expect(listen.classList.contains('fp-choices')).toBe(true);
+    expect([...listen.querySelectorAll('button')].map((b) => [b.className, b.textContent])).toEqual([['fp-choice', 'Always listen'], ['fp-choice', 'Hold to talk only']]);
+    const voices = q('[data-voices]');
+    expect(voices.classList.contains('fp-options')).toBe(true);
+    expect([...voices.querySelectorAll('button')].map((b) => [b.className, b.textContent])).toEqual([['fp-option', 'The whole conversation'], ['fp-option', 'Only my voice']]);
+  });
+
+  it('once the tour is over, shows G14 with no glasses tag and no End tour: Done is the only way on', () => {
+    const { tour, actions } = setup();
+    tour.show({ ...view('G14'), done: true });
+    expect(shown(q('[data-glasses]'))).toBe(false);
+    expect(shown(q('[data-end]'))).toBe(false);
+    expect(q('[data-act]').textContent).toBe('Done');
+    tour.show(view('G14'));
+    expect(shown(q('[data-glasses]'))).toBe(true);
+    expect(shown(q('[data-end]'))).toBe(true);
+    expect(actions.end).not.toHaveBeenCalled();
+  });
+
+  it('G12w in hold to talk promises the answer card, with no whisper and no quiet line', () => {
+    expect(copyFor({ ...view('G12w'), listen: 'hold' })).toEqual({ line: 'Hold, ask, and I answer. Any time.' });
+    expect(copyFor(view('G12w')).quiet).toBe('Tap to keep it. Swipe, and I stay quiet for five minutes.');
+  });
+
   it('calls each button its action once', () => {
     const { tour, actions } = setup();
     tour.show(view('G8'));
@@ -243,7 +272,7 @@ describe('mountTourPhone', () => {
     buttonNamed('Only my voice').click();
     expect(actions.setVoices).toHaveBeenCalledTimes(1);
 
-    buttonNamed('Hold to talk').click();
+    buttonNamed('Hold to talk only').click();
     expect(actions.setListen).toHaveBeenCalledTimes(1);
     expect(actions.setListen).toHaveBeenCalledWith('hold');
     expect(q('[data-quiet]').textContent).toBe(P4_QUIET.hold);
@@ -259,7 +288,7 @@ describe('mountTourPhone', () => {
   it('P4: the view has the last word on the choices', () => {
     const { tour } = setup();
     tour.show(view('P4', { listen: 'hold', voices: 'mine' }));
-    expect(buttonNamed('Hold to talk').getAttribute('aria-checked')).toBe('true');
+    expect(buttonNamed('Hold to talk only').getAttribute('aria-checked')).toBe('true');
     expect(shown(q('[data-voices]'))).toBe(false);
     expect(q('[data-quiet]').textContent).toBe(P4_QUIET.hold);
     expect(visibleText()).not.toContain('Only my voice');

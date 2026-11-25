@@ -77,6 +77,7 @@ export class Session {
   private lens: { person: InboxPerson; at: number } | null = null;
   // What is on the lens, besides a draft: until its own time is up (a whisper's, or an answer's or a message's time to read).
   private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number; ms: number; texts: string[] } | null = null;
+  private came: { person: InboxPerson; text: string } | null = null;   // the last new message brought to the lens
   private readonly timers = new Set<unknown>();
   private readonly stretches: Record<Voice, Stretch> = { self: { pending: null, cut: null, cuts: 0 }, other: { pending: null, cut: null, cuts: 0 } };
 
@@ -294,6 +295,7 @@ export class Session {
       talk: (said?.talk ?? []).filter((l) => this.hears(l.who)), shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
       hushed: now < this.hushedUntil, busy: this.inTheWay(turn),
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
+      incoming: this.shows() === 'incoming' ? this.came : null,
     };
   }
 
@@ -775,6 +777,7 @@ export class Session {
       }
       this.see(a.person);
       this.show('incoming', [a.message.text, gist ?? '']);
+      this.came = { person: a.person, text: a.message.text };
       this.emit({ t: 'incoming', person: toPerson(a.person, 0), message: bubble(a.message), gist });
     } finally {
       this.arriving = false;

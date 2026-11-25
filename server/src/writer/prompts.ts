@@ -86,7 +86,9 @@ const GIST_SYSTEM = [
   'Reply with the line only.',
 ].join('\n');
 
-const ANSWER_FIRST = 'Lead with the bare answer, as a few words, then at most one short clause, as in: 1994. Or: About 384,000 km, a little over a light-second.';
+// The tour's question, "How far away is the moon?", came back as two facts in nine words while the example itself carried a
+// second fact: the example is now the bare answer, and a clause must earn its place.
+const ANSWER_FIRST = 'Lead with the bare answer, as a few words, rounded as people say it, as in: 1994. Or: About 384,000 km. Add at most one short clause, only when the answer would mislead without it, and never a second fact.';
 const NOT_AN_AI = 'Never say that you are an AI, and never name a model or the company that made it.';
 
 const CHAT_SYSTEM = [

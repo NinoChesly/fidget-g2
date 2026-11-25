@@ -407,6 +407,23 @@ describe('playScripts', () => {
     ]);
   });
 
+  it('starts the tour afresh for every tour script after the first, which the page already started on its own', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    const fresh: string[] = [];
+    fake.host.fresh = async () => void fresh.push(`at ${fake.said.length}`);
+    const log: string[] = [];
+    void playScripts(['tour-a', 'other', 'tour-b'], fake.host, clock, (l) => log.push(l), {
+      'tour-a': [{ say: 'A.' }], other: [{ say: 'O.' }], 'tour-b': [{ say: 'B.' }],
+    });
+    for (let i = 0; i < 8; i++) {
+      await run(clock, 2500);
+      fake.set({ k: 'dark' });
+    }
+    expect(fake.said.map((x) => x.text)).toEqual(['A.', 'O.', 'B.']);
+    expect(fresh).toEqual(['at 2']);
+  });
+
   it('puts the wearer back on the record before the next script', async () => {
     const clock = fakeClock();
     const fake = fakeHost(clock);
@@ -494,7 +511,7 @@ describe('SCRIPTS', () => {
     const t = SCRIPTS.tour;
     expect(steps(t)).toEqual(['P0', 'P1', 'P2', 'P3', 'P4', 'P5', ...GLASSES]);
     expect(t.filter((s) => 'phone' in s)).toHaveLength(5);
-    expect(says(t)).toEqual(["Tell Mia I'm ten minutes late.", "Tell her I'm on my way, see you in ten!", 'What did Sophia say about the venue?', 'How far away is the moon?']);
+    expect(says(t)).toEqual(["Tell Mia I'm ten minutes late.", 'On my way, see you in ten!', 'What did Sophia say about the venue?', 'How far away is the moon?']);
     expect(t.find((s) => 'say' in s && s.say === 'How far away is the moon?')).toEqual({ say: 'How far away is the moon?', heard: true, who: 'self' });
     expect(t.filter((s) => 'tap' in s)).toHaveLength(6);
   });
@@ -504,6 +521,9 @@ describe('SCRIPTS', () => {
     expect(t.some((s) => 'say' in s || 'tap' in s || 'swipe' in s || 'up' in s || 'hold' in s)).toBe(false);
     expect(steps(t)).toEqual(['P0', 'P1', 'P2', 'P3', 'P4', 'P5', ...GLASSES]);
     expect(t.filter((s) => 'phone' in s).length).toBeGreaterThanOrEqual(14);
+    // A pass proves the whisper: G12's press is followed by waiting for it.
+    const g12 = t.findIndex((s) => 'step' in s && s.step === 'G12');
+    expect(t.slice(g12, t.findIndex((s) => 'step' in s && s.step === 'G14'))).toEqual([{ step: 'G12' }, { rest: 2500 }, { phone: 'act' }, { until: 'whisper' }]);
   });
 
   it('tour-idle starts the glasses part from the phone and then does nothing at all: the help carries it to the end', () => {
@@ -511,6 +531,8 @@ describe('SCRIPTS', () => {
     expect(t.some((s) => 'say' in s || 'tap' in s || 'swipe' in s || 'up' in s || 'hold' in s)).toBe(false);
     expect(t.filter((s) => 'phone' in s)).toHaveLength(6);
     expect(steps(t).slice(-GLASSES.length + 1)).toEqual(GLASSES.slice(1));
+    const g12 = t.findIndex((s) => 'step' in s && s.step === 'G12');
+    expect(t[g12 + 1]).toEqual({ until: 'whisper' });
   });
 
   it('twenty says every bench line, then scratches a draft and goes off the record, and never taps', () => {

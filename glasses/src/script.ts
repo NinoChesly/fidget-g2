@@ -36,6 +36,7 @@ export interface ScriptsHost extends ScriptHost {
   ready(): boolean;
   record(): boolean;                   // true when off the record
   setRecord(off: boolean): void;
+  fresh?(): Promise<void>;             // the tour from its first screen again, for a tour script after the first in one page
 }
 
 export const UNTIL_MS = 30_000;        // an until that has not come by then fails the script
@@ -311,7 +312,8 @@ function gallery(): Step[] {
 // The tour, from the first phone screen to the dark lens. The phone part can only be walked with the phone's buttons;
 // on the glasses `tour` does every step as a wearer would, by gesture and typed line (the last one overheard, so it is
 // whispered), `tour-phone` only with the phone's buttons, and `tour-idle` does nothing at all once the glasses part has
-// begun, so the help of each step carries it to the end.
+// begun, so the help of each step carries it to the end. Both of those wait in G12 for its whisper, so a pass proves
+// that the step which teaches it whispers for a judge with no microphone.
 const at = (step: string): Step => ({ step });
 const press = (button: 'act' | 'second' | 'end' = 'act'): Step => ({ phone: button });
 const READ_MS = 1800;   // a phone screen, read before its button
@@ -328,11 +330,11 @@ const tourPhone: Step[] = [
   ...phonePart, at('P5'), at('G1'), { rest: READ_MS }, press(),
   at('G2'), at('G3'), { rest: 5000 }, press(), at('G4'), at('G5'), { rest: 2500 }, press(), at('G6'), { rest: 3000 }, press(), at('G7'),
   at('G8'), { rest: 3000 }, press(), at('G8b'), { rest: 3000 }, press(), at('G9'), { rest: 2500 }, press(), at('G10'), { rest: 3000 }, press(),
-  at('G11'), at('G12'), { rest: 2500 }, press(), at('G14'), at('off'), { rest: 1500 }, press(),
+  at('G11'), at('G12'), { rest: 2500 }, press(), { until: 'whisper' }, at('G14'), at('off'), { rest: 1500 }, press(),
 ];
 const tourIdle: Step[] = [
   ...phonePart, at('P5'), at('G1'), { rest: READ_MS }, press(),
-  ...['G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12', 'G14', 'off'].map(at),
+  ...['G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12'].map(at), { until: 'whisper' }, at('G14'), at('off'),
 ];
 
 export const SCRIPTS: Record<string, Step[]> = {
@@ -466,6 +468,7 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
 /** Plays scripts one after another, once the server is ready, each after 2 seconds of a dark lens on the record. */
 export async function playScripts(names: string[], c: ScriptsHost, clock: Clock, log: (line: string) => void, scripts: Record<string, Step[]> = SCRIPTS): Promise<void> {
   const ready = await waitFor(clock, () => c.ready(), UNTIL_MS);
+  let toured = false;   // the page starts the tour for the first tour script; each one after it starts it again
   for (const name of names) {
     const steps = Object.hasOwn(scripts, name) ? scripts[name] : undefined;
     if (!ready || steps === undefined) {
@@ -476,6 +479,10 @@ export async function playScripts(names: string[], c: ScriptsHost, clock: Clock,
     // The tour's own card is the tour waiting: the lens is free for a script, as when it is dark.
     await waitFor(clock, () => c.card().k === 'dark' || c.card().k === 'tour', DARK_MS);
     await pause(clock, GAP_MS);
+    if (name.startsWith('tour')) {
+      if (toured) await c.fresh?.();
+      toured = true;
+    }
     await runScript(steps, c, clock, log, name);
   }
   log('fidget:scripts over');

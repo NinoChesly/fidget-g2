@@ -739,7 +739,7 @@ describe('a question caught while the wearer keeps talking', () => {
 
 describe('a whisper', () => {
   const quietStart = (over: Partial<TurnStart> = {}, around: Partial<Around> = {}): TurnStart => start({
-    around: () => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, before: null, ...around }),
+    around: () => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, before: null, incoming: null, ...around }),
     ...over,
   });
   const JONAS = { judge: { for_fidget: 0.95, verb: 'ask' as const, person: 's_jonas', same_talk: 0.9 }, scan: { 'Meet by the station clock at 17:40': 0.95 } };
@@ -897,7 +897,7 @@ describe('a whisper', () => {
 describe('a follow-up', () => {
   const before = (over: Partial<Before> = {}): Before => ({ question: 'Who wrote Dune?', answer: 'Frank Herbert.', quiet: true, topic: 'world', person: null, ...over });
   const after = (b: Before, over: Partial<TurnStart> = {}): TurnStart => start({
-    around: () => ({ talk: [], shows: 'answer', spokeAgoMs: 5_000, hushed: false, busy: false, before: b }),
+    around: () => ({ talk: [], shows: 'answer', spokeAgoMs: 5_000, hushed: false, busy: false, before: b, incoming: null }),
     ...over,
   });
 
@@ -988,7 +988,7 @@ describe('a message with nothing to send', () => {
     expect(turn.answered).toMatchObject({ answer: 'What should I tell Mia?', tell: true, person: { chat: 's_mia' } });
 
     const next = rig({ judge: { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9 }, words: ["I'm running ten minutes late."] });
-    const words = new Turn(next.deps, start({ held: true, around: () => ({ talk: [], shows: 'answer', spokeAgoMs: 2_000, hushed: false, busy: false, before: turn.answered }) }));
+    const words = new Turn(next.deps, start({ held: true, around: () => ({ talk: [], shows: 'answer', spokeAgoMs: 2_000, hushed: false, busy: false, before: turn.answered, incoming: null }) }));
     expect(await words.final("That I'm running ten minutes late.")).toMatchObject({ kind: 'draft', person: { chat: 's_mia' } });
     expect(next.writer.jobs[0]).toMatchObject({ kind: 'tell', to: 'Mia Korhonen', said: "That I'm running ten minutes late." });
   });
@@ -1011,7 +1011,7 @@ describe('a message with nothing to send', () => {
     const mia = await samplePerson('s_mia');
     const b = { question: 'Can you text Mia for me?', answer: 'What should I tell Mia?', quiet: false, topic: 'person' as const, person: mia, tell: true };
     const { deps, events, writer } = rig({ judge: { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9, same_talk: 0.9 }, words: ['Running late!'] });
-    const turn = new Turn(deps, start({ voice: 'other', around: () => ({ talk: [], shows: 'answer', spokeAgoMs: 2_000, hushed: false, busy: false, before: b }), whisper: async () => true }));
+    const turn = new Turn(deps, start({ voice: 'other', around: () => ({ talk: [], shows: 'answer', spokeAgoMs: 2_000, hushed: false, busy: false, before: b, incoming: null }), whisper: async () => true }));
     expect(await turn.final('Say you are running late.')).toEqual({ kind: 'nothing' });
     expect(writer.jobs).toEqual([]);
     expect(events).toEqual([]);
@@ -1105,7 +1105,7 @@ describe('what the first held-back run showed', () => {
   it('another voice\'s line whose judge call fails is not asked again, and stays dark', async () => {
     const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9, same_talk: 0.9 }, words: ['1994.'] });
     const jev = flaky(deps, 1);
-    const around = (): Around => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, before: null });
+    const around = (): Around => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, before: null, incoming: null });
     expect(await new Turn(deps, start({ voice: 'other', around })).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
     expect(jev.calls()).toBe(1);
     expect(events).toEqual([]);

@@ -9,7 +9,7 @@ export const PHONE: Record<Exclude<TourScreen, 'watch'>, { line: string; quiet?:
   P0: { line: 'Fidget', quiet: 'Your messages and the answers you need, on your glasses. You just talk.', action: 'Show me' },
   P1: { line: 'Say it, and I write it. You tap to send.', action: 'Next' },
   P2: { line: 'Ask me what someone said.', action: 'Next' },
-  P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. I keep nothing, and nothing is sent until you tap.', action: 'Next' },
+  P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. Nothing is sent until you tap.', action: 'Next' },
   P4: { line: 'How should I listen?', quiet: 'I answer what I know, whoever asks. Only your voice can write a message.', action: 'Next' },
   P5: { line: "Put your glasses on. I'll show you the rest there.", action: 'Start on the glasses' },
   G3: { line: 'Tap your temple to wake me.', action: 'Tap for me' },
@@ -31,25 +31,30 @@ export const P4_QUIET = {
   hold: 'Hold your temple and say anything.',
 } as const;
 
-// P4's two segmented choices.
-export const P4_CHOICES = { always: 'Always listen', hold: 'Hold to talk', all: 'The whole conversation', mine: 'Only my voice' } as const;
+// P4's choices, as the phone page words them.
+export const P4_CHOICES = { always: 'Always listen', hold: 'Hold to talk only', all: 'The whole conversation', mine: 'Only my voice' } as const;
 
-// A screen's line in hold to talk, where the design gives one: it replaces PHONE's line.
+// A screen's line in hold to talk, where the design gives one: it replaces PHONE's line. In hold to talk he hears only a
+// held line and answers it in the full card, so G12w promises no whisper and no quiet line follows it.
 export const HOLD_LINE: Partial<Record<Exclude<TourScreen, 'watch'>, string>> = {
   G5: 'Hold your temple and say it.',
   G8: 'Mia wrote back. Hold your temple and answer her.',
   G12: 'Hold your temple and ask anything.',
+  G12w: 'Hold, ask, and I answer. Any time.',
 };
 
 // What a "for me" button says as the wearer would, out loud (overheard in his voice; typed in hold to talk): the field's
-// sentence, and G8's answer to Mia. G8's names its errand:
-// the server makes a bare "On my way, see you in ten!" no draft to Mia (typed it is taken for a question, overheard it stays dark).
+// sentence, and G8's bare answer to Mia, which the server writes to her because her message is on the lens.
 export const FOR_ME = {
   G5: "Tell Mia I'm ten minutes late.",
-  G8: "Tell her I'm on my way, see you in ten!",
+  G8: 'On my way, see you in ten!',
   G9: 'What did Sophia say about the venue?',
   G12: 'How far away is the moon?',
 } as const;
+
+// G12 with nobody asking: the wearer's remark, overheard, then the friend's question, which answers it. A friend's
+// question out of nowhere, half a minute after the wearer last spoke, is judged no part of the talk and stays dark.
+export const FRIEND = { lead: 'Look how bright the moon is tonight.' } as const;
 
 // The top bar's words.
 export const CHROME = { skip: 'Skip', end: 'End tour', glasses: 'ON YOUR GLASSES' } as const;
@@ -73,7 +78,7 @@ export const CORNER = {
   waiting: two('Hi! Start on your phone.', "I'll wait right here."),
   ready: two('Ready when you are.', 'Tap your temple.'),
   shyTap: two("Shy? I'll tap for you", 'this time.'),
-  awake: by(two('A tap wakes me.', 'So does my name.'), two('A tap wakes me,', 'any time, anywhere.')),
+  awake: by(two("A tap shows who's", 'waiting. Or just talk.'), two('A tap wakes me,', 'any time, anywhere.')),
   tell: by(two('Say it out loud.', "I'll write it for Mia."), two('Hold your temple and', 'say it out loud.')),
   shySay: two("Shy? This time I'll", 'say it for you.'),
   question: two("Oops, that's a question.", 'Now the line on top.'),
@@ -92,7 +97,7 @@ export const CORNER = {
   notFound: two('Hm. Try the line', 'on top.'),
   where: two('Tap to see where', 'she said it.'),
   anything: by(two('Ask anything out loud.', 'No name needed.'), two('Hold your temple and', 'ask me anything.')),
-  whisper: two('I whisper what I know,', 'whoever asks. Else, quiet.'),
+  whisper: by(two('I whisper what I know,', 'whoever asks. Else, quiet.'), two('Hold, ask, and I', 'answer. Any time.')),
   friend: two('Like when a friend', 'asks it. Watch.'),
   bye: by(two("That's it. Talk to me", "any time. I'm listening."), two("That's it. Hold your", 'temple any time.')),
 } as const;

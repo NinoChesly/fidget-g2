@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Person, ServerEvent, Source } from '@fidget/shared';
 import { createController, WINDOW_MS } from '../src/controller';
-import { CORNER, FOR_ME, PROMPT, STAGE } from '../src/tour-copy';
+import { CORNER, FOR_ME, FRIEND, PROMPT, STAGE } from '../src/tour-copy';
 import type { TourView } from '../src/tour-phone';
-import { AWAKE_MS, ASK_WAIT_MS, createTour, FADE_IN_MS, FRIEND_WAIT_MS, HELP_ACT_MS, HELP_MS, QUIET_MS, REPLY_WAIT_MS, sayBoxes, SENT_ON_MS, SOURCE_MS, type LensCard, type TourLook } from '../src/tour';
+import { AWAKE_MS, ASK_WAIT_MS, AWAY_MS, createTour, FADE_IN_MS, FRIEND_LEAD_MS, FRIEND_WAIT_MS, HELP_ACT_MS, HELP_MS, HELP_RETRY_MS, KEEP_MS, QUIET_MS, REPLY_WAIT_MS, sayBoxes, SENT_ON_MS, SOURCE_MS, type LensCard, type TourLook } from '../src/tour';
 import type { Card, Input } from '../src/types';
 import { SPOT, TOUR_FRAMES } from '../src/yard';
 import { fakeClock } from './fake-clock';
@@ -23,7 +23,8 @@ const TABLE = { from: 'Mia', mine: false, at: '2026-11-25T09:59:00Z', text: 'I g
 const SETTLE = 400;   // a step that waits for its card to be whole looks again every 100 ms
 
 /** The app with a fake server behind its session, as main.ts puts it together: events and input reach the tour first. */
-function world(opts: { stored?: Record<string, string>; replies?: boolean; whispers?: boolean; holdSplash?: boolean } = {}) {
+// deaf: the server leaves every overheard line dark, as it now and then does.
+function world(opts: { stored?: Record<string, string>; replies?: boolean; whispers?: boolean; holdSplash?: boolean; deaf?: boolean } = {}) {
   const clock = fakeClock(0);
   const store = new Map(Object.entries(opts.stored ?? {}));
   const written: ClientMessage[] = [];
@@ -38,6 +39,7 @@ function world(opts: { stored?: Record<string, string>; replies?: boolean; whisp
   /** What the sample inbox answers. */
   function serve(m: ClientMessage): void {
     if (m.t === 'say') {
+      if (opts.deaf === true && m.heard === true) return;
       const told = (id: string, text: string): ServerEvent[] => [
         { t: 'catch', kind: 'tell' }, { t: 'heard', text: m.text, final: true }, { t: 'person', person: mia }, { t: 'step', step: 'writing' },
         { t: 'words', text }, { t: 'draft', id, person: mia, text },
@@ -72,6 +74,7 @@ function world(opts: { stored?: Record<string, string>; replies?: boolean; whisp
     hold: () => undefined,
     session: {
       send(m) {
+        if (!w.up) return false;
         written.push(m);
         serve(m);
         return true;
@@ -116,10 +119,12 @@ function world(opts: { stored?: Record<string, string>; replies?: boolean; whisp
     setVoices: (m) => void ctl.setVoices(m),
     phone: (v) => views.push(v),
     lensCard: (c) => cards.push(c),
+    keep: () => void ctl.keep(),
+    online: () => ctl.online(),
   });
 
   const w = {
-    clock, store, written, hellos, looks, views, cards, passed, ctl, tour, settled: true,
+    clock, store, written, hellos, looks, views, cards, passed, ctl, tour, settled: true, up: true,
     splashOver: () => splashOver(),
     deliver(e: ServerEvent) {
       if (!tour.event(e)) ctl.event(e);
@@ -366,6 +371,8 @@ describe('the glasses part, step by step', () => {
     const w = await at('G4');
     expect(w.card()).toEqual(tourCard({ title: 'Fidget', titleLevel: 4, lead: 'Listening.', hint: PROMPT.homeHint }));
     expect(w.lines()).toEqual(CORNER.awake.always);
+    // No wake word: the box points on to who is waiting, and never names his name as a way to wake him.
+    expect(CORNER.awake.always).toEqual(["A tap shows who's", 'waiting. Or just talk.']);
     expect(w.yard()).toEqual(TOUR_FRAMES.woke[0]);
     w.clock.advance(AWAKE_MS);
     expect(w.step()).toBe('G5');
@@ -534,6 +541,21 @@ describe('the glasses part, step by step', () => {
     expect(w.step()).toBe('G8b');
   });
 
+  it('G8 tells the server her card is still up for as long as it holds it, so a bare answer goes to her', async () => {
+    const w = await at('G8');
+    const keeps = () => w.written.filter((m) => m.t === 'keep').length;
+    expect(keeps()).toBe(1);
+    w.clock.advance(14_000);
+    expect(keeps()).toBe(1 + Math.floor(14_000 / KEEP_MS));
+    expect(KEEP_MS).toBeLessThan(8_000);   // her card counts as up on the server for her message's time to read, at least 8 s
+    w.ctl.say(FOR_ME.G8);
+    w.clock.advance(400);
+    expect(w.step()).toBe('G8b');
+    const was = keeps();
+    w.clock.advance(20_000);
+    expect(keeps()).toBe(was);
+  });
+
   it('G8 answers from the phone, swipes from the phone, and answers by itself after 15 s', async () => {
     const a = await at('G8');
     a.tour.act();
@@ -613,15 +635,16 @@ describe('the glasses part, step by step', () => {
     expect(w.box()).toBeNull();
   });
 
-  it('G10 stays home when the hint is long enough to reach his point spot, and says its line all the same', async () => {
+  it('G10 shows the one gesture it teaches, tap: the message, even when she has another chat, and he points at it', async () => {
     const w = await at('G9');
     w.deliver({ t: 'catch', kind: 'ask' });
     w.deliver({ t: 'answer', text: 'The old boathouse on Rantatie, doors at seven.', person: { ...sophia, others: 1 }, source: VENUE });
     expect(w.step()).toBe('G10');
+    expect(w.card()).toMatchObject({ k: 'answer', person: { ...sophia, others: 0 } });
     const from = w.looks.length;
     w.clock.advance(SETTLE + 2000);
     expect(w.lines()).toEqual(CORNER.where);
-    expect(w.looks.slice(from).filter((l) => l?.yard?.x !== SPOT.home)).toEqual([]);
+    expect(w.looks.slice(from).some((l) => l?.yard?.x !== undefined && l.yard.x !== SPOT.home)).toBe(true);
   });
 
   it('G10 opens her message from the phone and from its help; a swipe goes on to G12', async () => {
@@ -652,7 +675,7 @@ describe('the glasses part, step by step', () => {
     w.ctl.say(FOR_ME.G12, 'self');
     w.clock.advance(400);
     expect(w.card()).toMatchObject({ k: 'whisper', state: 'whole' });
-    expect(w.lines()).toEqual(CORNER.whisper);
+    expect(w.lines()).toEqual(CORNER.whisper.always);
     expect(w.screen()).toBe('G12w');
     w.clock.advance(6000 + 160);
     expect(w.step()).toBe('G14');
@@ -690,13 +713,18 @@ describe('the glasses part, step by step', () => {
     const w = await at('G12');
     w.clock.advance(ASK_WAIT_MS);
     expect(w.lines()).toEqual(CORNER.friend);
+    // The wearer's remark first, overheard, so the friend's question answers it: said out of nowhere, half a minute
+    // after the wearer last spoke, the judge reads a friend's question as no part of the talk.
     w.clock.advance(HELP_ACT_MS);
+    expect(w.written.at(-1)).toEqual({ t: 'say', text: FRIEND.lead, heard: true, who: 'self' });
+    expect(FRIEND.lead).toBe('Look how bright the moon is tonight.');
+    w.clock.advance(FRIEND_LEAD_MS);
     expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G12, heard: true, who: 'other' });
   });
 
   it('G12 goes on to the bye when the friend\'s line brings nothing', async () => {
     const w = await at('G12', { whispers: false });
-    w.clock.advance(ASK_WAIT_MS + HELP_ACT_MS + FRIEND_WAIT_MS - 1);
+    w.clock.advance(ASK_WAIT_MS + HELP_ACT_MS + FRIEND_LEAD_MS + FRIEND_WAIT_MS - 1);
     expect(w.step()).toBe('G12');
     w.clock.advance(1);
     expect(w.step()).toBe('G14');
@@ -733,7 +761,10 @@ describe('the glasses part, step by step', () => {
     expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G12 });
     w.clock.advance(400);
     expect(w.card()).toMatchObject({ k: 'answer', done: true });
-    expect(w.lines()).toEqual(CORNER.whisper);
+    // He answered in the full card: the box says what is true of hold to talk, with no whisper and no quiet.
+    expect(w.lines()).toEqual(CORNER.whisper.hold);
+    expect(CORNER.whisper.hold).toEqual(['Hold, ask, and I', 'answer. Any time.']);
+    expect(w.view()).toMatchObject({ screen: 'G12w', listen: 'hold' });
   });
 
   it('G14 says bye, waves, fades, gives the lens back, comes back to the wearer\'s key and stores done', async () => {
@@ -742,7 +773,7 @@ describe('the glasses part, step by step', () => {
     w.clock.advance(300 + 6000);   // its words come 300 ms after the line, and it stays 6 s
     expect(w.step()).toBe('G14');
     // the card's lines empty first, then he says bye
-    expect(w.lines()).toEqual(CORNER.whisper);
+    expect(w.lines()).toEqual(CORNER.whisper.always);
     w.clock.advance(500);
     expect(w.lines()).toEqual(CORNER.bye.always);
     expect(w.screen()).toBe('G14');
@@ -755,8 +786,85 @@ describe('the glasses part, step by step', () => {
     expect(w.look()).toBeNull();
     expect(w.store.get('fidget.tour')).toBe('done');
     expect(w.hellos.at(-1)).toMatchObject({ mode: 'account', cheslyKey: KEY });
+    // The tour is over: the phone keeps its last screen with no glasses tag and no End tour, and Done gives the page back.
+    expect(w.view()).toMatchObject({ screen: 'G14', done: true });
     w.tour.act();
     expect(w.view()).toBeNull();
+  });
+
+  it('once the tour is over, End tour acts as Done: the page comes back and done stays stored', async () => {
+    const w = await at('G12');
+    w.ctl.say(FOR_ME.G12, 'self');
+    w.clock.advance(300 + 6000 + 4500);
+    expect(w.step()).toBe('off');
+    w.tour.end();
+    expect(w.view()).toBeNull();
+    expect(w.store.get('fidget.tour')).toBe('done');
+  });
+});
+
+describe('a second tour in the same page', () => {
+  it('starts again from its first phone screen, with nothing left of the tour before', async () => {
+    const w = await at('G6');
+    w.swipe();
+    w.clock.advance(3000);
+    expect(w.step()).toBe('G5');   // the first swipe in G6 asks again
+    w.tour.end();
+    await w.tour.start('fresh');
+    expect(w.tour.phoneStep()).toBe('P0');
+    expect(w.step()).toBe('G1');
+    for (let i = 0; i < 6; i++) w.tour.act();
+    w.clock.advance(FADE_IN_MS + 6000);
+    w.tap();
+    w.clock.advance(AWAKE_MS);
+    w.ctl.say(FOR_ME.G5);
+    w.clock.advance(400 + SETTLE);
+    expect(w.step()).toBe('G6');
+    w.swipe();
+    w.clock.advance(3000);
+    expect(w.step()).toBe('G5');   // and so does the first swipe of this tour: the count began again
+  });
+});
+
+describe('when the help or the link lets a step down', () => {
+  it('says the help\'s line typed when the overheard one brought nothing, and the step goes on', async () => {
+    const w = await at('G5', { deaf: true });
+    w.clock.advance(HELP_MS + HELP_ACT_MS);
+    expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G5, heard: true, who: 'self' });
+    w.clock.advance(HELP_RETRY_MS - 1);
+    expect(w.step()).toBe('G5');
+    w.clock.advance(1);
+    expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G5 });
+    w.clock.advance(400);
+    expect(w.step()).toBe('G6');
+  });
+
+  it('types nothing more once the overheard line was heard', async () => {
+    const w = await at('G5');
+    w.tour.act();
+    w.clock.advance(HELP_RETRY_MS + 1000);
+    expect(w.written.filter((m) => m.t === 'say')).toEqual([{ t: 'say', text: FOR_ME.G5, heard: true, who: 'self' }]);
+  });
+
+  it('goes on with "That one got away" when a line for the wearer cannot be sent', async () => {
+    const w = await at('G5');
+    w.up = false;
+    w.tour.act();
+    expect(w.lines()).toEqual(CORNER.away);
+    w.clock.advance(AWAY_MS);
+    expect(w.step()).toBe('G14');
+  });
+
+  it('does not wait in a step that needs the server while the link is down', async () => {
+    const w = await at('G3');
+    w.ctl.link(false);
+    w.clock.advance(5000);   // the offline card came while the lens was the tour's: G3 goes on all the same
+    w.tap();
+    expect(w.step()).toBe('G4');
+    w.clock.advance(AWAKE_MS);
+    expect(w.lines()).toEqual(CORNER.away);
+    w.clock.advance(AWAY_MS);
+    expect(w.step()).toBe('G14');
   });
 });
 

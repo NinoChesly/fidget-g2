@@ -640,6 +640,7 @@ export function createRenderer(
       const old = turning && changed && OLD_LINES.includes(t.id) && !blank(on.text);   // a line of the old card, still on the glass
       let rank: number;
       if (t.id === SAY.id) rank = SAY.rank;   // what he says goes before any frame of his
+      else if (w.emptied && t.id === ID.words && changed) rank = -0.4;   // a card the tour takes apart loses its words first: no line of it stands alone
       else if (first(t)) rank = -1;
       else if (left) rank = t.id === ID.words ? -0.3 : -0.2 + Math.max(0, OLD_LINES.indexOf(t.id)) / 20;
       else if (lead === 0) rank = 0;

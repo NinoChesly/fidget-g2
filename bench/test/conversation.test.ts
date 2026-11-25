@@ -11,6 +11,9 @@ const MIA: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', 
 /** What the fake server does for each line it is told; lines it does not know get the judge's scores only. */
 function script(m: ClientMessage, reply: Reply): void {
   if (m.t === 'drop') return reply({ t: 'dismiss', why: 'dropped' });
+  if (m.t === 'hello' && Array.isArray(m.picked) && m.picked.includes('s_mia')) {
+    return reply({ t: 'incoming', person: MIA, message: { from: 'Mia Korhonen', mine: false, at: '2026-11-25T08:00:00Z', text: 'I got us the table by the window.' }, gist: null }, 50);
+  }
   if (m.t !== 'say') return;
   reply({ t: 'judged', named: 0.02, for_fidget: null, answerable: null, same_talk: null, follows: null }, 10);
   switch (m.text) {
@@ -62,6 +65,13 @@ describe('playing a scene', () => {
   it('opens an always-listening sample session that hears every voice and takes no new messages', async () => {
     await play({ id: 's', kind: 'D', half: 'tune', lines: [{ voice: 'wearer', pause: 0, say: 'Okay focus', expect: { do: 'nothing' } }] });
     expect(server?.received[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC', picked: [], voices: 'all' });
+  });
+
+  it('opens a scene of answers to a new message with Mia picked, and says its first line only once her message is on the lens', async () => {
+    const r = await play({ id: 'reply', kind: 'replies', half: 'tune', opens: 'incoming', lines: [{ voice: 'wearer', pause: 0, say: "Tell Mia I'm late", expect: { do: 'draft', person: 'Mia Korhonen', holds: [['late']] } }] });
+    expect(server?.received[0]).toMatchObject({ t: 'hello', picked: ['s_mia'] });
+    expect(r.error).toBeNull();
+    expect(r.lines[0]).toMatchObject({ ok: true, shown: true, right: true });
   });
 
   it('counts a whisper: whisper, words, then a quiet answer, timed from the line to its first words', async () => {

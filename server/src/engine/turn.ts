@@ -51,10 +51,11 @@ export interface Around {
   hushed: boolean;
   busy: boolean;                   // a line of the wearer's is being worked on, a draft waits or a send is out
   before: Before | null;           // an answer that went out in the last 15 seconds
+  incoming: { person: InboxPerson; text: string } | null;   // the new message on the lens, while its card is up
 }
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
-const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null };
+const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null };
 
 export type TurnEnd =
   | { kind: 'draft'; id: string; person: InboxPerson; text: string }
@@ -351,7 +352,7 @@ export class Turn {
 
     const after = this.after;
     const questions = {
-      ...judgeQuestions(options, { other: this.voice === 'other', before: around.before }),
+      ...judgeQuestions(options, { other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around) }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
     };
     const state = lineState(line, this.deps.now(), this.deps.zone, lens, around);
@@ -407,7 +408,9 @@ export class Turn {
     const verb = act.act === 'tell' ? 'tell' : 'ask';
     if (act.act === 'messages') this.about = act.about;
     if (this.about === 'inbox') return this.inbox();
-    const person = chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
+    // The answer to the new message on the lens goes to its writer, whoever else the line may sound like.
+    const reply = act.act === 'tell' && act.reply === true ? around.incoming?.person ?? null : null;
+    const person = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
     if (!person) {
       if (act.overheard) return this.notForFidget();   // nobody to look in, and nobody spoke to him: dark, with no word
       this.emitCatch(verb);
@@ -418,12 +421,18 @@ export class Turn {
     return this.deliver(person, verb);
   }
 
+  /** The new message on the lens, for the judge: only for a line in the wearer's voice, since no other voice may answer it. */
+  private incomingFor(around: Around): { name: string; text: string } | null {
+    return this.voice === 'self' && around.incoming ? { name: around.incoming.person.name, text: around.incoming.text } : null;
+  }
+
   /** The judge's answers and what the code knows, as the rule takes them. */
   private signals(answers: Record<string, unknown>, around: Around, person: boolean, nameAlone = false, stranger = false): Signals {
     return {
       answers, voice: this.voice, held: this.start.held, nameAlone, saysName: saysName(this.line), person, stranger,
       shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy,
       follow: around.before ? (around.before.quiet ? 'whisper' : 'card') : null,
+      incoming: this.incomingFor(around) !== null,
     };
   }
 

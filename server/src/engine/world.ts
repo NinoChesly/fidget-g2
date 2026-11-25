@@ -25,6 +25,7 @@ export interface Signals {
   hushed: boolean;
   busy: boolean;                       // a line of the wearer's is being worked on, a draft waits or a send is out
   follow: 'card' | 'whisper' | null;   // the style of an answer that went out in the last 15 seconds
+  incoming: boolean;                   // a new message is on the lens, and the line is in the wearer's voice: the judge was asked whether it answers it
 }
 
 /**
@@ -35,7 +36,7 @@ export type Act =
   | { act: 'dark' }
   | { act: 'wake' }
   | { act: 'command'; command: 'scratch' | 'off_record' }
-  | { act: 'tell'; overheard: boolean }
+  | { act: 'tell'; overheard: boolean; reply?: true }   // reply: the answer to the new message on the lens, for its writer
   | { act: 'messages'; about: 'fact' | 'summary' | 'inbox'; quiet: boolean; overheard: boolean }
   | { act: 'world'; quiet: boolean }
   | { act: 'follow'; quiet: boolean; overheard: boolean };
@@ -80,6 +81,9 @@ export function decide(s: Signals): Act {
   const about = inbox ? 'inbox' : read === 'world' && aboutSomeone ? 'fact' : read;
   const follows = s.follow !== null && at(a.follows, BAR.follows);
   const answerable = at(a.answerable, BAR.answerable);
+  // While a new message is on the lens, a line of the wearer's that answers it is a message to its writer, with no name
+  // and no "tell her" needed ("On my way, see you in ten!"). Only the wearer's voice is ever asked this.
+  const reply = s.voice === 'self' && s.incoming && at(a.replies, BAR.replies);
   // 7 and 8: a whisper is dropped while he is hushed and while something of the wearer's is going on. The three seconds
   // between whispers are kept by the session, which holds the newest line inside them back until they are up.
   const whisper = (act: Act): Act => (s.hushed || s.busy ? DARK : act);
@@ -97,6 +101,7 @@ export function decide(s: Signals): Act {
     if (spoken) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       if (verb === 'tell' && (s.person || about !== 'world')) return { act: 'tell', overheard: false };
+      if (reply) return { act: 'tell', overheard: false, reply: true };
       if (follows) return { act: 'follow', quiet: false, overheard: false };
       if (about === 'world') return { act: 'world', quiet: false };
       if (verb === 'ask') return { act: 'messages', about, quiet: false, overheard: false };
@@ -108,6 +113,9 @@ export function decide(s: Signals): Act {
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       if (verb === 'tell') return { act: 'tell', overheard: true };
+    }
+    if (reply) return { act: 'tell', overheard: true, reply: true };
+    if (forFidget) {
       // A question that follows on from the answer before and names nobody the inbox has ("What else did she write?") is a follow-up.
       const followFirst = follows && !s.person && about !== 'inbox';
       if (verb === 'ask' && about !== 'world' && !followFirst) return { act: 'messages', about, quiet: false, overheard: true };

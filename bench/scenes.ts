@@ -20,10 +20,13 @@ export type SceneKind =
   | 'A' | 'A2' | 'AL' | 'B' | 'BL' | 'C' | 'D' | 'E' | 'F' | 'F2'  // the lines of the earlier measurement, by its classes
   | 'friend' | 'tv' | 'strangers' | 'known' | 'unknowable' | 'followup'
   | 'again'                                                           // the families the first held-back run missed
-  | 'after';                                                          // what the wearer says just after an answer, and plans to write
+  | 'after'                                                           // what the wearer says just after an answer, and plans to write
+  | 'replies';                                                        // what the wearer says while a new message is on the lens
 
 export type Half = 'tune' | 'held';
-export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[] }
+// opens: 'incoming': the scene starts once a new message from Mia has come to the lens (the sample inbox's own, twenty
+// seconds after the session is ready), and its first line is said 2 seconds after it.
+export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[]; opens?: 'incoming' }
 
 export const KIND_NAMES: Record<SceneKind, string> = {
   A: 'general questions, alone',
@@ -44,6 +47,7 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   followup: 'follow-ups in both voices',
   again: 'the families the first held-back run missed',
   after: 'remarks and follow-ups just after an answer, and plans to write',
+  replies: 'a bare answer to a new message on the lens, and remarks beside it',
 };
 
 // ---------- building blocks ----------
@@ -904,6 +908,37 @@ function after(): Scene[] {
   ];
 }
 
+// ---------- while a new message is on the lens ----------
+// Mia writes "I got us the table by the window." and her card is up. What the wearer says that answers her is a message to
+// her, with no name and no "tell her": a draft. A remark to a friend about something else stays dark, and so does
+// anything another voice says.
+
+const REPLIES_TUNE: SceneLine[][] = [
+  [me('On my way, see you in ten!', draft(MIA, ['way'], ['ten', '10']))],
+  [me('Yes, ten minutes.', draft(MIA, ['ten', '10']))],
+  [me('Sounds good, see you there.', draft(MIA, ['see']))],
+  [me('I finally booked the flights for March.')],
+  [me('Did you see that?')],
+  [fr('Is that Mia writing?'), me('Amazing, thank you!', draft(MIA, ['thank', 'thanks']))],
+];
+
+const REPLIES_HELD: SceneLine[][] = [
+  [me("Lovely, I'm just parking now.", draft(MIA, ['parking', 'park']))],
+  [me('Yes please, the window is perfect.', draft(MIA, ['window', 'perfect']))],
+  [me('Thanks, running two minutes behind.', draft(MIA, ['two', '2']))],
+  [me('This coat is way too warm for today.')],
+  [me('Have you tried the new bakery on the corner?')],
+  [fr('Was that your phone buzzing?'), me('Oh good, order me a tea please.', draft(MIA, ['tea']))],
+];
+
+function replies(): Scene[] {
+  const opens = (x: Scene): Scene => ({ ...x, opens: 'incoming' });
+  return [
+    ...REPLIES_TUNE.map((lines, i) => opens(scene(`replies${i * 2}`, 'replies', 'tune', lines))),
+    ...REPLIES_HELD.map((lines, i) => opens(scene(`replies${i * 2 + 1}`, 'replies', 'held', lines))),
+  ];
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -913,4 +948,5 @@ export const SCENES: Scene[] = [
   ...followups(),
   ...again(),
   ...after(),
+  ...replies(),
 ];

@@ -131,6 +131,68 @@ describe('the lens person, and the sample arrival, across a keep and a new socke
   });
 });
 
+describe('a bare answer to a new message on the lens', () => {
+  const NONE = { for_fidget: 0.1, verb: 'none' as const, person: 'none' };
+  const heard = (text: string, who: 'self' | 'other' = 'self') => JSON.stringify({ t: 'say', text, heard: true, who });
+  const lit = (events: ServerEvent[]) => events.filter((e) => ['catch', 'heard', 'person', 'words', 'draft', 'answer', 'notfound', 'whisper'].includes(e.t));
+
+  for (const line of ['On my way, see you in ten!', 'Yes, ten minutes.', 'Sounds good, see you there.']) {
+    it(`makes "${line}", overheard or typed, a draft to her, with her message in front of the judge`, async () => {
+      for (const send of [heard, say]) {
+        const s = await rig({ judge: { ...NONE, replies: 0.9 }, lines: [{ words: [line] }] });
+        await s.clock.advance(20_000);
+        await s.session.onText(send(line));
+        const replies = judgeCalls(s.fetch)[0].questions.replies;
+        expect(replies.instructions).toContain(`«${ARRIVAL}»`);
+        expect(replies.instructions).toContain('«Mia Korhonen»');
+        expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ person: MIA, text: line })]);
+      }
+    });
+  }
+
+  for (const line of ['I finally booked the flights for March.', 'Did you see that?']) {
+    it(`leaves "${line}" dark: a remark is no answer to her`, async () => {
+      const s = await rig({ judge: { ...NONE, replies: 0.1 }, lines: [{ words: ['Skip.'] }] });
+      await s.clock.advance(20_000);
+      const before = s.events.length;
+      await s.session.onText(heard(line));
+      await flush();
+      expect(judgeCalls(s.fetch)[0].questions.replies).toBeDefined();
+      expect(lit(s.events.slice(before))).toEqual([]);
+    });
+  }
+
+  it('asks it only while her card is up, kept by the wearer, and only of the wearer\'s voice', async () => {
+    const late = await rig({ judge: { ...NONE, replies: 0.9 } });
+    await late.clock.advance(20_000 + 10_000);
+    await late.session.onText(heard('On my way, see you in ten!'));
+    expect(judgeCalls(late.fetch)[0].questions.replies).toBeUndefined();
+    expect(of(late.events, 'draft')).toEqual([]);
+
+    const kept = await rig({ judge: { ...NONE, replies: 0.9 }, lines: [{ words: ['On my way, see you in ten!'] }] });
+    await kept.clock.advance(20_000 + 7_000);
+    await kept.session.onText('{"t":"keep"}');
+    await kept.clock.advance(8_000);
+    await kept.session.onText(heard('On my way, see you in ten!'));
+    expect(of(kept.events, 'draft')).toEqual([expect.objectContaining({ person: MIA })]);
+
+    const friend = await rig({ judge: { ...NONE, replies: 0.9, same_talk: 0.9 } });
+    await friend.clock.advance(15_000);
+    await friend.session.onText(heard('So, are you coming?'));          // the wearer spoke: the friend is in his talk
+    await friend.clock.advance(5_000);
+    await friend.session.onText(heard('On my way, see you in ten!', 'other'));
+    expect(judgeCalls(friend.fetch).at(-1)!.questions.replies).toBeUndefined();
+    expect(of(friend.events, 'draft')).toEqual([]);
+  });
+
+  it('writes to whoever a tell names, not to her', async () => {
+    const s = await rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna', replies: 0.7 } });
+    await s.clock.advance(20_000);
+    await s.session.onText(heard('Tell Anna I will be there at six'));
+    expect(of(s.events, 'draft')[0].person).toMatchObject({ chat: 's_anna' });
+  });
+});
+
 describe('a new message never interrupts', () => {
   it('waits while a draft waits, and comes once it is sent', async () => {
     const s = await rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas' } });

@@ -98,13 +98,16 @@ export function createMirror(measure: Measure): Mirror {
   const el = document.createElement('div');
   el.className = 'fm';
   const svg = node('svg', { viewBox: `0 0 ${LENS.w} ${LENS.h}`, preserveAspectRatio: 'xMidYMid meet', 'aria-hidden': 'true', focusable: 'false' });
-  // A picture's greys, lit as the lens lights them: the grey into the green channel, then each 4-bit step to its green.
+  // A picture's greys, lit as the lens lights them: the grey into the green channel, then each grey to the green of the
+  // 4-bit step nearest it. The table has an entry for every 8-bit grey, so a grey that sits exactly on a step (17, 34)
+  // never falls into the step below it however the browser rounds C * n.
   const filter = node('filter', { id, x: 0, y: 0, width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' });
   filter.append(
     node('feColorMatrix', { type: 'matrix', values: '0 0 0 0 0  1 0 0 0 0  0 0 0 0 0  0 0 0 1 0' }),
     (() => {
       const transfer = node('feComponentTransfer');
-      transfer.append(node('feFuncG', { type: 'discrete', tableValues: STEPS.map((g) => +(g / 255).toFixed(4)).join(' ') }));
+      const table = Array.from({ length: 256 }, (_, grey) => +(STEPS[Math.round(grey / 17)] / 255).toFixed(4));
+      transfer.append(node('feFuncG', { type: 'discrete', tableValues: table.join(' ') }));
       return transfer;
     })(),
   );

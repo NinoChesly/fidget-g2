@@ -1582,6 +1582,40 @@ describe('the tour on the lens', () => {
     expect(order(r).sort()).toEqual(['hint', 'title', 'words']);
   });
 
+  it('wraps a whisper of two lines in the tour as outside it, its line under them moved down and clear of the box', async () => {
+    const words = 'About three hundred and eighty four thousand kilometres, a little more than one light second away.';
+    const whisper = screen({
+      title: { text: 'Fidget', level: 1, mark: null, markLevel: 4 }, right: { text: '', level: 0 },
+      words: { text: words, full: words, level: 4, pace: 0 }, under: { text: '└  How far away is the moon?', level: 1 },
+    });
+    const outside = recorder();
+    await createRenderer(outside.bridge, art, measure).show(whisper);
+    const inside = recorder();
+    const lens = make(inside);
+    lens.tour(look());
+    await lens.show(whisper);
+    const box = (r: ReturnType<typeof recorder>, name: string) => r.pages()[0].texts.find((t) => t.name === name)!;
+    for (const name of ['words', 'under']) expect(box(inside, name).text, name).toBe(box(outside, name).text);
+    expect(box(inside, 'words').text.split('\n')).toHaveLength(2);
+    const under = box(inside, 'under');
+    expect(under.text.startsWith(' \n \n└')).toBe(true);
+    expect(under.y + 3 * 27).toBeLessThanOrEqual(boxes.corner.y);   // its row ends above the speech box
+  });
+
+  it('takes a card apart words first on a dark card, so no line of it stands alone under the box', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look());
+    await lens.show(screen({
+      title: { text: 'Fidget', level: 1, mark: null, markLevel: 4 }, right: { text: '', level: 0 },
+      words: { text: 'About 384,000 km.', full: 'About 384,000 km.', level: 4, pace: 0 }, under: { text: '└  How far away is the moon?', level: 1 },
+    }));
+    r.clear();
+    await lens.show(DARK);
+    expect(r.pages()).toEqual([]);
+    expect(order(r)).toEqual(['words', 'title', 'under']);
+  });
+
   it('puts the box in its other place with a page, which waits for the release of a held finger', async () => {
     const r = recorder();
     const held: number[] = [];

@@ -6,7 +6,7 @@
 
 import type { ServerEvent } from '@fidget/shared';
 import type { Clock } from './clock';
-import { CORNER, FOR_ME, PROMPT, STAGE } from './tour-copy';
+import { CORNER, FOR_ME, FRIEND, PROMPT, STAGE } from './tour-copy';
 import type { TourView } from './tour-phone';
 import type { Card, Input, Level } from './types';
 import { SPOT, TOUR_FRAMES, type YardFrame } from './yard';
@@ -28,6 +28,7 @@ export const HELP_MS = 15_000;       // a waiting step's help, after this long
 export const QUIET_MS = 5_000;       // and only once nothing has been heard for this long
 export const HELP_ACT_MS = 1_500;    // what he says he will do, then he does it
 export const ASK_WAIT_MS = 12_000;   // G12: how long the tour waits for a question of the wearer's
+export const FRIEND_LEAD_MS = 2_500;  // G12: from the wearer's remark to the friend's question
 export const FRIEND_WAIT_MS = 12_000;  // G12: how long after the friend's line the tour waits for its whisper
 export const REPLY_WAIT_MS = 8_000;  // G7: how long after the send Mia's reply may take
 export const REPLY_AFTER_MS = 4_000; // G7: a message sooner than this after the send is not her reply (she answers 5 s after it)
@@ -36,6 +37,8 @@ export const SOURCE_MS = 5_000;      // G11: her message, before G12
 export const AWAKE_MS = 3_000;       // G4, before G5
 export const SENT_ON_MS = 2_000;     // G8b: the sent card, before G9
 export const FADE_IN_MS = 300;       // G1's fade, before G2
+export const HELP_RETRY_MS = 6_000;  // a line said for the wearer that nothing was heard of in this long is said again, typed
+export const KEEP_MS = 6_000;        // G8: how often the server is told her card is still up (it counts it as up for at least 8 s)
 const ON_MS = 2_500;                 // a line that only tells ("Later, then. Let's go on."), before the next step
 const BOUND_MS = 170;                // a frame of a hop
 const TALK_MS = 260;                 // a frame of his talking
@@ -79,9 +82,11 @@ export interface TourHost {
   card(): Card;                                    // the card that is up
   settled(): boolean;                              // the lens shows it whole
   input(i: Input): void;                           // a gesture as the wearer's, to the controller
-  say(text: string, who?: 'self' | 'other'): void; // typed to him, or with who, overheard in that voice
+  say(text: string, who?: 'self' | 'other'): boolean; // typed to him, or with who, overheard in that voice; false when it could not go out
   pass(e: ServerEvent): void;                      // an event the tour held, let through to the controller
   drop(): void;                                    // a line the tour has no use for ends on the server
+  keep(): void;                                    // the card about someone is still up: the server keeps them on the lens
+  online(): boolean;                               // the link to the server is up
   touring(on: boolean): void;                      // the session on the sample inbox, hearing everything; then back
   reschedule(): void;                              // what the tour keeps up has changed
   listen(): 'always' | 'hold';
@@ -112,6 +117,8 @@ const HEARS: ReadonlySet<LensStep> = new Set<LensStep>(['G5', 'G6', 'G8', 'G8b',
 const LINE: ReadonlySet<string> = new Set<ServerEvent['t']>(['catch', 'heard', 'person', 'step', 'words', 'draft', 'notfound', 'dismiss', 'offrecord']);
 /** After an error card, the step the tour goes on to. */
 const ON_AFTER: Partial<Record<LensStep, LensStep>> = { G5: 'G9', G6: 'G9', G7: 'G9', G8: 'G9', G8b: 'G9', G9: 'G12', G10: 'G12', G11: 'G12', G12: 'G14' };
+/** The steps that wait for the server: with the link down they do not wait. */
+const SERVER: ReadonlySet<LensStep> = new Set<LensStep>(['G5', 'G8', 'G9', 'G12']);
 const PHONE_NEXT: Record<PhoneStep, PhoneStep | null> = { P0: 'P1', P1: 'P2', P2: 'P3', P3: 'P4', P4: 'P5', P5: null };
 
 export function createTour(host: TourHost): Tour {
@@ -180,8 +187,10 @@ export function createTour(host: TourHost): Tour {
         return { screen: lens, ...choices, says: null };
       case 'G12':
         return { screen: answered ? 'G12w' : 'G12', ...choices, says: null };
-      case 'G14': case 'off':
+      case 'G14':
         return { screen: 'G14', ...choices, says: null };
+      case 'off':
+        return { screen: 'G14', ...choices, says: null, done: true };
       default:
         return { screen: 'watch', ...choices, says: says === null ? null : [says[0], says[1]] };
     }
@@ -271,6 +280,8 @@ export function createTour(host: TourHost): Tour {
   function begin(step: LensStep): void {
     beganAt = now();
     clear();
+    // A step that needs the server does not wait for it while the link is down: it goes on as after an error.
+    if (SERVER.has(step) && !host.online()) return gotAway(true);
     switch (step) {
       case 'G1': {
         const ready = phoneAt === 'P5' || phoneAt === null;
@@ -345,15 +356,14 @@ export function createTour(host: TourHost): Tour {
         swiped = false;
         say(CORNER.incoming[host.listen()]);
         stand(F.idle[0]);
+        keepHer();
         help(CORNER.shyAnswer, () => sayFor('G8'));
         return;
       case 'G10':
         stand(F.read[0]);
         whenSettled((c) => c.k === 'answer' && c.source !== null, () => {
           say(CORNER.where);
-          // With another chat to swipe up to, the hint runs on under his point spot: he would stand on its words, so he stays home.
-          const c = host.card();
-          if (c.k === 'answer' && (c.person?.others ?? 0) === 0) point();
+          point();
         });
         help(CORNER.shyTap, tap);
         return;
@@ -376,8 +386,11 @@ export function createTour(host: TourHost): Tour {
             if (quiet < QUIET_MS) return at(QUIET_MS - quiet, fire);
             say(CORNER.friend);
             at(HELP_ACT_MS, () => {
-              host.say(FOR_ME.G12, 'other');
-              at(FRIEND_WAIT_MS, () => go('G14'));
+              host.say(FRIEND.lead, 'self');
+              at(FRIEND_LEAD_MS, () => {
+                host.say(FOR_ME.G12, 'other');
+                at(FRIEND_WAIT_MS, () => go('G14'));
+              });
             });
           };
           at(ASK_WAIT_MS, fire);
@@ -397,6 +410,15 @@ export function createTour(host: TourHost): Tour {
       default:
         return;
     }
+  }
+
+  /**
+   * G8: the tour holds her card past its own time, and the server counts a new message as up only for its time to read.
+   * While her card is up the server is told so every few seconds, so a bare answer said to it still goes to her.
+   */
+  function keepHer(): void {
+    if (host.card().k === 'incoming') host.keep();
+    at(KEEP_MS, keepHer);
   }
 
   /** He hears, at home: 0, 1, 2, then 1 held. */
@@ -466,8 +488,15 @@ export function createTour(host: TourHost): Tour {
    * minute; G12's own line is whispered for the same reason. In hold to talk, where only a held line is heard, it is typed.
    */
   function sayFor(step: 'G5' | 'G8' | 'G9' | 'G12'): void {
-    if (host.listen() === 'always') host.say(FOR_ME[step], 'self');
-    else host.say(FOR_ME[step]);
+    const typed = host.listen() !== 'always';
+    if (!(typed ? host.say(FOR_ME[step]) : host.say(FOR_ME[step], 'self'))) return gotAway(true);
+    if (typed) return;
+    // The server may leave an overheard line dark. Nothing heard of it in a few seconds: the same line, typed, which
+    // is always for him. A friend's question in G12 still counts, since the overheard line joined the talk.
+    const said = now();
+    at(HELP_RETRY_MS, () => {
+      if (lens === step && heardAt < said && !(step === 'G12' && answered)) host.say(FOR_ME[step]);
+    });
   }
 
   /** The glasses part begins: from G1 with its fade, or straight away. */
@@ -572,6 +601,12 @@ export function createTour(host: TourHost): Tour {
       if (glasses && (c.k === 'tour' || c.k === 'dark')) host.drop();
       return true;
     }
+    // G10 teaches one gesture, a tap for her message: the answer comes with no other chat to swipe up to, so its hint
+    // says only that, and he can point at it.
+    if (lens === 'G9' && e.t === 'answer' && e.quiet !== true && e.person !== null && e.person.others > 0) {
+      host.pass({ ...e, person: { ...e.person, others: 0 } });
+      return true;
+    }
     if (e.t === 'wake') {
       // His name alone wakes him in G3; anywhere else in the tour it is not the moment for who is waiting.
       if (lens === 'G3') go('G4');
@@ -660,7 +695,7 @@ export function createTour(host: TourHost): Tour {
       if (!answered) {
         answered = true;
         clear();
-        say(CORNER.whisper);
+        say(CORNER.whisper[host.listen()]);
         whenSettled((x) => x.k === 'whisper' || x.k === 'answer', () => frames(F.idea, POSE_MS));
       }
       return;
@@ -731,8 +766,14 @@ export function createTour(host: TourHost): Tour {
     if (lens === 'G8' && phoneAt === null) feed({ t: 'down' });
   }
 
-  /** Skip, or End tour: the lens dark at once, the phone page back, and fidget.tour skipped. */
+  /** Skip, or End tour: the lens dark at once, the phone page back, and fidget.tour skipped. Once the tour is over, it is Done. */
   function end(): void {
+    if (lens === 'off' && glasses) {
+      glasses = false;
+      phoneShown = '';
+      host.phone(null);
+      return;
+    }
     persist('skipped');
     phoneAt = null;
     glasses = false;
@@ -756,7 +797,19 @@ export function createTour(host: TourHost): Tour {
 
   return {
     async start(how) {
+      clear();
       lens = 'G0';   // from now on the lens is the splash's: nothing else draws on it
+      // A tour started again in the same page (a script's second) keeps nothing of the one before.
+      again = false;
+      net = false;
+      drops = 0;
+      swiped = false;
+      replied = false;
+      answered = false;
+      lastIncoming = null;
+      held.clear();
+      box = null;
+      yard = null;
       stored = how === 'stored' && host.keeps ? ((await host.store.get(TOUR_KEY).catch(() => '')) as Stored) : how === 'fresh' ? '' : 'done';
       if (stored !== '' && stored !== 'phone' && stored !== 'done' && stored !== 'skipped') stored = '';
       if (stored === '') phoneAt = 'P0';

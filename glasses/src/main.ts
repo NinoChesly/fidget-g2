@@ -242,6 +242,8 @@ async function main(): Promise<void> {
     say: (text, who) => ctl.say(text, who),
     pass: (e) => ctl.event(e),
     drop: () => void session?.send({ t: 'drop' }),
+    keep: ctl.keep,
+    online: ctl.online,
     touring: ctl.tour,
     reschedule: ctl.reschedule,
     listen: () => ctl.at().listen,
@@ -259,6 +261,9 @@ async function main(): Promise<void> {
   bridge.onInput((input) => {
     clock.poke();
     if (scripted && SCRIPTED.has(input.t)) return;
+    // While a script plays, the simulator's menu opening and closing (a foreground exit with no enter after it) would
+    // pause the tour for good: only the controller hears it then.
+    if (scripted && (input.t === 'front' || input.t === 'worn')) return ctl.input(input);
     if (!touring.input(input)) ctl.input(input);
   });
   bridge.onAudio((pcm, role) => {
@@ -310,6 +315,7 @@ async function main(): Promise<void> {
     ready: () => ready,
     record: () => ctl.at().record,
     setRecord: ctl.setRecord,
+    fresh: () => touring.start('fresh'),
   };
   await playScripts(names, host, clock, (line) => console.log(line));
 }
