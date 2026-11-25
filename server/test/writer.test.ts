@@ -848,7 +848,8 @@ describe('a reply he suggests', () => {
     for (const part of [
       'first person', 'language and the tone of the chat', 'at most 14 words', 'No emoji',
       'Use only what the chat, the talk and a look give.', 'Never invent a fact, a time, a place, a yes or a no.',
-      'Answer what is still open in their messages: what they asked or told the wearer that the wearer has not answered yet, their newest first',
+      'What the wearer said in the talk just before asking, when it is something to tell them, is what the reply is for: pass it on first, in their words.',
+      'Then answer what is still open in their messages, as far as it fits: what they asked or told the wearer that the wearer has not answered yet, their newest first',
       'and no plan or promise of the wearer\'s that they did not make',
       'When answering needs something that neither the chat, the talk nor a look gives, reply exactly: Nothing to suggest. The first line then still names their messages that wait for an answer.', '« »',
       'A question of theirs that asks for a yes or a no, a time, a place or a choice is answered only with what the wearer said in the talk or wrote in the chat, or with what a look found, never with what seems likely.',
@@ -953,6 +954,18 @@ describe('the lines the lens never sees', () => {
     expect(result).toEqual({ ok: true, text: "I'm ten minutes late." });
     expect(h.got).toEqual([['answers', '7 9']]);
     expect(seen).toEqual(["I'm ten", "I'm ten minutes late."]);
+  });
+
+  it('shows and sends a message or a reply as its one line: a note the writer adds after it never reaches the lens', async () => {
+    const client = fakeClient([{ deltas: ['answers: none\nNothing to send.', '\nI did not write a message because you did not say what to tell her.'] }]);
+    const seen: string[] = [];
+    expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(TELL, (x) => seen.push(x))).toEqual({ ok: false, why: 'empty' });
+    expect(seen).toEqual([]);
+    const note = fakeClient([{ deltas: ["answers: 1\nI'm ten minutes late.", '\n\nI kept it short, as you said it.'] }]);
+    const shown: string[] = [];
+    expect(await createWriter({ client: note, zone: 'UTC', hedgeMs: 0 }).write(TELL, (x) => shown.push(x))).toEqual({ ok: true, text: "I'm ten minutes late." });
+    expect(shown).toEqual(["I'm ten minutes late."]);
+    expect(systemFor('tell')).toContain('Write the message on one line and nothing after it: no note, no explanation, nothing about the chat, a look or what you did.');
   });
 
   it('takes a message with no first line as it is, answering nothing, and a first line that runs on keeps only its numbers', () => {

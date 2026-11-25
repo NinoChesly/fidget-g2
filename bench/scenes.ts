@@ -1537,7 +1537,7 @@ const READS_TUNE: SceneLine[][] = [
   [me("Tell Anna when Sophia's train gets in.", looked(told(ANNA, null, ['16:42']), 'Sophia', 'My train gets in at 16:42, platform 3'))],
   [me("Tell Leo what Jonas's desk number is.", looked(told(LEO, null, ['214']), 'Jonas', 'My new desk is number 214 on the third floor'))],
   [me("Fidget, tell Mia what time Leo's flight lands.", findsNothing(MIA, 'Leo'))],
-  [me("Which floor is Jonas's new desk on?", ansFrom(JONAS, [['third', '3']], 'My new desk is number 214 on the third floor'))],
+  [me("Fidget, which floor is Jonas's new desk on?", ansFrom(JONAS, [['third', '3']], 'My new desk is number 214 on the third floor'))],
   [me('What did Jonas want me to bring?', ansFrom(JONAS, ['folder'], 'Please bring the blue folder with the contracts'))],
 ];
 

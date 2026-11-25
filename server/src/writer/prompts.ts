@@ -77,11 +77,13 @@ const POINTS_AT = [
 // What a draft answers is the writer's reading, on a first line the lens never sees: the server shows those messages above it.
 const ANSWERS_LINE = [
   'Start with one line that names which of their messages in the chat your message answers, by their numbers, as in: answers: 7 9. When it answers none of them, write: answers: none.',
-  'Your message answers a message of theirs when it is a reply to it: it gives what their question asks, even without a yes or a no (as in: Held up at the post office, half an hour. answers: How long until you get here?), or it takes up what they told or asked of the wearer.',
+  'Your message answers a message of theirs when it is a reply to it: it gives what their question asks, even without a yes or a no (as in: Held up at the post office, half an hour. answers: How long until you get here?), or it takes up something they told or asked of the wearer that the wearer has not answered yet.',
   'A message that only tells them something new answers none of them, as in: I found your gloves. after: Is the barbecue still at noon?',
   'Their small talk around a question is not answered unless your message answers it too.',
   'That line is never shown. Then write the message on the next line.',
 ].join(' ');
+
+const NOTHING_AFTER = 'Write the message on one line and nothing after it: no note, no explanation, nothing about the chat, a look or what you did.';
 
 // He looks things up: whether to look, and where, is his own reading, never a rule over the words.
 const LOOKS = [
@@ -102,6 +104,7 @@ const TELL_SYSTEM = [
   'When the wearer gave no words to pass on, only who to write to or a plan to write later, or pointed at a fact that neither the chat, the talk nor a look gives, reply exactly: Nothing to send.',
   ANSWERS_LINE,
   LOOKS,
+  NOTHING_AFTER,
   QUOTE_RULE,
   'Reply with the first line and the message only, or with the first line and Nothing to send.',
 ].join('\n');
@@ -112,13 +115,15 @@ const REPLY_SYSTEM = [
   'Write it as they would type it themselves: in the first person, in the language and the tone of the chat, at most 14 words, ending with the punctuation a person would type. No emoji.',
   'No greeting or apology that their message does not call for.',
   'Use only what the chat, the talk and a look give. Never invent a fact, a time, a place, a yes or a no.',
-  'Answer what is still open in their messages: what they asked or told the wearer that the wearer has not answered yet, their newest first, as far as the chat, the talk or a look gives the answer. Add no subject of your own, and no plan or promise of the wearer\'s that they did not make, even one the chat makes likely.',
+  'What the wearer said in the talk just before asking, when it is something to tell them, is what the reply is for: pass it on first, in their words.',
+  'Then answer what is still open in their messages, as far as it fits: what they asked or told the wearer that the wearer has not answered yet, their newest first, as far as the chat, the talk or a look gives the answer. Add no subject of your own, and no plan or promise of the wearer\'s that they did not make, even one the chat makes likely.',
   'The talk is what was said around the wearer just now: what the wearer said there is theirs to pass on; what someone else said is not the wearer\'s answer unless the wearer agreed to it.',
   'A question of theirs that asks for a yes or a no, a time, a place or a choice is answered only with what the wearer said in the talk or wrote in the chat, or with what a look found, never with what seems likely.',
   'When their message needs no information, as a thanks or a plan already agreed, a short natural reply is right, as in: Great, see you at six!',
   'When answering needs something that neither the chat, the talk nor a look gives, reply exactly: Nothing to suggest. The first line then still names their messages that wait for an answer.',
   ANSWERS_LINE,
   LOOKS,
+  NOTHING_AFTER,
   QUOTE_RULE,
   'Reply with the first line and the message only, or with the first line and Nothing to suggest.',
 ].join('\n');

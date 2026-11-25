@@ -57,9 +57,12 @@ function skippable(job: WriteJob): boolean {
   return job.kind === 'whisper' || job.kind === 'pledge' || ('overheard' in job && job.overheard === true);
 }
 
-/** What of a text is shown: all of it, or for a promise its first line only (the two after it are never shown). */
+/** The kinds whose shown text is one line: a promise (its two lines after it are never shown), and a message or reply (a note after it is never sent). */
+const ONE_LINE = new Set<WriteJob['kind']>(['pledge', 'tell', 'reply']);
+
+/** What of a text is shown: all of it, or for a promise, a message or a reply its first line only. */
 function shownOf(job: WriteJob, text: string): string {
-  return clean(job.kind === 'pledge' ? text.trimStart().split('\n')[0] : text);
+  return clean(ONE_LINE.has(job.kind) ? text.trimStart().split('\n')[0] : text);
 }
 
 function wordCount(text: string): number {

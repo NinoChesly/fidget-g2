@@ -1781,7 +1781,9 @@ describe('replies in context', () => {
       });
       const end = await new Turn(deps, start()).final('Reply to Jonas.');
       expect(writer.looked).toEqual(['Nothing in the chat with «Leo Salminen» on discord gives that.']);
-      expect(events).toEqual([expect.objectContaining({ t: 'incoming', asked: true, message: expect.objectContaining({ text: ASKS }) })]);
+      // Overheard, the look brought the card up; their message then takes its place, to be answered.
+      expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'step', 'incoming']);
+      expect(events.at(-1)).toEqual(expect.objectContaining({ t: 'incoming', asked: true, message: expect.objectContaining({ text: ASKS }) }));
       expect(end).toMatchObject({ kind: 'asked', message: { text: ASKS } });
     });
 
@@ -1794,13 +1796,22 @@ describe('replies in context', () => {
       expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Mia?' });
     });
 
-    it('overheard, a look shows nothing until the writer has begun: then the card comes whole', async () => {
+    it('overheard, a look brings the held card up whole at once, with where he looks; one that comes to nothing closes it', async () => {
       const { deps, events } = rig({
         judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: { 'My train gets in at 16:42, platform 3': 0.96 },
         writes: [{ words: ['At 16:42.'], steps: [{ look: ['Sophia', 'When does her train get in?'] }] }],
       });
       await new Turn(deps, start()).final("Tell Mia when Sophia's train gets in.");
-      expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'words', 'draft']);
+      expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'step', 'words', 'draft']);
+      expect(events[0]).toEqual({ t: 'catch', kind: 'tell' });
+      expect(events[3]).toEqual({ t: 'step', step: 'looking', name: 'Sophia Lind' });
+      const empty = rig({
+        judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: {},
+        writes: [{ words: ['Nothing to send.'], steps: [{ look: ['Leo', 'When does his flight land?'] }] }],
+      });
+      expect(await new Turn(empty.deps, start()).final("Tell Mia when Leo's flight lands.")).toEqual({ kind: 'nothing' });
+      expect(kinds(empty.events)).toEqual(['catch', 'heard', 'person', 'step', 'dismiss']);
+      expect(empty.events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
     });
   });
 

@@ -895,6 +895,8 @@ export class Turn {
     this.check();
     if (!person) return `The wearer has no chat with ${quoted(name)}: nothing to look in.`;
     this.looks += 1;
+    // He looks only for a message he is writing: an overheard line's card, held back until now, comes up whole, and says where he looks.
+    this.release();
     this.emit({ t: 'step', step: 'looking', name: person.name });
     const read = await this.readOf(person.chat);
     this.check();
@@ -1151,6 +1153,22 @@ export class Turn {
     if (this.shown === p.chat) return;
     this.shown = p.chat;
     this.emit({ t: 'person', person: this.personEvent(p) });
+  }
+
+  /**
+   * What was held back comes up as one card: the catch, the line and the person. It is a card of his own from then on, so a turn that
+   * ends in nothing after it closes it.
+   */
+  private release(): void {
+    if (!this.holding) return;
+    this.holding = false;
+    this.caught = true;
+    this.out({ t: 'catch', kind: this.verb === 'tell' ? 'tell' : 'ask' });
+    if (this.line) {
+      this.finalShown = true;
+      this.out({ t: 'heard', text: this.line, final: true });
+    }
+    if (this.current) this.out({ t: 'person', person: this.personEvent(this.current) });
   }
 
   private emit(e: ServerEvent): void {
