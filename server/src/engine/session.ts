@@ -41,7 +41,6 @@ const POLL_MS = 500;
 const POLL_FOR_MS = 5_000;
 const HOLD_TAIL_MS = 5_000;         // a committed line this soon after a hold ends still counts as held
 const CHATS_SHOWN = 8;              // the recent direct chats the phone page can pick from
-const SAMPLE_PICKED = ['s_mia', 's_anna'];
 const GIST_OVER = 90;               // a new message longer than this, in characters, gets a gist
 const GIST_READ_MAX = 2_000;        // the most of one message the gist is written from
 const LENS_SLACK_MS = 1_000;        // a card's time on the lens runs from when the glasses show it whole, a little after its event
@@ -290,7 +289,7 @@ export class Session {
       this.inbox = inbox;
       this.mode = m.mode;
       this.listen = m.listen;
-      this.picked = m.picked ?? (sample ? SAMPLE_PICKED : []);
+      this.picked = m.picked ?? 'all';   // everyone's new messages reach the lens until the wearer picks
       this.voices = m.voices ?? 'all';
       if (carried) this.takeUp(carried);
       this.timer(() => {

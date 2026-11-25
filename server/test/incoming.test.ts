@@ -46,11 +46,11 @@ const MIA = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 
 const ARRIVAL = 'I got us the table by the window.';
 
 describe('who is picked', () => {
-  it('sends the recent direct chats after ready, with Mia and Anna picked in the sample inbox', async () => {
+  it('sends the recent direct chats after ready, with everyone picked until the wearer picks', async () => {
     const s = await rig();
     expect(s.events.map((e) => e.t)).toEqual(['ready', 'chats']);
     const [chats] = of(s.events, 'chats');
-    expect(chats.picked).toEqual(['s_mia', 's_anna']);
+    expect(chats.picked).toBe('all');
     expect(chats.people.map((p) => p.chat)).toEqual(['s_mia', 's_anna', 's_sophia', 's_jonas', 's_leo', 's_sofia']);
     expect(chats.people[0]).toEqual(MIA);
   });
@@ -347,11 +347,11 @@ function account() {
 }
 
 describe('a real account', () => {
-  it('picks nobody until the phone page does, and lists only direct chats', async () => {
+  it('picks everyone until the phone page narrows it, and lists only direct chats', async () => {
     const { chesly } = account();
     const s = await rig({ chesly, hello: { mode: 'account', cheslyKey: KEY } });
     expect(of(s.events, 'chats')).toEqual([{
-      t: 'chats', picked: [],
+      t: 'chats', picked: 'all',
       people: [{ name: 'Mia Korhonen', network: 'telegram', chat: 'chat_mia', others: 0 }, { name: 'Leo Salminen', network: 'discord', chat: 'chat_leo', others: 0 }],
     }]);
   });
