@@ -51,7 +51,7 @@ describe('who is picked', () => {
     expect(s.events.map((e) => e.t)).toEqual(['ready', 'chats']);
     const [chats] = of(s.events, 'chats');
     expect(chats.picked).toBe('all');
-    expect(chats.people.map((p) => p.chat)).toEqual(['s_mia', 's_anna', 's_sophia', 's_jonas', 's_leo', 's_sofia']);
+    expect(chats.people.map((p) => p.chat)).toEqual(['s_mia', 's_anna', 's_jonas', 's_sophia', 's_leo', 's_sofia']);
     expect(chats.people[0]).toEqual(MIA);
   });
 
@@ -518,7 +518,8 @@ describe('asked to reply with nothing to suggest', () => {
   const ON_YOUR_WAY = 'Are you on your way?';
 
   it('her newest message comes up as a new message does, and the next words become the draft to her, answering it', async () => {
-    const s = await rig({ hello: { picked: [] }, judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia', open_reply: 0.95 }, lines: [{ words: ['Nothing to suggest.'] }, { words: ['Twenty minutes, sorry!'] }] });
+    // The writer's first lines, which the lens never sees, name her message as what waits and what the draft answers.
+    const s = await rig({ hello: { picked: [] }, judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia', open_reply: 0.95 }, lines: [{ words: ['answers: 10\nNothing to suggest.'] }, { words: ['answers: 10\nTwenty minutes, sorry!'] }] });
     await s.session.onText(say('Reply to Mia.'));
     expect(of(s.events, 'incoming')).toEqual([{ t: 'incoming', person: MIA, message: expect.objectContaining({ text: ON_YOUR_WAY, mine: false }), gist: null, asked: true }]);
     expect(of(s.events, 'draft')).toEqual([]);

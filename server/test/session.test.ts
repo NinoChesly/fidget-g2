@@ -58,6 +58,9 @@ const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
 const drafts = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'draft' ? [e] : []));
 const judgeCalls = (f: ReturnType<typeof jevFetch>) => f.jevCalls.filter((c) => 'verb' in c.questions);
 
+/** The sample inbox's names as its chats come, most recent first: the speech hints' order. Jonas's new message puts him third. */
+const BY_RECENT = ['Mia Korhonen', 'Anna Virtanen', 'Jonas Berg', 'Sophia Lind', 'Leo Salminen', 'Sofia Marin'];
+
 async function sample(given: Options) {
   const script = { ...given };   // tests change the judge mid-way: each session gets its own copy
   const clock = fakeClock(NOW);
@@ -138,7 +141,7 @@ describe('a session', () => {
 
   it('sends a reply he suggested only on send, and her message brought up to be answered sends nothing at all', async () => {
     const REPLY = { judge: { ...MIA_TELL.judge!, open_reply: 0.95 } };
-    const s = await sample({ ...MIA_TELL, ...REPLY, words: ['Stuck in traffic, twenty minutes.'] });
+    const s = await sample({ ...MIA_TELL, ...REPLY, words: ['answers: 10\nStuck in traffic, twenty minutes.'] });
     await s.session.onText(say('Reply to Mia.'));
     const draft = drafts(s.events)[0];
     expect(draft).toMatchObject({ suggested: true, answers: { text: 'Are you on your way?' } });
@@ -146,7 +149,7 @@ describe('a session', () => {
     expect(s.inboxSends).toHaveLength(0);
     await s.session.onText(send(draft.id));
     expect(s.inboxSends).toEqual([{ chat: 's_mia', text: 'Stuck in traffic, twenty minutes.', key: draft.id }]);
-    const none = await sample({ ...MIA_TELL, ...REPLY, words: ['Nothing to suggest.'] });
+    const none = await sample({ ...MIA_TELL, ...REPLY, words: ['answers: 10\nNothing to suggest.'] });
     await none.session.onText(say('Reply to Mia.'));
     await none.clock.advance(10_000);
     expect(kinds(none.events)).toContain('incoming');
@@ -435,7 +438,7 @@ describe('a session', () => {
     await flush();
     expect(s.connect.opened).toHaveLength(1);
     const { url, headers, sock } = s.connect.opened[0];
-    expect(url).toBe(scribeUrl({ ...STT, keyterms: keyterms(NAMES) }));
+    expect(url).toBe(scribeUrl({ ...STT, keyterms: keyterms(BY_RECENT) }));
     expect(url).toContain('keyterms=Mia&keyterms=Mia+Korhonen');
     expect(headers).toEqual({ 'xi-api-key': 'ek_test' });
     s.session.onAudio(frame());
@@ -1458,8 +1461,8 @@ describe('after the finders', () => {
     await s.session.onText(voice('other'));
     s.session.onAudio(frame());
     await flush();
-    expect(s.connect.opened[0].url).toBe(scribeUrl({ ...STT, keyterms: keyterms(NAMES) }));
-    expect(s.connect.opened[1].url).toBe(scribeUrl({ ...STT, silenceSecs: 0.7, keyterms: keyterms(NAMES) }));
+    expect(s.connect.opened[0].url).toBe(scribeUrl({ ...STT, keyterms: keyterms(BY_RECENT) }));
+    expect(s.connect.opened[1].url).toBe(scribeUrl({ ...STT, silenceSecs: 0.7, keyterms: keyterms(BY_RECENT) }));
   });
 
   it('counts the wearer\'s card as on the lens for its time to read only: then a question he knows is whispered again', async () => {

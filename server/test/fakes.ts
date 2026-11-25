@@ -8,7 +8,7 @@ import { SAMPLE_CHATS } from '../src/inbox/sample-data';
 import type { Jev, JevQuestion } from '../src/jev/client';
 import type { About, Verb } from '../src/jev/questions';
 import { quoted } from '../src/quote';
-import type { AnthropicLike, StreamLike, WriteResult, Writer } from '../src/writer/claude';
+import type { AnthropicLike, HeadKey, StreamLike, WriteResult, Writer } from '../src/writer/claude';
 import { systemFor, type WriteJob } from '../src/writer/prompts';
 
 export const NOW = new Date('2026-11-24T16:00:00Z');
@@ -172,8 +172,11 @@ export function jevFetch(script: JevScript, other?: typeof fetch): typeof fetch 
 
 // ---- the writer ----
 
-/** words: the line as it grows; the last one is the result. hold: the write waits for release(), even after an abort. */
-export interface WriteScript { words?: string[]; result?: WriteResult; hold?: boolean }
+/**
+ * words: the line as it grows; the last one is the result. hold: the write waits for release(), even after an abort. steps: what the
+ * writer hands back before its words, in order: a line the lens never sees (head), or a look in another chat (look: name and what).
+ */
+export interface WriteScript { words?: string[]; result?: WriteResult; hold?: boolean; steps?: ({ head: [HeadKey, string] } | { look: [string, string] })[] }
 
 function resultOf(job: WriteJob, s: WriteScript): WriteResult {
   if (s.result) return s.result;
@@ -187,17 +190,23 @@ function resultOf(job: WriteJob, s: WriteScript): WriteResult {
 }
 
 /** One script for every job, or one per job in order (the last one repeats). */
-export function scriptedWriter(scripts: WriteScript | WriteScript[] = {}): Writer & { jobs: WriteJob[]; release(): void } {
+export function scriptedWriter(scripts: WriteScript | WriteScript[] = {}): Writer & { jobs: WriteJob[]; looked: string[]; release(): void } {
   const list = Array.isArray(scripts) ? scripts : [scripts];
   const jobs: WriteJob[] = [];
+  const looked: string[] = [];   // what each look gave back, as the writer would read it
   let waiting: (() => void)[] = [];
   return {
     jobs,
+    looked,
     release: () => { const w = waiting; waiting = []; w.forEach((go) => go()); },
-    async write(job, onWords) {
+    async write(job, onWords, _signal, hooks) {
       const s = list[Math.min(jobs.length, list.length - 1)] ?? {};
       jobs.push(job);
       if (s.hold) await new Promise<void>((resolve) => waiting.push(resolve));
+      for (const step of s.steps ?? []) {
+        if ('head' in step) hooks?.head?.(...step.head);
+        else looked.push(await (hooks?.look?.(...step.look) ?? Promise.resolve('(no look)')));
+      }
       const result = resultOf(job, s);
       // As the real writer does, words that end in "Skip.", "Nothing to send." or "Nothing to suggest." are never handed over.
       const held = !result.ok && (result.why === 'skipped' || result.why === 'empty');
