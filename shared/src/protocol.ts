@@ -4,7 +4,7 @@
 export const PROTOCOL_VERSION = 1;
 
 export type ClientMessage =
-  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; carry?: string }   // arrived: the sample inbox's first new message has already come to this lens; carry: what the session before handed over with its renew
+  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; carry?: string; arrive?: Arrive }   // arrived: the sample inbox's first new message has already come to this lens; carry: what the session before handed over with its renew
   | { t: 'say'; text: string; heard?: boolean; who?: 'self' | 'other' }   // a typed sentence; heard: true sends it through the judge like speech; who: whose voice a heard line is in; without it, the wearer's
   | { t: 'hold'; on: boolean }
   | { t: 'send'; draft: string }
@@ -36,18 +36,28 @@ export interface Pledge {
   from: 'talk' | 'sent' | 'message';     // heard in the conversation, in a message the wearer sent, or in one that came in
 }
 export interface Source { from: string; network: string; at: string; text: string; mine: boolean; thread: Bubble[]; hit: number }   // thread: up to four messages of the chat in time order; the source message is thread[hit]
+/** A message in someone else's chat that a draft took what it says from: shown with the draft, so the wearer sees where it came from. */
+export interface Used { from: string; network: string; at: string; text: string }
+/** Sample mode only, for scripts and the bench: one more new message from that sample chat, this long after `ready`. Ignored on an account. */
+export interface Arrive { chat: string; text: string; afterMs: number }
 
 export type ServerEvent =
   | { t: 'ready'; v: 1; mode: 'sample' | 'account'; listen: 'always' | 'hold'; voices: 'all' | 'mine' }
   | { t: 'heard'; text: string; final: boolean }  // what the wearer said; the lens shows it only inside a catch
   | { t: 'catch'; kind: 'tell' | 'ask' | null }
   | { t: 'person'; person: Person }
-  | { t: 'step'; step: 'finding' | 'reading' | 'further' | 'writing' }
+  // looking: in someone else's chat for what the message being written needs; name: whose, as the inbox has them
+  | { t: 'step'; step: 'finding' | 'reading' | 'further' | 'writing' | 'looking'; name?: string }
   | { t: 'words'; text: string }                  // the line so far, cumulative
-  // answers: the message of theirs it answers. suggested: he proposed the words, the wearer did not say them.
-  | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; suggested?: true }
-  | { t: 'replying'; person: Person; message: Bubble }   // the draft being written answers this message of theirs: after `person`, before the draft's first `words`
+  // answers: the newest message of theirs it answers; more: the earlier ones it answers too, oldest first. suggested: he proposed the
+  // words, the wearer did not say them. arrived: he proposed them for a new message that just came, and nobody asked. uses: what it
+  // took from other chats.
+  | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; uses?: Used[] }
+  // the draft being written answers these messages of theirs (message: the newest; more: earlier ones, oldest first): after `person`,
+  // before the draft's first `words`
+  | { t: 'replying'; person: Person; message: Bubble; more?: Bubble[] }
   | { t: 'sendit'; id: string }                            // the wearer said to send the draft that waits: the lens starts its send window, as after a tap
+  | { t: 'unsure'; id: string }                            // the wearer said something about the draft that waits that may mean send or drop: the lens asks
   | { t: 'whisper'; asked: string }               // an answer nobody asked him for is on its way: its `words` follow, then `answer` with quiet
   | { t: 'answer'; text: string; person: Person | null; source: Source | null; quiet?: boolean }   // both null when the answer is not about one chat; quiet: a whisper
   | { t: 'notfound'; person: Person | null; name?: string }   // null: no person could be told from the line; name: the one it named, whom the inbox does not have

@@ -1078,7 +1078,9 @@ export function createController(deps: ControllerDeps): Controller {
         // Writing with nobody to read from: a question about the world, which Fidget answers himself.
         return onCatch((c) => ({
           ...c,
-          step: e.step === 'writing' && c.kind === 'ask' && c.person === null && c.step !== 'reading' && c.step !== 'further' ? 'thinking' : e.step,
+          // looking (in someone else's chat) is not drawn yet: the step before it stays. The build "Fidget reads the conversation" draws it.
+          step: e.step === 'looking' ? c.step
+            : e.step === 'writing' && c.kind === 'ask' && c.person === null && c.step !== 'reading' && c.step !== 'further' ? 'thinking' : e.step,
         }));
       case 'whisper':
         return whisperEvent(e.asked);
