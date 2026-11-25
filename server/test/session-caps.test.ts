@@ -1,5 +1,5 @@
-// The session's own bounds on the hosted server: how many writer requests one session may start, and what each one spent,
-// told to the sample inbox's meter once it is over.
+// The session's own bounds on the hosted server: how many writer requests one session may start, what each one spent, told to
+// the sample inbox's meter once it is over, and a sample hello on a day already spent.
 
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
@@ -132,5 +132,48 @@ describe('what each writer request spent', () => {
     await flush();
     expect(answers(s.events)).toEqual(['About 330 metres tall.']);
     expect(s.told).toEqual([]);
+  });
+});
+
+describe('a sample hello on a spent day', () => {
+  async function opened(spent: () => Promise<boolean>, hello: Record<string, unknown> = HELLO) {
+    const clock = fakeClock(NOW);
+    const { events, emit } = recorder();
+    const fetch = jevFetch({ judge: WORLD });
+    const anthropic = spendingAnthropic('About 330 metres tall.', 780, 40);
+    let asked = 0;
+    let inboxes = 0;
+    const session = new Session({
+      anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear, newId: () => 'd1',
+      sampleOff: false, callBudget: 9000, hedgeMs: 60_000, jevAllowed: async () => true,
+      sampleSpent: () => { asked += 1; return spent(); },
+      makeInbox: () => { inboxes += 1; return recordingInbox(clock.now); },
+      connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: STT,
+    });
+    await session.onText(JSON.stringify(hello));
+    return { session, events, fetch, anthropic, clock, asked: () => asked, inboxes: () => inboxes };
+  }
+
+  it('gets off at once, before any card: nothing is read, heard or judged, and nothing that follows is taken', async () => {
+    const s = await opened(async () => true);
+    expect(s.events).toEqual([{ t: 'error', kind: 'off' }]);
+    expect(s.inboxes()).toBe(0);
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    await s.session.onText('{"t":"now"}');
+    await s.clock.advance(60_000);
+    expect(s.events).toEqual([{ t: 'error', kind: 'off' }]);
+    expect(s.fetch.jevCalls).toHaveLength(0);
+    expect(s.anthropic.calls).toHaveLength(0);
+  });
+
+  it('is asked only of the sample inbox, and a day not spent, or a meter that cannot say, opens as before', async () => {
+    const account = await opened(async () => true, ACCOUNT);
+    expect(account.asked()).toBe(0);
+    expect(account.events[0]).toMatchObject({ t: 'ready', mode: 'account' });
+    const open = await opened(async () => false);
+    expect(open.asked()).toBe(1);
+    expect(open.events[0]).toMatchObject({ t: 'ready', mode: 'sample' });
+    const broken = await opened(async () => { throw new Error('meter down'); });
+    expect(broken.events[0]).toMatchObject({ t: 'ready', mode: 'sample' });
   });
 });

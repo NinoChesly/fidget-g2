@@ -44,6 +44,11 @@ export class MeterDO extends DurableObject<Env> {
     return this.core.open(address, Date.now());
   }
 
+  /** Is the sample inbox's day spent for this address, by everyone or by the address itself? */
+  spent(address: string): boolean {
+    return this.core.spent(address, utcDay(Date.now()));
+  }
+
   /** Adds the sample inbox's Jev tokens for an address to today's totals and says whether both are still within their caps. */
   jev(address: string, tokens: number): boolean {
     return this.spend('jev', address, tokens);

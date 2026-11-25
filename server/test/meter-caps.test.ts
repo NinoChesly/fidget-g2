@@ -1,5 +1,5 @@
 // The meter's caps for the hosted server: the writer's tokens by address and for the day, and what one writer's request spent;
-// the key an address counts under, and the Jev tokens by address.
+// the key an address counts under, the Jev tokens by address, and a day that is spent.
 
 import { describe, expect, it } from 'vitest';
 import { MeterCore, OUTPUT_WEIGHT, addressKey, counted } from '../src/meter';
@@ -155,5 +155,34 @@ describe('the other caps by address', () => {
     expect(m.open('2001:db8:1:3::1', 2_000)).toBe(true);
     expect(m.audio('2001:db8:1:2::1', 60, '2026-11-26').allowed).toBe(true);
     expect(m.audio('2001:db8:1:2::2', 41, '2026-11-26').allowed).toBe(false);
+  });
+});
+
+describe('a spent day', () => {
+  const caps = { ...CAPS, jevPerDay: 1_000, jevPerAddress: 400, audioPerAddress: 100, audioPerDay: 1_000, claudePerDay: 1_000, claudePerAddress: 400 };
+
+  it('is any of the address\'s shares at its cap, for that address only, and only that day', () => {
+    for (const spend of ['jev', 'audio', 'claude'] as const) {
+      const m = new MeterCore(caps);
+      const share = spend === 'audio' ? 100 : 400;
+      m.add(spend, '2001:db8:1:2::1', share - 1, '2026-11-26');
+      expect(m.spent('2001:db8:1:2::9', '2026-11-26')).toBe(false);
+      m.add(spend, '2001:db8:1:2::1', 1, '2026-11-26');
+      expect(m.spent('2001:db8:1:2::9', '2026-11-26')).toBe(true);
+      expect(m.spent('2001:db8:1:3::1', '2026-11-26')).toBe(false);
+      expect(m.spent('2001:db8:1:2::9', '2026-11-27')).toBe(false);
+    }
+  });
+
+  it('is any of the day\'s totals at its cap, for everyone', () => {
+    const m = new MeterCore(caps);
+    m.restoreClaude('2026-11-26', 1_000);
+    expect(m.spent('203.0.113.7', '2026-11-26')).toBe(true);
+    expect(m.spent('203.0.113.7', '2026-11-27')).toBe(false);
+    const n = new MeterCore(caps);
+    for (const address of ['192.0.2.1', '192.0.2.2', '192.0.2.3']) n.jev(address, 333, '2026-11-26');
+    expect(n.spent('192.0.2.4', '2026-11-26')).toBe(false);
+    n.jev('192.0.2.4', 1, '2026-11-26');
+    expect(n.spent('192.0.2.5', '2026-11-26')).toBe(true);
   });
 });

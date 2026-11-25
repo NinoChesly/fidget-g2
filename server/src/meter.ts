@@ -64,6 +64,11 @@ class Tally {
   share(key: string): number {
     return this.by.get(key) ?? 0;
   }
+
+  /** Whether nothing is left today for this key: the day's total or the key's share is at its cap. */
+  spent(key: string, day: string): boolean {
+    return day === this.day && (this.total >= this.perDay || this.share(key) >= this.perAddress);
+  }
 }
 
 export class MeterCore {
@@ -141,6 +146,12 @@ export class MeterCore {
   /** What an address has spent of a kind today, for storage to keep. */
   share(spend: Spend, address: string): number {
     return this.tallies[spend].share(addressKey(address));
+  }
+
+  /** Whether the sample inbox's day is spent for this address: any day's total, or any of the address's shares, at its cap. */
+  spent(address: string, day: string): boolean {
+    const key = addressKey(address);
+    return Object.values(this.tallies).some((t) => t.spent(key, day));
   }
 
   private sweep(nowMs: number): void {

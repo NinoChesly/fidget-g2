@@ -33,6 +33,8 @@ export interface SessionDeps {
   claudeAllowed?: (tokens: number) => Promise<boolean>;
   /** The most writer requests one session may start, hedges included; past it the session ends (no bound when left out). */
   streamsMax?: number;
+  /** Whether the sample inbox's day is already spent, by everyone or from this address; asked once, at a sample hello (never when left out). */
+  sampleSpent?: () => Promise<boolean>;
   connect: Connect; sttKey: string; stt: Omit<SttOptions, 'key' | 'keyterms'>;
   /** A test seam: builds the inbox instead of the sample or Chesly one. `fetch` is the session's counted fetch. */
   makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string; arrived?: true; added?: Added[]; arrive?: Arrive }, counted: typeof fetch) => Inbox;
@@ -304,6 +306,14 @@ export class Session {
     }
     this.opening = true;
     try {
+      // A day already spent says so at once, before anything is read or heard; a meter that cannot say lets the session open.
+      if (m.mode === 'sample' && this.deps.sampleSpent) {
+        this.calls += 1;                               // asking the meter is an outbound call too
+        if (await this.deps.sampleSpent().catch(() => false)) {
+          this.emit({ t: 'error', kind: 'off' });
+          return;
+        }
+      }
       const fetch = this.countedFetch();
       // live-answers: the weather for the rough place is fetched beside the inbox's names, and every 30 minutes after.
       const live = this.live ??= new Live({ place: this.deps.place ?? null, fetch, now: this.deps.now, set: (fn, ms) => this.timer(fn, ms), clear: (h) => this.untimer(h), signal: this.life.signal });
