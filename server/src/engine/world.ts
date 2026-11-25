@@ -40,7 +40,9 @@ export type Act =
   | { act: 'messages'; about: 'fact' | 'summary' | 'inbox' | 'promises'; quiet: boolean; overheard: boolean }
   | { act: 'world'; quiet: boolean }
   | { act: 'follow'; quiet: boolean; overheard: boolean }
-  | { act: 'pledge'; quiet: boolean };   // a promise to keep; quiet: nobody spoke to him. It never writes, changes or sends a message
+  // A promise to keep; quiet: nobody spoke to him. It never writes, changes or sends a message. tie: another voice's line the judge is
+  // less sure of, kept only when its writer finds it tied to the talk.
+  | { act: 'pledge'; quiet: boolean; tie?: true };
 
 const DARK: Act = { act: 'dark' };
 const VERBS: readonly Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
@@ -136,15 +138,18 @@ export function decide(s: Signals): Act {
 
   // 6: another voice counts only in the wearer's conversation, and is never in the way.
   if (!near(s.spokeAgoMs, s.shows) || s.busy) return DARK;
+  // Under pledge_tied, a stranger's "I'll lend you my notes tomorrow." scores as a friend's promise out of nowhere does: its writer
+  // keeps it only when it is tied to the talk (the thing was spoken of, it is the wearer's, or the wearer is spoken to).
+  const owed: Act = at(a.same_talk, BAR.pledge_tied) ? keep : { act: 'pledge', quiet: true, tie: true };
   // A promise made to the wearer: kept, and owed to the wearer. A friend's promise after an unrelated line scores under
   // same_talk's bar ("Thanks for lending me the charger, I will bring it back on Friday."), so a promise has a lower one of its
   // own, and its writer is the gate for whether it was said to the wearer: a call, a broadcast or strangers' talk is skipped.
-  if (!at(a.same_talk, BAR.same_talk)) return pledged && at(a.same_talk, BAR.pledge_talk) ? keep : DARK;
+  if (!at(a.same_talk, BAR.same_talk)) return pledged && at(a.same_talk, BAR.pledge_talk) ? owed : DARK;
   // 5: another voice's follow-up is always a whisper, so it never takes over the lens or shows what it could not find.
   if (follows) return whisper({ act: 'follow', quiet: true, overheard: true });
   // 3: about the wearer's messages, a question about one person only, as a whisper.
   if (forFidget && verb === 'ask' && (about === 'fact' || about === 'summary')) return whisper({ act: 'messages', about, quiet: true, overheard: true });
-  if (pledged) return keep;
+  if (pledged) return owed;
   // 4: about the world.
   return answerable ? whisper({ act: 'world', quiet: true }) : DARK;
 }
