@@ -1148,9 +1148,14 @@ export class Session {
     this.maybeRenew();
   }
 
-  /** Asks for a new session once the budget is used, or the session has lived its time, and nothing is going on: not while a reply to a send is still owed on the sample inbox. */
+  /**
+   * Asks for a new session once the budget is used, or the session has lived its time, and nothing is going on: not while a
+   * finger is held or the line of a hold is still coming (the next session would not know it was held), nor while a reply to
+   * a send is still owed on the sample inbox.
+   */
   private maybeRenew(): void {
     if (this.renewed || this.closed || (this.calls < this.deps.callBudget && !this.aged)) return;
+    if (this.holding || this.holdTail !== null) return;
     if (this.running.size > 0 || this.stretches.self.pending || this.stretches.other.pending || this.draft || this.sending > 0 || this.arriving || this.arrivals.size > 0) return;
     if (this.inbox?.owes?.()) return;
     this.renewed = true;

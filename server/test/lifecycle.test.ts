@@ -1,10 +1,10 @@
 // A session's life: how it opens when the wearer's inbox is down for a moment, a card the wearer keeps, the menu's Off the
-// record, and a hush told again after a ready. Fakes only: nothing here touches the network.
+// record, a hush told again after a ready, and when it asks to be renewed. Fakes only: nothing here touches the network.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseClientMessage, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../src/inbox/chesly';
-import { Session, type SessionDeps } from '../src/engine/session';
+import { SESSION_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import type { AnthropicLike, StreamLike } from '../src/writer/claude';
 import { systemFor } from '../src/writer/prompts';
 import { fake } from './fake-fetch';
@@ -387,5 +387,44 @@ describe('a hush', () => {
     expect(parseClientMessage('{"t":"hush","forMs":1.2}')).toEqual({ t: 'hush', forMs: 2 });
     expect(parseClientMessage('{"t":"hush","forMs":86400000}')).toEqual({ t: 'hush', forMs: 300_000 });
     for (const bad of ['0', '-5', '"60000"', 'null', '1e999', '[60000]']) expect(parseClientMessage(`{"t":"hush","forMs":${bad}}`)).toBeNull();
+  });
+});
+
+describe('a renewal', () => {
+  const HOLD_ON = JSON.stringify({ t: 'hold', on: true });
+  const HOLD_OFF = JSON.stringify({ t: 'hold', on: false });
+
+  it('waits while the wearer holds the temple as the two hours run out, and comes once the hold\'s line is done', async () => {
+    const s = await sampleSession({ hello: { listen: 'hold' } });
+    await s.clock.advance(SESSION_LIFE_MS - 1_000);
+    await s.session.onText(HOLD_ON);                     // he presses to ask something
+    await s.clock.advance(2_000);                        // the first words are still on their way to speech to text
+    expect(of(s.events, 'renew')).toEqual([]);
+    await s.clock.advance(60_000);                       // a long press
+    expect(of(s.events, 'renew')).toEqual([]);
+    await s.session.onText(HOLD_OFF);
+    await s.session.heard('What time is it in Tokyo?', true, 'self');   // the held line, judged dark here
+    await flush();
+    expect(of(s.events, 'renew')).toHaveLength(1);
+  });
+
+  it('waits while the line of a hold that just ended may still come, and comes when that wait is over', async () => {
+    const s = await sampleSession({ hello: { listen: 'hold' } });
+    await s.clock.advance(SESSION_LIFE_MS - 3_000);
+    await s.session.onText(HOLD_ON);
+    await s.clock.advance(1_000);
+    await s.session.onText(HOLD_OFF);                    // released with nothing heard yet: its line may still come for 5 s
+    await s.clock.advance(4_000);                        // the two hours are up meanwhile
+    expect(of(s.events, 'renew')).toEqual([]);
+    await s.clock.advance(1_000);
+    expect(of(s.events, 'renew')).toHaveLength(1);
+  });
+
+  it('control: with no hold, it comes when the two hours are up', async () => {
+    const s = await sampleSession({ hello: { listen: 'hold' } });
+    await s.clock.advance(SESSION_LIFE_MS - 1);
+    expect(of(s.events, 'renew')).toEqual([]);
+    await s.clock.advance(1);
+    expect(of(s.events, 'renew')).toHaveLength(1);
   });
 });
