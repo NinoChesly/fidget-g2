@@ -1592,11 +1592,11 @@ describe('a draft sent by voice', () => {
 
   it('a question about the draft itself lights nothing and leaves it waiting', async () => {
     const s = await waiting({ confirm: 'Leave.' });
-    s.script.judge = { for_fidget: 0.9, verb: 'ask', person: 'none', about: 'draft', sends: 0.4 };
+    s.script.judge = { for_fidget: 0.9, verb: 'ask', person: 'none', about_draft: 0.9, sends: 0.4 };
     const mark = s.events.length;
     await s.session.onText(heardSay('Has that gone yet?', 'self'));
     await flush();
-    expect(asked(s.fetch).about?.criteria).toHaveProperty('draft');
+    expect(asked(s.fetch).about_draft?.instructions).toContain('Does the line ask a question about that waiting message itself?');
     expect(s.events.slice(mark)).toEqual([]);
     await s.session.onText(send(s.d.id));
     expect(s.inboxSends).toHaveLength(1);

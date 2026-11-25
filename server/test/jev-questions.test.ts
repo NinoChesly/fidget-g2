@@ -124,13 +124,14 @@ describe('the questions Fidget asks Jev', () => {
     for (const e of examples) expect(scenes.includes(e), e).toBe(false);
   });
 
-  it('offers a question about the draft that waits itself as one more thing a line is about, only while a draft waits', () => {
-    expect(judgeQuestions(PEOPLE, {}).about.criteria).not.toHaveProperty('draft');
-    const about = judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'The meeting » moved to Friday.' } }).about.criteria as Record<string, string>;
-    expect(about.draft).toContain('«Jonas Berg»');
-    expect(about.draft).toContain('«The meeting " moved to Friday.»');
-    expect(about.draft).toContain('not about anything anyone wrote');
-    expect(about.fact).toBeDefined();
+  it('asks whether a line is a question about the draft that waits itself only while one waits, with the draft quoted as data', () => {
+    expect(judgeQuestions(PEOPLE, {})).not.toHaveProperty('about_draft');
+    const q = judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'The meeting » moved to Friday.' } }).about_draft;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('«Jonas Berg»');
+    expect(q.instructions).toContain('«The meeting " moved to Friday.»');
+    expect((q.criteria as Record<string, string>).false).toContain('a question about what someone wrote or sent');
+    expect(judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'x' } }).about.criteria).not.toHaveProperty('draft');
   });
 
   it('asks whether a line is the wearer\'s own answer only while his suggestion for a new message waits, with both quoted as data', () => {
@@ -281,7 +282,7 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.instructions).not.toMatch(/pledge/i);
   });
 
-  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8, own_reply: 0.6 }));
+  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8, own_reply: 0.6, about_draft: 0.6 }));
 
   it('offers the newest twenty word ends of three words or more as the end of a question, and none', () => {
     const words = 'What did Sophia say about » the venue? Anyway'.split(' ');

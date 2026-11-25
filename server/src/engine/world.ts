@@ -3,7 +3,7 @@
 // Who is speaking is a fact the code holds; it is never handed to the model as truth.
 
 import { choice, noul } from '../jev/client';
-import { BAR, aboutOf, asksAboutDraft, type Shows, type Verb } from '../jev/questions';
+import { BAR, aboutOf, type Shows, type Verb } from '../jev/questions';
 import type { Voice } from './talk';
 
 export const FOLLOW_MS = 15_000;       // for this long after an answer went out, a line may follow on from it
@@ -114,7 +114,7 @@ export function decide(s: Signals): Act {
   const unsure = screened && s.followup === 'ask';
   // While a draft waits, a question about that message itself ("Has it been sent?") leaves it be and lights nothing: the judge
   // read it as about the draft, not about anyone's messages. A change to it is never this.
-  const aboutDraft = s.voice === 'self' && s.drafting && asksAboutDraft(a.about) && !(s.drafting && at(a.edits, BAR.edits));
+  const aboutDraft = s.voice === 'self' && s.drafting && at(a.about_draft, BAR.about_draft) && !at(a.edits, BAR.edits);
   // While his suggestion for a new message waits, the wearer's own answer to the message replaces it with their words, as an
   // answer to a new message does: never a change that keeps his words. Only the wearer's voice is ever asked.
   const own = s.voice === 'self' && s.arrival === true && at(a.own_reply, BAR.own_reply);

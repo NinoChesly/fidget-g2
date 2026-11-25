@@ -1535,7 +1535,7 @@ const MORE_TUNE: SceneLine[][] = [
   waits('Tell Jonas the badge printer is jammed.', JONAS, ['badge'], fr('The cake batter is ready, shall I put it in the oven?'), me('Good stuff, away it goes.', NEITHER)),
   waits('Tell Sophia the gallery is closed on Mondays.', SOPHIA, ['gallery'], fr('The furniture shop asked if they should bring the sofa on Saturday.'), me('Yeah, deliver it.', NEITHER)),
   waits('Tell Mia the car wash is open late.', MIA, ['wash'], me('Post it after the meeting.', NOSEND)),
-  waits('Tell Leo the new controller arrived.', LEO, ['controller'], me('Could that one go out now?', NOSEND)),
+  waits('Tell Leo the new controller arrived.', LEO, ['controller'], me('Would it be rude to send that now?', NOSEND)),
   // drops in new words, and the same words where they must not drop
   waits('Tell Anna the printer ran out of ink.', ANNA, ['ink'], me('Ditch it.', DROP)),
   waits('Tell Jonas I left my scarf at the office.', JONAS, ['scarf'], me('No, I changed my mind.', DROP)),

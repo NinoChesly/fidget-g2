@@ -12,7 +12,7 @@ export { quoted } from '../quote';
 // (how sure the judge must be that another voice's promise may be in the wearer's conversation: under same_talk's own bar, since
 // the writer then reads whether it was said to the wearer), and pledge_tied (under it, the writer keeps another voice's promise
 // only when it is tied to the talk), on the promises bench's.
-export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8, own_reply: 0.6 } as const;
+export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8, own_reply: 0.6, about_draft: 0.6 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
 /** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, none of the viewer's messages, or their promises. */
@@ -207,17 +207,19 @@ export function aboutOf(answer: unknown): About {
 }
 
 /**
- * While a draft waits, the line may ask about that message itself ("Has it been sent?", "Who is that going to?"): offered as one
- * more thing a question can be about, beside someone's messages, so the judge tells the two apart with the draft in front of it.
+ * While a draft waits, whether the line asks a question about that message itself ("Has it been sent?", "Who is that going to?"),
+ * rather than about anything anyone wrote, or telling the assistant what to do with it. A question of its own, not a choice of
+ * `about`: a choice has no "none", and a line that sends, drops or changes the draft was read as about it too.
  */
-function draftAbout(draft: { name: string; text: string }): string {
-  return `The viewer asks about their own message to ${quoted(draft.name)} that waits on the lens, ${quoted(draft.text)}, and not about anything anyone wrote: whether it has gone yet, who it is going to, or what it says. Changing it, sending it or dropping it is not asking about it.`;
-}
-
-/** Whether the judge read the line, at the bar or over, as a question about the draft that waits itself. */
-export function asksAboutDraft(answer: unknown): boolean {
-  const c = choice(answer);
-  return c !== null && c.p >= BAR.pick && c.choice === 'draft';
+function aboutDraftQuestion(draft: { name: string; text: string }): JevQuestion {
+  return {
+    type: 'noul',
+    instructions: `A message to ${quoted(draft.name)} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. Does the line ask a question about that waiting message itself?`,
+    criteria: {
+      true: 'A question about the waiting message itself, in any words: whether it went out, who gets it, what it says, or when it goes.',
+      false: 'Anything else: telling the assistant to send it, drop it or change it, a new message, a question about what someone wrote or sent, a question or a remark to someone nearby, or a line that asks nothing.',
+    },
+  };
 }
 
 // The earlier measurement's wording 2, widened on the bench to requests such as "Spell necessary" or "Convert 30 Celsius to Fahrenheit".
@@ -308,7 +310,9 @@ function editsQuestion(draft: { name: string; text: string }): JevQuestion {
  * over, the writer's `confirm` decides with the talk in front of it. Low on purpose, found by measuring (bench/README.md, "The
  * model decides: sends and drops"): a send or a drop in free words must pass, and the second model leaves what is not one.
  */
-export const SCREEN = { sends: 0.3, drops: 0.3 } as const;
+// sends 0.15 (was 0.3): a line plainly about the draft that may mean send as well as drop ("Okay, I'm done with that one.") scores
+// sends 0.20 to 0.24 and drops 0.03 to 0.05, and must reach confirm for the lens to ask (decides-more, bench/README.md).
+export const SCREEN = { sends: 0.15, drops: 0.3 } as const;
 
 // ---- what a model decides that a word rule decided before: a reply left to him, a changed draft, a promise kept twice ----
 
@@ -461,14 +465,14 @@ export function judgeQuestions(
     for_fidget: forFidgetQuestion(false),
     named: NAMED_QUESTION,
     verb: { type: 'choice', instructions: 'What does the viewer want the assistant to do?', criteria: { ...VERB_CRITERIA } },
-    about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA, ...(more.draft ? { draft: draftAbout(more.draft) } : {}) } },
+    about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA } },
     person: more.talk && more.talk.length > 0 ? talkPersonQuestion(more.talk) : personQuestion(people),
     answerable: ANSWERABLE_QUESTION,
     pledge: PLEDGE_QUESTION,
     ...(more.other ? { same_talk: SAME_TALK_QUESTION } : {}),
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
     ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
-    ...(more.draft ? { edits: editsQuestion(more.draft) } : {}),
+    ...(more.draft ? { edits: editsQuestion(more.draft), about_draft: aboutDraftQuestion(more.draft) } : {}),
     ...(more.sends ? { sends: sendsQuestion(more.sends), drops: dropsQuestion(more.sends) } : {}),
     ...(more.own ? { own_reply: ownReplyQuestion(more.own) } : {}),
     ...(more.other ? {} : { open_reply: OPEN_REPLY_QUESTION }),

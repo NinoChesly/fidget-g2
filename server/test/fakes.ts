@@ -59,10 +59,11 @@ export function recorder(): { events: ServerEvent[]; emit: (e: ServerEvent) => v
 export interface JevScript {
   partial?: { for_fidget: number; person: string };
   // about: 'fact', and named, answerable, same_talk, follows, replies, edits and pledge 0.1, when left out
-  judge?: { for_fidget: number; verb: Verb; person: string; about?: About | 'draft'; named?: number; answerable?: number; same_talk?: number; follows?: number; replies?: number; edits?: number; pledge?: number }
+  judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number; replies?: number; edits?: number; pledge?: number }
     & { sends?: number; drops?: number }   // sends and drops: 0.1 when left out
     & { open_reply?: number }   // a reply left to him: 0.1 when left out
-    & { own_reply?: number };   // the wearer's own answer to a new message his suggestion waits under: 0.1 when left out
+    & { own_reply?: number }   // the wearer's own answer to a new message his suggestion waits under: 0.1 when left out
+    & { about_draft?: number };   // a question about the draft that waits itself: 0.1 when left out
   rewritten?: Record<string, number>;   // a draft written again, by its new text: whether it is right (0.9 when left out)
   again?: Record<string, number>;       // a new promise, by an open promise's text: whether it is that one again (0.1 when left out)
   failAgain?: boolean;                   // jevFetch only: the call that asks whether a promise is an open one again fails
@@ -124,6 +125,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     if ('drops' in questions) out.drops = { noul: j.drops ?? 0.1 };
     if ('open_reply' in questions) out.open_reply = { noul: j.open_reply ?? 0.1 };
     if ('own_reply' in questions) out.own_reply = { noul: j.own_reply ?? 0.1 };
+    if ('about_draft' in questions) out.about_draft = { noul: j.about_draft ?? 0.1 };
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
