@@ -629,19 +629,6 @@ describe('a promise in another voice: the writer says whether it was said to the
     expect(u).not.toMatch(/\bAI\b|—/);
   });
 
-  it('when the code asks for it, keeps only a promise tied to the talk, and skips one out of nowhere however much it says "you"', () => {
-    const TIE = 'Keep it only when it is tied to the talk';
-    expect(userFor(HEARD, 'UTC')).not.toContain(TIE);
-    const u = userFor({ ...HEARD, tie: true }, 'UTC');
-    expect(u).toContain(RULE);
-    for (const part of [
-      TIE, 'it answers or carries on what was said just before', 'something of the wearer\'s that the talk shows', 'the talk shows the wearer is the one spoken to',
-      'A promise out of nowhere', 'however much it says "you"', 'reply exactly Skip.',
-    ]) expect(u).toContain(part);
-    expect(userFor({ ...HEARD, tie: true, voice: 'wearer' }, 'UTC')).not.toContain(TIE);
-    expect(userFor({ ...HEARD, tie: true, from: 'message', to: 'Anna Virtanen', talk: [] }, 'UTC')).not.toContain(TIE);
-  });
-
   it('is not asked of the wearer\'s own line, nor of a message that came in', () => {
     expect(userFor({ ...HEARD, voice: 'wearer' }, 'UTC')).not.toContain(RULE);
     expect(userFor({ ...HEARD, from: 'message', to: 'Anna Virtanen', talk: [] }, 'UTC')).not.toContain(RULE);

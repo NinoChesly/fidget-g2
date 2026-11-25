@@ -405,7 +405,7 @@ export class Turn {
     }
     if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
     if (act.act === 'command') return { kind: 'command', command: act.command };
-    if (act.act === 'pledge') return this.pledge(act.quiet, around, act.tie === true);
+    if (act.act === 'pledge') return this.pledge(act.quiet, around);
     this.overheard = act.act === 'tell' || act.act === 'messages' || act.act === 'follow' ? act.overheard : false;
     // Just after an answer, the judge reads a remark of the wearer's in its light ("I finally booked the flights for March."
     // after "Fidget, what did I miss?"): an overheard question about his messages may then be no question at all.
@@ -482,12 +482,11 @@ export class Turn {
    * A promise heard: written down by the writer, which may still say Skip., and kept. Overheard, its events are exactly
    * `pledging`, its `words`, then `pledge`; asked for, the same in his card; hushed, only the `pledge`, with no card of its own.
    */
-  private async pledge(quiet: boolean, around: Around, tie: boolean): Promise<TurnEnd> {
+  private async pledge(quiet: boolean, around: Around): Promise<TurnEnd> {
     this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
     const result = await this.write({
       kind: 'pledge', said: this.asked, voice: this.voice === 'self' ? 'wearer' : 'other', from: 'talk', to: null,
       talk: around.talk.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text })), now: this.deps.now().toISOString(), names: this.deps.names,
-      ...(tie && this.voice !== 'self' ? { tie: true as const } : {}),
     });
     this.check();
     if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);

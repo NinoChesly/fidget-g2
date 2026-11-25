@@ -24,8 +24,7 @@ export type WriteJob =
   | { kind: 'whisper'; question: string; now: string; before?: PromptBefore }                     // about the world, and nobody asked him
   // A line heard, or a message sent or come in, read for a promise. voice: who said or wrote it. to: the other person of a
   // message (the one it was sent to, or the one who sent it); null for the talk. talk: the talk before a heard line, oldest first.
-  // tie: another voice's line the judge is less sure belongs to the wearer's talk: kept only when it is tied to that talk.
-  | { kind: 'pledge'; said: string; voice: 'wearer' | 'other'; from: 'talk' | 'sent' | 'message'; to: string | null; talk: PromptTalk[]; now: string; names: string[]; tie?: true }
+  | { kind: 'pledge'; said: string; voice: 'wearer' | 'other'; from: 'talk' | 'sent' | 'message'; to: string | null; talk: PromptTalk[]; now: string; names: string[] }
   | { kind: 'promises'; question: string; now: string; open: PromptPledge[] }                     // a question about the open promises
   | { kind: 'nudge'; to: string; network: string; promise: string; said: string; now: string; recent: PromptMessage[] };   // asks for what was promised
 
@@ -162,14 +161,6 @@ const OTHER_VOICE = [
   'A promise to pass something on for the wearer, as in "I\'ll tell Sam you said hi", is to the wearer. When nothing shows that it is said to somebody else, it is said to the wearer.',
 ].join(' ');
 
-// A stranger's "I'll lend you my notes tomorrow." says "you" as a friend's would: what tells them apart is whether it follows from
-// the talk. Asked by the code only where the judge is less sure the line is in the wearer's conversation.
-const TIED = [
-  'Keep it only when it is tied to the talk: it answers or carries on what was said just before (the thing promised, or what it is about, was spoken of in the lines above, by the wearer or by this voice);',
-  'it is plainly about something of the wearer\'s that the talk shows; or the talk shows the wearer is the one spoken to.',
-  'A promise out of nowhere, after lines that have nothing to do with it, is said to somebody else: reply exactly Skip., however much it says "you".',
-].join(' ');
-
 const PROMISES_SYSTEM = [
   'You answer a question the wearer of smart glasses asked about the promises they are keeping: what they promised and what others promised them. Your answer is shown on a small lens.',
   'Lead with the bare answer, as it would be said across a table, in at most 16 words in all.',
@@ -239,7 +230,6 @@ function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): s
     `${head} ${quoted(job.said)}`,
     ...talk,
     ...(heardOther ? ['', OTHER_VOICE] : []),
-    ...(heardOther && job.tie ? [TIED] : []),
     '',
     `It is now ${today(job.now, zone)}.`,
     `People the wearer writes to: ${job.names.length === 0 ? '(none)' : job.names.map(quoted).join(', ')}.`,

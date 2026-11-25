@@ -320,7 +320,6 @@ describe('an answer to the new message on the lens', () => {
 describe('promises', () => {
   const PLEDGE = { pledge: 0.9 };
   const KEEP: Act = { act: 'pledge', quiet: true };
-  const TIED: Act = { act: 'pledge', quiet: true, tie: true };
 
   it('spoken to him, held, typed or by name, a promise at the bar is his card', () => {
     expect(decide(self(PLEDGE, { held: true }))).toEqual({ act: 'pledge', quiet: false });
@@ -372,7 +371,7 @@ describe('promises', () => {
     expect(decide(other(PLEDGE))).toEqual(KEEP);
     expect(decide(other({ ...PLEDGE, ...WORLD }))).toEqual(KEEP);
     expect(decide(other(PLEDGE, { shows: 'incoming' }))).toEqual(KEEP);
-    expect(decide(other({ ...PLEDGE, same_talk: 0.79, ...WORLD }))).toEqual(TIED);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.79, ...WORLD }))).toEqual(KEEP);
     expect(decide(other(PLEDGE, { spokeAgoMs: null }))).toEqual(DARK);
     expect(decide(other(PLEDGE, { spokeAgoMs: null }))).toEqual(DARK);
     expect(decide(other({ ...PLEDGE, ...ASK }))).toMatchObject({ act: 'messages', quiet: true });
@@ -381,10 +380,10 @@ describe('promises', () => {
 
   it('in another voice, under same_talk\'s own bar: only a promise, down to its own bar, and the writer says whether it was said to the wearer', () => {
     // A friend's "Thanks for lending me the charger, I will bring it back on Friday." after the wearer's "Nice weather today." (0.57 to 0.61).
-    expect(decide(other({ ...PLEDGE, same_talk: 0.59 }))).toEqual(TIED);
-    expect(decide(other({ ...PLEDGE, same_talk: 0.5 }))).toEqual(TIED);
-    expect(decide(other({ ...PLEDGE, same_talk: 0.59, ...WORLD }))).toEqual(TIED);
-    expect(decide(other({ ...PLEDGE, same_talk: 0.59, ...ASK }))).toEqual(TIED);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.59 }))).toEqual(KEEP);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.5 }))).toEqual(KEEP);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.59, ...WORLD }))).toEqual(KEEP);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.59, ...ASK }))).toEqual(KEEP);
     // A stranger's "I'll pick you up from the station at seven." (0.39 to 0.46), a television (0.2 or under).
     expect(decide(other({ ...PLEDGE, same_talk: 0.49 }))).toEqual(DARK);
     expect(decide(other({ ...PLEDGE, same_talk: 0.49, ...WORLD }))).toEqual(DARK);
@@ -396,18 +395,7 @@ describe('promises', () => {
     // Outside the wearer's conversation, or while something of the wearer's is going on: dark, however sure.
     expect(decide(other({ ...PLEDGE, same_talk: 0.59 }, { spokeAgoMs: 61_000 }))).toEqual(DARK);
     expect(decide(other({ ...PLEDGE, same_talk: 0.59 }, { busy: true }))).toEqual(DARK);
-    expect(decide(other({ ...PLEDGE, same_talk: 0.59 }, { hushed: true }))).toEqual(TIED);
-  });
-
-  it('in another voice under same_talk 0.8: kept only when its writer finds it tied to the talk; at 0.8 and over, as before', () => {
-    // A stranger's "I'll lend you my notes tomorrow." (0.71) says "you" as a friend's would; a friend's tied promise scores 0.83 to 0.94.
-    expect(decide(other({ ...PLEDGE, same_talk: 0.79 }))).toEqual(TIED);
-    expect(decide(other({ ...PLEDGE, same_talk: 0.79, ...WORLD }))).toEqual(TIED);
-    expect(decide(other({ ...PLEDGE, same_talk: 0.8 }))).toEqual(KEEP);
-    expect(decide(other(PLEDGE))).toEqual(KEEP);
-    // The wearer's own promise never needs the tie.
-    expect(decide(self(PLEDGE))).toEqual(KEEP);
-    expect(decide(self({ ...PLEDGE, same_talk: 0.3 }))).toEqual(KEEP);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.59 }, { hushed: true }))).toEqual(KEEP);
   });
 
   it('a question about promises: spoken to him always, overheard only when the judge reads it as for him', () => {
