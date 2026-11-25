@@ -18,7 +18,6 @@ import { dueLine } from './pledges';
 import { decide, near, type Signals } from './world';
 
 /** A message in someone else's chat that a draft took what it says from (the wire's `Used`). */
-type Used = NonNullable<Extract<ServerEvent, { t: 'draft' }>['uses']>[number];
 
 /** The judge's scores for a line judged whole, for the bench. */
 export type Scores = Omit<Extract<ServerEvent, { t: 'judged' }>, 't'>;
