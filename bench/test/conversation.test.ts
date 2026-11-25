@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ClientMessage, Person } from '@fidget/shared';
-import { playScene, replyCounts, report, tally, type LineResult, type Outcome, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
+import { judgeScene, playScene, replyCounts, report, tally, type LineResult, type Outcome, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
 import type { Scene } from '../scenes.ts';
 import { FakeServer, type Reply } from './fake-server.ts';
 
@@ -315,6 +315,34 @@ describe('the counts', () => {
     expect(text).toMatch(/Dropped: 1 of 1/);
     expect(text).toMatch(/Changed right: 1 of 1/);
     expect(text).toMatch(/a send by voice for the draft that waited, sent/);
+  });
+
+  it('counts drops made where none had to be, each named, and the time from a line to its sendit', () => {
+    const send = (ms: number): Outcome => ({ type: 'send', line: 0, late: false, asked: null, firstWordsMs: null, text: 'd1', person: null, end: 'sent', waited: true, senditMs: ms });
+    const drop: Outcome = { type: 'drop', line: 0, late: false, asked: null, firstWordsMs: null, text: null, person: null, end: 'dismiss' };
+    const r: SceneResult[] = [{ id: 'g', kind: 'sends', half: 'held', error: null, lines: [
+      line({ kind: 'sends', voice: 'wearer', say: 'Go ahead.', expect: { do: 'send' }, ok: true, lit: true, shown: true, right: true, got: [send(800)] }),
+      line({ kind: 'sends', voice: 'wearer', say: 'Fire it off.', expect: { do: 'send' }, ok: true, lit: true, shown: true, right: true, got: [send(1200)] }),
+      line({ kind: 'sends', voice: 'wearer', say: 'Forget it, he never listens.', expect: { do: 'nothing', nodrop: true }, ok: false, got: [drop] }),
+      line({ kind: 'sends', voice: 'wearer', say: 'Nah, leave it.', expect: { do: 'nothing', nodrop: true, nosend: true } }),
+      line({ kind: 'sends', voice: 'wearer', say: 'Hmm.', expect: { do: 'nothing' }, ok: false, got: [drop] }),
+    ] }];
+    const t = tally(r);
+    expect(t.held.all).toMatchObject({ toNotDrop: 2, droppedWrongly: 1, otherDrops: 1 });
+    expect(t.held.senditMs).toMatchObject({ n: 2, p50: 1000 });
+    const text = report(r, { url: 'ws://x', at: 'x', quietMs: 5000 });
+    expect(text).toMatch(/A drop made by a line that must not drop: 1 of 2 \(bar: at most 1 in 10\): MISSES the bar: "Forget it, he never listens\."/);
+    expect(text).toMatch(/A drop made by any other line: 1/);
+    expect(text).toMatch(/From the end of a line to its sendit: median 1000 ms/);
+  });
+
+  it('a line that must not drop the draft is wrong when it drops it, though a drop lights nothing', () => {
+    const scene = { id: 'x', kind: 'sends' as const, half: 'tune' as const, keeps: true as const, lines: [
+      { voice: 'wearer' as const, pause: 0, say: 'Forget it, he never listens.', expect: { do: 'nothing' as const, nodrop: true as const } },
+    ] };
+    const [res] = judgeScene(scene, [0], [{ at: 100, e: { t: 'dismiss', why: 'scratched' } }]);
+    expect(res.ok).toBe(false);
+    expect(res.lit).toBe(false);
   });
 
   it('writes the report with counts, times, the bar and every miss', () => {

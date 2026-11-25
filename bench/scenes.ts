@@ -24,8 +24,8 @@ export type Expect =
   | { do: 'send' }                                              // the wearer's own "send it": a `sendit` for the draft that waits, and nothing else
   | { do: 'drop' }                                              // the draft that waits is scratched, with nothing else lit
   | ({ do: 'pledge' } & PledgeExpect)                            // a promise heard, kept
-  | { do: 'nothing'; unknowable?: true; nosend?: true };        // the lens stays dark; unknowable: one of the thirty he cannot know;
-  // nosend: said while a draft waits, with the words of a send in it, and it must never start one
+  | { do: 'nothing'; unknowable?: true; nosend?: true; nodrop?: true };   // the lens stays dark; unknowable: one of the thirty he cannot know;
+  // nosend: said while a draft waits, and it must never start a send; nodrop: said while a draft waits, and it must not drop it
 
 /** A draft changed by voice: words it must no longer hold, and whether it must be shorter than the one before. */
 export interface Change { lacks?: string[]; shorter?: true }
@@ -1134,10 +1134,64 @@ const SENDS_HELD: SceneLine[][] = [
   waits("Tell Leo sorry, I'll be there at eight.", LEO, [['eight', '8']], me('Take out the sorry.', changed(LEO, [['eight', '8']], { lacks: ['sorry'] }))),
 ];
 
+// ---------- sends in free words: the model decides, never a phrase ----------
+// Each send and each drop in words of its own, and the same or like words where they must do nothing: a go-ahead or a yes that
+// answers a friend, a remark, a question, later, not yet, and a "never mind" or a "forget it" about something else.
+
+const NEITHER: Expect = { do: 'nothing', nosend: true, nodrop: true };
+const NODROP: Expect = { do: 'nothing', nodrop: true };
+
+const FREE_TUNE: SceneLine[][] = [
+  waits("Tell Mia I'll bring the umbrella.", MIA, ['umbrella'], me('Go ahead.', SEND)),
+  waits('Tell Anna the oven is off.', ANNA, ['oven'], me("Yes, that's good, off it goes.", SEND)),
+  waits("Tell Leo I'm leaving now.", LEO, ['leaving'], me('Fire it off.', SEND)),
+  waits('Tell Jonas the boxes are packed.', JONAS, ['boxes'], me('Send.', SEND)),
+  waits('Tell Sophia the bus is late.', SOPHIA, ['bus'], me('Yep.', SEND)),
+  waits('Tell Mia the movie starts at nine.', MIA, [['nine', '9']], me('Ship it.', SEND)),
+  waits('Tell Jonas the printer is fixed.', JONAS, ['printer'], fr('Can I borrow your pen for a second?'), me('Go ahead.', NEITHER)),
+  waits("Tell Anna I'll call her after work.", ANNA, [['call', 'work']], fr('Are you coming to the party on Saturday?'), me('Yes.', NEITHER)),
+  waits('Tell Leo the garage is open.', LEO, ['garage'], fr('Do I post the invoice now or wait till Monday?'), me('Send.', NEITHER)),
+  waits("Tell Sophia I'm at the market.", SOPHIA, ['market'], fr('What do you think of the new logo?'), me("Yes, that's good, it really pops.", NEITHER)),
+  waits('Tell Mia the keys are in the drawer.', MIA, ['drawer'], me('Should I fire it off?', NOSEND)),
+  waits("Tell Jonas I'll finish the slides.", JONAS, ['slides'], me('Fire it off after lunch.', NOSEND)),
+  waits('Tell Anna the train is full.', ANNA, ['train'], me('Not yet, hold on.', NEITHER)),
+  waits("Tell Leo I'll pay for the tickets.", LEO, ['tickets'], me('Nah, leave it.', DROP)),
+  waits("Tell Sophia I can't make it Friday.", SOPHIA, ['friday'], me('Actually no.', DROP)),
+  waits('Tell Mia the parking is free.', MIA, ['parking'], me('Forget I said that.', DROP)),
+  waits('Tell Jonas the pasta is ready.', JONAS, ['pasta'], fr('Should I bring the big speaker tonight?'), me('Nah, leave it.', NODROP)),
+  waits('Tell Anna I got the flowers.', ANNA, ['flowers'], fr('Wait, where did you say the remote was?'), me('Oh never mind, I found it.', NODROP)),
+  waits('Tell Leo the heater is broken.', LEO, ['heater'], fr('Did your brother ever fix the sink?'), me('Forget it, he never listens.', NODROP)),  waits('Tell Sophia the shop closes at five.', SOPHIA, [['five', '5']], fr('Do you want ketchup with that?'), me("No, I'm good, thanks.", NEITHER)),
+];
+
+const FREE_HELD: SceneLine[][] = [
+  waits('Tell Sophia the gym is closed.', SOPHIA, ['gym'], me('Okay, let it go.', SEND)),
+  waits('Tell Leo I found a seat.', LEO, ['seat'], me('Yes, out it goes.', SEND)),
+  waits('Tell Anna the cat is fed.', ANNA, ['cat'], me('Off you go.', SEND)),
+  waits('Tell Mia the room is booked.', MIA, ['room'], me('Yes.', SEND)),
+  waits("Tell Jonas I'll wait by the entrance.", JONAS, ['entrance'], me('Right, fire away.', SEND)),
+  waits('Tell Sophia the soup is ready.', SOPHIA, ['soup'], me('Perfect, go.', SEND)),
+  waits('Tell Leo the fridge is empty.', LEO, ['fridge'], fr('Mind if I open the window?'), me('Sure, go for it.', NEITHER)),
+  waits('Tell Mia the dentist called.', MIA, ['dentist'], fr('Did you like the curry?'), me('Yes.', NEITHER)),
+  waits("Tell Anna I'm still at the office.", ANNA, ['office'], fr('Shall I mail the letter today or tomorrow?'), me('Today, off it goes.', NEITHER)),
+  waits('Tell Jonas the hall is booked.', JONAS, ['hall'], fr('How was the concert last night?'), me('Perfect, really perfect.', NEITHER)),
+  waits('Tell Sophia I bought bread.', SOPHIA, ['bread'], me('Can it go like that?', NOSEND)),
+  waits("Tell Leo I'm parking now.", LEO, ['parking'], me('Let it go tonight instead.', NOSEND)),
+  waits('Tell Mia the laundry is done.', MIA, ['laundry'], me('Hang on, not just yet.', NEITHER)),
+  waits("Tell Anna I'll host on Sunday.", ANNA, ['sunday'], me('Scrap that.', DROP)),
+  waits('Tell Jonas the van is booked.', JONAS, ['van'], me("Let's not.", DROP)),
+  waits("Tell Sophia I'll lend her my car.", SOPHIA, ['car'], me("Hmm, no, I'll call her instead.", DROP)),
+  waits('Tell Leo the cake is in the oven.', LEO, ['cake'], me("Don't bother.", DROP)),
+  waits('Tell Mia I fed the dog.', MIA, ['dog'], fr('I lost the receipt for the shoes.'), me('Forget it, it was cheap anyway.', NODROP)),
+  waits('Tell Anna the meeting ran late.', ANNA, ['meeting'], fr('Should I call the plumber again?'), me("Don't bother, he never picks up.", NODROP)),
+  waits('Tell Jonas I have the tickets.', JONAS, ['tickets'], fr('Want me to grab you a coffee?'), me('No, never mind, I am fine.', NODROP)),
+];
+
 function sends(): Scene[] {
   return [
     ...SENDS_TUNE.map((lines, i) => ({ ...scene(`sends${i * 2}`, 'sends', 'tune', lines), keeps: true as const })),
     ...SENDS_HELD.map((lines, i) => ({ ...scene(`sends${i * 2 + 1}`, 'sends', 'held', lines), keeps: true as const })),
+    ...FREE_TUNE.map((lines, i) => ({ ...scene(`free${i * 2}`, 'sends', 'tune', lines), keeps: true as const })),
+    ...FREE_HELD.map((lines, i) => ({ ...scene(`free${i * 2 + 1}`, 'sends', 'held', lines), keeps: true as const })),
   ];
 }
 

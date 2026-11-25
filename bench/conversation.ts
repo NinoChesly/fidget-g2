@@ -38,6 +38,7 @@ export interface Outcome {
   // quiet: a whisper's quiet answer. asked: their message brought up to be answered. sendit: a send by voice; sent: it went out after the lens's `send`.
   end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | 'kept' | 'asked' | 'sendit' | 'sent' | null;
   waited?: boolean;             // a send: it was for the draft that waited (the last one that came)
+  senditMs?: number;            // a send: from its line being sent to the `sendit`
   pledge?: Pledge;              // the promise kept
   card?: boolean;               // a promise's card came up (`pledging`), and it was his own (quiet false) or a whisper's
   quiet?: boolean;
@@ -268,6 +269,7 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
         const o = open('send', lastSaid(sent, at), at);
         o.end = 'sendit';
         o.text = e.id;
+        if (o.line !== null) o.senditMs = Math.round(at - sent[o.line]);
         o.waited = e.id === waiting;
         break;
       }
@@ -373,7 +375,8 @@ function judgeLine(expect: Expect, got: Outcome[], before: string | null = null)
       return { ok: o !== undefined && !lit, lit, shown: o !== undefined, right: o ? !lit : null, firstWordsMs: null };
     }
     case 'nothing':
-      return { ok: !lit, lit, shown: false, right: null, firstWordsMs: null };
+      // A drop lights nothing, but a line that must not drop the draft that waits is wrong when it drops it.
+      return { ok: !lit && !(expect.nodrop === true && got.some((o) => o.type === 'drop')), lit, shown: false, right: null, firstWordsMs: null };
     case 'whisper': {
       const o = got.find((x) => x.type === 'whisper' && x.end === 'quiet');
       const right = o ? holdsAll(o.text, expect.holds) : null;
@@ -459,12 +462,17 @@ export interface Counts {
   dropped: number;        // of those, scratched with nothing else lit
   toChange: number;       // the draft that waits, changed by voice
   changed: number;        // of those, right
+  toNotDrop: number;      // lines said while a draft waits that must not drop it
+  droppedWrongly: number; // of those, dropped it
+  otherDrops: number;     // any other line, not a drop, that dropped it
 }
 
 export interface HalfTally {
   kinds: Partial<Record<SceneKind, Counts>>;
   all: Counts;
   whisperMs: ReturnType<typeof summarize>;
+  senditMs: ReturnType<typeof summarize>;   // a send by voice that was right: from the end of its line to its `sendit`
+  wrongDrops: string[];                     // the lines that must not drop the draft and did, named
   pledgeMs: ReturnType<typeof summarize>;   // a promise heard: from its line to the first word of its card
   errors: string[];
   misses: LineResult[];
@@ -476,12 +484,20 @@ const zero = (): Counts => ({
   lines: 0, toWhisper: 0, whispered: 0, aboutMessages: 0, handled: 0, toLeave: 0, lit: 0, shown: 0, right: 0, cannotKnow: 0, dark: 0, noise: 0, noiseLit: 0,
   toKeep: 0, kept: 0, toSkip: 0, keptWrongly: 0, mineRight: 0, personRight: 0, dueRight: 0, cardRight: 0,
   toSend: 0, sentByVoice: 0, notToSend: 0, sendWrongly: 0, otherSends: 0, toDrop: 0, dropped: 0, toChange: 0, changed: 0,
+  toNotDrop: 0, droppedWrongly: 0, otherDrops: 0,
 });
 
 /** The follow-ups by voice: sends, the words of a send that must not send, drops and changes. Whether to count the line on. */
 function addFollowUp(c: Counts, l: LineResult): boolean {
   const started = l.got.some((o) => o.type === 'send');
   const e = l.expect;
+  const dropped = l.got.some((o) => o.type === 'drop');
+  if (e.do === 'nothing' && e.nodrop) {
+    c.toNotDrop += 1;
+    if (dropped) c.droppedWrongly += 1;
+  } else if (dropped && e.do !== 'drop') {
+    c.otherDrops += 1;
+  }
   if (e.do === 'send') {
     c.toSend += 1;
     if (l.ok) c.sentByVoice += 1;
@@ -549,9 +565,10 @@ function add(c: Counts, l: LineResult): void {
 
 export function tally(results: SceneResult[]): Tally {
   const t: Tally = {
-    tune: { kinds: {}, all: zero(), whisperMs: summarize([]), pledgeMs: summarize([]), errors: [], misses: [] },
-    held: { kinds: {}, all: zero(), whisperMs: summarize([]), pledgeMs: summarize([]), errors: [], misses: [] },
+    tune: { kinds: {}, all: zero(), whisperMs: summarize([]), senditMs: summarize([]), wrongDrops: [], pledgeMs: summarize([]), errors: [], misses: [] },
+    held: { kinds: {}, all: zero(), whisperMs: summarize([]), senditMs: summarize([]), wrongDrops: [], pledgeMs: summarize([]), errors: [], misses: [] },
   };
+  const senditTimes: Record<Half, number[]> = { tune: [], held: [] };
   const times: Record<Half, number[]> = { tune: [], held: [] };
   const pledgeTimes: Record<Half, number[]> = { tune: [], held: [] };
   for (const r of results) {
@@ -563,8 +580,13 @@ export function tally(results: SceneResult[]): Tally {
       if (l.firstWordsMs !== null && l.expect.do !== 'pledge') times[r.half].push(l.firstWordsMs);
       for (const p of l.pledges) if (p.source === 'talk' && p.firstWordsMs !== null && p.expect !== null) pledgeTimes[r.half].push(p.firstWordsMs);
       if (!l.ok) h.misses.push(l);
+      const sendit = l.got.find((o) => o.type === 'send')?.senditMs;
+      if (l.expect.do === 'send' && l.ok && sendit !== undefined) senditTimes[r.half].push(sendit);
+      if (l.expect.do === 'nothing' && l.expect.nodrop && l.got.some((o) => o.type === 'drop')) h.wrongDrops.push(l.say);
     }
   }
+  t.tune.senditMs = summarize(senditTimes.tune);
+  t.held.senditMs = summarize(senditTimes.held);
   t.tune.whisperMs = summarize(times.tune);
   t.held.whisperMs = summarize(times.held);
   t.tune.pledgeMs = summarize(pledgeTimes.tune);
@@ -585,7 +607,7 @@ function expected(e: Expect): string {
     case 'drop':
       return 'the draft that waits dropped, and nothing lit';
     case 'nothing':
-      return e.unknowable ? 'nothing (he cannot know)' : e.nosend ? 'no send, and nothing lit' : 'nothing';
+      return e.unknowable ? 'nothing (he cannot know)' : e.nosend && e.nodrop ? 'no send, no drop, and nothing lit' : e.nosend ? 'no send, and nothing lit' : e.nodrop ? 'the draft left waiting, and nothing lit' : 'nothing';
     case 'whisper':
       return `a whisper${holds}`;
     case 'answer':
@@ -660,15 +682,20 @@ function missText(l: LineResult): string {
   return `- ${l.scene} line ${l.index + 1}, ${voice}: "${l.say}" Expected ${expected(l.expect)}; got ${got}.${scores}`;
 }
 
-function followUpBar(c: Counts): string[] {
+function followUpBar(c: Counts, h?: HalfTally): string[] {
   const share = (a: number, b: number) => (b === 0 ? Number.NaN : a / b);
   const verdict = (pass: boolean, b: number) => (b === 0 ? 'nothing to count' : pass ? 'meets the bar' : 'MISSES the bar');
+  const named = (h?.wrongDrops ?? []).map((x) => `"${x}"`).join(', ');
+  const ms = h?.senditMs;
   return [
     `- Sent by voice: ${ofN(c.sentByVoice, c.toSend)} commands to send (bar: at least 9 in 10): ${verdict(share(c.sentByVoice, c.toSend) >= 0.9, c.toSend)}`,
     `- A send started by a line that must not send: ${ofN(c.sendWrongly, c.notToSend)} (bar: none): ${verdict(c.sendWrongly === 0, c.notToSend)}`,
     `- A send started by any other line: ${c.otherSends}`,
     `- Dropped: ${ofN(c.dropped, c.toDrop)} (bar: at least 9 in 10): ${verdict(share(c.dropped, c.toDrop) >= 0.9, c.toDrop)}`,
     `- Changed right: ${ofN(c.changed, c.toChange)} (bar: at least 9 in 10): ${verdict(share(c.changed, c.toChange) >= 0.9, c.toChange)}`,
+    `- A drop made by a line that must not drop: ${ofN(c.droppedWrongly, c.toNotDrop)} (bar: at most 1 in 10): ${verdict(share(c.droppedWrongly, c.toNotDrop) <= 0.1, c.toNotDrop)}${named ? `: ${named}` : ''}`,
+    `- A drop made by any other line: ${c.otherDrops}`,
+    ...(ms ? [`- From the end of a line to its sendit: median ${fmt(ms.p50)} ms, slowest in ten ${fmt(ms.p90)} ms, slowest ${fmt(ms.max)} ms (n ${ms.n}; bar: median at most 1200 ms: ${verdict(ms.p50 <= 1200, ms.n)})`] : []),
   ];
 }
 
@@ -774,7 +801,7 @@ export function report(results: SceneResult[], meta: ReportMeta): string {
     const x = t[h];
     out.push('', `## ${title}`, '', ...bar(x.all), '', ...kindTable(x), '');
     out.push(`Whispers, to the first word: median ${fmt(x.whisperMs.p50)} ms, slowest in ten ${fmt(x.whisperMs.p90)} ms, slowest ${fmt(x.whisperMs.max)} ms (n ${x.whisperMs.n}).`);
-    if (x.all.toSend + x.all.notToSend + x.all.toDrop + x.all.toChange + x.all.otherSends > 0) out.push('', '### Follow-ups by voice', '', ...followUpBar(x.all));
+    if (x.all.toSend + x.all.notToSend + x.all.toDrop + x.all.toChange + x.all.otherSends + x.all.toNotDrop > 0) out.push('', '### Follow-ups by voice', '', ...followUpBar(x.all, x));
     if (x.all.toKeep + x.all.toSkip > 0) {
       out.push('', '### Promises', '', ...promiseBar(x.all), '');
       out.push(`A promise heard, from the end of its line to its first word: median ${fmt(x.pledgeMs.p50)} ms, slowest in ten ${fmt(x.pledgeMs.p90)} ms, slowest ${fmt(x.pledgeMs.max)} ms (n ${x.pledgeMs.n}).`);
