@@ -28,10 +28,10 @@
     // The most sessions one address may hold open at once, in either mode: a lens holds one, and two for a moment while it
     // renews; the bench's --parallel 4 fits too, though under wrangler dev every session comes from one address.
     "OPEN_SESSIONS_PER_ADDRESS": "6",
-    // The Jev tokens the sample inbox may spend in one UTC day: from one address (5 million, about 2,200 judged lines), and
+    // The Jev tokens the sample inbox may spend in one UTC day: from one address (5 million, about 1,800 judged lines), and
     // from everyone together (25 million). Past either, the session ends as the sample inbox resting. An IPv6 address counts
-    // by its /64 here and in every cap by address. Under wrangler dev every session comes from one address, so a bench longer
-    // than about 2,000 lines needs --var JEV_SAMPLE_TOKENS_PER_ADDRESS:25000000 (and the same for the writer's share).
+    // by its /64 here and in every cap by address. Under wrangler dev every session comes from 127.0.0.1, this machine: it
+    // takes no share of a day (nor of the writer's or of audio), so a dev server keeps the day's totals alone.
     "JEV_SAMPLE_TOKENS_PER_ADDRESS": "5000000",
     "JEV_SAMPLE_TOKENS_PER_DAY": "25000000",
     // The tokens the sample inbox's writer (Claude) may spend in one UTC day, an output token counted as five as it is priced:

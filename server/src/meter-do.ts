@@ -5,7 +5,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { numberVar, utcDay, type Env } from './env';
-import { MeterCore, addressKey, type Spend } from './meter';
+import { MeterCore, addressKey, onThisMachine, type Spend } from './meter';
 
 const SPENDS: readonly Spend[] = ['jev', 'audio', 'claude'];
 
@@ -81,6 +81,7 @@ export class MeterDO extends DurableObject<Env> {
       this.today = day;
     }
     sql.exec(`INSERT INTO ${spend} (day, total) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET total = excluded.total`, day, total);
+    if (onThisMachine(address)) return allowed;   // it takes no share of the day
     sql.exec(
       'INSERT INTO shares (day, spend, address, total) VALUES (?, ?, ?, ?) ON CONFLICT(day, spend, address) DO UPDATE SET total = excluded.total',
       day,

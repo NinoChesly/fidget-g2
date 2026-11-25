@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MeterCore, OUTPUT_WEIGHT, PLACE_LIFE_MS, addressKey, counted } from '../src/meter';
+import { MeterCore, OUTPUT_WEIGHT, PLACE_LIFE_MS, addressKey, counted, onThisMachine } from '../src/meter';
 import type { StreamLike } from '../src/writer/claude';
 
 const CAPS = { opensPerMinute: 60, jevPerDay: 1_000, audioPerAddress: 600, audioPerDay: 1_000 };
@@ -147,6 +147,30 @@ describe('the Jev tokens of the sample inbox', () => {
     after.restoreShare('jev', '2026-11-25', '198.51.100.2', 399);   // another day's share is left out
     expect(after.jev('2001:db8:1:2::77', 51, '2026-11-26')).toEqual({ allowed: false, total: 401 });
     expect(after.jev('198.51.100.2', 2, '2026-11-26')).toEqual({ allowed: true, total: 403 });
+  });
+});
+
+describe('a session from this machine (wrangler dev)', () => {
+  it('is 127.0.0.1, or no address at all, and nothing else', () => {
+    for (const a of ['127.0.0.1', '127.1.2.3', '::1', '::ffff:127.0.0.1', 'local', ' LOCAL ']) expect(onThisMachine(a)).toBe(true);
+    for (const a of ['203.0.113.7', '128.0.0.1', '10.0.0.1', '2001:db8::1', '::2', '1127.0.0.1']) expect(onThisMachine(a)).toBe(false);
+  });
+
+  it('counts toward the day\'s totals only: the only address there, it takes no share of a day', () => {
+    const m = new MeterCore({ ...CAPS, jevPerDay: 1_000, jevPerAddress: 100, audioPerAddress: 10, audioPerDay: 1_000, claudePerDay: 1_000, claudePerAddress: 100 });
+    expect(m.jev('127.0.0.1', 900, '2026-11-26')).toEqual({ allowed: true, total: 900 });
+    expect(m.claude('local', 900, '2026-11-26')).toEqual({ allowed: true, total: 900 });
+    expect(m.audio('::1', 900, '2026-11-26')).toEqual({ allowed: true, total: 900 });
+    expect(m.share('jev', '127.0.0.1')).toBe(0);
+    expect(m.spent('127.0.0.1', '2026-11-26')).toBe(false);
+    expect(m.jev('127.0.0.1', 101, '2026-11-26')).toEqual({ allowed: false, total: 1_001 });
+    expect(m.spent('127.0.0.1', '2026-11-26')).toBe(true);
+  });
+
+  it('still holds its places and its opens a minute', () => {
+    const m = new MeterCore({ ...CAPS, sessionsPerAddress: 1 });
+    expect(m.open('127.0.0.1', 0, 'a')).toBe(true);
+    expect(m.open('127.0.0.1', 1, 'b')).toBe(false);
   });
 });
 

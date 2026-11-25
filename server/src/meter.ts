@@ -36,7 +36,22 @@ export function addressKey(address: string): string {
   return `${all.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
-/** One kind of spending in one UTC day: the total, and each address's share of it, by key. A new day starts both at 0. */
+/**
+ * Whether an address is this machine's own: under wrangler dev every session comes from 127.0.0.1, and 'local' stands for
+ * none at all (on Cloudflare every request has one). The only address there, it takes no share of the day: the day's
+ * totals hold alone.
+ */
+export function onThisMachine(address: string): boolean {
+  const a = address.trim().toLowerCase();
+  return a === 'local' || a === '::1' || /^(?:::ffff:)?127(?:\.\d{1,3}){3}$/.test(a);
+}
+
+/** The key an address's share of the day is counted under; none for this machine's own. */
+function shareKey(address: string): string | null {
+  return onThisMachine(address) ? null : addressKey(address);
+}
+
+/** One kind of spending in one UTC day: the total, and each address's share of it, by key (none for null). A new day starts both at 0. */
 class Tally {
   private day = '';
   private total = 0;
@@ -56,22 +71,23 @@ class Tally {
   }
 
   /** Allowed while both the key's share and the day's total stay within their caps. */
-  add(key: string, amount: number, day: string): { allowed: boolean; total: number } {
+  add(key: string | null, amount: number, day: string): { allowed: boolean; total: number } {
     if (day !== this.day) this.restore(day, 0);
     const n = Math.max(0, amount);
-    const mine = (this.by.get(key) ?? 0) + n;
-    this.by.set(key, mine);
     this.total += n;
+    if (key === null) return { allowed: this.total <= this.perDay, total: this.total };
+    const mine = this.share(key) + n;
+    this.by.set(key, mine);
     return { allowed: mine <= this.perAddress && this.total <= this.perDay, total: this.total };
   }
 
-  share(key: string): number {
-    return this.by.get(key) ?? 0;
+  share(key: string | null): number {
+    return key === null ? 0 : this.by.get(key) ?? 0;
   }
 
   /** Whether nothing is left today for this key: the day's total or the key's share is at its cap. */
-  spent(key: string, day: string): boolean {
-    return day === this.day && (this.total >= this.perDay || this.share(key) >= this.perAddress);
+  spent(key: string | null, day: string): boolean {
+    return day === this.day && (this.total >= this.perDay || (key !== null && this.share(key) >= this.perAddress));
   }
 }
 
@@ -136,7 +152,7 @@ export class MeterCore {
 
   /** Adds what an address spent of a kind today; a new day starts at 0. Allowed while both the address's and the day's totals stay within their caps. */
   add(spend: Spend, address: string, amount: number, day: string): { allowed: boolean; total: number } {
-    return this.tallies[spend].add(addressKey(address), amount, day);
+    return this.tallies[spend].add(shareKey(address), amount, day);
   }
 
   /** Adds the sample inbox's Jev tokens for an address. Allowed while both the address's and the day's totals stay within their caps. */
@@ -169,14 +185,14 @@ export class MeterCore {
     this.tallies[spend].restoreShare(day, key, total);
   }
 
-  /** What an address has spent of a kind today, for storage to keep. */
+  /** What an address has spent of a kind today, for storage to keep (nothing for this machine's own). */
   share(spend: Spend, address: string): number {
-    return this.tallies[spend].share(addressKey(address));
+    return this.tallies[spend].share(shareKey(address));
   }
 
   /** Whether the sample inbox's day is spent for this address: any day's total, or any of the address's shares, at its cap. */
   spent(address: string, day: string): boolean {
-    const key = addressKey(address);
+    const key = shareKey(address);
     return Object.values(this.tallies).some((t) => t.spent(key, day));
   }
 
