@@ -1582,6 +1582,20 @@ describe('the tour on the lens', () => {
     expect(order(r).sort()).toEqual(['hint', 'title', 'words']);
   });
 
+  it('takes a card apart words first on a dark card, so no line of it stands alone under the box', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look());
+    await lens.show(screen({
+      title: { text: 'Fidget', level: 1, mark: null, markLevel: 4 }, right: { text: '', level: 0 },
+      words: { text: 'About 384,000 km.', full: 'About 384,000 km.', level: 4, pace: 0 }, under: { text: '└  How far away is the moon?', level: 1 },
+    }));
+    r.clear();
+    await lens.show(DARK);
+    expect(r.pages()).toEqual([]);
+    expect(order(r)).toEqual(['words', 'title', 'under']);
+  });
+
   it('puts the box in its other place with a page, which waits for the release of a held finger', async () => {
     const r = recorder();
     const held: number[] = [];
