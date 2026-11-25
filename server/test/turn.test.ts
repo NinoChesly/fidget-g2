@@ -780,6 +780,29 @@ describe('a whisper', () => {
     expect(events).toEqual([]);
   });
 
+  it('a whisper whose words are out and that then fails or is declined ends with one dismiss, so the lens is not left holding them', async () => {
+    for (const result of [{ ok: false, why: 'failed' }, { ok: false, why: 'declined' }] as const) {
+      const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, writes: [{ words: ['About', 'About 384,000'], result }] });
+      expect(await new Turn(deps, quietStart()).final('How far away is the moon?')).toEqual({ kind: 'nothing' });
+      expect(events).toEqual([
+        { t: 'whisper', asked: 'How far away is the moon?' },
+        { t: 'words', text: 'About' },
+        { t: 'words', text: 'About 384,000' },
+        { t: 'dismiss', why: 'not_for_fidget' },
+      ]);
+    }
+  });
+
+  it('another voice is not judged at all when the wearer has said nothing in the last minute and none of his answers is on the lens', async () => {
+    const { deps, events, jev } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9, same_talk: 0.9 }, words: ['1994.'] });
+    expect(await new Turn(deps, quietStart({ voice: 'other' }, { spokeAgoMs: null })).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
+    expect(await new Turn(deps, quietStart({ voice: 'other' }, { spokeAgoMs: 60_001, shows: 'incoming' })).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
+    expect(jev.calls).toHaveLength(0);
+    expect(events).toEqual([]);
+    expect(await new Turn(deps, quietStart({ voice: 'other' }, { spokeAgoMs: null, shows: 'answer' })).final('When did the Channel Tunnel open?')).toMatchObject({ kind: 'answer' });
+    expect(jev.calls).toHaveLength(1);
+  });
+
   it('sends nothing more once stopped', async () => {
     const { deps, events, writer } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, writes: [{ hold: true, words: ['1994.'] }] });
     const turn = new Turn(deps, quietStart());
@@ -825,6 +848,7 @@ describe('a whisper', () => {
     turn.partial('What did Sophia say about');
     await settle();
     expect(events).toEqual([]);
+    expect(jev.calls).toHaveLength(0);   // and asks nothing early: it would never show a catch
     const calls = jev.calls.length;
     expect(await new Turn(deps, quietStart({ voice: 'other' })).final('Fidget.')).toEqual({ kind: 'nothing' });
     expect(events).toEqual([]);

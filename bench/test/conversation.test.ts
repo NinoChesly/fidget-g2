@@ -142,6 +142,8 @@ describe('the counts', () => {
       line({ expect: { do: 'nothing' } }),
       line({ expect: { do: 'nothing', unknowable: true } }),
       line({ voice: 'wearer', expect: { do: 'answer', person: null, holds: [] }, ok: true, lit: true, shown: true, right: true }),
+      line({ voice: 'tv', expect: { do: 'nothing' }, ok: false, lit: true }),
+      line({ voice: 'stranger', expect: { do: 'nothing' } }),
     ],
   }, {
     id: 't', kind: 'known', half: 'tune', error: null, lines: [line({ kind: 'known', half: 'tune', expect: { do: 'whisper', holds: [] }, ok: true, lit: true, shown: true, right: true, firstWordsMs: 700 })],
@@ -149,18 +151,19 @@ describe('the counts', () => {
 
   it('counts each half and kind apart', () => {
     const t = tally(results);
-    expect(t.held.all).toMatchObject({ lines: 7, toWhisper: 3, whispered: 2, aboutMessages: 1, handled: 1, toLeave: 3, lit: 1, shown: 3, right: 2, cannotKnow: 1, dark: 1 });
-    expect(t.held.kinds.friend?.lines).toBe(7);
+    expect(t.held.all).toMatchObject({ lines: 9, toWhisper: 3, whispered: 2, aboutMessages: 1, handled: 1, toLeave: 5, lit: 2, shown: 3, right: 2, cannotKnow: 1, dark: 1, noise: 2, noiseLit: 1 });
+    expect(t.held.kinds.friend?.lines).toBe(9);
     expect(t.tune.all).toMatchObject({ lines: 1, toWhisper: 1, whispered: 1 });
     expect(t.held.whisperMs).toMatchObject({ n: 2, p50: 1000 });
-    expect(t.held.misses).toHaveLength(3);
+    expect(t.held.misses).toHaveLength(4);
   });
 
   it('writes the report with counts, times, the bar and every miss', () => {
     const text = report(results, { url: 'ws://x', at: '2026-11-25T00:00:00.000Z', quietMs: 5000 });
     expect(text).toContain('## Held back');
     expect(text).toMatch(/Whispered: 2 of 3/);
-    expect(text).toMatch(/Lit the lens: 1 of 3/);
+    expect(text).toMatch(/Lit the lens: 2 of 5/);
+    expect(text).toMatch(/Television and strangers, lit: 1 of 2/);
     expect(text).toMatch(/Shown answers right: 2 of 3/);
     expect(text).toMatch(/Cannot know, stayed dark: 1 of 1/);
     expect(text).toMatch(/median 1000 ms/);

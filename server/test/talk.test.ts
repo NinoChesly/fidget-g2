@@ -36,6 +36,18 @@ describe('the talk he follows', () => {
     expect(clock.pending()).toBe(0);
   });
 
+  it('lets every line of one voice go at once', async () => {
+    const { clock, talk } = rig();
+    talk.add('other', 'first');
+    talk.add('self', 'second');
+    talk.add('other', 'third');
+    talk.drop('other');
+    expect(talk.recent().map((l) => l.text)).toEqual(['second']);
+    talk.drop('self');
+    expect(talk.size).toBe(0);
+    expect(clock.pending()).toBe(0);
+  });
+
   it('knows when the wearer last said something', async () => {
     const { clock, talk } = rig();
     expect(talk.lastSelf()).toBeNull();

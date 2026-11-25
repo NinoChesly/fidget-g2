@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { DRAFT_LIFE_MS, LENS_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
+import { FOLLOW_MS } from '../src/engine/world';
 import { InboxError, type Delivery } from '../src/inbox/types';
 import { keyterms, scribeUrl, type SocketLike } from '../src/stt/scribe';
 import {
@@ -974,12 +975,15 @@ describe('what he answers, whoever asked', () => {
     expect(s.session.talk.size).toBe(1);
   });
 
-  it('stays dark for a voice from the television while the wearer is silent', async () => {
-    const s = await sample({ judge: WORLD, words: ['About 384,000 km.'] });
+  it('stays dark for a voice from the television while the wearer is silent, and asks nothing of it', async () => {
+    const s = await sample({ judge: WORLD, partial: { for_fidget: 0.9, person: 's_mia' }, words: ['About 384,000 km.'] });
     const mark = s.events.length;
+    await s.session.heard('How far away is the moon? Mia, find out', false, 'other');
     await s.session.heard('How far away is the moon? Find out after the break.', true, 'other');
+    await flush();
     expect(s.events.slice(mark)).toEqual([]);
     expect(s.anthropic.calls).toHaveLength(0);
+    expect(s.fetch.jevCalls).toHaveLength(0);
   });
 
   it('is never in the way: no whisper while a draft waits, and the draft stays', async () => {
@@ -1073,6 +1077,139 @@ describe('what he answers, whoever asked', () => {
     await flush();
     expect(judgeCalls(s.fetch).at(-1)?.state.line).toBe('«Anyway, I was thinking we could go.»');
     expect(s.events.slice(mark)).toEqual([]);
+  });
+
+  it('another voice\'s follow-up to the wearer\'s card never takes over: the wearer\'s line being judged still becomes its draft', async () => {
+    const s = await sample({ judge: { ...DARK_LINE, about: 'world' }, holdLine: 'running late', lines: [{ words: ['Ridley Scott.'] }, { words: ['Running late, sorry!'] }] });
+    await s.session.onText(say('Who directed Alien?'));
+    expect(s.events.at(-1)).toEqual({ t: 'answer', text: 'Ridley Scott.', person: null, source: null });
+    await s.clock.advance(3_000);
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
+    const telling = s.session.heard('Tell Mia I am running late.', true);
+    for (let i = 0; i < 50 && judgeCalls(s.fetch).length < 2; i += 1) await settle();
+    s.script.judge = { ...DARK_LINE, same_talk: 0.9, follows: 0.9 };
+    const mark = s.events.length;
+    await s.session.heard('And who wrote it?', true, 'other');
+    expect(s.events.slice(mark)).toEqual([]);
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
+    s.fetch.release();
+    await telling;
+    await flush();
+    expect(drafts(s.events)).toMatchObject([{ text: 'Running late, sorry!', person: { chat: 's_mia' } }]);
+    expect(s.events.slice(mark).some((e) => e.t === 'heard' && e.text === 'And who wrote it?')).toBe(false);
+  });
+
+  it('another voice\'s follow-up to a card about a person that finds nothing shows nothing', async () => {
+    const s = await sample({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 's_jonas' }, scan: { 'Meet by the station clock at 17:40': 0.95 }, words: ['By the station clock, at 17:40.'],
+    });
+    await s.session.onText(say('Where did Jonas say to meet?'));
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_jonas' } });
+    await s.clock.advance(3_000);
+    s.script.judge = { ...DARK_LINE, same_talk: 0.9, follows: 0.9 };
+    s.script.scan = {};
+    const mark = s.events.length;
+    await s.session.heard('And what time was the dinner?', true, 'other');
+    await flush();
+    expect(s.events.slice(mark)).toEqual([]);
+  });
+
+  it('starts no whisper while the wearer\'s own card is on the lens, and keeps that card as the answer before', async () => {
+    const s = await sample({ judge: { ...DARK_LINE, about: 'world' }, lines: [{ words: ['Ridley Scott.'] }, { words: ['1997.'] }, { words: ['Dan O\'Bannon.'] }] });
+    await s.session.onText(say('Who directed Alien?'));
+    await s.clock.advance(3_000);
+    s.script.judge = WORLD;
+    const mark = s.events.length;
+    await s.session.heard('What year did Titanic come out?', true, 'other');
+    expect(s.events.slice(mark)).toEqual([]);
+    await s.clock.advance(3_000);
+    s.script.judge = { ...DARK_LINE, follows: 0.9 };
+    await s.session.heard('And who wrote it?', true);
+    expect(judgeCalls(s.fetch).at(-1)?.questions.follows?.instructions).toContain('«Who directed Alien?»');
+  });
+
+  it('a question heard in the wearer\'s voice after an early catch is answered in the card, not lost behind the catch', async () => {
+    const s = await sample({
+      partial: { for_fidget: 0.9, person: 's_sophia' }, judge: { ...DARK_LINE, for_fidget: 0.2, answerable: 0.9 }, words: ['1994.'],
+    });
+    await s.session.heard('Did Sophia know when', false);
+    await flush();
+    expect(kinds(s.events.slice(-2))).toEqual(['catch', 'person']);
+    await s.session.heard('Did Sophia know when the Channel Tunnel opened?', true);
+    await flush();
+    expect(s.events.at(-1)).toEqual({ t: 'answer', text: '1994.', person: null, source: null });
+    expect(kinds(s.events)).not.toContain('dismiss');
+  });
+
+  it('a whisper whose words are out and that runs past twenty words ends with a dismiss', async () => {
+    const long = Array.from({ length: 21 }, (_, i) => `w${i + 1}`);
+    const growing = long.map((_, i) => long.slice(0, i + 1).join(' '));
+    const s = await sample({ judge: WORLD, lines: [{ words: growing }] });
+    const mark = s.events.length;
+    await s.session.heard('How far away is the moon?', true);
+    await flush();
+    const after = s.events.slice(mark);
+    expect(after[0]).toEqual({ t: 'whisper', asked: 'How far away is the moon?' });
+    expect(after.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+    expect(kinds(after)).not.toContain('answer');
+  });
+
+  it('a newer whisper that turns out to be Skip. leaves the older one to finish', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['1994.'], hold: true }, { words: ['Skip.'] }] });
+    const first = s.session.heard('When did the Channel Tunnel open?', true);
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.clock.advance(3_000);
+    await s.session.heard('Who won the game last night?', true);
+    expect(s.anthropic.calls).toHaveLength(2);
+    s.anthropic.release();
+    await first;
+    await flush();
+    expect(whispers(s.events)).toEqual([
+      { t: 'whisper', asked: 'When did the Channel Tunnel open?' },
+      { t: 'answer', text: '1994.', person: null, source: null, quiet: true },
+    ]);
+  });
+
+  it('with only the wearer\'s voice chosen, what another voice said leaves the talk, its turns stop, and its answer before is forgotten', async () => {
+    const s = await sample({ judge: DARK_LINE, lines: [{ words: ['1912.'] }, { words: ['About 384,000 km.'], hold: true }] });
+    await s.session.heard('Have you seen it?', true);
+    s.script.judge = WORLD;
+    await s.session.heard('What year did the Titanic sink?', true, 'other');
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: '1912.', quiet: true });
+    await s.clock.advance(4_000);
+    s.script.judge = DARK_LINE;
+    await s.session.heard('My doctor says the results came back.', true, 'other');
+    await s.clock.advance(1_000);
+    s.script.judge = WORLD;
+    const writing = s.session.heard('How far away is the moon then?', true, 'other');
+    for (let i = 0; i < 50 && s.anthropic.calls.length < 2; i += 1) await settle();
+    const mark = s.events.length;
+    await s.session.onText('{"t":"voices","mode":"mine"}');
+    s.anthropic.release();
+    await writing;
+    await flush();
+    expect(kinds(s.events.slice(mark))).toEqual(['ready']);
+    expect(s.session.talk.recent().map((l) => l.who)).toEqual(['self']);
+    s.script.judge = { ...DARK_LINE, follows: 0.9 };
+    await s.session.heard('That is a lot to take in.', true);
+    const last = judgeCalls(s.fetch).at(-1)!;
+    expect(String(last.state.talk)).not.toContain('someone else');
+    expect(last.questions.follows).toBeUndefined();
+  });
+
+  it('keeps no copy of the talk for a line once it is judged, and forgets the answer before after 15 seconds', async () => {
+    const s = await sample({ ...MIA_TELL, judge: WORLD, lines: [{ words: ['1912.'] }, { words: ['Running late, sorry!'] }] });
+    const inside = s.session as unknown as { talkBefore: WeakMap<object, unknown>; last: object | null; before: unknown };
+    await s.session.heard('What year did the Titanic sink?', true);
+    expect(inside.before).not.toBeNull();
+    await s.clock.advance(FOLLOW_MS + 1);
+    expect(inside.before).toBeNull();
+    await s.session.heard('My doctor says the results came back.', true, 'other');
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
+    await s.session.heard('Tell Mia I am late.', true);
+    expect(drafts(s.events)).toHaveLength(1);
+    expect(inside.last).not.toBeNull();
+    expect(inside.talkBefore.get(inside.last!)).toBeUndefined();
   });
 
   it('forgets the answer before when the wearer goes off the record', async () => {

@@ -1,7 +1,7 @@
 // The one rule that decides whether a line is acted on, and how: each of the eight points of the brief, for both voices.
 
 import { describe, expect, it } from 'vitest';
-import { decide, type Act, type Signals } from '../src/engine/world';
+import { decide, near, type Act, type Signals } from '../src/engine/world';
 import type { About, Verb } from '../src/jev/questions';
 
 const pick = (choice: string, p = 0.95) => ({ choice, confidence: p, probabilities: { [choice]: p } });
@@ -136,10 +136,12 @@ describe('5. a follow-up, within 15 seconds of an answer', () => {
     expect(decide(self({ follows: 0.95 }))).toEqual(DARK);   // no answer went out
   });
 
-  it('in another voice: in the style of the answer before it', () => {
+  it('in another voice: always a whisper, whatever the style of the answer before it, and kept out of the way as one', () => {
     expect(decide(other({ follows: 0.5 }, { follow: 'whisper' }))).toEqual({ act: 'follow', quiet: true });
-    expect(decide(other({ follows: 0.5 }, { follow: 'card' }))).toEqual({ act: 'follow', quiet: false });
+    expect(decide(other({ follows: 0.5 }, { follow: 'card' }))).toEqual({ act: 'follow', quiet: true });
     expect(decide(other({ follows: 0.49 }, { follow: 'card' }))).toEqual(DARK);
+    expect(decide(other({ follows: 0.9 }, { follow: 'card', hushed: true }))).toEqual(DARK);
+    expect(decide(other({ follows: 0.9 }, { follow: 'card', whisperAgoMs: 1_000 }))).toEqual(DARK);
   });
 
   it('a tell or a command in the wearer\'s voice is never taken for a follow-up', () => {
@@ -155,8 +157,8 @@ describe('6. another voice counts only in the wearer\'s conversation', () => {
     expect(decide(other(WORLD, { spokeAgoMs: null }))).toEqual(DARK);
     expect(decide(other(WORLD, { spokeAgoMs: null, shows: 'answer' }))).toEqual(WORLD_WHISPER);
     expect(decide(other(WORLD, { spokeAgoMs: null, shows: 'incoming' }))).toEqual(DARK);
-    expect(decide(other({ ...WORLD, same_talk: 0.49 }))).toEqual(DARK);
-    expect(decide(other({ ...WORLD, same_talk: 0.5 }))).toEqual(WORLD_WHISPER);
+    expect(decide(other({ ...WORLD, same_talk: 0.59 }))).toEqual(DARK);
+    expect(decide(other({ ...WORLD, same_talk: 0.6 }))).toEqual(WORLD_WHISPER);
     const noScore = other(WORLD);
     delete noScore.answers.same_talk;
     expect(decide(noScore)).toEqual(DARK);
@@ -166,6 +168,15 @@ describe('6. another voice counts only in the wearer\'s conversation', () => {
 
   it('in the wearer\'s voice: needs neither', () => {
     expect(decide(self({ ...WORLD, same_talk: 0.1 }, { spokeAgoMs: null }))).toEqual(WORLD_WHISPER);
+  });
+
+  it('near: the wearer spoke in the last 60 seconds, or one of his answers is on the lens', () => {
+    expect(near(60_000, 'nothing')).toBe(true);
+    expect(near(60_001, 'nothing')).toBe(false);
+    expect(near(null, 'nothing')).toBe(false);
+    expect(near(null, 'answer')).toBe(true);
+    expect(near(null, 'incoming')).toBe(false);
+    expect(near(null, 'draft')).toBe(false);
   });
 });
 
@@ -213,7 +224,7 @@ describe('what another voice may do', () => {
             const act = decide(other({ verb, about, for_fidget: high, named: high, answerable: high, follows: high }, over));
             expect(['dark', 'world', 'messages', 'follow']).toContain(act.act);
             if (act.act === 'messages') expect(act).toMatchObject({ quiet: true, overheard: true });
-            if (act.act === 'world') expect(act.quiet).toBe(true);
+            if (act.act === 'world' || act.act === 'follow') expect(act.quiet).toBe(true);
           }
         }
       }

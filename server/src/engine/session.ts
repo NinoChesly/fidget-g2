@@ -79,8 +79,9 @@ export class Session {
 
   // the talk he follows: in memory only, never logged
   readonly talk: Talk;
-  private readonly talkBefore = new WeakMap<Turn, { talk: TalkLine[]; lastSelf: number | null }>();   // the talk as it was when a line ended
-  private before: (Before & { at: number }) | null = null;   // the last answer that went out, for a line that follows on from it
+  private readonly talkBefore = new WeakMap<Turn, { talk: TalkLine[]; lastSelf: number | null }>();   // the talk as it was when a line ended, until it is judged
+  private before: (Before & { who: Voice }) | null = null;   // the last answer that went out, for 15 seconds, for a line that follows on from it
+  private beforeTimer: unknown = null;
 
   // whispers
   private hushedUntil = 0;
@@ -172,7 +173,7 @@ export class Session {
     this.arrivals.clear();
     this.closeEars();
     this.talk.clear();
-    this.before = null;
+    this.forgetBefore();
     this.cancelAll();
     this.forgetDraft();
     for (const h of this.timers) this.deps.clearTimer(h);
@@ -252,40 +253,51 @@ export class Session {
     return who === 'self' || (this.voices === 'all' && this.listen === 'always');
   }
 
-  /** Stops hearing another voice when it may no longer be heard. */
+  /** Stops hearing another voice when it may no longer be heard: its stream closes, its lines leave the talk, and its turns and its answer before go. */
   private deafen(): void {
     if (this.hears('other')) return;
     this.ears.other.close();
     const pending = this.stretches.other.pending;
     if (pending) this.kill(pending);
     this.stretches.other.pending = null;
+    this.talk.drop('other');
+    for (const t of this.running) {
+      if (t.voice !== 'other') continue;
+      this.kill(t);
+      this.running.delete(t);
+    }
+    if (this.before?.who === 'other') this.forgetBefore();
   }
 
-  /** What the session knows around a line, when it is judged. */
+  /** What the session knows around a line, when it is judged. The line's own turn is not in its way. */
   private around(turn: Turn): Around {
     const now = this.deps.now().getTime();
     const said = this.talkBefore.get(turn);
     const lastSelf = said?.lastSelf ?? null;
-    const before = this.before && now - this.before.at <= FOLLOW_MS ? this.before : null;
+    const before = this.before;
     return {
-      talk: said?.talk ?? [], shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
-      hushed: now < this.hushedUntil, busy: this.inTheWay(), whisperAgoMs: this.whisperAt === null ? null : now - this.whisperAt,
+      talk: (said?.talk ?? []).filter((l) => this.hears(l.who)), shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
+      hushed: now < this.hushedUntil, busy: this.inTheWay(turn), whisperAgoMs: this.whisperAt === null ? null : now - this.whisperAt,
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person },
     };
   }
 
   /** A line of the wearer's being worked on, a draft that waits or a send that is out: a whisper is never in the way of these. */
-  private inTheWay(): boolean {
-    return [...this.running].some((t) => !t.quiet && this.tookOver.has(t))
-      || Object.values(this.stretches).some((x) => x.pending !== null && this.tookOver.has(x.pending))
+  private inTheWay(but: Turn | null = null): boolean {
+    const working = (t: Turn | null) => t !== null && t !== but && !t.quiet && this.tookOver.has(t);
+    return [...this.running].some(working) || Object.values(this.stretches).some((x) => working(x.pending))
       || this.draft !== null || this.sending > 0;
   }
 
-  /** Whether a whisper may start now: not hushed, nothing in the way, and none started in the last 3 seconds. A newer one stops an older one. */
-  private startWhisper(turn: Turn): boolean {
+  /**
+   * Whether a whisper may start now: not hushed, nothing in the way, the lens dark or showing a whisper (the glasses ignore
+   * one over anything else), and none started in the last 3 seconds.
+   */
+  private startWhisper(): boolean {
     const now = this.deps.now().getTime();
-    if (now < this.hushedUntil || this.inTheWay() || (this.whisperAt !== null && now - this.whisperAt < WHISPER_GAP_MS)) return false;
-    this.stopWhispers(turn);
+    const shows = this.shows();
+    const covered = shows === 'incoming' || (shows === 'answer' && this.shown?.kind !== 'whisper');
+    if (now < this.hushedUntil || this.inTheWay() || covered || (this.whisperAt !== null && now - this.whisperAt < WHISPER_GAP_MS)) return false;
     this.whisperAt = now;
     return true;
   }
@@ -306,10 +318,12 @@ export class Session {
       emit: (e) => {
         if (turn.quiet) {
           // A whisper takes nothing over, and is dropped when something of the wearer's began while it was written.
+          // At its first event it stops an older whisper still being written: a newer one that ends in Skip. leaves the older be.
           if (e.t === 'whisper' && this.inTheWay()) {
             this.kill(turn);
             return;
           }
+          if (e.t === 'whisper') this.stopWhispers(turn);
         } else if (!this.tookOver.has(turn)) {
           this.takeOver(turn);
         }
@@ -318,7 +332,7 @@ export class Session {
       // A score is no event of the turn's own: it takes nothing over.
       ...(this.deps.scores ? { judged: (scores) => this.emit({ t: 'judged', ...scores }) } : {}),
     }, {
-      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(turn),
+      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(),
       cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
     });
     return turn;
@@ -389,6 +403,7 @@ export class Session {
     this.talkBefore.set(turn, before);
     this.running.add(turn);
     const end = await turn.final(text);
+    this.talkBefore.delete(turn);
     this.running.delete(turn);
     this.ended(turn, end);
   }
@@ -430,7 +445,7 @@ export class Session {
         if (end.person) this.see(end.person);
         this.show(turn.quiet ? 'whisper' : 'answer');
         const answered = turn.answered;
-        if (answered) this.before = { ...answered, at: this.deps.now().getTime() };
+        if (answered) this.keepBefore({ ...answered, who: turn.voice });
         break;
       }
       case 'command':
@@ -455,7 +470,7 @@ export class Session {
     if (off) {
       this.closeEars();
       this.talk.clear();
-      this.before = null;
+      this.forgetBefore();
       for (const stretch of Object.values(this.stretches)) {
         if (stretch.pending) this.kill(stretch.pending);
         stretch.pending = null;
@@ -464,6 +479,23 @@ export class Session {
     this.clearWaits();
     this.emit({ t: 'offrecord', off });
     this.calm();
+  }
+
+  /** The answer that went out, for a line that follows on from it within 15 seconds; then it is gone. */
+  private keepBefore(before: Before & { who: Voice }): void {
+    this.forgetBefore();
+    this.before = before;
+    this.beforeTimer = this.timer(() => {
+      this.beforeTimer = null;
+      this.before = null;
+    }, FOLLOW_MS);
+  }
+
+  private forgetBefore(): void {
+    this.before = null;
+    if (this.beforeTimer === null) return;
+    this.untimer(this.beforeTimer);
+    this.beforeTimer = null;
   }
 
   // ---- speech to text ----

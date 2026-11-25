@@ -43,6 +43,25 @@ describe('the scenes', () => {
     }
   });
 
+  it('never put the same line in both halves, so the held-back half was never tuned on', () => {
+    const norm = (t: string) => t.toLowerCase().replace(/^(uh|um|okay so)\s+/, '').replace(/[^\p{L}\p{N}' ]/gu, '').trim();
+    const halves = new Map<string, Set<string>>();
+    for (const l of lines) {
+      if (norm(l.say).split(' ').length < 3) continue;   // "Yeah.", "Uh huh." and such on a call are no line to tune on
+      const k = norm(l.say);
+      halves.set(k, (halves.get(k) ?? new Set()).add(l.scene.half));
+    }
+    expect([...halves].filter(([, h]) => h.size > 1).map(([k]) => k)).toEqual([]);
+  });
+
+  it('ask television and stranger questions he could answer while the wearer talks, in both halves', () => {
+    for (const half of ['tune', 'held'] as const) {
+      const asked = SCENES.filter((s) => (s.kind === 'tv' || s.kind === 'strangers') && s.half === half && s.lines.some((l) => l.voice === 'wearer'))
+        .flatMap((s) => s.lines).filter((l) => (l.voice === 'tv' || l.voice === 'stranger') && l.say.includes('?'));
+      expect(asked.length, half).toBeGreaterThanOrEqual(12);
+    }
+  });
+
   it('split every kind in two equal halves', () => {
     for (const kind of Object.keys(KIND_NAMES) as SceneKind[]) {
       const tune = of(kind).filter((s) => s.half === 'tune').length;

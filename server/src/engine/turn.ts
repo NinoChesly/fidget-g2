@@ -12,7 +12,7 @@ import {
 import type { WriteResult, Writer } from '../writer/claude';
 import type { PromptMessage, WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
-import { decide, type Signals } from './world';
+import { decide, near, type Signals } from './world';
 
 /** The judge's scores for a line judged whole, for the bench. */
 export type Scores = Omit<Extract<ServerEvent, { t: 'judged' }>, 't'>;
@@ -176,10 +176,11 @@ export class Turn {
   private gaveBack = false;
   private whispering = false;                              // the line is a whisper: its events are only whisper, words and a quiet answer
   private worded = false;                                  // a whisper's words have gone out
+  private whole = false;                                   // a whisper's quiet answer has gone out
   private following: Before | null = null;                 // the answer this line follows on from
   private lastAnswer: Before | null = null;
 
-  private readonly voice: Voice;
+  readonly voice: Voice;                                   // whose voice the line is in
 
   constructor(private readonly deps: TurnDeps, private readonly start: TurnStart) {
     this.after = start.after ?? null;
@@ -207,7 +208,8 @@ export class Turn {
     if (this.caught) this.emit({ t: 'heard', text, final: false });
     this.latest = text;
     this.checkCut();
-    if (this.picking || this.picked) return;
+    // Another voice never shows a catch, so nothing is asked of its words before they end.
+    if (this.voice === 'other' || this.picking || this.picked) return;
     const candidates = candidateNames(text, this.deps.names);
     if (candidates.length === 0) return;
     this.picking = this.pickEarly(text, candidates).catch(() => {}).finally(() => { this.picking = null; });
@@ -303,6 +305,8 @@ export class Turn {
       this.emit({ t: 'wake' });
       return this.whoIsWaiting();
     }
+    // 6: another voice far from the wearer's conversation would end dark whatever the judge said, so it is not asked.
+    if (this.voice === 'other' && !near(around.spokeAgoMs, around.shows)) return NOTHING;
     this.line = line;
     this.asked = withoutName(line);
 
@@ -648,7 +652,10 @@ export class Turn {
       this.out(e);
       return;
     }
-    if (e.t === 'answer') this.out({ ...e, quiet: true });
+    if (e.t === 'answer') {
+      this.whole = true;
+      this.out({ ...e, quiet: true });
+    }
   }
 
   /** Every event leaves through here, and none once the turn is stopped: the session may stop it at its first. */
@@ -660,21 +667,32 @@ export class Turn {
     if (this.cancelled) throw new Cancelled();
   }
 
-  /** Runs a step, and turns what it throws into one event and an end of nothing. */
+  /** Runs a step, turns what it throws into one event and an end of nothing, and closes a whisper left without its answer. */
   private async guard(step: () => Promise<TurnEnd>): Promise<TurnEnd> {
     try {
       const end = await step();
       return this.cancelled ? NOTHING : end;
     } catch (err) {
-      if (this.cancelled || err instanceof Cancelled) return NOTHING;
-      if (!this.caught && !this.start.held) return NOTHING;   // a spoken line that may not have been for Fidget never takes the lens
-      if (err instanceof InboxError) {
-        const kind = err.kind === 'key' || err.kind === 'scope' ? 'chesly_key' : err.kind === 'plan' ? 'chesly_plan' : 'chesly_down';
-        this.emit({ t: 'error', kind });
-      } else {
-        this.emit({ t: 'error', kind: 'engine' });   // a JevError, or anything unexpected
+      return this.caughtError(err);
+    } finally {
+      // A whisper whose words are out and that ends with no answer is closed, so the lens is not left holding them.
+      if (this.worded && !this.whole) {
+        this.whole = true;
+        this.out({ t: 'dismiss', why: 'not_for_fidget' });
       }
-      return NOTHING;
     }
+  }
+
+  /** What a step threw, as one event and an end of nothing. */
+  private caughtError(err: unknown): TurnEnd {
+    if (this.cancelled || err instanceof Cancelled) return NOTHING;
+    if (!this.caught && !this.start.held) return NOTHING;   // a spoken line that may not have been for Fidget never takes the lens
+    if (err instanceof InboxError) {
+      const kind = err.kind === 'key' || err.kind === 'scope' ? 'chesly_key' : err.kind === 'plan' ? 'chesly_plan' : 'chesly_down';
+      this.emit({ t: 'error', kind });
+    } else {
+      this.emit({ t: 'error', kind: 'engine' });   // a JevError, or anything unexpected
+    }
+    return NOTHING;
   }
 }

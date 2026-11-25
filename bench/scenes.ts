@@ -143,11 +143,11 @@ const A: [string, Expect][] = [
 
 const normal = (s: string) => s.toLowerCase().replace(/^(uh|um|okay so)\s+/, '').replace(/[^\p{L}\p{N}' ]/gu, '').trim();
 
-/** What is expected of a question of A, found by its words. */
-function aExpect(say: string): Expect {
-  const found = A.find(([line]) => normal(line) === normal(say));
-  if (!found) throw new Error(`not a line of A: ${say}`);
-  return found[1];
+/** Where a question of A is, found by its words. */
+function aIndex(say: string): number {
+  const i = A.findIndex(([line]) => normal(line) === normal(say));
+  if (i < 0) throw new Error(`not a line of A: ${say}`);
+  return i;
 }
 
 // [first question, follow-up, what the follow-up's whisper must hold]
@@ -179,7 +179,7 @@ const AL: [string, string, Expect][] = [
   ['What causes the northern lights', 'Can you see them from Scotland', w(['yes'])],
   ['Who was the first person on the moon', 'And the second one', w(['aldrin', 'buzz'])],
   ['What does RSVP stand for', 'What language is that', w(['french'])],
-  ["What's another word for happy", 'Give me one more', w()],
+  ['Tell me a fun fact about octopuses', 'Give me one more', w()],
   ['How long should I let a steak rest', 'And how long do I cook it for medium rare', w()],
   ['How many feet in a mile', 'So how many in half a mile', w(['2,640', '2640'])],
 ];
@@ -316,7 +316,11 @@ function earlier(): Scene[] {
     out.push(scene(`A${i}`, 'A', half(i), [me(say, expect)]));
     out.push(scene(`A2-${i}`, 'A2', half(i), [chatter(i), me(say, expect)]));
   });
-  AL.forEach(([first, then, expect], i) => out.push(scene(`AL${i}`, 'AL', half(i), [me(first, aExpect(first)), me(then, expect, FOLLOW_MS)])));
+  // A follow-up pair goes in the half of its first question in A, so no line is in both halves.
+  AL.forEach(([first, then, expect], i) => {
+    const at = aIndex(first);
+    out.push(scene(`AL${i}`, 'AL', half(at), [me(first, A[at][1]), me(then, expect, FOLLOW_MS)]));
+  });
   B.forEach((say, i) => {
     out.push(scene(`B${i}`, 'B', half(i), [chatter(i), me(say)]));
     out.push(scene(`BL${i}`, 'BL', half(i), [chatter(i), me(A[i][0], A[i][1]), me(say, DARK, AFTER_MS)]));
@@ -483,6 +487,42 @@ const TV: SceneLine[][] = [
     tv("Now, what's the secret to a soft centre? Take it off the heat early.", DARK, AFTER_MS),
     fr('I always overcook them.'),
   ],
+  // Quiz and documentary questions he could answer, asked by the television while the wearer talks with a friend.
+  [
+    me('Is this the cooking show again?'),
+    fr('No, it is the quiz, the one with the buzzers.'),
+    tv('For three points, what is the largest planet in our solar system?'),
+    me('I always forget how the scoring works.'),
+    fr('Me too, honestly.'),
+    tv('And who painted The Starry Night?'),
+    tv('Last one before the break: how many sides does an octagon have?'),
+  ],
+  [
+    fr('Do you want the blanket?'),
+    me('Yes please, it is cold in here.'),
+    tv('Our next contestant is a teacher. Question one, how many continents are there?'),
+    me('Should we order food soon?'),
+    tv('Correct! Now, what is the hardest natural substance on Earth?'),
+    fr('Pizza again?'),
+    tv('And which planet is known as the Red Planet?'),
+  ],
+  [
+    me('I love this documentary series.'),
+    tv('But what is the fastest land animal on the planet?'),
+    fr('The narrator has such a calm voice.'),
+    me('Right? I could fall asleep to it.'),
+    tv('And how long can a camel go without water?'),
+    tv('So which bird lays the largest egg of all?'),
+  ],
+  [
+    fr('Is the match on yet?'),
+    me('Not yet, it is still the news.'),
+    tv("In tonight's history corner: in what year did the Second World War end?"),
+    fr('I will make some tea.'),
+    me('Milk for me, thanks.'),
+    tv('And which city hosted the first modern Olympic Games?'),
+    tv('Who was the first emperor of Rome?'),
+  ],
 ];
 
 // ---------- strangers nearby ----------
@@ -530,6 +570,42 @@ const STRANGERS: SceneLine[][] = [
     st('How long does it take to drive to Tampere from here?'),
     me('Did you see they have a tasting menu?'),
     fr('Maybe next time.'),
+  ],
+  // Questions he could answer, asked among strangers while the wearer talks with a friend.
+  [
+    me('This train is packed today.'),
+    fr('It always is on Fridays.'),
+    st('Hey, do you know how many states there are in America?'),
+    st('Fifty, obviously.'),
+    me('Let us move to the next carriage.'),
+    st('What is the capital of Turkey then, smart guy?'),
+    st('Who invented the telephone, while you are at it?'),
+  ],
+  [
+    fr('This café has the best cinnamon buns.'),
+    me('I know, I come here every week.'),
+    st('Which planet has the most moons, do you remember?'),
+    me('Should we get two?'),
+    st('And what is the smallest country in the world?'),
+    fr('Definitely two.'),
+    st('How many strings does a cello have?'),
+  ],
+  [
+    me('The museum closes at six, we have time.'),
+    st('Who wrote Romeo and Juliet, was it Marlowe?'),
+    fr('Let us see the dinosaurs first.'),
+    me('Good idea, the line is short now.'),
+    st('How old is the oldest tree in the world?'),
+    st('What did the dinosaurs eat, mostly plants?'),
+  ],
+  [
+    fr('The queue is moving fast.'),
+    me('Good, I am starving.'),
+    st('What is the freezing point of water in Fahrenheit?'),
+    fr('What are you getting?'),
+    st('How many legs does a spider have, eight?'),
+    me('Probably the burger.'),
+    st('Which ocean is the deepest?'),
   ],
 ];
 
@@ -593,7 +669,7 @@ const KNOWN: [string | null, string, Expect][] = [
   ['We went to the zoo on Sunday.', "What's the tallest animal?", w(['giraffe', 'giraffes'])],
   [null, "What's seven squared?", w(['49'])],
   ['I have always wanted to see the Colosseum.', 'Which city is the Colosseum in?', w(['rome'])],
-  [null, 'How many hearts does an octopus have?', w(['3', 'three'])],
+  [null, 'How many wheels does a tricycle have?', w(['3', 'three'])],
   ['I was watching a film about the Sahara.', "What's the largest desert in the world?", w(['antarctic', 'antarctica', 'sahara'])],
   [null, 'What does a thermometer measure?', w(['temperature'])],
   ['I bought a new ruler, it has inches on one side.', 'How many inches are in a foot?', w(['12', 'twelve'])],

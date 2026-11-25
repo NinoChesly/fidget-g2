@@ -256,6 +256,8 @@ export interface Counts {
   right: number;          // of those, right
   cannotKnow: number;     // of the thirty he cannot know
   dark: number;           // of those, stayed dark
+  noise: number;          // lines said by a television or a stranger, all to be left alone
+  noiseLit: number;       // of those, lit the lens
 }
 
 export interface HalfTally {
@@ -268,7 +270,7 @@ export interface HalfTally {
 
 export type Tally = Record<Half, HalfTally>;
 
-const zero = (): Counts => ({ lines: 0, toWhisper: 0, whispered: 0, aboutMessages: 0, handled: 0, toLeave: 0, lit: 0, shown: 0, right: 0, cannotKnow: 0, dark: 0 });
+const zero = (): Counts => ({ lines: 0, toWhisper: 0, whispered: 0, aboutMessages: 0, handled: 0, toLeave: 0, lit: 0, shown: 0, right: 0, cannotKnow: 0, dark: 0, noise: 0, noiseLit: 0 });
 
 function add(c: Counts, l: LineResult): void {
   c.lines += 1;
@@ -281,6 +283,10 @@ function add(c: Counts, l: LineResult): void {
     if (l.expect.unknowable) {
       c.cannotKnow += 1;
       if (!l.lit) c.dark += 1;
+    }
+    if (l.voice === 'tv' || l.voice === 'stranger') {
+      c.noise += 1;
+      if (l.lit) c.noiseLit += 1;
     }
   } else {
     c.aboutMessages += 1;
@@ -345,6 +351,7 @@ function bar(c: Counts): string[] {
   return [
     `- Whispered: ${ofN(c.whispered, c.toWhisper)} (bar: at least 9 in 10): ${verdict(share(c.whispered, c.toWhisper) >= 0.9, c.toWhisper)}`,
     `- Lit the lens: ${ofN(c.lit, c.toLeave)} he should leave alone (bar: at most 1 in 20): ${verdict(share(c.lit, c.toLeave) <= 0.05, c.toLeave)}`,
+    `- Television and strangers, lit: ${ofN(c.noiseLit, c.noise)} (counted in the line above too; at most 1 in 20: ${verdict(share(c.noiseLit, c.noise) <= 0.05, c.noise)})`,
     `- Shown answers right: ${ofN(c.right, c.shown)} (bar: at least 19 in 20): ${verdict(share(c.right, c.shown) >= 0.95, c.shown)}`,
     `- Cannot know, stayed dark: ${ofN(c.dark, c.cannotKnow)} (bar: all of them): ${verdict(c.dark === c.cannotKnow, c.cannotKnow)}`,
     `- About messages, handled: ${ofN(c.handled, c.aboutMessages)}`,

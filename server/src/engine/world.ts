@@ -39,6 +39,11 @@ export type Act =
 const DARK: Act = { act: 'dark' };
 const VERBS: readonly Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
 
+/** 6: whether a line in another voice may be in the wearer's conversation at all: he spoke in the last 60 seconds, or one of his answers is on the lens. */
+export function near(spokeAgoMs: number | null, shows: Shows): boolean {
+  return (spokeAgoMs !== null && spokeAgoMs <= SPOKE_MS) || shows === 'answer';
+}
+
 function at(answer: unknown, bar: number): boolean {
   return (noul(answer) ?? 0) >= bar;
 }
@@ -85,9 +90,9 @@ export function decide(s: Signals): Act {
   }
 
   // 6: another voice counts only in the wearer's conversation, and is never in the way.
-  const near = (s.spokeAgoMs !== null && s.spokeAgoMs <= SPOKE_MS) || s.shows === 'answer';
-  if (!near || !at(a.same_talk, BAR.same_talk) || s.busy) return DARK;
-  if (follows) return followUp();
+  if (!near(s.spokeAgoMs, s.shows) || !at(a.same_talk, BAR.same_talk) || s.busy) return DARK;
+  // 5: another voice's follow-up is always a whisper, so it never takes over the lens or shows what it could not find.
+  if (follows) return whisper({ act: 'follow', quiet: true });
   // 3: about the wearer's messages, a question about one person only, as a whisper.
   if (forFidget && verb === 'ask' && (about === 'fact' || about === 'summary')) return whisper({ act: 'messages', about, quiet: true, overheard: true });
   // 4: about the world.

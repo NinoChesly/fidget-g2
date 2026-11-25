@@ -39,6 +39,12 @@ export class Talk {
     return this.lines.findLast((l) => l.who === 'self')?.at ?? null;
   }
 
+  /** Lets every line in one voice go, as when another voice may no longer be heard. */
+  drop(who: Voice): void {
+    this.lines = this.lines.filter((l) => l.who !== who);
+    this.arm();
+  }
+
   clear(): void {
     this.lines = [];
     this.disarm();
