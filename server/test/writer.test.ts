@@ -387,6 +387,9 @@ describe('the writer', () => {
     expect(clean('Line one\nline two')).toBe('Line one line two');
     expect(clean('“On my way ❤️”')).toBe('On my way');
     expect(clean('«Sure»')).toBe('Sure');
+    expect(clean('-1 °C and partly cloudy.')).toBe('-1 °C and partly cloudy.');   // live-answers: a temperature below zero keeps its minus
+    expect(clean('🚆: 16:42')).toBe('16:42');
+    expect(clean('- Cloudy.')).toBe('Cloudy.');
     expect(clean('"a" and "b"')).toBe('"a" and "b"');
     expect(clean('ok 👍🏽')).toBe('ok');
     expect(clean('see you 🇫🇮')).toBe('see you');
