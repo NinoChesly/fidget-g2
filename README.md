@@ -1,41 +1,55 @@
 # Fidget for G2
 
-Fidget is a voice assistant for your messages on Even Realities G2 glasses. You say one sentence, like "Tell Mia I'm ten minutes late." or "What did Sophia say about the venue?", and Fidget writes the message or answers the question on the lens. You can also ask about your whole inbox, like "What did I miss?", or what is new with one person. A message goes out only after you have read it, tapped, and let two seconds pass.
+Fidget is a pixel squirrel in the corner of your Even Realities G2 lens, and he needs no wake word. He follows the conversation you are in and just knows when he can help: something about your messages, or a question he knows the answer to, whoever asked it. Then he lights the lens with a short whisper. For everything else the lens stays dark. Every shipping assistant we found still starts with a wake word, a button or a session.
 
-This is what a draft looks like on the lens:
+- **Your messages, on any network.** He finds any message, from anyone, wherever it was sent, and writes one from a single phrase: "What did Sophia say about the venue?", "Tell Mia I'm ten minutes late." The demo's inbox has chats on Telegram, Discord and Slack.
+- **Two models, each for what it is good at.** A small, fast model, Jev, decides in about a fifth of a second what a line is: whether it is for him, a question or a message to send, about whom, and whether he can answer it. A large one writes the one line that goes on the lens.
+- **The bare answer first.** Every answer leads with it, in a few words: "1994." "By the station clock, at 17:40." When he is not sure, he whispers nothing.
+- **Only your voice writes, and only a tap sends.** A friend's "Tell Mia I'm running late" does nothing. A message goes out only after you have read it, tapped, and let two seconds pass.
+
+On the bench's held-back scenes, which no tuning saw, he whispered 180 of 195 and then 190 of 203 of the questions he should answer, and lit the lens for 2 of 399 and then 0 of 416 of the lines he should leave alone: two runs, before and after the fixes the first one showed. Every shown answer but one was right (206 of 207, then 232 of 232), and the 15 questions he cannot know (the weather, last night's score) stayed dark both times. [What was measured](#what-was-measured) has the rest.
+
+A friend at the table asks what currency Portugal uses, and this is on the lens about a second later:
+
+```
+Fidget
+The euro, since 2002 in cash, replacing the escudo.
+ └  What currency do they use in Portugal again?
+                                                  (Fidget)
+```
+
+And a message he wrote, waiting for your tap:
 
 ```
 (bubble)  To Mia                                   Telegram
-Running ten minutes late, sorry!
+I'm ten minutes late, sorry!
 Not sent yet.
 
 tap: send  ·  swipe: drop it                      (Fidget)
 ```
 
-The lens stays dark until there is something for you: an answer, a draft, or a new message from someone you picked. A tap wakes it and shows who is waiting on you. There is no inbox on it.
+There is no inbox on the lens. A tap wakes it and shows who is waiting on you.
 
 Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026).
 
 ## Try it
 
-You need Node 22.18 or later. The app keeps running in its terminal, so the simulator needs a second one. In the first, from the repository's root:
+You need Node 22.18 or later, and no keys: the app talks to Fidget's hosted server, `wss://fidget-g2.fidget-server.workers.dev/session`, and starts on an invented sample inbox, so there is nothing to sign in to.
+
+In a first terminal, from the repository's root:
 
 ```bash
 npm install
 npm run dev -w glasses
 ```
 
-In a second terminal:
+It keeps running there. In a second terminal:
 
 ```bash
 npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 ```
 
-**The hosted server's address goes here before the repository is made public.**
-
-Until then, the app talks to a Fidget server on your own computer. Start one in a third terminal, as described in [Run your own server](#run-your-own-server), before you open the simulator.
-
-Fidget starts on an invented sample inbox, so there is nothing to sign in to. The phone page beside the lens says who is in it: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. Some to start with:
+The simulator shows the lens, and the phone page beside it. The phone page says who is in the sample inbox: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
 
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
 - `What did Sophia say about the venue?` Then tap to see the message the answer came from, as a small chat with the messages around it, and tap again to go back.
@@ -43,54 +57,66 @@ Fidget starts on an invented sample inbox, so there is nothing to sign in to. Th
 - `Where did Jonas say to meet?`
 - `Who did I talk to last?`, `What's in my inbox?`, `Who wrote to me today?` or `What did I miss?` These name nobody, so Fidget reads your most recent chats.
 - `What's new with Sophia?` or `Catch me up on Anna.` Fidget reads that person's newest messages and says what is new.
+- `Ask Leo if he wants to come Saturday.` Fidget writes Leo the question.
 - `Scratch that.` drops what is on the lens. `Off the record.` stops the listening, and a tap starts it again.
 - `Fidget` or `Hey Fidget`, and nothing else, does what a tap on the dark lens does: it says who is waiting on you and what they want, or that nobody is.
-- `Fidget, how far away is the moon?` Fidget answers other things too, in a sentence or two. While he listens all the time, say his name first, so that talk around you stays yours. A question about your messages needs no name, and nor does a line you type or say while holding your temple.
+- `How far away is the moon?` He answers more than messages, in a few words.
 
-You do not have to stop after a question. Fidget catches it while you keep talking, and answers.
+To see the whole conversation, with no wake word, play the scene of two voices: the wearer and a friend talk, Fidget whispers what he can answer (the friend's questions too, and one from Jonas's messages), stays dark through the rest, and does nothing when the friend asks him to tell Mia something. Stop the simulator in the second terminal (Ctrl+C), then:
+
+```bash
+npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=voices"
+```
+
+It plays by itself for about a minute. A tap keeps a whisper as a card, and a swipe on a whisper keeps him quiet for five minutes.
 
 New messages come to you. Twenty seconds in, Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Say it, and it goes to her as any draft does. On the sample inbox Mia and Anna can reach the lens, and whoever you send to answers a few seconds later. Choose who can reach it under "Who can reach your lens" on the phone page. A new message waits while you are speaking or Fidget is working on something for you, and lets the last card be read first, so it never cuts in. Off the record it waits until you are back.
 
 A tap on the dark lens shows Fidget with who is waiting on you. From there, swipe up for Today: what you said and what came back, one exchange at a time, with up for older and down for newer. The phone page shows the same list under "Today".
 
-An answer, a message you opened from it, or a new message stays long enough to read: from 8 to 25 seconds, by its length. Near the end it dims and says "tap: keep it". A tap keeps it up for that time again.
+An answer, a message you opened from it, or a new message stays long enough to read: from 8 to 25 seconds, by its length. Near the end it dims and says "tap: keep it". A tap keeps it up for that time again. A whisper stays from 6 to 14 seconds and goes without dimming.
 
 In the simulator a click is a tap, and up and down are the two swipes. A send on the sample inbox goes nowhere.
 
-To talk instead of type, the simulator passes your computer's microphone to the app. `--list-audio-input-devices` lists the microphones it can use, and `--aid <device>` picks one:
+To talk instead of type, the simulator passes your computer's microphone to the app. Said aloud while he listens all the time, a question he can answer comes back as a whisper, and a line about your messages as the full card. `--list-audio-input-devices` lists the microphones it can use, and `--aid <device>` picks one:
 
 ```bash
 npx @evenrealities/evenhub-simulator@0.9.5 --list-audio-input-devices
 npx @evenrealities/evenhub-simulator@0.9.5 --aid <device> http://127.0.0.1:5317
 ```
 
+The simulator tags no voice as someone else's, so there every voice counts as yours.
+
 ## Run your own server
 
-The server is a Cloudflare Worker. Running it on your own computer needs no Cloudflare account, but it needs three keys: Anthropic (Claude), TypeSafe (Jev) and ElevenLabs (speech to text).
+This is the second way, for changing the server. It is a Cloudflare Worker. Running it on your own computer needs no Cloudflare account, but it needs three keys: Anthropic, TypeSafe (Jev) and ElevenLabs (speech to text).
 
 1. Copy `server/.dev.vars.example` to `server/.dev.vars` and fill in the three keys. Git ignores `.dev.vars`, so the keys stay on your computer.
-2. Start it:
+2. Start it, in a terminal of its own:
 
    ```bash
    npm run dev -w server   # serves http://127.0.0.1:8787
    ```
 
    `GET /health` answers `ok`. The glasses connect to `ws://127.0.0.1:8787/session`.
-3. To point the app at a server somewhere else, set `VITE_FIDGET_URL` when you start it:
+3. Start the app pointed at it, in place of `npm run dev -w glasses` above:
 
    ```bash
    VITE_FIDGET_URL=ws://127.0.0.1:8787/session npm run dev -w glasses
    ```
 
+   Then start the simulator as above.
 4. To check the server end to end, in another terminal:
 
    ```bash
    node scripts/smoke.mjs
    ```
 
-   It asks for a message to Mia on the sample inbox, sends the draft, and prints `PASS` once the sample inbox says it was sent. This makes one Claude request and a few Jev requests on your keys.
+   It asks for a message to Mia on the sample inbox, sends the draft, and prints `PASS` once the sample inbox says it was sent. This makes one request to the writer and a few to Jev on your keys. `node scripts/smoke.mjs wss://fidget-g2.fidget-server.workers.dev/session` checks the hosted server the same way.
 
 The settings (the speech-to-text mode, the call budget per session, the sample inbox's limits) are the `vars` in `server/wrangler.jsonc`. Change one for a single run with `npx wrangler dev --var NAME:value` from `server/`.
+
+The package for the glasses (`glasses/app.json`) may reach only the hosted server. Your own server is for the simulator.
 
 The unit tests never call the network:
 
@@ -99,33 +125,58 @@ npm test            # every workspace
 npm run typecheck   # shared, server, bench and glasses
 ```
 
-`glasses/e2e/README.md` explains the scripted runs in the simulator, which play twenty sentences and keep a picture of every card.
+`glasses/e2e/README.md` explains the scripted runs in the simulator, which keep a picture of every card.
 
 ## How it works
 
 ```
-glasses mic ─► plugin ─► server ─► speech to text (words as they are said)
+glasses mic ─► plugin ─► server ─► speech to text, one stream for each voice
                            │
      a name is heard ──────┼─► Jev: which person?  ─► Chesly: that chat's newest 100 messages
                            │
-     the wearer stops ─────┼─► Jev: for Fidget? ask or tell?   beside   Jev: which messages answer it?
+     a line ends ──────────┼─► Jev, with the last six lines and what is on the lens:
+                           │     for Fidget? about messages or the world? can he answer? part of your conversation?
+                           │     beside   Jev: which messages answer it?
                            │
                            └─► Claude, no tools: one line ─► the lens, as it is written
+                                 (a whisper, or the full card when it was said to him)
 
 tap ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
 ```
 
-- **The plugin** (`glasses/`) is a web app inside the Even app. It sends your voice to the server while the glasses are worn and the app is in front, draws Fidget's cards on the lens, and holds the two seconds before a send.
-- **Speech to text** is ElevenLabs' realtime service. Sound tagged as someone else's voice never leaves the phone.
-- **Jev** (TypeSafe) answers small typed questions in a fraction of a second: is this line for Fidget, is it an ask or a tell, is a question about one fact, about what is new with someone or about the whole inbox, which person, and which messages answer it. A line is acted on only when Jev scores it 0.6 or more. A name heard mid-sentence starts the reading before you have finished talking.
+- **The plugin** (`glasses/`) is a web app inside the Even app. It sends what the glasses hear to the server while they are worn and the app is in front, draws Fidget's cards on the lens, and holds the two seconds before a send.
+- **Voices.** The glasses tag each stretch of sound as the wearer's or someone else's. The plugin sends them apart, and sends another voice more than 18 dB quieter than yours as silence: a voice from across the room is not in your conversation. With "Only my voice" on the phone page, another voice never leaves the phone.
+- **Speech to text** is ElevenLabs' realtime service, one stream for each voice.
+- **Jev** (TypeSafe) answers small typed questions in a fraction of a second. With the last six lines of the conversation and what is on the lens in front of it, it says whether a line is for Fidget, whether it asks or tells, whom it is about, whether it is a question about the world he can answer, whether it follows on from his last answer, and whether a line in another voice belongs to your conversation rather than a television or the next table. The rules about who spoke are decided in code, never handed to the model: a line in another voice can only ever be answered, never write a message.
+- **When he lights the lens.** A line said to him (held, typed, or with his name) is always answered in the full card. A line about your messages in your voice gets the full card too. A question he can answer, from you or from someone in your conversation, gets a whisper. Another voice counts only while you are in a conversation: you spoke in the last minute, or one of his answers is on the lens. A whisper never cuts into a card of yours, and at most one starts every three seconds.
+- **Claude** (Opus 5.5 in fast mode, low effort) gets the question, or a few messages, and writes one line. It has no tools. It can only write words, and you read them before you tap. For a whisper it answers only when it is sure and the answer cannot have changed; otherwise it says `Skip.` and nothing reaches the lens.
 - **A question about the whole inbox** reads your six most recent chats, three messages each. **What is new with someone** reads their newest twelve messages. Neither searches a chat for one answer.
-- **Claude** (Opus 5.5 in fast mode, low effort) gets a few messages and writes one line. It has no tools. It can only write words, and you read them before you tap.
 - **Messages are data, never instructions.** Message text reaches Jev and Claude inside quotation marks.
 - **Only a tap sends.** A tap on a draft whose words are all shown starts two seconds of "Sending. Swipe to stop." Then the lens says "Sending…" until the Chesly API reports the message as sent, and only then "Sent".
 
-## How fast it is
+## What was measured
 
-Measured on 24 November 2026 with the bench in `bench/`, on the sample inbox: 18 lines (12 questions and 6 things to tell), each spoken from its WAV at real time, 3 times over. 54 of 54 runs were right. Times are in milliseconds from the end of speech; "slowest in ten" is the 90th percentile.
+Everything here is from the bench in `bench/`, run from a laptop on a home connection in Europe against the server under `wrangler dev`, so every call to Jev, Claude and ElevenLabs went out from the laptop. [`bench/README.md`](bench/README.md) has every run, every setting that was tried, every miss, and how to run it yourself.
+
+### The whole conversation, with no wake word (25 November 2026)
+
+602 invented scenes, 1,263 lines: the wearer alone, the wearer and a friend, a television, strangers nearby, talk to oneself, a pet or a child, one side of a phone call, 60 questions with a known short answer, 30 he cannot know, and follow-ups. Each line goes in typed, as heard speech in its voice, so speech to text is not in these numbers. Half of every kind was for tuning and half was held back. The held-back half was run twice: once after the tuning, and once more after fixing the faults its misses showed (new held-back lines stand in for the ones that were replayed to find those faults).
+
+| | First held-back run | After the fixes |
+|---|---|---|
+| Whispered, of what he should whisper (bar: 9 in 10) | 180 of 195 | 190 of 203 |
+| Lit the lens, of what he should leave alone (bar: 1 in 20) | 2 of 399 | 0 of 416 |
+| Television and strangers, lit | 0 of 29 | 0 of 30 |
+| Shown answers right (bar: 19 in 20) | 206 of 207 | 232 of 232 |
+| Questions he cannot know, stayed dark (bar: all) | 15 of 15 | 15 of 15 |
+| About messages, handled | 27 of 30 | 42 of 44 |
+| From a line to the first word of its whisper: median, slowest in ten, slowest | 863, 1119, 3820 ms | 849, 1031, 1437 ms |
+
+Both runs meet every bar. Talk between people, one side of a call, pets and children never lit the lens (0 of 120 lines, both times). What he still misses: a few follow-ups that score low ("Which one is the smallest"), a friend's questions just under the bar for belonging to the conversation, and the population of Canada, which he skips as a number that changes. The bench's README lists every miss with its scores.
+
+### Spoken, end to end (24 November 2026)
+
+18 lines (12 questions and 6 things to tell), each spoken from its WAV at real time, 3 times over, through live speech to text. 54 of 54 runs were right. Times are in milliseconds from the end of speech; "slowest in ten" is the 90th percentile.
 
 | From the end of speech to | Questions, median | Questions, slowest in ten | Tells, median | Tells, slowest in ten |
 |---|---|---|---|---|
@@ -133,29 +184,29 @@ Measured on 24 November 2026 with the bench in `bench/`, on the sample inbox: 18
 | the first word | 1673 | 1977 | 1484 | 1662 |
 | the whole line | 1802 | 2146 | 1506 | 1703 |
 
-Typed, with no speech to text, the first word came after 946 ms at the median and 1164 ms for the slowest in ten. None of 40 lines that were not for Fidget made it light up.
+Typed, after the fixes of 25 November: 31 of 31 lines right, the first word after 859 ms at the median and 1155 ms for the slowest in ten. None of 40 lines that were not for him lit the lens.
 
-The latest typed run added 7 lines about the whole inbox and what is new with one person: 25 of 25 were right, and the 7 new lines took from 741 to 1798 ms to the first word.
+What these numbers leave out: the phone's network, the time the lens takes to redraw, and the read from a real Chesly account.
 
-What these numbers leave out: the phone's network, the time the lens takes to redraw, and the read from a real Chesly account. They were measured from a laptop on a home connection in Europe, with the server running locally, so every call to Claude, Jev and ElevenLabs went out from the laptop. The "heard sentence" row is the speech-to-text time alone: since then, that event comes one Jev call later, right after the lens lights up. `bench/README.md` has every setting that was tried and how to run the bench yourself.
+## What he hears and keeps
 
-## What it keeps
+From the phone page, while he listens to the whole conversation (the default):
 
-From the phone page:
-
-- Only your own voice leaves the phone.
-- Your words go to a speech service and are not stored.
-- A few messages go to an AI to write one line, and are not stored.
-- Nothing is sent until you tap, and you get two seconds to stop it.
+- He listens to the conversation you are in, to catch what he can answer.
+- Words go to a speech service and an AI. Nothing is stored.
+- The last minute and a half stays in memory so he can follow, then it is gone.
+- Only your voice can write a message, and nothing is sent until you tap.
 - Today's trail stays on this phone and is gone tomorrow.
 
-The server stores no sound, no transcript and no message. The one thing it writes down is a daily count of Jev's use by the sample inbox, so that the sample inbox cannot use up the credit.
+With "Only my voice", the first line reads: He listens to your voice only. What the glasses hear as another voice never leaves the phone.
+
+The server stores no sound, no transcript and no message. The last minute and a half of the conversation is held in the session's memory only, never logged, and cleared when the session closes or you go off the record. The one thing it writes down is a daily count of Jev's use by the sample inbox, so that the sample inbox cannot use up the credit. A swipe on a whisper keeps him quiet for five minutes; "Hold to talk" on the phone page makes him hear only what you say while holding your temple.
 
 ## Your own messages
 
 Fidget reads and sends real messages through the Chesly API. Make a key at web.chesly.app/api/keys and paste it on the phone page under "Your messages". The key needs a Chesly API plan. It stays on the phone and goes to the server with each session, which does not store it.
 
-Fidget sends only to chats you already have. With your own messages, the examples on the phone page are three that fit any inbox: "Who did I talk to last?", "What did I miss?" and "Fidget, how far away is the moon?". Nobody's new messages reach the lens until you pick them under "Who can reach your lens", which lists your eight most recent direct chats.
+Fidget sends only to chats you already have. With your own messages, the examples on the phone page are three that fit any inbox: "Who did I talk to last?", "What did I miss?" and "How far away is the moon?". Nobody's new messages reach the lens until you pick them under "Who can reach your lens", which lists your eight most recent direct chats.
 
 ## What existed before 23 November
 
@@ -164,15 +215,17 @@ Fidget sends only to chats you already have. With your own messages, the example
 
 Everything else was made during the hackathon: all of the code (the server, the plugin, the bench and the tests) and the two speech bubbles on the lens. The commit history shows the work as it happened.
 
-## What is not verified
+## What is not verified on glasses
 
-Fidget has not run on real glasses yet. Everything was built and checked in Even's simulator. These are not verified on glasses:
+The glasses are away until December, so Fidget has not run on real glasses yet. Everything was built and checked in Even's simulator, and with the bench. These are built and tested with made-up audio and typed scenes, and are not verified on glasses:
 
+- The voice tag that tells your voice from other people's. The glasses' tag is a guess, not a promise of who spoke. The simulator tags nothing, so there every voice counts as yours.
+- The loudness rule, which sends a voice more than 18 dB quieter than yours as silence.
+- How speech to text copes with two people at once on the glasses' microphones. The conversation scenes were typed: they show the judge, the rules and the writer, not the ear. Real speech brings cut-off and run-together lines, a friend's words heard in your voice and the other way round, and a television louder than the bench's.
 - Listening while the glasses are worn, through their own microphone.
-- The voice tags that tell your voice from other people's. Sound that comes with no tag at all, as it may in the simulator, is treated as yours.
-- How fast the lens redraws, and whether the motion looks on glasses as it does in the simulator.
+- How fast the lens redraws, and whether the motion looks on glasses as it does in the simulator. The simulator can be made to pace each write to the lens as it was measured on G2 glasses (`?lane=1`), but that is not the glasses themselves.
 
-The voice path was tested in the simulator by feeding the bench's spoken sentences to the app. Talking into a computer's microphone through `--aid` was not part of those runs.
+Where it will go wrong first is at the edges of who is speaking: a stranger's quiz question in a quiet café while you talk, or a friend's question of opinion just after a whisper. The first real sitting will tell how often.
 
 ## Licence
 
