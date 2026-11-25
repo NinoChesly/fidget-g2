@@ -1134,8 +1134,8 @@ function replySection(lines: LineResult[]): string[] {
   ];
 }
 
-/** zone: the wearer's zone the run sent in its hellos. */
-export interface ReportMeta { url: string; at: string; quietMs: number; zone?: string }
+/** zone: the wearer's zone the run sent in its hellos. census: all the scenes there are, counted at the end of the report. */
+export interface ReportMeta { url: string; at: string; quietMs: number; zone?: string; census?: Scene[] }
 
 /** The report's line on the wearer's zone, with the clock there when the run ended. */
 function zoneText(meta: ReportMeta): string {
@@ -1166,7 +1166,60 @@ export function report(results: SceneResult[], meta: ReportMeta): string {
     if (x.errors.length > 0) out.push('', `Scenes that could not be played: ${x.errors.join('; ')}.`);
     out.push('', `### Every line missed (${x.misses.length})`, '', ...(x.misses.length === 0 ? ['None.'] : x.misses.map(missText)));
   }
+  if (meta.census) out.push('', ...censusText(meta.census));
   return `${out.join('\n')}\n`;
+}
+
+// ---------- what the scenes hold ----------
+
+/** A kind's scenes in one half: how many, their lines, and the lines whose expected end the writer writes. */
+export interface KindCount { scenes: number; lines: number; whispers: number; answers: number; drafts: number }
+
+/** What a set of scenes holds: per kind and half, in all, and the kinds whose drafts wait as on the lens. */
+export interface Census { kinds: Partial<Record<SceneKind, Record<Half, KindCount>>>; all: Record<Half, KindCount>; keeps: SceneKind[] }
+
+const none = (): KindCount => ({ scenes: 0, lines: 0, whispers: 0, answers: 0, drafts: 0 });
+
+export function census(scenes: Scene[]): Census {
+  const c: Census = { kinds: {}, all: { tune: none(), held: none() }, keeps: [] };
+  for (const s of scenes) {
+    const kind = (c.kinds[s.kind] ??= { tune: none(), held: none() });
+    for (const n of [kind[s.half], c.all[s.half]]) {
+      n.scenes += 1;
+      n.lines += s.lines.length;
+      n.whispers += s.lines.filter((l) => l.expect.do === 'whisper').length;
+      n.answers += s.lines.filter((l) => l.expect.do === 'answer').length;
+      n.drafts += s.lines.filter((l) => l.expect.do === 'draft').length;
+    }
+    if (s.keeps && !c.keeps.includes(s.kind)) c.keeps.push(s.kind);
+  }
+  return c;
+}
+
+const both = (n: Record<Half, KindCount>, key: keyof KindCount) => n.tune[key] + n.held[key];
+const num = (n: number) => n.toLocaleString('en-US');
+
+/** The census as the report prints it: the counts the bench's README takes. */
+export function censusText(scenes: Scene[]): string[] {
+  const c = census(scenes);
+  const row = (r: string[]) => `| ${r.join(' | ')} |`;
+  const head = ['kind', 'scenes', 'lines', 'tuning: scenes, lines', 'held back: scenes, lines', 'whispers', 'full answers', 'drafts'];
+  const rows = (Object.keys(KIND_NAMES) as SceneKind[]).flatMap((kind) => {
+    const n = c.kinds[kind];
+    if (!n) return [];
+    return [row([`${kind}: ${KIND_NAMES[kind]}`, num(both(n, 'scenes')), num(both(n, 'lines')), `${num(n.tune.scenes)}, ${num(n.tune.lines)}`, `${num(n.held.scenes)}, ${num(n.held.lines)}`,
+      num(both(n, 'whispers')), num(both(n, 'answers')), num(both(n, 'drafts'))])];
+  });
+  const writes = both(c.all, 'whispers') + both(c.all, 'answers') + both(c.all, 'drafts');
+  return [
+    '## What scenes.ts holds',
+    '',
+    `${num(both(c.all, 'scenes'))} scenes and ${num(both(c.all, 'lines'))} lines: ${num(c.all.tune.scenes)} scenes (${num(c.all.tune.lines)} lines) for tuning and ${num(c.all.held.scenes)} (${num(c.all.held.lines)} lines) held back.`,
+    `Lines whose expected end the writer writes, in a whole run: ${num(writes)} (${num(both(c.all, 'whispers'))} whispers, ${num(both(c.all, 'answers'))} full answers and ${num(both(c.all, 'drafts'))} drafts); promises kept, lines said beside a waiting draft and hedges ask it more.`,
+    `Kinds whose drafts wait, as on the lens: ${c.keeps.join(', ')}. \`--kind\` takes: ${Object.keys(KIND_NAMES).join(', ')}.`,
+    '',
+    row(head), row(head.map(() => '---')), ...rows,
+  ];
 }
 
 /** The scenes of the given kinds and half ('all' for both). */

@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_CHATS } from '../../server/src/inbox/sample-data.ts';
 import { hasWord } from '../client.ts';
-import { afternoonZone, clockIn, report, zoneOf } from '../conversation.ts';
+import { afternoonZone, census, censusText, clockIn, report, zoneOf } from '../conversation.ts';
 import { LINES, RUN_ON, TYPED_LINES } from '../lines.ts';
-import { SCENES } from '../scenes.ts';
+import { KIND_NAMES, SCENES, type Scene } from '../scenes.ts';
 
 const EM_DASH = String.fromCharCode(0x2014);
 
@@ -100,5 +100,46 @@ describe('the held-back half', () => {
       expect(new Set(where.map((x) => x.half)), say).toEqual(new Set(['held']));
     }
     for (const words of ['get the money', 'draught', 'swap seats']) expect(prompts, words).not.toContain(words);
+  });
+});
+
+describe('the counts the report prints', () => {
+  it('count each kind\'s scenes and lines in each half, and the lines the writer writes', () => {
+    const two: Scene[] = [
+      { id: 'x0', kind: 'F', half: 'tune', lines: [{ voice: 'wearer', pause: 0, say: 'a', expect: { do: 'answer', person: null, holds: [] } }, { voice: 'wearer', pause: 0, say: 'b', expect: { do: 'nothing' } }] },
+      { id: 'x1', kind: 'F', half: 'held', lines: [{ voice: 'wearer', pause: 0, say: 'c', expect: { do: 'draft', person: 'Mia Korhonen', holds: [] } }] },
+      { id: 'x2', kind: 'sends', half: 'held', keeps: true, lines: [{ voice: 'friend', pause: 0, say: 'd', expect: { do: 'whisper', holds: [] } }] },
+    ];
+    const c = census(two);
+    expect(c.kinds.F).toEqual({ tune: { scenes: 1, lines: 2, whispers: 0, answers: 1, drafts: 0 }, held: { scenes: 1, lines: 1, whispers: 0, answers: 0, drafts: 1 } });
+    expect(c.all).toEqual({ tune: { scenes: 1, lines: 2, whispers: 0, answers: 1, drafts: 0 }, held: { scenes: 2, lines: 2, whispers: 1, answers: 0, drafts: 1 } });
+    expect(c.keeps).toEqual(['sends']);
+    const text = censusText(two).join('\n');
+    expect(text).toContain('3 scenes and 4 lines: 1 scenes (2 lines) for tuning and 2 (2 lines) held back.');
+    expect(text).toContain('| F: about messages, alone | 2 | 3 | 1, 2 | 1, 1 | 0 | 1 | 1 |');
+    expect(text).not.toContain('| A:');
+  });
+
+  it('cover every kind of scenes.ts, sum to its whole, and name the kinds --kind takes and those whose drafts wait', () => {
+    const c = census(SCENES);
+    for (const kind of Object.keys(KIND_NAMES) as (keyof typeof KIND_NAMES)[]) expect(c.kinds[kind], kind).toBeDefined();
+    const sum = (h: 'tune' | 'held', key: 'scenes' | 'lines') => Object.values(c.kinds).reduce((n, k) => n + k[h][key], 0);
+    for (const h of ['tune', 'held'] as const) {
+      expect(c.all[h].scenes).toBe(SCENES.filter((s) => s.half === h).length);
+      expect(c.all[h].scenes).toBe(sum(h, 'scenes'));
+      expect(c.all[h].lines).toBe(sum(h, 'lines'));
+    }
+    expect(c.keeps).toEqual(['edits', 'sends', 'arrives']);
+    const text = censusText(SCENES).join('\n');
+    expect(text).toContain('`--kind` takes: A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, live, followup, again, after, replies, context, edits, sends, promises, reply, arrives.');
+    expect(text).toContain(`${SCENES.length.toLocaleString('en-US')} scenes and `);
+    expect(text).not.toContain(EM_DASH);
+  });
+
+  it('end the scenes report when the run gives all the scenes', () => {
+    const text = report([], { url: 'ws://x', at: 'x', quietMs: 5000, zone: 'UTC', census: SCENES });
+    expect(text.trimEnd().split('\n').at(-1)).toMatch(/^\| arrives: /);
+    expect(text).toContain('## What scenes.ts holds');
+    expect(report([], { url: 'ws://x', at: 'x', quietMs: 5000 })).not.toContain('What scenes.ts holds');
   });
 });

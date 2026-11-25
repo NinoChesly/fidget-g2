@@ -3,6 +3,7 @@
 //   npm run bench -w bench -- [--typed] [--audio] [--url ws://127.0.0.1:8787/session] [--repeat 3] [--tag name] [--zone Etc/GMT+7]
 //   npm run bench -w bench -- --account --lines <file.json>     (the key comes from CHESLY_API_KEY)
 //   npm run bench -w bench -- --scenes [--kind friend,tv] [--half tune|held|all] [--parallel 1] [--quiet 5000] [--url ...] [--tag name] [--zone ...]
+//   npm run bench -w bench -- --census     (what scenes.ts holds, per kind and half, as the end of every scenes report prints it)
 //
 // Zone: the wearer's zone every hello sends, in which the sample inbox's times and plans and the writer's clock are read. By
 // default a zone where it is mid-afternoon now, so runs at any hour compare; the report and the result file say which.
@@ -28,7 +29,7 @@ import { parseArgs } from 'node:util';
 import type { Person, ServerEvent } from '@fidget/shared';
 import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
 import { ABOUT_FIDGET, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED, type Line, type RunOn } from './lines.ts';
-import { clockIn, isKind, pick, playAll, report, tally, zoneOf, type PlayOptions } from './conversation.ts';
+import { censusText, clockIn, isKind, pick, playAll, report, tally, zoneOf, type PlayOptions } from './conversation.ts';
 import { KIND_NAMES, SCENES } from './scenes.ts';
 import { summarize } from './stats.ts';
 
@@ -397,7 +398,7 @@ async function runScenes(url: string, repeat: number, tag: string | undefined, o
   const results = await playAll(scenes, options, parallel, (r) => process.stdout.write(r.error ? 'e' : r.lines.every((l) => l.ok) ? '.' : 'x'));
   process.stdout.write('\n');
   const at = new Date().toISOString();
-  const text = report(results, { url, at, quietMs, zone: o.zone });
+  const text = report(results, { url, at, quietMs, zone: o.zone, census: SCENES });
   const base = resultBase('scenes', tag);
   writeFileSync(`${base}.json`, `${JSON.stringify({ at, url, zone: o.zone, quietMs, parallel, results, tally: tally(results) }, null, 2)}\n`);
   writeFileSync(`${base}.md`, text);
@@ -434,8 +435,13 @@ async function main(): Promise<void> {
       parallel: { type: 'string', default: '1' },
       quiet: { type: 'string', default: String(SCENE_QUIET_MS) },
       zone: { type: 'string' },
+      census: { type: 'boolean', default: false },
     },
   });
+  if (values.census) {
+    console.log(censusText(SCENES).join('\n'));
+    return;
+  }
   const repeat = Number(values.repeat);
   if (!Number.isInteger(repeat) || repeat < 1) throw new Error('--repeat must be a whole number of 1 or more');
   const url = values.url;
