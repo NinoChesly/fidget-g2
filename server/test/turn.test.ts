@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
-import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { Turn, type Around, type Before, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { InboxError, type InboxPerson } from '../src/inbox/types';
 import { JevError } from '../src/jev/client';
 import {
@@ -120,8 +120,8 @@ describe('a turn', () => {
   it('does not send to the person on the lens when the line names someone the inbox does not have', async () => {
     const sophia = await samplePerson('s_sophia');
     const { deps, events, writer, jev } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 'none' }, words: ["I'm late."] });
-    expect(await new Turn(deps, start({ lens: sophia })).final("Tell Mikko I'm late.")).toEqual({ kind: 'nothing' });
-    expect(events).toEqual([{ t: 'catch', kind: 'tell' }, { t: 'heard', text: "Tell Mikko I'm late.", final: true }, { t: 'notfound', person: null }]);
+    expect(await new Turn(deps, start({ lens: sophia, held: true })).final("Tell Mikko I'm late.")).toEqual({ kind: 'nothing' });
+    expect(events.slice(-2)).toEqual([{ t: 'catch', kind: 'tell' }, { t: 'notfound', person: null }]);
     expect(writer.jobs).toHaveLength(0);
     // the judge was offered the lens person, and said the line does not mean her
     expect(Object.keys(jev.calls[0].questions.person.criteria ?? {})).toEqual(['s_sophia', 'none']);
@@ -149,11 +149,20 @@ describe('a turn', () => {
     expect(events.at(-1)).toMatchObject({ t: 'answer', person: { name: 'Jonas Berg' } });
   });
 
-  it('says it could not tell who', async () => {
-    const { deps, events } = rig({ judge: { for_fidget: 0.9, verb: 'tell', person: 'none' }, words: ['x'] });
-    const end = await new Turn(deps, start()).final('tell them I am on my way');
+  it('says it could not tell who, for a line spoken to him', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.9, verb: 'tell', person: 'none', named: 0.9 }, words: ['x'] });
+    const end = await new Turn(deps, start()).final('Fidget, tell them I am on my way');
     expect(end).toEqual({ kind: 'nothing' });
-    expect(events).toEqual([{ t: 'catch', kind: 'tell' }, { t: 'heard', text: 'tell them I am on my way', final: true }, { t: 'notfound', person: null }]);
+    expect(events).toEqual([{ t: 'catch', kind: 'tell' }, { t: 'heard', text: 'Fidget, tell them I am on my way', final: true }, { t: 'notfound', person: null }]);
+  });
+
+  it('ends dark, with no word, when no person can be told from an overheard line', async () => {
+    for (const [line, verb] of [['tell them I am on my way', 'tell'], ['What did the doctor say?', 'ask']] as const) {
+      const { deps, events, writer } = rig({ judge: { for_fidget: 0.9, verb, person: 'none' }, words: ['x'] });
+      expect(await new Turn(deps, start()).final(line)).toEqual({ kind: 'nothing' });
+      expect(events).toEqual([]);
+      expect(writer.jobs).toHaveLength(0);
+    }
   });
 
   it('takes the person talked to most recently when two match and Jev cannot tell', async () => {
@@ -525,7 +534,7 @@ describe('a question about anything', () => {
     expect(b.writer.jobs[0].kind).toBe('tell');
   });
 
-  it('leaves a line that was only overheard as not for Fidget, however sure the judge is', async () => {
+  it('leaves an overheard line the judge does not read as a question about the world dark, however sure it is of the rest', async () => {
     const { deps, events, writer } = rig({ judge: { ...worldJudge(), for_fidget: 0.95 } });
     expect(await new Turn(deps, start()).final('How tall is the Eiffel Tower?')).toEqual({ kind: 'nothing' });
     expect(events).toEqual([]);
@@ -548,11 +557,11 @@ describe('a question about anything', () => {
     expect(writer.jobs[0]).toMatchObject({ kind: 'chat', question: 'How far away is the moon?' });
   });
 
-  it("tells whoever asks how surely each judged line spoke to him by name", async () => {
-    const { deps, events } = rig({ judge: { ...worldJudge(), named: 0.4 } });
-    const named: (number | null)[] = [];
-    await new Turn({ ...deps, judged: (p) => named.push(p) }, start()).final('Fidget is a funny name for an assistant.');
-    expect(named).toEqual([0.4]);
+  it("tells whoever asks the judge's scores for each judged line", async () => {
+    const { deps, events } = rig({ judge: { ...worldJudge(), named: 0.4, answerable: 0.2 } });
+    const scores: unknown[] = [];
+    await new Turn({ ...deps, judged: (p) => scores.push(p) }, start()).final('Fidget is a funny name for an assistant.');
+    expect(scores).toEqual([{ named: 0.4, for_fidget: 0.3, answerable: 0.2, same_talk: null, follows: null }]);
     expect(events).toEqual([]);
   });
 
@@ -631,11 +640,11 @@ describe('a question caught while the wearer keeps talking', () => {
     expect(cuts).toEqual([{ words: ['What', 'did', 'Sophia', 'say', 'about', 'the', 'venue?'], question: 'What did Sophia say about the venue?' }]);
   });
 
-  it('asks nothing before a person is known', async () => {
-    const { deps, jev } = rig({ ...sophia, partial: { for_fidget: 0.9, person: 'none' }, cut: { at: 'What did she say about the venue?', p: 0.95 } });
+  it('asks nothing before a person is known, unless the words open or hold a question', async () => {
+    const { deps, jev } = rig({ ...sophia, partial: { for_fidget: 0.9, person: 'none' }, cut: { at: 'She said the venue is lovely,', p: 0.95 } });
     const { cuts, cut } = cutter();
     const turn = new Turn(deps, start({ cut }));
-    turn.partial('What did she say about the venue? Anyway');
+    turn.partial('She said the venue is lovely, anyway');
     await settle();
     expect(cutCalls(jev)).toHaveLength(0);
     expect(cuts).toEqual([]);
@@ -712,5 +721,194 @@ describe('a question caught while the wearer keeps talking', () => {
     expect(await new Turn(deps, start({ after: 'What did Sophia say about the venue?' })).final('Anyway, I was thinking we could leave early.')).toEqual({ kind: 'nothing' });
     expect(events).toEqual([]);
     expect(writer.jobs).toHaveLength(0);
+  });
+});
+
+describe('a whisper', () => {
+  const quietStart = (over: Partial<TurnStart> = {}, around: Partial<Around> = {}): TurnStart => start({
+    around: () => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, whisperAgoMs: null, before: null, ...around }),
+    ...over,
+  });
+  const JONAS = { judge: { for_fidget: 0.95, verb: 'ask' as const, person: 's_jonas', same_talk: 0.9 }, scan: { 'Meet by the station clock at 17:40': 0.95 } };
+
+  it('answers a question about the world nobody asked him with exactly whisper, words and a quiet answer', async () => {
+    const { deps, events, writer, inbox } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, words: ['About 384,000', 'About 384,000 km.'] });
+    const turn = new Turn(deps, quietStart());
+    expect(await turn.final('How far away is the moon?')).toEqual({ kind: 'answer', person: null });
+    expect(events).toEqual([
+      { t: 'whisper', asked: 'How far away is the moon?' },
+      { t: 'words', text: 'About 384,000' },
+      { t: 'words', text: 'About 384,000 km.' },
+      { t: 'answer', text: 'About 384,000 km.', person: null, source: null, quiet: true },
+    ]);
+    expect(writer.jobs[0]).toMatchObject({ question: 'How far away is the moon?' });
+    expect(inbox.reads).toEqual([]);
+    expect(turn.quiet).toBe(true);
+    expect(turn.answered).toEqual({ question: 'How far away is the moon?', answer: 'About 384,000 km.', quiet: true, topic: 'world', person: null });
+  });
+
+  it('sends words before the answer even when the writer handed none over', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, writes: [{ result: { ok: true, text: '1994.' } }] });
+    await new Turn(deps, quietStart()).final('When did the Channel Tunnel open?');
+    expect(events.map((e) => e.t)).toEqual(['whisper', 'words', 'answer']);
+    expect(events[1]).toEqual({ t: 'words', text: '1994.' });
+  });
+
+  it('starts nothing when the session refuses the whisper', async () => {
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, words: ['1994.'] });
+    expect(await new Turn(deps, quietStart({ whisper: () => false })).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+    expect(writer.jobs).toHaveLength(0);
+  });
+
+  it('sends nothing at all when the write fails, is declined, or the judge fails', async () => {
+    for (const result of [{ ok: false, why: 'failed' }, { ok: false, why: 'declined' }] as const) {
+      const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, writes: [{ result }] });
+      expect(await new Turn(deps, quietStart()).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
+      expect(events).toEqual([]);
+    }
+    const { deps, events } = rig({ throws: new JevError('down') });
+    expect(await new Turn(deps, quietStart({ voice: 'other' })).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+  });
+
+  it('sends nothing more once stopped', async () => {
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, writes: [{ hold: true, words: ['1994.'] }] });
+    const turn = new Turn(deps, quietStart());
+    const done = turn.final('When did the Channel Tunnel open?');
+    while (writer.jobs.length === 0) await settle();
+    turn.cancel();
+    writer.release();
+    expect(await done).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+  });
+
+  it('answers a question about the wearer\'s messages in another voice as a whisper, with its person and source', async () => {
+    const { deps, events, writer } = rig({ ...JONAS, words: ['By the station clock, at 17:40.'] });
+    const end = await new Turn(deps, quietStart({ voice: 'other' })).final('Where did Jonas say to meet?');
+    expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_jonas' } });
+    expect(events.map((e) => e.t)).toEqual(['whisper', 'words', 'answer']);
+    expect(events[0]).toEqual({ t: 'whisper', asked: 'Where did Jonas say to meet?' });
+    expect(events[2]).toMatchObject({ t: 'answer', quiet: true, text: 'By the station clock, at 17:40.', person: { chat: 's_jonas' }, source: { text: 'Meet by the station clock at 17:40' } });
+    expect(writer.jobs[0].kind).toBe('ask');
+  });
+
+  it('ends dark for a question in another voice when nothing is found or nobody can be told', async () => {
+    const none = rig({ ...JONAS, scan: {}, words: ['x'] });
+    expect(await new Turn(none.deps, quietStart({ voice: 'other' })).final('Where did Jonas say to meet?')).toEqual({ kind: 'nothing' });
+    expect(none.events).toEqual([]);
+    const nobody = rig({ judge: { ...JONAS.judge, person: 'none' }, words: ['x'] });
+    expect(await new Turn(nobody.deps, quietStart({ voice: 'other' })).final('What did the doctor say?')).toEqual({ kind: 'nothing' });
+    expect(nobody.events).toEqual([]);
+  });
+
+  it('asks whether another voice belongs to the conversation, and only for another voice', async () => {
+    const a = rig({ ...JONAS, words: ['x'] });
+    await new Turn(a.deps, quietStart({ voice: 'other' })).final('Where did Jonas say to meet?');
+    expect(a.jev.calls.find((c) => 'verb' in c.questions)?.questions).toHaveProperty('same_talk');
+    const b = rig({ ...JONAS, words: ['x'] });
+    await new Turn(b.deps, quietStart()).final('Where did Jonas say to meet?');
+    expect(b.jev.calls.find((c) => 'verb' in c.questions)?.questions).not.toHaveProperty('same_talk');
+  });
+
+  it('another voice never shows a catch while its line comes in, and his name in it wakes nothing', async () => {
+    const { deps, events, jev } = rig({ partial: { for_fidget: 0.95, person: 's_sophia' } });
+    const turn = new Turn(deps, quietStart({ voice: 'other' }));
+    turn.partial('What did Sophia say about');
+    await settle();
+    expect(events).toEqual([]);
+    const calls = jev.calls.length;
+    expect(await new Turn(deps, quietStart({ voice: 'other' })).final('Fidget.')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+    expect(jev.calls).toHaveLength(calls);
+  });
+
+  it('a whisper overheard in the wearer\'s voice after a catch went out is answered in the card', async () => {
+    const { deps, events } = rig({ partial: { for_fidget: 0.9, person: 's_sophia' }, judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, words: ['1994.'] });
+    const turn = new Turn(deps, quietStart());
+    turn.partial('Did Sophia know when');
+    await settle();
+    await turn.final('Did Sophia know when the Channel Tunnel opened?');
+    expect(events.at(-1)).toEqual({ t: 'answer', text: '1994.', person: null, source: null });
+    expect(kinds(events)).not.toContain('whisper');
+  });
+});
+
+describe('a follow-up', () => {
+  const before = (over: Partial<Before> = {}): Before => ({ question: 'Who wrote Dune?', answer: 'Frank Herbert.', quiet: true, topic: 'world', person: null, ...over });
+  const after = (b: Before, over: Partial<TurnStart> = {}): TurnStart => start({
+    around: () => ({ talk: [], shows: 'answer', spokeAgoMs: 5_000, hushed: false, busy: false, whisperAgoMs: 5_000, before: b }),
+    ...over,
+  });
+
+  it('is judged with the question and answer before it in front of it', async () => {
+    const { deps, jev } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none' } });
+    await new Turn(deps, after(before())).final('And who directed the film?');
+    const q = jev.calls[0].questions.follows;
+    expect(q.instructions).toContain('«Who wrote Dune?»');
+    expect(q.instructions).toContain('«Frank Herbert.»');
+  });
+
+  it('about the world: answered in the style of the answer before it, and the writer gets that question and answer', async () => {
+    for (const voice of ['self', 'other'] as const) {
+      const { deps, events, writer } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', follows: 0.9, same_talk: 0.9 }, words: ['Denis Villeneuve.'] });
+      await new Turn(deps, after(before(), { voice })).final('And who directed the film?');
+      expect(kinds(events)).toEqual(['whisper', 'words', 'answer']);
+      expect(writer.jobs[0]).toMatchObject({ question: 'And who directed the film?', before: { question: 'Who wrote Dune?', answer: 'Frank Herbert.' } });
+    }
+    const card = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', follows: 0.9 }, words: ['Denis Villeneuve.'] });
+    await new Turn(card.deps, after(before({ quiet: false }))).final('And who directed the film?');
+    expect(kinds(card.events)).toEqual(['catch', 'heard', 'step', 'words', 'answer']);
+    expect(card.events.at(-1)).toEqual({ t: 'answer', text: 'Denis Villeneuve.', person: null, source: null });
+  });
+
+  it('about a person\'s messages: asks that person\'s chat, in the style before it', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const { deps, events, writer } = rig({
+      judge: { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9 }, scan: { 'My train gets in at 16:42, platform 3': 0.9 }, words: ['Platform 3.'],
+    });
+    const end = await new Turn(deps, after(before({ question: 'When does Sophia\'s train get in?', answer: 'At 16:42.', quiet: false, topic: 'person', person: sophia }))).final('And which platform?');
+    expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
+    expect(writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind', question: 'And which platform?', before: { question: 'When does Sophia\'s train get in?', answer: 'At 16:42.' } });
+    expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_sophia' } });
+    expect(events.at(-1)).not.toHaveProperty('quiet');
+  });
+
+  it('a line that does not follow on is judged as any other', async () => {
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', follows: 0.3 }, words: ['x'] });
+    expect(await new Turn(deps, after(before())).final('Anyway, shall we go?')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+    expect(writer.jobs).toHaveLength(0);
+  });
+});
+
+describe('a question about the world caught while the wearer keeps talking', () => {
+  it('is taken early with no person to know first, and whispered', async () => {
+    const { deps, jev } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, cut: { at: 'How far away is the moon?', p: 0.85 }, words: ['About 384,000 km.'] });
+    const cuts: string[] = [];
+    const turn = new Turn(deps, start({ cut: (_w, q) => cuts.push(q) }));
+    turn.partial('How far away is the moon? Anyway, I was');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(jev.calls.filter((c) => 'cut' in c.questions)).toHaveLength(1);
+    expect(cuts).toEqual(['How far away is the moon?']);
+    expect(await turn.final('How far away is the moon?')).toEqual({ kind: 'answer', person: null });
+    expect(turn.declined).toBe(false);
+  });
+
+  it('asks nothing for words that do not open or hold a question', async () => {
+    const { deps, jev } = rig({ cut: { at: 'I was thinking about the moon', p: 0.95 } });
+    new Turn(deps, start({ cut: () => {} })).partial('I was thinking about the moon and then');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(jev.calls.filter((c) => 'cut' in c.questions)).toHaveLength(0);
+  });
+
+  it('a question taken early that ends dark is given back', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.2 }, cut: { at: 'How are you doing today?', p: 0.95 } });
+    const turn = new Turn(deps, start({ cut: () => {} }));
+    turn.partial('How are you doing today? I was');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(await turn.final('How are you doing today?')).toEqual({ kind: 'nothing' });
+    expect(turn.declined).toBe(true);
+    expect(events).toEqual([]);
   });
 });

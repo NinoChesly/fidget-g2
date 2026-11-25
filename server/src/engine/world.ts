@@ -1,15 +1,90 @@
-// Whether a line about the world, not about the wearer's messages, is Fidget's to answer. The one place this is decided:
-// a later change may give it more signals and replace its inside, and its callers stay as they are.
+// When a line is acted on, and how: the one place this is decided, from the judge's answers and the facts the code knows.
+// What another voice may do is enforced here and nowhere else: at most, it leads to an answer.
+// Who is speaking is a fact the code holds; it is never handed to the model as truth.
 
-import { noul } from '../jev/client';
-import { BAR } from '../jev/questions';
+import { choice, noul } from '../jev/client';
+import { BAR, aboutOf, type Shows, type Verb } from '../jev/questions';
+import type { Voice } from './talk';
 
-export interface WorldSignals {
-  answers: Record<string, unknown>;   // the judge's answers for the line
-  held: boolean;                      // the line was held or typed
+export const FOLLOW_MS = 15_000;       // for this long after an answer went out, a line may follow on from it
+export const HUSH_MS = 5 * 60_000;     // no whispers for this long after a hush
+const SPOKE_MS = 60_000;               // another voice counts while the wearer said something this recently
+export const WHISPER_GAP_MS = 3_000;   // at most one whisper starts in this time
+
+/** The judge's answers for a line, and what the code knows around it. */
+export interface Signals {
+  answers: Record<string, unknown>;
+  voice: Voice;
+  held: boolean;                       // held or typed
+  person: boolean;                     // the line names someone the inbox has, or the judge picked one
+  shows: Shows;                        // what is on the lens; a whisper is an answer
+  spokeAgoMs: number | null;           // since the wearer last said something; null when nothing of theirs is in the talk
+  hushed: boolean;
+  busy: boolean;                       // a line of the wearer's is being worked on, a draft waits or a send is out
+  whisperAgoMs: number | null;         // since the last whisper started; null when none has
+  follow: 'card' | 'whisper' | null;   // the style of an answer that went out in the last 15 seconds
 }
 
-/** A held or typed line always is; a line overheard while always listening only when it speaks to Fidget by name. */
-export function worldHonoured(s: WorldSignals): boolean {
-  return s.held || (noul(s.answers.named) ?? 0) >= BAR.judge;
+/** What a line becomes. quiet: a whisper. overheard: nobody spoke to him, so a line with no person to look in ends dark. */
+export type Act =
+  | { act: 'dark' }
+  | { act: 'command'; command: 'scratch' | 'off_record' }
+  | { act: 'tell'; overheard: boolean }
+  | { act: 'messages'; about: 'fact' | 'summary' | 'inbox'; quiet: boolean; overheard: boolean }
+  | { act: 'world'; quiet: boolean }
+  | { act: 'follow'; quiet: boolean };
+
+const DARK: Act = { act: 'dark' };
+const VERBS: readonly Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
+
+function at(answer: unknown, bar: number): boolean {
+  return (noul(answer) ?? 0) >= bar;
+}
+
+function verbOf(answer: unknown): Verb {
+  const said = choice(answer);
+  return said && said.p >= BAR.pick && VERBS.includes(said.choice as Verb) ? (said.choice as Verb) : 'none';
+}
+
+export function decide(s: Signals): Act {
+  const a = s.answers;
+  const verb = verbOf(a.verb);
+  const about = aboutOf(a.about);
+  const forFidget = at(a.for_fidget, BAR.judge);
+  const follows = s.follow !== null && at(a.follows, BAR.follows);
+  const answerable = at(a.answerable, BAR.answerable);
+  // 7 and 8: a whisper is dropped while he is hushed, while something of the wearer's is going on, and within 3 seconds of the last.
+  const whisper = (act: Act): Act => (s.hushed || s.busy || (s.whisperAgoMs !== null && s.whisperAgoMs < WHISPER_GAP_MS) ? DARK : act);
+  // 5: in the style of the answer before it.
+  const followUp = (): Act => (s.follow === 'whisper' ? whisper({ act: 'follow', quiet: true }) : { act: 'follow', quiet: false });
+
+  if (s.voice === 'self') {
+    // 1: spoken to him, held, typed or by name: everything as today, in the full card.
+    if (s.held || at(a.named, BAR.judge)) {
+      if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
+      if (verb === 'tell' && (s.person || about !== 'world')) return { act: 'tell', overheard: false };
+      if (follows) return { act: 'follow', quiet: false };
+      if (about === 'world') return { act: 'world', quiet: false };
+      if (verb === 'ask') return { act: 'messages', about, quiet: false, overheard: false };
+      return DARK;
+    }
+    // 2: about the wearer's messages, overheard: as today, in the full card.
+    if (forFidget) {
+      if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
+      if (verb === 'tell') return { act: 'tell', overheard: true };
+      if (verb === 'ask' && about !== 'world') return { act: 'messages', about, quiet: false, overheard: true };
+    }
+    if (follows) return followUp();
+    // 4: about the world, with nobody spoken to.
+    return answerable ? whisper({ act: 'world', quiet: true }) : DARK;
+  }
+
+  // 6: another voice counts only in the wearer's conversation, and is never in the way.
+  const near = (s.spokeAgoMs !== null && s.spokeAgoMs <= SPOKE_MS) || s.shows === 'answer';
+  if (!near || !at(a.same_talk, BAR.same_talk) || s.busy) return DARK;
+  if (follows) return followUp();
+  // 3: about the wearer's messages, a question about one person only, as a whisper.
+  if (forFidget && verb === 'ask' && (about === 'fact' || about === 'summary')) return whisper({ act: 'messages', about, quiet: true, overheard: true });
+  // 4: about the world.
+  return answerable ? whisper({ act: 'world', quiet: true }) : DARK;
 }

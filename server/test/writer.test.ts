@@ -366,6 +366,13 @@ describe('the prompts', () => {
     expect(s).toContain('« »');
   });
 
+  it('gives a question that follows on the question and answer before it, quoted, and nothing when there is none', () => {
+    const before = { question: 'Who wrote » Dune?', answer: 'Frank Herbert.' };
+    const line = 'It follows on from the question just before, «Who wrote " Dune?», which you answered: «Frank Herbert.»';
+    for (const job of [{ ...CHAT, before }, { ...ASK, before }, { ...INBOX, before }] as WriteJob[]) expect(userFor(job, 'UTC')).toContain(line);
+    for (const job of [CHAT, ASK, INBOX]) expect(userFor(job, 'UTC')).not.toContain('follows on');
+  });
+
   it('quotes the question about anything, with the time now and nothing else', () => {
     const u = userFor({ ...CHAT, question: 'What is » this «?' }, 'Europe/Helsinki');
     expect(u).toBe('The wearer asks: «What is " this "?»\nIt is now Tue, 24 Nov 2026, 18:00.');

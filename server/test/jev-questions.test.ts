@@ -57,12 +57,34 @@ describe('the questions Fidget asks Jev', () => {
 
   it('judges a whole line: for Fidget, the verb and the person', () => {
     const qs = judgeQuestions(PEOPLE);
-    expect(Object.keys(qs).sort()).toEqual(['about', 'for_fidget', 'named', 'person', 'verb']);
+    expect(Object.keys(qs).sort()).toEqual(['about', 'answerable', 'for_fidget', 'named', 'person', 'verb']);
     expect(qs.named.type).toBe('noul');
     expect(qs.named.instructions).toContain('Fidget');
     expect(qs.verb.type).toBe('choice');
     expect(Object.keys(qs.verb.criteria ?? {})).toEqual(['ask', 'tell', 'scratch', 'off_record', 'none']);
     expect(Object.keys(qs.person.criteria ?? {})).toEqual(['s_sophia', 'chat_sofia_1', 'none']);
+  });
+
+  it('asks whether a line is a question about the world in general', () => {
+    const q = judgeQuestions(PEOPLE).answerable;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toBe('Is the line a question about the world in general, rather than about the speaker, the people around them or the here and now?');
+  });
+
+  it('asks whether a line belongs to the wearer\'s conversation only for another voice', () => {
+    expect(judgeQuestions(PEOPLE)).not.toHaveProperty('same_talk');
+    const q = judgeQuestions(PEOPLE, { other: true }).same_talk;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toBe('Does this line belong to the conversation the wearer is having, as an answer to, a continuation of or a response to what was said just before, rather than unrelated speech nearby such as a television, a radio or other people\'s talk?');
+  });
+
+  it('asks whether a line follows on from the answer before it only when one went out, quoted', () => {
+    expect(judgeQuestions(PEOPLE, { before: null })).not.toHaveProperty('follows');
+    const q = judgeQuestions(PEOPLE, { before: { question: 'Who wrote » Dune?', answer: 'Frank Herbert.' } }).follows;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('«Who wrote " Dune?»');
+    expect(q.instructions).toContain('«Frank Herbert.»');
+    expect(q.instructions).toContain('And who directed it?');
   });
 
   it('asks what a question is about: one fact, what is new with one person, the whole inbox, or the world', () => {
@@ -141,7 +163,7 @@ describe('the questions Fidget asks Jev', () => {
     for (const line of ['Fidget, what time is it?', 'Hey', 'Fidgets', 'Hey there', '']) expect(onlyName(line)).toBe(false);
   });
 
-  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8 }));
+  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.7, same_talk: 0.6, follows: 0.6 }));
 
   it('offers the newest twenty word ends of three words or more as the end of a question, and none', () => {
     const words = 'What did Sophia say about » the venue? Anyway'.split(' ');
@@ -152,6 +174,7 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.criteria.w8).toContain('other talk');
     expect(q.criteria.w9).toContain('has ended');
     expect(q.instructions).toContain('still talking');
+    expect(q.instructions).toContain('about the world in general');
     const long = Array.from({ length: 30 }, (_, i) => `w${i}`);
     expect(Object.keys((cutQuestion(long) as { criteria: Record<string, string> }).criteria)).toEqual([...Array.from({ length: 20 }, (_, i) => `w${i + 11}`), 'none']);
   });

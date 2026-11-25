@@ -12,7 +12,8 @@ import { createWriter, type AnthropicLike } from '../writer/claude';
 import { Ear } from './ear';
 import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
-import { Turn, bubble, toPerson, type Around, type TurnDeps, type TurnEnd } from './turn';
+import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type TurnEnd } from './turn';
+import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
 
 export interface SessionDeps {
   anthropic: AnthropicLike; jevKey: string; fetch: typeof fetch;
@@ -26,7 +27,7 @@ export interface SessionDeps {
   makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string }, counted: typeof fetch) => Inbox;
   /** Whether a question is caught while the wearer keeps talking (true when left out). */
   earlyCatch?: boolean;
-  /** Whether each judged line's score for his name goes out as a `judged` event, for the bench (false when left out). */
+  /** Whether each judged line's scores go out as a `judged` event, for the bench (false when left out). */
   scores?: boolean;
 }
 
@@ -39,6 +40,7 @@ const CHATS_SHOWN = 8;              // the recent direct chats the phone page ca
 const SAMPLE_PICKED = ['s_mia', 's_anna'];
 const GIST_OVER = 90;               // a new message longer than this, in characters, gets a gist
 const GIST_READ_MAX = 2_000;        // the most of one message the gist is written from
+const WHISPER_SHOWN_MS = 14_000;    // the longest a whisper stays on the lens
 const CUTS_MAX = 3;                 // questions caught early in one stretch of speech, at most
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
@@ -71,13 +73,18 @@ export class Session {
   private draft: Waiting | null = null;
   private sending = 0;
   private lens: { person: InboxPerson; at: number } | null = null;
-  private shown: { kind: 'answer' | 'incoming'; at: number } | null = null;   // what is on the lens, besides a draft
+  private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number } | null = null;   // what is on the lens, besides a draft
   private readonly timers = new Set<unknown>();
   private readonly stretches: Record<Voice, Stretch> = { self: { pending: null, cut: null, cuts: 0 }, other: { pending: null, cut: null, cuts: 0 } };
 
   // the talk he follows: in memory only, never logged
   readonly talk: Talk;
-  private readonly talkBefore = new WeakMap<Turn, TalkLine[]>();   // the talk as it was when a line ended
+  private readonly talkBefore = new WeakMap<Turn, { talk: TalkLine[]; lastSelf: number | null }>();   // the talk as it was when a line ended
+  private before: (Before & { at: number }) | null = null;   // the last answer that went out, for a line that follows on from it
+
+  // whispers
+  private hushedUntil = 0;
+  private whisperAt: number | null = null;          // when the last whisper started
 
   // new messages that come to the lens
   private picked: string[] | 'all' = [];
@@ -110,6 +117,10 @@ export class Session {
       }
       case 'voice':
         this.voice = m.who;
+        return;
+      case 'hush':
+        this.hushedUntil = this.deps.now().getTime() + HUSH_MS;
+        this.stopWhispers(null);
         return;
       case 'hold':
         return this.hold(m.on);
@@ -161,6 +172,7 @@ export class Session {
     this.arrivals.clear();
     this.closeEars();
     this.talk.clear();
+    this.before = null;
     this.cancelAll();
     this.forgetDraft();
     for (const h of this.timers) this.deps.clearTimer(h);
@@ -251,7 +263,39 @@ export class Session {
 
   /** What the session knows around a line, when it is judged. */
   private around(turn: Turn): Around {
-    return { talk: this.talkBefore.get(turn) ?? [], shows: this.shows() };
+    const now = this.deps.now().getTime();
+    const said = this.talkBefore.get(turn);
+    const lastSelf = said?.lastSelf ?? null;
+    const before = this.before && now - this.before.at <= FOLLOW_MS ? this.before : null;
+    return {
+      talk: said?.talk ?? [], shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
+      hushed: now < this.hushedUntil, busy: this.inTheWay(), whisperAgoMs: this.whisperAt === null ? null : now - this.whisperAt,
+      before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person },
+    };
+  }
+
+  /** A line of the wearer's being worked on, a draft that waits or a send that is out: a whisper is never in the way of these. */
+  private inTheWay(): boolean {
+    return [...this.running].some((t) => !t.quiet && this.tookOver.has(t))
+      || Object.values(this.stretches).some((x) => x.pending !== null && this.tookOver.has(x.pending))
+      || this.draft !== null || this.sending > 0;
+  }
+
+  /** Whether a whisper may start now: not hushed, nothing in the way, and none started in the last 3 seconds. A newer one stops an older one. */
+  private startWhisper(turn: Turn): boolean {
+    const now = this.deps.now().getTime();
+    if (now < this.hushedUntil || this.inTheWay() || (this.whisperAt !== null && now - this.whisperAt < WHISPER_GAP_MS)) return false;
+    this.stopWhispers(turn);
+    this.whisperAt = now;
+    return true;
+  }
+
+  private stopWhispers(but: Turn | null): void {
+    for (const t of this.running) {
+      if (t === but || !t.quiet) continue;
+      this.kill(t);
+      this.running.delete(t);
+    }
   }
 
   /** A turn takes over at its first event: the other turns stop and the waiting draft goes, before the event is out. */
@@ -260,13 +304,21 @@ export class Session {
     const turn: Turn = new Turn({
       ...this.turnDeps!,
       emit: (e) => {
-        if (!this.tookOver.has(turn)) this.takeOver(turn);
+        if (turn.quiet) {
+          // A whisper takes nothing over, and is dropped when something of the wearer's began while it was written.
+          if (e.t === 'whisper' && this.inTheWay()) {
+            this.kill(turn);
+            return;
+          }
+        } else if (!this.tookOver.has(turn)) {
+          this.takeOver(turn);
+        }
         this.emit(e);
       },
       // A score is no event of the turn's own: it takes nothing over.
-      ...(this.deps.scores ? { judged: (named: number | null) => this.emit({ t: 'judged', named }) } : {}),
+      ...(this.deps.scores ? { judged: (scores) => this.emit({ t: 'judged', ...scores }) } : {}),
     }, {
-      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn),
+      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(turn),
       cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
     });
     return turn;
@@ -325,7 +377,7 @@ export class Session {
    * A heard line, in either voice, joins the talk he follows; a typed one does not.
    */
   private async line(text: string, held: boolean, started: Turn | null = null, who: Voice = 'self', heard = false): Promise<void> {
-    const before = this.talk.recent();
+    const before = { talk: this.talk.recent(), lastSelf: this.talk.lastSelf() };
     if (heard && text.trim() !== '') this.talk.add(who, text.trim());
     const words = text.trim().split(/\s+/).filter(Boolean).length;
     if (words === 0 || (words < 2 && !held && !onlyName(text))) {
@@ -374,10 +426,13 @@ export class Session {
         this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime());
         this.see(end.person);
         break;
-      case 'answer':
+      case 'answer': {
         if (end.person) this.see(end.person);
-        this.show('answer');
+        this.show(turn.quiet ? 'whisper' : 'answer');
+        const answered = turn.answered;
+        if (answered) this.before = { ...answered, at: this.deps.now().getTime() };
         break;
+      }
       case 'command':
         // A command takes over too: the other turns stop and the draft goes.
         if (!this.tookOver.has(turn)) this.takeOver(turn);
@@ -400,6 +455,7 @@ export class Session {
     if (off) {
       this.closeEars();
       this.talk.clear();
+      this.before = null;
       for (const stretch of Object.values(this.stretches)) {
         if (stretch.pending) this.kill(stretch.pending);
         stretch.pending = null;
@@ -624,15 +680,16 @@ export class Session {
     this.lens = { person, at: this.deps.now().getTime() };
   }
 
-  private show(kind: 'answer' | 'incoming'): void {
+  private show(kind: 'answer' | 'whisper' | 'incoming'): void {
     this.shown = { kind, at: this.deps.now().getTime() };
   }
 
-  /** What is on the lens: a draft while one waits, else an answer or a message that came in for as long as its person is, else nothing. */
+  /** What is on the lens: a draft while one waits, else an answer (a whisper is one) or a message that came in while it stays, else nothing. */
   private shows(): Shows {
     if (this.draft) return 'draft';
     const s = this.shown;
-    return s && this.deps.now().getTime() - s.at <= LENS_LIFE_MS ? s.kind : 'nothing';
+    if (!s || this.deps.now().getTime() - s.at > (s.kind === 'whisper' ? WHISPER_SHOWN_MS : LENS_LIFE_MS)) return 'nothing';
+    return s.kind === 'whisper' ? 'answer' : s.kind;
   }
 
   private lensPerson(): InboxPerson | null {

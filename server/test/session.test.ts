@@ -552,11 +552,11 @@ describe('a session', () => {
     const s = await sample({ ...MIA_TELL, scores: true });
     await s.session.onText(say('Tell Mia I am ten minutes late.'));
     const d1 = drafts(s.events)[0];
-    expect(s.events.filter((e) => e.t === 'judged')).toEqual([{ t: 'judged', named: 0.1 }]);
+    expect(s.events.filter((e) => e.t === 'judged')).toEqual([{ t: 'judged', named: 0.1, for_fidget: 0.97, answerable: 0.1, same_talk: null, follows: null }]);
     const mark = s.events.length;
     s.script.judge = { for_fidget: 0.2, verb: 'tell', person: 's_leo', named: 0.3 };
     await s.session.heard('Leo, pass me that salt please.', true);
-    expect(s.events.slice(mark)).toEqual([{ t: 'judged', named: 0.3 }]);
+    expect(s.events.slice(mark)).toEqual([{ t: 'judged', named: 0.3, for_fidget: 0.2, answerable: 0.1, same_talk: null, follows: null }]);
     await s.session.onText(send(d1.id));
     expect(kinds(s.events.slice(mark + 1))).toEqual(['sending', 'sent']);
   });
@@ -907,5 +907,170 @@ describe('two voices', () => {
     } finally {
       for (const spy of spies) spy.mockRestore();
     }
+  });
+});
+
+describe('what he answers, whoever asked', () => {
+  const heardSay = (text: string, who: 'self' | 'other') => JSON.stringify({ t: 'say', text, heard: true, who });
+  const DARK_LINE = { for_fidget: 0.1, verb: 'none' as const, person: 'none' };
+  const WORLD = { ...DARK_LINE, answerable: 0.9, same_talk: 0.9 };
+  const whispers = (events: ServerEvent[]) => events.filter((e) => e.t === 'whisper' || (e.t === 'answer' && e.quiet));
+
+  it('another voice can do nothing but, at most, lead to an answer: no tell, no scratch that, no off the record, no wake, no reply', async () => {
+    const s = await sample({ ...MIA_TELL, judge: DARK_LINE, hello: HELLO.replace('"picked":[]', '"picked":["s_mia"]') });
+    await s.clock.advance(20_000);
+    expect(s.events.at(-1)).toMatchObject({ t: 'incoming', person: { chat: 's_mia' } });
+    await s.session.heard('Mia says they got the window table.', true);
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 'none', named: 0.9, same_talk: 0.95 };
+    let mark = s.events.length;
+    await s.session.heard('Tell her we are on our way.', true, 'other');   // an answer to the message that came in
+    expect(s.events.slice(mark)).toEqual([]);
+
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d1 = drafts(s.events)[0];
+    await s.session.heard('Sure.', true);
+    mark = s.events.length;
+    const lines: [string, JevScript['judge']][] = [
+      ['Tell Mia I am twenty minutes late.', { for_fidget: 0.97, verb: 'tell', person: 's_mia', named: 0.9, same_talk: 0.95 }],
+      ['Scratch that.', { for_fidget: 0.97, verb: 'scratch', person: 'none', named: 0.9, same_talk: 0.95 }],
+      ['Off the record.', { for_fidget: 0.97, verb: 'off_record', person: 'none', named: 0.9, same_talk: 0.95 }],
+      ['Fidget.', { for_fidget: 0.97, verb: 'none', person: 'none', named: 0.99, same_talk: 0.95 }],
+      ['Fidget, tell Mia yes.', { for_fidget: 0.97, verb: 'tell', person: 's_mia', named: 0.99, same_talk: 0.95 }],
+    ];
+    for (const [line, judge] of lines) {
+      s.script.judge = judge;
+      await s.session.heard(line, true, 'other');
+      await s.session.onText(heardSay(line, 'other'));
+    }
+    await flush();
+    expect(s.events.slice(mark)).toEqual([]);
+    expect(s.anthropic.calls).toHaveLength(1);
+    await s.session.onText(send(d1.id));
+    expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
+    expect(s.inboxSends).toEqual([{ chat: 's_mia', text: 'Running ten minutes late, sorry!', key: d1.id }]);
+  });
+
+  it('whispers what he knows to a question in another voice in the wearer\'s conversation: whisper, words, a quiet answer', async () => {
+    const s = await sample({ judge: DARK_LINE, words: ['About 384,000 km.'] });
+    await s.session.heard('Did you watch the launch last night?', true);
+    s.script.judge = WORLD;
+    const mark = s.events.length;
+    await s.session.heard('How far away is the moon anyway?', true, 'other');
+    expect(s.events.slice(mark)).toEqual([
+      { t: 'whisper', asked: 'How far away is the moon anyway?' },
+      { t: 'words', text: 'About 384,000 km.' },
+      { t: 'answer', text: 'About 384,000 km.', person: null, source: null, quiet: true },
+    ]);
+  });
+
+  it('stays dark for a voice from the television while the wearer is silent', async () => {
+    const s = await sample({ judge: WORLD, words: ['About 384,000 km.'] });
+    const mark = s.events.length;
+    await s.session.heard('How far away is the moon? Find out after the break.', true, 'other');
+    expect(s.events.slice(mark)).toEqual([]);
+    expect(s.anthropic.calls).toHaveLength(0);
+  });
+
+  it('is never in the way: no whisper while a draft waits, and the draft stays', async () => {
+    const s = await sample(MIA_TELL);
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d1 = drafts(s.events)[0];
+    s.script.judge = WORLD;
+    const mark = s.events.length;
+    await s.session.heard('How far away is the moon?', true);
+    await s.session.heard('And the sun?', true, 'other');
+    expect(s.events.slice(mark)).toEqual([]);
+    await s.session.onText(send(d1.id));
+    expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
+  });
+
+  it('starts at most one whisper every three seconds, and a newer one stops an older one still being written', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['1994.'], hold: true }, { words: ['Frank Herbert.'] }] });
+    const first = s.session.heard('When did the Channel Tunnel open?', true);
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.clock.advance(2_999);
+    await s.session.heard('Who wrote Dune?', true);
+    expect(s.anthropic.calls).toHaveLength(1);
+    await s.clock.advance(1);
+    await s.session.heard('Who wrote Dune?', true);
+    expect(s.anthropic.calls).toHaveLength(2);
+    s.anthropic.release();
+    await first;
+    await flush();
+    expect(whispers(s.events)).toEqual([
+      { t: 'whisper', asked: 'Who wrote Dune?' },
+      { t: 'answer', text: 'Frank Herbert.', person: null, source: null, quiet: true },
+    ]);
+  });
+
+  it('a line of the wearer\'s that takes over stops a whisper still being written, which then sends nothing', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['1994.'], hold: true }, { words: ['Running late!'] }] });
+    const whisper = s.session.heard('When did the Channel Tunnel open?', true);
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
+    await s.session.onText(say('Tell Mia I am running late.'));
+    s.anthropic.release();
+    await whisper;
+    await flush();
+    expect(whispers(s.events)).toEqual([]);
+    expect(drafts(s.events)).toHaveLength(1);
+  });
+
+  it('hush: no whisper for five minutes, a whisper being written stops, and everything else works', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['1994.'], hold: true }, { words: ['About 330 metres.'] }] });
+    const whisper = s.session.heard('When did the Channel Tunnel open?', true);
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.session.onText('{"t":"hush"}');
+    s.anthropic.release();
+    await whisper;
+    await flush();
+    expect(whispers(s.events)).toEqual([]);
+    await s.clock.advance(4 * 60_000);
+    await s.session.heard('How tall is the Eiffel Tower?', true);
+    expect(whispers(s.events)).toEqual([]);
+    s.script.judge = { ...WORLD, about: 'world' };
+    await s.session.onText(say('How tall is the Eiffel Tower?'));
+    expect(s.events.at(-1)).toEqual({ t: 'answer', text: 'About 330 metres.', person: null, source: null });
+    await s.clock.advance(60_000);
+    await s.session.heard('How tall is the Eiffel Tower?', true);
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', quiet: true });
+  });
+
+  it('judges the next lines for 15 seconds with the answer before them, and answers a follow-up in its style', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['Frank Herbert.'] }, { words: ['Denis Villeneuve.'] }] });
+    const follows = () => judgeCalls(s.fetch).at(-1)?.questions.follows;
+    await s.session.heard('Who wrote Dune?', true);
+    expect(follows()).toBeUndefined();
+    s.script.judge = { ...DARK_LINE, same_talk: 0.9, follows: 0.9 };
+    await s.clock.advance(3_000);
+    await s.session.heard('And who directed the film?', true, 'other');
+    expect(follows()?.instructions).toContain('«Who wrote Dune?»');
+    expect(s.events.at(-1)).toEqual({ t: 'answer', text: 'Denis Villeneuve.', person: null, source: null, quiet: true });
+    await s.clock.advance(15_001);
+    await s.session.heard('And when did it come out?', true);
+    expect(follows()).toBeUndefined();
+  });
+
+  it('whispers a question about the world the wearer asks mid-speech, before the stretch ends, and judges the rest on its own', async () => {
+    const s = await sample({ judge: WORLD, cut: { at: 'How far away is the moon?', p: 0.85 }, words: ['About 384,000 km.'] });
+    await s.session.heard('How far away is the moon? Anyway, I was', false);
+    await flush();
+    expect(s.events.at(-1)).toEqual({ t: 'answer', text: 'About 384,000 km.', person: null, source: null, quiet: true });
+    s.script.judge = DARK_LINE;
+    const mark = s.events.length;
+    await s.session.heard('How far away is the moon? Anyway, I was thinking we could go.', true);
+    await flush();
+    expect(judgeCalls(s.fetch).at(-1)?.state.line).toBe('«Anyway, I was thinking we could go.»');
+    expect(s.events.slice(mark)).toEqual([]);
+  });
+
+  it('forgets the answer before when the wearer goes off the record', async () => {
+    const s = await sample({ judge: WORLD, words: ['Frank Herbert.'] });
+    await s.session.heard('Who wrote Dune?', true);
+    await s.session.onText('{"t":"record","off":true}');
+    await s.session.onText('{"t":"record","off":false}');
+    await s.session.heard('And who directed the film?', true);
+    expect(judgeCalls(s.fetch).at(-1)?.questions.follows).toBeUndefined();
   });
 });

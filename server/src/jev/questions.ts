@@ -8,7 +8,8 @@ import { quoted } from '../quote';
 
 export { quoted } from '../quote';
 
-export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8 } as const;
+// answerable, same_talk and follows are starting points, to be tuned on the bench.
+export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.7, same_talk: 0.6, follows: 0.6 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
 /** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, or none of the viewer's messages. */
@@ -168,37 +169,77 @@ export function aboutOf(answer: unknown): About {
   return c && c.p >= BAR.pick && Object.hasOwn(ABOUT_CRITERIA, c.choice) ? (c.choice as About) : 'fact';
 }
 
+// The earlier measurement's wording 2: it separates a question about the world from talk almost perfectly on single lines.
+const ANSWERABLE_QUESTION: JevQuestion = {
+  type: 'noul',
+  instructions: 'Is the line a question about the world in general, rather than about the speaker, the people around them or the here and now?',
+  criteria: {
+    true: 'A question about the world in general, with one answer that anyone could look up: a date, a number, a distance, a place, a name, a word or who made something.',
+    false: 'Not a question, or a question about the speaker, the people around them, their plans, things or messages, or the here and now, such as the time, the weather or where something is.',
+  },
+};
+
+const SAME_TALK_QUESTION: JevQuestion = {
+  type: 'noul',
+  instructions: 'Does this line belong to the conversation the wearer is having, as an answer to, a continuation of or a response to what was said just before, rather than unrelated speech nearby such as a television, a radio or other people\'s talk?',
+  criteria: {
+    true: 'The line is part of the wearer\'s conversation.',
+    false: 'The line is unrelated speech nearby, or nothing was said just before that it could belong to.',
+  },
+};
+
+/** For a line just after an answer went out: whether it follows on from that question. */
+function followsQuestion(before: { question: string; answer: string }): JevQuestion {
+  return {
+    type: 'noul',
+    instructions: `A moment ago the assistant was asked ${quoted(before.question)} and answered ${quoted(before.answer)}. Does the line follow on from that question, asking more about the same thing, as in "And who directed it?"?`,
+    criteria: {
+      true: 'The line asks more about the same thing, and needs that question to be understood.',
+      false: 'The line is about something else, or it is not a question.',
+    },
+  };
+}
+
 /** For a half-said line: who it means, and whether it is for Fidget. */
 export function partialQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
   return { person: personQuestion(people), for_fidget: forFidgetQuestion(true) };
 }
 
-/** For a whole line: whether it is for Fidget, whether it speaks to him by name, what it asks for, what a question is about, and who it means. */
-export function judgeQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
+/**
+ * For a whole line: whether it is for Fidget, whether it speaks to him by name, what it asks for, what a question is about,
+ * who it means, and whether it is a question about the world. For another voice, whether it belongs to the wearer's conversation;
+ * just after an answer, whether it follows on from it.
+ */
+export function judgeQuestions(
+  people: InboxPerson[], more: { other?: boolean; before?: { question: string; answer: string } | null } = {},
+): Record<string, JevQuestion> {
   return {
     for_fidget: forFidgetQuestion(false),
     named: NAMED_QUESTION,
     verb: { type: 'choice', instructions: 'What does the viewer want the assistant to do?', criteria: { ...VERB_CRITERIA } },
     about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA } },
     person: personQuestion(people),
+    answerable: ANSWERABLE_QUESTION,
+    ...(more.other ? { same_talk: SAME_TALK_QUESTION } : {}),
+    ...(more.before ? { follows: followsQuestion(more.before) } : {}),
   };
 }
 
 // ---- a question caught while the wearer keeps talking ----
 
-/** For words still coming in: which of the newest word ends closes a complete question to the assistant. Option w{k} is the first k words. */
+/** For words still coming in: which of the newest word ends closes a complete question. Option w{k} is the first k words. */
 export function cutQuestion(words: string[]): JevQuestion {
   const criteria: Record<string, string> = {};
   for (let k = Math.max(CUT_MIN, words.length - CUT_ENDS + 1); k <= words.length; k++) {
     const question = quoted(words.slice(0, k).join(' '));
     criteria[`w${k}`] = k === words.length
-      ? `The whole line is one complete question to the assistant, ${question}, and it has ended: nothing more of it is to come.`
-      : `The question to the assistant is ${question}, complete, and the words after it are other talk, not more of the question.`;
+      ? `The whole line is one complete question, ${question}, and it has ended: nothing more of it is to come.`
+      : `The question is ${question}, complete, and the words after it are other talk, not more of the question.`;
   }
-  criteria.none = 'No complete question to the assistant has ended yet: it is still being asked, or the words are not for the assistant.';
+  criteria.none = 'No complete question has ended yet: it is still being asked, or the words hold no such question.';
   return {
     type: 'choice',
-    instructions: 'The viewer is still talking, and the line is what speech to text has heard so far. Is there a complete question to the assistant about their messages in it, and where does it end?' + FOR_FIDGET_HOW,
+    instructions: 'The viewer is still talking, and the line is what speech to text has heard so far. Is there a complete question in it, either to the assistant about their messages or about the world in general, and where does it end?' + FOR_FIDGET_HOW,
     criteria,
   };
 }

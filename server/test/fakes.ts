@@ -58,7 +58,8 @@ export function recorder(): { events: ServerEvent[]; emit: (e: ServerEvent) => v
 /** Person values are chat ids ('s_mia') or 'none'. Scan maps a message text to its score; the rest score 0.1. */
 export interface JevScript {
   partial?: { for_fidget: number; person: string };
-  judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number };   // about: 'fact', named: 0.1 when left out
+  // about: 'fact', and named, answerable, same_talk and follows 0.1, when left out
+  judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number };
   scan?: Record<string, number>;
   cut?: { at: string; p: number };   // words still coming in: the question that ends at these words, picked with p
   continues?: number;                // a line after a question taken early: whether it carries that question on (default 0.1)
@@ -95,11 +96,12 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     return out;
   }
   if ('verb' in questions) {
-    const j = script.judge ?? { for_fidget: 0.1, verb: 'none' as Verb, person: 'none' };
+    const j: NonNullable<JevScript['judge']> = script.judge ?? { for_fidget: 0.1, verb: 'none', person: 'none' };
     const out: Record<string, unknown> = {
       for_fidget: { noul: j.for_fidget }, verb: pick(j.verb), about: pick(j.about ?? 'fact'), person: personAnswer(questions.person, j.person), named: { noul: j.named ?? 0.1 },
     };
     if ('continues' in questions) out.continues = { noul: script.continues ?? 0.1 };
+    for (const key of ['answerable', 'same_talk', 'follows'] as const) if (key in questions) out[key] = { noul: j[key] ?? 0.1 };
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
