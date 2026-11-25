@@ -426,8 +426,13 @@ export class Turn {
     const verb = act.act === 'tell' ? 'tell' : 'ask';
     if (act.act === 'messages') this.about = act.about;
     if (this.about === 'inbox') return this.inbox();
-    if (this.about === 'promises') return this.promises();
     const person = chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
+    // About promises, unless it names someone the open promises do not hold: then their messages say ("How much do I owe Sophia?").
+    if (this.about === 'promises') {
+      const held = (p: Pledge) => (person !== null && p.person?.chat === person.chat) || (p.name !== null && holdsWord(this.asked, firstName(p.name)));
+      if (!named || (this.deps.pledges?.() ?? []).some(held)) return this.promises();
+      this.about = 'fact';
+    }
     if (!person) {
       if (act.overheard) return this.notForFidget();   // nobody to look in, and nobody spoke to him: dark, with no word
       this.emitCatch(verb);

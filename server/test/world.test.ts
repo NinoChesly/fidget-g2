@@ -305,7 +305,7 @@ describe('promises', () => {
     expect(decide(self(PLEDGE, { held: true }))).toEqual({ act: 'pledge', quiet: false });
     expect(decide(self({ ...PLEDGE, named: 0.9 }))).toEqual({ act: 'pledge', quiet: false });
     expect(decide(self({ ...PLEDGE, named: 0.9, about: 'world', answerable: 0.9 }))).toEqual({ act: 'pledge', quiet: false });
-    expect(decide(self({ pledge: 0.59 }, { held: true }))).toEqual(DARK);
+    expect(decide(self({ pledge: 0.69 }, { held: true }))).toEqual(DARK);
     // A message to write, or a command, comes first: the promise in a sent message is read after the send.
     expect(decide(self({ ...PLEDGE, verb: 'tell' }, { held: true, person: true }))).toEqual({ act: 'tell', overheard: false });
     expect(decide(self({ ...PLEDGE, verb: 'scratch' }, { held: true }))).toEqual({ act: 'command', command: 'scratch' });
@@ -317,9 +317,14 @@ describe('promises', () => {
     expect(decide(self(PLEDGE))).toEqual(KEEP);
     expect(decide(self({ ...PLEDGE, ...WORLD }))).toEqual(KEEP);
     expect(decide(self({ ...PLEDGE, ...ASK }))).toMatchObject({ act: 'messages' });
-    expect(decide(self({ ...PLEDGE, ...TELL }))).toEqual({ act: 'tell', overheard: true });
+    expect(decide(self({ ...PLEDGE, ...TELL }, { person: true }))).toEqual({ act: 'tell', overheard: true });
+    // A message to write with nobody named can only be a promise ("Sure, I'll send them tonight.").
+    expect(decide(self({ ...PLEDGE, ...TELL }))).toEqual(KEEP);
+    expect(decide(self(TELL))).toEqual({ act: 'tell', overheard: true });
+    expect(decide(self({ pledge: 0.69 }))).toEqual(DARK);
+    expect(decide(self({ pledge: 0.7 }))).toEqual(KEEP);
     expect(decide(self({ ...PLEDGE, follows: 0.9 }, { follow: 'whisper' }))).toEqual({ act: 'follow', quiet: true, overheard: true });
-    expect(decide(self({ pledge: 0.59, ...WORLD }))).toEqual(WORLD_WHISPER);
+    expect(decide(self({ pledge: 0.69, ...WORLD }))).toEqual(WORLD_WHISPER);
   });
 
   it('never takes a line that answers a message on the lens', () => {
@@ -339,7 +344,9 @@ describe('promises', () => {
     expect(decide(other(PLEDGE))).toEqual(KEEP);
     expect(decide(other({ ...PLEDGE, ...WORLD }))).toEqual(KEEP);
     expect(decide(other(PLEDGE, { shows: 'incoming' }))).toEqual(KEEP);
-    expect(decide(other({ ...PLEDGE, same_talk: 0.59 }))).toEqual(DARK);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.79 }))).toEqual(DARK);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.79, ...WORLD }))).toEqual(WORLD_WHISPER);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.8 }))).toEqual(KEEP);
     expect(decide(other(PLEDGE, { spokeAgoMs: null }))).toEqual(DARK);
     expect(decide(other({ ...PLEDGE, ...ASK }))).toMatchObject({ act: 'messages', quiet: true });
     expect(decide(other(PLEDGE, { held: true }))).toEqual(KEEP);

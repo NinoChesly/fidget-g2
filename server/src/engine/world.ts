@@ -114,7 +114,8 @@ export function decide(s: Signals): Act {
     // 2: about the wearer's messages, overheard: as today, in the full card.
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
-      if (verb === 'tell') return { act: 'tell', overheard: true };
+      // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise.
+      if (verb === 'tell' && !(pledged && !s.person)) return { act: 'tell', overheard: true };
       // A question that follows on from the answer before and names nobody the inbox has ("What else did she write?") is a follow-up.
       const followFirst = follows && !s.person && about !== 'inbox';
       if (verb === 'ask' && about !== 'world' && !followFirst) return { act: 'messages', about, quiet: false, overheard: true };
@@ -131,8 +132,9 @@ export function decide(s: Signals): Act {
   if (follows) return whisper({ act: 'follow', quiet: true, overheard: true });
   // 3: about the wearer's messages, a question about one person only, as a whisper.
   if (forFidget && verb === 'ask' && (about === 'fact' || about === 'summary')) return whisper({ act: 'messages', about, quiet: true, overheard: true });
-  // A promise made to the wearer, or told of: kept, and owed to the wearer.
-  if (pledged) return keep;
+  // A promise made to the wearer: kept, and owed to the wearer. It stays on the phone for days, so the judge must be surer that
+  // it was said in the wearer's conversation than for a whisper, which is gone in seconds (a stranger's "I'll call you back").
+  if (pledged && at(a.same_talk, BAR.pledge_talk)) return keep;
   // 4: about the world.
   return answerable ? whisper({ act: 'world', quiet: true }) : DARK;
 }

@@ -1243,6 +1243,22 @@ describe('answers about promises', () => {
     expect(end).toEqual({ kind: 'answer', person: null });
   });
 
+  it('about someone the open promises do not hold, it is a question about their messages ("How much do I owe Sophia?")', async () => {
+    const r = rig({ judge: { for_fidget: 0.9, verb: 'ask', person: 's_sophia', about: 'promises' }, scan: { 'Tickets were 38 euros each so you owe me 76': 0.95 }, words: ['76 euros, for the two gig tickets.'] });
+    await new Turn({ ...r.deps, pledges: () => OPEN }, start({ held: true })).final('How much do I owe Sophia for the tickets?');
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind' });
+    expect(r.events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_sophia' } });
+    // With a promise to Leo open, a question about Leo is answered from the promises.
+    const leo = { ...OPEN[0], person: { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 } };
+    const kept = rig({ judge: { for_fidget: 0.9, verb: 'ask', person: 's_leo', about: 'promises' }, words: ['You owe Leo the deck by Friday.'] });
+    await new Turn({ ...kept.deps, pledges: () => [leo] }, start({ held: true })).final('What did I promise Leo?');
+    expect(kept.writer.jobs[0]).toMatchObject({ kind: 'promises' });
+    // Someone the inbox does not have, held by name.
+    const alex = rig({ judge: { for_fidget: 0.9, verb: 'ask', person: 'none', about: 'promises' }, words: ['Alex pays you back tomorrow.'] });
+    await new Turn({ ...alex.deps, pledges: () => OPEN }, start({ held: true })).final('What does Alex owe me?');
+    expect(alex.writer.jobs[0]).toMatchObject({ kind: 'promises' });
+  });
+
   it('the home card ends with what is due today or overdue', async () => {
     const due = [{ ...OPEN[0], due: '2026-11-24T12:00:00+02:00' }, OPEN[1]];
     const nobody = rig({ empty: true });
