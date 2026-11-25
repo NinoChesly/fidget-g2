@@ -1555,11 +1555,15 @@ describe('a draft sent by voice', () => {
   });
 
   it('no sendit while a new draft is being written, or the draft that waits is being rewritten', async () => {
-    for (const judge of [{ for_fidget: 0.97, verb: 'tell' as const, person: 's_mia' }, { for_fidget: 0.9, verb: 'none' as const, person: 'none', edits: 0.92 }]) {
+    const lines: [string, JevScript['judge']][] = [
+      ['Tell Mia I am twenty minutes late.', { for_fidget: 0.97, verb: 'tell', person: 's_mia' }],
+      ['Make it twenty minutes.', { for_fidget: 0.9, verb: 'none', person: 'none', edits: 0.92 }],
+    ];
+    for (const [line, judge] of lines) {
       const s = await sample({ ...MIA_TELL, lines: [{ words: ['Running ten minutes late, sorry!'] }, { words: ['Running twenty minutes late, sorry!'], hold: true }] });
       await s.session.onText(say('Tell Mia I am ten minutes late.'));
       s.script.judge = judge;
-      const writing = s.session.onText(heardSay('Make it twenty minutes.', 'self'));
+      const writing = s.session.onText(heardSay(line, 'self'));
       await flush();
       s.script.judge = SEND_IT;
       const mark = s.events.length;

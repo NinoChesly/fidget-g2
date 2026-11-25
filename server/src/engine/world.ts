@@ -30,6 +30,7 @@ export interface Signals {
   // a draft waits, written whole and not on its way, the line is in the wearer's voice and short enough, and sending by voice is on:
   // the judge was asked whether it sends it
   sendable?: boolean;
+  naming?: boolean;                    // the line names someone, as a name, whether the inbox has them or not
 }
 
 /**
@@ -144,8 +145,10 @@ export function decide(s: Signals): Act {
     // 2: about the wearer's messages, overheard: as today, in the full card.
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
-      // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise.
-      if (verb === 'tell' && !(pledged && !s.person)) return { act: 'tell', overheard: true };
+      // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise. With a draft
+      // waiting, a line that names nobody is no new message: "He said just send it." would be written to the person on the lens
+      // in the draft's place.
+      if (verb === 'tell' && !(pledged && !s.person) && !(s.drafting && s.naming === false)) return { act: 'tell', overheard: true };
     }
     if (reply) return { act: 'tell', overheard: true, reply: true };
     if (forFidget) {

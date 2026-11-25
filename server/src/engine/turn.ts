@@ -489,7 +489,7 @@ export class Turn {
 
     const chosen = this.choose(options, answers.person);
     const stranger = named && this.matched.length === 0 && chosen === null;
-    const act = decide({ ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), sendable: sends !== null });
+    const act = decide({ ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), sendable: sends !== null, naming: named });
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
       return NOTHING;

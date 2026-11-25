@@ -414,6 +414,22 @@ describe('a draft sent by voice', () => {
   });
 });
 
+describe('a remark beside a draft', () => {
+  const up = { drafting: true, shows: 'draft' as const, busy: true, saysName: false };
+  it('overheard, a message to write that names nobody is no new message while a draft waits: it would take the draft\'s place', () => {
+    // Measured on the tuning half: "He said just send it." and "She said she would send them." were read as a tell (for_fidget
+    // 0.75 to 0.77) to the person on the lens, and written back as the message in place of the draft.
+    expect(decide(self({ ...TELL, person: 's_jonas' }, { ...up, person: true, naming: false }))).toEqual(DARK);
+    expect(decide(self(TELL, { ...up, naming: false }))).toEqual(DARK);
+  });
+
+  it('a message to someone it names, one spoken to him, or one with no draft waiting, is written as before', () => {
+    expect(decide(self(TELL, { ...up, person: true, naming: true }))).toEqual({ act: 'tell', overheard: true });
+    expect(decide(self(TELL, { ...up, person: true, naming: false, held: true }))).toEqual({ act: 'tell', overheard: false });
+    expect(decide(self(TELL, { person: true, naming: false }))).toEqual({ act: 'tell', overheard: true });
+  });
+});
+
 describe('a draft dropped by voice', () => {
   const up = { drafting: true, shows: 'draft' as const, busy: true, saysName: false };
   it('drops the draft that waits when the wearer takes it back, even when the judge is not sure the line was for him', () => {
