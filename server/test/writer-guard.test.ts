@@ -326,3 +326,20 @@ describe('a capped answer as it streams', () => {
     expect(whisper.seen).toEqual(['About', 'About 384,000', 'About 384,000 km.']);
   });
 });
+
+// ---- his own answers, as written ----
+
+describe('an answer of his own, as the writer wrote it', () => {
+  it('keeps a second sentence that opens with "Actually", "Wait" or "Sorry", and streams it word by word', async () => {
+    const chat: WriteJob = { kind: 'chat', question: 'Is Sydney the capital of Australia?', now: NOW };
+    for (const [job, text] of [
+      [chat, "Canberra. Actually, many think it's Sydney."],
+      [WHISPER, 'Every three minutes. Wait times are longer at night.'],
+      [WHISPER, 'About 8,849 metres. Sorry, Everest grows a few millimetres a year.'],
+    ] as const) {
+      const r = await write(job, [pieces(text)]);
+      expect(r.result, text).toEqual({ ok: true, text });
+      expect(r.seen.at(-1)).toBe(text);
+    }
+  });
+});
