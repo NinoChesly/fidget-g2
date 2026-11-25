@@ -1,7 +1,7 @@
 // The writer's guard on its own reply format: nothing but the message reaches the lens or the draft. Every case here is the
 // shape of the writer's own output (head lines, set replies, a look, the stream's events), never a reading of anyone's words.
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Session, type SessionDeps } from '../src/engine/session';
 import { createWriter, splitHead, type HeadKey, type WriteHooks } from '../src/writer/claude';
@@ -341,5 +341,64 @@ describe('an answer of his own, as the writer wrote it', () => {
       expect(r.result, text).toEqual({ ok: true, text });
       expect(r.seen.at(-1)).toBe(text);
     }
+  });
+});
+
+// ---- the hedge ----
+
+describe('the second request', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** One write with the hedge at its default, on fake timers moved ms forward. */
+  async function hedged(scripts: ClaudeScript[], ms: number) {
+    vi.useFakeTimers();
+    const client = claudeStreams(scripts);
+    const seen: string[] = [];
+    const pending = createWriter({ client, zone: 'UTC' }).write(ASK, (w) => seen.push(w));
+    await vi.advanceTimersByTimeAsync(ms);
+    return { result: await pending, client, seen };
+  }
+
+  it('is never opened for a request whose stream starts at 500 ms and writes at 1,100 ms', async () => {
+    const r = await hedged([{ steps: [{ start: true, at: 500 }, { thinking: true, at: 500 }, { text: 'from: 1\n', at: 1100 }, { text: 'By the station clock, at 17:40.', at: 1110 }] }], 2000);
+    expect(r.result).toEqual({ ok: true, text: 'By the station clock, at 17:40.' });
+    expect(r.client.calls).toHaveLength(1);
+  });
+
+  it('is never opened once a block of thinking has begun, even with no message start before it', async () => {
+    const r = await hedged([{ steps: [{ thinking: true, at: 600 }, { text: 'from: 1\nBy the station clock, at 17:40.', at: 1500 }] }], 2000);
+    expect(r.result).toEqual({ ok: true, text: 'By the station clock, at 17:40.' });
+    expect(r.client.calls).toHaveLength(1);
+  });
+
+  it('is opened after 900 ms in which the first sent no event, and whichever writes first is read', async () => {
+    const r = await hedged([
+      { steps: [{ start: true, at: 1500 }, { text: 'from: 1\nAt the clock.', at: 1600 }] },
+      { steps: [{ start: true, at: 100 }, { text: 'from: 1\nBy the station clock, at 17:40.', at: 200 }] },
+    ], 3000);
+    expect(r.result).toEqual({ ok: true, text: 'By the station clock, at 17:40.' });
+    expect(r.client.calls).toHaveLength(2);
+    expect(r.client.aborted[0]).toBe(true);
+  });
+
+  it('is opened at once when the first fails early with no event, and never a third time', async () => {
+    vi.useFakeTimers();
+    const client = claudeStreams([{ steps: [{ fail: 529, at: 300 }] }, { steps: [{ start: true, at: 100 }, { text: 'from: 1\nBy the station clock, at 17:40.', at: 200 }] }]);
+    const pending = createWriter({ client, zone: 'UTC' }).write(ASK, () => {});
+    await vi.advanceTimersByTimeAsync(350);
+    expect(client.calls).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await pending).toEqual({ ok: true, text: 'By the station clock, at 17:40.' });
+    expect(client.calls).toHaveLength(2);
+    const both = await hedged([{ steps: [{ fail: 529, at: 300 }] }, { steps: [{ fail: 500, at: 100 }] }], 3000);
+    expect(both.result).toEqual({ ok: false, why: 'failed' });
+    expect(both.client.calls).toHaveLength(2);
+  });
+
+  it('retries a rate limit itself at standard speed and starts nothing more when that fails too', async () => {
+    const r = await hedged([{ steps: [{ fail: 429, at: 100 }] }, { steps: [{ fail: 529, at: 100 }] }, wrote('from: 1\nnever')], 3000);
+    expect(r.result).toEqual({ ok: false, why: 'failed' });
+    expect(r.client.calls).toHaveLength(2);
+    expect(r.client.calls[1]).not.toHaveProperty('speed');
   });
 });

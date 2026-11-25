@@ -166,7 +166,7 @@ function paramsFor(job: WriteJob, zone: string): Record<string, unknown> {
 
 type Outcome =
   | { kind: 'done'; text: string; stop: string | null; content: unknown[] }
-  | { kind: 'error' }
+  | { kind: 'error'; early?: true }   // early: the first request failed before it wrote, and not for a rate limit
   | { kind: 'lost' };   // another request wrote first, or everything was stopped
 
 // ---- the lines the lens never sees, and the looks ----
@@ -283,15 +283,17 @@ export function createWriter(opts: {
   const sleep = opts.sleep ?? defaultSleep;
 
   /**
-   * One request, hedged: a second one starts after hedgeMs of nothing, and whichever writes first is read. onText gets the winner's
-   * text as it grows. A request that only calls a tool (a look) wins at its call.
+   * One request, hedged: a second one starts after hedgeMs in which the first sent no event at all, or at once when the first
+   * fails before it writes (a rate limit aside, which it retries itself), and whichever writes first is read. onText gets the
+   * winner's text as it grows. A request that only calls a tool (a look) wins at its call.
    */
   const hedged = (first: Record<string, unknown>, onText: (text: string) => void, signal?: AbortSignal): Promise<Outcome> => new Promise<Outcome>((resolve) => {
     const controllers: AbortController[] = [];
-    const hedge = new AbortController();
+    const hedge = new AbortController();   // the wait before the second request
     let params = first;
     let winner: number | null = null;
     let running = 0;
+    let second = false;   // the second request has started
     let finished = false;
 
     const finish = (o: Outcome) => {
@@ -330,6 +332,7 @@ export function createWriter(opts: {
           const stream = opts.client.beta.messages.stream(params, { signal: ctrl.signal });
           for await (const ev of stream) {
             if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+            hedge.abort();   // any event, its start or a block of thinking, shows the request is alive: no second one after the wait
             const calls = ev.type === 'content_block_start' && ev.content_block?.type === 'tool_use';
             const words = ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && Boolean(ev.delta.text);
             if (!calls && !words) continue;
@@ -349,9 +352,16 @@ export function createWriter(opts: {
             params = standard;
             continue;
           }
-          return { kind: 'error' };
+          return i === 0 && !retried && winner === null ? { kind: 'error', early: true } : { kind: 'error' };
         }
       }
+    };
+
+    const startSecond = () => {
+      if (second || finished) return;
+      second = true;
+      hedge.abort();
+      start(1);
     };
 
     const start = (i: number) => {
@@ -361,6 +371,8 @@ export function createWriter(opts: {
         if (finished) return;
         if (o.kind === 'done' && (o.stop === 'refusal' || o.text || winner === i)) return finish(o);
         if (winner === i) return finish({ kind: 'error' });
+        // The first failed before it wrote, and nothing else runs: the second request starts at once.
+        if (o.kind === 'error' && o.early && hedgeMs > 0 && !second && running === 0) return startSecond();
         if (running === 0) finish(o.kind === 'done' ? o : { kind: 'error' });
       });
     };
@@ -368,7 +380,7 @@ export function createWriter(opts: {
     start(0);
     if (hedgeMs > 0) {
       sleep(hedgeMs, hedge.signal).then(
-        () => { if (!finished && !hedge.signal.aborted && winner === null && running > 0) start(1); },
+        () => { if (!finished && !hedge.signal.aborted && winner === null && running > 0) startSecond(); },
         () => {},
       );
     }
