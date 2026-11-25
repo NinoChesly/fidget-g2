@@ -18,6 +18,8 @@ const GIST_LINES = 2;   // a long message's card, under its gist
 const NOTHING_TO_SHOW = 'Nothing to show right now.';
 // A waiting draft: a tap, or the wearer telling him to send it in any words, starts its two seconds. It fits the hint's box by the lens's measure (321 of 356 px).
 const SEND_HINT = 'tap or tell me to send  ·  swipe: drop it';
+// The same with another chat on offer, where up goes to it and only down drops the draft (319 of 356 px).
+const SEND_HINT_OTHERS = 'tap or tell me to send  ·  down: drop it';
 const SUGGESTED_FROM = 'My suggestion.';
 const SUGGESTED = `${SUGGESTED_FROM} Not sent yet.`;
 // The wearer said something about the waiting draft that may mean send as well as drop: the lens asks, and a tap or a swipe answers.
@@ -253,7 +255,7 @@ function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
     case 'waiting':
       if (card.unsure === true) return { ...base, under: line(UNSURE, 4), hint: UNSURE_HINT };
       return others
-        ? { ...base, under: line(`${card.suggested === true ? SUGGESTED_FROM : 'Not sent yet.'} Swipe up for another chat.`, 2), hint: `tap: send${DOT}down: drop it` }
+        ? { ...base, under: line(`${card.suggested === true ? SUGGESTED_FROM : 'Not sent yet.'} Swipe up for another chat.`, 2), hint: SEND_HINT_OTHERS }
         : { ...base, under: line(mine, 2), hint: SEND_HINT };
     case 'window':
       return { ...base, under: line('Sending. Swipe to stop.', 4) };

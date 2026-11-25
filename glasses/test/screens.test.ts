@@ -60,7 +60,7 @@ describe('the copy, one case per row', () => {
     ['draft waiting', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'waiting' },
       row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet.', 2], hint: 'tap or tell me to send  ·  swipe: drop it', pose: 'read' })],
     ['draft waiting, others over 0', { k: 'draft', id: 'd1', person: mias, text: 'Running ten minutes late, sorry!', state: 'waiting' },
-      row({ title: [`${M}To Mia Korhonen`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet. Swipe up for another chat.', 2], hint: 'tap: send  ·  down: drop it', pose: 'read' })],
+      row({ title: [`${M}To Mia Korhonen`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet. Swipe up for another chat.', 2], hint: 'tap or tell me to send  ·  down: drop it', pose: 'read' })],
     ['draft window', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'window' },
       row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Sending. Swipe to stop.', 4], pose: 'done' })],
     ['draft stopped', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'stopped' },
@@ -656,9 +656,9 @@ describe('a draft that answers a message', () => {
     }
   });
 
-  it('its hint says a tap or telling him sends it, and names no phrase to say; with another chat on offer, the hint stays as it was', () => {
+  it('its hint says a tap or telling him sends it, and names no phrase to say; with another chat on offer, down drops it', () => {
     expect(screenFor(draft({}), AT).hint).toBe('tap or tell me to send  ·  swipe: drop it');
-    expect(screenFor(draft({ person: mias }), AT).hint).toBe('tap: send  ·  down: drop it');
+    expect(screenFor(draft({ person: mias }), AT).hint).toBe('tap or tell me to send  ·  down: drop it');
   });
 });
 

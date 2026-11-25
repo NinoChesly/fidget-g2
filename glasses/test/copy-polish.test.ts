@@ -504,3 +504,18 @@ describe("the tour's copy, in Fidget's own voice", () => {
     expect(lines.filter((l) => /\b(he|him|his)\b/i.test(l))).toEqual([]);
   });
 });
+
+describe('a waiting draft with another chat on offer', () => {
+  it('keeps the voice cue in its hint, says down drops it since up goes to the other chat, and fits the hint\'s box whole (319 of 356 px)', async () => {
+    const mias: Person = { ...MIA, others: 1 };
+    const draft: Card = { k: 'draft', id: 'd1', person: mias, text: "I'm ten minutes late.", state: 'waiting' };
+    const s = screenFor(draft, LENS_AT);
+    expect([s.under.text, s.hint]).toEqual(['Not sent yet. Swipe up for another chat.', 'tap or tell me to send  ·  down: drop it']);
+    expect(pretextMeasure.width(s.hint)).toBe(319);
+    const pages: Page[] = [];
+    await createRenderer({ page: async (p: Page) => void pages.push(p), text: async () => undefined, picture: async () => undefined }, art, pretextMeasure).show(s);
+    expect(pages[0].texts.find((t) => t.name === 'hint')?.text).toBe(s.hint);
+    // a suggestion with another chat on offer says so, with the same hint
+    expect(screenFor({ ...draft, suggested: true }, LENS_AT).hint).toBe(s.hint);
+  });
+});
