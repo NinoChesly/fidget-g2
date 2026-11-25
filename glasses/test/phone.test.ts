@@ -512,7 +512,7 @@ describe('mountPhone', () => {
       'JonasSlack',
       'LeoDiscord',
       'Everyone',
-      'Only their new messages light the lens. Everything else waits for you to ask.',
+      'Only their new messages light the lens. Messages from anyone else wait until you ask.',
     ]);
     const pressed = () => [...people.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'));
     expect(pressed()).toEqual(['true', 'true', 'false', 'false', 'false']);
@@ -550,7 +550,7 @@ describe('mountPhone', () => {
   it('shows Everyone alone before any chats arrive', () => {
     const { root } = mount();
     const people = section(root, 'people');
-    expect(visibleText(people)).toEqual(['Everyone', 'Only their new messages light the lens. Everything else waits for you to ask.']);
+    expect(visibleText(people)).toEqual(['Everyone', 'Only their new messages light the lens. Messages from anyone else wait until you ask.']);
   });
 
   it('picks and unpicks a person, in the order of the chips, and shows it at once', () => {

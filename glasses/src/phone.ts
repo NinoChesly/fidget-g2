@@ -87,7 +87,7 @@ const PLAYING = 'Playing…';
 
 const PICTURE = { w: 192, h: 64 };
 
-const REACH = 'Only their new messages light the lens. Everything else waits for you to ask.';
+const REACH = 'Only their new messages light the lens. Messages from anyone else wait until you ask.';
 // The quiet line under the listening choices, following them.
 const HEARS_NOTE = {
   all: 'Fidget answers what he knows, whoever asks. Only your voice can write a message.',
