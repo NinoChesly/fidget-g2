@@ -99,8 +99,9 @@ describe('the scenes', () => {
     }
   });
 
-  it('let another voice lead to a whisper or nothing, never a draft or a full answer', () => {
-    for (const l of lines) if (l.voice !== 'wearer') expect(['whisper', 'nothing'], `${l.scene.id}: ${l.say}`).toContain(l.expect.do);
+  it('let another voice lead to a whisper, a promise owed to the wearer, or nothing, never a draft or a full answer', () => {
+    for (const l of lines) if (l.voice !== 'wearer') expect(['whisper', 'pledge', 'nothing'], `${l.scene.id}: ${l.say}`).toContain(l.expect.do);
+    for (const l of lines) if (l.voice !== 'wearer' && l.expect.do === 'pledge') expect(l.expect.mine, l.say).toBe(false);
   });
 
   it('give no whisper less than three seconds after the one before, and go at once on the first line', () => {
@@ -121,7 +122,8 @@ describe('the scenes', () => {
     for (const l of lines) {
       if (l.expect.do === 'answer' && l.expect.person !== null) expect(INBOX).toContain(l.expect.person);
       if (l.expect.do === 'draft') expect(INBOX).toContain(l.expect.person);
-      if (l.expect.do !== 'nothing') for (const g of l.expect.holds) for (const word of g) expect(word).toBe(word.toLowerCase());
+      if (l.expect.do !== 'nothing' && l.expect.do !== 'pledge') for (const g of l.expect.holds) for (const word of g) expect(word).toBe(word.toLowerCase());
+      if (l.expect.do === 'pledge' && l.expect.person !== null) expect(INBOX).toContain(l.expect.person);
     }
     const strangers = ['Ben', 'Ava', 'Noah', 'Emma', 'Lucas', 'Olivia'];
     for (const l of lines) for (const name of strangers) expect(l.say, l.say).not.toMatch(new RegExp(`\\b${name}\\b`));

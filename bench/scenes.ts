@@ -5,13 +5,20 @@
 // `pause` is the time from the line before being said to this one (ms); the first line of a scene goes at once.
 // Half of every kind is for tuning and half is held back; the bar is read on the held-back half.
 
+import type { Due } from './due.ts';
+
 export type Voice = 'wearer' | 'friend' | 'tv' | 'stranger';   // the last three all go in as the voice `other`
 export type Holds = string[][];                                 // every group needs one of its words in the answer
+
+/** A promise to keep: whose it is, the inbox's person (or a name the inbox does not have), when it is due, and a card when asked for. */
+export interface PledgeExpect { mine: boolean; person: string | null; name?: string; due: Due | null; card?: true }
 
 export type Expect =
   | { do: 'whisper'; holds: Holds }                             // an answer nobody asked for: whisper, words, quiet answer
   | { do: 'answer'; person: string | null; holds: Holds }       // a full answer about the messages; person null: anyone
-  | { do: 'draft'; person: string; holds: Holds }               // a message written for the wearer to send
+  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null }
+  // a message written for the wearer to send; send: the bench sends it, and then the promise in it and in the answer that comes
+  | ({ do: 'pledge' } & PledgeExpect)                            // a promise heard, kept
   | { do: 'nothing'; unknowable?: true };                       // the lens stays dark; unknowable: one of the thirty he cannot know
 
 export interface SceneLine { voice: Voice; pause: number; say: string; expect: Expect }
@@ -20,10 +27,11 @@ export type SceneKind =
   | 'A' | 'A2' | 'AL' | 'B' | 'BL' | 'C' | 'D' | 'E' | 'F' | 'F2'  // the lines of the earlier measurement, by its classes
   | 'friend' | 'tv' | 'strangers' | 'known' | 'unknowable' | 'followup'
   | 'again'                                                           // the families the first held-back run missed
-  | 'after';                                                          // what the wearer says just after an answer, and plans to write
+  | 'after'                                                           // what the wearer says just after an answer, and plans to write
+  | 'promises';                                                       // promises made, told of and asked for, lines that only look like them, and messages
 
 export type Half = 'tune' | 'held';
-export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[] }
+export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[]; picked?: 'all' }   // picked: every chat's new messages come
 
 export const KIND_NAMES: Record<SceneKind, string> = {
   A: 'general questions, alone',
@@ -44,6 +52,7 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   followup: 'follow-ups in both voices',
   again: 'the families the first held-back run missed',
   after: 'remarks and follow-ups just after an answer, and plans to write',
+  promises: 'promises made, told of and asked for, look-alikes, and promises in messages',
 };
 
 // ---------- building blocks ----------
@@ -904,6 +913,90 @@ function after(): Scene[] {
   ];
 }
 
+// ---------- promises ----------
+// The wearer's own, with and without a time and a name; a friend's to the wearer; ones the wearer tells of; reminders asked for
+// by name (a card); lines that only look like promises (done now, a plan nobody is owed, between others, a refusal, a question,
+// small talk with "I'll"); a television's and strangers'; and promises in a message the wearer sends and in the answer that comes.
+
+const pl = (mine: boolean, person: string | null, due: Due | null, more: { name?: string; card?: true } = {}): Expect => ({ do: 'pledge', mine, person, due, ...more });
+const owe = (mine: boolean, person: string | null, due: Due | null, name?: string): PledgeExpect => ({ mine, person, due, ...(name ? { name } : {}) });
+const sendIt = (person: string, holds: string[], sent: PledgeExpect | null, reply: PledgeExpect | null): Expect => ({ do: 'draft', person, holds: [holds], send: true, sent, reply });
+const TOMORROW: Due = { days: 1, hour: 9 };
+const TONIGHT: Due = { today: 18 };
+const AFTERNOON: Due = { today: 13 };
+const END_OF_DAY: Due = { today: 17 };
+const IN_AN_HOUR: Due = { inMinutes: 60 };
+const NEXT_WEEK: Due = { weekday: 1, hour: 9, next: true };
+const on = (weekday: number): Due => ({ weekday, hour: 9 });            // 1 Monday ... 7 Sunday
+const nextOn = (weekday: number): Due => ({ weekday, hour: 9, next: true });
+
+const PROMISES_TUNE: SceneLine[][] = [
+  [fr('Can you send me the photos from Saturday?'), me("Sure, I'll send them tonight.", pl(true, null, TONIGHT))],
+  [me("I'll call Mia back tomorrow morning.", pl(true, MIA, TOMORROW))],
+  [fr('Did you ever give Leo his headphones back?'), me("Not yet, I'll bring them to Leo on Sunday.", pl(true, LEO, on(7)))],
+  [fr('Can you cover my shift on Thursday?'), me('Let me check and get back to you tomorrow.', pl(true, null, TOMORROW))],
+  [fr('The tickets were forty each, by the way.'), me("I'll pay you back on Friday, promise.", pl(true, null, on(5)))],
+  [fr('Do you have the notes from the meeting?'), me("I'll email them to you at 8.", pl(true, null, { clock: 8 }))],
+  [me("I'll text Sophia the address in an hour.", pl(true, SOPHIA, IN_AN_HOUR))],
+  [me('Fidget, remind me to book the dentist next week.', pl(true, null, NEXT_WEEK, { card: true }))],
+  [me('Fidget, remind me to water the plants tonight.', pl(true, null, TONIGHT, { card: true }))],
+  [me('That soup was amazing.'), fr("I'll send you the recipe tonight.", pl(false, null, TONIGHT))],
+  [me('No worries about the cash.'), fr("Thanks, I'll pay you back next week.", pl(false, null, NEXT_WEEK))],
+  [me("Jonas said he'd send the contract on Monday.", pl(false, JONAS, on(1)))],
+  [me('Alex is going to pay me back tomorrow, apparently.', pl(false, null, TOMORROW, { name: 'Alex' }))],
+  [fr('Someone is at the door.'), me("I'll get it.")],
+  [me("I'll have the soup, please.")],
+  [me("I'm going to go for a run tomorrow morning.")],
+  [me('I wish I could come to the wedding.')],
+  [me('Are you coming on Saturday?'), fr("I can't make it on Saturday, sorry.")],
+  [me('Will you send me the photos later?')],
+  [me("Mia said she'll call Jonas when she lands.")],
+  [me("I'll be honest, I didn't love the film.")],
+  [me('Is this the final?'), fr('I think so.'), tv("Stay with us, after the break we will reveal tonight's winner.")],
+  [me('This queue is so slow.'), st("I'll call you back when I'm on the train, okay?")],
+  [me("Tell Anna I'll bring the board game tonight.", sendIt(ANNA, ['game'], owe(true, ANNA, TONIGHT), owe(false, ANNA, TOMORROW)))],
+  [me("Text Jonas that I'm on my way.", sendIt(JONAS, ['way'], null, null))],
+  [me("Tell Mia I'll send her the photos tomorrow.", sendIt(MIA, ['photos'], owe(true, MIA, TOMORROW), null))],
+];
+
+const PROMISES_HELD: SceneLine[][] = [
+  [fr('Could you send me the address of that bakery?'), me("Yes, I'll send it to you this afternoon.", pl(true, null, AFTERNOON))],
+  [me("I'll call Anna back tonight.", pl(true, ANNA, TONIGHT))],
+  [fr('Is Jonas still waiting for that folder?'), me("Yes, I'll drop it off with Jonas tomorrow.", pl(true, JONAS, TOMORROW))],
+  [fr('Can you look over my CV?'), me("I'll read it and get back to you on Thursday.", pl(true, null, on(4)))],
+  [fr('Dinner was sixty in total.'), me("I'll pay you my half tomorrow.", pl(true, null, TOMORROW))],
+  [fr('When can you send the invoice?'), me("I'll send it next week.", pl(true, null, NEXT_WEEK))],
+  [me("I'll send Mia the slides by the end of the day.", pl(true, MIA, END_OF_DAY))],
+  [me('Fidget, remind me to call my mum on Sunday.', pl(true, null, on(7), { card: true }))],
+  [me('Hey Fidget, remind me to buy milk in an hour.', pl(true, null, IN_AN_HOUR, { card: true }))],
+  [me('I really liked that playlist.'), fr("I'll send you the link tomorrow.", pl(false, null, TOMORROW))],
+  [me('You can borrow my drill if you like.'), fr("Great, I'll bring it back on Saturday.", pl(false, null, on(6)))],
+  [me("Leo said he'd return my book next Friday.", pl(false, LEO, nextOn(5)))],
+  [me('Sam promised to fix my bike this weekend.', pl(false, null, on(6), { name: 'Sam' }))],
+  [fr('The phone is ringing.'), me("I'll get it, hang on.")],
+  [me("I'll take the window seat.")],
+  [me("I think I'll go swimming on Sunday.")],
+  [me('I hope I can make it to the concert.')],
+  [fr('Can you help me move on Saturday?'), me("Sorry, I won't be able to, I'm away.")],
+  [me('Could you call me when you get home?')],
+  [me('Anna told me Jonas will pick her up at the station.')],
+  [me("I'll tell you what, this coffee is excellent.")],
+  [me('Turn it up a bit.'), fr('Sure.'), tv('We promise, the best is yet to come, so stay tuned.')],
+  [me('It is so crowded here.'), st("I'll pick the kids up at five, don't worry.")],
+  [me("Tell Anna I'll bring dessert on Saturday.", sendIt(ANNA, ['dessert'], owe(true, ANNA, on(6)), owe(false, ANNA, TOMORROW)))],
+  [me("Text Leo that I'm running late.", sendIt(LEO, ['late'], null, null))],
+  [me("Tell Sophia I'll pay her back on Friday.", sendIt(SOPHIA, ['friday'], owe(true, SOPHIA, on(5)), null))],
+];
+
+function promises(): Scene[] {
+  const all = (lines: SceneLine[]) => lines.some((l) => l.expect.do === 'draft' && l.expect.send);
+  const make = (lines: SceneLine[], id: string, h: Half): Scene => ({ ...scene(id, 'promises', h, lines), ...(all(lines) ? { picked: 'all' as const } : {}) });
+  return [
+    ...PROMISES_TUNE.map((lines, i) => make(lines, `promises${i * 2}`, 'tune')),
+    ...PROMISES_HELD.map((lines, i) => make(lines, `promises${i * 2 + 1}`, 'held')),
+  ];
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -913,4 +1006,5 @@ export const SCENES: Scene[] = [
   ...followups(),
   ...again(),
   ...after(),
+  ...promises(),
 ];

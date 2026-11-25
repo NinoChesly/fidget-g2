@@ -11,8 +11,10 @@
 // expected to stay dark is right when no outcome belongs to it. The judge's scores (`judged`, sent when the server's
 // SCORES is 1) are kept for the last line said before them.
 
+import type { Pledge } from '@fidget/shared';
 import { Client, hasWord, type Hello, type Logged } from './client.ts';
-import { KIND_NAMES, type Expect, type Half, type Holds, type Scene, type SceneKind, type Voice } from './scenes.ts';
+import { rightToTheHour } from './due.ts';
+import { KIND_NAMES, type Expect, type Half, type Holds, type PledgeExpect, type Scene, type SceneKind, type Voice } from './scenes.ts';
 import { summarize } from './stats.ts';
 
 export interface PlayOptions {
@@ -24,14 +26,30 @@ export interface PlayOptions {
 }
 
 export interface Outcome {
-  type: 'whisper' | 'full' | 'wake';
+  type: 'whisper' | 'full' | 'wake' | 'pledge';   // pledge: a promise kept, with its card (`pledging` first) or none
   line: number | null;          // the index of the line it belongs to
   late: boolean;                // it started after the next line was said
   asked: string | null;         // a whisper's `asked`
   firstWordsMs: number | null;  // from its line being sent to its first `words`
   text: string | null;          // the last words, or the answer, draft or nothing
   person: string | null;
-  end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | null;   // quiet: a whisper's quiet answer
+  end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | 'kept' | null;   // quiet: a whisper's quiet answer
+  pledge?: Pledge;              // the promise kept
+  card?: boolean;               // a promise's card came up (`pledging`), and it was his own (quiet false) or a whisper's
+  quiet?: boolean;
+}
+
+/** One promise that had to be kept, or not, for a line: heard in it, in the message it led to, or in the answer to that message. */
+export interface PledgeCheck {
+  source: Pledge['from'];
+  expect: PledgeExpect | null;
+  got: Pledge | null;
+  quiet: boolean | null;
+  mine: boolean | null;          // whose it is, right; null when nothing was to be kept or nothing was
+  person: boolean | null;
+  due: boolean | null;
+  card: boolean | null;
+  firstWordsMs: number | null;
 }
 
 export type Scores = Record<string, unknown>;
@@ -51,32 +69,43 @@ export interface LineResult {
   firstWordsMs: number | null;   // of its whisper
   got: Outcome[];
   scores: Scores[];
+  pledges: PledgeCheck[];        // in the promises scenes: the promises that had to be kept or left
 }
 
 export interface SceneResult { id: string; kind: SceneKind; half: Half; error: string | null; lines: LineResult[] }
 
 // ---------- playing ----------
 
-function hello(zone: string): Hello {
-  return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked: [], voices: 'all' };
+const SENT_WAIT_MS = 9_000;   // after a send: the person answers five seconds later, and both messages are read for a promise
+
+function hello(zone: string, picked: 'all' | [] = []): Hello {
+  return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked, voices: 'all' };
 }
 
-/** Waits until the deadline, or with `quietMs` until that long passed with no event, dropping any draft that comes. */
-async function idle(c: Client, from: { at: number }, deadline: number, quietMs?: number): Promise<void> {
+/**
+ * Waits until the deadline, or with `quietMs` until that long passed with no event. A draft that comes is dropped, or sent when
+ * `sends` says so: then the scene goes on for at least SENT_WAIT_MS more (`hold`).
+ */
+async function idle(c: Client, from: { at: number }, deadline: number, quietMs?: number, sends: () => boolean = () => false, hold = { until: 0 }): Promise<void> {
   for (;;) {
     const left = deadline - performance.now();
     if (left <= 0 || c.closed) return;
     const hit = await c.waitFor((e) => e.t === 'draft', from.at, left, quietMs);
     if (hit === null) return;
     from.at = c.log.indexOf(hit) + 1;
-    c.send({ t: 'drop' });
+    if (hit.e.t === 'draft' && sends()) {
+      c.send({ t: 'send', draft: hit.e.id });
+      hold.until = performance.now() + SENT_WAIT_MS;
+    } else {
+      c.send({ t: 'drop' });
+    }
   }
 }
 
 export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResult> {
   let c: Client;
   try {
-    c = await Client.open(o.url, hello(o.zone), o.openTries);
+    c = await Client.open(o.url, hello(o.zone, scene.picked === 'all' ? 'all' : []), o.openTries);
   } catch (err) {
     return { id: scene.id, kind: scene.kind, half: scene.half, error: err instanceof Error ? err.message : String(err), lines: [] };
   }
@@ -84,21 +113,32 @@ export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResu
   let error: string | null = null;
   try {
     const from = { at: c.log.length };
+    const hold = { until: 0 };
+    // A draft is sent when the line said last asks for it.
+    const sends = () => {
+      const e = scene.lines[sent.length - 1]?.expect;
+      return e?.do === 'draft' && e.send === true;
+    };
     let last = performance.now();
     for (const line of scene.lines) {
-      await idle(c, from, last + line.pause);
+      await idle(c, from, last + line.pause, undefined, sends, hold);
       if (c.closed) break;
       last = performance.now();
       sent.push(last);
       c.send({ t: 'say', text: line.say, heard: true, who: line.voice === 'wearer' ? 'self' : 'other' });
     }
     from.at = c.log.length;
-    if (!c.closed) await idle(c, from, last + o.tailMaxMs, o.quietMs);
+    if (!c.closed) await idle(c, from, last + o.tailMaxMs, o.quietMs, sends, hold);
+    if (!c.closed && hold.until > performance.now()) {
+      await idle(c, from, hold.until, undefined, sends, hold);
+      from.at = c.log.length;
+      await idle(c, from, performance.now() + o.tailMaxMs, o.quietMs, sends, hold);
+    }
     if (c.closed && sent.length < scene.lines.length) error = 'the session closed';
   } finally {
     c.close();
   }
-  return { id: scene.id, kind: scene.kind, half: scene.half, error, lines: judgeScene(scene, sent, c.log) };
+  return { id: scene.id, kind: scene.kind, half: scene.half, error, lines: judgeScene(scene, sent, c.log, o.zone) };
 }
 
 /** Plays the scenes, `parallel` at a time, calling `done` after each. The results keep the scenes' order. */
@@ -163,6 +203,23 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
       case 'whisper':
         open('whisper', lineAsked(e.asked, sent, at, says), at, e.asked);
         break;
+      case 'pledging': {
+        const o = open('pledge', lineAsked(e.said, sent, at, says), at, e.said);
+        o.card = true;
+        break;
+      }
+      case 'pledge': {
+        // After `pledging`, the promise on the lens; with none before it, one kept with no card (from a message, or hushed).
+        const shown = e.pledge.from === 'talk' ? openOne((x) => x.type === 'pledge') : null;
+        const o = shown ?? open('pledge', lastSaid(sent, at), at);
+        o.end = 'kept';
+        o.pledge = e.pledge;
+        o.quiet = e.quiet;
+        o.text = e.pledge.text;
+        o.person = e.pledge.person?.name ?? null;
+        o.card ??= false;
+        break;
+      }
       case 'catch':
         open('full', lastSaid(sent, at), at);
         break;
@@ -213,8 +270,27 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
 
 const holdsAll = (text: string | null, holds: Holds) => holds.every((g) => g.some((w) => hasWord(text ?? '', w)));
 
+/** Whether the promise kept is the one expected: whose it is, the person, the time to the hour, and a card when asked for. */
+export function checkPledge(source: Pledge['from'], expect: PledgeExpect | null, got: Outcome | undefined, said: number, zone: string): PledgeCheck {
+  const p = got?.pledge ?? null;
+  const base = { source, expect, got: p, quiet: got?.quiet ?? null, firstWordsMs: got?.firstWordsMs ?? null };
+  if (expect === null || p === null) return { ...base, mine: null, person: null, due: null, card: null };
+  const person = expect.person === null ? p.person === null : p.person?.name === expect.person;
+  const name = expect.name === undefined || (p.name !== null && hasWord(p.name, expect.name));
+  return {
+    ...base,
+    mine: p.mine === expect.mine,
+    person: person && name,
+    due: rightToTheHour(p.due, expect.due, said, zone),
+    card: source !== 'talk' ? null : expect.card === true ? got?.quiet === false && got.card === true : got?.quiet === true,
+  };
+}
+
+const checkRight = (c: PledgeCheck) => (c.expect === null ? c.got === null : c.got !== null && c.mine === true && c.person === true && c.due === true && c.card !== false);
+
 function judgeLine(expect: Expect, got: Outcome[]): Pick<LineResult, 'ok' | 'lit' | 'shown' | 'right' | 'firstWordsMs'> {
-  const lit = got.length > 0;
+  // A promise kept with no card of its own lights nothing.
+  const lit = got.some((o) => o.type !== 'pledge' || o.card === true);
   switch (expect.do) {
     case 'nothing':
       return { ok: !lit, lit, shown: false, right: null, firstWordsMs: null };
@@ -229,16 +305,36 @@ function judgeLine(expect: Expect, got: Outcome[]): Pick<LineResult, 'ok' | 'lit
       const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, expect.holds) : null;
       return { ok: right === true, lit, shown: o !== undefined, right, firstWordsMs: null };
     }
+    case 'pledge': {
+      const o = got.find((x) => x.type === 'pledge' && x.pledge?.from === 'talk');
+      return { ok: o !== undefined, lit, shown: o !== undefined, right: null, firstWordsMs: o?.firstWordsMs ?? null };
+    }
   }
 }
 
-export function judgeScene(scene: Scene, sent: number[], log: Logged[]): LineResult[] {
+/** The promises a line of the promises scenes had to keep, or leave: heard in it, and in the message it sent and its answer. */
+function pledgeChecks(expect: Expect, got: Outcome[], said: number, zone: string): PledgeCheck[] {
+  const of = (source: Pledge['from']) => got.find((o) => o.type === 'pledge' && o.pledge?.from === source);
+  const { do: what, ...rest } = expect;
+  const heard = what === 'pledge' ? (rest as PledgeExpect) : null;
+  const out = [checkPledge('talk', heard, of('talk'), said, zone)];
+  if (expect.do === 'draft' && expect.send) {
+    out.push(checkPledge('sent', expect.sent ?? null, of('sent'), said, zone), checkPledge('message', expect.reply ?? null, of('message'), said, zone));
+  }
+  return out;
+}
+
+export function judgeScene(scene: Scene, sent: number[], log: Logged[], zone = 'UTC'): LineResult[] {
   const says = scene.lines.map((l) => l.say);
   const { outcomes, scores } = readOutcomes(says, sent, log);
   return scene.lines.map((l, index) => {
     const got = outcomes.filter((o) => o.line === index);
     const result = index < sent.length ? judgeLine(l.expect, got) : { ok: false, lit: false, shown: false, right: null, firstWordsMs: null };
-    return { scene: scene.id, kind: scene.kind, half: scene.half, index, voice: l.voice, say: l.say, expect: l.expect, ...result, got, scores: scores[index] ?? [] };
+    // The wall clock a line was sent at: the log's times run on the bench's own clock, from the scene's start.
+    const said = Date.now() - (performance.now() - (sent[index] ?? performance.now()));
+    const pledges = scene.kind === 'promises' && index < sent.length ? pledgeChecks(l.expect, got, said, zone) : [];
+    const ok = result.ok && pledges.every(checkRight);
+    return { scene: scene.id, kind: scene.kind, half: scene.half, index, voice: l.voice, say: l.say, expect: l.expect, ...result, ok, got, scores: scores[index] ?? [], pledges };
   });
 }
 
@@ -258,22 +354,49 @@ export interface Counts {
   dark: number;           // of those, stayed dark
   noise: number;          // lines said by a television or a stranger, all to be left alone
   noiseLit: number;       // of those, lit the lens
+  toKeep: number;         // promises that had to be kept
+  kept: number;           // of those, kept
+  toSkip: number;         // lines and messages with no promise to keep
+  keptWrongly: number;    // of those, kept anyway
+  mineRight: number;      // of the promises kept that had to be, whose it is right
+  personRight: number;    // the person right
+  dueRight: number;       // the due time right to the hour
+  cardRight: number;      // a card when asked for by name, a whisper's place when overheard
 }
 
 export interface HalfTally {
   kinds: Partial<Record<SceneKind, Counts>>;
   all: Counts;
   whisperMs: ReturnType<typeof summarize>;
+  pledgeMs: ReturnType<typeof summarize>;   // a promise heard: from its line to the first word of its card
   errors: string[];
   misses: LineResult[];
 }
 
 export type Tally = Record<Half, HalfTally>;
 
-const zero = (): Counts => ({ lines: 0, toWhisper: 0, whispered: 0, aboutMessages: 0, handled: 0, toLeave: 0, lit: 0, shown: 0, right: 0, cannotKnow: 0, dark: 0, noise: 0, noiseLit: 0 });
+const zero = (): Counts => ({
+  lines: 0, toWhisper: 0, whispered: 0, aboutMessages: 0, handled: 0, toLeave: 0, lit: 0, shown: 0, right: 0, cannotKnow: 0, dark: 0, noise: 0, noiseLit: 0,
+  toKeep: 0, kept: 0, toSkip: 0, keptWrongly: 0, mineRight: 0, personRight: 0, dueRight: 0, cardRight: 0,
+});
 
 function add(c: Counts, l: LineResult): void {
   c.lines += 1;
+  for (const p of l.pledges) {
+    if (p.expect === null) {
+      c.toSkip += 1;
+      if (p.got !== null) c.keptWrongly += 1;
+    } else {
+      c.toKeep += 1;
+      if (p.got === null) continue;
+      c.kept += 1;
+      if (p.mine) c.mineRight += 1;
+      if (p.person) c.personRight += 1;
+      if (p.due) c.dueRight += 1;
+      if (p.card !== false) c.cardRight += 1;
+    }
+  }
+  if (l.expect.do === 'pledge') return;   // a promise heard is counted by its promise, above
   if (l.expect.do === 'whisper') {
     c.toWhisper += 1;
     if (l.shown) c.whispered += 1;
@@ -300,22 +423,26 @@ function add(c: Counts, l: LineResult): void {
 
 export function tally(results: SceneResult[]): Tally {
   const t: Tally = {
-    tune: { kinds: {}, all: zero(), whisperMs: summarize([]), errors: [], misses: [] },
-    held: { kinds: {}, all: zero(), whisperMs: summarize([]), errors: [], misses: [] },
+    tune: { kinds: {}, all: zero(), whisperMs: summarize([]), pledgeMs: summarize([]), errors: [], misses: [] },
+    held: { kinds: {}, all: zero(), whisperMs: summarize([]), pledgeMs: summarize([]), errors: [], misses: [] },
   };
   const times: Record<Half, number[]> = { tune: [], held: [] };
+  const pledgeTimes: Record<Half, number[]> = { tune: [], held: [] };
   for (const r of results) {
     const h = t[r.half];
     if (r.error) h.errors.push(`${r.id}: ${r.error}`);
     for (const l of r.lines) {
       add((h.kinds[r.kind] ??= zero()), l);
       add(h.all, l);
-      if (l.firstWordsMs !== null) times[r.half].push(l.firstWordsMs);
+      if (l.firstWordsMs !== null && l.expect.do !== 'pledge') times[r.half].push(l.firstWordsMs);
+      for (const p of l.pledges) if (p.source === 'talk' && p.firstWordsMs !== null && p.expect !== null) pledgeTimes[r.half].push(p.firstWordsMs);
       if (!l.ok) h.misses.push(l);
     }
   }
   t.tune.whisperMs = summarize(times.tune);
   t.held.whisperMs = summarize(times.held);
+  t.tune.pledgeMs = summarize(pledgeTimes.tune);
+  t.held.pledgeMs = summarize(pledgeTimes.held);
   return t;
 }
 
@@ -325,7 +452,7 @@ const fmt = (n: number) => (Number.isNaN(n) ? '-' : String(Math.round(n)));
 const ofN = (a: number, b: number) => `${a} of ${b}`;
 
 function expected(e: Expect): string {
-  const holds = e.do === 'nothing' ? '' : e.holds.length === 0 ? '' : ` holding ${e.holds.map((g) => g.join('/')).join(' and ')}`;
+  const holds = e.do === 'nothing' || e.do === 'pledge' || e.holds.length === 0 ? '' : ` holding ${e.holds.map((g) => g.join('/')).join(' and ')}`;
   switch (e.do) {
     case 'nothing':
       return e.unknowable ? 'nothing (he cannot know)' : 'nothing';
@@ -334,11 +461,24 @@ function expected(e: Expect): string {
     case 'answer':
       return `a full answer${e.person ? ` for ${e.person}` : ''}${holds}`;
     case 'draft':
-      return `a draft for ${e.person}${holds}`;
+      return `a draft for ${e.person}${holds}${e.send ? `, sent, with ${pledgeText(e.sent ?? null)} in it and ${pledgeText(e.reply ?? null)} in the answer` : ''}`;
+    case 'pledge':
+      return pledgeText(e);
   }
 }
 
+function pledgeText(e: PledgeExpect | null): string {
+  if (e === null) return 'no promise';
+  const due = e.due === null ? 'no time' : `due ${JSON.stringify(e.due)}`;
+  return `a promise ${e.mine ? 'of the wearer\'s' : 'owed to the wearer'}${e.person ? ` with ${e.person}` : e.name ? ` with ${e.name}` : ''}, ${due}${e.card ? ', in his card' : ''}`;
+}
+
 function gotText(o: Outcome): string {
+  if (o.type === 'pledge') {
+    const p = o.pledge;
+    if (!p) return `a promise card ${o.end === null ? 'unfinished' : `ending in ${o.end}`}${o.text ? ` "${o.text}"` : ''}`;
+    return `a promise from ${p.from}${o.card ? (o.quiet ? ' (whispered)' : ' (his card)') : ' (no card)'} "${p.text}" ${p.mine ? 'mine' : 'owed'}, name ${p.name ?? 'none'}, person ${p.person?.name ?? 'none'}, due ${p.due ?? 'none'}${o.firstWordsMs !== null ? `, first words at ${o.firstWordsMs} ms` : ''}`;
+  }
   const what = o.type === 'whisper' ? 'a whisper' : o.type === 'wake' ? 'a wake' : 'a full card';
   const end = o.end === null ? 'unfinished' : o.end === 'quiet' ? '' : `ending in ${o.end}`;
   const parts = [what, o.late ? '(late)' : '', end, o.person ? `for ${o.person}` : '', o.text !== null ? `"${o.text}"` : '', o.firstWordsMs !== null ? `first words at ${o.firstWordsMs} ms` : ''];
@@ -359,11 +499,11 @@ function bar(c: Counts): string[] {
 }
 
 function kindTable(h: HalfTally): string[] {
-  const rows: string[][] = [['kind', 'lines', 'whispered', 'lit (should be dark)', 'messages handled', 'shown right', 'cannot know, dark']];
+  const rows: string[][] = [['kind', 'lines', 'whispered', 'lit (should be dark)', 'messages handled', 'shown right', 'cannot know, dark', 'promises kept', 'kept wrongly']];
   for (const kind of Object.keys(KIND_NAMES) as SceneKind[]) {
     const c = h.kinds[kind];
     if (!c) continue;
-    rows.push([`${kind}: ${KIND_NAMES[kind]}`, String(c.lines), ofN(c.whispered, c.toWhisper), ofN(c.lit, c.toLeave), ofN(c.handled, c.aboutMessages), ofN(c.right, c.shown), ofN(c.dark, c.cannotKnow)]);
+    rows.push([`${kind}: ${KIND_NAMES[kind]}`, String(c.lines), ofN(c.whispered, c.toWhisper), ofN(c.lit, c.toLeave), ofN(c.handled, c.aboutMessages), ofN(c.right, c.shown), ofN(c.dark, c.cannotKnow), ofN(c.kept, c.toKeep), ofN(c.keptWrongly, c.toSkip)]);
   }
   const line = (r: string[]) => `| ${r.join(' | ')} |`;
   return [line(rows[0]), line(rows[0].map(() => '---')), ...rows.slice(1).map(line)];
@@ -374,6 +514,19 @@ function missText(l: LineResult): string {
   const got = l.got.length === 0 ? 'nothing' : l.got.map(gotText).join('; ');
   const scores = l.scores.length === 0 ? '' : ` Scores: ${l.scores.map((s) => JSON.stringify(s)).join(' ')}.`;
   return `- ${l.scene} line ${l.index + 1}, ${voice}: "${l.say}" Expected ${expected(l.expect)}; got ${got}.${scores}`;
+}
+
+function promiseBar(c: Counts): string[] {
+  const share = (a: number, b: number) => (b === 0 ? Number.NaN : a / b);
+  const verdict = (pass: boolean, b: number) => (b === 0 ? 'nothing to count' : pass ? 'meets the bar' : 'MISSES the bar');
+  return [
+    `- Kept: ${ofN(c.kept, c.toKeep)} promises that had to be (bar: at least 9 in 10): ${verdict(share(c.kept, c.toKeep) >= 0.9, c.toKeep)}`,
+    `- Kept wrongly: ${ofN(c.keptWrongly, c.toSkip)} lines and messages with no promise (bar: at most 1 in 20): ${verdict(share(c.keptWrongly, c.toSkip) <= 0.05, c.toSkip)}`,
+    `- Direction right: ${ofN(c.mineRight, c.kept)} (bar: at least 19 in 20): ${verdict(share(c.mineRight, c.kept) >= 0.95, c.kept)}`,
+    `- Person right: ${ofN(c.personRight, c.kept)}`,
+    `- Due time right to the hour: ${ofN(c.dueRight, c.kept)} (bar: at least 9 in 10): ${verdict(share(c.dueRight, c.kept) >= 0.9, c.kept)}`,
+    `- His card when asked for, a whisper's place when overheard: ${ofN(c.cardRight, c.kept)}`,
+  ];
 }
 
 export interface ReportMeta { url: string; at: string; quietMs: number }
@@ -389,6 +542,10 @@ export function report(results: SceneResult[], meta: ReportMeta): string {
     const x = t[h];
     out.push('', `## ${title}`, '', ...bar(x.all), '', ...kindTable(x), '');
     out.push(`Whispers, to the first word: median ${fmt(x.whisperMs.p50)} ms, slowest in ten ${fmt(x.whisperMs.p90)} ms, slowest ${fmt(x.whisperMs.max)} ms (n ${x.whisperMs.n}).`);
+    if (x.all.toKeep + x.all.toSkip > 0) {
+      out.push('', '### Promises', '', ...promiseBar(x.all), '');
+      out.push(`A promise heard, from the end of its line to its first word: median ${fmt(x.pledgeMs.p50)} ms, slowest in ten ${fmt(x.pledgeMs.p90)} ms, slowest ${fmt(x.pledgeMs.max)} ms (n ${x.pledgeMs.n}).`);
+    }
     if (x.errors.length > 0) out.push('', `Scenes that could not be played: ${x.errors.join('; ')}.`);
     out.push('', `### Every line missed (${x.misses.length})`, '', ...(x.misses.length === 0 ? ['None.'] : x.misses.map(missText)));
   }
