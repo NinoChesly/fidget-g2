@@ -353,7 +353,8 @@ function layShared(screen: Screen, measure: Measure): Text[] {
   }
   const rowsOf = (most: number) => Math.max(1, spaced(measure).lines(fit(spaced(measure), screen.words.full, WIDE.cut, most), WIDE.cut));
   if (screen.above !== undefined) {
-    // A draft that answers a message: their card on top, and everything else of the shared page one card lower.
+    // A draft that answers a message: their card on top, and the shared page's lines one card lower. Its third line, for
+    // the home card's bars, is left out, so the page keeps to eight text boxes with the tour's box on it.
     const theirs = theirsBox(screen.above, rowsOf(WORDS_LINES), measure);
     const most = WORDS_LINES - (theirs.text.split('\n').length - 1);
     const top = BODY + theirs.h + CARD.gap;
@@ -366,7 +367,6 @@ function layShared(screen: Screen, measure: Measure): Text[] {
       { ...wordsBox(shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, most), screen.words.level), y: top, h: LINE * most + 3 },
       below(ID.under, 'under', lines, screen.under),
       below(ID.step, 'step', lines + 1, screen.step),
-      below(ID.more, 'more', 0, { text: '', level: 0 }),
       hint,
     ];
   }

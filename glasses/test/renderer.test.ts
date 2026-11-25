@@ -1320,7 +1320,8 @@ describe('a draft that answers a message', () => {
 
   it('puts their message in a dim card of the chat look under the title, and the words, the lines and the hint under it', async () => {
     const boxes = await laid(replyScreen(SHORT));
-    expect(boxes.map((b) => b.name)).toEqual(['title', 'right', 'theirs', 'words', 'under', 'step', 'more', 'hint']);
+    // the shared page's third line, for the home card's bars, is never used here: without it, the tour's box still fits in eight
+    expect(boxes.map((b) => b.name)).toEqual(['title', 'right', 'theirs', 'words', 'under', 'step', 'hint']);
     expect(byName(boxes, 'theirs')).toEqual({
       id: 8, name: 'theirs', x: 8, y: 44, w: 8 * ASKED.length + 2 * ROOM, h: 37, text: `  ${ASKED}`, level: 2, z: 5,
       border: { width: 1, color: 3, radius: 6, padding: 4 },
@@ -1777,6 +1778,19 @@ describe('the tour on the lens', () => {
     expect(page.texts).toHaveLength(8);
     expect(page.texts.at(-1)).toEqual({ ...SAY, z: 10 });
     expect(r.calls.slice(1)).toEqual([{ c: 'picture', id: 23, name: 'yard', png: 'yard hears 0 536' }]);
+  });
+
+  it('keeps a page with their message above a draft to eight text boxes with its own box on top', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look());
+    await lens.show(screen({
+      title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 },
+      words: { text: 'On my way!', full: 'On my way!', level: 4, pace: 0 },
+      above: { text: 'Are you on your way?', level: 2, border: 3 },
+    }));
+    const page = r.pages()[0];
+    expect(page.texts.map((t) => t.name)).toEqual(['title', 'right', 'theirs', 'words', 'under', 'step', 'hint', 'say']);
   });
 
   it('moves him with one picture write, says a new line with one text write, and his words go first', async () => {
