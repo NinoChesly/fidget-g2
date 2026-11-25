@@ -1,8 +1,9 @@
 // The one link to Fidget's server. It writes the hello on every new socket, passes events on,
 // comes back by itself after a drop, and swaps to a fresh socket when the server asks (renew)
-// without the link ever going down for it.
+// without the link ever going down for it. What a renew carries over is kept in memory only, never
+// stored or logged, and given back once, in the hello of the socket that renew opened.
 
-import { PROTOCOL_VERSION, type ClientMessage, type ServerEvent } from '@fidget/shared';
+import { PROTOCOL_VERSION, carryOf, type ClientMessage, type ServerEvent } from '@fidget/shared';
 import type { Clock } from './clock';
 
 /** The members of a browser WebSocket the session uses. The session sets binaryType to 'arraybuffer'. */
@@ -42,6 +43,7 @@ export function openSession(deps: {
   let live: WebSocketLike | null = null;      // open, and the one whose events count
   let opening: WebSocketLike | null = null;   // connecting: a reconnect, or the new socket of a renew
   let retiring: WebSocketLike | null = null;  // the socket a renew replaced, closed once the new one is ready
+  let renewing: { ws: WebSocketLike; carry: string | null } | null = null;   // the socket a renew opened, and the newest carry for its hello
   let up = false;
   let tries = 0;                              // connects since the last ready, for the wait before the next
   let cancelRetry: (() => void) | null = null;
@@ -60,19 +62,20 @@ export function openSession(deps: {
     ws.close();
   }
 
-  function helloMessage(): ClientMessage {
+  function helloMessage(carry: string | null): ClientMessage {
     const h = deps.hello();
     const more = {
       ...(h.picked === undefined ? {} : { picked: h.picked }),
       ...(h.voices === undefined ? {} : { voices: h.voices }),
       ...(h.arrived === true ? { arrived: true as const } : {}),
+      ...(carry === null ? {} : { carry }),
     };
     return h.cheslyKey
       ? { t: 'hello', v: PROTOCOL_VERSION, mode: h.mode, cheslyKey: h.cheslyKey, listen: h.listen, zone: h.zone, ...more }
       : { t: 'hello', v: PROTOCOL_VERSION, mode: h.mode, listen: h.listen, zone: h.zone, ...more };
   }
 
-  function connect(): void {
+  function connect(): WebSocketLike {
     const ws = deps.socket(deps.url);
     ws.binaryType = 'arraybuffer';
     opening = ws;
@@ -80,6 +83,7 @@ export function openSession(deps: {
     ws.onmessage = (ev) => message(ws, ev.data);
     ws.onclose = () => lost(ws);
     ws.onerror = () => lost(ws);
+    return ws;
   }
 
   function opened(ws: WebSocketLike): void {
@@ -91,7 +95,9 @@ export function openSession(deps: {
     }
     live = ws;
     voice = 'self';
-    ws.send(JSON.stringify(helloMessage()));
+    const carry = renewing?.ws === ws ? renewing.carry : null;
+    renewing = null;
+    ws.send(JSON.stringify(helloMessage(carry)));
     link(true);
   }
 
@@ -107,7 +113,9 @@ export function openSession(deps: {
     const t = (e as { t?: unknown }).t;
     if (typeof t !== 'string') return;
     if (t === 'renew') {
-      if (opening === null) connect();
+      const carry = carryOf((e as { carry?: unknown }).carry);
+      if (opening === null) renewing = { ws: connect(), carry };
+      else if (renewing?.ws === opening) renewing = { ws: opening, carry };   // a newer renew before the socket opened: its carry is the newest
       return;
     }
     if (t === 'ready') {
@@ -127,6 +135,7 @@ export function openSession(deps: {
     if (ws === opening) {
       shut(ws);
       opening = null;
+      renewing = null;
       if (live === null) retry();
       return;
     }
@@ -154,6 +163,7 @@ export function openSession(deps: {
     shut(opening);
     shut(retiring);
     live = opening = retiring = null;
+    renewing = null;
   }
 
   function writable(): WebSocketLike | null {

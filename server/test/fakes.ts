@@ -2,7 +2,7 @@
 // Nothing here touches the network.
 
 import type { ServerEvent } from '@fidget/shared';
-import type { Delivery, Inbox, InboxMessage, InboxPerson } from '../src/inbox/types';
+import type { Added, Delivery, Inbox, InboxMessage, InboxPerson } from '../src/inbox/types';
 import { createSampleInbox } from '../src/inbox/sample';
 import { SAMPLE_CHATS } from '../src/inbox/sample-data';
 import type { Jev, JevQuestion } from '../src/jev/client';
@@ -233,8 +233,8 @@ export interface RecordingInbox extends Inbox {
 }
 
 /** The sample inbox, recording what is asked of it, with an optional planted message and scripted failures. */
-export function recordingInbox(now: () => Date, script: InboxScript = {}): RecordingInbox {
-  const base = createSampleInbox(now);
+export function recordingInbox(now: () => Date, script: InboxScript = {}, opts: { arrived?: boolean; added?: Added[] } = {}): RecordingInbox {
+  const base = createSampleInbox(now, opts);
   const reads: RecordingInbox['reads'] = [];
   const queries: string[] = [];
   const recents: number[] = [];
@@ -282,6 +282,8 @@ export function recordingInbox(now: () => Date, script: InboxScript = {}): Recor
       return nextDelivery() ?? base.delivery(id);
     },
     watch: (on, life) => base.watch(on, life),
+    handover: () => base.handover!(),
+    owes: () => base.owes!(),
   };
 }
 

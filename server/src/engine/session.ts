@@ -4,11 +4,12 @@
 import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
-import { InboxError, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
+import { InboxError, type Added, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
 import { createJev } from '../jev/client';
 import { onlyName, type Shows } from '../jev/questions';
 import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scribe';
 import { createWriter, type AnthropicLike } from '../writer/claude';
+import { readCarry, writeCarry, type Handover } from './carry';
 import { Ear } from './ear';
 import { pledgeInMessage } from './keep';
 import { restAfter } from './stretch';
@@ -25,7 +26,7 @@ export interface SessionDeps {
   jevAllowed: (tokens: number) => Promise<boolean>;       // the sample inbox's daily Jev cap; true in account mode
   connect: Connect; sttKey: string; stt: Omit<SttOptions, 'key' | 'keyterms'>;
   /** A test seam: builds the inbox instead of the sample or Chesly one. `fetch` is the session's counted fetch. */
-  makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string; arrived?: true }, counted: typeof fetch) => Inbox;
+  makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string; arrived?: true; added?: Added[] }, counted: typeof fetch) => Inbox;
   /** Whether a question is caught while the wearer keeps talking (true when left out). */
   earlyCatch?: boolean;
   /** Whether each judged line's scores go out as a `judged` event, for the bench (false when left out). */
@@ -86,7 +87,7 @@ export class Session {
   // the talk he follows: in memory only, never logged
   readonly talk: Talk;
   private readonly talkBefore = new WeakMap<Turn, { talk: TalkLine[]; lastSelf: number | null }>();   // the talk as it was when a line ended, until it is judged
-  private before: (Before & { who: Voice }) | null = null;   // the last answer that went out, for 15 seconds, for a line that follows on from it
+  private before: (Before & { who: Voice; at: number }) | null = null;   // the last answer that went out, for 15 seconds, for a line that follows on from it
   private beforeTimer: unknown = null;
 
   // whispers
@@ -243,10 +244,14 @@ export class Session {
     this.opening = true;
     try {
       const fetch = this.countedFetch();
-      const arrived = m.arrived === true;   // a new socket of the same lens: the sample's first new message has come already
+      // What the session before handed over at its renewal: context only, read as data that is not trusted.
+      const carried = m.carry === undefined ? null : readCarry(m.carry, this.deps.now().getTime());
+      const kept = m.mode === 'sample' ? carried?.sample ?? null : null;
+      const arrived = m.arrived === true || kept?.arrived === true;   // a new socket of the same lens: the sample's first new message has come already
+      const added = kept && kept.added.length > 0 ? kept.added : undefined;
       const inbox = this.deps.makeInbox
-        ? this.deps.makeInbox({ mode: m.mode, ...(m.cheslyKey ? { cheslyKey: m.cheslyKey } : {}), ...(arrived ? { arrived } : {}) }, fetch)
-        : m.mode === 'sample' ? createSampleInbox(this.deps.now, { arrived }) : createCheslyInbox({ key: m.cheslyKey ?? '', fetch });
+        ? this.deps.makeInbox({ mode: m.mode, ...(m.cheslyKey ? { cheslyKey: m.cheslyKey } : {}), ...(arrived ? { arrived } : {}), ...(added ? { added } : {}) }, fetch)
+        : m.mode === 'sample' ? createSampleInbox(this.deps.now, { arrived, ...(added ? { added } : {}) }) : createCheslyInbox({ key: m.cheslyKey ?? '', fetch });
       const names = await inbox.names();
       if (this.closed) return;
       const sample = m.mode === 'sample';
@@ -258,6 +263,7 @@ export class Session {
       this.listen = m.listen;
       this.picked = m.picked ?? (sample ? SAMPLE_PICKED : []);
       this.voices = m.voices ?? 'all';
+      if (carried) this.takeUp(carried);
       this.ready();
     } catch (err) {
       this.emit({ t: 'error', kind: err instanceof InboxError ? cheslyKind(err) : 'chesly_down' });
@@ -267,6 +273,32 @@ export class Session {
     }
     this.watch(this.inbox);
     await this.chats();
+  }
+
+  /**
+   * Takes up, silently, what the session before handed over: the talk, the answer before while it lasts, who and what is on
+   * the lens. Nothing here is judged, written or sent: it only stands around the next line the wearer's conversation brings.
+   * Another voice's lines go at once when this session may not hear it.
+   */
+  private takeUp(h: Handover): void {
+    this.talk.restore(h.talk);
+    if (h.before) this.keepBefore(h.before);
+    this.lens = h.lens;
+    this.shown = h.shown;
+    this.came = h.came;
+    this.deafen();
+  }
+
+  /** What the next session needs to follow on, for the renew; null when there is nothing. Off the record, no talk. */
+  private handover(): string | null {
+    return writeCarry({
+      talk: this.offRecord ? [] : this.talk.all(),
+      before: this.offRecord ? null : this.before,
+      lens: this.lens,
+      shown: this.shown,
+      came: this.came,
+      sample: this.inbox?.handover?.() ?? null,
+    }, this.deps.now().getTime());
   }
 
   private ready(): void {
@@ -545,7 +577,7 @@ export class Session {
         if (end.person) this.see(end.person);
         this.show(turn.quiet ? 'whisper' : 'answer', [turn.answered?.answer ?? '']);
         const answered = turn.answered;
-        if (answered) this.keepBefore({ ...answered, who: turn.voice });
+        if (answered) this.keepBefore({ ...answered, who: turn.voice, at: this.deps.now().getTime() });
         break;
       }
       case 'command':
@@ -582,14 +614,14 @@ export class Session {
     this.calm();
   }
 
-  /** The answer that went out, for a line that follows on from it within 15 seconds; then it is gone. */
-  private keepBefore(before: Before & { who: Voice }): void {
+  /** The answer that went out, for a line that follows on from it within 15 seconds of when it went out; then it is gone. */
+  private keepBefore(before: Before & { who: Voice; at: number }): void {
     this.forgetBefore();
     this.before = before;
     this.beforeTimer = this.timer(() => {
       this.beforeTimer = null;
       this.before = null;
-    }, FOLLOW_MS);
+    }, Math.max(0, before.at + FOLLOW_MS - this.deps.now().getTime()));
   }
 
   private forgetBefore(): void {
@@ -768,12 +800,14 @@ export class Session {
     return this.picked === 'all' || this.picked.includes(chat);
   }
 
-  /** A new message from someone picked waits its turn: only the newest of each chat is kept. */
+  /** A new message from someone picked waits its turn: only the newest of each chat is kept. Any new message may let a renewal go. */
   private arrive(a: Arrival): void {
-    if (this.closed || this.stopped || a.message.mine || !this.isPicked(a.person.chat)) return;
-    this.arrivals.delete(a.person.chat);
-    this.arrivals.set(a.person.chat, { person: a.person, message: a.message });
-    this.readForPledge('message', a.person, a.message.text, new Date(a.message.at));
+    if (this.closed || this.stopped) return;
+    if (!a.message.mine && this.isPicked(a.person.chat)) {
+      this.arrivals.delete(a.person.chat);
+      this.arrivals.set(a.person.chat, { person: a.person, message: a.message });
+      this.readForPledge('message', a.person, a.message.text, new Date(a.message.at));
+    }
     this.calm();
   }
 
@@ -905,11 +939,14 @@ export class Session {
     this.maybeRenew();
   }
 
+  /** Asks for a new session once the budget is used and nothing is going on: not while a reply to a send is still owed on the sample inbox. */
   private maybeRenew(): void {
     if (this.renewed || this.closed || this.calls < this.deps.callBudget) return;
     if (this.running.size > 0 || this.stretches.self.pending || this.stretches.other.pending || this.draft || this.sending > 0 || this.arriving || this.arrivals.size > 0) return;
+    if (this.inbox?.owes?.()) return;
     this.renewed = true;
-    this.emit({ t: 'renew' });
+    const carry = this.handover();
+    this.emit(carry === null ? { t: 'renew' } : { t: 'renew', carry });
   }
 
   private tokens(t: number): void {

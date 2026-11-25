@@ -75,4 +75,27 @@ describe('the talk he follows', () => {
     talk.recent()[0].text = 'changed';
     expect(talk.recent()[0].text).toBe('one');
   });
+
+  it('hands over every line it holds, and takes up another session\'s lines in order, letting go of those that ran out', async () => {
+    const { clock, talk } = rig();
+    talk.add('self', 'one');
+    await clock.advance(1_000);
+    talk.add('other', 'two');
+    expect(talk.all().map((l) => l.text)).toEqual(['one', 'two']);
+    const t = NOW.getTime() + 1_000;
+    const next = rig().talk;
+    next.restore([{ who: 'other', text: 'late', at: t - 1_000 }, { who: 'self', text: 'early', at: t - 2_000 }, { who: 'self', text: 'gone', at: t - TALK_KEEP_MS - 5_000 }]);
+    expect(next.all().map((l) => l.text)).toEqual(['early', 'late']);
+    expect(next.lastSelf()).toBe(t - 2_000);
+  });
+
+  it('lets a line it took up go when its 90 seconds are up', async () => {
+    const { clock, talk } = rig();
+    talk.restore([{ who: 'self', text: 'carried', at: NOW.getTime() - 80_000 }]);
+    await clock.advance(9_999);
+    expect(talk.size).toBe(1);
+    await clock.advance(1);
+    expect(talk.size).toBe(0);
+    expect(clock.pending()).toBe(0);
+  });
 });

@@ -138,4 +138,45 @@ describe('the sample inbox, alive', () => {
     expect(came).toEqual([]);
     expect((await inbox.messages('s_anna', 1))[0].text).toBe('Hi again');
   });
+
+  it('hands over the messages it gained, whether Mia\'s first new one has come, and whether a reply is still owed', async () => {
+    const inbox = createSampleInbox(now);
+    expect(inbox.handover!()).toEqual({ added: [], arrived: false });
+    const w = fakeLife();
+    inbox.watch(() => {}, w.life);
+    await inbox.send('s_anna', 'See you at six', 'k1');
+    expect(inbox.owes!()).toBe(true);
+    await w.advance(5_000);
+    expect(inbox.owes!()).toBe(false);
+    expect(inbox.handover!()).toEqual({
+      added: [
+        { chat: 's_anna', mine: true, text: 'See you at six', at: now().getTime() },
+        { chat: 's_anna', mine: false, text: "Perfect, see you at six. I'll bring your charger back tomorrow.", at: now().getTime() + 1 },
+      ],
+      arrived: false,
+    });
+    await w.advance(15_000);
+    expect(inbox.handover!().arrived).toBe(true);
+    expect(inbox.owes!()).toBe(false);                    // Mia's first message is no reply
+    expect(createSampleInbox(now, { arrived: true }).handover!().arrived).toBe(true);
+  });
+
+  it('takes up the messages a session before gained, as the newest of their chats, and nothing it does not have', async () => {
+    const t = now().getTime();
+    const inbox = createSampleInbox(now, {
+      added: [
+        { chat: 's_mia', mine: true, text: 'Running ten minutes late, sorry!', at: t - 9_000 },
+        { chat: 's_mia', mine: false, text: 'No worries!', at: t - 4_000 },
+        { chat: 's_nobody', mine: true, text: 'Who?', at: t - 3_000 },
+        { chat: 's_mia', mine: true, text: '   ', at: t - 2_000 },
+      ],
+    });
+    const mia = await inbox.messages('s_mia', 3);
+    expect(mia.map((m) => [m.mine, m.text])).toEqual([[false, 'No worries!'], [true, 'Running ten minutes late, sorry!'], [false, 'Are you on your way?']]);
+    expect(mia[0].at > mia[1].at && mia[1].at > mia[2].at).toBe(true);
+    expect((await inbox.recent(1))[0]).toMatchObject({ chat: 's_mia', unread: 1 });
+    expect(inbox.owes!()).toBe(false);                    // a message carried over is answered by nobody
+    expect(inbox.handover!().added.map((m) => m.text)).toEqual(['Running ten minutes late, sorry!', 'No worries!']);
+    await expect(inbox.delivery('s_mia_kept_1')).rejects.toThrow();
+  });
 });
