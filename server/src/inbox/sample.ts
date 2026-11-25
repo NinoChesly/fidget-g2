@@ -1,7 +1,6 @@
 import { ME, SAMPLE_ARRIVAL, SAMPLE_CHATS, type SampleLine } from './sample-data';
 import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxMessage, type InboxPerson, type WatchLife } from './types';
 
-const DAY = 86_400_000;
 const MINUTE = 60_000;
 const REPLY_MS = 5_000;
 
@@ -10,14 +9,54 @@ function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 }
 
-/** Turns a sample line's `dN HH:MM` or `mN` into an instant, counted back from `now`. */
-function timeOf(when: string, now: Date): number {
+interface Wall { y: number; mo: number; d: number; h: number; mi: number }
+
+/** The zone the inbox reads its times in: the wearer's, when the runtime knows it, else UTC. */
+function knownZone(zone: string | undefined): string {
+  if (zone === undefined) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone });
+    return zone;
+  } catch {
+    return 'UTC';
+  }
+}
+
+/** The wall clock in a zone at an instant. */
+function wallAt(ms: number, zone: string): Wall {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(ms);
+  const n = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return { y: n('year'), mo: n('month'), d: n('day'), h: n('hour') % 24, mi: n('minute') };
+}
+
+/** The zone's offset from UTC at an instant, in ms. */
+function offsetAt(ms: number, zone: string): number {
+  const w = wallAt(ms, zone);
+  return Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi) - Math.floor(ms / MINUTE) * MINUTE;
+}
+
+/** The instant a wall time in a zone stands for. */
+function instantOf(w: Wall, zone: string): number {
+  const guess = Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi);
+  return guess - offsetAt(guess - offsetAt(guess, zone), zone);
+}
+
+/** The wall clock at HH:MM on the day `back` days before the day of `now`, in the zone. */
+function dayAt(now: Date, back: number, h: number, mi: number, zone: string): number {
+  const today = wallAt(now.getTime(), zone);
+  const day = new Date(Date.UTC(today.y, today.mo - 1, today.d - back));
+  return instantOf({ y: day.getUTCFullYear(), mo: day.getUTCMonth() + 1, d: day.getUTCDate(), h, mi }, zone);
+}
+
+/** Turns a sample line's `dN HH:MM` (that clock time in the wearer's zone) or `mN` into an instant, counted back from `now`. */
+function timeOf(when: string, now: Date, zone: string): number {
   const minutes = /^m(\d+)$/.exec(when);
   if (minutes) return now.getTime() - Number(minutes[1]) * MINUTE;
   const day = /^d(\d+) (\d\d):(\d\d)$/.exec(when);
   if (!day) throw new Error(`bad sample time: ${when}`);
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return today - Number(day[1]) * DAY + Number(day[2]) * 60 * MINUTE + Number(day[3]) * MINUTE;
+  return dayAt(now, Number(day[1]), Number(day[2]), Number(day[3]), zone);
 }
 
 interface Chat { person: Omit<InboxPerson, 'lastAt' | 'unread'>; messages: InboxMessage[]; reply: string }   // messages oldest first
@@ -32,13 +71,15 @@ interface Chat { person: Omit<InboxPerson, 'lastAt' | 'unread'>; messages: Inbox
  * `arrived`: Mia's first new message has already come to this lens, on an earlier socket, so it does not come again.
  * `added`: the messages a session before gained, handed over at its renewal: they are the newest of their chats, answered by nobody.
  * `arrive`: one more new message, asked for on hello by a script or the bench: from that chat, that long after the watch starts.
+ * `zone`: the wearer's zone, from the hello: a line's day and clock time are the wearer's (UTC when left out or not a zone).
  */
-export function createSampleInbox(now: () => Date, opts: { arrived?: boolean; added?: Added[]; arrive?: Arrive } = {}): Inbox {
+export function createSampleInbox(now: () => Date, opts: { arrived?: boolean; added?: Added[]; arrive?: Arrive; zone?: string } = {}): Inbox {
   const made = now();
+  const zone = knownZone(opts.zone);
   const chats = new Map<string, Chat>();
   for (const c of SAMPLE_CHATS) {
     const messages = c.lines
-      .map((line: SampleLine, i) => ({ line, i, t: timeOf(line[0], made) }))
+      .map((line: SampleLine, i) => ({ line, i, t: timeOf(line[0], made, zone) }))
       .sort((a, b) => a.t - b.t || a.i - b.i)
       .map(({ line, t }, n): InboxMessage => ({
         id: `${c.chat}_${n + 1}`,

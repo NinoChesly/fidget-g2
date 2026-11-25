@@ -1,9 +1,9 @@
 /**
  * The invented sample inbox. Every person and every message here is made up.
  *
- * A line's time is either `dN HH:MM` (N days before today, at that UTC clock time)
- * or `mN` (N minutes before now). Times are worked out from `now()` when an inbox is made,
- * so "yesterday at 21:14" stays true whenever the server runs.
+ * A line's time is either `dN HH:MM` (N days before today, at that clock time in the wearer's zone)
+ * or `mN` (N minutes before now). Times are worked out from `now()` and the hello's zone when an inbox
+ * is made, so "yesterday at 21:14" stays true whenever and wherever the sample is tried.
  * Within one chat no two lines share a time, so paging back with `before` never skips one.
  */
 export type SampleLine = readonly [when: string, who: 'me' | 'them', text: string];
