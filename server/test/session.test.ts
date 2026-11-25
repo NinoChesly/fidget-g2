@@ -1329,4 +1329,40 @@ describe('after the finders', () => {
     expect(sizes(0)).toEqual([5]);
     expect(sizes(1)).toEqual([6]);
   });
+
+  it('ends a line of a voice that stops sending, though its speech to text heard no silence', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    await flush();
+    const mine = s.connect.opened[0].sock;
+    mine.message({ message_type: 'partial_transcript', text: 'Tell Mia I am' });
+    await s.session.onText(voice('other'));
+    for (let t = 0; t < 10; t += 1) {
+      s.session.onAudio(frame());
+      await s.clock.advance(100);
+    }
+    expect(chunks(mine).filter((c) => c.commit)).toHaveLength(1);
+    expect(chunks(s.connect.opened[1].sock).filter((c) => c.commit)).toHaveLength(0);
+  });
+
+  it('asks nothing of a stream that stops after its line was already heard whole', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    await flush();
+    const mine = s.connect.opened[0].sock;
+    mine.message({ message_type: 'partial_transcript', text: 'Nice' });
+    mine.message({ message_type: 'committed_transcript', text: 'Nice.' });
+    await s.clock.advance(2_000);
+    expect(chunks(mine).filter((c) => c.commit)).toHaveLength(0);
+  });
+
+  it('gives another voice a longer pause before its line ends: a question with a pause in it stays one line', async () => {
+    const s = await sample(MIA_TELL);
+    s.session.onAudio(frame());
+    await s.session.onText(voice('other'));
+    s.session.onAudio(frame());
+    await flush();
+    expect(s.connect.opened[0].url).toBe(scribeUrl({ ...STT, keyterms: keyterms(NAMES) }));
+    expect(s.connect.opened[1].url).toBe(scribeUrl({ ...STT, silenceSecs: 0.7, keyterms: keyterms(NAMES) }));
+  });
 });

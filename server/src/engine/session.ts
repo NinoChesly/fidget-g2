@@ -42,6 +42,8 @@ const GIST_OVER = 90;               // a new message longer than this, in charac
 const GIST_READ_MAX = 2_000;        // the most of one message the gist is written from
 const WHISPER_SHOWN_MS = 14_000;    // the longest a whisper stays on the lens
 const CUTS_MAX = 3;                 // questions caught early in one stretch of speech, at most
+// Another voice gets no early catch and no check that a line carries on, so a pause inside its question must not end it.
+const OTHER_SILENCE_SECS = 0.7;
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
@@ -556,7 +558,7 @@ export class Session {
   private ear(who: Voice): Ear {
     return new Ear({
       open: (on) => openScribe(
-        { ...this.deps.stt, key: this.deps.sttKey, keyterms: keyterms(this.turnDeps?.names ?? []) },
+        { ...this.deps.stt, ...(who === 'other' ? { silenceSecs: Math.max(this.deps.stt.silenceSecs, OTHER_SILENCE_SECS) } : {}), key: this.deps.sttKey, keyterms: keyterms(this.turnDeps?.names ?? []) },
         this.deps.connect,
         { partial: on.partial, final: on.final, error: () => on.error() },
       ),

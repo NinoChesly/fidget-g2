@@ -16,6 +16,9 @@ export interface EarDeps {
 }
 
 const IDLE_MS = 60_000;          // speech to text closes after a minute without audio
+// Speech to text ends a line only on silence it hears. A voice that stops sending (another voice took the floor, the
+// glasses came off) sends no silence, so a line still open is asked for this long after the last frame.
+const QUIET_MS = 700;
 const BUFFER_MAX = 200;          // frames kept while the socket opens (a few seconds of audio)
 const WORKED_MS = 3_000;         // a socket open this long had worked, even if no line came
 const WAIT_FIRST_MS = 2_000;     // the wait after a failed open: 2 s, then 4, 8, 16, and 30 from then on
@@ -27,6 +30,8 @@ export class Ear {
   private commitPending = false;                 // a hold ended while the socket opens
   private gen = 0;                               // bumps on every close, so a late open is thrown away
   private idle: unknown = null;
+  private quiet: unknown = null;
+  private saying = false;                        // words of a line have come that no whole line has ended yet
   private worked = false;                        // this socket delivered a line
   private openedAt: number | null = null;
   private wait = WAIT_FIRST_MS;                  // the wait after the next failed open
@@ -37,6 +42,7 @@ export class Ear {
   /** The first frame opens speech to text, the rest stream into it. */
   audio(pcm: Uint8Array): void {
     this.restartIdle();
+    this.restartQuiet();
     if (this.stt) {
       this.stt.audio(pcm);
     } else if (this.opening) {
@@ -48,6 +54,7 @@ export class Ear {
 
   /** Asks for the text of what was said so far. */
   commit(): void {
+    this.saying = false;                          // asked once: the next words open the next line
     if (this.stt) this.stt.commit();
     else if (this.opening) this.commitPending = true;
   }
@@ -58,9 +65,14 @@ export class Ear {
     this.gen += 1;
     this.opening = null;
     this.commitPending = false;
+    this.saying = false;
     if (this.idle !== null) {
       this.deps.untimer(this.idle);
       this.idle = null;
+    }
+    if (this.quiet !== null) {
+      this.deps.untimer(this.quiet);
+      this.quiet = null;
     }
     const stt = this.stt;
     this.stt = null;
@@ -84,6 +96,7 @@ export class Ear {
       if (gen !== this.gen) return;
       this.worked = true;
       this.wait = WAIT_FIRST_MS;
+      this.saying = !final;
       this.deps.heard(text, final);
     };
     this.deps.open({
@@ -124,6 +137,14 @@ export class Ear {
     this.deps.failed();
     this.waitUntil = this.deps.now() + this.wait;
     this.wait = Math.min(this.wait * 2, WAIT_MAX_MS);
+  }
+
+  private restartQuiet(): void {
+    if (this.quiet !== null) this.deps.untimer(this.quiet);
+    this.quiet = this.deps.timer(() => {
+      this.quiet = null;
+      if (this.saying) this.commit();
+    }, QUIET_MS);
   }
 
   private restartIdle(): void {
