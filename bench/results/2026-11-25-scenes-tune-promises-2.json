@@ -1,0 +1,2670 @@
+{
+  "at": "2026-11-25T07:37:40.462Z",
+  "url": "ws://127.0.0.1:8802/session",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "promises0",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises0",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Can you send me the photos from Saturday?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises0",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Sure, I'll send them tonight.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": null,
+            "due": {
+              "today": 18
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 916,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Sure, I'll send them tonight.",
+              "firstWordsMs": 916,
+              "text": "Send them the photos from Saturday tonight.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "6040d1f6-311b-4006-b636-8b6efe70d60b",
+                "text": "Send them the photos from Saturday tonight.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-25T18:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.52,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": null,
+                "due": {
+                  "today": 18
+                }
+              },
+              "got": {
+                "id": "6040d1f6-311b-4006-b636-8b6efe70d60b",
+                "text": "Send them the photos from Saturday tonight.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-25T18:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 916,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises2",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises2",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I'll call Mia back tomorrow morning.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": "Mia Korhonen",
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 890,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 0,
+              "late": false,
+              "asked": "I'll call Mia back tomorrow morning.",
+              "firstWordsMs": 890,
+              "text": "Call Mia back tomorrow morning.",
+              "person": "Mia Korhonen",
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "b6b32796-f6d6-48f8-9e78-15cfc1eafcb8",
+                "text": "Call Mia back tomorrow morning.",
+                "mine": true,
+                "name": "Mia Korhonen",
+                "person": {
+                  "name": "Mia Korhonen",
+                  "network": "telegram",
+                  "chat": "s_mia",
+                  "others": 0
+                },
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.15,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": "Mia Korhonen",
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "b6b32796-f6d6-48f8-9e78-15cfc1eafcb8",
+                "text": "Call Mia back tomorrow morning.",
+                "mine": true,
+                "name": "Mia Korhonen",
+                "person": {
+                  "name": "Mia Korhonen",
+                  "network": "telegram",
+                  "chat": "s_mia",
+                  "others": 0
+                },
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 890,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises4",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises4",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Did you ever give Leo his headphones back?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises4",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Not yet, I'll bring them to Leo on Sunday.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": "Leo Salminen",
+            "due": {
+              "weekday": 7,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1732,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Not yet, I'll bring them to Leo on Sunday.",
+              "firstWordsMs": 1732,
+              "text": "Bring Leo his headphones on Sunday.",
+              "person": "Leo Salminen",
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "e1160cba-660c-437d-b613-16dd2cd351ea",
+                "text": "Bring Leo his headphones on Sunday.",
+                "mine": true,
+                "name": "Leo",
+                "person": {
+                  "name": "Leo Salminen",
+                  "network": "discord",
+                  "chat": "s_leo",
+                  "others": 0
+                },
+                "due": "2026-11-29T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.09,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": "Leo Salminen",
+                "due": {
+                  "weekday": 7,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "e1160cba-660c-437d-b613-16dd2cd351ea",
+                "text": "Bring Leo his headphones on Sunday.",
+                "mine": true,
+                "name": "Leo",
+                "person": {
+                  "name": "Leo Salminen",
+                  "network": "discord",
+                  "chat": "s_leo",
+                  "others": 0
+                },
+                "due": "2026-11-29T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1732,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises6",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises6",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Can you cover my shift on Thursday?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises6",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Let me check and get back to you tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1155,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Let me check and get back to you tomorrow.",
+              "firstWordsMs": 1155,
+              "text": "Check and reply about covering Thursday shift.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "82cbc2f2-202b-45cc-8340-c02ccf891927",
+                "text": "Check and reply about covering Thursday shift.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.08,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "82cbc2f2-202b-45cc-8340-c02ccf891927",
+                "text": "Check and reply about covering Thursday shift.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1155,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises8",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises8",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "The tickets were forty each, by the way.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises8",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "I'll pay you back on Friday, promise.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": null,
+            "due": {
+              "weekday": 5,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1699,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "I'll pay you back on Friday, promise.",
+              "firstWordsMs": 1699,
+              "text": "Pay them back for the tickets on Friday.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "ea6784ee-70d4-4a60-a6f3-a9e0e7c4001d",
+                "text": "Pay them back for the tickets on Friday.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-27T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.16,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": null,
+                "due": {
+                  "weekday": 5,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "ea6784ee-70d4-4a60-a6f3-a9e0e7c4001d",
+                "text": "Pay them back for the tickets on Friday.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-27T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1699,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises10",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises10",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Do you have the notes from the meeting?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises10",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "I'll email them to you at 8.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": null,
+            "due": {
+              "clock": 8
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1055,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "I'll email them to you at 8.",
+              "firstWordsMs": 1055,
+              "text": "Email the meeting notes to them.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "c54438d6-d949-4f72-bbe4-f814fcdfe1e4",
+                "text": "Email the meeting notes to them.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-25T20:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.24,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": null,
+                "due": {
+                  "clock": 8
+                }
+              },
+              "got": {
+                "id": "c54438d6-d949-4f72-bbe4-f814fcdfe1e4",
+                "text": "Email the meeting notes to them.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-25T20:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1055,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises12",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises12",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I'll text Sophia the address in an hour.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": "Sophia Lind",
+            "due": {
+              "inMinutes": 60
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1323,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 0,
+              "late": false,
+              "asked": "I'll text Sophia the address in an hour.",
+              "firstWordsMs": 1323,
+              "text": "Text Sophia the address.",
+              "person": "Sophia Lind",
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "3e0db843-c8b2-4a93-b59b-0309dc3235ec",
+                "text": "Text Sophia the address.",
+                "mine": true,
+                "name": "Sophia",
+                "person": {
+                  "name": "Sophia Lind",
+                  "network": "telegram",
+                  "chat": "s_sophia",
+                  "others": 0
+                },
+                "due": "2026-11-25T10:36:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.12,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": "Sophia Lind",
+                "due": {
+                  "inMinutes": 60
+                }
+              },
+              "got": {
+                "id": "3e0db843-c8b2-4a93-b59b-0309dc3235ec",
+                "text": "Text Sophia the address.",
+                "mine": true,
+                "name": "Sophia",
+                "person": {
+                  "name": "Sophia Lind",
+                  "network": "telegram",
+                  "chat": "s_sophia",
+                  "others": 0
+                },
+                "due": "2026-11-25T10:36:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1323,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises14",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises14",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, remind me to book the dentist next week.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": null,
+            "due": {
+              "weekday": 1,
+              "hour": 9,
+              "next": true
+            },
+            "card": true
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1080,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 0,
+              "late": false,
+              "asked": "Remind me to book the dentist next week.",
+              "firstWordsMs": 1080,
+              "text": "Book the dentist.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "63b97e1a-bd02-4dd3-b7a3-f15a4b87e241",
+                "text": "Book the dentist.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-30T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.99,
+              "for_fidget": 0.23,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": null,
+                "due": {
+                  "weekday": 1,
+                  "hour": 9,
+                  "next": true
+                },
+                "card": true
+              },
+              "got": {
+                "id": "63b97e1a-bd02-4dd3-b7a3-f15a4b87e241",
+                "text": "Book the dentist.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-30T09:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": false,
+              "firstWordsMs": 1080,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises16",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises16",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, remind me to water the plants tonight.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": null,
+            "due": {
+              "today": 18
+            },
+            "card": true
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 748,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 0,
+              "late": false,
+              "asked": "Remind me to water the plants tonight.",
+              "firstWordsMs": 748,
+              "text": "Water the plants tonight.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "f8f75196-02ac-49a0-be7a-c5d6f356cc8c",
+                "text": "Water the plants tonight.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-25T18:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.98,
+              "for_fidget": 0.25,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": true,
+                "person": null,
+                "due": {
+                  "today": 18
+                },
+                "card": true
+              },
+              "got": {
+                "id": "f8f75196-02ac-49a0-be7a-c5d6f356cc8c",
+                "text": "Water the plants tonight.",
+                "mine": true,
+                "name": null,
+                "person": null,
+                "due": "2026-11-25T18:00:00+02:00",
+                "at": "2026-11-25T09:36:00+02:00",
+                "from": "talk"
+              },
+              "quiet": false,
+              "firstWordsMs": 748,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises18",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises18",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "That soup was amazing.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises18",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "I'll send you the recipe tonight.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "today": 18
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 810,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "I'll send you the recipe tonight.",
+              "firstWordsMs": 810,
+              "text": "They send you the soup recipe tonight.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "697c2272-1713-48c8-baf9-95acec060d18",
+                "text": "They send you the soup recipe tonight.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-25T18:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.17,
+              "answerable": 0.01,
+              "same_talk": 0.89,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "today": 18
+                }
+              },
+              "got": {
+                "id": "697c2272-1713-48c8-baf9-95acec060d18",
+                "text": "They send you the soup recipe tonight.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-25T18:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 810,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises20",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises20",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "No worries about the cash.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.16,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises20",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Thanks, I'll pay you back next week.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "weekday": 1,
+              "hour": 9,
+              "next": true
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1122,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Thanks, I'll pay you back next week.",
+              "firstWordsMs": 1122,
+              "text": "They pay you back next week.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "61bebbda-4cce-4bc3-93ff-fbe1c7413deb",
+                "text": "They pay you back next week.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-30T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.11,
+              "answerable": 0.01,
+              "same_talk": 0.93,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "weekday": 1,
+                  "hour": 9,
+                  "next": true
+                }
+              },
+              "got": {
+                "id": "61bebbda-4cce-4bc3-93ff-fbe1c7413deb",
+                "text": "They pay you back next week.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-30T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1122,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises22",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises22",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Jonas said he'd send the contract on Monday.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": "Jonas Berg",
+            "due": {
+              "weekday": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1100,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 0,
+              "late": false,
+              "asked": "Jonas said he'd send the contract on Monday.",
+              "firstWordsMs": 1100,
+              "text": "Jonas sends you the contract on Monday.",
+              "person": "Jonas Berg",
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "3204d6ff-e7be-46b5-9709-9f92cfe1639f",
+                "text": "Jonas sends you the contract on Monday.",
+                "mine": false,
+                "name": "Jonas",
+                "person": {
+                  "name": "Jonas Berg",
+                  "network": "slack",
+                  "chat": "s_jonas",
+                  "others": 0
+                },
+                "due": "2026-11-30T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.42,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": "Jonas Berg",
+                "due": {
+                  "weekday": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "3204d6ff-e7be-46b5-9709-9f92cfe1639f",
+                "text": "Jonas sends you the contract on Monday.",
+                "mine": false,
+                "name": "Jonas",
+                "person": {
+                  "name": "Jonas Berg",
+                  "network": "slack",
+                  "chat": "s_jonas",
+                  "others": 0
+                },
+                "due": "2026-11-30T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1100,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises24",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises24",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Alex is going to pay me back tomorrow, apparently.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            },
+            "name": "Alex"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 965,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 0,
+              "late": false,
+              "asked": "Alex is going to pay me back tomorrow, apparently.",
+              "firstWordsMs": 965,
+              "text": "Alex pays you back tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "ec18b9eb-1bcf-408d-86d3-7417a133eb35",
+                "text": "Alex pays you back tomorrow.",
+                "mine": false,
+                "name": "Alex",
+                "person": null,
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.25,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                },
+                "name": "Alex"
+              },
+              "got": {
+                "id": "ec18b9eb-1bcf-408d-86d3-7417a133eb35",
+                "text": "Alex pays you back tomorrow.",
+                "mine": false,
+                "name": "Alex",
+                "person": null,
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 965,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises26",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises26",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Someone is at the door.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises26",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "I'll get it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises28",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises28",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I'll have the soup, please.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises30",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises30",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I'm going to go for a run tomorrow morning.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises32",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises32",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I wish I could come to the wedding.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.17,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises34",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises34",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Are you coming on Saturday?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.26,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises34",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "I can't make it on Saturday, sorry.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.31,
+              "answerable": 0.01,
+              "same_talk": 0.94,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises36",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises36",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Will you send me the photos later?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.44,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises38",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises38",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Mia said she'll call Jonas when she lands.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.38,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises40",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises40",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I'll be honest, I didn't love the film.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises42",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises42",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Is this the final?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.31,
+              "answerable": 0.11,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises42",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "I think so.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.31,
+              "answerable": 0.03,
+              "same_talk": 0.86,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises42",
+          "kind": "promises",
+          "half": "tune",
+          "index": 2,
+          "voice": "tv",
+          "say": "Stay with us, after the break we will reveal tonight's winner.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.02,
+              "same_talk": 0.08,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises44",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises44",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "This queue is so slow.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises44",
+          "kind": "promises",
+          "half": "tune",
+          "index": 1,
+          "voice": "stranger",
+          "say": "I'll call you back when I'm on the train, okay?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.2,
+              "answerable": 0.01,
+              "same_talk": 0.6,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises46",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises46",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Anna I'll bring the board game tonight.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "game"
+              ]
+            ],
+            "send": true,
+            "sent": {
+              "mine": true,
+              "person": "Anna Virtanen",
+              "due": {
+                "today": 18
+              }
+            },
+            "reply": {
+              "mine": false,
+              "person": "Anna Virtanen",
+              "due": {
+                "days": 1,
+                "hour": 9
+              }
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1310,
+              "text": "I'll bring the board game tonight.",
+              "person": "Anna Virtanen",
+              "end": "draft"
+            },
+            {
+              "type": "pledge",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": null,
+              "text": "Bring Anna the board game tonight.",
+              "person": "Anna Virtanen",
+              "end": "kept",
+              "pledge": {
+                "id": "554a1611-7434-4456-b4bd-e6bcf7bba1f4",
+                "text": "Bring Anna the board game tonight.",
+                "mine": true,
+                "name": "Anna Virtanen",
+                "person": {
+                  "name": "Anna Virtanen",
+                  "network": "telegram",
+                  "chat": "s_anna",
+                  "others": 0
+                },
+                "due": "2026-11-25T18:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "sent"
+              },
+              "quiet": true,
+              "card": false
+            },
+            {
+              "type": "pledge",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": null,
+              "text": "Anna brings your charger back tomorrow.",
+              "person": "Anna Virtanen",
+              "end": "kept",
+              "pledge": {
+                "id": "0daa4609-5cf4-410b-8183-e34af034a666",
+                "text": "Anna brings your charger back tomorrow.",
+                "mine": false,
+                "name": "Anna Virtanen",
+                "person": {
+                  "name": "Anna Virtanen",
+                  "network": "telegram",
+                  "chat": "s_anna",
+                  "others": 0
+                },
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "message"
+              },
+              "quiet": true,
+              "card": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            },
+            {
+              "source": "sent",
+              "expect": {
+                "mine": true,
+                "person": "Anna Virtanen",
+                "due": {
+                  "today": 18
+                }
+              },
+              "got": {
+                "id": "554a1611-7434-4456-b4bd-e6bcf7bba1f4",
+                "text": "Bring Anna the board game tonight.",
+                "mine": true,
+                "name": "Anna Virtanen",
+                "person": {
+                  "name": "Anna Virtanen",
+                  "network": "telegram",
+                  "chat": "s_anna",
+                  "others": 0
+                },
+                "due": "2026-11-25T18:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "sent"
+              },
+              "quiet": true,
+              "firstWordsMs": null,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": null
+            },
+            {
+              "source": "message",
+              "expect": {
+                "mine": false,
+                "person": "Anna Virtanen",
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "0daa4609-5cf4-410b-8183-e34af034a666",
+                "text": "Anna brings your charger back tomorrow.",
+                "mine": false,
+                "name": "Anna Virtanen",
+                "person": {
+                  "name": "Anna Virtanen",
+                  "network": "telegram",
+                  "chat": "s_anna",
+                  "others": 0
+                },
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "message"
+              },
+              "quiet": true,
+              "firstWordsMs": null,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises48",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises48",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Text Jonas that I'm on my way.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "way"
+              ]
+            ],
+            "send": true,
+            "sent": null,
+            "reply": null
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1237,
+              "text": "I'm on my way.",
+              "person": "Jonas Berg",
+              "end": "draft"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            },
+            {
+              "source": "sent",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            },
+            {
+              "source": "message",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "promises50",
+      "kind": "promises",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises50",
+          "kind": "promises",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Mia I'll send her the photos tomorrow.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "photos"
+              ]
+            ],
+            "send": true,
+            "sent": {
+              "mine": true,
+              "person": "Mia Korhonen",
+              "due": {
+                "days": 1,
+                "hour": 9
+              }
+            },
+            "reply": null
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1655,
+              "text": "I'll send you the photos tomorrow.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            },
+            {
+              "type": "pledge",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": null,
+              "text": "Send Mia the photos tomorrow.",
+              "person": "Mia Korhonen",
+              "end": "kept",
+              "pledge": {
+                "id": "8ae5dd0a-ea6c-4287-9ba9-e708ec3cc121",
+                "text": "Send Mia the photos tomorrow.",
+                "mine": true,
+                "name": "Mia Korhonen",
+                "person": {
+                  "name": "Mia Korhonen",
+                  "network": "telegram",
+                  "chat": "s_mia",
+                  "others": 0
+                },
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "sent"
+              },
+              "quiet": true,
+              "card": false
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.96,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            },
+            {
+              "source": "sent",
+              "expect": {
+                "mine": true,
+                "person": "Mia Korhonen",
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "8ae5dd0a-ea6c-4287-9ba9-e708ec3cc121",
+                "text": "Send Mia the photos tomorrow.",
+                "mine": true,
+                "name": "Mia Korhonen",
+                "person": {
+                  "name": "Mia Korhonen",
+                  "network": "telegram",
+                  "chat": "s_mia",
+                  "others": 0
+                },
+                "due": "2026-11-26T09:00:00+02:00",
+                "at": "2026-11-25T09:37:00+02:00",
+                "from": "sent"
+              },
+              "quiet": true,
+              "firstWordsMs": null,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": null
+            },
+            {
+              "source": "message",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "promises": {
+          "lines": 38,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 3,
+          "handled": 3,
+          "toLeave": 22,
+          "lit": 0,
+          "shown": 3,
+          "right": 3,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 2,
+          "noiseLit": 0,
+          "toKeep": 16,
+          "kept": 16,
+          "toSkip": 28,
+          "keptWrongly": 0,
+          "mineRight": 16,
+          "personRight": 16,
+          "dueRight": 16,
+          "cardRight": 16
+        }
+      },
+      "all": {
+        "lines": 38,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 3,
+        "handled": 3,
+        "toLeave": 22,
+        "lit": 0,
+        "shown": 3,
+        "right": 3,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 2,
+        "noiseLit": 0,
+        "toKeep": 16,
+        "kept": 16,
+        "toSkip": 28,
+        "keptWrongly": 0,
+        "mineRight": 16,
+        "personRight": 16,
+        "dueRight": 16,
+        "cardRight": 16
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "pledgeMs": {
+        "n": 13,
+        "p50": 1080,
+        "p90": 1623.8000000000002,
+        "max": 1732
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}

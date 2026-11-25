@@ -7,7 +7,7 @@ import type { About, Verb } from '../src/jev/questions';
 const pick = (choice: string, p = 0.95) => ({ choice, confidence: p, probabilities: { [choice]: p } });
 
 interface Scores {
-  for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number; replies?: number;
+  for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number; replies?: number; pledge?: number;
   person?: string;   // the judge's pick of a person the inbox has: a chat key, or none (the default)
 }
 
@@ -15,7 +15,7 @@ interface Scores {
 function answers(s: Scores = {}): Record<string, unknown> {
   const out: Record<string, unknown> = {
     for_fidget: { noul: s.for_fidget ?? 0.1 }, named: { noul: s.named ?? 0.1 }, verb: pick(s.verb ?? 'none'), about: pick(s.about ?? 'fact'),
-    answerable: { noul: s.answerable ?? 0.1 }, person: pick(s.person ?? 'none'),
+    answerable: { noul: s.answerable ?? 0.1 }, person: pick(s.person ?? 'none'), pledge: { noul: s.pledge ?? 0.1 },
   };
   if (s.same_talk !== undefined) out.same_talk = { noul: s.same_talk };
   if (s.follows !== undefined) out.follows = { noul: s.follows };
@@ -281,15 +281,16 @@ describe('8. hushed', () => {
 describe('what another voice may do', () => {
   it('whatever the judge says of it, at most an answer', () => {
     const verbs: Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
-    const abouts: About[] = ['fact', 'summary', 'inbox', 'world'];
+    const abouts: About[] = ['fact', 'summary', 'inbox', 'world', 'promises'];
     for (const verb of verbs) {
       for (const about of abouts) {
         for (const high of [0.1, 0.99]) {
-          for (const over of [{}, { held: true }, { nameAlone: true }, { person: true }, { follow: 'card' as const }, { follow: 'whisper' as const }, { shows: 'draft' as const }]) {
-            const act = decide(other({ verb, about, for_fidget: high, named: high, answerable: high, follows: high }, over));
-            expect(['dark', 'world', 'messages', 'follow']).toContain(act.act);
+          for (const over of [{}, { held: true }, { nameAlone: true }, { person: true }, { follow: 'card' as const }, { follow: 'whisper' as const }, { shows: 'draft' as const }, { shows: 'incoming' as const }]) {
+            const act = decide(other({ verb, about, for_fidget: high, named: high, answerable: high, follows: high, pledge: high }, over));
+            expect(['dark', 'world', 'messages', 'follow', 'pledge']).toContain(act.act);
             if (act.act === 'messages') expect(act).toMatchObject({ quiet: true, overheard: true });
-            if (act.act === 'world' || act.act === 'follow') expect(act.quiet).toBe(true);
+            if (act.act === 'messages') expect(act.about).not.toBe('promises');
+            if (act.act === 'world' || act.act === 'follow' || act.act === 'pledge') expect(act.quiet).toBe(true);
           }
         }
       }
@@ -313,5 +314,77 @@ describe('an answer to the new message on the lens', () => {
   it('counts only with the card up, and never for another voice', () => {
     expect(decide(self({ replies: 0.9 }))).toEqual(DARK);
     expect(decide(other({ replies: 0.9 }, up))).toEqual(DARK);
+  });
+});
+
+describe('promises', () => {
+  const PLEDGE = { pledge: 0.9 };
+  const KEEP: Act = { act: 'pledge', quiet: true };
+
+  it('spoken to him, held, typed or by name, a promise at the bar is his card', () => {
+    expect(decide(self(PLEDGE, { held: true }))).toEqual({ act: 'pledge', quiet: false });
+    expect(decide(self({ ...PLEDGE, named: 0.9 }))).toEqual({ act: 'pledge', quiet: false });
+    expect(decide(self({ ...PLEDGE, named: 0.9, about: 'world', answerable: 0.9 }))).toEqual({ act: 'pledge', quiet: false });
+    expect(decide(self({ pledge: 0.69 }, { held: true }))).toEqual(DARK);
+    // A message to write, or a command, comes first: the promise in a sent message is read after the send.
+    expect(decide(self({ ...PLEDGE, verb: 'tell' }, { held: true, person: true }))).toEqual({ act: 'tell', overheard: false });
+    expect(decide(self({ ...PLEDGE, verb: 'scratch' }, { held: true }))).toEqual({ act: 'command', command: 'scratch' });
+    // Spoken to him, nothing keeps it out of the way.
+    expect(decide(self(PLEDGE, { held: true, busy: true, hushed: true }))).toEqual({ act: 'pledge', quiet: false });
+  });
+
+  it('overheard in the wearer\'s voice: after messages and a follow-up, before the world', () => {
+    expect(decide(self(PLEDGE))).toEqual(KEEP);
+    expect(decide(self({ ...PLEDGE, ...WORLD }))).toEqual(KEEP);
+    expect(decide(self({ ...PLEDGE, ...ASK }))).toMatchObject({ act: 'messages' });
+    expect(decide(self({ ...PLEDGE, ...TELL }, { person: true }))).toEqual({ act: 'tell', overheard: true });
+    // A message to write with nobody named can only be a promise ("Sure, I'll send them tonight.").
+    expect(decide(self({ ...PLEDGE, ...TELL }))).toEqual(KEEP);
+    expect(decide(self(TELL))).toEqual({ act: 'tell', overheard: true });
+    expect(decide(self({ pledge: 0.69 }))).toEqual(DARK);
+    expect(decide(self({ pledge: 0.7 }))).toEqual(KEEP);
+    expect(decide(self({ ...PLEDGE, follows: 0.9 }, { follow: 'whisper' }))).toEqual({ act: 'follow', quiet: true, overheard: true });
+    expect(decide(self({ pledge: 0.69, ...WORLD }))).toEqual(WORLD_WHISPER);
+  });
+
+  it('never takes a line that answers a message on the lens', () => {
+    expect(decide(self(PLEDGE, { shows: 'incoming' }))).toEqual(DARK);
+    expect(decide(self(PLEDGE, { shows: 'incoming', held: true }))).toEqual(DARK);
+    expect(decide(self({ ...PLEDGE, named: 0.9 }, { shows: 'incoming' }))).toEqual(DARK);
+  });
+
+  it('gives way to an answer to the new message on the lens: that is a message to its writer, and its promise is read once it is sent', () => {
+    const up = { incoming: true, shows: 'incoming' as const, saysName: false };
+    expect(decide(self({ ...PLEDGE, replies: 0.9 }, up))).toEqual({ act: 'tell', overheard: true, reply: true });
+    expect(decide(self({ ...PLEDGE, replies: 0.9 }, { ...up, held: true }))).toEqual({ act: 'tell', overheard: false, reply: true });
+    expect(decide(self({ ...PLEDGE, replies: 0.2 }, up))).toEqual(DARK);
+  });
+
+  it('is dropped while something of the wearer\'s is going on, but not hushed: it is kept, not answered', () => {
+    expect(decide(self(PLEDGE, { busy: true }))).toEqual(DARK);
+    expect(decide(self(PLEDGE, { hushed: true }))).toEqual(KEEP);
+    expect(decide(other(PLEDGE, { busy: true }))).toEqual(DARK);
+    expect(decide(other(PLEDGE, { hushed: true }))).toEqual(KEEP);
+  });
+
+  it('in another voice: only inside the wearer\'s conversation, and after a question about messages', () => {
+    expect(decide(other(PLEDGE))).toEqual(KEEP);
+    expect(decide(other({ ...PLEDGE, ...WORLD }))).toEqual(KEEP);
+    expect(decide(other(PLEDGE, { shows: 'incoming' }))).toEqual(KEEP);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.79 }))).toEqual(DARK);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.79, ...WORLD }))).toEqual(WORLD_WHISPER);
+    expect(decide(other({ ...PLEDGE, same_talk: 0.8 }))).toEqual(KEEP);
+    expect(decide(other(PLEDGE, { spokeAgoMs: null }))).toEqual(DARK);
+    expect(decide(other({ ...PLEDGE, ...ASK }))).toMatchObject({ act: 'messages', quiet: true });
+    expect(decide(other(PLEDGE, { held: true }))).toEqual(KEEP);
+  });
+
+  it('a question about promises: spoken to him always, overheard only when the judge reads it as for him', () => {
+    const asked = { act: 'messages', about: 'promises', quiet: false };
+    expect(decide(self({ about: 'promises' }, { held: true }))).toEqual({ ...asked, overheard: false });
+    expect(decide(self({ about: 'promises', named: 0.9 }))).toEqual({ ...asked, overheard: false });
+    expect(decide(self({ ...ASK, about: 'promises' }))).toEqual({ ...asked, overheard: true });
+    expect(decide(self({ about: 'promises', verb: 'ask' }))).toEqual(DARK);
+    expect(decide(other({ ...ASK, about: 'promises' }))).toEqual(DARK);
   });
 });

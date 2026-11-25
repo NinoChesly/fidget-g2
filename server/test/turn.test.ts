@@ -1111,3 +1111,189 @@ describe('what the first held-back run showed', () => {
     expect(events).toEqual([]);
   });
 });
+
+describe('a promise', () => {
+  // NOW is Tuesday 24 November 2026, 18:00 in Helsinki.
+  const THREE = (first: string, who: string, due: string) => `${first}\nwho: ${who}\ndue: ${due}`;
+  const keepRig = (o: RigOptions & { open?: import('@fidget/shared').Pledge[] } = {}) => {
+    const r = rig(o);
+    const open = o.open ?? [];
+    return { ...r, deps: { ...r.deps, pledges: () => open } };
+  };
+  const around = (over: Partial<Around> = {}): Around => ({ talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null, ...over });
+  const write = (first: string, who: string, due: string): WriteScript => ({ words: [first.split(' ').slice(0, 2).join(' '), first], result: { ok: true, text: THREE(first, who, due) } });
+
+  it('overheard in the wearer\'s voice: pledging, its words, then the promise, mine, with the inbox\'s person', async () => {
+    const { deps, events, writer } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Send Leo the deck by Friday.', 'Leo', '2026-11-27T09:00')] });
+    const talk = [{ who: 'other' as const, text: 'Can you send me the deck?', at: NOW.getTime() - 2000 }];
+    const end = await new Turn(deps, start({ around: () => around({ talk, spokeAgoMs: 1000 }) })).final("I'll send you the deck by Friday.");
+    expect(kinds(events)).toEqual(['pledging', 'words', 'words', 'pledge']);
+    expect(events[0]).toEqual({ t: 'pledging', said: "I'll send you the deck by Friday." });
+    expect(events.at(-1)).toEqual({
+      t: 'pledge', quiet: true,
+      pledge: {
+        id: 'd1', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 },
+        due: '2026-11-27T09:00:00+02:00', at: '2026-11-24T18:00:00+02:00', from: 'talk',
+      },
+    });
+    expect(writer.jobs[0]).toEqual({
+      kind: 'pledge', said: "I'll send you the deck by Friday.", voice: 'wearer', from: 'talk', to: null,
+      talk: [{ who: 'other', text: 'Can you send me the deck?' }], now: NOW.toISOString(), names: NAMES,
+    });
+    expect(end).toEqual({ kind: 'pledge' });
+  });
+
+  it('in another voice: owed to the wearer, never the wearer\'s own', async () => {
+    const owed = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, same_talk: 0.9 }, writes: [write('They pay you back tomorrow.', 'none', '2026-11-25T09:00')] });
+    await new Turn(owed.deps, start({ voice: 'other', around: () => around({ spokeAgoMs: 1000 }) })).final("I'll pay you back tomorrow.");
+    expect(owed.events.at(-1)).toMatchObject({ t: 'pledge', pledge: { text: 'They pay you back tomorrow.', mine: false, name: null, person: null, due: '2026-11-25T09:00:00+02:00' } });
+    expect(owed.writer.jobs[0]).toMatchObject({ voice: 'other' });
+    // The writer put it as the wearer's own: another voice cannot give the wearer a promise to keep. The words out are closed.
+    const wrong = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, same_talk: 0.9 }, writes: [write('Pay them back tomorrow.', 'none', 'none')] });
+    await new Turn(wrong.deps, start({ voice: 'other', around: () => around({ spokeAgoMs: 1000 }) })).final("I'll pay you back tomorrow.");
+    expect(kinds(wrong.events)).toEqual(['pledging', 'words', 'words', 'dismiss']);
+  });
+
+  it('the wearer telling of someone\'s promise: owed to the wearer, by that person', async () => {
+    const { deps, events } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Leo sends you the contract on Monday.', 'Leo', '2026-11-30T09:00')] });
+    await new Turn(deps, start()).final("Leo said he'd send the contract Monday.");
+    expect(events.at(-1)).toMatchObject({ t: 'pledge', pledge: { mine: false, name: 'Leo', person: { chat: 's_leo' }, due: '2026-11-30T09:00:00+02:00' } });
+  });
+
+  it('asked for by name: his card, with the line he heard, the same events, and quiet false', async () => {
+    const { deps, events } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, named: 0.95 }, writes: [write('Call mum tomorrow.', 'none', '2026-11-25T09:00')] });
+    await new Turn(deps, start()).final('Fidget, remind me to call mum tomorrow.');
+    expect(kinds(events)).toEqual(['pledging', 'words', 'words', 'pledge']);
+    expect(events[0]).toEqual({ t: 'pledging', said: 'Remind me to call mum tomorrow.' });
+    expect(events.at(-1)).toMatchObject({ t: 'pledge', quiet: false, pledge: { text: 'Call mum tomorrow.', mine: true, name: null, person: null } });
+  });
+
+  it('held: after the catch that a hold always shows', async () => {
+    const { deps, events } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Call mum tomorrow.', 'none', '2026-11-25T09:00')] });
+    await new Turn(deps, start({ held: true })).final('Remind me to call mum tomorrow.');
+    expect(kinds(events)).toEqual(['catch', 'heard', 'pledging', 'words', 'words', 'pledge']);
+    expect(events.at(-1)).toMatchObject({ quiet: false });
+  });
+
+  it('Skip. is nothing at all; held, the catch is closed', async () => {
+    const quiet = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [{ words: ['Skip.'] }] });
+    expect(await new Turn(quiet.deps, start()).final("I'll get the door.")).toEqual({ kind: 'nothing' });
+    expect(quiet.events).toEqual([]);
+    const held = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [{ words: ['Skip.'] }] });
+    await new Turn(held.deps, start({ held: true })).final("I'll get the door.");
+    expect(kinds(held.events)).toEqual(['catch', 'heard', 'dismiss']);
+  });
+
+  it('a reading that parses badly is dropped, and the words out are closed once', async () => {
+    for (const text of ['Send Leo the deck.\nwho: Leo\ndue: Friday', 'Send Leo the deck.']) {
+      const { deps, events } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [{ words: ['Send Leo the deck.'], result: { ok: true, text } }] });
+      expect(await new Turn(deps, start()).final("I'll send Leo the deck.")).toEqual({ kind: 'nothing' });
+      expect(kinds(events)).toEqual(['pledging', 'words', 'dismiss']);
+    }
+    const held = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [{ words: ['Send Leo the deck.'], result: { ok: true, text: 'Send Leo the deck.' } }] });
+    await new Turn(held.deps, start({ held: true })).final("I'll send Leo the deck.");
+    expect(kinds(held.events)).toEqual(['catch', 'heard', 'step', 'pledging', 'words', 'dismiss']);
+  });
+
+  it('a promise an open one already says is not kept again', async () => {
+    const open = [{ id: 'p0', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 }, due: null, at: '2026-11-24T17:00:00+02:00', from: 'talk' as const }];
+    const { deps, events } = keepRig({ open, judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Send Leo the deck on Friday.', 'Leo', '2026-11-27T09:00')] });
+    await new Turn(deps, start()).final("I'll get the deck to Leo on Friday.");
+    expect(kinds(events)).not.toContain('pledge');
+    expect(events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+  });
+
+  it('hushed: kept with no card of its own, and nothing streamed', async () => {
+    const { deps, events } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Call Mia back tonight.', 'Mia', '2026-11-24T18:00')] });
+    await new Turn(deps, start({ around: () => around({ hushed: true }) })).final("I'll call Mia back tonight.");
+    expect(kinds(events)).toEqual(['pledge']);
+    expect(events[0]).toMatchObject({ quiet: true, pledge: { person: { chat: 's_mia' }, due: '2026-11-24T18:00:00+02:00' } });
+  });
+
+  it('busy: dropped before anything is written', async () => {
+    const { deps, events, writer } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 } });
+    await new Turn(deps, start({ around: () => around({ busy: true }) })).final("I'll call Mia back tonight.");
+    expect(events).toEqual([]);
+    expect(writer.jobs).toEqual([]);
+  });
+
+  it('never writes, changes or sends a message', async () => {
+    const { deps, inbox } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Send Mia the photos tonight.', 'Mia', '2026-11-24T18:00')] });
+    await new Turn(deps, start()).final("I'll send Mia the photos tonight.");
+    expect(inbox.sends).toEqual([]);
+  });
+});
+
+describe('answers about promises', () => {
+  const OPEN = [
+    { id: 'p1', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: null, due: '2026-11-27T09:00:00+02:00', at: '2026-11-24T17:00:00+02:00', from: 'talk' as const },
+    { id: 'p2', text: 'Alex pays you back tomorrow.', mine: false, name: 'Alex', person: null, due: null, at: '2026-11-24T16:00:00+02:00', from: 'talk' as const },
+  ];
+
+  it('answers what was promised from the open promises, leading with the bare answer', async () => {
+    const r = rig({ judge: { for_fidget: 0.9, verb: 'ask', person: 'none', about: 'promises' }, words: ['You owe Leo the deck by Friday.'] });
+    const deps = { ...r.deps, pledges: () => OPEN };
+    const end = await new Turn(deps, start({ held: true })).final('What did I promise Leo?');
+    expect(kinds(r.events)).toEqual(['catch', 'heard', 'step', 'catch', 'step', 'words', 'answer']);
+    expect(r.events.at(-1)).toEqual({ t: 'answer', text: 'You owe Leo the deck by Friday.', person: null, source: null });
+    expect(r.writer.jobs[0]).toEqual({
+      kind: 'promises', question: 'What did I promise Leo?', now: NOW.toISOString(),
+      open: OPEN.map(({ text, mine, name, due, at }) => ({ text, mine, name, due, at })),
+    });
+    expect(end).toEqual({ kind: 'answer', person: null });
+  });
+
+  it('about someone the open promises do not hold, it is a question about their messages ("How much do I owe Sophia?")', async () => {
+    const r = rig({ judge: { for_fidget: 0.9, verb: 'ask', person: 's_sophia', about: 'promises' }, scan: { 'Tickets were 38 euros each so you owe me 76': 0.95 }, words: ['76 euros, for the two gig tickets.'] });
+    await new Turn({ ...r.deps, pledges: () => OPEN }, start({ held: true })).final('How much do I owe Sophia for the tickets?');
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind' });
+    expect(r.events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_sophia' } });
+    // With a promise to Leo open, a question about Leo is answered from the promises.
+    const leo = { ...OPEN[0], person: { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 } };
+    const kept = rig({ judge: { for_fidget: 0.9, verb: 'ask', person: 's_leo', about: 'promises' }, words: ['You owe Leo the deck by Friday.'] });
+    await new Turn({ ...kept.deps, pledges: () => [leo] }, start({ held: true })).final('What did I promise Leo?');
+    expect(kept.writer.jobs[0]).toMatchObject({ kind: 'promises' });
+    // Someone the inbox does not have, held by name.
+    const alex = rig({ judge: { for_fidget: 0.9, verb: 'ask', person: 'none', about: 'promises' }, words: ['Alex pays you back tomorrow.'] });
+    await new Turn({ ...alex.deps, pledges: () => OPEN }, start({ held: true })).final('What does Alex owe me?');
+    expect(alex.writer.jobs[0]).toMatchObject({ kind: 'promises' });
+  });
+
+  it('the home card ends with what is due today or overdue', async () => {
+    const due = [{ ...OPEN[0], due: '2026-11-24T12:00:00+02:00' }, OPEN[1]];
+    const nobody = rig({ empty: true });
+    await new Turn({ ...nobody.deps, pledges: () => due }, start({ held: true })).now();
+    expect(nobody.events.at(-1)).toMatchObject({ t: 'answer', text: 'Nobody is waiting on you. Due today: Send Leo the deck by Friday.' });
+    const words = nobody.events.filter((e) => e.t === 'words');
+    expect(words.at(-1)).toEqual({ t: 'words', text: 'Nobody is waiting on you. Due today: Send Leo the deck by Friday.' });
+    const someone = rig({ words: ['Mia asks if you are on your way.'] });
+    await new Turn({ ...someone.deps, pledges: () => due }, start({ held: true })).now();
+    expect(someone.events.at(-1)).toMatchObject({ t: 'answer', text: 'Mia asks if you are on your way. Due today: Send Leo the deck by Friday.' });
+    const none = rig({ words: ['Mia asks if you are on your way.'] });
+    await new Turn({ ...none.deps, pledges: () => OPEN }, start({ held: true })).now();
+    expect(none.events.at(-1)).toMatchObject({ t: 'answer', text: 'Mia asks if you are on your way.' });
+  });
+});
+
+describe('a nudge', () => {
+  const ANNA = { name: 'Anna Virtanen', network: 'telegram', chat: 's_anna', others: 0 };
+  const OWED = { id: 'p1', text: 'Anna brings your charger back tomorrow.', mine: false, name: 'Anna', person: ANNA, due: '2026-11-24T09:00:00+02:00', at: '2026-11-23T18:00:00+02:00', from: 'message' as const };
+
+  it('writes a draft to the person who promised, as any draft: only a tap sends it', async () => {
+    const { deps, events, writer, inbox } = rig({ words: ['Hey Anna,', 'Hey Anna, any chance you could bring my charger back today?'] });
+    const end = await new Turn(deps, start({ held: true })).nudge(OWED);
+    expect(kinds(events)).toEqual(['catch', 'person', 'step', 'words', 'words', 'draft']);
+    expect(events[0]).toEqual({ t: 'catch', kind: 'tell' });
+    expect(events.at(-1)).toEqual({ t: 'draft', id: 'd1', person: ANNA, text: 'Hey Anna, any chance you could bring my charger back today?' });
+    expect(writer.jobs[0]).toMatchObject({ kind: 'nudge', to: 'Anna Virtanen', network: 'telegram', promise: OWED.text, said: OWED.at, now: NOW.toISOString() });
+    expect(end).toMatchObject({ kind: 'draft', id: 'd1', person: { chat: 's_anna' } });
+    expect(inbox.sends).toEqual([]);
+  });
+
+  it('a chat the inbox does not have is not found', async () => {
+    const { deps, events, writer } = rig({ words: ['x'] });
+    await new Turn(deps, start({ held: true })).nudge({ ...OWED, person: { ...ANNA, chat: 's_nobody' } });
+    expect(kinds(events)).toEqual(['catch', 'notfound']);
+    expect(writer.jobs).toEqual([]);
+  });
+});

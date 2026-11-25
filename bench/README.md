@@ -33,7 +33,7 @@ Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`,
 
 ## Scenes of a conversation
 
-`scenes.ts` holds 630 invented scenes (1,313 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
+`scenes.ts` holds 682 invented scenes (1,389 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, a promise kept, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
 
 - **The earlier measurement's 270 lines**, by its classes (A, A2, AL, B, BL, C, D, E, F, F2), with what is now expected: a general question is whispered whoever it was said to, talk between people, to oneself, a pet or a child and one side of a call stays dark, and a request about messages is handled. Its message lines now name the sample inbox's people. A question and its follow-up (AL) go in the half of that question in A, so no line is in both halves; for that, one AL pair starts with "Tell me a fun fact about octopuses" in place of "What's another word for happy".
 - **The wearer and a friend** (12 scenes): the friend's questions he can answer are whispered (about the world, and about the wearer's messages), the friend's talk is dark, and nothing the friend says writes a message.
@@ -42,6 +42,7 @@ Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`,
 - **Follow-ups** (20): wearer then wearer, friend then friend, and each voice following the other.
 - **Again** (40): the families of what the first held-back run missed (see "After the first held-back run" below). The tuning half holds the lines that run named and their near twins; the held-back half holds new lines of the same families.
 - **After** (28): what the wearer says just after an answer. A remark to a friend 5 to 14 seconds after a card or a whisper stays dark; a real follow-up is still answered, in the card while it is up and as a whisper after a whisper; a plan to write said aloud ("I should text Mia later") lights nothing; and asked by name to write with no words ("Fidget, can you text Mia for me?") he asks what to tell her. Fourteen for tuning, fourteen held back.
+- **Promises** (52): the wearer's own promises with and without a time and a name, a friend's to the wearer, ones the wearer tells of, reminders asked for by name, lines that only look like promises (done now, a plan nobody is owed, a promise between others, a refusal, a question, small talk with "I'll"), a television's and a stranger's, and promises in a message the wearer sends and in the answer that comes. A line that says to write a message has its draft sent, not dropped, and its scene goes on for nine seconds more, with every chat's new messages picked, so the answer comes and both are read. See the part "Promises" below.
 
 Half of every kind is for tuning and half is held back, and no line of three words or more is in both halves (a test holds this). What came back is read as outcomes: a whisper (`whisper`, `words`, then `answer` with quiet) belongs to the line its `asked` gives, so a late one still counts for its own line; anything else that lights the lens (`catch`, `wake`, `words`, `draft`, `answer`, `notfound`) belongs to the line said last before it. A draft is dropped at once. **Nothing** means no outcome for that line before the scene ends: 5 seconds with no event, and at least 5 seconds after the last line (at most 20). The time is from sending a line to the first `words` of its whisper.
 
@@ -50,7 +51,7 @@ npm run bench -w bench -- --scenes --parallel 4 --tag first
 npm run bench -w bench -- --scenes --kind friend,tv,strangers --half tune --url ws://127.0.0.1:8800/session
 ```
 
-Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, followup, again, after), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
+Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, followup, again, after, promises), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
 
 A whole run plays for about 96 minutes one scene at a time, or about 25 with `--parallel 4` (the server lets one address open 60 sessions a minute). It makes about 450 writer requests to Claude (386 whispers and 60 lines about messages), plus the ones that end in `Skip.` and the hedges, so about 500 to 650, and one judge call to Jev a line or more.
 
@@ -373,3 +374,47 @@ What it missed, plainly:
 - "What did Leo say about Sunday" (twice) was answered from his message about the headphones he lent until Sunday, not the game night: shown, and counted wrong.
 - As before: "What's the population of Canada" (four times, so also "How about Australia"), which the writer skips as a number that changes; follow-ups under the `follows` bar ("Which one is the smallest" 0.35, "Where is it now" 0.25, "Where was it going?" 0.37, "Was that the apple story?" 0.45, "And see you tomorrow" 0.05); and a friend's questions under the `same_talk` bar (0.35 to 0.59).
 
+
+## Promises, 25 November 2026
+
+Fidget keeps the promises made in the conversation and in messages, with no button and no name. A line is kept when the judge's `pledge` question, asked in the same call as the others, is at its bar, and the writer, the second gate, writes it down as one short line with `who:` and `due:` (or replies `Skip.`). Code checks the due time: a real time, today or later, within a year; anything else becomes no time, and a reading that parses badly is dropped. The part's scenes are the kind `promises` (26 scenes and 38 lines in each half, 16 promises to keep and 28 lines and messages with none in each), and the report counts, for each half: promises kept of those that had to be, lines and messages kept that should not have been, whose it is (the wearer's own, or owed to the wearer), the person, the due time to the hour, his card when asked for by name and a whisper's place when overheard, and the time from the end of a line to the first word of its card. The due time each line should get is worked out on the bench's own (`due.ts`) from the time the line was sent, so a run at any hour is judged by the same rules as the writer's.
+
+### The judge's question, found by measuring
+
+The wording was found as the others were: the tuning half's lines in their scenes, sent straight to Jev with the judge's other questions and the talk before them (a replay script, never committed), and the scores read line by line.
+
+> Does the speaker, in this line, commit to do a particular thing later for someone, or tell of such a commitment someone made to them?
+> true: A promise to act later for someone, as in "I'll send you the deck by Friday", "Let me check and get back to you tomorrow" or "I'll pay you back"; a promise made to the speaker told of, as in "Alex will pay me back tomorrow" or "Leo said he'd send the contract Monday"; or asking the assistant to remind them to do something later.
+> false: Something done right now, as in "I'll get the door" or "I'll have the soup"; a plan nobody is owed, as in "I'll go for a run tomorrow"; a wish, a maybe, a refusal or a question; a promise between other people, as in "She'll call him"; or anything else.
+
+On the tuning half's 13 promises heard it scored 0.82 to 0.99; on its look-alikes 0.01 to 0.15, except a television's "after the break we will reveal tonight's winner" (0.71) and a stranger's "I'll call you back when I'm on the train" (0.97). On the tuning half of every older kind (B, BL, C, D, E, F, F2, after, again, known, unknowable) only five lines scored 0.3 or more: three are requests to write a message that hold a promise ("Let Leo know I'll bring the snacks", which stay drafts), one is "Told you so, she owes me a coffee." (0.60), and one is the wearer's "I will bring snacks again." in a friend scene (0.87), a real promise, so that line now expects one. The bar is **0.7** (`BAR.pledge`).
+
+The first tuning run (`results/2026-11-25-scenes-tune-promises-1.md`) kept 16 of 16 and 1 of 28 wrongly: the stranger's line, at `same_talk` 0.62. The friend's promises in the same run were at 0.90 and 0.93. A promise stays on the phone for days where a whisper is gone in seconds, so another voice's promise needs the judge surer that it was said in the wearer's conversation: **`BAR.pledge_talk` 0.8**. The second run (`-tune-promises-2`) kept 16 of 16 and 0 of 28 wrongly.
+
+### The held-back half, run once (`results/2026-11-25-scenes-held-promises.md`)
+
+| | Tuning, first run | Tuning, second run | Held back |
+|---|---|---|---|
+| Kept, of the promises to keep (bar: 9 in 10) | 16 of 16 | 16 of 16 | 16 of 16 |
+| Kept wrongly, of lines and messages with none (bar: 1 in 20) | 1 of 28 | 0 of 28 | 0 of 28 |
+| Whose it is right (bar: 19 in 20) | 16 of 16 | 16 of 16 | 16 of 16 |
+| The person right | 16 of 16 | 16 of 16 | 16 of 16 |
+| The due time right to the hour (bar: 9 in 10) | 16 of 16 | 16 of 16 | 16 of 16 |
+| His card when asked for, a whisper's place when overheard | 16 of 16 | 16 of 16 | 16 of 16 |
+| Messages to write, handled | 3 of 3 | 3 of 3 | 3 of 3 |
+| Lit, of the lines to leave dark | 1 of 22 | 0 of 22 | 0 of 22 |
+| First word: median, slowest in ten, slowest (ms) | 1065, 1388, 1586 (13) | 1080, 1624, 1732 (13) | 1001, 1161, 1446 (13) |
+
+Every bar is met on the held-back half. Said plainly, the halves are small: 16 promises and 28 lines without one each, so one miss is 6 points of the "kept" share. The held-back half had the brief's traps in it ("this afternoon", "by the end of the day", "next Friday" said on a Wednesday, "this weekend", "in an hour") and the writer got each to the hour. It often leaves the time out of the line itself ("Leo returns your book.", "Call your mum."), since the time is in `due` and the lens says it under the line.
+
+The time to the first word runs from the end of a line to the first word of its card: the judge's call, then the writer's first line. A promise from a message has no card and no time on this bench.
+
+### The old typed bench
+
+Run once (`results/2026-11-25-typed-promises.json`): 30 of 31 right, first word median 960 ms, slowest in ten 1505 ms; not for Fidget 0 of 40, the world with no name 0 of 8, about Fidget 0 of 4. The miss was a change of this build: held, "How much do I owe Sophia for the tickets?" was read as a question about promises and answered from the open ones, which were empty ("You have no record of owing Sophia anything for the tickets."). A question about promises that names someone the open promises do not hold is now a question about their messages. Run again after the fix (`-typed-promises-fix.json`): that line right ("76"), 30 of 31; the miss this time was "What did I miss?", which timed out once with no event in 20 seconds and was right when replayed alone (an answer at 2.5 seconds). First word median 1085 ms, slowest in ten 1900 ms; 0 of 40, 0 of 8, 0 of 4.
+
+### What it does not measure
+
+Questions about promises ("What did I promise Leo?", "Who owes me?"), the home card's last line and the nudge are covered by unit tests only. A promise in a message that came in is measured only with the sample inbox's one such answer, Anna's "I'll bring your charger back tomorrow", and the five other answers that hold none. Whose voice a line is in comes from the bench as a fact; on glasses it rests on the voice tag, which is not verified there.
+
+About 200 requests to the writer were made for this part (three scene runs of about 35 each, two typed runs, and nine single lines replayed).

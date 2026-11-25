@@ -1,7 +1,7 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type ClientMessage, type ServerEvent } from '@fidget/shared';
+import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
@@ -10,6 +10,7 @@ import { onlyName, type Shows } from '../jev/questions';
 import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scribe';
 import { createWriter, type AnthropicLike } from '../writer/claude';
 import { Ear } from './ear';
+import { pledgeInMessage } from './keep';
 import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
 import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type TurnEnd } from './turn';
@@ -44,6 +45,7 @@ const LENS_SLACK_MS = 1_000;        // a card's time on the lens runs from when 
 const CUTS_MAX = 3;                 // questions caught early in one stretch of speech, at most
 // Another voice gets no early catch and no check that a line carries on, so a pause inside its question must not end it.
 const OTHER_SILENCE_SECS = 0.7;
+const OPEN_MAX = 50;                 // the open promises held, as the phone keeps them
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
@@ -91,6 +93,9 @@ export class Session {
   private hushedUntil = 0;
   private readonly whisperAt: Record<Voice, number | null> = { self: null, other: null };   // when the last whisper in each voice started
   private gapLine: { turn: Turn; wake: () => void } | null = null;   // the newest line to be whispered, waiting for the 3 seconds since the last to pass
+
+  // promises: the open ones the phone keeps, and those kept since it last said; in memory only, never logged
+  private open: Pledge[] = [];
 
   // new messages that come to the lens
   private picked: string[] | 'all' = [];
@@ -165,6 +170,11 @@ export class Session {
         if (this.lens) this.lens.at = this.deps.now().getTime();
         if (this.shown) this.shown = { ...this.shown, at: this.deps.now().getTime(), ms: readMs(this.shown.texts) + LENS_SLACK_MS };
         return;
+      case 'pledges':
+        this.open = m.open;
+        return;
+      case 'nudge':
+        return this.nudge(m.id);
       case 'people':
         this.picked = m.picked;
         for (const chat of [...this.arrivals.keys()]) if (!this.isPicked(chat)) this.arrivals.delete(chat);
@@ -187,6 +197,7 @@ export class Session {
     this.arrivals.clear();
     this.closeEars();
     this.talk.clear();
+    this.open = [];
     this.forgetBefore();
     this.cancelAll();
     this.forgetDraft();
@@ -241,7 +252,7 @@ export class Session {
       const sample = m.mode === 'sample';
       const jev = createJev({ key: this.deps.jevKey, fetch, ...(sample ? { onTokens: (t: number) => this.tokens(t) } : {}) });
       const writer = createWriter({ client: this.countedAnthropic(), zone: m.zone, hedgeMs: this.deps.hedgeMs });
-      this.turnDeps = { inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId };
+      this.turnDeps = { inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId, pledges: () => this.open };
       this.inbox = inbox;
       this.mode = m.mode;
       this.listen = m.listen;
@@ -361,7 +372,15 @@ export class Session {
     const turn: Turn = new Turn({
       ...this.turnDeps!,
       emit: (e) => {
-        if (turn.quiet) {
+        if (turn.keeps === 'quiet' || turn.keeps === 'silent') {
+          // A promise overheard takes nothing over, and is dropped, as a whisper is, when something of the wearer's began while it
+          // was written; never from a line still being worked on when the wearer went off the record.
+          const first = e.t === 'pledging' || (e.t === 'pledge' && turn.keeps === 'silent');
+          if (this.offRecord || (first && this.inTheWay())) {
+            this.kill(turn);
+            return;
+          }
+        } else if (turn.quiet) {
           // A whisper takes nothing over, and is dropped when something of the wearer's began while it was written.
           // At its first event it stops an older whisper still being written: a newer one that ends in Skip. leaves the older be.
           // Another voice's whisper is dropped too while one of the wearer's is still being written.
@@ -373,6 +392,7 @@ export class Session {
         } else if (!this.tookOver.has(turn)) {
           this.takeOver(turn);
         }
+        if (e.t === 'pledge') this.kept(e.pledge, turn.keeps === 'silent' ? null : turn.keeps === 'quiet' ? 'whisper' : 'answer');
         this.emit(e);
       },
       // A score is no event of the turn's own: it takes nothing over.
@@ -454,6 +474,40 @@ export class Session {
     this.ended(turn, end);
   }
 
+  /**
+   * A promise kept, held at once so the same one is not kept twice before the phone's list comes back, the newest 50 at most.
+   * shown: how its card is on the lens, or null when it has none.
+   */
+  private kept(pledge: Pledge, shown: 'whisper' | 'answer' | null): void {
+    this.open = [...this.open, pledge].slice(-OPEN_MAX);
+    if (shown) this.show(shown, [pledge.text]);
+  }
+
+  /** A message the wearer sent, or one that came in, read for a promise on the side: it holds nothing up, and a failure is silent. */
+  private readForPledge(from: 'sent' | 'message', person: InboxPerson, text: string, at: Date): void {
+    const deps = this.turnDeps;
+    if (!deps || this.closed) return;
+    void pledgeInMessage({ ...deps, open: () => this.open }, from, person, text, at, this.life.signal).then((pledge) => {
+      if (!pledge || this.closed || this.stopped) return;
+      this.kept(pledge, null);
+      this.emit({ t: 'pledge', pledge, quiet: true });
+    }, () => {});
+  }
+
+  /** For a promise owed to the wearer by someone the inbox has: a draft that asks them for it, which only a send sends. */
+  private async nudge(id: string): Promise<void> {
+    const pledge = this.open.find((p) => p.id === id);
+    if (!pledge || pledge.mine || !pledge.person) {
+      this.emit({ t: 'dismiss', why: 'dropped' });
+      return;
+    }
+    const turn = this.newTurn(true);
+    this.running.add(turn);
+    const end = await turn.nudge(pledge);
+    this.running.delete(turn);
+    this.ended(turn, end);
+  }
+
   /** A tap on a dark lens asks who is waiting. Nothing is heard, so it answers off the record too, and takes over as a line does. */
   private async now(): Promise<void> {
     const turn = this.newTurn(true);
@@ -505,6 +559,7 @@ export class Session {
           this.setOffRecord(true);
         }
         break;
+      case 'pledge':
       case 'nothing':
         break;
     }
@@ -674,6 +729,7 @@ export class Session {
       this.see(d.person);
       this.shown = null;
       this.emit({ t: 'sent', id: d.id, at: this.deps.now().toISOString(), sample: inbox.sample });
+      this.readForPledge('sent', d.person, d.text, this.deps.now());
     } else {
       this.emit({ t: 'failed', id: d.id, certain: status.status === 'failed' ? status.certain : false });
     }
@@ -717,6 +773,7 @@ export class Session {
     if (this.closed || this.stopped || a.message.mine || !this.isPicked(a.person.chat)) return;
     this.arrivals.delete(a.person.chat);
     this.arrivals.set(a.person.chat, { person: a.person, message: a.message });
+    this.readForPledge('message', a.person, a.message.text, new Date(a.message.at));
     this.calm();
   }
 

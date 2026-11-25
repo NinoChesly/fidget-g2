@@ -96,7 +96,7 @@ describe('the sample inbox, alive', () => {
     expect(came).toEqual([]);
     await inbox.send('s_anna', 'See you', 'k1');
     await w.advance(5_000);
-    expect(came.map((a) => a.message.text)).toEqual(['Perfect, see you at six.']);
+    expect(came.map((a) => a.message.text)).toEqual(["Perfect, see you at six. I'll bring your charger back tomorrow."]);
   });
 
   it('answers each send five seconds later with that person\'s own line', async () => {
@@ -107,7 +107,7 @@ describe('the sample inbox, alive', () => {
     inbox.watch((a) => came.push(a), w.life);
     await w.advance(20_000);
     const lines: Record<string, string> = {
-      s_mia: 'Okay, see you soon!', s_anna: 'Perfect, see you at six.', s_sophia: 'Great, thanks!',
+      s_mia: 'Okay, see you soon!', s_anna: "Perfect, see you at six. I'll bring your charger back tomorrow.", s_sophia: 'Great, thanks!',
       s_jonas: 'Sounds good.', s_leo: 'Nice.', s_sofia: 'Thanks.',
     };
     for (const [i, chat] of Object.keys(lines).entries()) {

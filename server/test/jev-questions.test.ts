@@ -65,7 +65,7 @@ describe('the questions Fidget asks Jev', () => {
 
   it('judges a whole line: for Fidget, the verb and the person', () => {
     const qs = judgeQuestions(PEOPLE);
-    expect(Object.keys(qs).sort()).toEqual(['about', 'answerable', 'for_fidget', 'named', 'person', 'verb']);
+    expect(Object.keys(qs).sort()).toEqual(['about', 'answerable', 'for_fidget', 'named', 'person', 'pledge', 'verb']);
     expect(qs.named.type).toBe('noul');
     expect(qs.named.instructions).toContain('Fidget');
     expect(qs.verb.type).toBe('choice');
@@ -115,10 +115,10 @@ describe('the questions Fidget asks Jev', () => {
     expect((judgeQuestions(PEOPLE).answerable.criteria as Record<string, string>).false).toContain('or what they think, feel or would do ("Do you think ...?", "..., you reckon?"), is not one.');
   });
 
-  it('asks what a question is about: one fact, what is new with one person, the whole inbox, or the world', () => {
+  it('asks what a question is about: one fact, what is new with one person, the whole inbox, the world, or promises', () => {
     const about = judgeQuestions(PEOPLE).about;
     expect(about.type).toBe('choice');
-    expect(Object.keys(about.criteria ?? {})).toEqual(['fact', 'summary', 'inbox', 'world']);
+    expect(Object.keys(about.criteria ?? {})).toEqual(['fact', 'summary', 'inbox', 'world', 'promises']);
     expect((about.criteria as Record<string, string>).inbox).toContain('who the viewer last talked to');
     expect((about.criteria as Record<string, string>).inbox).toContain('A question about what they missed, with nobody named, is always this, whatever was said before it.');
     expect((about.criteria as Record<string, string>).world).toContain('not about the viewer\'s messages');
@@ -153,6 +153,7 @@ describe('the questions Fidget asks Jev', () => {
     expect(aboutOf(pick('summary', 0.9))).toBe('summary');
     expect(aboutOf(pick('fact', 0.9))).toBe('fact');
     expect(aboutOf(pick('world', 0.6))).toBe('world');
+    expect(aboutOf(pick('promises', 0.6))).toBe('promises');
     expect(aboutOf(pick('inbox', 0.59))).toBe('fact');
     expect(aboutOf(pick('weather', 0.99))).toBe('fact');
     expect(aboutOf(pick('toString', 0.99))).toBe('fact');
@@ -217,7 +218,14 @@ describe('the questions Fidget asks Jev', () => {
     for (const line of ['Fidget, what time is it?', 'Hey', 'Fidgets', 'Hey there', '']) expect(onlyName(line)).toBe(false);
   });
 
-  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6 }));
+  it('asks in the same call whether a line makes or tells of a promise', () => {
+    const q = judgeQuestions([]).pledge;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toMatch(/commit to do a particular thing later for someone/);
+    expect(q.instructions).not.toMatch(/pledge/i);
+  });
+
+  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, pledge: 0.7, pledge_talk: 0.8 }));
 
   it('offers the newest twenty word ends of three words or more as the end of a question, and none', () => {
     const words = 'What did Sophia say about » the venue? Anyway'.split(' ');

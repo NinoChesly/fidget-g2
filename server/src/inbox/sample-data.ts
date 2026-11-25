@@ -45,7 +45,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
     name: 'Anna Virtanen',
     network: 'telegram',
     chat: 's_anna',
-    reply: 'Perfect, see you at six.',
+    reply: "Perfect, see you at six. I'll bring your charger back tomorrow.",   // a promise to the wearer, kept when it comes in
     lines: [
       ['d3 10:00', 'them', 'Thanks for yesterday, it was fun'],
       ['d3 10:05', 'me', "Same! Let's do it again"],

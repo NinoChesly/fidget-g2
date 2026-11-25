@@ -959,7 +959,7 @@ describe('what he answers, whoever asked', () => {
     }
     await flush();
     expect(s.events.slice(mark)).toEqual([]);
-    expect(s.anthropic.calls).toHaveLength(1);
+    expect(s.anthropic.calls).toHaveLength(2);   // Mia's message read for a promise, and the wearer's own tell
     await s.session.onText(send(d1.id));
     expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
     expect(s.inboxSends).toEqual([{ chat: 's_mia', text: 'Running ten minutes late, sorry!', key: d1.id }]);

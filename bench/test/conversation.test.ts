@@ -1,18 +1,25 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ClientMessage, Person } from '@fidget/shared';
-import { playScene, report, tally, type LineResult, type PlayOptions, type SceneResult } from '../conversation.ts';
+import { playScene, report, tally, type LineResult, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
 import type { Scene } from '../scenes.ts';
 import { FakeServer, type Reply } from './fake-server.ts';
 
 const EM_DASH = String.fromCharCode(0x2014);
 const SOPHIA: Person = { name: 'Sophia Lind', network: 'telegram', chat: 's_sophia', others: 0 };
 const MIA: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
+const ANNA: Person = { name: 'Anna Virtanen', network: 'telegram', chat: 's_anna', others: 0 };
 
 /** What the fake server does for each line it is told; lines it does not know get the judge's scores only. */
 function script(m: ClientMessage, reply: Reply): void {
   if (m.t === 'drop') return reply({ t: 'dismiss', why: 'dropped' });
   if (m.t === 'hello' && Array.isArray(m.picked) && m.picked.includes('s_mia')) {
     return reply({ t: 'incoming', person: MIA, message: { from: 'Mia Korhonen', mine: false, at: '2026-11-25T08:00:00Z', text: 'I got us the table by the window.' }, gist: null }, 50);
+  }
+  if (m.t === 'send') {
+    reply({ t: 'sending', id: m.draft }, 10);
+    reply({ t: 'sent', id: m.draft, at: '2026-11-25T12:00:00Z', sample: true }, 20);
+    const pledge = { id: 'p2', text: 'Bring Anna the game tonight.', mine: true, name: 'Anna', person: ANNA, due: null, at: '2026-11-25T14:00:00+02:00', from: 'sent' as const };
+    return reply({ t: 'pledge', quiet: true, pledge }, 60);
   }
   if (m.t !== 'say') return;
   reply({ t: 'judged', named: 0.02, for_fidget: null, answerable: null, same_talk: null, follows: null }, 10);
@@ -40,6 +47,14 @@ function script(m: ClientMessage, reply: Reply): void {
       reply({ t: 'whisper', asked: m.text }, 30);
       reply({ t: 'words', text: 'Sydney.' }, 40);
       return reply({ t: 'answer', text: 'Sydney.', person: null, source: null, quiet: true }, 50);
+    case "I'll send you the deck by Friday.":
+      reply({ t: 'pledging', said: m.text }, 30);
+      reply({ t: 'words', text: 'Send them the deck' }, 40);
+      return reply({ t: 'pledge', quiet: true, pledge: { id: 'p1', text: 'Send them the deck by Friday.', mine: true, name: null, person: null, due: null, at: '2026-11-25T14:00:00+02:00', from: 'talk' } }, 50);
+    case "Tell Anna I'll bring the game tonight.":
+      reply({ t: 'catch', kind: 'tell' }, 20);
+      reply({ t: 'person', person: ANNA }, 30);
+      return reply({ t: 'draft', id: 'd2', person: ANNA, text: "I'll bring the game tonight." }, 50);
     case 'Could you pass the salt?':
       reply({ t: 'whisper', asked: m.text }, 30);
       reply({ t: 'words', text: 'Salt.' }, 40);
@@ -127,6 +142,31 @@ describe('playing a scene', () => {
     expect(r.lines[1]).toMatchObject({ ok: false, lit: true });
   });
 
+  it('reads a promise heard, with its card and first words, and checks whose it is, the person and the time', async () => {
+    const r = await play({ id: 'p', kind: 'promises', half: 'tune', lines: [
+      { voice: 'wearer', pause: 0, say: "I'll send you the deck by Friday.", expect: { do: 'pledge', mine: true, person: null, due: null } },
+    ] });
+    expect(r.lines[0]).toMatchObject({ ok: true, lit: true, shown: true });
+    expect(r.lines[0].pledges).toEqual([expect.objectContaining({ source: 'talk', mine: true, person: true, due: true, card: true, quiet: true })]);
+    expect(r.lines[0].pledges[0].firstWordsMs).toBeGreaterThan(0);
+    const wrong = await play({ id: 'q', kind: 'promises', half: 'tune', lines: [
+      { voice: 'wearer', pause: 0, say: "I'll send you the deck by Friday.", expect: { do: 'pledge', mine: false, person: null, due: { weekday: 5, hour: 9 } } },
+    ] });
+    expect(wrong.lines[0]).toMatchObject({ ok: false });
+    expect(wrong.lines[0].pledges[0]).toMatchObject({ mine: false, due: false });
+  });
+
+  it('sends a draft a promises line asks to, and reads the promise in the message sent', async () => {
+    const r = await play({ id: 'm', kind: 'promises', half: 'tune', picked: 'all', lines: [
+      { voice: 'wearer', pause: 0, say: "Tell Anna I'll bring the game tonight.", expect: { do: 'draft', person: 'Anna Virtanen', holds: [['game']], send: true, sent: { mine: true, person: 'Anna Virtanen', due: null }, reply: null } },
+    ] });
+    expect(server?.received.some((m) => m.t === 'send')).toBe(true);
+    expect(server?.received.some((m) => m.t === 'drop')).toBe(false);
+    expect(server?.received[0]).toMatchObject({ t: 'hello', picked: 'all' });
+    expect(r.lines[0].pledges.map((p) => [p.source, p.got?.from ?? null])).toEqual([['talk', null], ['sent', 'sent'], ['message', null]]);
+    expect(r.lines[0]).toMatchObject({ ok: true, lit: true });
+  }, 20_000);
+
   it('records an error when no session opens', async () => {
     const r = await playScene({ id: 'x', kind: 'D', half: 'tune', lines: [] }, { url: 'ws://127.0.0.1:9/session', quietMs: 10, tailMaxMs: 10, zone: 'UTC', openTries: 1 });
     expect(r.error).toMatch(/could not open/);
@@ -138,7 +178,7 @@ describe('playing a scene', () => {
 function line(over: Partial<LineResult>): LineResult {
   return {
     scene: 's', kind: 'friend', half: 'held', index: 0, voice: 'friend', say: 'x', expect: { do: 'nothing' },
-    ok: true, lit: false, shown: false, right: null, firstWordsMs: null, got: [], scores: [], ...over,
+    ok: true, lit: false, shown: false, right: null, firstWordsMs: null, got: [], scores: [], pledges: [], ...over,
   };
 }
 
@@ -166,6 +206,25 @@ describe('the counts', () => {
     expect(t.tune.all).toMatchObject({ lines: 1, toWhisper: 1, whispered: 1 });
     expect(t.held.whisperMs).toMatchObject({ n: 2, p50: 1000 });
     expect(t.held.misses).toHaveLength(4);
+  });
+
+  it('counts promises kept, kept wrongly, and whose, who and when right', () => {
+    const p = { id: 'p', text: 'x', mine: true, name: null, person: null, due: null, at: 'x', from: 'talk' as const };
+    const check = (over: Partial<PledgeCheck>): PledgeCheck => ({ source: 'talk', expect: null, got: null, quiet: null, mine: null, person: null, due: null, card: null, firstWordsMs: null, ...over });
+    const kept = { mine: true, person: null, due: null };
+    const t = tally([{ id: 'p', kind: 'promises', half: 'held', error: null, lines: [
+      line({ kind: 'promises', expect: { do: 'pledge', ...kept }, pledges: [check({ expect: kept, got: p, mine: true, person: true, due: true, card: true, firstWordsMs: 800 })] }),
+      line({ kind: 'promises', expect: { do: 'pledge', ...kept }, pledges: [check({ expect: kept, got: p, mine: false, person: true, due: false, card: true, firstWordsMs: 1000 })] }),
+      line({ kind: 'promises', expect: { do: 'pledge', ...kept }, pledges: [check({ expect: kept })] }),
+      line({ kind: 'promises', expect: { do: 'nothing' }, pledges: [check({ got: p })] }),
+      line({ kind: 'promises', expect: { do: 'nothing' }, pledges: [check({})] }),
+    ] }]);
+    expect(t.held.all).toMatchObject({ toKeep: 3, kept: 2, toSkip: 2, keptWrongly: 1, mineRight: 1, personRight: 2, dueRight: 1, cardRight: 2, toLeave: 2 });
+    expect(t.held.pledgeMs).toMatchObject({ n: 2, p50: 900 });
+    const text = report([{ id: 'p', kind: 'promises', half: 'held', error: null, lines: [line({ kind: 'promises', expect: { do: 'pledge', ...kept }, pledges: [check({ expect: kept, got: p, mine: true, person: true, due: true, card: true, firstWordsMs: 800 })] })] }], { url: 'ws://x', at: 'x', quietMs: 5000 });
+    expect(text).toMatch(/Kept: 1 of 1 promises that had to be \(bar: at least 9 in 10\): meets the bar/);
+    expect(text).toMatch(/Due time right to the hour: 1 of 1/);
+    expect(text).toMatch(/A promise heard, from the end of its line to its first word: median 800 ms/);
   });
 
   it('writes the report with counts, times, the bar and every miss', () => {
