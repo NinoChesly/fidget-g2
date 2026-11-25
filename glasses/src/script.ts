@@ -36,6 +36,7 @@ export interface ScriptsHost extends ScriptHost {
   ready(): boolean;
   record(): boolean;                   // true when off the record
   setRecord(off: boolean): void;
+  fresh?(): Promise<void>;             // the tour from its first screen again, for a tour script after the first in one page
 }
 
 export const UNTIL_MS = 30_000;        // an until that has not come by then fails the script
@@ -467,6 +468,7 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
 /** Plays scripts one after another, once the server is ready, each after 2 seconds of a dark lens on the record. */
 export async function playScripts(names: string[], c: ScriptsHost, clock: Clock, log: (line: string) => void, scripts: Record<string, Step[]> = SCRIPTS): Promise<void> {
   const ready = await waitFor(clock, () => c.ready(), UNTIL_MS);
+  let toured = false;   // the page starts the tour for the first tour script; each one after it starts it again
   for (const name of names) {
     const steps = Object.hasOwn(scripts, name) ? scripts[name] : undefined;
     if (!ready || steps === undefined) {
@@ -477,6 +479,10 @@ export async function playScripts(names: string[], c: ScriptsHost, clock: Clock,
     // The tour's own card is the tour waiting: the lens is free for a script, as when it is dark.
     await waitFor(clock, () => c.card().k === 'dark' || c.card().k === 'tour', DARK_MS);
     await pause(clock, GAP_MS);
+    if (name.startsWith('tour')) {
+      if (toured) await c.fresh?.();
+      toured = true;
+    }
     await runScript(steps, c, clock, log, name);
   }
   log('fidget:scripts over');

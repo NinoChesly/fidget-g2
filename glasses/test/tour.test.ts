@@ -798,6 +798,29 @@ describe('the glasses part, step by step', () => {
   });
 });
 
+describe('a second tour in the same page', () => {
+  it('starts again from its first phone screen, with nothing left of the tour before', async () => {
+    const w = await at('G6');
+    w.swipe();
+    w.clock.advance(3000);
+    expect(w.step()).toBe('G5');   // the first swipe in G6 asks again
+    w.tour.end();
+    await w.tour.start('fresh');
+    expect(w.tour.phoneStep()).toBe('P0');
+    expect(w.step()).toBe('G1');
+    for (let i = 0; i < 6; i++) w.tour.act();
+    w.clock.advance(FADE_IN_MS + 6000);
+    w.tap();
+    w.clock.advance(AWAKE_MS);
+    w.ctl.say(FOR_ME.G5);
+    w.clock.advance(400 + SETTLE);
+    expect(w.step()).toBe('G6');
+    w.swipe();
+    w.clock.advance(3000);
+    expect(w.step()).toBe('G5');   // and so does the first swipe of this tour: the count began again
+  });
+});
+
 describe('when the help or the link lets a step down', () => {
   it('says the help\'s line typed when the overheard one brought nothing, and the step goes on', async () => {
     const w = await at('G5', { deaf: true });

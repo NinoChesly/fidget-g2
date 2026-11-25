@@ -407,6 +407,23 @@ describe('playScripts', () => {
     ]);
   });
 
+  it('starts the tour afresh for every tour script after the first, which the page already started on its own', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    const fresh: string[] = [];
+    fake.host.fresh = async () => void fresh.push(`at ${fake.said.length}`);
+    const log: string[] = [];
+    void playScripts(['tour-a', 'other', 'tour-b'], fake.host, clock, (l) => log.push(l), {
+      'tour-a': [{ say: 'A.' }], other: [{ say: 'O.' }], 'tour-b': [{ say: 'B.' }],
+    });
+    for (let i = 0; i < 8; i++) {
+      await run(clock, 2500);
+      fake.set({ k: 'dark' });
+    }
+    expect(fake.said.map((x) => x.text)).toEqual(['A.', 'O.', 'B.']);
+    expect(fresh).toEqual(['at 2']);
+  });
+
   it('puts the wearer back on the record before the next script', async () => {
     const clock = fakeClock();
     const fake = fakeHost(clock);

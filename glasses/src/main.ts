@@ -311,6 +311,7 @@ async function main(): Promise<void> {
     ready: () => ready,
     record: () => ctl.at().record,
     setRecord: ctl.setRecord,
+    fresh: () => touring.start('fresh'),
   };
   await playScripts(names, host, clock, (line) => console.log(line));
 }

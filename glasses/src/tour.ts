@@ -793,7 +793,19 @@ export function createTour(host: TourHost): Tour {
 
   return {
     async start(how) {
+      clear();
       lens = 'G0';   // from now on the lens is the splash's: nothing else draws on it
+      // A tour started again in the same page (a script's second) keeps nothing of the one before.
+      again = false;
+      net = false;
+      drops = 0;
+      swiped = false;
+      replied = false;
+      answered = false;
+      lastIncoming = null;
+      held.clear();
+      box = null;
+      yard = null;
       stored = how === 'stored' && host.keeps ? ((await host.store.get(TOUR_KEY).catch(() => '')) as Stored) : how === 'fresh' ? '' : 'done';
       if (stored !== '' && stored !== 'phone' && stored !== 'done' && stored !== 'skipped') stored = '';
       if (stored === '') phoneAt = 'P0';
