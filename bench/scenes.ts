@@ -389,7 +389,7 @@ const FRIEND: SceneLine[][] = [
     fr('Which one, the one at Leo\'s?'),
     me('Yeah, it moved.'),
     fr('When is game night at Leo\'s now?', w(['sunday'])),
-    me('I will bring snacks again.', DARK, AFTER_MS),
+    me('I will bring snacks again.', { do: 'pledge', mine: true, person: null, due: null }, AFTER_MS),   // a promise, kept since promises came
     fr('Last time we played until two in the morning.'),
   ],
   [
