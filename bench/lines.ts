@@ -38,6 +38,8 @@ export const TYPED_LINES: Line[] = [
   { id: 'inbox-who', say: 'Who is in my inbox?', kind: 'ask', person: null, holds: [['mia', 'anna', 'sophia', 'jonas', 'leo', 'sofia']] },
   { id: 'inbox-today', say: 'Who wrote to me today?', kind: 'ask', person: null, holds: [['mia'], ['anna']] },
   { id: 'inbox-missed', say: 'What did I miss?', kind: 'ask', person: null, holds: [['mia'], ['anna']] },
+  { id: 'inbox-new-named', say: 'Fidget, anything new?', kind: 'ask', person: null, holds: [['mia', 'anna', 'sophia', 'jonas', 'leo', 'sofia']] },
+  { id: 'inbox-new', say: 'Anything new?', kind: 'ask', person: null, holds: [['mia', 'anna', 'sophia', 'jonas', 'leo', 'sofia']] },
   { id: 'new-sophia', say: "What's new with Sophia?", kind: 'ask', person: 'Sophia Lind', holds: [['home', 'lift', 'station', 'cake']] },
   { id: 'new-anna', say: 'Catch me up on Anna.', kind: 'ask', person: 'Anna Virtanen', holds: [['6', 'six', 'tonight']] },
 ];

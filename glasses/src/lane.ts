@@ -37,8 +37,9 @@ export function createLane(inner: Writer, clock: Clock, log: (line: string) => v
     else clock.after(at - clock.now(), resolve);
   });
 
+  // A write that fails fails for its caller, and the lane goes on with the next.
   function write(kind: 'text' | 'picture' | 'page', box: string, size: number, cost: number, due: number, job: (start: number) => Promise<void>, repeat: () => boolean): Promise<void> {
-    tail = tail.then(async () => {
+    const run = tail.then(async () => {
       if (repeat()) {
         log(`fidget:lane repeat ${box}`);
         return;
@@ -54,7 +55,8 @@ export function createLane(inner: Writer, clock: Clock, log: (line: string) => v
       tally.to = end;
       log(`fidget:lane ${++n} ${kind} ${box} ${size}B wait ${Math.max(0, start - due)}ms took ${Math.round(end - start)}ms at ${start - first}ms`);
     });
-    return tail;
+    tail = run.catch(() => undefined);
+    return run;
   }
 
   function counted(): void {

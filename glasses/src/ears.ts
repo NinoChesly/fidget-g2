@@ -30,6 +30,10 @@ export const OTHER_HOLD_MS = 600;    // once another voice passes, it passes thi
 export const SWITCH_MS = 250;        // a new voice tag counts once it has held this long
 const SWITCH_BYTES = SWITCH_MS * 32; // 16 kHz, 16-bit mono
 const GAP_LOG_MS = 1000;             // the gap is logged at most this often
+// The glasses refuse the microphone until the lens has its first page, and may refuse it now and then after: a refusal
+// is asked again this much later, this many times, while the microphone is still wanted.
+export const MIC_RETRY_MS = 1000;
+const MIC_RETRIES = 3;
 
 type Role = 'self' | 'other' | 'unknown';
 
@@ -70,7 +74,13 @@ export function createEars(deps: {
     return dbs.length % 2 === 1 ? dbs[mid] : (dbs[mid - 1] + dbs[mid]) / 2;
   }
 
-  function switchMic(next: boolean): void {
+  let retries = 0;
+  let cancelRetry: (() => void) | null = null;
+
+  function switchMic(next: boolean, again = false): void {
+    cancelRetry?.();
+    cancelRetry = null;
+    if (!again) retries = 0;
     on = next;
     const mine = ++generation;
     calls = calls
@@ -81,7 +91,14 @@ export function createEars(deps: {
       )
       .then((ok) => {
         // Only the latest turn-on is reported: a refusal that was overtaken by an off says nothing true.
-        if (next && mine === generation) deps.onMic(ok);
+        if (!next || mine !== generation) return;
+        deps.onMic(ok);
+        if (ok || retries >= MIC_RETRIES) return;
+        retries++;
+        cancelRetry = deps.clock.after(MIC_RETRY_MS, () => {
+          cancelRetry = null;
+          if (on && mine === generation) switchMic(true, true);
+        });
       });
   }
 
@@ -173,7 +190,8 @@ export function createEars(deps: {
       }
       if (pcm.length === 0) return;
 
-      const wearer = role === 'self' || (role === 'unknown' && !tagged);
+      // While the temple is held the line is the wearer's, whatever the glasses guessed of a frame.
+      const wearer = last?.held === true || role === 'self' || (role === 'unknown' && !tagged);
       // Hold to talk, or only the wearer's voice: everything goes in his voice, anyone else's as silence.
       const all = last?.voices === 'all' && last.listen === 'always';
       // A copy either way: the host may reuse its buffer, and silence keeps the length.

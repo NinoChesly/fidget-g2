@@ -10,7 +10,7 @@ import {
   type About, type Shows,
 } from '../jev/questions';
 import type { WriteResult, Writer } from '../writer/claude';
-import type { PromptMessage, WriteJob } from '../writer/prompts';
+import type { PromptMessage, PromptTalk, WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
 import { makePledge, wirePerson } from './keep';
 import { dueLine } from './pledges';
@@ -55,6 +55,7 @@ export interface Around {
   busy: boolean;                   // a line of the wearer's is being worked on, a draft waits or a send is out
   before: Before | null;           // an answer that went out in the last 15 seconds
   incoming: { person: InboxPerson; text: string } | null;   // the new message on the lens, while its card is up
+  draft?: { person: InboxPerson; text: string } | null;     // the draft that waits on the lens
 }
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
@@ -94,9 +95,13 @@ function wordsOf(text: string): string[] {
 }
 
 /** "Scratch that" or "Off the record" and nothing else: a command, which never shows a catch first. */
-function plainCommand(text: string): boolean {
+function commandOf(text: string): 'scratch' | 'off_record' | null {
   const said = wordsOf(text.toLowerCase().replace(/[^\p{L}\s]/gu, ' ')).join(' ');
-  return said === 'scratch that' || said === 'off the record';
+  return said === 'scratch that' ? 'scratch' : said === 'off the record' ? 'off_record' : null;
+}
+
+function plainCommand(text: string): boolean {
+  return commandOf(text) !== null;
 }
 
 /** Words that open a question or hold one: only then may a question about the world be caught before a person is known. */
@@ -161,6 +166,39 @@ function sourceOf(m: InboxMessage, network: string, read: InboxMessage[]): Sourc
   return { from: m.from, network, at: m.at, text: m.text, mine: m.mine, thread, hit: older.length };
 }
 
+/** Words too common to tell one message from another. */
+const COMMON = new Set([
+  'the', 'and', 'for', 'are', 'was', 'were', 'you', 'your', 'she', 'her', 'his', 'him', 'they', 'them', 'their', 'its', 'this', 'that',
+  'with', 'from', 'have', 'has', 'had', 'but', 'not', 'all', 'any', 'can', 'will', 'would', 'just', 'one', 'what', 'when', 'where',
+  'who', 'how', 'did', 'does', 'about', 'there', 'then', 'than', 'out', 'our', 'yes', 'too',
+]);
+
+/** The words of a text that can tell one message from another, lower-cased. */
+function telling(text: string): Set<string> {
+  return new Set(
+    text.toLowerCase().replace(/[’']s\b/gu, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3 && !COMMON.has(w)),
+  );
+}
+
+/**
+ * The hit the answer came from: of the judge's hits, the one that shares the most telling words with the answer, so the
+ * card under the tap holds what was said. On a tie, the judge's order stands.
+ */
+export function hitOf(hits: InboxMessage[], answer: string): InboxMessage {
+  const said = telling(answer);
+  let best = hits[0];
+  let most = 0;
+  for (const hit of hits) {
+    let shared = 0;
+    for (const w of telling(hit.text)) if (said.has(w)) shared++;
+    if (shared > most) {
+      most = shared;
+      best = hit;
+    }
+  }
+  return best;
+}
+
 /** Keeps a promise from being reported as unhandled while nobody awaits it yet. */
 function kept<T>(p: Promise<T>): Promise<T> {
   p.catch(() => {});
@@ -201,6 +239,8 @@ export class Turn {
   private mayskip = false;                                 // a follow-up nobody asked him for: its writer may reply Skip.
   private holding = false;                                 // nothing goes out until the writer has begun: then the card comes whole
   private lastAnswer: Before | null = null;
+  private changing: string | null = null;                  // the draft that waits, which this line changes
+  private talkJust: TalkLine[] = [];                       // the heard lines just before this one, for a question that points at them
   private keeping: 'quiet' | 'card' | 'silent' | null = null;   // the line is a promise: overheard, asked for, or kept with no card
 
   readonly voice: Voice;                                   // whose voice the line is in
@@ -336,11 +376,16 @@ export class Turn {
     if (this.picking) await this.picking;
     this.check();
     const around = this.start.around?.() ?? ALONE;
+    this.talkJust = around.talk;
     if (onlyName(line)) {
       if (decide(this.signals({}, around, false, true)).act !== 'wake') return NOTHING;
       this.emit({ t: 'wake' });
       return this.whoIsWaiting();
     }
+    // The plain command typed, or said by the wearer while a draft waits, is the command: the judge is not asked, since with
+    // a draft up it may read "Scratch that." as a line to answer.
+    const command = this.voice === 'self' && (this.start.held || around.shows === 'draft') ? commandOf(line) : null;
+    if (command !== null) return { kind: 'command', command };
     // 6: another voice far from the wearer's conversation would end dark whatever the judge said, so it is not asked.
     if (this.voice === 'other' && !near(around.spokeAgoMs, around.shows)) return NOTHING;
     this.line = line;
@@ -370,7 +415,7 @@ export class Turn {
 
     const after = this.after;
     const questions = {
-      ...judgeQuestions(options, { other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around) }),
+      ...judgeQuestions(options, { other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around), draft: this.draftFor(around) }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
     };
     const state = lineState(line, this.deps.now(), this.deps.zone, lens, around);
@@ -426,10 +471,14 @@ export class Turn {
 
     const verb = act.act === 'tell' ? 'tell' : 'ask';
     if (act.act === 'messages') this.about = act.about;
-    if (this.about === 'inbox') return this.inbox();
     // The answer to the new message on the lens goes to its writer, whoever else the line may sound like.
-    const reply = act.act === 'tell' && act.reply === true ? around.incoming?.person ?? null : null;
+    const reply = act.act === 'tell' && act.reply === true ? around.incoming?.person ?? null
+      : act.act === 'tell' && act.edit === true ? around.draft?.person ?? null : null;
+    if (act.act === 'tell' && act.edit === true) this.changing = around.draft?.text ?? null;
     const person = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
+    // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox.
+    if (this.about === 'summary' && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
+    if (this.about === 'inbox') return this.inbox();
     // About promises, unless it names someone the open promises do not hold: then their messages say ("How much do I owe Sophia?").
     if (this.about === 'promises') {
       const held = (p: Pledge) => (person !== null && p.person?.chat === person.chat) || (p.name !== null && holdsWord(this.asked, firstName(p.name)));
@@ -451,6 +500,11 @@ export class Turn {
     return this.voice === 'self' && around.incoming ? { name: around.incoming.person.name, text: around.incoming.text } : null;
   }
 
+  /** The draft that waits, for the judge: only for a line in the wearer's voice, since no other voice may change it. */
+  private draftFor(around: Around): { name: string; text: string } | null {
+    return this.voice === 'self' && around.draft ? { name: around.draft.person.name, text: around.draft.text } : null;
+  }
+
   /** The judge's answers and what the code knows, as the rule takes them. */
   private signals(answers: Record<string, unknown>, around: Around, person: boolean, nameAlone = false, stranger = false): Signals {
     return {
@@ -458,6 +512,7 @@ export class Turn {
       shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy,
       follow: around.before ? (around.before.quiet ? 'whisper' : 'card') : null,
       incoming: this.incomingFor(around) !== null,
+      drafting: this.draftFor(around) !== null,
     };
   }
 
@@ -598,8 +653,8 @@ export class Turn {
     this.emit({ t: 'step', step: 'writing' });
     const kind = this.whispering ? 'whisper' : 'chat';
     const result = await this.write(kind === 'whisper'
-      ? { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob() }
-      : { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob() });
+      ? { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.talkJob() }
+      : { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(), ...this.talkJob() });
     if (!result.ok) return this.failed(result.why, null);
     this.answer(result.text, null, null, 'world', null);
     return { kind: 'answer', person: null };
@@ -633,7 +688,7 @@ export class Turn {
     const read = this.reads.get(person.chat) ?? this.deps.inbox.messages(person.chat, TELL_READ);
     const recent = (await read).slice(0, TELL_RECENT).reverse().map(prompt);
     this.check();
-    const job: WriteJob = { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent };
+    const job: WriteJob = { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent, ...(this.changing === null ? {} : { draft: this.changing }) };
     const result = await this.write(job);
     if (!result.ok && result.why === 'empty') return this.nothingToSend(person);
     if (!result.ok) return this.failed(result.why, person);
@@ -672,7 +727,7 @@ export class Turn {
     const result = await this.write({ kind: 'ask', question: this.asked, who: person.name, network: person.network, messages, ...this.beforeJob(), ...this.skipJob() });
     if (!result.ok) return this.failed(result.why, person);
 
-    this.answer(result.text, this.personEvent(person), sourceOf(hits[0], person.network, read), 'person', person);
+    this.answer(result.text, this.personEvent(person), sourceOf(hitOf(hits, result.text), person.network, read), 'person', person);
     return { kind: 'answer', person };
   }
 
@@ -753,6 +808,11 @@ export class Turn {
   /** For the writer of a follow-up nobody asked him for: it may skip a line that asks nothing of him. */
   private skipJob(): { overheard?: true } {
     return this.mayskip ? { overheard: true } : {};
+  }
+
+  /** For the writer of a question about anything: the talk just before it, by voice. */
+  private talkJob(): { talk?: PromptTalk[] } {
+    return this.talkJust.length === 0 ? {} : { talk: this.talkJust.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text })) };
   }
 
   /** For the writer of a line that follows on: the question and answer before it. */

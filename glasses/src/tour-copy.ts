@@ -98,7 +98,7 @@ export const CORNER = {
   notFound: two('Hm. Try the line', 'on top.'),
   where: two('Tap to see where', 'she said it.'),
   anything: by(two('Ask anything out loud.', 'No name needed.'), two('Hold your temple and', 'ask me anything.')),
-  whisper: by(two('I whisper what I know,', 'whoever asks. Else, quiet.'), two('Hold, ask, and I', 'answer. Any time.')),
+  whisper: by(two('I whisper what I know,', 'and stay quiet otherwise.'), two('Hold, ask, and I', 'answer. Any time.')),
   friend: two('Like when a friend', 'asks it. Watch.'),
   bye: by(two("That's it. Talk to me", "any time. I'm listening."), two("That's it. Hold your", 'temple any time.')),
 } as const;

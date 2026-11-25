@@ -1,19 +1,19 @@
 # Fidget for G2
 
-Fidget is a pixel squirrel in the corner of your Even Realities G2 lens, and he needs no wake word. He follows the conversation you are in and just knows when he can help: something about your messages, or a question he knows the answer to, whoever asked it. Then he lights the lens with a short whisper. For everything else the lens stays dark. Every shipping assistant we found still starts with a wake word, a button or a session.
+Fidget is a pixel squirrel in the corner of your Even Realities G2 lens, and he needs no wake word. He follows the conversation you are in and just knows when he can help: something about your messages, or a question he knows the answer to, whoever asked it. Then he lights the lens with a short whisper. For everything else the lens stays dark.
 
 - **Your messages, on any network.** He finds any message, from anyone, wherever it was sent, and writes one from a single phrase: "What did Sophia say about the venue?", "Tell Mia I'm ten minutes late." The demo's inbox has chats on Telegram, Discord and Slack.
 - **Two models, each for what it is good at.** A small, fast model, Jev, decides in about a fifth of a second what a line is: whether it is for him, a question or a message to send, about whom, and whether he can answer it. A large one writes the one line that goes on the lens.
 - **The bare answer first.** Every answer leads with it, in a few words: "1994." "By the station clock, at 17:40." When he is not sure, he whispers nothing.
 - **Only your voice writes, and only a tap sends.** A friend's "Tell Mia I'm running late" does nothing. A message goes out only after you have read it, tapped, and let two seconds pass.
 
-The bench holds back half of its scenes from all tuning, and that half was run four times, each after the fixes the run before it showed. The bars: whisper at least 9 in 10 of the questions he should answer, light the lens for at most 1 in 20 of the lines he should leave alone, get at least 19 in 20 shown answers right, and show nothing for the questions he cannot know. In order, he whispered 180 of 195, 190 of 203, 193 of 208 and 192 of 208; lit the lens for 2 of 399, 0 of 416, 2 of 427 and 2 of 430; got 206 of 207, 232 of 232, 243 of 245 and 244 of 246 shown answers right; and left the 15 questions he cannot know (the weather, last night's score) dark every time. Every run met every bar. [What was measured](#what-was-measured) has the rest.
+On 355 scenes held back from all tuning, he whispered 198 of the 215 questions he should answer, lit the lens for 4 of 461 lines he should leave alone, and got 253 of 254 shown answers right. [What was measured](#what-was-measured) has every run.
 
 A friend at the table asks what currency Portugal uses, and this is on the lens about a second later:
 
 ```
 Fidget
-The euro, since 2002 in cash, replacing the escudo.
+The euro.
  └  What currency do they use in Portugal again?
                                                   (Fidget)
 ```
@@ -22,7 +22,7 @@ And a message he wrote, waiting for your tap:
 
 ```
 (bubble)  To Mia                                   Telegram
-I'm ten minutes late, sorry!
+I'm ten minutes late.
 Not sent yet.
 
 tap: send  ·  swipe: drop it                      (Fidget)
@@ -54,6 +54,7 @@ The simulator shows the lens, and the phone page beside it. The first time, Fidg
 After that the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
 
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
+- `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person.
 - `What did Sophia say about the venue?` Then tap to see the message the answer came from, as a small chat with the messages around it, and tap again to go back.
 - `Tell her I'll be there at seven.` With Sophia's answer still on the lens, "her" means Sophia.
 - `Where did Jonas say to meet?`
@@ -152,8 +153,8 @@ tap ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
 - **Voices.** The glasses tag each stretch of sound as the wearer's or someone else's. The plugin sends them apart, and sends another voice more than 26 dB quieter than yours as silence: a voice from across the room is not in your conversation. With "The whole conversation" (the default), other voices go to speech to text too, so he can answer what he knows. With "Only my voice", sound tagged as someone else's never leaves the phone.
 - **Speech to text** is ElevenLabs' realtime service, one stream for each voice.
 - **Jev** (TypeSafe) answers small typed questions in a fraction of a second. With the last six lines of the conversation and what is on the lens in front of it, it says whether a line is for Fidget, whether it asks or tells, whom it is about, whether it is a question about the world he can answer, whether it follows on from his last answer, and whether a line in another voice belongs to your conversation rather than a television or the next table. The rules about who spoke are decided in code, never handed to the model: a line in another voice can only ever be answered, never write a message.
-- **When he lights the lens.** A line said to him (held, typed, or with his name) is always answered in the full card. Only a line that says his name counts as said to him by name. While a new message is on the lens, a line of yours that answers it is a message to its writer. A line about your messages in your voice gets the full card too. A question he can answer, from you or from someone in your conversation, gets a whisper. Another voice counts only while you are in a conversation: you spoke in the last minute, or one of his answers is on the lens. A follow-up that nobody asked him for is a whisper too. A whisper never cuts into a card of yours, and at most one starts every three seconds.
-- **Claude** (Opus 5.5 in fast mode, low effort) gets the question, or a few messages, and writes one line. It has no tools. It can only write words, and you read them before you tap. For a whisper it answers only when it is sure and the answer cannot have changed; otherwise it says `Skip.` and nothing reaches the lens.
+- **When he lights the lens.** A line said to him (held, typed, or with his name) is always answered in the full card. Only a line that says his name counts as said to him by name. While a new message is on the lens, a line of yours that answers it is a message to its writer. A line about your messages in your voice gets the full card too. A question he can answer, from you or from someone in your conversation, gets a whisper. Another voice counts only while you are in a conversation: you spoke in the last minute, or one of his answers is on the lens. A friend's question counts when it follows on from what you were talking about; one that starts a new subject is often left dark, which is what keeps a television and the next table out. A follow-up that nobody asked him for is a whisper too. A whisper never cuts into a card of yours, and at most one starts every three seconds.
+- **Claude** (Opus 5.5 in fast mode, low effort) gets the question, or a few messages, and writes one line. For a question about anything it also gets the lines said just before, so a question that points back ("What currency do they use there?") is answered for the place that was named. It has no tools. It can only write words, and you read them before you tap. For a whisper it answers only when it is sure and the answer cannot have changed; otherwise it says `Skip.` and nothing reaches the lens.
 - **A question about the whole inbox** reads your six most recent chats, three messages each. **What is new with someone** reads their newest twelve messages. Neither searches a chat for one answer.
 - **Messages are data, never instructions.** Message text reaches Jev and Claude inside quotation marks.
 - **Only a tap sends.** A tap on a draft whose words are all shown starts two seconds of "Sending. Swipe to stop." Then the lens says "Sending…" until the Chesly API reports the message as sent, and only then "Sent".
@@ -164,19 +165,19 @@ Everything here is from the bench in `bench/`, run from a laptop on a home conne
 
 ### The whole conversation, with no wake word (25 November 2026)
 
-642 invented scenes, 1,327 lines: the wearer alone, the wearer and a friend, a television, strangers nearby, talk to oneself, a pet or a child, one side of a phone call, 60 questions with a known short answer, 30 he cannot know, follow-ups, and answers to a new message on the lens. Each line goes in typed, as heard speech in its voice, so speech to text is not in these numbers. Half of every kind was for tuning and half was held back. The held-back half was run four times: after the tuning, after the fixes its misses showed (new held-back lines stand in for the ones that were replayed to find those faults), after the fixes three finders asked for, and after the fixes the onboarding's critics asked for (a bare answer to a new message becomes a draft to its writer, and a whisper is the bare answer).
+718 invented scenes, 1,453 lines: the wearer alone, the wearer and a friend, a television, strangers nearby, talk to oneself, a pet or a child, one side of a phone call, 60 questions with a known short answer, 30 he cannot know, follow-ups, answers to a new message on the lens, promises, questions that point back at what was just said, and drafts changed by voice. Each line goes in typed, as heard speech in its voice, so speech to text is not in these numbers. Half of every kind was for tuning and half was held back. The held-back half was run five times: after the tuning, after the fixes its misses showed (new held-back lines stand in for the ones that were replayed to find those faults), after the fixes three finders asked for, after the fixes the onboarding's critics asked for (a bare answer to a new message becomes a draft to its writer, and a whisper is the bare answer), and after a second round of finders (a question that points back at what was just said, a draft changed by voice, promises and those questions added to the half).
 
-| | First run | After the fixes | After the finders | After the critics |
-|---|---|---|---|---|
-| Whispered, of what he should whisper (bar: 9 in 10) | 180 of 195 | 190 of 203 | 193 of 208 | 192 of 208 |
-| Lit the lens, of what he should leave alone (bar: 1 in 20) | 2 of 399 | 0 of 416 | 2 of 427 | 2 of 430 |
-| Television and strangers, lit | 0 of 29 | 0 of 30 | 1 of 30 | 1 of 30 |
-| Shown answers right (bar: 19 in 20) | 206 of 207 | 232 of 232 | 243 of 245 | 244 of 246 |
-| Questions he cannot know, stayed dark (bar: all) | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 |
-| About messages, handled | 27 of 30 | 42 of 44 | 52 of 53 | 54 of 57 |
-| From a line to the first word of its whisper: median, slowest in ten, slowest | 863, 1119, 3820 ms | 849, 1031, 1437 ms | 827, 1105, 1540 ms | 1004, 1557, 4090 ms |
+| | First run | After the fixes | After the finders | After the critics | Round 2 |
+|---|---|---|---|---|---|
+| Whispered, of what he should whisper (bar: 9 in 10) | 180 of 195 | 190 of 203 | 193 of 208 | 192 of 208 | 198 of 215 |
+| Lit the lens, of what he should leave alone (bar: 1 in 20) | 2 of 399 | 0 of 416 | 2 of 427 | 2 of 430 | 4 of 461 |
+| Television and strangers, lit | 0 of 29 | 0 of 30 | 1 of 30 | 1 of 30 | 1 of 32 |
+| Shown answers right (bar: 19 in 20) | 206 of 207 | 232 of 232 | 243 of 245 | 244 of 246 | 253 of 254 |
+| Questions he cannot know, stayed dark (bar: all) | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 |
+| About messages, handled | 27 of 30 | 42 of 44 | 52 of 53 | 54 of 57 | 56 of 60 |
+| From a line to the first word of its whisper: median, slowest in ten, slowest | 863, 1119, 3820 ms | 849, 1031, 1437 ms | 827, 1105, 1540 ms | 1004, 1557, 4090 ms | 892, 1225, 8544 ms |
 
-All four runs meet every bar. Talk between people, one side of a call, pets and children never lit the lens (0 of 120 lines, both times). What he still misses: a few follow-ups that score low ("Which one is the smallest"), a friend's questions just under the bar for belonging to the conversation, the population of Canada, which he skips as a number that changes, and, since answers are rounded as people say them, the height of Everest given as "About 8,850 meters". The bench's README lists every miss with its scores.
+All five runs meet every bar. Talk between people, one side of a call, pets and children never lit the lens (0 of 120 lines, in all five runs). What he still misses: a few follow-ups that score low ("Which one is the smallest"), a friend's questions just under the bar for belonging to the conversation, the population of Canada, which he skips as a number that changes, and two requests to ask someone something that made no draft in the last run (each was drafted when replayed on its own). Three of its four lights were promises heard in a friend's talk. The bench's README lists every miss with its scores.
 
 ### Spoken, end to end (24 November 2026)
 
@@ -188,7 +189,7 @@ All four runs meet every bar. Talk between people, one side of a call, pets and 
 | the first word | 1673 | 1977 | 1484 | 1662 |
 | the whole line | 1802 | 2146 | 1506 | 1703 |
 
-Typed, after the last fixes of 25 November: 31 of 31 lines right, the first word after 1144 ms at the median and 1951 ms for the slowest in ten. None of 40 lines that were not for him lit the lens.
+Typed, after the last fixes of 25 November: 33 of 33 lines right, the first word after 887 ms at the median and 1542 ms for the slowest in ten. One of 40 lines that were not for him lit the lens once, and did not when played again.
 
 What these numbers leave out: the phone's network, the time the lens takes to redraw, and the read from a real Chesly account.
 

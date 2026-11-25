@@ -18,6 +18,9 @@ export type CallName =
 
 export interface Call { name: CallName; args: unknown[] }
 
+/** An answer that never comes, as from glasses out of range. */
+export const HANG = Symbol('hang');
+
 export interface FakeSdk extends SdkLike {
   calls: Call[];             // every call, in the order it reached the SDK
   maxOpen: number;           // the most calls that were waiting for an answer at the same time
@@ -50,6 +53,7 @@ export function fakeSdk(): FakeSdk {
     const next = queued.get(name)?.shift();
     const value = next === undefined ? success[name] : next;
     return new Promise<T>((resolve, reject) => {
+      if (value === HANG) return;
       setTimeout(() => {
         open -= 1;
         if (value instanceof Error) reject(value);

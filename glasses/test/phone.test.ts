@@ -171,6 +171,22 @@ describe('mountPhone', () => {
     for (const chip of tryIt.querySelectorAll('.fp-chip')) expect(chip.getAttribute('type')).toBe('button');
   });
 
+  it('offers Play a conversation only while he hears the whole conversation, and says how to speak in hold to talk', () => {
+    const { root, page } = mount();
+    const tryIt = section(root, 'try');
+    page.update({ ...base, voices: 'mine' });
+    expect(visibleText(tryIt)).not.toContain('Play a conversation');
+    expect(visibleText(tryIt)).not.toContain('You and a friend talk. Fidget whispers what he knows.');
+    expect(visibleText(tryIt)).toContain('Or just say it with your glasses on.');
+    page.update({ ...base, listen: 'hold' });
+    expect(visibleText(tryIt)).not.toContain('Play a conversation');
+    expect(visibleText(tryIt)).toContain('Or hold your temple and say it.');
+    expect(visibleText(tryIt)).not.toContain('Or just say it with your glasses on.');
+    page.update(base);
+    expect(visibleText(tryIt)).toContain('Play a conversation');
+    expect(visibleText(tryIt)).toContain('Or just say it with your glasses on.');
+  });
+
   it('never paints a chip yellow', () => {
     const { root, page } = mount();
     for (const mode of ['sample', 'account'] as const) {

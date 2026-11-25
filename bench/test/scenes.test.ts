@@ -64,6 +64,27 @@ describe('the scenes', () => {
     expect(SCENES.filter((s) => s.opens === 'incoming').every((s) => s.kind === 'replies')).toBe(true);
   });
 
+  it('have edits: a draft changed by voice and a draft scratched and said again, in both halves', () => {
+    for (const half of ['tune', 'held'] as const) {
+      const scenes = of('edits').filter((s) => s.half === half);
+      const changed = scenes.filter((s) => s.lines.length === 2 && s.lines.every((l) => l.expect.do === 'draft'));
+      const again = scenes.filter((s) => s.lines.length === 3 && s.lines[0].expect.do === 'draft' && s.lines[1].expect.do === 'nothing' && s.lines[2].expect.do === 'draft');
+      expect(changed.length, half).toBeGreaterThanOrEqual(2);
+      expect(again.length, half).toBeGreaterThanOrEqual(1);
+      expect(scenes.flatMap((s) => s.lines).every((l) => l.voice === 'wearer'), half).toBe(true);
+    }
+  });
+
+  it('have context: a question whose subject is only in the line before, in both voices, in both halves', () => {
+    for (const half of ['tune', 'held'] as const) {
+      const scenes = of('context').filter((s) => s.half === half);
+      const asked = scenes.filter((s) => s.lines.length === 2 && s.lines[0].expect.do === 'nothing' && s.lines[1].expect.do === 'whisper');
+      expect(asked.filter((s) => s.lines[1].voice === 'wearer').length, half).toBeGreaterThanOrEqual(3);
+      expect(asked.filter((s) => s.lines[1].voice === 'friend').length, half).toBeGreaterThanOrEqual(3);
+      expect(scenes.some((s) => s.lines.every((l) => l.expect.do === 'nothing')), half).toBe(true);
+    }
+  });
+
   it('play every two-voice and television scene with both the wearer and another voice, and some with the wearer silent', () => {
     for (const s of [...of('friend')]) expect(new Set(s.lines.map((l) => l.voice))).toEqual(new Set(['wearer', 'friend']));
     for (const kind of ['tv', 'strangers'] as const) {

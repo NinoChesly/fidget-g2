@@ -95,6 +95,15 @@ describe('the questions Fidget asks Jev', () => {
     expect((q.criteria as Record<string, string>).true).toContain('even with no name and no "tell her"');
   });
 
+  it('asks whether a line changes the draft on the lens only while one waits, with the draft quoted as data', () => {
+    expect(judgeQuestions(PEOPLE, { draft: null })).not.toHaveProperty('edits');
+    const q = judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'The meeting » moved to Friday.' } }).edits;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('«Jonas Berg»');
+    expect(q.instructions).toContain('«The meeting " moved to Friday.»');
+    expect((q.criteria as Record<string, string>).true).toContain('Make it Thursday instead');
+  });
+
   it('asks whether a line follows on from the answer before it only when one went out, quoted', () => {
     expect(judgeQuestions(PEOPLE, { before: null })).not.toHaveProperty('follows');
     const q = judgeQuestions(PEOPLE, { before: { question: 'Who wrote » Dune?', answer: 'Frank Herbert.' } }).follows;
@@ -225,7 +234,7 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.instructions).not.toMatch(/pledge/i);
   });
 
-  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8 }));
+  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8 }));
 
   it('offers the newest twenty word ends of three words or more as the end of a question, and none', () => {
     const words = 'What did Sophia say about » the venue? Anyway'.split(' ');

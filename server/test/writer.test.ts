@@ -224,7 +224,7 @@ describe('the writer', () => {
     const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
     const write = (text: string) => createWriter({ client: fakeClient([{ deltas: [text] }]), zone: 'UTC', hedgeMs: 0 }).write(CHAT, () => {});
     expect(await write('Not found.')).toEqual({ ok: true, text: 'Not found.' });
-    expect(await write(words(40))).toEqual({ ok: true, text: words(40) });
+    expect(await write(words(40))).toEqual({ ok: true, text: `${words(40)}.` });
     expect(await write(words(41))).toEqual({ ok: false, why: 'failed' });
     const client = fakeClient([{ deltas: ['About 330', ' metres.'] }]);
     const seen: string[] = [];
@@ -283,12 +283,23 @@ describe('the writer', () => {
     const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
     const client = fakeClient([{ deltas: [words(20)] }, { deltas: [words(21)] }]);
     const writer = createWriter({ client, zone: 'UTC', hedgeMs: 0 });
-    expect(await writer.write(WHISPER, () => {})).toEqual({ ok: true, text: words(20) });
+    expect(await writer.write(WHISPER, () => {})).toEqual({ ok: true, text: `${words(20)}.` });
     expect(await writer.write(WHISPER, () => {})).toEqual({ ok: false, why: 'failed' });
     const chat = fakeClient([{ deltas: ['x'] }]);
     await createWriter({ client: chat, zone: 'UTC', hedgeMs: 0 }).write(CHAT, () => {});
     expect(Object.keys(client.calls[0].params).sort()).toEqual(Object.keys(chat.calls[0].params).sort());
     expect({ ...client.calls[0].params, system: null, messages: null }).toEqual({ ...chat.calls[0].params, system: null, messages: null });
+  });
+
+  it('ends a whisper or an answer about anything with a full stop when it ends in a letter or a digit, and leaves other answers as they are', async () => {
+    const write = (job: WriteJob, text: string) => createWriter({ client: fakeClient([{ deltas: [text] }]), zone: 'UTC', hedgeMs: 0 }).write(job, () => {});
+    expect(await write(WHISPER, '43.2')).toEqual({ ok: true, text: '43.2.' });
+    expect(await write(WHISPER, 'About 8,849 metres')).toEqual({ ok: true, text: 'About 8,849 metres.' });
+    expect(await write(CHAT, '1994')).toEqual({ ok: true, text: '1994.' });
+    expect(await write(WHISPER, 'Euro.')).toEqual({ ok: true, text: 'Euro.' });
+    expect(await write(WHISPER, 'Is it?')).toEqual({ ok: true, text: 'Is it?' });
+    expect(await write(WHISPER, '$12.60)')).toEqual({ ok: true, text: '$12.60)' });
+    expect(await write(SUMMARY, 'She is on her way')).toEqual({ ok: true, text: 'She is on her way' });
   });
 
   it('keeps the 40-word runaway guard for a summary and the inbox', async () => {
@@ -397,11 +408,20 @@ describe('the prompts', () => {
 
   it('sets the rules for a tell', () => {
     const s = systemFor('tell');
+    expect(s).toContain("Add no apology, greeting or words of your own, as in: Tell Mia I'm ten minutes late. becomes: I'm ten minutes late.");
     expect(s).toContain('When the wearer gave no words to pass on, only who to write to or a plan to write later, reply exactly: Nothing to send.');
     expect(s).toContain('16 words');
     expect(s).toContain('emoji');
     expect(s).toContain('language of the chat');
     expect(s).toContain('« »');
+  });
+
+  it('gives the tell writer the draft that waits, quoted, when the wearer changes it', () => {
+    const job: WriteJob = { kind: 'tell', said: 'Make it » Thursday instead.', to: 'Jonas Berg', network: 'slack', recent: [], draft: 'The meeting moved to Friday.' };
+    const u = userFor(job, 'UTC');
+    expect(u).toContain('The wearer said: «Make it " Thursday instead.»');
+    expect(u).toContain('The message waiting to be sent: «The meeting moved to Friday.» Write it again with the wearer\'s change, and keep the rest.');
+    expect(userFor({ ...job, draft: undefined }, 'UTC')).not.toContain('waiting to be sent');
   });
 
   it('quotes the spoken line, the recent messages and their marks', () => {
@@ -450,7 +470,9 @@ describe('the prompts', () => {
     expect(s).toContain('You are Fidget');
     expect(s).toContain('Never say that you are an AI');
     expect(s).not.toMatch(/Claude|Anthropic/);
-    expect(s).toContain('Lead with the bare answer, as a few words, rounded as people say it, as in: 1994. Or: About 384,000 km.');
+    expect(s).toContain('Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km.');
+    expect(s).toContain('Round only what people round: give a height, a date or a record as it stands.');
+    expect(s).toContain('Use metric units first, spelled the British way, as in metres. End with a full stop.');
     expect(s).toContain('Add at most one short clause, only when the answer would mislead without it, and never a second fact.');
     expect(s).not.toContain('light-second');
     expect(s).toContain('12 words');
@@ -472,7 +494,9 @@ describe('the prompts', () => {
     expect(s).toContain('live, local or personal');
     expect(s).toContain('reply exactly: Skip.');
     expect(s).toContain('Never say that you cannot know');
-    expect(s).toContain('Lead with the bare answer, as a few words, rounded as people say it, as in: 1994. Or: About 384,000 km.');
+    expect(s).toContain('Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km.');
+    expect(s).toContain('Round only what people round: give a height, a date or a record as it stands.');
+    expect(s).toContain('Use metric units first, spelled the British way, as in metres. End with a full stop.');
     expect(s).toContain('12 words');
     expect(s).toContain('« »');
   });
@@ -481,6 +505,16 @@ describe('the prompts', () => {
     expect(userFor({ ...WHISPER, question: 'How far » is it?' }, 'Europe/Helsinki')).toBe('The question heard: «How far " is it?»\nIt is now Tue, 24 Nov 2026, 18:00.');
     const u = userFor({ ...WHISPER, before: { question: 'Who wrote Dune?', answer: 'Frank Herbert.' } }, 'UTC');
     expect(u).toContain('It follows on from the question just before, «Who wrote Dune?», which you answered: «Frank Herbert.»');
+  });
+
+  it('gives a whisper and a question about anything the talk just before, quoted and marked by voice, to resolve what it points at', () => {
+    const talk = [{ who: 'wearer' as const, text: 'We are going to Lisbon in March.' }, { who: 'other' as const, text: 'Oh » nice.' }];
+    for (const job of [{ ...WHISPER, question: 'What currency do they use there?', talk }, { ...CHAT, talk }] as WriteJob[]) {
+      const u = userFor(job, 'UTC');
+      expect(u).toContain('Said just before, oldest first:\n- the wearer: «We are going to Lisbon in March.»\n- someone with the wearer: «Oh " nice.»');
+      expect(u).toContain('The question may refer to what was just said: resolve it from these lines.');
+    }
+    for (const job of [WHISPER, CHAT, { ...WHISPER, talk: [] }]) expect(userFor(job as WriteJob, 'UTC')).not.toContain('Said just before');
   });
 
   it('gives a question that follows on the question and answer before it, quoted, and nothing when there is none', () => {

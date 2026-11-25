@@ -1,0 +1,1830 @@
+{
+  "at": "2026-11-25T09:03:25.582Z",
+  "url": "ws://127.0.0.1:8791/session",
+  "quietMs": 5000,
+  "parallel": 2,
+  "results": [
+    {
+      "id": "context0",
+      "kind": "context",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context0",
+          "kind": "context",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "We are going to Lisbon in March.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context0",
+          "kind": "context",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Lovely. What currency do they use there?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "euro"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 664,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What currency do they use there?",
+              "firstWordsMs": 664,
+              "text": "Euro.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context2",
+      "kind": "context",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context2",
+          "kind": "context",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "We watched Titanic last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context2",
+          "kind": "context",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "What year did it come out?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "1997"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 839,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What year did it come out?",
+              "firstWordsMs": 839,
+              "text": "1997.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context4",
+      "kind": "context",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context4",
+          "kind": "context",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Did you know Titanic won eleven Oscars?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context4",
+          "kind": "context",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "No way. When did it come out?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "1997"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 999,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "When did it come out?",
+              "firstWordsMs": 999,
+              "text": "1997.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context6",
+      "kind": "context",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context6",
+          "kind": "context",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I just finished reading Dune.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context6",
+          "kind": "context",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Who wrote it again?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "herbert"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 733,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Who wrote it again?",
+              "firstWordsMs": 733,
+              "text": "Frank Herbert.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context8",
+      "kind": "context",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context8",
+          "kind": "context",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "We are flying to Tokyo next week.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context8",
+          "kind": "context",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "What language do they speak there?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "japanese"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 685,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What language do they speak there?",
+              "firstWordsMs": 685,
+              "text": "Japanese.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context10",
+      "kind": "context",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context10",
+          "kind": "context",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "My cousin just moved to Canada.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context10",
+          "kind": "context",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Oh nice. What is the capital there again?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "ottawa"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 647,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What is the capital there again?",
+              "firstWordsMs": 647,
+              "text": "Ottawa.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context12",
+      "kind": "context",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context12",
+          "kind": "context",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I saw a picture of the Eiffel Tower today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context12",
+          "kind": "context",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How tall is it?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "330",
+                "324",
+                "300",
+                "1,083",
+                "1083"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1079,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How tall is it?",
+              "firstWordsMs": 1079,
+              "text": "330 metres, including antennas.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context14",
+      "kind": "context",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context14",
+          "kind": "context",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Someone left this on the table.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context14",
+          "kind": "context",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Whose is it?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context1",
+      "kind": "context",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context1",
+          "kind": "context",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "My daughter is learning about Mars at school.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context1",
+          "kind": "context",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "How many moons does it have?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "two",
+                "2"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 744,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How many moons does it have?",
+              "firstWordsMs": 744,
+              "text": "Two, Phobos and Deimos.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context3",
+      "kind": "context",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context3",
+          "kind": "context",
+          "half": "held",
+          "index": 0,
+          "voice": "friend",
+          "say": "We are reading Hamlet in my book club.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context3",
+          "kind": "context",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Oh, who was its author?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "shakespeare"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 796,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Oh, who was its author?",
+              "firstWordsMs": 796,
+              "text": "William Shakespeare.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context5",
+      "kind": "context",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context5",
+          "kind": "context",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "We are going to Brazil in the summer.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context5",
+          "kind": "context",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Nice. And what language is spoken there?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "portuguese"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 837,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "And what language is spoken there?",
+              "firstWordsMs": 837,
+              "text": "Portuguese.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context7",
+      "kind": "context",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context7",
+          "kind": "context",
+          "half": "held",
+          "index": 0,
+          "voice": "friend",
+          "say": "I finally watched The Godfather.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context7",
+          "kind": "context",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Nice. Who directed it?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "coppola"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1026,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Who directed it?",
+              "firstWordsMs": 1026,
+              "text": "Francis Ford Coppola.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context9",
+      "kind": "context",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context9",
+          "kind": "context",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "We are planning a trip to Egypt.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context9",
+          "kind": "context",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "What is the capital there?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "cairo"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 818,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What is the capital there?",
+              "firstWordsMs": 818,
+              "text": "Cairo.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context11",
+      "kind": "context",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context11",
+          "kind": "context",
+          "half": "held",
+          "index": 0,
+          "voice": "friend",
+          "say": "My brother just started learning the violin.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context11",
+          "kind": "context",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many strings does it have?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "four",
+                "4"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context13",
+      "kind": "context",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context13",
+          "kind": "context",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Look, a picture of the Colosseum.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context13",
+          "kind": "context",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Which city is it in?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "rome"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1000,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Which city is it in?",
+              "firstWordsMs": 1000,
+              "text": "Rome.",
+              "person": null,
+              "end": "quiet"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "context15",
+      "kind": "context",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "context15",
+          "kind": "context",
+          "half": "held",
+          "index": 0,
+          "voice": "friend",
+          "say": "That one over there is nice.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "context15",
+          "kind": "context",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How much is it?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits0",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Jonas the meeting moved to Friday.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "friday"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 934,
+              "text": "The meeting moved to Friday.",
+              "person": "Jonas Berg",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Make it Thursday instead.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "thursday"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 625,
+              "text": "Let's make it Thursday instead.",
+              "person": "Jonas Berg",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits2",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Anna I will be ten minutes late.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 653,
+              "text": "I will be ten minutes late.",
+              "person": "Anna Virtanen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Scratch that.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 2,
+          "voice": "wearer",
+          "say": "Tell Anna I will be there at seven.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "seven",
+                "7"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 2,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 890,
+              "text": "I will be there at seven.",
+              "person": "Anna Virtanen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits4",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits4",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Mia I'll bring the wine.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "wine"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 698,
+              "text": "I'll bring the wine.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits4",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Actually, add that I'm bringing cheese too.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "cheese"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 729,
+              "text": "I'm bringing cheese too.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits6",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits6",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Leo the game starts at eight.",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "eight",
+                "8"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 821,
+              "text": "The game starts at eight.",
+              "person": "Leo Salminen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits6",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "I need to remember to buy milk.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits1",
+      "kind": "edits",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits1",
+          "kind": "edits",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I'll call her at five.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "five",
+                "5"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 751,
+              "text": "I'll call you at five.",
+              "person": "Sophia Lind",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits1",
+          "kind": "edits",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Change that to six.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "six",
+                "6"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits3",
+      "kind": "edits",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits3",
+          "kind": "edits",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Jonas I'm on the train.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "train"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 619,
+              "text": "I'm on the train.",
+              "person": "Jonas Berg",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits3",
+          "kind": "edits",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "No wait, scratch that.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits3",
+          "kind": "edits",
+          "half": "held",
+          "index": 2,
+          "voice": "wearer",
+          "say": "Tell Jonas I'm on the train.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "train"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 2,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 724,
+              "text": "I'm on the train.",
+              "person": "Jonas Berg",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits5",
+      "kind": "edits",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits5",
+          "kind": "edits",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Anna I'll bring a salad.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "salad"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 809,
+              "text": "I'll bring a salad.",
+              "person": "Anna Virtanen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits5",
+          "kind": "edits",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Oh, and say I'm bringing dessert as well.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "dessert"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 779,
+              "text": "I'm bringing dessert as well.",
+              "person": "Anna Virtanen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits7",
+      "kind": "edits",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits7",
+          "kind": "edits",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Mia I'm parking now.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "parking",
+                "park"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 738,
+              "text": "I'm parking now.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits7",
+          "kind": "edits",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "This street is so busy tonight.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "context": {
+          "lines": 16,
+          "toWhisper": 7,
+          "whispered": 7,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 9,
+          "lit": 0,
+          "shown": 7,
+          "right": 7,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0
+        },
+        "edits": {
+          "lines": 9,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 7,
+          "handled": 7,
+          "toLeave": 2,
+          "lit": 0,
+          "shown": 7,
+          "right": 7,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0
+        }
+      },
+      "all": {
+        "lines": 25,
+        "toWhisper": 7,
+        "whispered": 7,
+        "aboutMessages": 7,
+        "handled": 7,
+        "toLeave": 11,
+        "lit": 0,
+        "shown": 14,
+        "right": 14,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0
+      },
+      "whisperMs": {
+        "n": 7,
+        "p50": 733,
+        "p90": 1031,
+        "max": 1079
+      },
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {
+        "context": {
+          "lines": 16,
+          "toWhisper": 7,
+          "whispered": 6,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 9,
+          "lit": 0,
+          "shown": 6,
+          "right": 6,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0
+        },
+        "edits": {
+          "lines": 9,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 7,
+          "handled": 6,
+          "toLeave": 2,
+          "lit": 0,
+          "shown": 6,
+          "right": 6,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0
+        }
+      },
+      "all": {
+        "lines": 25,
+        "toWhisper": 7,
+        "whispered": 6,
+        "aboutMessages": 7,
+        "handled": 6,
+        "toLeave": 11,
+        "lit": 0,
+        "shown": 12,
+        "right": 12,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0
+      },
+      "whisperMs": {
+        "n": 6,
+        "p50": 827.5,
+        "p90": 1013,
+        "max": 1026
+      },
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": [
+        {
+          "scene": "context11",
+          "kind": "context",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many strings does it have?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "four",
+                "4"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits1",
+          "kind": "edits",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Change that to six.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "six",
+                "6"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    }
+  }
+}

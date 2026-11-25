@@ -70,6 +70,11 @@ function capped(job: WriteJob, text: string): string {
   return text;
 }
 
+/** A whisper or an answer about anything ends with a full stop: one that ends in a letter or a digit gets one. */
+function stopped(job: WriteJob, text: string): string {
+  return (job.kind === 'whisper' || job.kind === 'chat') && /[\p{L}\p{N}]$/u.test(text) ? `${text}.` : text;
+}
+
 function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) return resolve();
@@ -144,7 +149,7 @@ export function createWriter(opts: {
           if (job.kind === 'tell' && /^nothing to send\.?$/i.test(shown)) return { ok: false, why: 'empty' };
           if (wordCount(shown) > MAX_WORDS[job.kind]) return FAILED;
           // A promise comes back with its lines, for the caller to read; anything else as the one line shown.
-          return { ok: true, text: job.kind === 'pledge' ? o.text : capped(job, shown) };
+          return { ok: true, text: job.kind === 'pledge' ? o.text : stopped(job, capped(job, shown)) };
         };
 
         const run = async (i: number): Promise<Outcome> => {

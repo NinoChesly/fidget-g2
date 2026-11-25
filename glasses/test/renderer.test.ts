@@ -981,6 +981,41 @@ describe('a hold', () => {
     expect(heldRedraws).toEqual([]);
   });
 
+  it('tries a page the glasses refuse three times in a row at most, then waits for the next card, which tries again', async () => {
+    const r = recorder();
+    let pages = 0;
+    const renderer = createRenderer({
+      ...r.bridge,
+      async page() {
+        pages++;
+        throw new Error('fidget:bridge page');
+      },
+    }, art, measure);
+    await renderer.show(screen());
+    expect(pages).toBe(3);
+    await renderer.show(catchScreen());
+    expect(pages).toBe(6);
+  });
+
+  it('writes a box again when the glasses refused its text, once the page stands', async () => {
+    const r = recorder();
+    let refuse = true;
+    const renderer = createRenderer({
+      ...r.bridge,
+      async text(id, name, text, level) {
+        await r.bridge.text(id, name, text, level);
+        if (refuse && name === 'title') {
+          refuse = false;
+          throw new Error('fidget:bridge text');
+        }
+      },
+    }, art, measure);
+    await renderer.show(screen());
+    r.clear();
+    await renderer.show(catchScreen());
+    expect(r.pages()).toHaveLength(1);
+  });
+
   it('lets Fidget arrive between the meter at rest and its next frames', async () => {
     const r = recorder();
     // the voice is loud from the start: a new frame is due each time a meter frame has gone out
