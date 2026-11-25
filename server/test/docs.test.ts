@@ -9,6 +9,7 @@ import { TALK_KEEP_MS } from '../src/engine/talk';
 import { writerChat } from '../src/engine/turn';
 import type { InboxMessage } from '../src/inbox/types';
 import { BAR } from '../src/jev/questions';
+import { MET_URL } from '../src/live/weather';
 import { MAX_LOOKS } from '../src/writer/claude';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -122,6 +123,12 @@ describe('the docs', () => {
     const quoted = part(readme, '## What he hears and keeps').split('\n').filter((line) => line.startsWith('- '));
     expect(quoted).toContain("- Words go to a speech service, and to the services that read them and write his answers. Fidget's server stores none of them.");
     for (const line of quoted) expect(line, line).not.toMatch(/\bAI\b|Claude|Anthropic/);
+  });
+
+  it('credit the weather to MET Norway, with links to its licence and to MET Norway\'s terms, where they say what goes where', () => {
+    const keeps = part(readme, '## What he hears and keeps');
+    expect(keeps).toContain(`the weather service (MET Norway, ${new URL(MET_URL).host}) gets that place to two decimals`);
+    expect(keeps).toContain('Weather data: MET Norway, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and [MET Norway\'s terms](https://api.met.no/doc/License), summarised by Fidget.');
   });
 
   it('reserve the same picture folders in the licence and in the README, and every picture of the app lies in one of them', () => {
