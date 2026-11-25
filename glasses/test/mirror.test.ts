@@ -177,7 +177,12 @@ describe('the lens copy', () => {
     expect(image.getAttribute('filter')).toMatch(/^url\(#fm-green-\d+\)$/);
     const filter = m.el.querySelector(image.getAttribute('filter')!.slice(4, -1))!;
     expect(filter.getAttribute('color-interpolation-filters')).toBe('sRGB');
-    expect(filter.querySelector('feFuncG')!.getAttribute('tableValues')!.split(' ')).toHaveLength(16);
+    // One entry for every 8-bit grey, each lit as the step nearest it: the yard's darkest greys, 17 and 34, light up as
+    // the simulator shows them (green 96 and 131), however the browser rounds a grey to its entry.
+    const table = filter.querySelector('feFuncG')!.getAttribute('tableValues')!.split(' ').map(Number);
+    expect(table).toHaveLength(256);
+    const green = (grey: number) => Math.round(table[grey] * 255);
+    expect([0, 16, 17, 18, 33, 34, 35, 51, 85, 255].map(green)).toEqual([0, 96, 96, 96, 131, 131, 131, 157, 197, 255]);
 
     m.picture(20, png(100, 30));   // a smaller picture: its own size, from the corner
     expect([num(g.querySelector('image')!, 'width'), num(g.querySelector('image')!, 'height')]).toEqual([100, 30]);
