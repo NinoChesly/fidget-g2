@@ -1460,9 +1460,20 @@ describe('the app and the glasses', () => {
   it('tells the ears when the glasses come off and on', async () => {
     const h = await ready();
     h.c.input({ t: 'worn', on: false });
-    expect(h.ears()).toEqual({ listen: 'always', held: false, record: false, front: true, worn: false, ready: true });
+    expect(h.ears()).toEqual({ listen: 'always', held: false, record: false, front: true, worn: false, ready: true, voices: 'all' });
     h.c.input({ t: 'worn', on: true });
     expect(h.ears().worn).toBe(true);
+  });
+
+  it('tells the ears whose voices may be heard: from the store, from the phone page and from the server', async () => {
+    const h = harness({ stored: { 'fidget.voices': 'mine' } });
+    await h.c.start();
+    expect(h.ears().voices).toBe('mine');
+    await h.c.setVoices('all');
+    expect(h.ears().voices).toBe('all');
+    h.c.link(true);
+    h.c.event({ ...READY, voices: 'mine' } as ServerEvent);
+    expect(h.ears().voices).toBe('mine');
   });
 
   it('says nomic on the phone when the microphone is refused', async () => {

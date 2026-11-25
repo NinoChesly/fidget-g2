@@ -138,9 +138,10 @@ async function main(): Promise<void> {
 
   const ears = createEars({
     mic: bridge.mic,
-    out(pcm) {
-      session?.audio(pcm);
-      meter.audio(pcm);
+    out(pcm, who) {
+      session?.audio(pcm, who);
+      // The meter shows the wearer's voice: another voice counts as quiet.
+      meter.audio(who === 'self' ? pcm : new Uint8Array(pcm.length));
     },
     clock,
     onMic: (ok) => ctl.micOk(ok),

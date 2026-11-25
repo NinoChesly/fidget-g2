@@ -9,10 +9,10 @@ const FROM = [-38, -27, -20, -15];   // levels 2, 3, 4 and 5 start here
 
 export type MeterLevel = 1 | 2 | 3 | 4 | 5;
 
-/** The level of a tenth of a second of 16-bit little-endian audio: 1 (quiet) to 5. */
-export function levelOf(pcm: Uint8Array): MeterLevel {
+/** The loudness of 16-bit little-endian audio: its RMS in dBFS, -Infinity for silence or nothing. */
+export function dbfs(pcm: Uint8Array): number {
   const samples = Math.floor(pcm.length / 2);
-  if (samples === 0) return 1;
+  if (samples === 0) return -Infinity;
   const view = new DataView(pcm.buffer, pcm.byteOffset, samples * 2);
   let sum = 0;
   for (let i = 0; i < samples; i++) {
@@ -20,7 +20,12 @@ export function levelOf(pcm: Uint8Array): MeterLevel {
     sum += s * s;
   }
   const rms = Math.sqrt(sum / samples);
-  const db = rms === 0 ? -Infinity : 20 * Math.log10(rms / 32768);
+  return rms === 0 ? -Infinity : 20 * Math.log10(rms / 32768);
+}
+
+/** The level of a tenth of a second of 16-bit little-endian audio: 1 (quiet) to 5. */
+export function levelOf(pcm: Uint8Array): MeterLevel {
+  const db = dbfs(pcm);
   return (1 + FROM.filter((at) => db >= at).length) as MeterLevel;
 }
 

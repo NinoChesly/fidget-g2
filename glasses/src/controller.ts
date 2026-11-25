@@ -186,7 +186,7 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   function changed(): void {
-    const hearing: Hearing = { listen, held, record, front, worn, ready };
+    const hearing: Hearing = { listen, held, record, front, worn, ready, voices };
     const h = JSON.stringify(hearing);
     if (h !== lastHearing) {
       lastHearing = h;

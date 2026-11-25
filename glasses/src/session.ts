@@ -18,7 +18,13 @@ export interface WebSocketLike {
 }
 
 export interface Hello { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine' }
-export interface Session { send(msg: ClientMessage): boolean; audio(pcm: Uint8Array): void; reconnect(): void; close(): void }
+export type Voice = 'self' | 'other';
+export interface Session {
+  send(msg: ClientMessage): boolean;
+  audio(pcm: Uint8Array, who?: Voice): void;   // a chunk in one voice, the wearer's when not said; a change of voice is named first
+  reconnect(): void;
+  close(): void;
+}
 
 const OPEN = 1;
 const RETRY_MS = [500, 1000, 2000, 4000] as const;
@@ -38,6 +44,7 @@ export function openSession(deps: {
   let tries = 0;                              // connects since the last ready, for the wait before the next
   let cancelRetry: (() => void) | null = null;
   let ended = false;
+  let voice: Voice = 'self';                  // the voice the live socket was last told; a new one starts in the wearer's
 
   function link(now: boolean): void {
     if (up === now) return;
@@ -53,10 +60,10 @@ export function openSession(deps: {
 
   function helloMessage(): ClientMessage {
     const h = deps.hello();
-    const picked = h.picked === undefined ? {} : { picked: h.picked };
+    const more = { ...(h.picked === undefined ? {} : { picked: h.picked }), ...(h.voices === undefined ? {} : { voices: h.voices }) };
     return h.cheslyKey
-      ? { t: 'hello', v: PROTOCOL_VERSION, mode: h.mode, cheslyKey: h.cheslyKey, listen: h.listen, zone: h.zone, ...picked }
-      : { t: 'hello', v: PROTOCOL_VERSION, mode: h.mode, listen: h.listen, zone: h.zone, ...picked };
+      ? { t: 'hello', v: PROTOCOL_VERSION, mode: h.mode, cheslyKey: h.cheslyKey, listen: h.listen, zone: h.zone, ...more }
+      : { t: 'hello', v: PROTOCOL_VERSION, mode: h.mode, listen: h.listen, zone: h.zone, ...more };
   }
 
   function connect(): void {
@@ -77,6 +84,7 @@ export function openSession(deps: {
       retiring = live;
     }
     live = ws;
+    voice = 'self';
     ws.send(JSON.stringify(helloMessage()));
     link(true);
   }
@@ -155,8 +163,14 @@ export function openSession(deps: {
       ws.send(JSON.stringify(msg));
       return true;
     },
-    audio(pcm) {
-      writable()?.send(pcm as Uint8Array<ArrayBuffer>);   // audio from the glasses never sits in shared memory
+    audio(pcm, who = 'self') {
+      const ws = writable();
+      if (ws === null) return;
+      if (who !== voice) {
+        voice = who;
+        ws.send(JSON.stringify({ t: 'voice', who } satisfies ClientMessage));
+      }
+      ws.send(pcm as Uint8Array<ArrayBuffer>);   // audio from the glasses never sits in shared memory
     },
     reconnect() {
       if (ended) return;
