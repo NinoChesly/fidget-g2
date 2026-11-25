@@ -1307,3 +1307,26 @@ describe('what he answers, whoever asked', () => {
     expect(judgeCalls(s.fetch).at(-1)?.questions.follows).toBeUndefined();
   });
 });
+
+describe('after the finders', () => {
+  const voice = (who: 'self' | 'other') => JSON.stringify({ t: 'voice', who });
+  const DARK_LINE = { for_fidget: 0.1, verb: 'none' as const, person: 'none' };
+  const WORLD = { ...DARK_LINE, answerable: 0.9, same_talk: 0.9 };
+  const whispers = (events: ServerEvent[]) => events.filter((e) => e.t === 'whisper' || (e.t === 'answer' && e.quiet));
+
+  it('takes a change of voice that comes while the hello is still being handled', async () => {
+    const s = await sample({ ...MIA_TELL, hello: false });
+    const hello = s.session.onText(HELLO);
+    await s.session.onText(voice('other'));
+    await hello;
+    s.session.onAudio(frame(5));
+    await flush();
+    await s.session.onText(voice('self'));
+    s.session.onAudio(frame(6));
+    await flush();
+    const sizes = (i: number) => chunks(s.connect.opened[i].sock).map((c) => atob(c.audio_base_64).length);
+    expect(s.connect.opened).toHaveLength(2);
+    expect(sizes(0)).toEqual([5]);
+    expect(sizes(1)).toEqual([6]);
+  });
+});

@@ -111,6 +111,11 @@ export class Session {
     const m = parseClientMessage(raw);
     if (!m) return;
     if (m.t === 'hello') return this.hello(m);
+    // The phone streams audio as soon as its hello is out: whose voice it is in counts while the hello is still handled.
+    if (m.t === 'voice') {
+      this.voice = m.who;
+      return;
+    }
     if (!this.inbox || this.stopped) return;
     switch (m.t) {
       case 'say': {
@@ -118,9 +123,6 @@ export class Session {
         if (m.heard && (this.offRecord || !this.hears(who))) return;
         return this.line(m.text, !m.heard, null, who, m.heard === true);
       }
-      case 'voice':
-        this.voice = m.who;
-        return;
       case 'hush':
         this.hushedUntil = this.deps.now().getTime() + HUSH_MS;
         this.stopWhispers(null);
