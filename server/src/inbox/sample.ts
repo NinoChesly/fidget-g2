@@ -13,11 +13,23 @@ function fold(text: string): string {
 
 interface Wall { y: number; mo: number; d: number; h: number; mi: number }
 
+const READERS = new Map<string, Intl.DateTimeFormat>();   // one clock reader per zone: making one is the slow part
+
+/** What reads the wall clock in a zone; it throws for a zone the runtime does not know. */
+function reader(zone: string): Intl.DateTimeFormat {
+  let r = READERS.get(zone);
+  if (!r) {
+    r = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    READERS.set(zone, r);
+  }
+  return r;
+}
+
 /** The zone the inbox reads its times in: the wearer's, when the runtime knows it, else UTC. */
 function knownZone(zone: string | undefined): string {
   if (zone === undefined) return 'UTC';
   try {
-    new Intl.DateTimeFormat('en-GB', { timeZone: zone });
+    reader(zone);
     return zone;
   } catch {
     return 'UTC';
@@ -26,9 +38,7 @@ function knownZone(zone: string | undefined): string {
 
 /** The wall clock in a zone at an instant. */
 function wallAt(ms: number, zone: string): Wall {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(ms);
+  const parts = reader(zone).formatToParts(ms);
   const n = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0);
   return { y: n('year'), mo: n('month'), d: n('day'), h: n('hour') % 24, mi: n('minute') };
 }
