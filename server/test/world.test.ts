@@ -8,13 +8,14 @@ const pick = (choice: string, p = 0.95) => ({ choice, confidence: p, probabiliti
 
 interface Scores {
   for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number;
+  person?: string;   // the judge's pick of a person the inbox has: a chat key, or none (the default)
 }
 
 /** The judge's answers: low scores, no verb and a fact, unless a test says otherwise. */
 function answers(s: Scores = {}): Record<string, unknown> {
   const out: Record<string, unknown> = {
     for_fidget: { noul: s.for_fidget ?? 0.1 }, named: { noul: s.named ?? 0.1 }, verb: pick(s.verb ?? 'none'), about: pick(s.about ?? 'fact'),
-    answerable: { noul: s.answerable ?? 0.1 },
+    answerable: { noul: s.answerable ?? 0.1 }, person: pick(s.person ?? 'none'),
   };
   if (s.same_talk !== undefined) out.same_talk = { noul: s.same_talk };
   if (s.follows !== undefined) out.follows = { noul: s.follows };
@@ -95,6 +96,51 @@ describe('2. about the wearer\'s messages, in the wearer\'s voice', () => {
     expect(decide(other({ for_fidget: 0.95, verb: 'scratch' }))).toEqual(DARK);
     expect(decide(other({ for_fidget: 0.95, verb: 'off_record' }))).toEqual(DARK);
     expect(decide(other({ ...ASK, about: 'inbox' }))).toEqual(DARK);
+  });
+});
+
+describe('a line that names someone the inbox knows is first a question about their messages', () => {
+  const MIA = { for_fidget: 0.74, person: 's_mia' };
+  it('in the wearer\'s voice: a line for him that names someone, with no verb the judge is sure of, is a question in the card', () => {
+    expect(decide(self(MIA, { person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: true });
+    expect(decide(self({ ...MIA, verb: 'ask', about: 'world', answerable: 0.9 }, { person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: true });
+    expect(decide(self({ ...MIA, about: 'summary' }, { person: true }))).toEqual({ act: 'messages', about: 'summary', quiet: false, overheard: true });
+  });
+
+  it('in another voice: the same line is a whisper', () => {
+    expect(decide(other(MIA, { person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: true, overheard: true });
+    expect(decide(other({ ...MIA, verb: 'ask', about: 'world', answerable: 0.9 }, { person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: true, overheard: true });
+  });
+
+  it('needs the judge to pick the person and to read the line as for him', () => {
+    expect(decide(self({ for_fidget: 0.74 }, { person: true }))).toEqual(DARK);
+    expect(decide(self({ ...MIA, for_fidget: 0.59 }, { person: true }))).toEqual(DARK);
+    expect(decide(self({ ...MIA, verb: 'ask', about: 'world', for_fidget: 0.3, answerable: 0.9 }, { person: true }))).toEqual(WORLD_WHISPER);
+    expect(decide(other({ for_fidget: 0.74, answerable: 0.9 }, { person: true }))).toEqual(WORLD_WHISPER);
+  });
+
+  it('a held line keeps the world when it names nobody, and a tell stays a tell', () => {
+    expect(decide(self({ verb: 'ask', about: 'world' }, { held: true }))).toEqual({ act: 'world', quiet: false });
+    expect(decide(self({ ...MIA, verb: 'ask', about: 'world' }, { held: true, person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: false });
+    expect(decide(self({ ...MIA, verb: 'tell' }, { person: true }))).toEqual({ act: 'tell', overheard: true });
+  });
+});
+
+describe('a question about messages that names nobody', () => {
+  const unsure = (p: number) => ({ choice: 'inbox', confidence: p, probabilities: { inbox: p, summary: 0.2, world: 0.2 } });
+  it('is about the whole inbox when that is the judge\'s likeliest reading, even under the bar', () => {
+    const s = self({ ...ASK, for_fidget: 0.9 });
+    s.answers.about = unsure(0.55);
+    expect(decide(s)).toEqual({ act: 'messages', about: 'inbox', quiet: false, overheard: true });
+  });
+
+  it('not when it names someone, and not in another voice', () => {
+    const named = self({ ...ASK, person: 's_mia' }, { person: true });
+    named.answers.about = unsure(0.55);
+    expect(decide(named)).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: true });
+    const theirs = other(ASK);
+    theirs.answers.about = unsure(0.55);
+    expect(decide(theirs)).toEqual({ act: 'messages', about: 'fact', quiet: true, overheard: true });
   });
 });
 

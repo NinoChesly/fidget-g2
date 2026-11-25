@@ -378,6 +378,7 @@ describe('the prompts', () => {
     const s = systemFor('summary');
     expect(s).toContain('16 words');
     expect(s).toContain('Lead with the one thing that matters most');
+    expect(s).toContain('When asked whether they replied, wrote back or answered, or for the latest, lead with their newest message.');
     expect(s).toContain('Not found.');
     expect(s).toContain('« »');
   });

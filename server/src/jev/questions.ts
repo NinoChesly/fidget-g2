@@ -44,9 +44,10 @@ function editDistance(a: string, b: string): number {
   return prev[b.length];
 }
 
+/** A word heard as a name: the same, or misheard by at most two letters, or one for a name of under five letters, so "miss" is not "Mia". */
 function sounds(word: string, nameWord: string): boolean {
   if (word === nameWord) return true;
-  return word.length >= 4 && word[0] === nameWord[0] && editDistance(word, nameWord) <= 2;
+  return word.length >= 4 && word[0] === nameWord[0] && editDistance(word, nameWord) <= (nameWord.length >= 5 ? 2 : 1);
 }
 
 /** The known full names a line may mean, in the order of `names`, each once. */
@@ -149,17 +150,17 @@ function forFidgetQuestion(partial: boolean): JevQuestion {
 }
 
 const VERB_CRITERIA: Record<Verb, string> = {
-  ask: 'The viewer asks a question their messages can answer: what a person wrote, said or sent, a fact from that chat such as a time, place, number, plan or password, what is new with someone, or a question about the inbox as a whole such as who wrote or what they missed.',
-  tell: 'The viewer wants a message written to someone: tell, text, reply, or let them know.',
+  ask: 'The viewer asks a question their messages can answer: what a person wrote, said or sent, a fact from that chat such as a time, place, number, plan or password, whether they replied, what is new with someone, or a question about the inbox as a whole such as who wrote or what they missed. A short question that names the person and the thing, as in "Leo\'s address?", is one. Having the assistant put a question to someone, as in "ask Leo if ...", is not: that is a message to write.',
+  tell: 'The viewer wants a message written to someone: tell, text, message, reply or let them know, or ask or check something with them, as in "ask Leo if he can come", "ask Jonas what time" or "check with Anna whether six works".',
   scratch: 'The viewer takes back the draft on the lens: never mind, cancel, scratch that.',
   off_record: 'The viewer asks the assistant to stop listening for now: off the record, stop listening.',
   none: 'None of these.',
 };
 
 const ABOUT_CRITERIA: Record<About, string> = {
-  fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer.',
-  summary: 'The viewer asks what is new with one person, to be caught up on them, or for a summary of what that person wrote.',
-  inbox: 'The viewer asks about the inbox as a whole and means no one person: who wrote, who the viewer last talked to, what they missed, or what or who is in it.',
+  fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer, or whether they sent or said a particular thing.',
+  summary: 'The viewer asks what is new with one person, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.',
+  inbox: 'The viewer asks about the inbox as a whole and means no one person: who wrote, who the viewer last talked to, what they missed or what is new, or what or who is in it. A question about what they missed, with nobody named, is always this, whatever was said before it.',
   world: 'The line is not about the viewer\'s messages or anyone they write to: a question or request about anything else, such as a fact, a word, an idea, a sum or a joke.',
 };
 
