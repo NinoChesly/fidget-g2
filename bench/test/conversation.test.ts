@@ -228,6 +228,50 @@ describe('playing a scene', () => {
     expect(c.ownElse.map((x) => x.text)).toEqual(['On my way!']);
   });
 
+  it('reads the messages a draft answers, where he looked and what he took, and an answer\'s source, and holds each to its expectation', () => {
+    const JONAS: Person = { name: 'Jonas Berg', network: 'slack', chat: 's_jonas', others: 0 };
+    const at = '2026-11-25T08:00:00Z';
+    const bubble = (text: string) => ({ from: 'Jonas Berg', mine: false, at, text });
+    const lines = (expect: LineResult['expect'], uses: string[], more: string[] = []) => ({
+      id: 'reads', kind: 'reply' as const, half: 'tune' as const, lines: [{ voice: 'wearer' as const, pause: 0, say: 'Write back to Jonas.', expect }],
+      log: [
+        { at: 10, e: { t: 'catch' as const, kind: 'tell' as const } },
+        { at: 20, e: { t: 'person' as const, person: JONAS } },
+        { at: 30, e: { t: 'step' as const, step: 'looking' as const, name: 'Leo Salminen' } },
+        { at: 40, e: { t: 'replying' as const, person: JONAS, message: bubble('Is Leo still doing game night?'), ...(more.length > 0 ? { more: more.map(bubble) } : {}) } },
+        { at: 50, e: { t: 'words' as const, text: 'Yes, Sunday at six.' } },
+        { at: 60, e: { t: 'draft' as const, id: 'd1', person: JONAS, text: 'Yes, Sunday at six.', answers: bubble('Is Leo still doing game night?'), ...(more.length > 0 ? { more: more.map(bubble) } : {}), suggested: true as const, uses: uses.map((text) => ({ from: 'Leo Salminen', network: 'discord', at, text })) } },
+      ],
+    });
+    const want = { do: 'draft' as const, person: 'Jonas Berg', holds: [['six']], answers: 'Is Leo still doing game night?', suggested: true, looks: 'Leo', uses: 'Game night moved to Sunday' };
+    const judge = (x: ReturnType<typeof lines>) => judgeScene({ id: x.id, kind: x.kind, half: x.half, lines: x.lines }, [0], x.log)[0];
+    const right = judge(lines(want, ['Game night moved to Sunday']));
+    expect(right.ok).toBe(true);
+    expect(right.got[0]).toMatchObject({ looked: ['Leo Salminen'], uses: ['Game night moved to Sunday'], more: [], replyingMore: [] });
+    // Another message it took, or one more of theirs it says it answers than expected: wrong.
+    expect(judge(lines(want, ['Told you'])).ok).toBe(false);
+    expect(judge(lines(want, ['Game night moved to Sunday'], ['Morning, quick sync today?'])).ok).toBe(false);
+    expect(judge(lines({ ...want, more: ['Morning, quick sync today?'] }, ['Game night moved to Sunday'], ['Morning, quick sync today?'])).ok).toBe(true);
+    // A look somewhere else, or a fact taken where none should be: wrong.
+    expect(judge(lines({ ...want, looks: 'Sophia' }, ['Game night moved to Sunday'])).ok).toBe(false);
+    expect(judge(lines({ ...want, uses: null }, ['Game night moved to Sunday'])).ok).toBe(false);
+    const counts = replyCounts([right]);
+    expect(counts).toMatchObject({ looks: 1, looksRight: 1, answers: 1, answersRight: 1 });
+  });
+
+  it('checks the source under the tap of an answer about one chat', () => {
+    const scene: Scene = { id: 'src', kind: 'reply', half: 'held', lines: [{ voice: 'wearer', pause: 0, say: "Who has the keys to Sophia's place?", expect: { do: 'answer', person: 'Sophia Lind', holds: [['4b']], source: 'Keys are with the neighbour in 4B' } }] };
+    const answer = (text: string) => [
+      { at: 10, e: { t: 'catch' as const, kind: 'ask' as const } },
+      { at: 20, e: { t: 'person' as const, person: SOPHIA } },
+      { at: 30, e: { t: 'answer' as const, text: 'With the neighbour in 4B.', person: SOPHIA, source: { from: 'Sophia Lind', network: 'telegram', at: '2026-11-25T08:00:00Z', text, mine: false, thread: [], hit: 0 } } },
+    ];
+    const [right] = judgeScene(scene, [0], answer('Keys are with the neighbour in 4B'));
+    expect(right.ok).toBe(true);
+    expect(judgeScene(scene, [0], answer('Got it'))[0].ok).toBe(false);
+    expect(replyCounts([right])).toMatchObject({ sources: 1, sourcesRight: 1 });
+  });
+
   it('in a scene that keeps the draft, leaves it waiting and answers a send by voice as the lens does, two seconds later', async () => {
     const tell = { voice: 'wearer' as const, pause: 0, say: "Tell Mia I'm late", expect: { do: 'draft' as const, person: 'Mia Korhonen', holds: [['late']] } };
     const r = await play({ id: 'sends0', kind: 'sends', half: 'tune', keeps: true, lines: [tell, { voice: 'wearer', pause: 300, say: 'Send it.', expect: { do: 'send' } }] });

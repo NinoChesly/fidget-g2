@@ -1,13 +1,23 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { clean, systemFor, userFor, type WriteJob } from './prompts';
+import { LOOK_TOOL, clean, systemFor, userFor, type WriteJob } from './prompts';
 
 /** skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no words to send, or a reply nothing to suggest. */
 export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' | 'skipped' | 'empty' };
 
-export interface Writer { write(job: WriteJob, onWords: (soFar: string) => void, signal?: AbortSignal): Promise<WriteResult> }
+/** A line the lens never sees, at the head of an answer: which of their messages a draft answers, what it took from a look, the message an answer came from. */
+export type HeadKey = 'answers' | 'uses' | 'from';
 
-export interface StreamLike extends AsyncIterable<{ type: string; delta?: { type: string; text?: string } }> {
-  finalMessage(): Promise<{ stop_reason: string | null }>;
+export interface WriteHooks {
+  /** A head line, as soon as it is whole: its key and what follows the colon, as written. */
+  head?: (key: HeadKey, value: string) => void;
+  /** The writer looks in another chat of the wearer's: what it found, as the tool's answer. Offered only to a message to send or a reply. */
+  look?: (name: string, what: string) => Promise<string>;
+}
+
+export interface Writer { write(job: WriteJob, onWords: (soFar: string) => void, signal?: AbortSignal, hooks?: WriteHooks): Promise<WriteResult> }
+
+export interface StreamLike extends AsyncIterable<{ type: string; delta?: { type: string; text?: string }; content_block?: { type: string } }> {
+  finalMessage(): Promise<{ stop_reason: string | null; content?: unknown[] }>;
 }
 
 export interface AnthropicLike {
@@ -46,9 +56,12 @@ function skippable(job: WriteJob): boolean {
   return job.kind === 'whisper' || job.kind === 'pledge' || ('overheard' in job && job.overheard === true);
 }
 
-/** What of a text is shown: all of it, or for a promise its first line only (the two after it are never shown). */
+/** The kinds whose shown text is one line: a promise (its two lines after it are never shown), and a message or reply (a note after it is never sent). */
+const ONE_LINE = new Set<WriteJob['kind']>(['pledge', 'tell', 'reply']);
+
+/** What of a text is shown: all of it, or for a promise, a message or a reply its first line only. */
 function shownOf(job: WriteJob, text: string): string {
-  return clean(job.kind === 'pledge' ? text.trimStart().split('\n')[0] : text);
+  return clean(ONE_LINE.has(job.kind) ? text.trimStart().split('\n')[0] : text);
 }
 
 function wordCount(text: string): number {
@@ -139,9 +152,74 @@ function paramsFor(job: WriteJob, zone: string): Record<string, unknown> {
 }
 
 type Outcome =
-  | { kind: 'done'; text: string; stop: string | null }
+  | { kind: 'done'; text: string; stop: string | null; content: unknown[] }
   | { kind: 'error' }
   | { kind: 'lost' };   // another request wrote first, or everything was stopped
+
+// ---- the lines the lens never sees, and the looks ----
+
+/** The kinds whose answer starts with head lines: a message to send and a reply (answers, uses), an answer about one chat (from). */
+const HEADED = new Set<WriteJob['kind']>(['tell', 'reply', 'ask']);
+/** The kinds that may look in another chat. */
+const LOOKING = new Set<WriteJob['kind']>(['tell', 'reply']);
+export const MAX_LOOKS = 2;
+const HEAD_WORDS = ['answers:', 'uses:', 'from:'];
+const HEAD_START = /^[ \t]*(answers|uses|from)[ \t]*:[ \t]*/i;
+/** What a head line holds: numbers (L2 for a look's), or none. */
+const HEAD_VALUE = /^(?:none|L?\d+(?:[ \t]*(?:,|and|&)?[ \t]*L?\d+)*)\.?/i;
+
+/**
+ * The head lines at the start of a text, and the rest, which is what the lens shows. While the text is still coming (done false), a
+ * start that may yet be a head line is pending, so nothing of it is shown. A head line that runs on into words on the same line
+ * keeps only its numbers; the words after them are the message.
+ */
+export function splitHead(text: string, done: boolean): { heads: [HeadKey, string][]; body: string; pending: boolean } {
+  const heads: [HeadKey, string][] = [];
+  let rest = text.replace(/^\s+/u, '');
+  for (;;) {
+    const start = HEAD_START.exec(rest);
+    if (!start) break;
+    const after = rest.slice(start[0].length);
+    const end = after.indexOf('\n');
+    if (end < 0 && !done) return { heads, body: '', pending: true };
+    const line = end < 0 ? after : after.slice(0, end);
+    const value = HEAD_VALUE.exec(line.trim());
+    const key = start[1].toLowerCase() as HeadKey;
+    if (!value) {
+      heads.push([key, line.trim()]);
+      rest = end < 0 ? '' : after.slice(end + 1).replace(/^\s+/u, '');
+      continue;
+    }
+    heads.push([key, value[0]]);
+    const tail = line.trim().slice(value[0].length).trim();
+    rest = `${tail}${end < 0 ? '' : `${tail ? '\n' : ''}${after.slice(end + 1)}`}`.replace(/^\s+/u, '');
+  }
+  const lower = rest.toLowerCase();
+  if (!done && !rest.includes('\n') && lower.length > 0 && HEAD_WORDS.some((w) => w.startsWith(lower))) return { heads, body: '', pending: true };
+  return { heads, body: rest, pending: false };
+}
+
+/** The numbers a head line names: 7 and 9 for "answers: 7 9", 2 for "uses: L2"; none for "none" or anything unreadable. */
+export function headNumbers(value: string): number[] {
+  if (/^none\b/i.test(value.trim())) return [];
+  return [...value.matchAll(/L?(\d+)/gi)].map((m) => Number(m[1])).filter((n) => Number.isInteger(n) && n > 0);
+}
+
+interface ToolUse { id: string; input: unknown }
+
+function toolUses(content: unknown[]): ToolUse[] {
+  return content.flatMap((b) => {
+    const block = b as { type?: unknown; id?: unknown; name?: unknown; input?: unknown };
+    return block.type === 'tool_use' && typeof block.id === 'string' && block.name === LOOK_TOOL.name ? [{ id: block.id, input: block.input }] : [];
+  });
+}
+
+/** A look's input as the schema says, or null: with its input streamed eagerly, nothing else checks it. */
+function lookInput(input: unknown): { name: string; what: string } | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const { name, what } = input as { name?: unknown; what?: unknown };
+  return typeof name === 'string' && name.trim() !== '' && typeof what === 'string' && what.trim() !== '' ? { name: name.trim(), what: what.trim() } : null;
+}
 
 export function createWriter(opts: {
   client: AnthropicLike;
@@ -152,112 +230,167 @@ export function createWriter(opts: {
   const hedgeMs = opts.hedgeMs ?? 900;
   const sleep = opts.sleep ?? defaultSleep;
 
+  /**
+   * One request, hedged: a second one starts after hedgeMs of nothing, and whichever writes first is read. onText gets the winner's
+   * text as it grows. A request that only calls a tool (a look) wins at its call.
+   */
+  const hedged = (first: Record<string, unknown>, onText: (text: string) => void, signal?: AbortSignal): Promise<Outcome> => new Promise<Outcome>((resolve) => {
+    const controllers: AbortController[] = [];
+    const hedge = new AbortController();
+    let params = first;
+    let winner: number | null = null;
+    let running = 0;
+    let finished = false;
+
+    const finish = (o: Outcome) => {
+      if (finished) return;
+      finished = true;
+      hedge.abort();
+      for (const c of controllers) c.abort();
+      signal?.removeEventListener('abort', onCallerAbort);
+      resolve(signal?.aborted ? { kind: 'lost' } : o);
+    };
+    const onCallerAbort = () => finish({ kind: 'lost' });
+    signal?.addEventListener('abort', onCallerAbort, { once: true });
+
+    const win = (i: number, ctrl: AbortController): boolean => {
+      if (winner === null) {
+        winner = i;
+        hedge.abort();
+        controllers.forEach((c, j) => { if (j !== i) c.abort(); });
+        return true;
+      }
+      if (winner !== i) {
+        ctrl.abort();
+        return false;
+      }
+      return true;
+    };
+
+    const run = async (i: number): Promise<Outcome> => {
+      const ctrl = new AbortController();
+      controllers[i] = ctrl;
+      if (finished) ctrl.abort();
+      let retried = false;
+      for (;;) {
+        let text = '';
+        try {
+          const stream = opts.client.beta.messages.stream(params, { signal: ctrl.signal });
+          for await (const ev of stream) {
+            if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+            const calls = ev.type === 'content_block_start' && ev.content_block?.type === 'tool_use';
+            const words = ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && Boolean(ev.delta.text);
+            if (!calls && !words) continue;
+            if (!win(i, ctrl)) return { kind: 'lost' };
+            if (!words) continue;
+            text += ev.delta!.text!;
+            onText(text);
+          }
+          if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+          const final = await stream.finalMessage();
+          return { kind: 'done', text: text.trim(), stop: final.stop_reason, content: final.content ?? [{ type: 'text', text }] };
+        } catch (e) {
+          if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+          if (i === 0 && !retried && text === '' && winner === null && isRateLimit(e)) {
+            retried = true;
+            const { speed: _speed, ...standard } = params;
+            params = standard;
+            continue;
+          }
+          return { kind: 'error' };
+        }
+      }
+    };
+
+    const start = (i: number) => {
+      running++;
+      void run(i).then((o) => {
+        running--;
+        if (finished) return;
+        if (o.kind === 'done' && (o.stop === 'refusal' || o.text || winner === i)) return finish(o);
+        if (winner === i) return finish({ kind: 'error' });
+        if (running === 0) finish(o.kind === 'done' ? o : { kind: 'error' });
+      });
+    };
+
+    start(0);
+    if (hedgeMs > 0) {
+      sleep(hedgeMs, hedge.signal).then(
+        () => { if (!finished && !hedge.signal.aborted && winner === null && running > 0) start(1); },
+        () => {},
+      );
+    }
+  });
+
   return {
-    write(job, onWords, signal) {
-      if (signal?.aborted) return Promise.resolve(FAILED);
+    async write(job, onWords, signal, hooks) {
+      if (signal?.aborted) return FAILED;
+      const headed = HEADED.has(job.kind);
+      const looking = hooks?.look !== undefined && LOOKING.has(job.kind);
+      const base = paramsFor(job, opts.zone);
+      const messages: unknown[] = [...(base.messages as unknown[])];
+      let shown = '';
+      let looks = 0;
 
-      return new Promise<WriteResult>((resolve) => {
-        const controllers: AbortController[] = [];
-        const hedge = new AbortController();
-        let params = paramsFor(job, opts.zone);
-        let winner: number | null = null;
-        let running = 0;
-        let finished = false;
-        let shown = '';
+      const read = (o: Extract<Outcome, { kind: 'done' }>, body: string): WriteResult => {
+        if (o.stop === 'refusal') return { ok: false, why: 'declined' };
+        const shownText = shownOf(job, body);
+        if (!shownText) return FAILED;
+        if (FINDS.has(job.kind) && /^not found\.?$/i.test(shownText)) return { ok: false, why: 'notfound' };
+        if (skippable(job) && /^skip\.?$/i.test(shownText)) return { ok: false, why: 'skipped' };
+        if (job.kind === 'tell' && /^nothing to send\.?$/i.test(shownText)) return { ok: false, why: 'empty' };
+        if (job.kind === 'reply' && /^nothing to suggest\.?$/i.test(shownText)) return { ok: false, why: 'empty' };
+        if (job.kind !== 'pledge' && wordCount(shownText) > MAX_WORDS[job.kind]) return FAILED;   // last-rules: a promise is never failed for its length
+        // A promise comes back with its lines, for the caller to read; anything else as the one line shown.
+        return { ok: true, text: job.kind === 'pledge' ? body : stopped(job, capped(job, OWN.has(job.kind) ? selfCorrected(shownText) : shownText)) };
+      };
 
-        const finish = (result: WriteResult) => {
-          if (finished) return;
-          finished = true;
-          hedge.abort();
-          for (const c of controllers) c.abort();
-          signal?.removeEventListener('abort', onCallerAbort);
-          resolve(signal?.aborted ? FAILED : result);
+      for (;;) {
+        let told = 0;   // the head lines of this request already handed to the caller
+        const heads = (list: [HeadKey, string][]) => {
+          for (; told < list.length; told++) hooks?.head?.(list[told][0], list[told][1]);
         };
-        const onCallerAbort = () => finish(FAILED);
-        signal?.addEventListener('abort', onCallerAbort, { once: true });
-
-        const read = (o: Extract<Outcome, { kind: 'done' }>): WriteResult => {
-          if (o.stop === 'refusal') return { ok: false, why: 'declined' };
-          const shown = shownOf(job, o.text);
-          if (!shown) return FAILED;
-          if (FINDS.has(job.kind) && /^not found\.?$/i.test(shown)) return { ok: false, why: 'notfound' };
-          if (skippable(job) && /^skip\.?$/i.test(shown)) return { ok: false, why: 'skipped' };
-          if (job.kind === 'tell' && /^nothing to send\.?$/i.test(shown)) return { ok: false, why: 'empty' };
-          if (job.kind === 'reply' && /^nothing to suggest\.?$/i.test(shown)) return { ok: false, why: 'empty' };
-          if (job.kind !== 'pledge' && wordCount(shown) > MAX_WORDS[job.kind]) return FAILED;
-          // A promise comes back with its lines, for the caller to read; anything else as the one line shown.
-          return { ok: true, text: job.kind === 'pledge' ? o.text : stopped(job, capped(job, OWN.has(job.kind) ? selfCorrected(shown) : shown)) };
-        };
-
-        const run = async (i: number): Promise<Outcome> => {
-          const ctrl = new AbortController();
-          controllers[i] = ctrl;
-          if (finished) ctrl.abort();
-          let retried = false;
-          for (;;) {
-            let text = '';
-            try {
-              const stream = opts.client.beta.messages.stream(params, { signal: ctrl.signal });
-              for await (const ev of stream) {
-                if (ctrl.signal.aborted || finished) return { kind: 'lost' };
-                if (ev.type !== 'content_block_delta' || ev.delta?.type !== 'text_delta' || !ev.delta.text) continue;
-                if (winner === null) {
-                  winner = i;
-                  hedge.abort();
-                  controllers.forEach((c, j) => { if (j !== i) c.abort(); });
-                } else if (winner !== i) {
-                  ctrl.abort();
-                  return { kind: 'lost' };
-                }
-                text += ev.delta.text;
-                const now = shownOf(job, text);
-                // An answer that may still turn out to be "Not found.", "Skip." or "Nothing to send." is held back until it cannot.
-                const lower = now.toLowerCase();
-                const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(lower);
-                const maybeSkip = skippable(job) && SKIP.startsWith(lower);
-                const maybeEmpty = (job.kind === 'tell' && NOTHING_TO_SEND.startsWith(lower)) || (job.kind === 'reply' && NOTHING_TO_SUGGEST.startsWith(lower));
-                // A correction of his own is never shown as it streams: the answer comes whole, corrected.
-                const correcting = OWN.has(job.kind) && mayCorrect(now);
-                if (now && now !== shown && !maybeNotFound && !maybeSkip && !maybeEmpty && !correcting) {
-                  shown = now;
-                  onWords(now);
-                }
-              }
-              if (ctrl.signal.aborted || finished) return { kind: 'lost' };
-              const final = await stream.finalMessage();
-              return { kind: 'done', text: text.trim(), stop: final.stop_reason };
-            } catch (e) {
-              if (ctrl.signal.aborted || finished) return { kind: 'lost' };
-              if (i === 0 && !retried && text === '' && winner === null && isRateLimit(e)) {
-                retried = true;
-                const { speed: _speed, ...standard } = params;
-                params = standard;
-                continue;
-              }
-              return { kind: 'error' };
-            }
+        const onText = (text: string) => {
+          const view = headed ? splitHead(text, false) : { heads: [], body: text, pending: false };
+          heads(view.heads);
+          if (view.pending) return;
+          const now = shownOf(job, view.body);
+          // An answer that may still turn out to be "Not found.", "Skip." or "Nothing to send." is held back until it cannot.
+          const lower = now.toLowerCase();
+          const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(lower);
+          const maybeSkip = skippable(job) && SKIP.startsWith(lower);
+          const maybeEmpty = (job.kind === 'tell' && NOTHING_TO_SEND.startsWith(lower)) || (job.kind === 'reply' && NOTHING_TO_SUGGEST.startsWith(lower));
+          // A correction of his own is never shown as it streams: the answer comes whole, corrected.
+          const correcting = OWN.has(job.kind) && mayCorrect(now);
+          if (now && now !== shown && !maybeNotFound && !maybeSkip && !maybeEmpty && !correcting) {
+            shown = now;
+            onWords(now);
           }
         };
-
-        const start = (i: number) => {
-          running++;
-          void run(i).then((o) => {
-            running--;
-            if (finished) return;
-            if (o.kind === 'done' && (o.stop === 'refusal' || o.text || winner === i)) return finish(read(o));
-            if (winner === i) return finish(FAILED);
-            if (running === 0) finish(o.kind === 'done' ? read(o) : FAILED);
-          });
-        };
-
-        start(0);
-        if (hedgeMs > 0) {
-          sleep(hedgeMs, hedge.signal).then(
-            () => { if (!finished && !hedge.signal.aborted && winner === null && running > 0) start(1); },
-            () => {},
-          );
-        }
-      });
+        const params = looking
+          ? { ...base, messages: [...messages], tools: [LOOK_TOOL], tool_choice: { type: looks >= MAX_LOOKS ? 'none' : 'auto' } }
+          : { ...base, messages: [...messages] };
+        const o = await hedged(params, onText, signal);
+        if (signal?.aborted || o.kind !== 'done') return FAILED;
+        const view = headed ? splitHead(o.text, true) : { heads: [], body: o.text, pending: false };
+        heads(view.heads);
+        const calls = o.stop === 'tool_use' && looking ? toolUses(o.content) : [];
+        if (calls.length === 0) return read(o, view.body);
+        // He looks: each call runs today's search of one chat, at most MAX_LOOKS for a message, and he goes on with what came back.
+        const results = await Promise.all(calls.map(async (call) => {
+          const input = lookInput(call.input);
+          if (looks >= MAX_LOOKS) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'No more looks for this message.' };
+          looks += 1;
+          if (!input) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: JSON.stringify({ INVALID_JSON: JSON.stringify(call.input ?? null) }) };
+          try {
+            return { type: 'tool_result', tool_use_id: call.id, content: await hooks!.look!(input.name, input.what) };
+          } catch {
+            return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'The look failed: nothing was found.' };
+          }
+        }));
+        if (signal?.aborted) return FAILED;
+        messages.push({ role: 'assistant', content: o.content }, { role: 'user', content: results });
+      }
     },
   };
 }

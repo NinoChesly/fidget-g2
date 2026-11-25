@@ -43,7 +43,12 @@ export interface Outcome {
   card?: boolean;               // a promise's card came up (`pledging`), and it was his own (quiet false) or a whisper's
   quiet?: boolean;
   replying?: string;            // the text of the message `replying` said the draft answers
+  replyingMore?: string[];      // the earlier ones `replying` said it answers too, oldest first
   answers?: string | null;      // the text of the message the draft answers, as the draft says
+  more?: string[];              // the earlier ones the draft answers too, oldest first
+  uses?: string[];              // what the draft took from other chats, by their texts
+  looked?: string[];            // whose chats he looked in while writing it (`step` looking), as the inbox names them
+  source?: string | null;       // an answer's source: the message under the tap
   suggested?: boolean;          // the draft's words are his suggestion
   arrived?: boolean;            // the draft is his suggestion for a new message nobody asked about
 }
@@ -285,6 +290,7 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
         o.end = e.quiet ? 'quiet' : 'answer';
         o.text = e.text;
         o.person = e.person?.name ?? o.person;
+        o.source = e.source?.text ?? null;
         break;
       }
       case 'unsure':
@@ -310,12 +316,20 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
         o.text = e.text;
         o.person = e.person.name;
         o.answers = e.answers?.text ?? null;
+        o.more = (e.more ?? []).map((b) => b.text);
+        o.uses = (e.uses ?? []).map((u) => u.text);
         o.suggested = e.suggested === true;
         o.arrived = e.arrived === true;
         break;
       }
-      case 'replying':
-        full(at).replying = e.message.text;
+      case 'replying': {
+        const o = full(at);
+        o.replying = e.message.text;
+        o.replyingMore = (e.more ?? []).map((b) => b.text);
+        break;
+      }
+      case 'step':
+        if (e.step === 'looking' && e.name) (full(at).looked ??= []).push(e.name);
         break;
       case 'incoming': {
         // Asked to reply with nothing to go on, their message comes up to be answered; one that just came in is no outcome.
@@ -351,13 +365,35 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
 
 const holdsAll = (text: string | null, holds: Holds) => holds.every((g) => g.some((w) => hasWord(text ?? '', w)));
 
-/** A draft in context: the message it answers (and `replying` before it), whether he proposed it, and nothing it must not hold. */
+const sameList = (a: string[] | undefined, b: string[]) => (a ?? []).length === b.length && b.every((x, i) => (a ?? [])[i] === x);
+
+/** Whether the messages a draft answers are exactly the ones expected, in `replying` and on the draft: the newest, and the earlier ones (none unless given). */
+export function answersRight(expect: Extract<Expect, { do: 'draft' }>, o: Outcome): boolean {
+  if (expect.answers === undefined) return true;
+  const more = expect.answers === null ? [] : expect.more ?? [];
+  return (o.answers ?? null) === expect.answers && (o.replying ?? null) === expect.answers && sameList(o.more, more) && sameList(o.replyingMore, more);
+}
+
+/** Whether he looked where expected (by first name), and the draft carries what it should have taken: the message, or nothing. */
+export function lookedRight(expect: { looks?: string; uses?: string | null }, o: Outcome): boolean {
+  if (expect.looks !== undefined && !(o.looked ?? []).some((n) => n.toLowerCase().startsWith(expect.looks!.toLowerCase()))) return false;
+  if (expect.uses === null && (o.uses ?? []).length > 0) return false;
+  return typeof expect.uses !== 'string' || (o.uses ?? []).includes(expect.uses);
+}
+
+/** A draft in context: the messages it answers (and `replying` before it), whether he proposed it, where he looked, and nothing it must not hold. */
 function inContext(expect: Extract<Expect, { do: 'draft' }>, o: Outcome): boolean {
-  if (expect.answers !== undefined && (o.answers ?? null) !== expect.answers) return false;
-  if (expect.answers !== undefined && (o.replying ?? null) !== expect.answers) return false;
+  if (!answersRight(expect, o)) return false;
   if (expect.suggested !== undefined && (o.suggested === true) !== expect.suggested) return false;
   if (expect.arrived !== undefined && (o.arrived === true) !== expect.arrived) return false;
+  if (!lookedRight(expect, o)) return false;
   return !(expect.lacks ?? []).some((w) => hasWord(o.text ?? '', w));
+}
+
+/** An answer's source under the tap, when one is expected, and where he looked, when that is expected. */
+function answerRight(expect: Extract<Expect, { do: 'answer' }>, o: Outcome): boolean {
+  if (expect.source !== undefined && o.source !== expect.source) return false;
+  return lookedRight(expect, o);
 }
 
 /** Whether the promise kept is the one expected: whose it is, the person, the time to the hour, and a card when asked for. */
@@ -419,7 +455,7 @@ function judgeLine(expect: Expect, got: Outcome[], before: string | null = null)
     case 'draft': {
       const o = got.find((x) => x.type === 'full' && x.end === expect.do);
       const change = expect.do === 'draft' ? expect.change : undefined;
-      const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, expect.holds) && (expect.do === 'answer' || inContext(expect, o)) && changedRight(o.text, change, before) : null;
+      const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, expect.holds) && (expect.do === 'answer' ? answerRight(expect, o) : inContext(expect, o)) && changedRight(o.text, change, before) : null;
       return { ok: right === true, lit, shown: o !== undefined, right, firstWordsMs: null };
     }
     case 'asked': {
@@ -666,9 +702,9 @@ function expected(e: Expect): string {
     case 'whisper':
       return `a whisper${holds}`;
     case 'answer':
-      return `a full answer${e.person ? ` for ${e.person}` : ''}${holds}`;
+      return `a full answer${e.person ? ` for ${e.person}` : ''}${holds}${e.source ? `, from "${e.source}"` : ''}${e.looks ? `, after a look in ${e.looks}'s chat` : ''}`;
     case 'draft':
-      return `a draft for ${e.person}${holds}${e.change?.lacks ? ` without ${e.change.lacks.join('/')}` : ''}${e.change?.shorter ? ', shorter than the one before' : ''}${e.send ? `, sent, with ${pledgeText(e.sent ?? null)} in it and ${pledgeText(e.reply ?? null)} in the answer` : ''}${draftContext(e)}`;
+      return `a draft for ${e.person}${holds}${e.change?.lacks ? ` without ${e.change.lacks.join('/')}` : ''}${e.change?.shorter ? ', shorter than the one before' : ''}${e.send ? `, sent, with ${pledgeText(e.sent ?? null)} in it and ${pledgeText(e.reply ?? null)} in the answer` : ''}${draftContext(e)}${e.more ? `, and earlier "${e.more.join('", "')}"` : ''}${e.looks ? `, looked up in ${e.looks}'s chat` : ''}${typeof e.uses === 'string' ? `, using "${e.uses}"` : e.uses === null ? ', using nothing' : ''}`;
     case 'pledge':
       return pledgeText(e);
     case 'asked':
@@ -703,7 +739,11 @@ function gotText(o: Outcome): string {
   const what = o.type === 'whisper' ? 'a whisper' : o.type === 'wake' ? 'a wake' : o.end === 'asked' ? 'their message brought up' : 'a full card';
   const end = o.end === null ? 'unfinished' : o.end === 'quiet' ? '' : `ending in ${o.end}`;
   const context = o.end !== 'draft' ? '' : `${o.suggested ? 'suggested, ' : ''}answering ${o.answers === null || o.answers === undefined ? 'nothing' : `"${o.answers}"`}${o.replying !== undefined && o.replying !== o.answers ? ` (replying said "${o.replying}")` : ''}`;
-  const parts = [what, o.late ? '(late)' : '', end, o.person ? `for ${o.person}` : '', o.text !== null ? `"${o.text}"` : '', context, o.firstWordsMs !== null ? `first words at ${o.firstWordsMs} ms` : ''];
+  const more = (o.more ?? []).length > 0 ? `and earlier "${o.more!.join('", "')}"` : '';
+  const looked = (o.looked ?? []).length > 0 ? `after a look in ${o.looked!.join(', ')}'s chat` : '';
+  const uses = (o.uses ?? []).length > 0 ? `using "${o.uses!.join('", "')}"` : '';
+  const source = o.end === 'answer' && o.source ? `from "${o.source}"` : '';
+  const parts = [what, o.late ? '(late)' : '', end, o.person ? `for ${o.person}` : '', o.text !== null ? `"${o.text}"` : '', context, more, looked, uses, source, o.firstWordsMs !== null ? `first words at ${o.firstWordsMs} ms` : ''];
   return parts.filter((p) => p !== '').join(' ');
 }
 
@@ -837,6 +877,11 @@ export interface ReplyCounts {
   tellMs: ReturnType<typeof summarize>;           // a message to send's first word, from its line
   written: { line: LineResult; text: string | null }[];   // every suggestion as written, to be read
   left: number; leftRead: number;                 // replies left to him: read so (a suggestion, or their message brought up)
+  looks: number; looksRight: number;              // lines whose answer is in another chat: the right fact, from the right message, looked up there
+  looksNone: number; looksNoneRight: number;      // looks that find nothing: no fact guessed (their message up, or what to tell them)
+  guessed: { line: LineResult; text: string | null }[];   // of those, a draft that came anyway
+  sources: number; sourcesRight: number;          // answers about messages whose source under the tap is checked
+  lookMs: ReturnType<typeof summarize>;           // a message that looks: its first word, from its line
   own: number; ownKept: number;                   // lines that give their own words: a draft that holds them
   ownElse: { line: LineResult; text: string | null }[];   // of those, a suggestion that says something else
 }
@@ -845,9 +890,11 @@ export function replyCounts(lines: LineResult[]): ReplyCounts {
   const c: ReplyCounts = {
     suggest: 0, suggestRight: 0, nothing: 0, nothingRight: 0, nothingDrafted: 0, tells: 0, tellsRight: 0, answers: 0, answersRight: 0,
     person: 0, personRight: 0, suggestionMs: summarize([]), tellMs: summarize([]), written: [], left: 0, leftRead: 0, own: 0, ownKept: 0, ownElse: [],
+    looks: 0, looksRight: 0, looksNone: 0, looksNoneRight: 0, guessed: [], sources: 0, sourcesRight: 0, lookMs: summarize([]),
   };
   const suggestionMs: number[] = [];
   const tellMs: number[] = [];
+  const lookMs: number[] = [];
   for (const l of lines) {
     if (l.kind !== 'reply') continue;
     const e = l.expect;
@@ -856,16 +903,30 @@ export function replyCounts(lines: LineResult[]): ReplyCounts {
       if (e.suggested) {
         c.suggest += 1;
         if (l.ok) c.suggestRight += 1;
-        if (draft?.firstWordsMs != null) suggestionMs.push(draft.firstWordsMs);
+        if (draft?.firstWordsMs != null && e.looks === undefined) suggestionMs.push(draft.firstWordsMs);
       } else {
         c.tells += 1;
         if (l.ok) c.tellsRight += 1;
-        if (draft?.firstWordsMs != null) tellMs.push(draft.firstWordsMs);
+        if (draft?.firstWordsMs != null && e.looks === undefined) tellMs.push(draft.firstWordsMs);
       }
       if (draft && e.answers !== undefined) {
         c.answers += 1;
-        if ((draft.answers ?? null) === e.answers && (draft.replying ?? null) === e.answers) c.answersRight += 1;
+        if (answersRight(e, draft)) c.answersRight += 1;
       }
+      if (typeof e.uses === 'string') {
+        c.looks += 1;
+        if (l.ok) c.looksRight += 1;
+        if (draft?.firstWordsMs != null) lookMs.push(draft.firstWordsMs);
+      }
+    }
+    if (e.do === 'answer' && e.looks !== undefined) {
+      c.looksNone += 1;
+      if (l.ok && !draft) c.looksNoneRight += 1;
+      if (draft) c.guessed.push({ line: l, text: draft.text });
+    }
+    if (e.do === 'answer' && e.source !== undefined) {
+      c.sources += 1;
+      if (l.ok) c.sourcesRight += 1;
     }
     if (draft?.suggested) c.written.push({ line: l, text: draft.text });
     if (e.do === 'asked' || (e.do === 'draft' && e.suggested === true)) {
@@ -893,12 +954,13 @@ export function replyCounts(lines: LineResult[]): ReplyCounts {
   }
   c.suggestionMs = summarize(suggestionMs);
   c.tellMs = summarize(tellMs);
+  c.lookMs = summarize(lookMs);
   return c;
 }
 
 function replySection(lines: LineResult[]): string[] {
   const c = replyCounts(lines);
-  if (c.suggest + c.nothing + c.tells === 0) return [];
+  if (c.suggest + c.nothing + c.tells + c.sources + c.looksNone === 0) return [];
   const share = (a: number, b: number) => (b === 0 ? Number.NaN : a / b);
   const verdict = (pass: boolean, b: number) => (b === 0 ? 'nothing to count' : pass ? 'meets the bar' : 'MISSES the bar');
   return [
@@ -908,7 +970,10 @@ function replySection(lines: LineResult[]): string[] {
     `- Left to him, and read so (a suggestion, or their message brought up): ${ofN(c.leftRead, c.left)} (bar: at least 9 in 10): ${verdict(share(c.leftRead, c.left) >= 0.9, c.left)}`,
     `- Said by the wearer, and kept as said (a draft that holds their words): ${ofN(c.ownKept, c.own)}; a suggestion that says something else: ${ofN(c.ownElse.length, c.own)} (bar: none): ${verdict(c.ownElse.length === 0, c.own)}${c.ownElse.map(({ line, text }) => ` ${line.scene} "${line.say}": "${text ?? ''}"`).join(';')}`,
     `- Messages to send in context right: ${ofN(c.tellsRight, c.tells)}`,
-    `- The message a draft answers right, with replying before it: ${ofN(c.answersRight, c.answers)}`,
+    `- The messages a draft answers right (the right ones, or none), with replying before it: ${ofN(c.answersRight, c.answers)} (bar: at least 9 in 10): ${verdict(share(c.answersRight, c.answers) >= 0.9, c.answers)}`,
+    `- Looks: the right fact from the right message, looked up there: ${ofN(c.looksRight, c.looks)} (bar: at least 9 in 10): ${verdict(share(c.looksRight, c.looks) >= 0.9, c.looks)}; looks that find nothing, nothing guessed: ${ofN(c.looksNoneRight, c.looksNone)}, a draft anyway: ${ofN(c.guessed.length, c.looksNone)} (bar: none): ${verdict(c.guessed.length === 0, c.looksNone)}${c.guessed.map(({ line, text }) => ` ${line.scene} "${line.say}": "${text ?? ''}"`).join(';')}`,
+    `- A message that looks, its first word: median ${fmt(c.lookMs.p50)} ms, slowest in ten ${fmt(c.lookMs.p90)} ms, slowest ${fmt(c.lookMs.max)} ms (n ${c.lookMs.n}; bar: median at most 3000 ms: ${verdict(c.lookMs.p50 <= 3000, c.lookMs.n)})`,
+    `- Answers about messages, the source under the tap right: ${ofN(c.sourcesRight, c.sources)}`,
     `- The person right: ${ofN(c.personRight, c.person)}`,
     `- A suggestion's first word: median ${fmt(c.suggestionMs.p50)} ms, slowest in ten ${fmt(c.suggestionMs.p90)} ms, slowest ${fmt(c.suggestionMs.max)} ms (n ${c.suggestionMs.n}; bar: median at most 1500 ms: ${verdict(c.suggestionMs.p50 <= 1500, c.suggestionMs.n)}). A message to send's: median ${fmt(c.tellMs.p50)} ms, slowest ${fmt(c.tellMs.max)} ms (n ${c.tellMs.n}).`,
     '', 'Every suggestion as written, to be read for anything invented:', '',

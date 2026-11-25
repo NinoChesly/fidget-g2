@@ -144,6 +144,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
       ['d1 20:50', 'me', 'Where should we meet before the match?'],
       ['d1 21:14', 'them', 'Meet by the station clock at 17:40'],
       ['d1 21:15', 'me', 'See you there'],
+      ['m50', 'them', 'Is Leo still doing game night on Sunday? What time?'],   // its answer is in Leo's chat: a reply he looks up
     ],
   },
   {
@@ -156,11 +157,12 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
       ['d6 19:05', 'me', 'Maybe later'],
       ['d5 22:30', 'them', 'That last round was wild'],
       ['d5 22:31', 'me', 'We almost had it'],
-      ['d4 18:10', 'them', 'Game night moved to Sunday, my place at six'],
-      ['d4 18:12', 'me', "I'll bring snacks"],
-      ['d3 13:00', 'them', 'Keep my headphones until Sunday, no hurry'],
-      ['d3 13:05', 'me', "Thanks, they're great"],
-      ['d3 13:06', 'them', 'Told you'],
+      // Yesterday, so that "Sunday" is the coming one on the days the sample is shown: four days back, it was already past.
+      ['d1 07:10', 'them', 'Game night moved to Sunday, my place at six'],
+      ['d1 07:12', 'me', "I'll bring snacks"],
+      ['d1 08:00', 'them', 'Keep my headphones until Sunday, no hurry'],
+      ['d1 08:05', 'me', "Thanks, they're great"],
+      ['d1 08:06', 'them', 'Told you'],
       ['d1 09:00', 'them', 'What are you bringing on Sunday?'],   // its answer is in the chat: a reply he can suggest from it
     ],
   },
