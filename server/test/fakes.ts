@@ -75,7 +75,10 @@ const pick = (key: string) => ({ choice: key, confidence: P, probabilities: { [k
 function personAnswer(question: JevQuestion | undefined, chat: string | undefined) {
   const key = (chat ?? 'none').replace(/\W/g, '_');
   const offered = question?.type === 'choice' && key in question.criteria;
-  return pick(offered ? key : 'none');
+  // Offered from the talk, a person's option is keyed by their name.
+  const name = SAMPLE_CHATS.find((c) => c.chat === chat)?.name;
+  const talk = name !== undefined && question?.type === 'choice' ? Object.keys(question.criteria).find((k) => k.startsWith('talk_') && question.criteria[k].includes(quoted(name))) : undefined;
+  return pick(offered ? key : talk ?? 'none');
 }
 
 /** What a scripted Jev answers to one call, read from the keys of the questions it is asked. */
@@ -161,6 +164,7 @@ function resultOf(job: WriteJob, s: WriteScript): WriteResult {
   if ((job.kind === 'ask' || job.kind === 'summary') && /^not found\.?$/i.test(text.trim())) return { ok: false, why: 'notfound' };
   if ((job.kind === 'whisper' || job.kind === 'pledge' || ('overheard' in job && job.overheard === true)) && /^skip\.?$/i.test(text.trim())) return { ok: false, why: 'skipped' };
   if (job.kind === 'tell' && /^nothing to send\.?$/i.test(text.trim())) return { ok: false, why: 'empty' };
+  if (job.kind === 'reply' && /^nothing to suggest\.?$/i.test(text.trim())) return { ok: false, why: 'empty' };
   return { ok: true, text };
 }
 
@@ -177,7 +181,7 @@ export function scriptedWriter(scripts: WriteScript | WriteScript[] = {}): Write
       jobs.push(job);
       if (s.hold) await new Promise<void>((resolve) => waiting.push(resolve));
       const result = resultOf(job, s);
-      // As the real writer does, words that end in "Skip." or "Nothing to send." are never handed over.
+      // As the real writer does, words that end in "Skip.", "Nothing to send." or "Nothing to suggest." are never handed over.
       const held = !result.ok && (result.why === 'skipped' || result.why === 'empty');
       if (!held) for (const w of s.words ?? []) onWords(w);
       return result;

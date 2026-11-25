@@ -85,6 +85,18 @@ describe('the scenes', () => {
     }
   });
 
+  it('have replies in context in both halves: suggestions from the talk and the chat, nothing to go on, messages in context, and who a line means', () => {
+    for (const h of ['tune', 'held'] as const) {
+      const said = of('reply').filter((s) => s.half === h).flatMap((s) => s.lines);
+      const suggestions = said.filter((l) => l.expect.do === 'draft' && l.expect.suggested === true);
+      expect(suggestions.length, h).toBeGreaterThanOrEqual(5);
+      expect(said.filter((l) => l.expect.do === 'asked').length, h).toBeGreaterThanOrEqual(2);
+      expect(said.filter((l) => l.expect.do === 'draft' && l.expect.suggested === false).length, h).toBeGreaterThanOrEqual(4);
+      expect(said.some((l) => l.expect.do === 'draft' && l.expect.answers === null), h).toBe(true);
+      expect(said.some((l) => l.expect.do === 'answer' && !/sophia|jonas|mia|anna|leo/i.test(l.say)), h).toBe(true);
+    }
+  });
+
   it('play every two-voice and television scene with both the wearer and another voice, and some with the wearer silent', () => {
     for (const s of [...of('friend')]) expect(new Set(s.lines.map((l) => l.voice))).toEqual(new Set(['wearer', 'friend']));
     for (const kind of ['tv', 'strangers'] as const) {

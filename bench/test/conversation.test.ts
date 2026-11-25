@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ClientMessage, Person } from '@fidget/shared';
-import { playScene, report, tally, type LineResult, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
+import { playScene, replyCounts, report, tally, type LineResult, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
 import type { Scene } from '../scenes.ts';
 import { FakeServer, type Reply } from './fake-server.ts';
 
@@ -55,6 +55,16 @@ function script(m: ClientMessage, reply: Reply): void {
       reply({ t: 'catch', kind: 'tell' }, 20);
       reply({ t: 'person', person: ANNA }, 30);
       return reply({ t: 'draft', id: 'd2', person: ANNA, text: "I'll bring the game tonight." }, 50);
+    case 'Reply to Mia.': {
+      const message = { from: 'Mia Korhonen', mine: false, at: '2026-11-25T11:48:00Z', text: 'Are you on your way?' };
+      reply({ t: 'catch', kind: 'tell' }, 20);
+      reply({ t: 'person', person: MIA }, 30);
+      reply({ t: 'replying', person: MIA, message }, 35);
+      reply({ t: 'words', text: 'Stuck in traffic,' }, 40);
+      return reply({ t: 'draft', id: 'd3', person: MIA, text: 'Stuck in traffic, twenty minutes.', answers: message, suggested: true }, 50);
+    }
+    case 'Answer Anna.':
+      return reply({ t: 'incoming', person: ANNA, message: { from: 'Anna Virtanen', mine: false, at: '2026-11-25T11:35:00Z', text: 'Are we still on for 6 tonight?' }, gist: null, asked: true }, 40);
     case 'Could you pass the salt?':
       reply({ t: 'whisper', asked: m.text }, 30);
       reply({ t: 'words', text: 'Salt.' }, 40);
@@ -166,6 +176,29 @@ describe('playing a scene', () => {
     expect(r.lines[0].pledges.map((p) => [p.source, p.got?.from ?? null])).toEqual([['talk', null], ['sent', 'sent'], ['message', null]]);
     expect(r.lines[0]).toMatchObject({ ok: true, lit: true });
   }, 20_000);
+
+  it('reads a suggestion with the message it answers, and their message brought up with nothing to go on, and counts them', async () => {
+    const suggests: Scene = { id: 'r', kind: 'reply', half: 'tune', lines: [
+      { voice: 'wearer', pause: 0, say: 'Reply to Mia.', expect: { do: 'draft', person: 'Mia Korhonen', holds: [['traffic']], answers: 'Are you on your way?', suggested: true, lacks: ['boathouse'] } },
+    ] };
+    const r = await play(suggests);
+    expect(r.lines[0]).toMatchObject({ ok: true, shown: true, right: true });
+    expect(r.lines[0].got[0]).toMatchObject({ end: 'draft', replying: 'Are you on your way?', answers: 'Are you on your way?', suggested: true });
+    await server?.close();
+    const wrong = await play({ ...suggests, lines: [{ ...suggests.lines[0], expect: { do: 'draft', person: 'Mia Korhonen', holds: [['traffic']], answers: null, suggested: false } }] });
+    expect(wrong.lines[0]).toMatchObject({ ok: false, shown: true, right: false });
+    await server?.close();
+    const asked = await play({ id: 'a', kind: 'reply', half: 'tune', lines: [{ voice: 'wearer', pause: 0, say: 'Answer Anna.', expect: { do: 'asked', person: 'Anna Virtanen', answers: 'Are we still on for 6 tonight?', holds: [] } }] });
+    expect(asked.lines[0]).toMatchObject({ ok: true, shown: true, right: true });
+    const c = replyCounts([...r.lines, ...asked.lines]);
+    expect(c).toMatchObject({ suggest: 1, suggestRight: 1, nothing: 1, nothingRight: 1, nothingDrafted: 0, answers: 1, answersRight: 1, person: 2, personRight: 2 });
+    expect(c.suggestionMs.n).toBe(1);
+    const text = report([r, asked], { url: 'ws://x', at: 'x', quietMs: 250 });
+    expect(text).toContain('### Replies in context');
+    expect(text).toMatch(/Suggestions right .*: 1 of 1 \(bar: at least 9 in 10\): meets the bar/);
+    expect(text).toContain('"Reply to Mia.": "Stuck in traffic, twenty minutes."');
+    expect(text).not.toContain(EM_DASH);
+  });
 
   it('records an error when no session opens', async () => {
     const r = await playScene({ id: 'x', kind: 'D', half: 'tune', lines: [] }, { url: 'ws://127.0.0.1:9/session', quietMs: 10, tailMaxMs: 10, zone: 'UTC', openTries: 1 });

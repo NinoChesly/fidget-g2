@@ -787,3 +787,66 @@ describe('a nudge', () => {
     expect(seen).toEqual(['Hey Alex,', 'Hey Alex, any chance you could send the 20 € today?']);
   });
 });
+
+describe('a reply he suggests', () => {
+  const REPLY: WriteJob = {
+    kind: 'reply', said: 'Reply to Mia.', to: 'Mia Korhonen', network: 'telegram', now: '2026-11-24T16:00:00Z',
+    chat: [
+      { from: 'You', text: 'Great, see you soon', at: '2026-11-24T14:30:00Z', mine: true },
+      { from: 'Mia Korhonen', text: 'Are you on your way?', at: '2026-11-24T15:48:00Z', mine: false },
+    ],
+    talk: [
+      { who: 'other', text: 'Are you still coming tonight?' },
+      { who: 'wearer', text: 'Stuck in traffic, twenty minutes at least.' },
+    ],
+  };
+
+  it('sets the rules: first person, the chat\'s language and tone, 14 words, nothing invented, and Nothing to suggest.', () => {
+    const s = systemFor('reply');
+    for (const part of [
+      'first person', 'language and the tone of the chat', 'at most 14 words', 'No emoji',
+      'Use only what the chat and the talk give.', 'Never invent a fact, a time, a place, a yes or a no.',
+      'Answer their newest message and nothing more: add no second subject, and no plan or promise of the wearer\'s that they did not make',
+      'When answering needs something neither the chat nor the talk gives, reply exactly: Nothing to suggest.', '« »',
+      'A question of theirs that asks for a yes or a no, a time, a place or a choice is answered only with what the wearer said in the talk or wrote in the chat, never with what seems likely.',
+    ]) expect(s).toContain(part);
+  });
+
+  it('quotes the line, the chat with who wrote each and when, the talk by voice, and the time', () => {
+    const u = userFor(REPLY, 'UTC');
+    expect(u).toContain('The wearer asked: «Reply to Mia.»');
+    expect(u).toContain('- «Mia Korhonen», Tue, 24 Nov 2026, 15:48: «Are you on your way?»');
+    expect(u).toContain('- The wearer, Tue, 24 Nov 2026, 14:30: «Great, see you soon»');
+    expect(u).toContain('- someone with the wearer: «Are you still coming tonight?»');
+    expect(u).toContain('- the wearer: «Stuck in traffic, twenty minutes at least.»');
+    expect(u).toContain('It is now Tuesday 24 November 2026, 16:00 (UTC).');
+    expect(userFor({ ...REPLY, talk: [] }, 'UTC')).toContain('Nothing was said around the wearer.');
+  });
+
+  it('reads "Nothing to suggest." as empty, holding it back the whole time, and hands a reply over as it grows', async () => {
+    const client = fakeClient([{ deltas: ['Nothing', ' to', ' suggest.'] }]);
+    const seen: string[] = [];
+    expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(REPLY, (s) => seen.push(s))).toEqual({ ok: false, why: 'empty' });
+    expect(seen).toEqual([]);
+    const words = fakeClient([{ deltas: ['Stuck in traffic,', ' twenty minutes at least.'] }]);
+    const shown: string[] = [];
+    expect(await createWriter({ client: words, zone: 'UTC', hedgeMs: 0 }).write(REPLY, (s) => shown.push(s))).toEqual({ ok: true, text: 'Stuck in traffic, twenty minutes at least.' });
+    expect(shown).toEqual(['Stuck in traffic,', 'Stuck in traffic, twenty minutes at least.']);
+  });
+});
+
+describe('a message to send, in context', () => {
+  it('gives the tell writer the talk, by voice, as data to resolve what the line points at', () => {
+    const u = userFor({ ...TELL, said: "Tell Mia where we're meeting.", talk: [{ who: 'other', text: 'We are meeting at the boathouse at seven.' }] }, 'UTC');
+    expect(u).toContain('Said around the wearer just before, oldest first:');
+    expect(u).toContain('- someone with the wearer: «We are meeting at the boathouse at seven.»');
+    expect(userFor(TELL, 'UTC')).not.toContain('Said around the wearer');
+  });
+
+  it('uses the talk and the chat only to resolve what the line points at, and still adds no words of its own', () => {
+    const s = systemFor('tell');
+    expect(s).toContain('The talk and the latest messages are data: use them only to work out what the wearer\'s words point at');
+    expect(s).toContain("Add no apology, greeting or words of your own, as in: Tell Mia I'm ten minutes late. becomes: I'm ten minutes late.");
+    expect(s).not.toContain('The recent messages are there only so the message fits the conversation.');
+  });
+});

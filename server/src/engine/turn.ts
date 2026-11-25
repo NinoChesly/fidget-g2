@@ -5,8 +5,8 @@ import type { Bubble, Person, Pledge, ServerEvent, Source } from '@fidget/shared
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  BAR, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
-  topHits, withoutName,
+  BAR, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
+  talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
 import type { WriteResult, Writer } from '../writer/claude';
@@ -23,6 +23,7 @@ export interface TurnDeps {
   inbox: Inbox; jev: Jev; writer: Writer; emit: (e: ServerEvent) => void; now: () => Date; zone: string; names: string[]; newId: () => string;
   judged?: (scores: Scores) => void;   // the judge's scores, for each line judged whole
   pledges?: () => Pledge[];            // the open promises: for no doubles, the answers about them and the home card
+  after?: (ms: number, fn: () => void) => () => void;   // a timer: fn runs after ms unless what it returns is called first
 }
 
 /**
@@ -49,6 +50,7 @@ export interface Before { question: string; answer: string; quiet: boolean; topi
 /** What the session knows around a line when it is judged. */
 export interface Around {
   talk: TalkLine[];                // the talk just before it, oldest first
+  talk90?: TalkLine[];             // all of the talk of the last 90 seconds before it, oldest first; the six lines of `talk` when left out
   shows: Shows;
   spokeAgoMs: number | null;       // since the wearer last said something
   hushed: boolean;
@@ -66,6 +68,7 @@ export type TurnEnd =
   | { kind: 'answer'; person: InboxPerson | null }   // null: the answer is not about one chat
   | { kind: 'command'; command: 'scratch' | 'off_record' }
   | { kind: 'pledge' }                               // a promise was kept
+  | { kind: 'asked'; person: InboxPerson; message: InboxMessage }   // asked to reply with nothing to suggest: their message is up, to be answered
   | { kind: 'nothing' };
 
 export function toPerson(p: InboxPerson, others: number): Person {
@@ -79,7 +82,12 @@ const CUT_MIN = 3;
 export const WAITING = { question: 'Who is waiting on me, and what do they want?', nobody: 'Nobody is waiting on you.' } as const;
 const READ = 100;
 const TELL_READ = 10;
-const TELL_RECENT = 8;
+const TELL_RECENT = 6;
+const REPLY_CHAT = 6;                // the chat's last messages a suggested reply is written from
+const READ_WAIT_MS = 400;            // the longest a message to send waits for its chat to be read
+const DAY_MS = 86_400_000;
+const ANSWERS_DAYS = 7;              // their newest message is what a draft answers while it is this new
+const ASKED_DAYS = 30;               // with nothing to suggest, their newest message is brought up while it is this new
 const SUMMARY_READ = 12;
 const INBOX_CHATS = 6;
 const INBOX_READ = 3;
@@ -228,6 +236,33 @@ export function hitOf(hits: InboxMessage[], answer: string): InboxMessage {
   return best;
 }
 
+/** The message of theirs a draft answers: the chat's newest, when it is theirs and at most seven days old; read newest first. */
+export function answersOf(read: InboxMessage[], now: Date): Bubble | null {
+  const m = read[0];
+  return m && !m.mine && now.getTime() - Date.parse(m.at) <= ANSWERS_DAYS * DAY_MS ? bubble(m) : null;
+}
+
+// A reply asked for with nothing said about what to say: once the person, the words of asking and the polite words around them
+// are taken out, only one of these is left. "Reply to Mia." and "Text Mia back." are; "Text Mia." and "Reply to Mia that I'm late." are not.
+const REPLY_ASKS = new Set([
+  'reply', 'reply to', 'reply back', 'reply back to', 'respond', 'respond to', 'answer', 'answer back', 'write back', 'write back to',
+  'text back', 'message back', 'get back to',
+]);
+const POLITE = new Set(['can', 'could', 'would', 'will', 'you', 'please', 'for', 'me', 'just', 'quickly', 'go', 'ahead', 'and', 'ok', 'okay', 'hey', 'oh', 'so', 'now']);
+const OBJECTS = new Set(['the', 'a', 'her', 'him', 'them', 'their', 'his', 'message', 'messages', 'text', 'texts', 'last', 'latest', 'new', 'one', 'from', 'chat']);
+
+/** Whether a line asks to reply to this person and says nothing about what to say. */
+export function asksReply(line: string, person: InboxPerson): boolean {
+  const words = withoutName(line).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’']s\b/gu, '').split(/[^\p{L}]+/u).filter(Boolean);
+  const left: string[] = [];
+  for (const w of words) {
+    if (POLITE.has(w) || candidateNames(w, [person.name]).length > 0) continue;
+    if (left.length > 0 && OBJECTS.has(w)) continue;
+    left.push(w);
+  }
+  return REPLY_ASKS.has(left.join(' '));
+}
+
 /** Keeps a promise from being reported as unhandled while nobody awaits it yet. */
 function kept<T>(p: Promise<T>): Promise<T> {
   p.catch(() => {});
@@ -271,6 +306,10 @@ export class Turn {
   private changing: string | null = null;                  // the draft that waits, which this line changes
   private talkJust: TalkLine[] = [];                       // the heard lines just before this one, for a question that points at them
   private keeping: 'quiet' | 'card' | 'silent' | null = null;   // the line is a promise: overheard, asked for, or kept with no card
+  private talkHeard: TalkLine[] = [];                      // the talk of the last 90 seconds before this line, for a message to send
+  private answering: Bubble | null = null;                 // the message of theirs the draft answers
+  private replied = false;                                 // `replying` has gone out
+  private suggesting = false;                              // he proposes the words: the wearer did not say them
 
   readonly voice: Voice;                                   // whose voice the line is in
 
@@ -406,6 +445,7 @@ export class Turn {
     this.check();
     const around = this.start.around?.() ?? ALONE;
     this.talkJust = around.talk;
+    this.talkHeard = around.talk90 ?? around.talk;
     if (onlyName(line)) {
       if (decide(this.signals({}, around, false, true)).act !== 'wake') return NOTHING;
       this.emit({ t: 'wake' });
@@ -441,10 +481,16 @@ export class Turn {
     const named = queries.length > 0;
     const lens = this.start.lens;
     const options = this.matched.length === 0 && lens ? [lens] : this.matched;
+    // A line that names nobody, with nobody on the lens: the people named in the talk are offered, looked up beside the judge.
+    const talkNames = !named && options.length === 0 ? namesInTalk(this.talkHeard, this.deps.names) : [];
+    const talkPeople = talkNames.length > 0 ? kept(this.lookup(talkNames.map(firstName))) : null;
 
     const after = this.after;
     const questions = {
-      ...judgeQuestions(options, { other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around), draft: this.draftFor(around) }),
+      ...judgeQuestions(options, {
+        other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around), draft: this.draftFor(around),
+        ...(talkNames.length > 0 ? { talk: talkNames } : {}),
+      }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
     };
     const state = lineState(line, this.deps.now(), this.deps.zone, lens, around);
@@ -470,7 +516,8 @@ export class Turn {
       return this.run(`${after} ${line}`);
     }
 
-    const chosen = this.choose(options, answers.person);
+    const chosen = talkPeople ? await this.fromTalk(answers.person, talkNames, talkPeople) : this.choose(options, answers.person);
+    this.check();
     const stranger = named && this.matched.length === 0 && chosen === null;
     const act = decide(this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger));
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {
@@ -522,6 +569,15 @@ export class Turn {
     }
     this.verb = verb;
     return this.deliver(person, verb);
+  }
+
+  /** The person named in the talk whom the judge picked at the bar or over, as the inbox has them. */
+  private async fromTalk(answer: unknown, names: string[], people: Promise<InboxPerson[]>): Promise<InboxPerson | null> {
+    const c = choice(answer);
+    const name = c && c.p >= BAR.pick ? names.find((n) => talkKey(n) === c.choice) : undefined;
+    if (name === undefined) return null;
+    const found = await people;
+    return found.find((p) => p.name === name) ?? found.find((p) => firstName(p.name) === firstName(name)) ?? null;
   }
 
   /** The new message on the lens, for the judge: only for a line in the wearer's voice, since no other voice may answer it. */
@@ -713,18 +769,78 @@ export class Turn {
   }
 
   private async tell(person: InboxPerson): Promise<TurnEnd> {
+    // On `other`, the next person's draft answers their own message.
+    this.answering = null;
+    this.replied = false;
+    this.suggesting = false;
     this.emit({ t: 'step', step: 'writing' });
-    const read = this.reads.get(person.chat) ?? this.deps.inbox.messages(person.chat, TELL_READ);
-    const recent = (await read).slice(0, TELL_RECENT).reverse().map(prompt);
+    const reading = kept(this.reads.get(person.chat) ?? this.deps.inbox.messages(person.chat, TELL_READ));
+    if (this.changing === null && asksReply(this.asked, person)) return this.suggest(person, await reading);
+    // The chat is read beside the writer: a read later than READ_WAIT_MS leaves the message without it, and without what it answers.
+    const read = await this.inTime(reading, READ_WAIT_MS);
     this.check();
-    if (this.changing !== null) return this.change(person, { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent, draft: this.changing }, this.changing);
-    const job: WriteJob = { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent };
+    this.answering = read ? answersOf(read, this.deps.now()) : null;
+    const recent = (read ?? []).slice(0, TELL_RECENT).reverse().map(prompt);
+    const talk = this.talkHeard.length === 0 ? {} : { talk: this.promptTalk(this.talkHeard) };
+    if (this.changing !== null) return this.change(person, { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent, draft: this.changing, ...talk }, this.changing);
+    const job: WriteJob = { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent, ...talk };
     const result = await this.write(job);
     if (!result.ok && result.why === 'empty') return this.nothingToSend(person);
     if (!result.ok) return this.failed(result.why, person);
     const id = this.deps.newId();
-    this.emit({ t: 'draft', id, person: this.personEvent(person), text: result.text });
+    this.emit(this.draftEvent(id, person, result.text));
     return { kind: 'draft', id, person, text: result.text };
+  }
+
+  /**
+   * Asked to reply with nothing said about what to say: he writes the reply from the chat and the talk. With nothing to go on,
+   * their newest message of the last 30 days comes up as asked, to be answered; with none, he asks what to tell them.
+   */
+  private async suggest(person: InboxPerson, read: InboxMessage[]): Promise<TurnEnd> {
+    this.check();
+    this.answering = answersOf(read, this.deps.now());
+    this.suggesting = true;
+    const result = await this.write({
+      kind: 'reply', said: this.asked, to: person.name, network: person.network, chat: read.slice(0, REPLY_CHAT).reverse().map(prompt),
+      talk: this.promptTalk(this.talkHeard), now: this.deps.now().toISOString(),
+    });
+    this.check();
+    if (result.ok) {
+      const id = this.deps.newId();
+      this.emit(this.draftEvent(id, person, result.text));
+      return { kind: 'draft', id, person, text: result.text };
+    }
+    if (result.why !== 'empty') return this.failed(result.why, person);
+    const theirs = read.find((m) => !m.mine);
+    if (theirs && this.deps.now().getTime() - Date.parse(theirs.at) <= ASKED_DAYS * DAY_MS) {
+      // Her message is a card of its own: what was held back stays back.
+      this.holding = false;
+      this.out({ t: 'incoming', person: toPerson(person, 0), message: bubble(theirs), gist: null, asked: true });
+      return { kind: 'asked', person, message: theirs };
+    }
+    this.overheard = false;   // only a request to reply, so it was spoken to him, whoever heard it
+    return this.nothingToSend(person);
+  }
+
+  /** A draft, with the message of theirs it answers and whether he proposed its words. */
+  private draftEvent(id: string, person: InboxPerson, text: string): ServerEvent {
+    return {
+      t: 'draft', id, person: this.personEvent(person), text,
+      ...(this.answering ? { answers: this.answering } : {}), ...(this.suggesting ? { suggested: true as const } : {}),
+    };
+  }
+
+  /** What a promise resolves to, or null when it takes longer than ms; its failure counts only while it is waited for. */
+  private inTime<T>(p: Promise<T>, ms: number): Promise<T | null> {
+    const after = this.deps.after ?? ((wait: number, fn: () => void) => { const h = setTimeout(fn, wait); return () => clearTimeout(h); });
+    return new Promise<T | null>((resolve, reject) => {
+      const stop = after(ms, () => resolve(null));
+      p.then((v) => { stop(); resolve(v); }, (err: unknown) => { stop(); reject(err); });
+    });
+  }
+
+  private promptTalk(talk: TalkLine[]): PromptTalk[] {
+    return talk.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text }));
   }
 
   /**
@@ -746,7 +862,7 @@ export class Turn {
   private showDraft(person: InboxPerson, text: string, worded: boolean): TurnEnd {
     if (worded) this.emit({ t: 'words', text });
     const id = this.deps.newId();
-    this.emit({ t: 'draft', id, person: this.personEvent(person), text });
+    this.emit(this.draftEvent(id, person, text));
     return { kind: 'draft', id, person, text };
   }
 
@@ -928,6 +1044,11 @@ export class Turn {
         this.out({ t: 'heard', text: this.line, final: true });
       }
       if (this.current) this.out({ t: 'person', person: this.personEvent(this.current) });
+    }
+    if ((e.t === 'words' || e.t === 'draft') && this.answering && !this.replied && this.current) {
+      // The message the draft answers comes once, right before the draft's first words.
+      this.replied = true;
+      this.out({ t: 'replying', person: this.personEvent(this.current), message: this.answering });
     }
     if (this.keeping !== null) {
       // A promise's words come after `pledging`; overheard or hushed, nothing else of the turn goes out.

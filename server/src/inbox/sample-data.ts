@@ -161,6 +161,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
       ['d3 13:00', 'them', 'Keep my headphones until Sunday, no hurry'],
       ['d3 13:05', 'me', "Thanks, they're great"],
       ['d3 13:06', 'them', 'Told you'],
+      ['d1 09:00', 'them', 'What are you bringing on Sunday?'],   // its answer is in the chat: a reply he can suggest from it
     ],
   },
   {

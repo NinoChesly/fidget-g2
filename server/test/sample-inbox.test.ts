@@ -54,7 +54,7 @@ describe('the sample inbox', () => {
   it('lists the most recent chats first, with how many came after the wearer last wrote', async () => {
     const inbox = createSampleInbox(now);
     expect((await inbox.recent(6)).map((p) => [p.chat, p.unread])).toEqual([
-      ['s_mia', 3], ['s_anna', 1], ['s_sophia', 1], ['s_jonas', 0], ['s_leo', 1], ['s_sofia', 1],
+      ['s_mia', 3], ['s_anna', 1], ['s_sophia', 1], ['s_jonas', 0], ['s_leo', 2], ['s_sofia', 1],
     ]);
     expect((await inbox.recent(2)).map((p) => p.chat)).toEqual(['s_mia', 's_anna']);
     expect((await inbox.recent(6))[0]).toEqual({ name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', lastAt: '2026-11-24T15:48:00.000Z', unread: 3 });

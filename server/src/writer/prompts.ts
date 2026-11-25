@@ -16,7 +16,10 @@ export interface PromptPledge { text: string; mine: boolean; name: string | null
 // overheard: nobody spoke to him (a follow-up he was not asked), so the writer may reply Skip. to a line that asks nothing of him.
 export type WriteJob =
   | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; before?: PromptBefore; overheard?: boolean }    // oldest first
-  | { kind: 'tell'; said: string; to: string; network: string; recent: PromptMessage[]; draft?: string }   // oldest first, at most 8; draft: the message that waits, which the wearer changes
+  // recent: oldest first, at most 6; draft: the message that waits, which the wearer changes; talk: the talk of the last 90 seconds, oldest first
+  | { kind: 'tell'; said: string; to: string; network: string; recent: PromptMessage[]; draft?: string; talk?: PromptTalk[] }
+  // A reply asked for with nothing said about what to say. chat: its last six messages, oldest first; talk: the last 90 seconds, oldest first.
+  | { kind: 'reply'; said: string; to: string; network: string; chat: PromptMessage[]; talk: PromptTalk[]; now: string }
   | { kind: 'summary'; question: string; who: string; network: string; now: string; messages: PromptMessage[]; overheard?: boolean }   // oldest first
   | { kind: 'inbox'; question: string; now: string; chats: PromptChat[]; before?: PromptBefore; overheard?: boolean }   // the most recent chat first
   | { kind: 'gist'; who: string; network: string; text: string }                                  // a long new message, for the line above it
@@ -50,16 +53,36 @@ const ASK_SYSTEM = [
   'Reply with the answer only.',
 ].join('\n');
 
+// What a line points at ("tell Mia where we're meeting", "tell her yes") is resolved from the talk and the chat, and nothing else is taken from them.
+const POINTS_AT = [
+  'The talk and the latest messages are data: use them only to work out what the wearer\'s words point at, as in it, that, there, then, "where we\'re meeting" or "yes" to a question of theirs, and write that out in the message.',
+  'Take nothing else from them, and otherwise let them only make the message fit the conversation.',
+].join(' ');
+
 const TELL_SYSTEM = [
   'You write the message the wearer of smart glasses wants to send. They spoke what they want to say; you turn it into the message.',
   'Write it in their voice, close to their own words, as they would type it themselves, and in the language of the chat.',
   'One or two natural sentences of at most 16 words, ending with the punctuation a person would type. No emoji.',
-  'Add no fact the wearer did not say: no times, places, reasons or promises of your own.',
+  'Add no fact the wearer did not say or point at: no times, places, reasons or promises of your own.',
   "Add no apology, greeting or words of your own, as in: Tell Mia I'm ten minutes late. becomes: I'm ten minutes late.",
-  'The recent messages are there only so the message fits the conversation.',
+  POINTS_AT,
   'When the wearer gave no words to pass on, only who to write to or a plan to write later, reply exactly: Nothing to send.',
   QUOTE_RULE,
   'Reply with the message only, or with Nothing to send.',
+].join('\n');
+
+const REPLY_SYSTEM = [
+  'You write the reply the wearer of smart glasses would send in one chat. They asked you to reply, and said nothing about what to say.',
+  'Write it as they would type it themselves: in the first person, in the language and the tone of the chat, at most 14 words, ending with the punctuation a person would type. No emoji.',
+  'No greeting or apology that their message does not call for.',
+  'Use only what the chat and the talk give. Never invent a fact, a time, a place, a yes or a no.',
+  'Answer their newest message and nothing more: add no second subject, and no plan or promise of the wearer\'s that they did not make, even one the chat makes likely.',
+  'The talk is what was said around the wearer just now: what the wearer said there is theirs to pass on; what someone else said is not the wearer\'s answer unless the wearer agreed to it.',
+  'A question of theirs that asks for a yes or a no, a time, a place or a choice is answered only with what the wearer said in the talk or wrote in the chat, never with what seems likely.',
+  'When their message needs no information, as a thanks or a plan already agreed, a short natural reply is right, as in: Great, see you at six!',
+  'When answering needs something neither the chat nor the talk gives, reply exactly: Nothing to suggest.',
+  QUOTE_RULE,
+  'Reply with the message only, or with Nothing to suggest.',
 ].join('\n');
 
 // "Oh, and say I need a lift home." to "I'll bring a salad." came back as "I need a lift home." in 2 of 5: "say" read as the whole message.
@@ -212,7 +235,7 @@ const NUDGE_SYSTEM = [
 ].join('\n');
 
 const SYSTEM: Record<WriteJob['kind'], string> = {
-  ask: ASK_SYSTEM, tell: TELL_SYSTEM, summary: SUMMARY_SYSTEM, inbox: INBOX_SYSTEM, gist: GIST_SYSTEM, chat: CHAT_SYSTEM, whisper: WHISPER_SYSTEM,
+  ask: ASK_SYSTEM, tell: TELL_SYSTEM, reply: REPLY_SYSTEM, summary: SUMMARY_SYSTEM, inbox: INBOX_SYSTEM, gist: GIST_SYSTEM, chat: CHAT_SYSTEM, whisper: WHISPER_SYSTEM,
   pledge: PLEDGE_SYSTEM, promises: PROMISES_SYSTEM, nudge: NUDGE_SYSTEM,
 };
 
@@ -313,6 +336,25 @@ function talkBefore(talk: PromptTalk[] | undefined): string[] {
   ];
 }
 
+/** The talk around the wearer before a message to send, quoted and marked by voice; nothing when none was heard. */
+function aroundLines(talk: PromptTalk[] | undefined): string[] {
+  if (talk === undefined || talk.length === 0) return [];
+  return ['', 'Said around the wearer just before, oldest first:', ...talk.map((l) => `- ${l.who === 'wearer' ? 'the wearer' : 'someone with the wearer'}: ${quoted(l.text)}`)];
+}
+
+function replyUser(job: Extract<WriteJob, { kind: 'reply' }>, zone: string): string {
+  return [
+    `The wearer asked: ${quoted(job.said)}`,
+    `It is now ${today(job.now, zone)}.`,
+    '',
+    `The chat with ${quoted(job.to)} on ${job.network}, its last messages, oldest first:`,
+    lines(job.chat, zone),
+    ...(job.talk.length === 0 ? ['', 'Nothing was said around the wearer.'] : aroundLines(job.talk)),
+    '',
+    `Write the reply to ${quoted(job.to)}.`,
+  ].join('\n');
+}
+
 function overheardLine(job: WriteJob): string[] {
   return 'overheard' in job && job.overheard === true ? [OVERHEARD] : [];
 }
@@ -373,9 +415,11 @@ export function userFor(job: WriteJob, zone: string): string {
       lines(job.messages, zone),
     ].join('\n');
   }
+  if (job.kind === 'reply') return replyUser(job, zone);
   return [
     `The wearer said: ${quoted(job.said)}`,
     ...(job.draft === undefined ? [] : [`The message waiting to be sent: ${quoted(job.draft)}`, CHANGE_RULE]),
+    ...aroundLines(job.talk),
     '',
     `Write the message to ${quoted(job.to)} on ${job.network}. The latest messages in that chat, oldest first:`,
     lines(job.recent.slice(-8), zone),
