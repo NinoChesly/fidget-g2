@@ -102,7 +102,7 @@ async function main(): Promise<void> {
   if (new URLSearchParams(location.search).get('gallery') === '1') return gallery();
   let controller: Controller | null = null;
   const actions = {
-    say: (text: string) => controller?.say(text),
+    say: (text: string, who?: 'self' | 'other') => controller?.say(text, who),
     setKey: (key: string | null) => void controller?.setKey(key),
     setListen: (mode: 'always' | 'hold') => void controller?.setListen(mode),
     setVoices: (mode: 'all' | 'mine') => void controller?.setVoices(mode),
