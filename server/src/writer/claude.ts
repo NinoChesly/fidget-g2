@@ -48,6 +48,21 @@ function wordCount(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
 
+/** The inbox and what is new are at most this many words on the lens. */
+const CAPPED: Partial<Record<WriteJob['kind'], number>> = { summary: 16, inbox: 16 };
+const CLAUSE_MIN = 4;   // the fewest words a cut answer keeps
+
+/** An answer over its cap, cut after the last clause that ends within it; as written when none does. */
+function capped(job: WriteJob, text: string): string {
+  const cap = CAPPED[job.kind];
+  const words = text.split(/\s+/).filter(Boolean);
+  if (cap === undefined || words.length <= cap) return text;
+  for (let i = cap - 1; i >= CLAUSE_MIN - 1; i--) {
+    if (/[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ').replace(/[;:]$/u, '.');
+  }
+  return text;
+}
+
 function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) return resolve();
@@ -120,7 +135,7 @@ export function createWriter(opts: {
           if (skippable(job) && /^skip\.?$/i.test(o.text)) return { ok: false, why: 'skipped' };
           if (job.kind === 'tell' && /^nothing to send\.?$/i.test(o.text)) return { ok: false, why: 'empty' };
           if (wordCount(o.text) > MAX_WORDS[job.kind]) return FAILED;
-          return { ok: true, text: o.text };
+          return { ok: true, text: capped(job, o.text) };
         };
 
         const run = async (i: number): Promise<Outcome> => {

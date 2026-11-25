@@ -300,6 +300,18 @@ describe('the writer', () => {
     expect(await write(INBOX, words(41))).toEqual({ ok: false, why: 'failed' });
   });
 
+  it('cuts a summary or an inbox answer over 16 words at the last clause that ends within them', async () => {
+    const write = (job: WriteJob, text: string) => createWriter({ client: fakeClient([{ deltas: [text] }]), zone: 'UTC', hedgeMs: 0 }).write(job, () => {});
+    const long = "Mia is waiting in a yellow coat and asks if you're on your way. Anna asks whether six still works.";
+    expect(await write(INBOX, long)).toEqual({ ok: true, text: "Mia is waiting in a yellow coat and asks if you're on your way." });
+    const semi = "Anna asks if you're still on for 6 tonight; she booked the pizzeria table for four and wants the dragon game.";
+    expect(await write(SUMMARY, semi)).toEqual({ ok: true, text: "Anna asks if you're still on for 6 tonight." });
+    const whole = 'Mia asks if you are on your way, and she is waiting by the door in a yellow coat.';
+    expect(await write(SUMMARY, whole)).toEqual({ ok: true, text: whole });   // no clause ends within 16 words: shown as written
+    const short = 'Yes: she is bringing lemon cake on Saturday.';
+    expect(await write(SUMMARY, short)).toEqual({ ok: true, text: short });
+  });
+
   it('holds back an answer while it may still be "Not found."', async () => {
     const none = fakeClient([{ deltas: ['Not', ' found', '.'] }]);
     const seen: string[] = [];
@@ -412,7 +424,10 @@ describe('the prompts', () => {
     const s = systemFor('summary');
     expect(s).toContain('16 words');
     expect(s).toContain('Lead with the one thing that matters most');
-    expect(s).toContain('When asked whether they replied, wrote back or answered, or for the latest, lead with their newest message.');
+    expect(s).toContain('When asked whether they replied, wrote back or answered, answer Yes or No, then what their newest message says, without their name or when, as in: Yes: she is bringing lemon cake on Saturday.');
+    expect(s).toContain('For the latest, lead with their newest message.');
+    expect(s).toContain('Write full, natural sentences with their articles, as a friend would say them.');
+    expect(s).toContain('Mention an older plan only while it is still ahead, and say when it is.');
     expect(s).toContain('Not found.');
     expect(s).toContain('« »');
   });
@@ -421,6 +436,8 @@ describe('the prompts', () => {
     const s = systemFor('inbox');
     expect(s).toContain('16 words');
     expect(s).toContain('Lead with the one that matters most');
+    expect(s).toContain('Write full, natural sentences with their articles, as a friend would say them.');
+    expect(s).toContain('Mention an older plan only while it is still ahead, and say when it is.');
     expect(s).toContain('first names');
     expect(s).toContain('who they last talked to');
     expect(s).toContain('Nobody has written today.');

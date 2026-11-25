@@ -123,6 +123,12 @@ describe('the questions Fidget asks Jev', () => {
     for (const line of ['I finally booked the flights for March.', 'Did you lock the car, by the way?', 'Stop fiddling with it.', 'Fifty, I think.']) expect(saysName(line), line).toBe(false);
   });
 
+  it('after he asked what to tell someone, asks whether the line is the words to send', () => {
+    const q = judgeQuestions(PEOPLE, { before: { question: 'Can you text Mia for me?', answer: 'What should I tell Mia?', tell: true } }).follows;
+    expect(q.instructions).toContain('«What should I tell Mia?»');
+    expect(q.instructions).toContain('Is the line what the viewer wants the message to say');
+  });
+
   it('reads "ask Leo if ..." as a message to write, and a short question naming someone as a question', () => {
     const verb = judgeQuestions(PEOPLE).verb.criteria as Record<string, string>;
     expect(verb.tell).toContain('ask or check something with them, as in "ask Leo if he can come"');

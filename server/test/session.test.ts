@@ -1429,4 +1429,14 @@ describe('after the finders', () => {
     expect(whispers(s.events)).toEqual([]);
     expect(s.events.filter((e) => e.t === 'words').map((e) => (e as { text: string }).text)).toEqual(['Anna asks about six.']);
   });
+
+  it('after he asked what to tell someone, takes the wearer\'s next words as the message', async () => {
+    const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, lines: [{ words: ['Nothing to send.'] }, { words: ['Running late!'] }] });
+    await s.session.onText(say('Can you text Mia for me?'));
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Mia?' });
+    s.script.judge = { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9 };
+    await s.session.onText(say('That I am running late.'));
+    expect(judgeCalls(s.fetch).at(-1)?.questions.follows?.instructions).toContain('Is the line what the viewer wants the message to say');
+    expect(drafts(s.events)).toEqual([expect.objectContaining({ text: 'Running late!', person: expect.objectContaining({ chat: 's_mia' }) })]);
+  });
 });

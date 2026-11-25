@@ -197,8 +197,18 @@ const SAME_TALK_QUESTION: JevQuestion = {
   },
 };
 
-/** For a line just after an answer went out: whether it follows on from that question. */
-function followsQuestion(before: { question: string; answer: string }): JevQuestion {
+/** For a line just after an answer went out: whether it follows on from that question; after he asked what to tell someone, whether it is the words. */
+function followsQuestion(before: { question: string; answer: string; tell?: boolean }): JevQuestion {
+  if (before.tell) {
+    return {
+      type: 'noul',
+      instructions: `A moment ago the viewer asked the assistant ${quoted(before.question)}, and it asked back ${quoted(before.answer)}. Is the line what the viewer wants the message to say, answering that?`,
+      criteria: {
+        true: 'The line gives the words of the message or what it should say, as in "That I am running late" or "Six works for me".',
+        false: 'The line is about something else: another request, a remark, or talk to someone nearby.',
+      },
+    };
+  }
   return {
     type: 'noul',
     instructions: `A moment ago the assistant was asked ${quoted(before.question)} and answered ${quoted(before.answer)}. Does the line follow on from that question, asking more about the same thing or the same question about something else, as in "And who directed it?", "What about Spain?" or, after a translation, "And thank you"?`,
@@ -220,7 +230,7 @@ export function partialQuestions(people: InboxPerson[]): Record<string, JevQuest
  * just after an answer, whether it follows on from it.
  */
 export function judgeQuestions(
-  people: InboxPerson[], more: { other?: boolean; before?: { question: string; answer: string } | null } = {},
+  people: InboxPerson[], more: { other?: boolean; before?: { question: string; answer: string; tell?: boolean } | null } = {},
 ): Record<string, JevQuestion> {
   return {
     for_fidget: forFidgetQuestion(false),

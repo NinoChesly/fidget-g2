@@ -293,7 +293,7 @@ export class Session {
     return {
       talk: (said?.talk ?? []).filter((l) => this.hears(l.who)), shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
       hushed: now < this.hushedUntil, busy: this.inTheWay(turn),
-      before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person },
+      before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
     };
   }
 
