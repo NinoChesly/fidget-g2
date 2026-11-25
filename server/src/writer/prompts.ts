@@ -35,7 +35,7 @@ export type WriteJob =
   | { kind: 'pledge'; said: string; voice: 'wearer' | 'other'; from: 'talk' | 'sent' | 'message'; to: string | null; talk: PromptTalk[]; now: string; names: string[]; tie?: true }
   | { kind: 'promises'; question: string; now: string; open: PromptPledge[] }                     // a question about the open promises
   | { kind: 'nudge'; to: string; network: string; promise: string; said: string; now: string; recent: PromptMessage[] }   // asks for what was promised
-  // While a draft waits: what the wearer's line does with it, Send., Drop. or Leave. talk: the last 90 seconds before it, oldest first.
+  // While a draft waits: what the wearer's line does with it, Send., Drop., Ask. or Leave. talk: the last 90 seconds before it, oldest first.
   | { kind: 'confirm'; said: string; to: string; network: string; draft: string; talk: PromptHeard[]; now: string };
 
 const QUOTE_RULE =
@@ -244,13 +244,14 @@ const NUDGE_SYSTEM = [
 // Asked only after the judge's screen passed. It decides by what the line means, with the talk in front of it, never by its words.
 const CONFIRM_SYSTEM = [
   'A message the wearer of smart glasses had their assistant write waits on their lens, not sent yet. The wearer just said one more line out loud, maybe with people around them. You decide what that line does with the waiting message.',
-  'Reply with exactly one of: Send. Drop. Leave.',
+  'Reply with exactly one of: Send. Drop. Ask. Leave.',
   'Send. when the wearer is telling the assistant to send this message now, as it is, in any words: a go-ahead, an approval or a yes meant for the assistant, however short.',
   'Drop. when the wearer is taking this message back, so that it is not sent, in any words.',
+  'Ask. only when the wearer is plainly speaking to the assistant about this message, and the line could as well mean send it as drop it, so that a person who heard it could not tell which. When one reading is clearly likelier, give that one instead.',
   'Leave. for everything else, and whenever it is not clear that the wearer is speaking to the assistant about this message: an answer or a remark to someone with them, a question, sending it later or to someone else, a change to it, or what someone said.',
   'Read the line in the talk: just after someone else asked or offered the wearer something, a short answer is most likely theirs. With nothing said since the message was asked for, a short line is most likely about it.',
   QUOTE_RULE,
-  'Reply with Send., Drop. or Leave. only.',
+  'Reply with Send., Drop., Ask. or Leave. only.',
 ].join('\n');
 
 const SYSTEM: Record<WriteJob['kind'], string> = {

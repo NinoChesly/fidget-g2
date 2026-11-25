@@ -37,6 +37,9 @@
     // "1" sends the judge's score for his name with each judged line, so the bench can keep it.
     "SCORES": "0",
     // "0" turns off sending by voice: with a draft waiting, the wearer's own "Send it." no longer starts the lens's send window.
-    "VOICE_SEND": "1"
+    "VOICE_SEND": "1",
+    // "0" turns off the reply he suggests under a new message when the chat or the talk holds one (a session may also say
+    // suggest: false on hello, as the tour does).
+    "SUGGEST_ON_ARRIVAL": "1"
   }
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxPerson } from '../src/inbox/types';
 import { SCREEN, againCheck, againKey, rewriteCheck } from '../src/jev/questions';
@@ -113,6 +114,32 @@ describe('the questions Fidget asks Jev', () => {
     // A screen, low on purpose: the large model decides over it.
     expect(SCREEN.sends).toBeLessThan(0.5);
     expect(SCREEN.drops).toBeLessThan(0.5);
+  });
+
+  it('gives the sends and drops questions examples in words the bench\'s scenes never say', () => {
+    const scenes = String(readFileSync('bench/scenes.ts', 'utf8')).toLowerCase();
+    const qs = judgeQuestions(PEOPLE, { sends: { name: 'Jonas Berg', text: 'x' } });
+    const examples = [qs.sends, qs.drops].flatMap((q) => [...(q.criteria as Record<string, string>).true.matchAll(/"([^"]+)"/gu)].map((m) => m[1].toLowerCase()));
+    expect(examples.length).toBeGreaterThanOrEqual(6);
+    for (const e of examples) expect(scenes.includes(e), e).toBe(false);
+  });
+
+  it('offers a question about the draft that waits itself as one more thing a line is about, only while a draft waits', () => {
+    expect(judgeQuestions(PEOPLE, {}).about.criteria).not.toHaveProperty('draft');
+    const about = judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'The meeting » moved to Friday.' } }).about.criteria as Record<string, string>;
+    expect(about.draft).toContain('«Jonas Berg»');
+    expect(about.draft).toContain('«The meeting " moved to Friday.»');
+    expect(about.draft).toContain('not about anything anyone wrote');
+    expect(about.fact).toBeDefined();
+  });
+
+  it('asks whether a line is the wearer\'s own answer only while his suggestion for a new message waits, with both quoted as data', () => {
+    expect(judgeQuestions(PEOPLE, { draft: { name: 'Mia Korhonen', text: 'x' } })).not.toHaveProperty('own_reply');
+    const q = judgeQuestions(PEOPLE, { own: { name: 'Mia Korhonen', text: 'Table » by the window.', draft: 'Great, thanks!' } }).own_reply;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('«Mia Korhonen»');
+    expect(q.instructions).toContain('«Table " by the window.»');
+    expect(q.instructions).toContain('«Great, thanks!»');
   });
 
   it('asks whether a line changes the draft on the lens only while one waits, with the draft quoted as data', () => {
@@ -254,7 +281,7 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.instructions).not.toMatch(/pledge/i);
   });
 
-  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8 }));
+  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8, own_reply: 0.6 }));
 
   it('offers the newest twenty word ends of three words or more as the end of a question, and none', () => {
     const words = 'What did Sophia say about » the venue? Anyway'.split(' ');

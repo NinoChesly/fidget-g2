@@ -4,7 +4,7 @@
 import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
-import { InboxError, type Added, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
+import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
 import { createJev } from '../jev/client';
 import { onlyName, type Shows } from '../jev/questions';
 import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scribe';
@@ -28,13 +28,15 @@ export interface SessionDeps {
   audioAllowed?: (secs: number) => Promise<boolean>;
   connect: Connect; sttKey: string; stt: Omit<SttOptions, 'key' | 'keyterms'>;
   /** A test seam: builds the inbox instead of the sample or Chesly one. `fetch` is the session's counted fetch. */
-  makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string; arrived?: true; added?: Added[] }, counted: typeof fetch) => Inbox;
+  makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string; arrived?: true; added?: Added[]; arrive?: Arrive }, counted: typeof fetch) => Inbox;
   /** Whether a question is caught while the wearer keeps talking (true when left out). */
   earlyCatch?: boolean;
   /** Whether each judged line's scores go out as a `judged` event, for the bench (false when left out). */
   scores?: boolean;
   /** Whether the wearer's own "Send it." may start the send of the draft that waits (true when left out). */
   voiceSend?: boolean;
+  /** Whether a new message on the lens comes with the reply he suggests, when the chat or the talk holds one (false when left out; the server's SUGGEST_ON_ARRIVAL, "1" by default). */
+  suggestOnArrival?: boolean;
 }
 
 export const DRAFT_LIFE_MS = 60_000;
@@ -64,6 +66,8 @@ interface Waiting { id: string; person: InboxPerson; text: string; at: number; t
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
 interface Stretch { pending: Turn | null; cut: { taken: string[]; question: string; turn: Turn } | null; cuts: number }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
+/** The reply he suggests for the new message on the lens: its turn while it is written (began: its first event is out), then its draft. */
+interface Suggesting { turn: Turn; person: InboxPerson; text: string; began: boolean; id: string | null }
 
 function settled(d: Delivery): boolean {
   return d.status === 'sent' || d.status === 'delivered';
@@ -123,6 +127,8 @@ export class Session {
   private arriving = false;                          // a new message is being made ready for the lens
   private restUntil = 0;                             // the card that ended the last thing stands until then: no new message before
   private restTimer: unknown = null;
+  private suggests = true;                           // the hello did not say suggest: false (the tour)
+  private suggestion: Suggesting | null = null;      // the reply he suggests for the new message on the lens
 
   // speech to text: one stream per voice
   private voice: Voice = 'self';                     // whose voice the audio frames that come are in
@@ -190,9 +196,11 @@ export class Session {
         if (this.shown) this.shown = { ...this.shown, at: this.deps.now().getTime(), ms: readMs(this.shown.texts) + LENS_SLACK_MS };
         return;
       case 'closed':
-        // Her message left the lens: what the wearer says next is no answer to her.
+        // Her message left the lens: what the wearer says next is no answer to her. The reply he suggests for it goes with it,
+        // still being written or waiting.
         if (this.shown?.kind === 'incoming') this.shown = null;
         this.came = null;
+        this.dropSuggestion(true);
         this.calm();
         return;
       case 'pledges':
@@ -261,7 +269,10 @@ export class Session {
       return;
     }
     if (!final) {
-      if (!stretch.pending) stretch.pending = this.newTurn(held, said.after, who);
+      if (!stretch.pending) {
+        if (mine) this.dropSuggestion(false);   // a line of the wearer's begins: it wins over a suggestion not begun
+        stretch.pending = this.newTurn(held, said.after, who);
+      }
       stretch.pending.partial(said.text);
       return;
     }
@@ -286,9 +297,10 @@ export class Session {
       const kept = m.mode === 'sample' ? carried?.sample ?? null : null;
       const arrived = m.arrived === true || kept?.arrived === true;   // a new socket of the same lens: the sample's first new message has come already
       const added = kept && kept.added.length > 0 ? kept.added : undefined;
+      const arrive = m.mode === 'sample' ? m.arrive : undefined;   // one more new message, for scripts and the bench: the sample inbox only
       const inbox = this.deps.makeInbox
-        ? this.deps.makeInbox({ mode: m.mode, ...(m.cheslyKey ? { cheslyKey: m.cheslyKey } : {}), ...(arrived ? { arrived } : {}), ...(added ? { added } : {}) }, fetch)
-        : m.mode === 'sample' ? createSampleInbox(this.deps.now, { arrived, ...(added ? { added } : {}) }) : createCheslyInbox({ key: m.cheslyKey ?? '', fetch });
+        ? this.deps.makeInbox({ mode: m.mode, ...(m.cheslyKey ? { cheslyKey: m.cheslyKey } : {}), ...(arrived ? { arrived } : {}), ...(added ? { added } : {}), ...(arrive ? { arrive } : {}) }, fetch)
+        : m.mode === 'sample' ? createSampleInbox(this.deps.now, { arrived, ...(added ? { added } : {}), ...(arrive ? { arrive } : {}) }) : createCheslyInbox({ key: m.cheslyKey ?? '', fetch });
       const names = await inbox.names();
       if (this.closed) return;
       const sample = m.mode === 'sample';
@@ -303,6 +315,7 @@ export class Session {
       this.listen = m.listen;
       this.picked = m.picked ?? 'all';   // everyone's new messages reach the lens until the wearer picks
       this.voices = m.voices ?? 'all';
+      this.suggests = m.suggest !== false;
       if (carried) this.takeUp(carried);
       this.timer(() => {
         this.aged = true;
@@ -385,8 +398,15 @@ export class Session {
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
       incoming: this.shows() === 'incoming' ? this.came : null,
       draft: this.draft && { person: this.draft.person, text: this.draft.text },
+      arrival: this.arrivalWaits(),
       ...this.followable(turn),
     };
+  }
+
+  /** The new message the draft that waits is his suggestion for, while it waits: the wearer's own answer to it replaces it. */
+  private arrivalWaits(): { person: InboxPerson; text: string } | null {
+    const s = this.suggestion;
+    return s && s.id !== null && this.draft?.id === s.id ? { person: s.person, text: s.text } : null;
   }
 
   /**
@@ -503,6 +523,10 @@ export class Session {
             return;
           }
           if (e.t === 'whisper') this.stopWhispers(turn);
+        } else if (this.suggestion?.turn === turn) {
+          // His suggestion for the new message stops nothing: the message is on the lens already, and the wearer's line wins over it.
+          this.suggestion.began = true;
+          this.tookOver.add(turn);
         } else if (!this.tookOver.has(turn)) {
           this.takeOver(turn);
         }
@@ -571,6 +595,7 @@ export class Session {
    * A heard line, in either voice, joins the talk he follows; a typed one does not.
    */
   private async line(text: string, held: boolean, started: Turn | null = null, who: Voice = 'self', heard = false): Promise<void> {
+    if (who === 'self') this.dropSuggestion(false);   // the wearer's line wins over a suggestion whose first word is not out
     const before = { talk: this.talk.recent(), lastSelf: this.talk.lastSelf(), all: this.talk.all() };
     if (heard && text.trim() !== '') this.talk.add(who, text.trim());
     const words = text.trim().split(/\s+/).filter(Boolean).length;
@@ -698,6 +723,12 @@ export class Session {
         }
         break;
       }
+      case 'unsure': {
+        // The line may mean send as well as drop: the lens asks, for the draft it was judged for while it still waits, and nothing else.
+        const id = this.sendsDraft.get(turn);
+        if (id !== undefined && this.draft?.id === id) this.emit({ t: 'unsure', id });
+        break;
+      }
       case 'pledge':
       case 'nothing':
         break;
@@ -744,6 +775,7 @@ export class Session {
     const was = this.holding;
     this.holding = on;
     if (on) {
+      this.dropSuggestion(false);   // the wearer begins a line: it wins over a suggestion not begun
       this.endHoldTail();
       if (!was) this.holdFinal = false;
       return;
@@ -977,10 +1009,55 @@ export class Session {
       this.show('incoming', [a.message.text, gist ?? '']);
       this.came = { person: a.person, text: a.message.text };
       this.emit({ t: 'incoming', person: toPerson(a.person, 0), message: bubble(a.message), gist });
+      if (this.deps.suggestOnArrival === true && this.suggests) this.suggestFor(a.person, a.message.text);
     } finally {
       this.arriving = false;
     }
     this.calm();
+  }
+
+  /**
+   * His reply to the new message just put on the lens, in a turn of its own, through the same path as a reply left to him: its
+   * `replying`, `words` and `draft`, or nothing at all. It is one writer call, counted as every call is. It is kept as any draft
+   * that waits, and only a tap or the wearer's own words send it.
+   */
+  private suggestFor(person: InboxPerson, text: string): void {
+    this.dropSuggestion(true);
+    const turn = this.newTurn(false, null, 'self');
+    const s: Suggesting = { turn, person, text, began: false, id: null };
+    this.suggestion = s;
+    this.talkBefore.set(turn, { talk: this.talk.recent(), lastSelf: this.talk.lastSelf(), all: this.talk.all() });
+    this.running.add(turn);
+    void turn.arrival(person).then((end) => {
+      this.talkBefore.delete(turn);
+      this.running.delete(turn);
+      if (this.suggestion === s && (end.kind !== 'draft' || this.dead.has(turn))) this.suggestion = null;
+      if (end.kind === 'draft' && this.suggestion === s && !this.dead.has(turn) && !this.closed) s.id = end.id;
+      this.ended(turn, end);
+    }, () => {
+      this.running.delete(turn);
+      if (this.suggestion === s) this.suggestion = null;
+      this.calm();
+    });
+  }
+
+  /**
+   * The suggestion for the new message goes: while it is written, when the wearer's own line begins before its first word (or
+   * always, with `all`); with `all`, its draft too while it waits. Nothing is said of it: the lens put it away, or never had it.
+   */
+  private dropSuggestion(all: boolean): void {
+    const s = this.suggestion;
+    if (!s) return;
+    if (s.id === null) {
+      if (s.began && !all) return;
+      this.kill(s.turn);
+      this.running.delete(s.turn);
+      this.suggestion = null;
+      return;
+    }
+    if (!all) return;
+    if (this.draft?.id === s.id) this.forgetDraft();
+    this.suggestion = null;
   }
 
   /** What a long message wants, in one line; null for a short one, or when it cannot be written. */

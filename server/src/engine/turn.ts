@@ -61,6 +61,8 @@ export interface Around {
   // The draft that waits is written whole, not on its way and nothing rewrites it: true, it may be sent or dropped by voice; false, only
   // dropped (sending by voice is off); left out, neither.
   sendable?: boolean;
+  // The new message the draft that waits is his suggestion for, while it waits: the wearer's own answer to it replaces it.
+  arrival?: { person: InboxPerson; text: string } | null;
 }
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
@@ -71,6 +73,7 @@ export type TurnEnd =
   | { kind: 'answer'; person: InboxPerson | null }   // null: the answer is not about one chat
   | { kind: 'command'; command: 'scratch' | 'off_record' }
   | { kind: 'sendit' }                               // the wearer said to send the draft that waits
+  | { kind: 'unsure' }                               // the wearer said something about the draft that waits that may mean send or drop
   | { kind: 'pledge' }                               // a promise was kept
   | { kind: 'asked'; person: InboxPerson; message: InboxMessage }   // asked to reply with nothing to suggest: their message is up, to be answered
   | { kind: 'nothing' };
@@ -257,6 +260,7 @@ export class Turn {
   private replied = false;                                 // `replying` has gone out
   private suggesting = false;                              // he proposes the words: the wearer did not say them
   private openReply = 0;                                   // the judge's reading that the line asks him to reply and leaves the words to him
+  private unasked = false;                                 // his reply to a new message that just came: nobody asked, so only its draft goes out
 
   readonly voice: Voice;                                   // whose voice the line is in
 
@@ -324,6 +328,26 @@ export class Turn {
     const end = await this.guard(() => this.nudging(pledge));
     this.last = end;
     return end;
+  }
+
+  /**
+   * A new message from this person just came to the lens: his reply to it, through the same path as a reply left to him, when the
+   * chat or the talk holds one. Nobody asked, so only `replying`, `words` and the draft (with `arrived`) go out: with nothing to
+   * suggest, or when the writer fails, nothing at all.
+   */
+  async arrival(person: InboxPerson): Promise<TurnEnd> {
+    this.ended = true;
+    this.unasked = true;
+    const end = await this.guard(async () => {
+      const around = this.start.around?.() ?? ALONE;
+      this.talkHeard = around.talk90 ?? around.talk;
+      this.verb = 'tell';
+      this.current = person;
+      const read = await this.deps.inbox.messages(person.chat, TELL_READ);
+      return this.suggest(person, read);
+    });
+    this.last = end;
+    return end.kind === 'draft' ? end : NOTHING;
   }
 
   /** The same line, for the next person who matched, wrapping around. */
@@ -444,6 +468,7 @@ export class Turn {
       ...judgeQuestions(options, {
         other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around), draft: this.draftFor(around), sends: follow,
         ...(talkNames.length > 0 ? { talk: talkNames } : {}),
+        ...(this.ownFor(around) ? { own: this.ownFor(around) } : {}),   // decides-more: his suggestion for a new message waits
       }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
     };
@@ -476,7 +501,7 @@ export class Turn {
     const screened = follow !== null && ((noul(answers.sends) ?? 0) >= SCREEN.sends || (noul(answers.drops) ?? 0) >= SCREEN.drops);
     const said = screened ? await this.confirm(around) : undefined;
     this.check();
-    const followup = said === 'send' && around.sendable !== true ? 'leave' : said;
+    const followup = said === 'send' && around.sendable !== true ? 'leave' : said;   // 'ask' goes on: the lens asks, and a tap still sends
 
     const chosen = talkPeople ? await this.fromTalk(answers.person, talkNames, talkPeople) : this.choose(options, answers.person);
     this.check();
@@ -484,12 +509,14 @@ export class Turn {
     const act = decide({
       ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), naming: named,
       ...(follow !== null ? { sendable: around.sendable === true } : {}), ...(followup ? { followup } : {}),
+      ...(this.ownFor(around) ? { arrival: true } : {}),
     });
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
       return NOTHING;
     }
     if (act.act === 'sendit') return { kind: 'sendit' };   // the session sends `sendit` for the draft, and nothing else goes out
+    if (act.act === 'unsure') return { kind: 'unsure' };   // the session sends `unsure` for the draft: the lens asks, nothing else
     if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
     if (act.act === 'command') return { kind: 'command', command: act.command };
     if (act.act === 'pledge') return this.pledge(act.quiet, around, act.tie === true);
@@ -514,7 +541,7 @@ export class Turn {
     const verb = act.act === 'tell' ? 'tell' : 'ask';
     if (act.act === 'messages') this.about = act.about;
     // The answer to the new message on the lens goes to its writer, whoever else the line may sound like.
-    const reply = act.act === 'tell' && act.reply === true ? around.incoming?.person ?? null
+    const reply = act.act === 'tell' && act.reply === true ? around.incoming?.person ?? around.arrival?.person ?? null
       : act.act === 'tell' && act.edit === true ? around.draft?.person ?? null : null;
     if (act.act === 'tell' && act.edit === true) this.changing = around.draft?.text ?? null;
     const person = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
@@ -556,6 +583,15 @@ export class Turn {
     return this.voice === 'self' && around.draft ? { name: around.draft.person.name, text: around.draft.text } : null;
   }
 
+  /**
+   * While his suggestion for a new message waits: the message and the suggestion, for the judge to read whether the line is the
+   * wearer's own answer to it. Only the wearer's line: no other voice may write.
+   */
+  private ownFor(around: Around): { name: string; text: string; draft: string } | null {
+    const a = around.arrival;
+    return this.voice === 'self' && a && around.draft ? { name: a.person.name, text: a.text, draft: around.draft.text } : null;
+  }
+
   /** The draft that waits, for the judge to read whether the line sends or drops it: only the wearer's line, only while it may be. */
   private followFor(around: Around): { name: string; text: string } | null {
     return around.sendable !== undefined ? this.draftFor(around) : null;
@@ -563,9 +599,10 @@ export class Turn {
 
   /**
    * What the wearer's line does with the draft that waits, read by the large model with the draft, the talk of the last 90
-   * seconds by voice and the time: send it, drop it, or leave it. A failed answer, or one later than CONFIRM_MS, leaves it.
+   * seconds by voice and the time: send it, drop it, ask (it may mean either), or leave it. A failed answer, or one later than
+   * CONFIRM_MS, leaves it.
    */
-  private async confirm(around: Around): Promise<'send' | 'drop' | 'leave'> {
+  private async confirm(around: Around): Promise<'send' | 'drop' | 'ask' | 'leave'> {
     const draft = around.draft;
     if (!draft || this.voice !== 'self') return 'leave';
     const now = this.deps.now();
@@ -587,7 +624,7 @@ export class Turn {
       ]);
       if (!result || !result.ok) return 'leave';
       const word = result.text.trim().toLowerCase().replace(/[^\p{L}]/gu, '');
-      return word === 'send' ? 'send' : word === 'drop' ? 'drop' : 'leave';
+      return word === 'send' ? 'send' : word === 'drop' ? 'drop' : word === 'ask' ? 'ask' : 'leave';
     } finally {
       cancel();
       ctrl.abort();
@@ -1108,7 +1145,14 @@ export class Turn {
 
   /** Every event leaves through here, and none once the turn is stopped: the session may stop it at its first. */
   private out(e: ServerEvent): void {
-    if (!this.cancelled) this.deps.emit(e);
+    if (this.cancelled) return;
+    if (this.unasked) {
+      // His reply to a new message nobody asked about: the message it answers, its words and the draft, and nothing else.
+      if (e.t === 'draft') this.deps.emit({ ...e, arrived: true });
+      else if (e.t === 'replying' || e.t === 'words') this.deps.emit(e);
+      return;
+    }
+    this.deps.emit(e);
   }
 
   private check(): void {

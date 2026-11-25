@@ -1574,6 +1574,34 @@ describe('a draft sent by voice', () => {
     }
   });
 
+  it('Ask.: unsure with the draft\'s id and nothing else; the draft stays, the next line is judged as usual, and only the lens\'s send sends', async () => {
+    const s = await waiting({ confirm: 'Ask.' });
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Okay, that one, whatever.', 'self'));
+    expect(confirms(s.anthropic)).toHaveLength(1);
+    expect(s.events.slice(mark)).toEqual([{ t: 'unsure', id: s.d.id }]);
+    expect(s.inboxSends).toEqual([]);
+    // the next line goes before confirm again, with the one before it in the talk
+    await s.session.onText(heardSay('Send it.', 'self'));
+    expect(confirms(s.anthropic)).toHaveLength(2);
+    expect(JSON.stringify(confirms(s.anthropic)[1])).toContain('Okay, that one, whatever.');
+    expect(s.events.slice(mark).filter((e) => e.t === 'sendit')).toEqual([]);
+    await s.session.onText(send(s.d.id));
+    expect(s.inboxSends).toHaveLength(1);
+  });
+
+  it('a question about the draft itself lights nothing and leaves it waiting', async () => {
+    const s = await waiting({ confirm: 'Leave.' });
+    s.script.judge = { for_fidget: 0.9, verb: 'ask', person: 'none', about: 'draft', sends: 0.4 };
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Has that gone yet?', 'self'));
+    await flush();
+    expect(asked(s.fetch).about?.criteria).toHaveProperty('draft');
+    expect(s.events.slice(mark)).toEqual([]);
+    await s.session.onText(send(s.d.id));
+    expect(s.inboxSends).toHaveLength(1);
+  });
+
   it('with no draft waiting, nothing is asked and nothing is sent', async () => {
     const s = await sample({ judge: SEND_IT });
     const mark = s.events.length;

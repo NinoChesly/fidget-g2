@@ -7,9 +7,10 @@ import type { About, Verb } from '../src/jev/questions';
 const pick = (choice: string, p = 0.95) => ({ choice, confidence: p, probabilities: { [choice]: p } });
 
 interface Scores {
-  for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number; replies?: number; pledge?: number; edits?: number;
+  for_fidget?: number; named?: number; verb?: Verb; about?: About | 'draft'; answerable?: number; same_talk?: number; follows?: number; replies?: number; pledge?: number; edits?: number;
   person?: string;   // the judge's pick of a person the inbox has: a chat key, or none (the default)
   sends?: number;
+  own_reply?: number;
 }
 
 /** The judge's answers: low scores, no verb and a fact, unless a test says otherwise. */
@@ -23,6 +24,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
   if (s.replies !== undefined) out.replies = { noul: s.replies };
   if (s.edits !== undefined) out.edits = { noul: s.edits };
   if (s.sends !== undefined) out.sends = { noul: s.sends };
+  if (s.own_reply !== undefined) out.own_reply = { noul: s.own_reply };
   return out;
 }
 
@@ -438,6 +440,49 @@ describe('a draft sent or dropped by voice: what the two models decided', () => 
       expect(act).not.toEqual(SENDIT);
       expect(act).not.toEqual(SCRATCH);
     }
+  });
+});
+
+describe('follow-ups that know what they do not know', () => {
+  const up = { drafting: true, sendable: true, shows: 'draft' as const, busy: true, saysName: false };
+  const UNSURE: Act = { act: 'unsure' };
+
+  it('Ask. is unsure: the lens asks, whatever else the judge read, held, by name or overheard', () => {
+    for (const over of [{}, { held: true }, { saysName: true }, { person: true }]) {
+      expect(decide(self({ ...TELL, named: 0.97 }, { ...up, ...over, followup: 'ask' }))).toEqual(UNSURE);
+      expect(decide(self({ edits: 0.9 }, { ...up, ...over, followup: 'ask' }))).toEqual(UNSURE);
+      expect(decide(self({ for_fidget: 0.95, verb: 'scratch' }, { ...up, ...over, followup: 'ask' }))).toEqual(UNSURE);
+    }
+    // with sending by voice off, the lens still asks: a tap still sends
+    expect(decide(self({ ...TELL }, { ...up, sendable: false, followup: 'ask' }))).toEqual(UNSURE);
+  });
+
+  it('a question about the draft that waits itself leaves it be and lights nothing, overheard, held or by name', () => {
+    for (const over of [{}, { held: true }, { saysName: true, }]) {
+      expect(decide(self({ for_fidget: 0.9, verb: 'ask', about: 'draft', named: 0.97 }, { ...up, ...over, followup: 'leave' }))).toEqual(DARK);
+      expect(decide(self({ for_fidget: 0.9, verb: 'ask', about: 'draft', named: 0.97, person: 's_mia' }, { ...up, ...over, person: true }))).toEqual(DARK);
+    }
+  });
+
+  it('a change is never a question about the draft, and a question about someone\'s messages is still one', () => {
+    expect(decide(self({ for_fidget: 0.9, about: 'draft', edits: 0.9 }, { ...up, followup: 'leave' }))).toEqual({ act: 'tell', overheard: true, edit: true });
+    expect(decide(self({ for_fidget: 0.9, verb: 'ask', about: 'fact', person: 's_mia' }, { ...up, person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: true });
+  });
+
+  it('the draft option counts only while a draft waits, in the wearer\'s voice', () => {
+    expect(decide(self({ for_fidget: 0.9, verb: 'ask', about: 'draft', named: 0.97 }, { held: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: false });
+    expect(decide(other({ for_fidget: 0.9, verb: 'ask', about: 'draft' }, { ...up, busy: false }))).not.toEqual(DARK);
+  });
+
+  it('while his suggestion for a new message waits, the wearer\'s own answer is a message to its writer, never a change', () => {
+    const arrived = { ...up, arrival: true };
+    expect(decide(self({ own_reply: 0.9, edits: 0.9 }, { ...arrived, followup: 'leave' }))).toEqual({ act: 'tell', overheard: true, reply: true });
+    expect(decide(self({ own_reply: 0.9, edits: 0.9, named: 0.97 }, { ...arrived, saysName: true }))).toEqual({ act: 'tell', overheard: false, reply: true });
+    expect(decide(self({ own_reply: 0.2, edits: 0.9 }, arrived))).toEqual({ act: 'tell', overheard: true, edit: true });
+    // a send or a drop still comes first, and the reading counts only for his suggestion, in the wearer's voice
+    expect(decide(self({ own_reply: 0.9 }, { ...arrived, followup: 'send' }))).toEqual({ act: 'sendit' });
+    expect(decide(self({ own_reply: 0.9 }, up))).toEqual(DARK);
+    expect(decide(other({ own_reply: 0.9 }, { ...arrived, busy: false }))).not.toMatchObject({ act: 'tell' });
   });
 });
 
