@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { ClientMessage, ServerEvent } from '@fidget/shared';
 import { openSession, type Hello, type WebSocketLike } from '../src/session';
 import { fakeClock } from './fake-clock';
@@ -251,6 +251,87 @@ describe('openSession', () => {
     expect(t.links).toEqual([true]);
     t.clock.advance(10_000);
     expect(t.sockets).toHaveLength(2);
+  });
+
+  it('gives the carry back once, in the hello of the socket the renew opened, and never after a plain reconnect', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    first.event({ t: 'renew', carry: 'opaque-1' });
+    expect(t.events).toEqual([READY]);                       // the renew and its carry never reach the app
+    const second = t.last();
+    second.open();
+    expect(second.messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', carry: 'opaque-1' });
+    second.event(READY);
+    second.drop();                                           // the link drops: the reconnect brings no carry
+    t.clock.advance(500);
+    const third = t.last();
+    third.open();
+    expect(third.messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' });
+    third.event(READY);
+    t.session.reconnect();
+    t.last().open();
+    expect(t.last().messages()[0]).not.toHaveProperty('carry');
+  });
+
+  it('keeps only the newest carry, and none that is not a good one', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    first.event({ t: 'renew', carry: 'older' });
+    first.event({ t: 'renew', carry: 'newer' });
+    expect(t.sockets).toHaveLength(2);
+    t.last().open();
+    expect(t.last().messages()[0]).toMatchObject({ carry: 'newer' });
+    t.last().event(READY);
+    for (const carry of [3, '', 'x'.repeat(16_385)]) {
+      t.last().event({ t: 'renew', carry });
+      t.last().open();
+      expect(t.last().messages()[0]).not.toHaveProperty('carry');
+      t.last().event(READY);
+    }
+  });
+
+  it('forgets the carry when the renewed socket fails to open, so a later socket never brings it', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    first.event({ t: 'renew', carry: 'lost' });
+    t.last().drop();
+    first.drop();
+    t.clock.advance(500);
+    t.last().open();
+    expect(t.last().messages()[0]).not.toHaveProperty('carry');
+  });
+
+  it('still gives the carry to the renewed socket when the old link drops while it connects', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    first.event({ t: 'renew', carry: 'kept' });
+    const second = t.last();
+    first.drop();
+    second.open();
+    expect(second.messages()[0]).toMatchObject({ carry: 'kept' });
+  });
+
+  it('writes the carry to no log', () => {
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((k) => vi.spyOn(console, k).mockImplementation(() => {}));
+    try {
+      const t = setup();
+      t.last().open();
+      t.last().event(READY);
+      t.last().event({ t: 'renew', carry: 'secret-talk' });
+      t.last().open();
+      t.last().event(READY);
+      for (const spy of spies) expect(JSON.stringify(spy.mock.calls)).not.toContain('secret-talk');
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 
   it('carries on over the new socket when the old one closes first', () => {
