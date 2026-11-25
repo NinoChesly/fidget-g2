@@ -260,6 +260,9 @@ async function main(): Promise<void> {
   bridge.onInput((input) => {
     clock.poke();
     if (scripted && SCRIPTED.has(input.t)) return;
+    // While a script plays, the simulator's menu opening and closing (a foreground exit with no enter after it) would
+    // pause the tour for good: only the controller hears it then.
+    if (scripted && (input.t === 'front' || input.t === 'worn')) return ctl.input(input);
     if (!touring.input(input)) ctl.input(input);
   });
   bridge.onAudio((pcm, role) => {
