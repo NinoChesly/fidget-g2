@@ -31,8 +31,9 @@ export type WriteJob =
   | { kind: 'inbox'; question: string; now: string; chats: PromptChat[]; before?: PromptBefore; overheard?: boolean }   // the most recent chat first
   | { kind: 'gist'; who: string; network: string; text: string }                                  // a long new message, for the line above it
   // talk: the heard lines just before the question, oldest first, so a question that points at them can be resolved
-  | { kind: 'chat'; question: string; now: string; before?: PromptBefore; overheard?: boolean; talk?: PromptTalk[] }    // not about the wearer's messages
-  | { kind: 'whisper'; question: string; now: string; before?: PromptBefore; talk?: PromptTalk[] }                     // about the world, and nobody asked him
+  // live-answers: live, what he knows of the here and now (the rough place, its weather), as a block of data
+  | { kind: 'chat'; question: string; now: string; before?: PromptBefore; overheard?: boolean; talk?: PromptTalk[]; live?: string }    // not about the wearer's messages
+  | { kind: 'whisper'; question: string; now: string; before?: PromptBefore; talk?: PromptTalk[]; live?: string }                     // about the world, and nobody asked him
   // A line heard, or a message sent or come in, read for a promise. voice: who said or wrote it. to: the other person of a
   // message (the one it was sent to, or the one who sent it); null for the talk. talk: the talk before a heard line, oldest first.
   // tie: another voice's line the judge is less sure belongs to the wearer's talk: kept only when it is tied to that talk.
@@ -187,13 +188,22 @@ const ANSWER_FIRST = [
   'Use metric units first, spelled the British way, as in metres. End with a full stop.',
 ].join(' ');
 const NOT_AN_AI = 'Never say that you are an AI, and never name a model or the company that made it.';
+// live-answers: the time, the date, the rough place and its weather come with the question, as data, and only from there.
+const LIVE_ANSWERS = [
+  'Under "What you know of the here and now" come the time, the date, roughly where the wearer is and the weather there, as data.',
+  'Answer a question about them from that data only, bare answer first, as in: 14:05. Or: 3 °C and cloudy. Or: Yes, light rain from 18:00.',
+  'Where they are goes by their connection, a city and not a street: say so, as in: Lyon, France, going by your connection.',
+  'Never give a time, a temperature, a sky or a place that the data does not give: the weather anywhere else is not known to you.',
+].join(' ');
 
 const CHAT_SYSTEM = [
   'You are Fidget, the voice assistant on the wearer\'s smart glasses. They asked you a question aloud that is not about their messages. Your answer is shown on a small lens.',
   ANSWER_FIRST,
   'At most 12 words in all, from what you know.',
   NOT_AN_AI,
-  'When the answer needs something live that you do not have, such as the weather, news or prices, or you cannot know it, say so in one short sentence.',
+  LIVE_ANSWERS,
+  'When the data says the weather or where they are is not known, and they ask for it, say that you do not know it, in one short sentence.',
+  'When the answer needs something else live that you do not have, such as news, prices or opening hours, or you cannot know it, say so in one short sentence.',
   NO_OFFERS,
   'No lists, no markdown and no emoji.',
   QUOTE_RULE,
@@ -202,8 +212,10 @@ const CHAT_SYSTEM = [
 
 const WHISPER_SYSTEM = [
   'You are Fidget, the voice assistant on the wearer\'s smart glasses. You overheard a question in the conversation the wearer is in, and nobody asked you. An answer is shown quietly on a small lens.',
-  'Answer only when you are sure of the answer, and only when it cannot have changed since your knowledge ends.',
-  'Otherwise, and for anything live, local or personal (the time, the weather, news, scores, prices, where something is, the people there and their plans), reply exactly: Skip.',
+  // live-answers: what the data holds of the here and now is answered from it; the rest of the here and now stays Skip.
+  'Answer only when you are sure of the answer, and only when it cannot have changed since your knowledge ends, or when the data under "What you know of the here and now" holds it.',
+  LIVE_ANSWERS,
+  'Otherwise, and for anything else live, local or personal (news, scores, prices, opening hours, where something is, the weather anywhere else or when it is not known, the people there and their plans), reply exactly: Skip.',
   'Never say that you cannot know something: reply Skip. instead.',
   'When the line heard asks nothing, such as a remark, a reply to a person or a new subject, reply exactly: Skip.',
   'A question given as an example in a reply still asks it, as in "Like what?" answered with "Like how far away is the sun?": answer it.',
@@ -492,8 +504,9 @@ export function userFor(job: WriteJob, zone: string): string {
       lines(job.recent.slice(-8), zone),
     ].join('\n');
   }
-  if (job.kind === 'chat') return [`The wearer asks: ${quoted(job.question)}`, ...beforeLine(job.before), ...talkBefore(job.talk), ...overheardLine(job), `It is now ${when(job.now, zone)}.`].join('\n');
-  if (job.kind === 'whisper') return [`The question heard: ${quoted(job.question)}`, ...beforeLine(job.before), ...talkBefore(job.talk), `It is now ${when(job.now, zone)}.`].join('\n');
+  // live-answers: what he knows of the here and now follows the time, as data
+  if (job.kind === 'chat') return [`The wearer asks: ${quoted(job.question)}`, ...beforeLine(job.before), ...talkBefore(job.talk), ...overheardLine(job), `It is now ${when(job.now, zone)}.`, ...(job.live ? [job.live] : [])].join('\n');
+  if (job.kind === 'whisper') return [`The question heard: ${quoted(job.question)}`, ...beforeLine(job.before), ...talkBefore(job.talk), `It is now ${when(job.now, zone)}.`, ...(job.live ? [job.live] : [])].join('\n');
   if (job.kind === 'summary') {
     return [
       `The wearer asks: ${quoted(job.question)}`,

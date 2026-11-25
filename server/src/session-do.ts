@@ -6,6 +6,7 @@ import type { ServerEvent } from '@fidget/shared';
 import { Session } from './engine/session';
 import { numberVar, type Env } from './env';
 import { guardedCap } from './meter';
+import { PLACE_HEADER, readPlace } from './live/place';
 import type { Connect, SocketLike, SttOptions } from './stt/scribe';
 import { anthropicClient } from './writer/claude';
 
@@ -81,6 +82,7 @@ export class SessionDO extends DurableObject<Env> {
       scores: env.SCORES === '1',
       voiceSend: env.VOICE_SEND !== '0',
       suggestOnArrival: env.SUGGEST_ON_ARRIVAL !== '0',
+      place: readPlace(request.headers.get(PLACE_HEADER)),   // live-answers: set by the Worker from request.cf
     });
 
     // Never awaited one after another: a `send` or `drop` must not wait behind a running turn.
