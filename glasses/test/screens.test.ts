@@ -355,7 +355,7 @@ describe('errors', () => {
     ['speech', undefined, "Can't hear", 'Hearing is down for a moment.', 'Say it again in a moment.'],
     ['engine', undefined, 'Sorry', 'That one got away from me.', 'Say it again.'],
     ['off', undefined, 'Paused', 'The sample inbox is resting.', 'Try again later.'],
-    ['offline', undefined, 'No connection', 'Fidget is waiting for the network.', 'Nothing is lost.'],
+    ['offline', undefined, 'No connection', 'Fidget is waiting for the network.', 'It comes back by itself.'],
   ];
 
   it.each(cases)('%s (retry in %s s)', (kind, retryIn, title, words, under) => {

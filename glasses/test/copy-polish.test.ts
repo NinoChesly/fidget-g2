@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Pledge } from '@fidget/shared';
+import type { ClientMessage, Person, Pledge } from '@fidget/shared';
+import { createController } from '../src/controller';
 import { mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
 import { pretextMeasure } from '../src/renderer';
 import { screenFor } from '../src/screens';
-import type { Art, TrailEntry } from '../src/types';
+import type { Art, Card, TrailEntry } from '../src/types';
+import { fakeClock } from './fake-clock';
 
 // What a person reads on the lens or the phone never names Claude or its maker, never says AI, has no em dash and never says "the first".
 const BANNED = /claude|anthropic|\bA\.?I\b|\u2014|\bthe first\b/i;
@@ -99,5 +101,53 @@ describe('the lens copy, by the lens\'s own measure', () => {
     // a card that is leaving says tap: keep it, and nothing of an empty trail changes
     expect(screenFor({ k: 'today', entry, i: 2, n: 3, leaving: true }, AT).hint).toBe('tap: keep it');
     expect(screenFor({ k: 'today', entry: null, i: 0, n: 0 }, AT).hint).toBe('tap: close');
+  });
+});
+
+/** The app's controller on fakes, every card it puts up kept, each shown whole at once. */
+function lens() {
+  const clock = fakeClock(0);
+  const cards: Card[] = [];
+  const written: ClientMessage[] = [];
+  const ctl: ReturnType<typeof createController> = createController({
+    set: (card) => {
+      cards.push(card);
+      ctl.shown();
+    },
+    settled: () => true, redraw: () => undefined, restyle: () => undefined, hold: () => undefined,
+    session: { send: (m) => (written.push(m), true), reconnect: () => undefined },
+    hear: () => undefined, store: { get: async () => '', set: async () => undefined },
+    clock, today: () => '2026-11-25', zone: 'UTC', exit: () => undefined, phone: () => undefined, scripted: false,
+  });
+  const boot = async () => {
+    await ctl.start();
+    ctl.link(true);
+    ctl.event({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' });
+    clock.advance(1500);
+  };
+  return { clock, cards, written, ctl, boot };
+}
+
+const MIA: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
+const LENS_AT = { now: new Date('2026-11-25T15:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
+
+describe('the offline card', () => {
+  it('ends on a line that stays true when the same outage dropped a waiting draft (200 px by the lens\'s measure)', async () => {
+    const l = lens();
+    await l.boot();
+    l.ctl.event({ t: 'catch', kind: 'tell' });
+    l.ctl.event({ t: 'heard', text: "Tell Mia I'm ten minutes late.", final: true });
+    l.ctl.event({ t: 'person', person: MIA });
+    l.ctl.event({ t: 'draft', id: 'd1', person: MIA, text: "I'm ten minutes late." });
+    expect(l.ctl.card()).toMatchObject({ k: 'draft', state: 'waiting' });
+    l.ctl.link(false);
+    expect(screenFor(l.ctl.card(), LENS_AT).under.text).toBe('Gone. Nothing was sent.');
+    l.clock.advance(10_000);
+    const offline = l.ctl.card();
+    expect(offline).toEqual({ k: 'error', kind: 'offline' });
+    const s = screenFor(offline, LENS_AT);
+    expect([s.title.text, s.words.text, s.under.text]).toEqual(['No connection', 'Fidget is waiting for the network.', 'It comes back by itself.']);
+    expect(pretextMeasure.width(s.under.text)).toBe(200);
+    expect(l.written.filter((m) => m.t === 'send')).toEqual([]);
   });
 });

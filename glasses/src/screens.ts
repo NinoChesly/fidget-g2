@@ -61,7 +61,7 @@ const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> =
   speech: ["Can't hear", 'Hearing is down for a moment.', 'Say it again in a moment.'],
   engine: ['Sorry', 'That one got away from me.', 'Say it again.'],
   off: ['Paused', 'The sample inbox is resting.', 'Try again later.'],
-  offline: ['No connection', 'Fidget is waiting for the network.', 'Nothing is lost.'],
+  offline: ['No connection', 'Fidget is waiting for the network.', 'It comes back by itself.'],
 };
 
 /** `{ above }` for a card that shows the messages its words answer (the newest, and earlier ones oldest first), or nothing. */
