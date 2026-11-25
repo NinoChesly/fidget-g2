@@ -1,17 +1,15 @@
 // The one meter object: wraps MeterCore and keeps each UTC day's totals (Jev tokens, the writer's tokens, seconds of
-// audio) and each address's share of them in its SQLite storage, so the sample inbox's daily caps survive the object
-// going to sleep. How often an address opened sessions, and those it holds open, are kept in memory only: a deploy
-// restarts the object along with every session.
+// audio) in its SQLite storage, so the sample inbox's daily caps survive the object going to sleep. What each address
+// used, how often it opened sessions and those it holds open are kept in memory only: an address is never stored.
 
 import { DurableObject } from 'cloudflare:workers';
 import { numberVar, utcDay, type Env } from './env';
-import { MeterCore, addressKey, onThisMachine, type Spend } from './meter';
+import { MeterCore, type Spend } from './meter';
 
 const SPENDS: readonly Spend[] = ['jev', 'audio', 'claude'];
 
 export class MeterDO extends DurableObject<Env> {
   private readonly core: MeterCore;
-  private today: string;   // the day whose shares storage holds
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -27,18 +25,11 @@ export class MeterDO extends DurableObject<Env> {
     });
     const sql = ctx.storage.sql;
     for (const spend of SPENDS) sql.exec(`CREATE TABLE IF NOT EXISTS ${spend} (day TEXT PRIMARY KEY, total INTEGER NOT NULL)`);
-    sql.exec('CREATE TABLE IF NOT EXISTS shares (day TEXT NOT NULL, spend TEXT NOT NULL, address TEXT NOT NULL, total INTEGER NOT NULL, PRIMARY KEY (day, spend, address))');
     const day = utcDay(Date.now());
-    this.today = day;
     const totalOf = (spend: Spend): number => Number(sql.exec<{ total: number }>(`SELECT total FROM ${spend} WHERE day = ?`, day).toArray()[0]?.total ?? 0);
     this.core.restore(day, totalOf('jev'));
     this.core.restoreAudio(day, totalOf('audio'));
     this.core.restoreClaude(day, totalOf('claude'));
-    for (const row of sql.exec<{ spend: string; address: string; total: number }>('SELECT spend, address, total FROM shares WHERE day = ?', day).toArray()) {
-      const spend = SPENDS.find((s) => s === row.spend);
-      if (spend) this.core.restoreShare(spend, day, row.address, Number(row.total));
-    }
-    sql.exec('DELETE FROM shares WHERE day <> ?', day);
   }
 
   /** May this address open one more session now? If so, its place is held under the ticket until closed() with it. */
@@ -71,24 +62,11 @@ export class MeterDO extends DurableObject<Env> {
     return this.spend('claude', address, tokens);
   }
 
-  /** Adds what an address spent to today's total and to its share, keeps both, and says whether both are still within their caps. */
+  /** Adds what an address spent to today's total and to its share, keeps the total, and says whether both are still within their caps. */
   private spend(spend: Spend, address: string, amount: number): boolean {
     const day = utcDay(Date.now());
     const { allowed, total } = this.core.add(spend, address, amount, day);
-    const sql = this.ctx.storage.sql;
-    if (day !== this.today) {
-      sql.exec('DELETE FROM shares WHERE day <> ?', day);   // a new day: the last one's shares are done with
-      this.today = day;
-    }
-    sql.exec(`INSERT INTO ${spend} (day, total) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET total = excluded.total`, day, total);
-    if (onThisMachine(address)) return allowed;   // it takes no share of the day
-    sql.exec(
-      'INSERT INTO shares (day, spend, address, total) VALUES (?, ?, ?, ?) ON CONFLICT(day, spend, address) DO UPDATE SET total = excluded.total',
-      day,
-      spend,
-      addressKey(address),
-      this.core.share(spend, address),
-    );
+    this.ctx.storage.sql.exec(`INSERT INTO ${spend} (day, total) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET total = excluded.total`, day, total);
     return allowed;
   }
 }

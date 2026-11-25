@@ -2,8 +2,8 @@
 // many Jev tokens the sample inbox may spend in one UTC day, how many tokens its writer (Claude) may spend in one UTC day,
 // and how many seconds of its audio go to speech to text in one UTC day, from one address and from everyone. An IPv6
 // address counts by its /64. A plain class, so it is tested in Node; the Durable Object that wraps it keeps the day's
-// totals and shares. Beside it, two bounds on every socket, in either mode: its text frames a minute, and its close once
-// its session's renewal has had its time.
+// totals, and what each address used in memory only. Beside it, two bounds on every socket, in either mode: its text
+// frames a minute, and its close once its session's renewal has had its time.
 
 import type { StreamLike } from './writer/claude';
 
@@ -65,11 +65,6 @@ class Tally {
     this.by.clear();
   }
 
-  /** One key's share of the day restored, as storage held it; a share of another day is left out. */
-  restoreShare(day: string, key: string, total: number): void {
-    if (day === this.day) this.by.set(key, total);
-  }
-
   /** Allowed while both the key's share and the day's total stay within their caps. */
   add(key: string | null, amount: number, day: string): { allowed: boolean; total: number } {
     if (day !== this.day) this.restore(day, 0);
@@ -81,7 +76,7 @@ class Tally {
     return { allowed: mine <= this.perAddress && this.total <= this.perDay, total: this.total };
   }
 
-  share(key: string | null): number {
+  private share(key: string | null): number {
     return key === null ? 0 : this.by.get(key) ?? 0;
   }
 
@@ -178,16 +173,6 @@ export class MeterCore {
   /** Adds the writer's tokens spent for an address (see `counted`). Allowed while both the address's and the day's totals stay within their caps. */
   claude(address: string, tokens: number, day: string): { allowed: boolean; total: number } {
     return this.add('claude', address, tokens, day);
-  }
-
-  /** One address's share of a day's spending, by its key, as storage held it when the object woke: after that day's total. */
-  restoreShare(spend: Spend, day: string, key: string, total: number): void {
-    this.tallies[spend].restoreShare(day, key, total);
-  }
-
-  /** What an address has spent of a kind today, for storage to keep (nothing for this machine's own). */
-  share(spend: Spend, address: string): number {
-    return this.tallies[spend].share(shareKey(address));
   }
 
   /** Whether the sample inbox's day is spent for this address: any day's total, or any of the address's shares, at its cap. */

@@ -134,19 +134,16 @@ describe('the Jev tokens of the sample inbox', () => {
     expect(m.jev('2001:db8:1:2::1', 300, '2026-11-26').allowed).toBe(true);
     expect(m.jev('2001:db8:1:2:ffff::9', 101, '2026-11-26').allowed).toBe(false);
     expect(m.jev('2001:db8:1:3::1', 400, '2026-11-26').allowed).toBe(true);
-    expect(m.share('jev', '2001:db8:1:2::abcd')).toBe(401);
+    expect(m.jev('2001:db8:1:2::abcd', 1, '2026-11-26').allowed).toBe(false);
   });
 
-  it('keep each address\'s share across the object waking, as storage held it', () => {
+  it('start each address over when the object wakes, as only the day\'s total is stored, never an address', () => {
     const before = new MeterCore({ ...CAPS, jevPerDay: 10_000, jevPerAddress: 400 });
-    before.jev('2001:db8:1:2::1', 350, '2026-11-26');
-    const kept = { total: 350, key: addressKey('2001:db8:1:2::1'), share: before.share('jev', '2001:db8:1:2::1') };
+    expect(before.jev('2001:db8:1:2::1', 400, '2026-11-26').allowed).toBe(true);
+    expect(before.jev('2001:db8:1:2::1', 1, '2026-11-26').allowed).toBe(false);
     const after = new MeterCore({ ...CAPS, jevPerDay: 10_000, jevPerAddress: 400 });
-    after.restore('2026-11-26', kept.total);
-    after.restoreShare('jev', '2026-11-26', kept.key, kept.share);
-    after.restoreShare('jev', '2026-11-25', '198.51.100.2', 399);   // another day's share is left out
-    expect(after.jev('2001:db8:1:2::77', 51, '2026-11-26')).toEqual({ allowed: false, total: 401 });
-    expect(after.jev('198.51.100.2', 2, '2026-11-26')).toEqual({ allowed: true, total: 403 });
+    after.restore('2026-11-26', 401);
+    expect(after.jev('2001:db8:1:2::1', 1, '2026-11-26')).toEqual({ allowed: true, total: 402 });
   });
 });
 
@@ -161,7 +158,6 @@ describe('a session from this machine (wrangler dev)', () => {
     expect(m.jev('127.0.0.1', 900, '2026-11-26')).toEqual({ allowed: true, total: 900 });
     expect(m.claude('local', 900, '2026-11-26')).toEqual({ allowed: true, total: 900 });
     expect(m.audio('::1', 900, '2026-11-26')).toEqual({ allowed: true, total: 900 });
-    expect(m.share('jev', '127.0.0.1')).toBe(0);
     expect(m.spent('127.0.0.1', '2026-11-26')).toBe(false);
     expect(m.jev('127.0.0.1', 101, '2026-11-26')).toEqual({ allowed: false, total: 1_001 });
     expect(m.spent('127.0.0.1', '2026-11-26')).toBe(true);
