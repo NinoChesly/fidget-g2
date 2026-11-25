@@ -7,7 +7,7 @@ import type { About, Verb } from '../src/jev/questions';
 const pick = (choice: string, p = 0.95) => ({ choice, confidence: p, probabilities: { [choice]: p } });
 
 interface Scores {
-  for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number;
+  for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number; replies?: number;
   person?: string;   // the judge's pick of a person the inbox has: a chat key, or none (the default)
 }
 
@@ -19,6 +19,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
   };
   if (s.same_talk !== undefined) out.same_talk = { noul: s.same_talk };
   if (s.follows !== undefined) out.follows = { noul: s.follows };
+  if (s.replies !== undefined) out.replies = { noul: s.replies };
   return out;
 }
 
@@ -26,7 +27,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
 function self(s: Scores = {}, over: Partial<Signals> = {}): Signals {
   return {
     answers: answers(s), voice: 'self', held: false, nameAlone: false, saysName: true, person: false, stranger: false, shows: 'nothing', spokeAgoMs: null,
-    hushed: false, busy: false, follow: null, ...over,
+    hushed: false, busy: false, follow: null, incoming: false, ...over,
   };
 }
 
@@ -293,5 +294,24 @@ describe('what another voice may do', () => {
         }
       }
     }
+  });
+});
+
+describe('an answer to the new message on the lens', () => {
+  const up = { incoming: true, saysName: false };
+  it('is a message to its writer, overheard or spoken, with no name and no tell', () => {
+    expect(decide(self({ replies: 0.9 }, up))).toEqual({ act: 'tell', overheard: true, reply: true });
+    expect(decide(self({ replies: 0.9 }, { ...up, held: true }))).toEqual({ act: 'tell', overheard: false, reply: true });
+  });
+
+  it('leaves a remark dark, and a tell that names someone a tell', () => {
+    expect(decide(self({ replies: 0.2 }, up))).toEqual(DARK);
+    expect(decide(self({ ...TELL, replies: 0.9 }, { ...up, person: true }))).toEqual({ act: 'tell', overheard: true });
+    expect(decide(self({ for_fidget: 0.95, verb: 'scratch', replies: 0.9 }, up))).toEqual({ act: 'command', command: 'scratch' });
+  });
+
+  it('counts only with the card up, and never for another voice', () => {
+    expect(decide(self({ replies: 0.9 }))).toEqual(DARK);
+    expect(decide(other({ replies: 0.9 }, up))).toEqual(DARK);
   });
 });

@@ -1,5 +1,5 @@
 // A small WebSocket server for the bench's tests: it speaks Fidget's wire (text frames of JSON) on a free local port,
-// answers hello with ready, and hands every other message to the test's script, which sends events back.
+// answers hello with ready, and hands every message to the test's script, which sends events back.
 
 import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
@@ -113,7 +113,7 @@ export class FakeServer {
         const m = JSON.parse(body.toString('utf8')) as ClientMessage;
         this.received.push(m);
         if (m.t === 'hello') reply({ t: 'ready', v: 1, mode: m.mode, listen: m.listen, voices: m.voices ?? 'all' });
-        else this.script(m, reply);
+        this.script(m, reply);
       }
     });
   }

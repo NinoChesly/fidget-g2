@@ -9,7 +9,7 @@ import { quoted } from '../quote';
 export { quoted } from '../quote';
 
 // answerable, same_talk and follows were tuned on the conversation bench's tuning half (bench/README.md).
-export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5 } as const;
+export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
 /** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, or none of the viewer's messages. */
@@ -219,6 +219,22 @@ function followsQuestion(before: { question: string; answer: string; tell?: bool
   };
 }
 
+/**
+ * For a line of the wearer's while a new message is on the lens: whether it is the answer to that message, words for its
+ * writer, rather than a remark to someone nearby. The message is in front of the judge, quoted as data.
+ */
+function repliesQuestion(incoming: { name: string; text: string }): JevQuestion {
+  const who = quoted(incoming.name);
+  return {
+    type: 'noul',
+    instructions: `A new message from ${who} just came in and is on the viewer's lens: ${quoted(incoming.text)}. The assistant writes the viewer's answer when they say it out loud. Is the line the viewer's answer to that message, words meant for ${who} to read?`,
+    criteria: {
+      true: `The line answers or reacts to the message as a reply to ${who} would, even with no name and no "tell her", as in "Be there in five!", "Great, thank you!" or "No, Friday is better".`,
+      false: 'The line has nothing to do with the message: a remark or a question to someone nearby about something else, thinking aloud, a question about the world, or a request to the assistant about other messages or other people.',
+    },
+  };
+}
+
 /** For a half-said line: who it means, and whether it is for Fidget. */
 export function partialQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
   return { person: personQuestion(people), for_fidget: forFidgetQuestion(true) };
@@ -227,10 +243,11 @@ export function partialQuestions(people: InboxPerson[]): Record<string, JevQuest
 /**
  * For a whole line: whether it is for Fidget, whether it speaks to him by name, what it asks for, what a question is about,
  * who it means, and whether it is a question about the world. For another voice, whether it belongs to the wearer's conversation;
- * just after an answer, whether it follows on from it.
+ * just after an answer, whether it follows on from it; while a new message is on the lens, whether it answers that message.
  */
 export function judgeQuestions(
-  people: InboxPerson[], more: { other?: boolean; before?: { question: string; answer: string; tell?: boolean } | null } = {},
+  people: InboxPerson[],
+  more: { other?: boolean; before?: { question: string; answer: string; tell?: boolean } | null; incoming?: { name: string; text: string } | null } = {},
 ): Record<string, JevQuestion> {
   return {
     for_fidget: forFidgetQuestion(false),
@@ -241,6 +258,7 @@ export function judgeQuestions(
     answerable: ANSWERABLE_QUESTION,
     ...(more.other ? { same_talk: SAME_TALK_QUESTION } : {}),
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
+    ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
   };
 }
 

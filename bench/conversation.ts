@@ -11,7 +11,7 @@
 // expected to stay dark is right when no outcome belongs to it. The judge's scores (`judged`, sent when the server's
 // SCORES is 1) are kept for the last line said before them.
 
-import { Client, hasWord, type Hello, type Logged } from './client.ts';
+import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
 import { KIND_NAMES, type Expect, type Half, type Holds, type Scene, type SceneKind, type Voice } from './scenes.ts';
 import { summarize } from './stats.ts';
 
@@ -57,8 +57,11 @@ export interface SceneResult { id: string; kind: SceneKind; half: Half; error: s
 
 // ---------- playing ----------
 
-function hello(zone: string): Hello {
-  return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked: [], voices: 'all' };
+const INCOMING_WAIT_MS = 30_000;   // the sample inbox's new message comes twenty seconds after ready
+const READ_FIRST_MS = 2_000;       // from a new message on the lens to the first line said
+
+function hello(zone: string, incoming: boolean): Hello {
+  return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked: incoming ? ['s_mia'] : [], voices: 'all' };
 }
 
 /** Waits until the deadline, or with `quietMs` until that long passed with no event, dropping any draft that comes. */
@@ -76,16 +79,19 @@ async function idle(c: Client, from: { at: number }, deadline: number, quietMs?:
 export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResult> {
   let c: Client;
   try {
-    c = await Client.open(o.url, hello(o.zone), o.openTries);
+    c = await Client.open(o.url, hello(o.zone, scene.opens === 'incoming'), o.openTries);
   } catch (err) {
     return { id: scene.id, kind: scene.kind, half: scene.half, error: err instanceof Error ? err.message : String(err), lines: [] };
   }
   const sent: number[] = [];
   let error: string | null = null;
   try {
+    const opened = scene.opens !== 'incoming' || (await c.waitFor((e) => e.t === 'incoming', 0, INCOMING_WAIT_MS)) !== null;
+    if (!opened) error = 'no new message came';
+    else if (scene.opens === 'incoming') await sleep(READ_FIRST_MS);
     const from = { at: c.log.length };
     let last = performance.now();
-    for (const line of scene.lines) {
+    for (const line of opened ? scene.lines : []) {
       await idle(c, from, last + line.pause);
       if (c.closed) break;
       last = performance.now();
@@ -94,7 +100,7 @@ export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResu
     }
     from.at = c.log.length;
     if (!c.closed) await idle(c, from, last + o.tailMaxMs, o.quietMs);
-    if (c.closed && sent.length < scene.lines.length) error = 'the session closed';
+    if (opened && c.closed && sent.length < scene.lines.length) error = 'the session closed';
   } finally {
     c.close();
   }
