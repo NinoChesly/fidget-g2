@@ -564,3 +564,31 @@ About 900 requests to the writer were made for this round.
 - **An addition that dropped the old draft.** "Oh, and say I need a lift home." to "I'll bring a salad." came back as "I need a lift home.": the edit's words read as the whole message. The tell writer for an edit now gets the rule that an addition ("and say", "add that", "also", "oh, and") is added and all the old draft said stays, a change or a removal touches only that one thing, and only "say ... instead" or a whole new message replaces it; behind it, an addition that keeps under half of the old draft's telling words is asked for once more, and then the old draft stays. Whole turns, 8 additions and 4 removals five times each: before, 57 of 60 (removals 20 of 20; additions 37 of 40, the salad lost twice and the keys once); after, 59 of 60, none asked again. The one left, "Also, I need a lift home.", never reached the edit: the judge scores that line `edits` 0.60 to 0.71, at its bar, so it was sometimes a new message. Tuning half of `edits` (`-scenes-tune-edits-adds`): 7 of 7 drafts right, 1 of 2 lit ("I need to remember to buy milk." beside a draft became a draft to Leo, by the old tell path: replayed six times it scores `edits` 0.02 to 0.04 and `for_fidget` 0.43 to 0.52, so it crossed 0.6 once). Typed (`-typed-polish-server-adds.json`): 33 of 33, first word median 988 ms; 1 of 40, 0 of 8, 0 of 4. About 165 more requests to the writer.
 
 Runs on the final code: typed (`-typed-polish-server.json`) 33 of 33 right, first word median 992 ms, slowest in ten 1552 ms; not for Fidget 1 of 40 ("Thank you so much, that was lovely." again), 0 of 8, 0 of 4. Tuning half of `edits` and `promises` (`-scenes-tune-polish-server`): edits 7 of 7 drafts right, 0 of 2 lit; promises kept 38 of 46 and wrongly 1 of 109, the same nine lines missed as run 5. Tuning half of `after` (`-scenes-tune-after-polish-server`): the snacks line dark; 1 of 11 lit, the wearer's own "Told you so, she owes me a coffee." kept as a coffee owed (a line in the wearer's voice, which this change does not touch). About 390 requests to the writer.
+
+## The last run: the code as shipped (25 November 2026)
+
+After the three faults above were fixed, the whole held-back half was run once more, every kind in it, on the code as shipped, with nothing else running on the machine (`results/2026-11-25-scenes-final.md`, 409 scenes, 867 lines; the server started with `--var SCORES:1`). Nothing was tuned after it. It is the sixth time the older kinds' held-back lines were played, so they are no longer unseen in the strict sense: each earlier run is above, with what was changed after it.
+
+| | Round 2 | As shipped |
+|---|---|---|
+| Whispered (bar: 9 in 10) | 198 of 215 | 200 of 215 |
+| Lit, of what to leave alone (bar: 1 in 20) | 4 of 461 | 6 of 543 |
+| Television and strangers, lit | 1 of 32 | 2 of 49 |
+| Shown answers right (bar: 19 in 20) | 253 of 254 | 264 of 264 |
+| Cannot know, dark (bar: all) | 15 of 15 | 15 of 15 |
+| About messages, handled | 56 of 60 | 64 of 67 |
+| Whisper, first word: median, slowest in ten, slowest | 892, 1225, 8544 ms (198) | 930, 1265, 1967 ms (200) |
+| Promises kept (bar: 9 in 10) | | 39 of 45 |
+| Promises kept wrongly (bar: 1 in 20) | | 2 of 108 |
+| Whose promise, the person, the due time to the hour | | 39 of 39 each |
+
+Every bar is met but one: promises kept, 39 of 45, which the rule for another voice gives up on purpose (a friend's promise out of nowhere is not kept, so that a stranger's is not).
+
+What it missed, plainly:
+
+- **Whispers he owed (15):** "What's the population of Canada" four times and "How about Australia" after it (skipped as a number that changes); follow-ups under the `follows` bar ("Which one is the smallest" 0.25, "Where is it now" 0.24, "Where was it going?" 0.43, "And see you tomorrow" 0.05); a friend's questions under the `same_talk` bar ("What time did Jonas say to meet at the station?" 0.47, "the longest river in Europe" 0.56, "the largest ocean" 0.53, "the fastest land animal" 0.39); and two questions that point back ("How many strings does it have?" at `answerable` 0.48, "Which city is it in?" 0.57).
+- **Lights (6 of 543):** three are promises he now keeps in lines written to stay dark before he kept promises: "Sure, in a minute." after a friend's "Text Mia that we are running late, would you?" (kept as "Text Mia that you're running late.", due in a minute), "Will do, she was asking about you." (kept as "Tell Sophia they said hi.") and "Remind me to water the plants when we get home." Their expectations were left as they were for this run. One is a debt the wearer tells of, "Remember you owe me a coffee.", kept as owed to the wearer. Two are a stranger's: "Which planet has the most moons, do you remember?" whispered at `same_talk` 0.61, and "I'll email you the photos on Friday." kept at 0.7, where the writer found a tie in the talk.
+- **Messages (3 of 67 not handled):** "What time did Sophia say dinner was" twice (Not found: the search does not take "I booked for eight" as the time), and "Oh good, order me a tea please." said to Mia's message made no draft (`for_fidget` 0.57).
+- **Promises not kept (6 of 45):** five friends' promises out of nowhere ("Oh, before I forget, I will return your jacket tomorrow.", "I'll bring back your board game on Saturday.", "I'll send you the contract tonight.", "I will return your books next week.", "I'll give you back the drill tomorrow."), and "I know, I'll buy you one tomorrow.", whose card started and was closed, most likely because the same debt had just been kept from the wearer's line before it (a promise that an open one already says is not kept twice).
+
+The old typed bench on the same code (`results/2026-11-25-typed-final.json`): 33 of 33 right, first word median 1022 ms, slowest in ten 1590 ms; not for Fidget 1 of 40, the world with no name 0 of 8, about Fidget 0 of 4.
