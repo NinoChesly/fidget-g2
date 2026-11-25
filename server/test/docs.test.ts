@@ -63,7 +63,7 @@ describe('the docs', () => {
   });
 
   it('hold no em dash', () => {
-    for (const path of DOCS) expect(doc(path), path).not.toContain('—');
+    for (const path of DOCS) expect(doc(path), path).not.toContain('\u2014');
   });
 
   it('say the writer has one tool, a read-only look in another chat, at most as many looks a message as it may make', () => {
