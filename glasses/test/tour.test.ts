@@ -382,10 +382,10 @@ describe('the glasses part, step by step', () => {
     expect(w.card()).toMatchObject({ k: 'draft', state: 'waiting' });
   });
 
-  it('G5 goes on from the phone: the line goes in typed', async () => {
+  it('G5 goes on from the phone: the line goes in as the wearer would say it, overheard in his voice, so it joins the talk', async () => {
     const w = await at('G5');
     w.tour.act();
-    expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G5 });
+    expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G5, heard: true, who: 'self' });
     w.clock.advance(400);
     expect(w.step()).toBe('G6');
   });
@@ -399,7 +399,7 @@ describe('the glasses part, step by step', () => {
     w.clock.advance(QUIET_MS - 2000);
     expect(w.lines()).toEqual(CORNER.shySay);
     w.clock.advance(HELP_ACT_MS);
-    expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G5 });
+    expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G5, heard: true, who: 'self' });
   });
 
   it('G5 shows a question\'s answer, says the line on top is wanted, and brings the prompt back when it has gone', async () => {
@@ -537,7 +537,7 @@ describe('the glasses part, step by step', () => {
   it('G8 answers from the phone, swipes from the phone, and answers by itself after 15 s', async () => {
     const a = await at('G8');
     a.tour.act();
-    expect(a.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G8 });
+    expect(a.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G8, heard: true, who: 'self' });
     const b = await at('G8');
     b.tour.second();
     expect(b.lines()).toEqual(CORNER.later);
@@ -716,6 +716,12 @@ describe('the glasses part, step by step', () => {
     expect(b.written.filter((m) => m.t === 'hush')).toEqual([]);
     b.clock.advance(1200 + 160);
     expect(b.step()).toBe('G14');
+  });
+
+  it('in hold to talk types every line it says for the wearer, since only a held line is heard there', async () => {
+    const w = await at('G5', { stored: { 'fidget.listen': 'hold' } });
+    w.tour.act();
+    expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G5 });
   });
 
   it('G12 in hold to talk: the prompt to hold, and the line typed for him after 12 s, answered in the full card', async () => {

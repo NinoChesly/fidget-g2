@@ -460,9 +460,13 @@ export function createTour(host: TourHost): Tour {
     if (!input(i)) host.input(i);
   }
 
-  /** What a "for me" button says: the field's sentence typed, or G12's overheard in the wearer's voice (so it is whispered). */
+  /**
+   * What a "for me" button (or the help) says, as the wearer would: out loud, so overheard in his voice. Only a heard line
+   * joins the talk the server follows, and a friend's question in G12 counts only when the wearer has spoken in the last
+   * minute; G12's own line is whispered for the same reason. In hold to talk, where only a held line is heard, it is typed.
+   */
   function sayFor(step: 'G5' | 'G8' | 'G9' | 'G12'): void {
-    if (step === 'G12' && host.listen() === 'always') host.say(FOR_ME.G12, 'self');
+    if (host.listen() === 'always') host.say(FOR_ME[step], 'self');
     else host.say(FOR_ME[step]);
   }
 
