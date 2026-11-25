@@ -370,8 +370,12 @@ const sameList = (a: string[] | undefined, b: string[]) => (a ?? []).length === 
 /** Whether the messages a draft answers are exactly the ones expected, in `replying` and on the draft: the newest, and the earlier ones (none unless given). */
 export function answersRight(expect: Extract<Expect, { do: 'draft' }>, o: Outcome): boolean {
   if (expect.answers === undefined) return true;
+  // A reply ready for a new message answers that message; which earlier messages of theirs it answers too is the writer's
+  // reading (the two builds joined): an arrival's expectation that names no `more` leaves it unchecked.
+  const anyMore = expect.arrived === true && expect.more === undefined;
   const more = expect.answers === null ? [] : expect.more ?? [];
-  return (o.answers ?? null) === expect.answers && (o.replying ?? null) === expect.answers && sameList(o.more, more) && sameList(o.replyingMore, more);
+  return (o.answers ?? null) === expect.answers && (o.replying ?? null) === expect.answers
+    && (anyMore || (sameList(o.more, more) && sameList(o.replyingMore, more)));
 }
 
 /** Whether he looked where expected (by first name), and the draft carries what it should have taken: the message, or nothing. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ClientMessage, Person } from '@fidget/shared';
-import { arriveCounts, arriveOf, judgeScene, playScene, replyCounts, report, tally, type LineResult, type Outcome, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
+import { answersRight, arriveCounts, arriveOf, judgeScene, playScene, replyCounts, report, tally, type LineResult, type Outcome, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
 import type { Scene } from '../scenes.ts';
 import { FakeServer, type Reply } from './fake-server.ts';
 
@@ -364,6 +364,22 @@ function line(over: Partial<LineResult>): LineResult {
     ok: true, lit: false, shown: false, right: null, firstWordsMs: null, got: [], scores: [], pledges: [], ...over,
   };
 }
+
+describe('what a draft answers', () => {
+  const got = (more: string[]): Outcome => ({ type: 'full', end: 'draft', answers: 'Where are you?', replying: 'Where are you?', more, replyingMore: more } as unknown as Outcome);
+
+  it('a reply ready for a new message answers it, and may answer earlier messages of theirs too', () => {
+    const arrival = { do: 'draft' as const, person: 'Mia Korhonen', holds: [], answers: 'Where are you?', suggested: true, arrived: true };
+    expect(answersRight(arrival, got([]))).toBe(true);
+    expect(answersRight(arrival, got(['Are you on your way?']))).toBe(true);
+  });
+
+  it('any other draft answers exactly the messages expected', () => {
+    const asked = { do: 'draft' as const, person: 'Mia Korhonen', holds: [], answers: 'Where are you?' };
+    expect(answersRight(asked, got([]))).toBe(true);
+    expect(answersRight(asked, got(['Are you on your way?']))).toBe(false);
+  });
+});
 
 describe('the counts', () => {
   const results: SceneResult[] = [{
