@@ -116,6 +116,7 @@ export function createStage(deps: {
   let typed: string | null = null;          // the last text typed out letter by letter since the lights came on: coming back to it shows it whole
   let motion: Motion | null = null;
   let motionAt = 0;
+  let still = false;                        // a whisper kept as an answer: Fidget stays as he is for as long as it is up
   const seen: Record<Named, string> = { title: '', right: '', under: '', step: '' };
   const flashUntil: Record<Named, number> = { title: 0, right: 0, under: 0, step: 0 };
 
@@ -185,6 +186,7 @@ export function createStage(deps: {
 
   function lightUp(s: Screen, m: Motion | null, t: number): void {
     phase = 'lit';
+    still = false;
     fadeFrom = null;
     lightFrom = stepped(s) ? t : null;
     cardAt = t;
@@ -404,6 +406,7 @@ export function createStage(deps: {
           motionAt = from + LIGHT_TO_WORDS;
         } else if (card.k === 'whisper' && next.k === 'answer') {
           // A whisper the wearer kept: its words go on from where they are, and Fidget stays as he is.
+          still = true;
           cardAt = t;
           const was = words;
           begin(s, t, t);
@@ -411,6 +414,7 @@ export function createStage(deps: {
           rewrite(s.words, t);
         } else {
           lightFrom = null;
+          still = false;
           cardAt = t;
           if (base !== null && base.words.pace > 0 && words.doneAt !== null) typed = words.full;
           if (s.words.pace === 0) begin(s, t, t, 0);
@@ -430,7 +434,7 @@ export function createStage(deps: {
           hintOn = false;
           told = false;
         }
-        if (!sameMotion(motion, m)) {
+        if (!still && !sameMotion(motion, m)) {
           motion = m;
           motionAt = lighting(t) ? (lightFrom ?? t) + LIGHT_TO_WORDS : t;
         }

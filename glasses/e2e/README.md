@@ -54,6 +54,7 @@ It exits 1 when a script failed or never ended, when a script's cards do not inc
 |---|---|
 | `fidget:card <kind>`, `fidget:card <draft, home or whisper> <state>`, `fidget:card today <i>` or `fidget:card <kind> leaving` | the app, on every change of card |
 | `fidget:script start <name> <until cards, comma separated>` | the app, as a script begins |
+| `fidget:script heard <name> <step> <self or other>` | the app, as a script says a line as heard in a voice (never its words), so what follows it can be timed |
 | `fidget:script done <name>` | the app, when every step of the script came |
 | `fidget:script failed <name> <step>` | the app; steps count from 1, and 0 means the script never began (an unknown name, or no server ready within 30 seconds) |
 | `fidget:scripts over` | the app, after the last script |

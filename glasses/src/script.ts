@@ -91,7 +91,8 @@ const voices: Step[] = [
   me('I finally booked the flights for March.'), { dark: TALK_MS },
   friend('Oh nice, where are you flying into?'), { dark: TALK_MS },
   // the wearer asks the friend something Fidget knows
-  me('Lisbon, and then the train up to Porto. What currency do they use in Portugal again?'), ...whisperThen({ rest: 1500 }, { until: 'dark' }),
+  me('Lisbon, and then the train up to Porto.'), { dark: TALK_MS },
+  me('What currency do they use in Portugal again?'), ...whisperThen({ rest: 1500 }, { until: 'dark' }),
   // the friend asks one
   friend("My nephew keeps asking me science questions I can't answer."), { dark: TALK_MS },
   me('Like what?'), { dark: TALK_MS },
@@ -385,8 +386,12 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
       c.input(input, 'script');
     } else if ('say' in step) {
       before = c.card();
-      if (step.heard === true) c.say(step.say, step.who ?? 'self');
-      else c.say(step.say);
+      if (step.heard === true) {
+        c.say(step.say, step.who ?? 'self');
+        log(named('heard', i + 1, step.who ?? 'self'));
+      } else {
+        c.say(step.say);
+      }
     } else if ('dark' in step) {
       ok = await staysDark(clock, c, step.dark);
     } else if ('speak' in step) {

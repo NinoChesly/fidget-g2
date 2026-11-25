@@ -123,11 +123,14 @@ describe('runScript', () => {
   it('says a line as heard in a voice when the step says so, and as typed to him otherwise', async () => {
     const clock = fakeClock();
     const fake = fakeHost(clock);
+    const log: string[] = [];
     await runScript([
       { say: 'Like why is the sky blue?', heard: true, who: 'other' },
       { say: 'Like what?', heard: true, who: 'self' },
       { say: 'Fidget, how far away is the moon?' },
-    ], fake.host, clock, () => {}, 'voices');
+    ], fake.host, clock, (l) => log.push(l), 'voices');
+    // a heard line is logged by its step and voice, never its words, so a run can time what follows it
+    expect(log).toEqual(['fidget:script start voices -', 'fidget:script heard voices 1 other', 'fidget:script heard voices 2 self', 'fidget:script done voices']);
     expect(fake.said.map(({ text, who }) => (who === undefined ? { text } : { text, who }))).toEqual([
       { text: 'Like why is the sky blue?', who: 'other' },
       { text: 'Like what?', who: 'self' },

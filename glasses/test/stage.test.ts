@@ -1026,6 +1026,17 @@ describe('a whisper', () => {
     expect(stage.settled()).toBe(true);
   });
 
+  it('kept, Fidget stays as he is through the answer\'s time, and only dims when it is leaving', () => {
+    const { shown, stage, clock, settle } = setup();
+    settle(whisper('1989.', 'whole'));
+    stage.set(kept('1989.'));
+    clock.advance(3000);
+    stage.set({ k: 'answer', person: null, text: '1989.', source: null, done: true, leaving: true });
+    clock.advance(3000);
+    const seen = new Set(shown.map(({ s }) => JSON.stringify(s.fidget)));
+    expect([...seen]).toEqual([JSON.stringify({ pose: 'idea', frame: 1, dim: 0 }), JSON.stringify({ pose: 'idea', frame: 1, dim: 1 })]);
+  });
+
   it('kept while it is still typed, its letters go on where they were and never start again', () => {
     const told: number[] = [];
     const { shown, stage, clock } = setup(undefined, () => told.push(clock.now()));
