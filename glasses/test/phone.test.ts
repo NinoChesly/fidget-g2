@@ -77,7 +77,7 @@ const KEEPS_ALL = [
   'He listens to the conversation you are in, to catch what he can answer.',
   "Words go to a speech service and an AI. Fidget's server stores none of them.",
   'The last minute and a half stays in memory so he can follow, then it is gone.',
-  'Only your voice can write a message, and nothing is sent until you tap or say "send it".',
+  'Only your voice can write a message, and nothing is sent until you tap or tell him to send it.',
   'Promises stay on this phone until you tick them off.',
   "Today's trail stays on this phone and is gone tomorrow.",
 ];

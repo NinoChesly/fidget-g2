@@ -1307,7 +1307,7 @@ describe('a draft that answers a message', () => {
     title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 },
     words: { text: words, full: words, level: 4, pace: 0 },
     under: { text: 'Not sent yet.', level: 2 },
-    hint: 'tap or say "send it"  ·  swipe: drop it',
+    hint: 'tap or tell me to send  ·  swipe: drop it',
     above: above(asked),
     ...over,
   });
@@ -1329,7 +1329,7 @@ describe('a draft that answers a message', () => {
     // 6 px under the card, as the chat cards are apart; four rows of words, and the lines 6 px under them
     expect(byName(boxes, 'words')).toMatchObject({ x: 8, y: 87, w: 560, h: 111, text: SHORT, level: 4 });
     expect(byName(boxes, 'under')).toMatchObject({ x: 8, y: 93, h: 165, text: ' \nNot sent yet.' });
-    expect(byName(boxes, 'hint')).toMatchObject({ y: 258, text: 'tap or say "send it"  ·  swipe: drop it' });
+    expect(byName(boxes, 'hint')).toMatchObject({ y: 258, text: 'tap or tell me to send  ·  swipe: drop it' });
   });
 
   it('gives a long message of theirs two lines, cut with …, and the words three rows', async () => {
@@ -1412,7 +1412,11 @@ describe('a draft that answers a message', () => {
   const order = (r: ReturnType<typeof recorder>) => r.calls.map((c) => (c.c === 'page' ? 'page' : c.name));
 
   it('by the lens\'s own measure, the hint of a waiting draft and every line under a reply fit their boxes and keep clear of Fidget', () => {
-    expect(pretextMeasure.width('tap or say "send it"  ·  swipe: drop it')).toBeLessThanOrEqual(356);
+    // the hint's box is 356 px wide; at 8 px in, it ends short of Fidget's corner at 376 px, as the lines under a reply do
+    const hint = 'tap or tell me to send  ·  swipe: drop it';
+    expect(pretextMeasure.width(hint)).toBe(321);
+    expect(pretextMeasure.width(hint)).toBeLessThanOrEqual(356);
+    expect(8 + pretextMeasure.width(hint) < 376).toBe(true);
     for (const under of ['My suggestion. Not sent yet.', 'My suggestion. Swipe up for another chat.', 'Not sent yet. Swipe up for another chat.', 'Sample inbox. No real message was sent.', 'It may have gone. Check the chat.', 'It waited a minute. Nothing was sent.']) {
       expect([under, 8 + pretextMeasure.width(under) < 376]).toEqual([under, true]);
     }
@@ -1714,7 +1718,7 @@ describe('the controller, the stage and the renderer over a slow lane', () => {
       expect(words.replace(/\s+/g, ' ')).toBe(LONG);
       expect(r.landed.some((l) => l.name === 'under' && l.text.includes('Not sent yet.'))).toBe(true);
       expect(r.landed.at(-1)?.at ?? Infinity).toBeLessThanOrEqual(r.clock.now());
-      expect(r.landed.some((l) => l.name === 'hint' && l.text.startsWith('tap or say "send it"'))).toBe(true);
+      expect(r.landed.some((l) => l.name === 'hint' && l.text.startsWith('tap or tell me to send'))).toBe(true);
     }
   });
 
@@ -1746,7 +1750,7 @@ describe('the controller, the stage and the renderer over a slow lane', () => {
     await r.until(() => r.stage.settled());
     const after = r.landed.slice(back);
     expect(after.some((l) => l.name === 'under' && l.text.includes('Not sent yet.'))).toBe(true);
-    expect(after.some((l) => l.name === 'hint' && l.text.startsWith('tap or say "send it"'))).toBe(true);
+    expect(after.some((l) => l.name === 'hint' && l.text.startsWith('tap or tell me to send'))).toBe(true);
     expect(r.written.filter((m) => m.t === 'send')).toEqual([]);
   });
 });
