@@ -1,7 +1,8 @@
 // The guard in front of the sample inbox: how often one address may open a session, how many Jev tokens the sample
 // inbox may spend in one UTC day, how many tokens its writer (Claude) may spend in one UTC day, and how many seconds of
 // its audio go to speech to text in one UTC day, from one address and from everyone. An IPv6 address counts by its /64.
-// A plain class, so it is tested in Node; the Durable Object that wraps it keeps the day's totals and shares.
+// A plain class, so it is tested in Node; the Durable Object that wraps it keeps the day's totals and shares. Beside it,
+// the bound on one socket's text frames, in either mode.
 
 import type { StreamLike } from './writer/claude';
 
@@ -160,6 +161,36 @@ export class MeterCore {
       if (recent.length === 0) this.opens.delete(address);
       else this.opens.set(address, recent);
     }
+  }
+}
+
+/**
+ * One socket's bound on the text frames it takes: at most perMinute in any 60 s, far above what a lens sends; the rest are
+ * dropped. A frame that only names whose voice the audio after it is in is never counted nor dropped: without it, another
+ * person's words would be heard as the wearer's.
+ */
+export class FrameGate {
+  private readonly times: number[] = [];
+
+  constructor(private readonly perMinute: number) {}
+
+  allow(raw: string, nowMs: number): boolean {
+    if (namesVoice(raw)) return true;
+    while (this.times.length > 0 && this.times[0] <= nowMs - WINDOW_MS) this.times.shift();
+    if (this.times.length >= this.perMinute) return false;
+    this.times.push(nowMs);
+    return true;
+  }
+}
+
+const VOICE_FRAME_MAX = 64;   // {"t":"voice","who":"other"} and a little room
+
+function namesVoice(raw: string): boolean {
+  if (raw.length > VOICE_FRAME_MAX) return false;
+  try {
+    return (JSON.parse(raw) as { t?: unknown } | null)?.t === 'voice';
+  } catch {
+    return false;
   }
 }
 

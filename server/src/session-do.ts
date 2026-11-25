@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from './engine/session';
 import { numberVar, type Env } from './env';
-import { guardedCap } from './meter';
+import { FrameGate, guardedCap } from './meter';
 import { PLACE_HEADER, readPlace } from './live/place';
 import type { Connect, SocketLike, SttOptions } from './stt/scribe';
 import { anthropicClient } from './writer/claude';
@@ -88,9 +88,12 @@ export class SessionDO extends DurableObject<Env> {
       place: readPlace(request.headers.get(PLACE_HEADER)),   // live-answers: set by the Worker from request.cf
     });
 
-    // Never awaited one after another: a `send` or `drop` must not wait behind a running turn.
+    // Never awaited one after another: a `send` or `drop` must not wait behind a running turn. Text frames past the socket's
+    // bound are dropped.
+    const frames = new FrameGate(numberVar(env.TEXT_FRAMES_PER_MINUTE, 120));
     server.addEventListener('message', (e: MessageEvent) => {
       if (typeof e.data === 'string') {
+        if (!frames.allow(e.data, Date.now())) return;
         session.onText(e.data).catch(() => emit({ t: 'error', kind: 'engine' }));
         return;
       }

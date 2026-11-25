@@ -39,6 +39,9 @@
     // The most writer requests one session may start, hedges included, in either mode: far above what a session uses.
     // Past it, the session ends as the sample inbox resting.
     "CLAUDE_STREAMS_PER_SESSION": "400",
+    // The most text frames one socket may send in any minute, in either mode: far above what a lens sends. The rest are
+    // dropped, except the frames that say whose voice the audio is in, which are never dropped.
+    "TEXT_FRAMES_PER_MINUTE": "120",
     // Seconds of the sample inbox's audio that go to speech to text in one UTC day: from one address (3 hours),
     // and from everyone together (100 hours). Past either, the session ends as the sample inbox resting.
     "SAMPLE_AUDIO_SECS_PER_ADDRESS": "10800",

@@ -1,9 +1,10 @@
 // The session's own bounds on the hosted server: how many writer requests one session may start, what each one spent, told to
-// the sample inbox's meter once it is over, and a sample hello on a day already spent.
+// the sample inbox's meter once it is over, and a sample hello on a day already spent. And one socket's bound on its text frames.
 
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Session, type SessionDeps } from '../src/engine/session';
+import { FrameGate } from '../src/meter';
 import type { AnthropicLike, StreamLike } from '../src/writer/claude';
 import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type JevScript } from './fakes';
 
@@ -175,5 +176,26 @@ describe('a sample hello on a spent day', () => {
     expect(open.events[0]).toMatchObject({ t: 'ready', mode: 'sample' });
     const broken = await opened(async () => { throw new Error('meter down'); });
     expect(broken.events[0]).toMatchObject({ t: 'ready', mode: 'sample' });
+  });
+});
+
+describe('one socket\'s text frames', () => {
+  it('pass up to the bound in any minute; past it they are dropped until the oldest is a minute old', () => {
+    const gate = new FrameGate(120);
+    for (let i = 0; i < 120; i += 1) expect(gate.allow(say(`Line ${i}`), 1_000 + i * 100)).toBe(true);
+    expect(gate.allow(say('One too many'), 20_000)).toBe(false);
+    expect(gate.allow('{"t":"drop"}', 60_999)).toBe(false);
+    expect(gate.allow('{"t":"drop"}', 61_000)).toBe(true);
+    expect(gate.allow('{"t":"drop"}', 61_001)).toBe(false);
+  });
+
+  it('never count nor drop one that says whose voice the audio is in, and count anything else, whatever it holds', () => {
+    const gate = new FrameGate(2);
+    expect(gate.allow('{"t":"hold","on":true}', 0)).toBe(true);
+    expect(gate.allow('not json', 1)).toBe(true);
+    for (let i = 0; i < 500; i += 1) expect(gate.allow(JSON.stringify({ t: 'voice', who: i % 2 === 0 ? 'other' : 'self' }), 2 + i)).toBe(true);
+    expect(gate.allow('{"t":"hold","on":false}', 600)).toBe(false);
+    expect(gate.allow(say('{"t":"voice","who":"other"}'), 601)).toBe(false);
+    expect(gate.allow(`{"t":"voice","who":"other","x":"${'y'.repeat(80)}"}`, 602)).toBe(false);
   });
 });
