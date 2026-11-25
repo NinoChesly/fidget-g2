@@ -1,7 +1,7 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, type ClientMessage, type ServerEvent } from '@fidget/shared';
+import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type ClientMessage, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Arrival, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
@@ -40,7 +40,7 @@ const CHATS_SHOWN = 8;              // the recent direct chats the phone page ca
 const SAMPLE_PICKED = ['s_mia', 's_anna'];
 const GIST_OVER = 90;               // a new message longer than this, in characters, gets a gist
 const GIST_READ_MAX = 2_000;        // the most of one message the gist is written from
-const WHISPER_SHOWN_MS = 14_000;    // the longest a whisper stays on the lens
+const LENS_SLACK_MS = 1_000;        // a card's time on the lens runs from when the glasses show it whole, a little after its event
 const CUTS_MAX = 3;                 // questions caught early in one stretch of speech, at most
 // Another voice gets no early catch and no check that a line carries on, so a pause inside its question must not end it.
 const OTHER_SILENCE_SECS = 0.7;
@@ -75,7 +75,8 @@ export class Session {
   private draft: Waiting | null = null;
   private sending = 0;
   private lens: { person: InboxPerson; at: number } | null = null;
-  private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number } | null = null;   // what is on the lens, besides a draft
+  // What is on the lens, besides a draft: until its own time is up (a whisper's, or an answer's or a message's time to read).
+  private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number; ms: number; texts: string[] } | null = null;
   private readonly timers = new Set<unknown>();
   private readonly stretches: Record<Voice, Stretch> = { self: { pending: null, cut: null, cuts: 0 }, other: { pending: null, cut: null, cuts: 0 } };
 
@@ -158,8 +159,9 @@ export class Session {
       case 'now':
         return this.now();
       case 'keep':
-        // The card is up for longer: whoever it is about stays on the lens for a spoken answer.
+        // The card is up for longer: whoever it is about stays on the lens for a spoken answer, and the card for its time to read.
         if (this.lens) this.lens.at = this.deps.now().getTime();
+        if (this.shown) this.shown = { ...this.shown, at: this.deps.now().getTime(), ms: readMs(this.shown.texts) + LENS_SLACK_MS };
         return;
       case 'people':
         this.picked = m.picked;
@@ -473,7 +475,7 @@ export class Session {
         break;
       case 'answer': {
         if (end.person) this.see(end.person);
-        this.show(turn.quiet ? 'whisper' : 'answer');
+        this.show(turn.quiet ? 'whisper' : 'answer', [turn.answered?.answer ?? '']);
         const answered = turn.answered;
         if (answered) this.keepBefore({ ...answered, who: turn.voice });
         break;
@@ -731,7 +733,7 @@ export class Session {
       : e.t === 'notfound' ? LIFE_MS.notfound
       : e.t === 'error' ? LIFE_MS.error
       : e.t === 'dismiss' && e.why !== 'not_for_fidget' ? LIFE_MS.gone
-      : e.t === 'answer' ? readMs([e.text])
+      : e.t === 'answer' ? (e.quiet === true ? whisperMs(e.text) : readMs([e.text]))
       : e.t === 'incoming' ? readMs([e.message.text, e.gist ?? ''])
       : 0;
     // A new card stands in place of the last: a catch begins one with no time of its own yet.
@@ -760,7 +762,7 @@ export class Session {
         return;
       }
       this.see(a.person);
-      this.show('incoming');
+      this.show('incoming', [a.message.text, gist ?? '']);
       this.emit({ t: 'incoming', person: toPerson(a.person, 0), message: bubble(a.message), gist });
     } finally {
       this.arriving = false;
@@ -783,15 +785,16 @@ export class Session {
     this.lens = { person, at: this.deps.now().getTime() };
   }
 
-  private show(kind: 'answer' | 'whisper' | 'incoming'): void {
-    this.shown = { kind, at: this.deps.now().getTime() };
+  private show(kind: 'answer' | 'whisper' | 'incoming', texts: string[]): void {
+    const ms = kind === 'whisper' ? whisperMs(texts[0] ?? '') : readMs(texts);
+    this.shown = { kind, at: this.deps.now().getTime(), ms: ms + LENS_SLACK_MS, texts };
   }
 
   /** What is on the lens: a draft while one waits, else an answer (a whisper is one) or a message that came in while it stays, else nothing. */
   private shows(): Shows {
     if (this.draft) return 'draft';
     const s = this.shown;
-    if (!s || this.deps.now().getTime() - s.at > (s.kind === 'whisper' ? WHISPER_SHOWN_MS : LENS_LIFE_MS)) return 'nothing';
+    if (!s || this.deps.now().getTime() - s.at > s.ms) return 'nothing';
     return s.kind === 'whisper' ? 'answer' : s.kind;
   }
 

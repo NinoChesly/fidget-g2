@@ -1365,4 +1365,50 @@ describe('after the finders', () => {
     expect(s.connect.opened[0].url).toBe(scribeUrl({ ...STT, keyterms: keyterms(NAMES) }));
     expect(s.connect.opened[1].url).toBe(scribeUrl({ ...STT, silenceSecs: 0.7, keyterms: keyterms(NAMES) }));
   });
+
+  it('counts the wearer\'s card as on the lens for its time to read only: then a question he knows is whispered again', async () => {
+    const s = await sample({ judge: { ...DARK_LINE, about: 'world' }, lines: [{ words: ['Ridley Scott.'] }, { words: ['Eight.'] }] });
+    await s.session.onText(say('Who directed Alien?'));
+    s.script.judge = WORLD;
+    await s.clock.advance(8_999);                        // 8 s to read, and a second for the lens
+    await s.session.heard('How many legs does a spider have?', true);
+    expect(whispers(s.events)).toEqual([]);
+    await s.clock.advance(2);
+    await s.session.heard('How many legs does a spider have?', true);
+    expect(whispers(s.events)).toHaveLength(2);
+  });
+
+  it('counts a whisper as on the lens for its own time, and for an answer\'s time to read once the wearer keeps it', async () => {
+    const s = await sample({ judge: WORLD, words: ['Eight.'] });
+    const shows = () => judgeCalls(s.fetch).at(-1)?.state.shows;
+    await s.session.heard('How many arms does an octopus have?', true);
+    s.script.judge = DARK_LINE;
+    await s.clock.advance(6_999);                        // 6 s for a short whisper, and a second for the lens
+    await s.session.heard('That is a lot of arms.', true);
+    expect(shows()).toBe('An answer from the assistant is on the lens.');
+    await s.clock.advance(2);
+    await s.session.heard('That is a lot of arms.', true);
+    expect(shows()).toBe('The lens is dark.');
+
+    const k = await sample({ judge: WORLD, words: ['Eight.'] });
+    await k.session.heard('How many arms does an octopus have?', true);
+    await k.clock.advance(5_000);
+    await k.session.onText('{"t":"keep"}');
+    k.script.judge = DARK_LINE;
+    await k.clock.advance(8_999);
+    await k.session.heard('That is a lot of arms.', true);
+    expect(judgeCalls(k.fetch).at(-1)?.state.shows).toBe('An answer from the assistant is on the lens.');
+  });
+
+  it('starts no whisper while a tap on the dark lens is asking who is waiting', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['Anna asks about six.'], hold: true }, { words: ['Eight.'] }] });
+    const asking = s.session.onText('{"t":"now"}');
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.session.heard('How many arms does an octopus have?', true);
+    s.anthropic.release();
+    await asking;
+    await flush();
+    expect(whispers(s.events)).toEqual([]);
+    expect(s.events.filter((e) => e.t === 'words').map((e) => (e as { text: string }).text)).toEqual(['Anna asks about six.']);
+  });
 });
