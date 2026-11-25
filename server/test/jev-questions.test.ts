@@ -19,6 +19,14 @@ describe('the questions Fidget asks Jev', () => {
     expect(candidateNames('Ask Jónas and jonas when', NAMES)).toEqual(['Jonas Berg']);
   });
 
+  it('hears a short name only one letter off, so a common word is not taken for it', () => {
+    expect(candidateNames('What did I miss', NAMES)).toEqual([]);
+    expect(candidateNames('Who painted the Mona Lisa', NAMES)).toEqual([]);
+    expect(candidateNames('Did Miia write', NAMES)).toEqual(['Mia Korhonen']);
+    expect(candidateNames('Did Jonah write back', NAMES)).toEqual(['Jonas Berg']);
+    expect(candidateNames('What did Sofhia say', NAMES)).toEqual(['Sophia Lind', 'Sofia Marin']);
+  });
+
   it('quotes text so it cannot close its own quote', () => expect(quoted('a » b « c')).toBe('«a " b " c»'));
 
   it('asks one question per message and quotes each', () => {
@@ -87,6 +95,15 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.instructions).toContain('And who directed it?');
     expect(q.instructions).toContain('What about Spain?');
     expect((q.criteria as Record<string, string>).false).toContain('Are you sure?');
+    // A friend's question of opinion just after a whisper is put to the people there; a bare phrase after a translation asks for it too.
+    expect((q.criteria as Record<string, string>).false).toContain('Nor is asking a person what they think, feel or would do');
+    expect((q.criteria as Record<string, string>).true).toContain('After a translation, a bare word or phrase on its own asks for its translation too');
+    expect((q.criteria as Record<string, string>).true).toContain('Asking which one of the things the answer counted or listed is asking more too.');
+    expect(q.instructions).toContain('after a translation, "And thank you"');
+  });
+
+  it('does not count asking a person what they think as a question about the world', () => {
+    expect((judgeQuestions(PEOPLE).answerable.criteria as Record<string, string>).false).toContain('or what they think, feel or would do ("Do you think ...?", "..., you reckon?"), is not one.');
   });
 
   it('asks what a question is about: one fact, what is new with one person, the whole inbox, or the world', () => {
@@ -94,7 +111,18 @@ describe('the questions Fidget asks Jev', () => {
     expect(about.type).toBe('choice');
     expect(Object.keys(about.criteria ?? {})).toEqual(['fact', 'summary', 'inbox', 'world']);
     expect((about.criteria as Record<string, string>).inbox).toContain('who the viewer last talked to');
+    expect((about.criteria as Record<string, string>).inbox).toContain('A question about what they missed, with nobody named, is always this, whatever was said before it.');
     expect((about.criteria as Record<string, string>).world).toContain('not about the viewer\'s messages');
+    // Whether someone replied at all is about their newest messages; whether they sent a particular thing is a fact.
+    expect((about.criteria as Record<string, string>).summary).toContain('whether they replied, wrote back or answered at all');
+    expect((about.criteria as Record<string, string>).fact).toContain('whether they sent or said a particular thing');
+  });
+
+  it('reads "ask Leo if ..." as a message to write, and a short question naming someone as a question', () => {
+    const verb = judgeQuestions(PEOPLE).verb.criteria as Record<string, string>;
+    expect(verb.tell).toContain('ask or check something with them, as in "ask Leo if he can come"');
+    expect(verb.ask).toContain('as in "ask Leo if ...", is not: that is a message to write');
+    expect(verb.ask).toContain('"Leo\'s address?"');
   });
 
   it('counts an about pick at 0.6 or more, and is a fact under that', () => {

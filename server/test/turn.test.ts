@@ -945,3 +945,66 @@ describe('a question about the world caught while the wearer keeps talking', () 
     expect(events).toEqual([]);
   });
 });
+
+describe('what the first held-back run showed', () => {
+  /** A Jev whose first `fails` judge calls fail, as a timeout would. */
+  function flaky(deps: TurnDeps, fails: number): { calls: () => number } {
+    const inner = deps.jev;
+    let judged = 0;
+    deps.jev = {
+      async ask(state, questions, timeoutMs) {
+        if ('verb' in questions) {
+          judged += 1;
+          if (judged <= fails) throw new JevError('timeout');
+        }
+        return inner.ask(state, questions, timeoutMs);
+      },
+    };
+    return { calls: () => judged };
+  }
+
+  it('"What did I miss" offers the judge nobody and looks nobody up: "miss" is not Mia', async () => {
+    const { deps, events, jev, inbox } = rig({ judge: { for_fidget: 0.9, verb: 'ask', person: 'none', about: 'inbox' }, words: ['Mia is waiting; Anna asks about six.'] });
+    expect(await new Turn(deps, start()).final('What did I miss')).toEqual({ kind: 'answer', person: expect.objectContaining({ chat: 's_mia' }) });
+    const judge = jev.calls.find((c) => 'verb' in c.questions)!;
+    expect(Object.keys(judge.questions.person.criteria ?? {})).toEqual(['none']);
+    expect(inbox.queries).toEqual([]);
+    expect(events.filter((e) => e.t === 'person')).toEqual([]);
+  });
+
+  it('a line for him that names someone, with no verb the judge is sure of, is answered from their messages in the card', async () => {
+    const { deps, events } = rig({
+      judge: { for_fidget: 0.74, verb: 'none', person: 's_mia' },
+      scan: { "I'll get us a table at the corner cafe with the green door": 0.95 }, words: ['The corner cafe with the green door.'],
+    });
+    expect(await new Turn(deps, start()).final("Where's Mia's cafe")).toMatchObject({ kind: 'answer', person: { chat: 's_mia' } });
+    expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'step', 'step', 'words', 'answer']);
+  });
+
+  it('a line in the wearer\'s voice whose judge call fails is judged once more', async () => {
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_leo' }, words: ["I'm outside."] });
+    const jev = flaky(deps, 1);
+    expect(await new Turn(deps, start()).final("Text Leo that I'm outside")).toMatchObject({ kind: 'draft', text: "I'm outside." });
+    expect(jev.calls()).toBe(2);
+    expect(writer.jobs).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({ t: 'draft' });
+  });
+
+  it('when the second judge call fails too, the line ends dark, with no word', async () => {
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_leo' }, words: ["I'm outside."] });
+    const jev = flaky(deps, 2);
+    expect(await new Turn(deps, start()).final("Text Leo that I'm outside")).toEqual({ kind: 'nothing' });
+    expect(jev.calls()).toBe(2);
+    expect(events).toEqual([]);
+    expect(writer.jobs).toHaveLength(0);
+  });
+
+  it('another voice\'s line whose judge call fails is not asked again, and stays dark', async () => {
+    const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9, same_talk: 0.9 }, words: ['1994.'] });
+    const jev = flaky(deps, 1);
+    const around = (): Around => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, whisperAgoMs: null, before: null });
+    expect(await new Turn(deps, start({ voice: 'other', around })).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
+    expect(jev.calls()).toBe(1);
+    expect(events).toEqual([]);
+  });
+});

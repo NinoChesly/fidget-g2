@@ -85,7 +85,7 @@ export class Session {
 
   // whispers
   private hushedUntil = 0;
-  private whisperAt: number | null = null;          // when the last whisper started
+  private readonly whisperAt: Record<Voice, number | null> = { self: null, other: null };   // when the last whisper in each voice started
 
   // new messages that come to the lens
   private picked: string[] | 'all' = [];
@@ -285,7 +285,7 @@ export class Session {
     const before = this.before;
     return {
       talk: (said?.talk ?? []).filter((l) => this.hears(l.who)), shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
-      hushed: now < this.hushedUntil, busy: this.inTheWay(turn), whisperAgoMs: this.whisperAt === null ? null : now - this.whisperAt,
+      hushed: now < this.hushedUntil, busy: this.inTheWay(turn), whisperAgoMs: this.whisperAgo(turn.voice, now),
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person },
     };
   }
@@ -298,16 +298,33 @@ export class Session {
   }
 
   /**
-   * Whether a whisper may start now: not hushed, nothing in the way, the lens dark or showing a whisper (the glasses ignore
-   * one over anything else), and none started in the last 3 seconds.
+   * Since the last whisper that counts for a line in this voice started: for the wearer's, only his own, so a whisper
+   * another voice opened (the television's, one that ended in Skip.) never keeps his question dark; for another voice, any.
    */
-  private startWhisper(): boolean {
+  private whisperAgo(who: Voice, now: number): number | null {
+    const counted = who === 'self' ? [this.whisperAt.self] : [this.whisperAt.self, this.whisperAt.other];
+    const at = counted.filter((t): t is number => t !== null);
+    return at.length === 0 ? null : now - Math.max(...at);
+  }
+
+  /**
+   * Whether a whisper may start now: not hushed, nothing in the way, the lens dark or showing a whisper (the glasses ignore
+   * one over anything else), and none that counts for this voice started in the last 3 seconds.
+   */
+  private startWhisper(who: Voice): boolean {
     const now = this.deps.now().getTime();
     const shows = this.shows();
     const covered = shows === 'incoming' || (shows === 'answer' && this.shown?.kind !== 'whisper');
-    if (now < this.hushedUntil || this.inTheWay() || covered || (this.whisperAt !== null && now - this.whisperAt < WHISPER_GAP_MS)) return false;
-    this.whisperAt = now;
+    const ago = this.whisperAgo(who, now);
+    if (now < this.hushedUntil || this.inTheWay() || covered || (ago !== null && ago < WHISPER_GAP_MS)) return false;
+    if (who === 'other' && this.wearerWhispering(null)) return false;
+    this.whisperAt[who] = now;
     return true;
+  }
+
+  /** A whisper of the wearer's still being written, which another voice's never stops. */
+  private wearerWhispering(but: Turn | null): boolean {
+    return [...this.running].some((t) => t !== but && t.quiet && t.voice === 'self' && !this.dead.has(t));
   }
 
   private stopWhispers(but: Turn | null): void {
@@ -327,7 +344,8 @@ export class Session {
         if (turn.quiet) {
           // A whisper takes nothing over, and is dropped when something of the wearer's began while it was written.
           // At its first event it stops an older whisper still being written: a newer one that ends in Skip. leaves the older be.
-          if (e.t === 'whisper' && this.inTheWay()) {
+          // Another voice's whisper is dropped too while one of the wearer's is still being written.
+          if (e.t === 'whisper' && (this.inTheWay() || (turn.voice === 'other' && this.wearerWhispering(turn)))) {
             this.kill(turn);
             return;
           }
@@ -340,7 +358,7 @@ export class Session {
       // A score is no event of the turn's own: it takes nothing over.
       ...(this.deps.scores ? { judged: (scores) => this.emit({ t: 'judged', ...scores }) } : {}),
     }, {
-      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(),
+      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(who),
       cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
     });
     return turn;

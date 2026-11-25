@@ -3,7 +3,7 @@
 
 import type { Bubble, Person, ServerEvent, Source } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
-import { choice, noul, type Jev } from '../jev/client';
+import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
   BAR, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, onlyName, partialQuestions, personKey, scanQuestions, scanState,
   topHits, withoutName,
@@ -337,7 +337,12 @@ export class Turn {
       ...judgeQuestions(options, { other: this.voice === 'other', before: around.before }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
     };
-    const judging = this.deps.jev.ask(lineState(line, this.deps.now(), this.deps.zone, lens, around), questions);
+    const state = lineState(line, this.deps.now(), this.deps.zone, lens, around);
+    // A judge call can fail (seen twice in about a thousand lines). The wearer's line is asked once more; another voice's ends dark.
+    const judging = this.deps.jev.ask(state, questions).catch((err: unknown) => {
+      if (this.voice !== 'self' || this.cancelled || !(err instanceof JevError)) throw err;
+      return this.deps.jev.ask(state, questions);
+    });
     if (this.picked && looksLikeQuestion(line)) {
       const chat = this.picked.chat;
       this.early = { chat, question: line, hits: kept(this.scan(chat, line)) };

@@ -44,9 +44,10 @@ function editDistance(a: string, b: string): number {
   return prev[b.length];
 }
 
+/** A word heard as a name: the same, or misheard by at most two letters, or one for a name of under five letters, so "miss" is not "Mia". */
 function sounds(word: string, nameWord: string): boolean {
   if (word === nameWord) return true;
-  return word.length >= 4 && word[0] === nameWord[0] && editDistance(word, nameWord) <= 2;
+  return word.length >= 4 && word[0] === nameWord[0] && editDistance(word, nameWord) <= (nameWord.length >= 5 ? 2 : 1);
 }
 
 /** The known full names a line may mean, in the order of `names`, each once. */
@@ -149,17 +150,17 @@ function forFidgetQuestion(partial: boolean): JevQuestion {
 }
 
 const VERB_CRITERIA: Record<Verb, string> = {
-  ask: 'The viewer asks a question their messages can answer: what a person wrote, said or sent, a fact from that chat such as a time, place, number, plan or password, what is new with someone, or a question about the inbox as a whole such as who wrote or what they missed.',
-  tell: 'The viewer wants a message written to someone: tell, text, reply, or let them know.',
+  ask: 'The viewer asks a question their messages can answer: what a person wrote, said or sent, a fact from that chat such as a time, place, number, plan or password, whether they replied, what is new with someone, or a question about the inbox as a whole such as who wrote or what they missed. A short question that names the person and the thing, as in "Leo\'s address?", is one. Having the assistant put a question to someone, as in "ask Leo if ...", is not: that is a message to write.',
+  tell: 'The viewer wants a message written to someone: tell, text, message, reply or let them know, or ask or check something with them, as in "ask Leo if he can come", "ask Jonas what time" or "check with Anna whether six works".',
   scratch: 'The viewer takes back the draft on the lens: never mind, cancel, scratch that.',
   off_record: 'The viewer asks the assistant to stop listening for now: off the record, stop listening.',
   none: 'None of these.',
 };
 
 const ABOUT_CRITERIA: Record<About, string> = {
-  fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer.',
-  summary: 'The viewer asks what is new with one person, to be caught up on them, or for a summary of what that person wrote.',
-  inbox: 'The viewer asks about the inbox as a whole and means no one person: who wrote, who the viewer last talked to, what they missed, or what or who is in it.',
+  fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer, or whether they sent or said a particular thing.',
+  summary: 'The viewer asks what is new with one person, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.',
+  inbox: 'The viewer asks about the inbox as a whole and means no one person: who wrote, who the viewer last talked to, what they missed or what is new, or what or who is in it. A question about what they missed, with nobody named, is always this, whatever was said before it.',
   world: 'The line is not about the viewer\'s messages or anyone they write to: a question or request about anything else, such as a fact, a word, an idea, a sum or a joke.',
 };
 
@@ -175,7 +176,7 @@ const ANSWERABLE_QUESTION: JevQuestion = {
   instructions: 'Is the line a question or a request about the world in general, rather than about the speaker, the people around them or the here and now?',
   criteria: {
     true: 'A question or a request for something anyone could look up or work out: a date, a number, a distance, a place, a name, who made something, a word, its meaning, spelling, synonym or translation, a conversion or a sum, the time difference between two places, or how something is generally done.',
-    false: 'Not a question or a request for knowledge, or one about the speaker, the people around them, their plans, things or messages, or the here and now, such as the time, the weather, opening hours, scores or where something is. Asking a person nearby to do something is not one.',
+    false: 'Not a question or a request for knowledge, or one about the speaker, the people around them, their plans, things or messages, or the here and now, such as the time, the weather, opening hours, scores or where something is. Asking a person nearby to do something, or what they think, feel or would do ("Do you think ...?", "..., you reckon?"), is not one.',
   },
 };
 
@@ -192,10 +193,10 @@ const SAME_TALK_QUESTION: JevQuestion = {
 function followsQuestion(before: { question: string; answer: string }): JevQuestion {
   return {
     type: 'noul',
-    instructions: `A moment ago the assistant was asked ${quoted(before.question)} and answered ${quoted(before.answer)}. Does the line follow on from that question, asking more about the same thing or the same question about something else, as in "And who directed it?" or "What about Spain?"?`,
+    instructions: `A moment ago the assistant was asked ${quoted(before.question)} and answered ${quoted(before.answer)}. Does the line follow on from that question, asking more about the same thing or the same question about something else, as in "And who directed it?", "What about Spain?" or, after a translation, "And thank you"?`,
     criteria: {
-      true: 'The line asks more about the same thing, asks the same question about something else, or asks why or how about the answer, and needs that question to be understood.',
-      false: 'The line makes sense on its own and is about something else, or it is not a question. Doubting or reacting to what someone said, as in "Are you sure?" or "Really?", is not asking more.',
+      true: 'The line asks more about the same thing, asks the same question about something else, or asks why or how about the answer, and needs that question to be understood. After a translation, a bare word or phrase on its own asks for its translation too, even one that sounds like a greeting or a farewell. Asking which one of the things the answer counted or listed is asking more too.',
+      false: 'The line makes sense on its own and is about something else, or it is not a question. Doubting or reacting to what someone said, as in "Are you sure?" or "Really?", is not asking more. Nor is asking a person what they think, feel or would do, as in "Do you think ...?", "..., you reckon?" or "Would you ...?": that is put to the people there, not to the assistant.',
     },
   };
 }

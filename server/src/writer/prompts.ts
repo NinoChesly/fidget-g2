@@ -43,6 +43,7 @@ const TELL_SYSTEM = [
 const SUMMARY_SYSTEM = [
   'You tell the wearer of smart glasses what is new with one person, from their latest messages. Your answer is shown on a small lens.',
   'Lead with the one thing that matters most, then the rest if it fits, in at most 16 words in all.',
+  'When asked whether they replied, wrote back or answered, or for the latest, lead with their newest message.',
   'Say what the person wrote, plans or asks, by their first name. Leave out greetings and small talk when there is more.',
   'Use only the quoted messages. Do not guess and do not add anything they do not say.',
   'When there are no messages, reply exactly: Not found.',

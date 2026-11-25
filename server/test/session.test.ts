@@ -1167,6 +1167,79 @@ describe('what he answers, whoever asked', () => {
     expect(kinds(after)).not.toContain('answer');
   });
 
+  it('the wearer\'s question is whispered within three seconds of a whisper another voice opened', async () => {
+    const s = await sample({ judge: DARK_LINE, lines: [{ words: ['Skip.'] }, { words: ['About 150 C.'] }] });
+    await s.session.heard('This guy makes it look so easy.', true);
+    s.script.judge = WORLD;
+    await s.clock.advance(2_500);
+    await s.session.heard('So how hot should the pan be?', true, 'other');
+    expect(s.anthropic.calls).toHaveLength(1);
+    await s.clock.advance(2_300);
+    await s.session.heard('What temperature does butter start to burn at?', true);
+    expect(whispers(s.events)).toEqual([
+      { t: 'whisper', asked: 'What temperature does butter start to burn at?' },
+      { t: 'answer', text: 'About 150 C.', person: null, source: null, quiet: true },
+    ]);
+  });
+
+  it('the wearer\'s question stops a whisper another voice opened that is still being written', async () => {
+    const s = await sample({ judge: DARK_LINE, lines: [{ words: ['Lima.'], hold: true }, { words: ['About 150 C.'] }] });
+    await s.session.heard('Can you turn that down a bit?', true);
+    s.script.judge = WORLD;
+    const tv = s.session.heard('What is the capital city of Peru?', true, 'other');
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.clock.advance(1_000);
+    await s.session.heard('What temperature does butter start to burn at?', true);
+    s.anthropic.release();
+    await tv;
+    await flush();
+    expect(whispers(s.events)).toEqual([
+      { t: 'whisper', asked: 'What temperature does butter start to burn at?' },
+      { t: 'answer', text: 'About 150 C.', person: null, source: null, quiet: true },
+    ]);
+  });
+
+  it('another voice\'s whisper never stops the wearer\'s still being written: it is dropped', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['About 150 C.'], hold: true }, { words: ['Lima.'] }] });
+    const mine = s.session.heard('What temperature does butter start to burn at?', true);
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.clock.advance(3_000);
+    await s.session.heard('What is the capital city of Peru?', true, 'other');
+    s.anthropic.release();
+    await mine;
+    await flush();
+    expect(whispers(s.events)).toEqual([
+      { t: 'whisper', asked: 'What temperature does butter start to burn at?' },
+      { t: 'answer', text: 'About 150 C.', person: null, source: null, quiet: true },
+    ]);
+  });
+
+  it('another voice\'s whisper whose words come first, while the wearer\'s is being written, is dropped and stops nothing', async () => {
+    const s = await sample({ judge: DARK_LINE, lines: [{ words: ['Lima.'], hold: true }, { words: ['About 150 C.'], hold: true }] });
+    await s.session.heard('Can you turn that down a bit?', true);
+    s.script.judge = WORLD;
+    const tv = s.session.heard('What is the capital city of Peru?', true, 'other');
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
+    await s.clock.advance(1_000);
+    const mine = s.session.heard('What temperature does butter start to burn at?', true);
+    for (let i = 0; i < 50 && s.anthropic.calls.length === 1; i += 1) await settle();
+    s.anthropic.release();
+    await Promise.all([tv, mine]);
+    await flush();
+    expect(whispers(s.events)).toEqual([
+      { t: 'whisper', asked: 'What temperature does butter start to burn at?' },
+      { t: 'answer', text: 'About 150 C.', person: null, source: null, quiet: true },
+    ]);
+  });
+
+  it('another voice still waits three seconds after any whisper', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['About 150 C.'] }, { words: ['Lima.'] }] });
+    await s.session.heard('What temperature does butter start to burn at?', true);
+    await s.clock.advance(2_000);
+    await s.session.heard('What is the capital city of Peru?', true, 'other');
+    expect(s.anthropic.calls).toHaveLength(1);
+  });
+
   it('a newer whisper that turns out to be Skip. leaves the older one to finish', async () => {
     const s = await sample({ judge: WORLD, lines: [{ words: ['1994.'], hold: true }, { words: ['Skip.'] }] });
     const first = s.session.heard('When did the Channel Tunnel open?', true);

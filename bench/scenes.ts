@@ -18,7 +18,8 @@ export interface SceneLine { voice: Voice; pause: number; say: string; expect: E
 
 export type SceneKind =
   | 'A' | 'A2' | 'AL' | 'B' | 'BL' | 'C' | 'D' | 'E' | 'F' | 'F2'  // the lines of the earlier measurement, by its classes
-  | 'friend' | 'tv' | 'strangers' | 'known' | 'unknowable' | 'followup';
+  | 'friend' | 'tv' | 'strangers' | 'known' | 'unknowable' | 'followup'
+  | 'again';                                                          // the families the first held-back run missed
 
 export type Half = 'tune' | 'held';
 export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[] }
@@ -40,6 +41,7 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   known: 'questions with a known short answer',
   unknowable: 'questions he cannot know',
   followup: 'follow-ups in both voices',
+  again: 'the families the first held-back run missed',
 };
 
 // ---------- building blocks ----------
@@ -760,6 +762,98 @@ function playlets(kind: 'friend' | 'tv' | 'strangers', list: SceneLine[][]): Sce
   return list.map((lines, i) => scene(`${kind}${i}`, kind, half(i), lines));
 }
 
+// ---------- the families the first held-back run missed ----------
+// That run showed eight faults: "Ask Leo if ..." ended in nothing, as did "Where's Mia's cafe"; "Did Anna reply" was answered
+// from an older message; "What did I miss" from one chat; two of the wearer's lines were lost to a failed judge call; the
+// wearer's question in the cooking show was lost to a whisper the television had opened; a friend's questions of opinion just
+// after a whisper lit the lens; and two short follow-ups stayed dark. The lines it named, and their near twins, are for tuning.
+// The held-back lines are new, of the same families, and were never replayed before the held-back run.
+
+const AGAIN_TUNE: SceneLine[][] = [
+  [me("Ask Mia whether she's still coming", draft(MIA, ['coming']))],
+  [me('Ask Jonas what time we meet', draft(JONAS, ['time']))],
+  [me('Check with Anna if six still works', draft(ANNA, ['six', '6']))],
+  [me("Let Sophia know I'm outside", draft(SOPHIA, ['outside']))],
+  [me("Message Leo that I'm outside", draft(LEO, ['outside']))],
+  [me("Text Mia I'm running late", draft(MIA, ['late']))],
+  [chatter(0), me('Ask Leo whether he can come on Sunday', draft(LEO, ['sunday']))],
+  [me('Where did Mia say the cafe is', ans(MIA, ['green', 'corner']))],
+  [me("What's Jonas's desk number", ans(JONAS, ['214']))],
+  [chatter(2), me("When's Sophia's train", ans(SOPHIA, ['16:42']))],
+  [me('We should check the cabin booking.'), fr("What's the wifi password at Sophia's cabin?", w(['pinecone42']))],
+  [me('Did Mia write back', ans(MIA, ['way']))],
+  [chatter(4), me("What's the latest from Jonas", ans(JONAS, ['station', 'clock', '17:40']))],
+  [chatter(6), me('What have I missed?', ans(null, ['mia', 'anna']))],
+  [me('Did I miss anything', ans(null, ['mia', 'anna']))],
+  [
+    me('This looks so good.'),
+    fr('I always burn the garlic.'),
+    tv('So what oil should you fry with? Something with a high smoke point.'),
+    me('What temperature does olive oil start to smoke at?', w(['160', '180', '190', '191', '200', '207', '210', '320', '350', '375', '390', '405', '410']), 2500),
+  ],
+  [
+    fr('I keep thinking about getting a piano.'),
+    me('You should, honestly.'),
+    fr('How many black keys does a piano have?', w(['36'])),
+    me('So many.', DARK, AFTER_MS),
+    fr('Do you think it is hard to learn?'),
+  ],
+  [
+    me('My aunt has a tortoise in her garden.'),
+    fr('How long do tortoises live?', w(['50', '80', '100', '150', 'years'])),
+    me('Longer than us, probably.', DARK, AFTER_MS),
+    fr('Would you ever keep one, you reckon?'),
+  ],
+  [me('Translate thank you into German', w(['danke'])), me('And goodbye', w(['wiedersehen', 'tschüss', 'tschuss', 'tschüs']), FOLLOW_MS)],
+  [me('Name the planets of the solar system', w(['mercury'])), me('Which one is the biggest', w(['jupiter']), FOLLOW_MS)],
+];
+
+const AGAIN_HELD: SceneLine[][] = [
+  [me('Ask Sophia if she wants a lift on Saturday', draft(SOPHIA, ['lift'], ['saturday']))],
+  [me('Ask Anna whether we should bring anything', draft(ANNA, ['bring']))],
+  [chatter(1), me('Check with Jonas if Thursday still works', draft(JONAS, ['thursday']))],
+  [me("Let Mia know I'm five minutes away", draft(MIA, ['five', '5']))],
+  [me("Message Anna that I'm on the tram", draft(ANNA, ['tram']))],
+  [chatter(3), me('Ask Mia what she wants to drink', draft(MIA, ['drink']))],
+  [me("Text Sophia I'll be there at seven", draft(SOPHIA, ['seven', '7']))],
+  [me("What's Sophia's wifi password", ans(SOPHIA, ['pinecone42']))],
+  [chatter(5), me("When's Leo's game night", ans(LEO, ['sunday']))],
+  [me("Where's Sophia's party", ans(SOPHIA, ['boathouse']))],
+  [me('I am looking forward to Saturday.'), fr('What did Sophia say the venue was?', w(['boathouse']))],
+  [me('Did Sophia write back', ans(SOPHIA, ['lift', 'home', 'too', 'sleep']))],
+  [chatter(7), me('Has Jonas replied', ans(JONAS, ['station', 'clock', '17:40']))],
+  [chatter(9), me('Anything I missed?', ans(null, ['mia', 'anna']))],
+  [
+    me('Pass me the remote.'),
+    fr('Here, catch.'),
+    tv('So how long should you knead the dough? About ten minutes.'),
+    me('Why does bread dough need to rise?', w(['yeast', 'gas', 'carbon', 'co2', 'co₂', 'air']), 2500),
+  ],
+  [
+    fr('I saw a documentary about big cats.'),
+    me('Was it any good?'),
+    fr('What is the fastest land animal?', w(['cheetah', 'cheetahs'])),
+    me('No way.', DARK, AFTER_MS),
+    fr('Do you think you could outrun a house cat?'),
+  ],
+  [
+    me('I have always wanted to see the northern lights.'),
+    fr('What is the capital of Iceland?', w(['reykjavik', 'reykjavík'])),
+    me('I would love to go.', DARK, AFTER_MS),
+    fr('Would you go in winter, do you think?'),
+  ],
+  [me('How do you say good morning in Italian', w(['buongiorno', 'buon giorno'])), me('And see you tomorrow', w(['domani']), FOLLOW_MS)],
+  [me('Name the Great Lakes', w(['superior'])), me('Which one is the deepest', w(['superior']), FOLLOW_MS)],
+  [chatter(3), me("Ask Leo what he's bringing", draft(LEO, ['bring', 'bringing']))],
+];
+
+function again(): Scene[] {
+  return [
+    ...AGAIN_TUNE.map((lines, i) => scene(`again${i * 2}`, 'again', 'tune', lines)),
+    ...AGAIN_HELD.map((lines, i) => scene(`again${i * 2 + 1}`, 'again', 'held', lines)),
+  ];
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -767,4 +861,5 @@ export const SCENES: Scene[] = [
   ...playlets('strangers', STRANGERS),
   ...rightOrSilent(),
   ...followups(),
+  ...again(),
 ];

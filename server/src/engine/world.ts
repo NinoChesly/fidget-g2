@@ -53,11 +53,27 @@ function verbOf(answer: unknown): Verb {
   return said && said.p >= BAR.pick && VERBS.includes(said.choice as Verb) ? (said.choice as Verb) : 'none';
 }
 
+/** Whether the judge picked, at the bar or over, a person the inbox has. */
+function someone(answer: unknown): boolean {
+  const said = choice(answer);
+  return said !== null && said.p >= BAR.pick && said.choice !== 'none';
+}
+
 export function decide(s: Signals): Act {
   const a = s.answers;
-  const verb = verbOf(a.verb);
-  const about = aboutOf(a.about);
   const forFidget = at(a.for_fidget, BAR.judge);
+  const spoken = s.voice === 'self' && (s.held || at(a.named, BAR.judge));
+  // A line for him that names someone the inbox has is first a question about their messages: it is not about the world
+  // ("Where's Leo's cafe?"), and in the wearer's voice, with no verb the judge is sure of, it is a question. Another voice's
+  // line needs the judge's ask: a friend's "Which one, the one at Leo's?" is said to the wearer.
+  const aboutSomeone = s.person && someone(a.person) && (forFidget || spoken);
+  const said = verbOf(a.verb);
+  const verb: Verb = said === 'none' && aboutSomeone && forFidget && s.voice === 'self' ? 'ask' : said;
+  const read = aboutOf(a.about);
+  // With nobody named, the wearer's question about his messages can only be about the whole inbox: the judge's likeliest
+  // reading counts even under the bar ("What have I missed?" just after a friend spoke).
+  const inbox = s.voice === 'self' && !s.person && read === 'fact' && choice(a.about)?.choice === 'inbox';
+  const about = inbox ? 'inbox' : read === 'world' && aboutSomeone ? 'fact' : read;
   const follows = s.follow !== null && at(a.follows, BAR.follows);
   const answerable = at(a.answerable, BAR.answerable);
   // 7 and 8: a whisper is dropped while he is hushed, while something of the wearer's is going on, and within 3 seconds of the last.
@@ -70,7 +86,7 @@ export function decide(s: Signals): Act {
 
   if (s.voice === 'self') {
     // 1: spoken to him, held, typed or by name: everything as today, in the full card.
-    if (s.held || at(a.named, BAR.judge)) {
+    if (spoken) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       if (verb === 'tell' && (s.person || about !== 'world')) return { act: 'tell', overheard: false };
       if (follows) return { act: 'follow', quiet: false };
@@ -82,7 +98,9 @@ export function decide(s: Signals): Act {
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       if (verb === 'tell') return { act: 'tell', overheard: true };
-      if (verb === 'ask' && about !== 'world') return { act: 'messages', about, quiet: false, overheard: true };
+      // A question that follows on from the answer before and names nobody the inbox has ("What else did she write?") is a follow-up.
+      const followFirst = follows && !s.person && about !== 'inbox';
+      if (verb === 'ask' && about !== 'world' && !followFirst) return { act: 'messages', about, quiet: false, overheard: true };
     }
     if (follows) return followUp();
     // 4: about the world, with nobody spoken to.
