@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Person, Pledge } from '@fidget/shared';
 import { createController } from '../src/controller';
 import { mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
-import { pretextMeasure } from '../src/renderer';
-import { screenFor } from '../src/screens';
+import { createRenderer, pretextMeasure, wordsShown } from '../src/renderer';
+import { DARK, motionFor, screenFor } from '../src/screens';
+import { createStage } from '../src/stage';
 import { AWAKE_MS, createTour, SENT_ON_MS, type TourLook } from '../src/tour';
 import { CORNER } from '../src/tour-copy';
-import type { Art, Card, TrailEntry } from '../src/types';
+import type { Art, Card, Page, TrailEntry } from '../src/types';
 import { fakeClock } from './fake-clock';
 
 // What a person reads on the lens or the phone never names Claude or its maker, never says AI, has no em dash and never says "the first".
@@ -205,5 +206,153 @@ describe('the tour\'s speech box on sending', () => {
     expect([t.tour.step(), t.box()]).toEqual(['G8b', null]);
     t.clock.advance(1);
     expect([t.tour.step(), t.box()]).toEqual(['G9', CORNER.ask]);
+  });
+});
+
+describe('a dark lens and a burst of cards', () => {
+  const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
+  const asked = { from: 'Mia Korhonen', mine: false, at: '2026-11-25T14:48:00Z', text: 'Are you on your way?' };
+  const reply = { chat: 's_mia', message: asked };
+  const said = 'Stuck in traffic, twenty minutes at least.';
+  // "Reply to Mia.": the cards the server's frames bring within a few ms, each frame in its own task
+  const BURST: Card[] = [
+    { k: 'catch', kind: 'tell', heard: 'Reply to Mia.', person: mia, step: null },
+    { k: 'catch', kind: 'tell', heard: 'Reply to Mia.', person: mia, step: 'writing', reply },
+    { k: 'draft', id: null, person: mia, text: 'Stuck in', state: 'writing', answers: asked, suggested: true },
+    { k: 'draft', id: 'd1', person: mia, text: said, state: 'waiting', answers: asked, suggested: true },
+  ];
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  /** A renderer on a fake clock, every write noted with the time it went out; a write can be held out until it is let go. */
+  function rig() {
+    const clock = fakeClock(0);
+    const calls: string[] = [];
+    let gate: Promise<void> | null = null;
+    let open: () => void = () => undefined;
+    const wait = async () => {
+      if (gate) await gate;
+    };
+    const writer = {
+      page: async (_p: Page) => {
+        calls.push(`${clock.now()} page`);
+        await wait();
+      },
+      text: async (_id: number, name: string) => {
+        calls.push(`${clock.now()} ${name}`);
+        await wait();
+      },
+      picture: async (_id: number, name: string) => {
+        calls.push(`${clock.now()} ${name}`);
+        await wait();
+      },
+    };
+    const renderer = createRenderer(writer, art, pretextMeasure, { after: clock.after, now: clock.now });
+    const hold = () => void (gate = new Promise<void>((resolve) => (open = resolve)));
+    const release = () => {
+      gate = null;
+      open();
+    };
+    return { clock, calls, renderer, hold, release };
+  }
+
+  it('waits 25 ms, then goes on with a page of the last card first: no title of the first goes out alone before it', async () => {
+    const r = rig();
+    await r.renderer.show(DARK);
+    r.calls.length = 0;
+    for (const [i, card] of BURST.entries()) {
+      void r.renderer.show(screenFor(card, LENS_AT));
+      await settle();
+      if (i < BURST.length - 1) r.clock.advance(5);
+    }
+    expect(r.calls).toEqual([]);
+    r.clock.advance(9);
+    expect(r.calls).toEqual([]);
+    r.clock.advance(1);
+    await settle();
+    expect(r.calls[0]).toBe('25 page');
+    expect(r.calls.filter((c) => c.endsWith('page'))).toHaveLength(1);
+  });
+
+  it('a lone card from dark goes 25 ms after it came', async () => {
+    const r = rig();
+    await r.renderer.show(DARK);
+    r.calls.length = 0;
+    void r.renderer.show(screenFor({ k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' }, LENS_AT));
+    await settle();
+    r.clock.advance(24);
+    await settle();
+    expect(r.calls).toEqual([]);
+    r.clock.advance(1);
+    await settle();
+    expect(r.calls.slice(0, 3)).toEqual(['25 title', '25 words', '25 under']);
+  });
+
+  it('a lit lens takes a change at once, and so does a dark one while a write is still on its way there', async () => {
+    const lit = rig();
+    await lit.renderer.show(screenFor(BURST[0], LENS_AT));
+    lit.calls.length = 0;
+    void lit.renderer.show(screenFor(BURST[1], LENS_AT));
+    await settle();
+    expect(lit.calls[0]).toBe('0 page');
+
+    const flying = rig();
+    await flying.renderer.show(screenFor(BURST[3], LENS_AT));
+    flying.hold();
+    void flying.renderer.show(DARK);
+    await settle();
+    expect(flying.calls.at(-1)).toBe('0 page');
+    flying.calls.length = 0;
+    void flying.renderer.show(screenFor(BURST[0], LENS_AT));
+    flying.release();
+    await settle();
+    expect(flying.calls[0]).toBe('0 title');
+  });
+
+  it('through the stage, on a lane that takes 165 ms a page and 80 ms a text, as the lane log had it (cards at 0, 4, 5 and 61 ms): the page goes first at 25 ms and lands at 190 ms', async () => {
+    const clock = fakeClock(0);
+    const writes: string[] = [];
+    const wait = (ms: number) => new Promise<void>((resolve) => clock.after(ms, resolve));
+    const lane = {
+      page: async () => {
+        const t = clock.now();
+        await wait(165);
+        writes.push(`${t}-${clock.now()} page`);
+      },
+      text: async (_id: number, name: string) => {
+        const t = clock.now();
+        await wait(80);
+        writes.push(`${t}-${clock.now()} ${name}`);
+      },
+      picture: async (_id: number, name: string) => {
+        const t = clock.now();
+        await wait(112);
+        writes.push(`${t}-${clock.now()} ${name}`);
+      },
+    };
+    let stage: ReturnType<typeof createStage> | null = null;
+    const renderer = createRenderer(lane, art, pretextMeasure, { after: clock.after, now: clock.now, freeze: (on) => stage?.freeze(on), landed: () => stage?.landed() });
+    stage = createStage({
+      show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, LENS_AT), motion: motionFor, frames: () => 2,
+      visible: (full) => wordsShown(pretextMeasure, full), caughtUp: renderer.caughtUp,
+    });
+    const run = async (ms: number) => {
+      for (let t = 0; t < ms; t++) {
+        clock.advance(1);
+        await settle();
+      }
+    };
+    stage.set({ k: 'dark' });
+    await run(600);
+    writes.length = 0;
+    const from = clock.now();
+    for (const [ms, card] of [[0, BURST[0]], [4, BURST[1]], [1, BURST[2]], [56, BURST[3]]] as const) {
+      await run(ms);
+      stage.set(card);
+      await settle();
+    }
+    await run(400);
+    const first = writes[0].split(' ');
+    expect(first[1]).toBe('page');
+    expect(first[0]).toBe(`${from + 25}-${from + 190}`);
   });
 });

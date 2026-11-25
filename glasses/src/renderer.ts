@@ -1,4 +1,5 @@
 import { getTextWidth, measureTextWrap } from '@evenrealities/pretext';
+import type { Clock } from './clock';
 import type { LaneNotes, Writer } from './lane';
 import type { TourLook } from './tour';
 import type { Above, Art, Chat, Dim, Level, Line, Page, PoseName, Screen, TextBox } from './types';
@@ -154,6 +155,10 @@ const MARK_ROOM = '      ';   // six spaces: the room a title leaves for the mar
 const UNKNOWN = '\u0000';    // what a box holds after a failed write: unlike any text, so it is written again
 const LISTENING = 'Listening';
 const GRACE = 150;         // how long his old words stay when a question comes over his own card with nothing heard yet
+// How long a dark lens waits before its first write. The cards of one moment reach the app as separate frames (a catch,
+// the message it answers, the draft's first words, within a few ms): the lane then starts from the last of them, so a page
+// goes first and whole, and no title of the first goes out alone before it.
+const SETTLE = 25;
 const PULSE: Level[] = [3, 2, 1, 2, 3, 4];   // a failed card's title, once, one write a step
 // The lines that come after a card's title and words: on a card from dark the network first, on a turn from one card to
 // the next the line under the words first, since the old one stands there under the new words. On a turn, what of the
@@ -500,10 +505,15 @@ export function createRenderer(
   // letters' clock stops for it and the letters go on at their pace instead of jumping
   // landed: told after each write has landed, so whoever waits for the glass to show a card can look again
   // yard and boxes: the tour's yard pictures and its speech box's two places
-  opts: { notes?: LaneNotes; now?: () => number; freeze?: (on: boolean) => void; landed?: () => void; yard?: Pick<Yard, 'ready' | 'png'>; boxes?: Record<'stage' | 'corner', Place> } = {},
+  // after: the timer a dark lens waits on before its first write; setTimeout when left out
+  opts: { notes?: LaneNotes; now?: () => number; after?: Clock['after']; freeze?: (on: boolean) => void; landed?: () => void; yard?: Pick<Yard, 'ready' | 'png'>; boxes?: Record<'stage' | 'corner', Place> } = {},
 ): { show(screen: Screen): Promise<void>; reset(): void; hold(on: boolean): void; meter(frame: string | null): void; caughtUp(): boolean; tour(look: TourLook | null): void } {
   const notes = opts.notes ?? NO_NOTES;
   const now = opts.now ?? (() => Date.now());
+  const after: Clock['after'] = opts.after ?? ((ms, fn) => {
+    const timer = setTimeout(fn, ms);
+    return () => clearTimeout(timer);
+  });
   let glass: Glass | null = null;
   let want: Want | null = null;
   let held = false;
@@ -523,6 +533,7 @@ export function createRenderer(
   let poseStale = false;   // Fidget still wears the pose of the card before this turn: his first new pose may go early   // the write that went last was letters of the words being typed
   let grace: { since: number; cancel: () => void } | null = null;   // his old words, still up for a moment over a question with nothing heard yet
   let look: TourLook | null = null;   // the tour's box and yard, over whatever the stage wants
+  let settling = false;   // a dark lens waits out its moment before the lane starts
 
   const picture = async (name: Picture, key: string, stands: YardFrame | null): Promise<Uint8Array> => {
     if (name === 'fidget' && key.startsWith('yard ')) {
@@ -545,6 +556,9 @@ export function createRenderer(
     const on = shows(name);
     return on !== undefined && on !== 'blank';
   };
+  /** Whether the glass is known to show nothing: every box empty and every picture blank. */
+  const dark = (): boolean =>
+    glass !== null && [...glass.texts.values()].every((t) => blank(t.text)) && ![...glass.pictures.values()].some((k) => k !== 'blank');
 
   /** What the meter's picture should show now, or undefined when nothing needs writing. */
   function meterWanted(): string | undefined {
@@ -570,9 +584,8 @@ export function createRenderer(
   function next(): Job | null {
     const w = want;
     if (w === null) return null;
-    const dark = glass !== null && [...glass.texts.values()].every((t) => blank(t.text)) && ![...glass.pictures.values()].some((k) => k !== 'blank');
     const menu = JSON.stringify(w.menu);
-    const pageDue = glass === null || glass.layout !== w.layout || (w.screen.dark === true && (!dark || glass.menu !== menu));
+    const pageDue = glass === null || glass.layout !== w.layout || (w.screen.dark === true && (!dark() || glass.menu !== menu));
     // Under a held finger only the very first page goes: a page there can make the glasses report a release that did
     // not happen. After a failed write the boxes are written again one by one, and a lens with no known page waits for the release.
     if ((pageDue || doubt) && refused >= PAGE_TRIES) return null;
@@ -825,9 +838,21 @@ export function createRenderer(
     }
   }
 
-  /** Starts the lane once what is being said in this moment has been said: a hold and its card are one change, not two. */
+  /**
+   * Starts the lane once what is being said in this moment has been said: a hold and its card are one change, not two.
+   * A dark lens with nothing on its way there waits SETTLE ms first, for the rest of a burst of cards.
+   */
   function kick(): Promise<void> {
     const settled = new Promise<void>((resolve) => idle.push(resolve));
+    if (settling) return settled;
+    if (!running && dark()) {
+      settling = true;
+      after(SETTLE, () => {
+        settling = false;
+        void pump();
+      });
+      return settled;
+    }
     queueMicrotask(() => void pump());
     return settled;
   }

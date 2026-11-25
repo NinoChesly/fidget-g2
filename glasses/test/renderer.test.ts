@@ -1561,7 +1561,7 @@ describe('the stage and the renderer together', () => {
   it('sends no Fidget frame between the first and the last letter of an answer written in pieces after a hold, even when the letters catch up with the words', async () => {
     const r = recorder();
     const clock = fakeClock();
-    const renderer = createRenderer(r.bridge, art, measure, { freeze: (on) => stage.freeze(on) });
+    const renderer = createRenderer(r.bridge, art, measure, { after: clock.after, freeze: (on) => stage.freeze(on) });
     const at = { now: new Date('2026-11-25T12:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
     const stage = createStage({ show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2 });
     const settle = async (ms: number) => {
@@ -1609,7 +1609,7 @@ describe('the stage and the renderer together', () => {
     function together() {
       const r = recorder();
       const clock = fakeClock();
-      const renderer = createRenderer(r.bridge, art, measure, { freeze: (on) => stage.freeze(on) });
+      const renderer = createRenderer(r.bridge, art, measure, { after: clock.after, freeze: (on) => stage.freeze(on) });
       const at = { now: new Date('2026-11-25T12:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
       const stage = createStage({ show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2 });
       const settle = async (ms: number) => {
@@ -1626,7 +1626,7 @@ describe('the stage and the renderer together', () => {
       return { r, set, settle, names };
     }
 
-    it('costs text and picture writes alone from a dark lens: his name at 1 first, the first letter, the line under it, Fidget after the last letter, and no mark', async () => {
+    it('costs text and picture writes alone from a dark lens: his name at 1 first, the first letters, the line under it, Fidget after the last letter, and no mark', async () => {
       const { r, set, settle, names } = together();
       await set({ k: 'dark' });
       await settle(100);
@@ -1642,7 +1642,8 @@ describe('the stage and the renderer together', () => {
       const calls = r.calls.flatMap((c) => (c.c === 'text' ? [`${c.name} ${c.level}`] : []));
       expect(calls.slice(0, 3)).toEqual(['title 1', 'words 4', 'under 1']);
       expect(r.calls[0]).toMatchObject({ text: 'Fidget' });
-      expect(r.calls[1]).toMatchObject({ text: 'A' });
+      // the two letters typed while the dark lens waited its 25 ms
+      expect(r.calls[1]).toMatchObject({ text: 'Ab' });
       expect(r.calls[2]).toMatchObject({ text: ` \n└  ${ASKED}` });
       // nothing that only draws the eye: every text write is the title once, letters, and the line under them
       expect(new Set(calls)).toEqual(new Set(['title 1', 'words 4', 'under 1']));
@@ -1723,7 +1724,7 @@ describe('the stage and the renderer together', () => {
     function together() {
       const r = recorder();
       const clock = fakeClock();
-      const renderer = createRenderer(r.bridge, art, measure, { freeze: (on) => stage.freeze(on) });
+      const renderer = createRenderer(r.bridge, art, measure, { after: clock.after, freeze: (on) => stage.freeze(on) });
       const at = { now: new Date('2026-11-25T12:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
       const stage = createStage({ show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2 });
       const settle = async (ms: number) => {
@@ -1754,7 +1755,8 @@ describe('the stage and the renderer together', () => {
       expect(names()).not.toContain('page');
       expect(names()).not.toContain('mark');
       expect(r.calls[0]).toMatchObject({ c: 'text', name: 'title', text: 'Fidget', level: 1 });
-      expect(r.calls[1]).toMatchObject({ c: 'text', name: 'words', text: 'S', level: 4 });
+      // the two letters typed while the dark lens waited its 25 ms
+      expect(r.calls[1]).toMatchObject({ c: 'text', name: 'words', text: 'Se', level: 4 });
       expect(r.calls).toContainEqual({ c: 'text', id: 4, name: 'under', text: " \n└  I'll remind you tomorrow", level: 1 });
       expect(r.calls.filter((c) => c.c === 'text' && c.name === 'hint').map((c) => (c.c === 'text' ? [c.text, c.level] : []))).toEqual([['swipe: not a promise', 1]]);
       expect(r.calls.filter((c) => c.c === 'text' && c.name === 'title')).toHaveLength(1);
@@ -1809,7 +1811,7 @@ describe('the controller, the stage and the renderer over a slow lane', () => {
       },
       picture: () => wait(112),
     };
-    const renderer = createRenderer(writer, art, measure, { freeze: (on) => stage.freeze(on), landed: () => stage.landed() });
+    const renderer = createRenderer(writer, art, measure, { after: clock.after, freeze: (on) => stage.freeze(on), landed: () => stage.landed() });
     const stage = createStage({
       show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2,
       caughtUp: () => renderer.caughtUp(), settle: () => ctl.shown(),
