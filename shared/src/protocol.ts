@@ -4,7 +4,7 @@
 export const PROTOCOL_VERSION = 1;
 
 export type ClientMessage =
-  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; carry?: string; arrive?: Arrive }   // arrived: the sample inbox's first new message has already come to this lens; carry: what the session before handed over with its renew
+  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; carry?: string; arrive?: Arrive; suggest?: false }   // suggest false: no reply suggested for a new message in this session (the tour)   // arrived: the sample inbox's first new message has already come to this lens; carry: what the session before handed over with its renew
   | { t: 'say'; text: string; heard?: boolean; who?: 'self' | 'other' }   // a typed sentence; heard: true sends it through the judge like speech; who: whose voice a heard line is in; without it, the wearer's
   | { t: 'hold'; on: boolean }
   | { t: 'send'; draft: string }
