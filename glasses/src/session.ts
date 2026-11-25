@@ -47,7 +47,8 @@ export function openSession(deps: {
 }): Session {
   let live: WebSocketLike | null = null;      // open, and the one whose events count
   let opening: WebSocketLike | null = null;   // connecting: a reconnect, or the new socket of a renew
-  let retiring: WebSocketLike | null = null;  // the socket a renew replaced, closed once the new one is ready
+  // The socket a renew replaced: closed once the new one is ready, or live again when the new one's session cannot start.
+  let retiring: WebSocketLike | null = null;
   let renewing: { ws: WebSocketLike; carry: string | null } | null = null;   // the socket a renew opened, and the newest carry for its hello
   let up = false;
   let tries = 0;                              // connects since the last ready, for the wait before the next
