@@ -9,6 +9,7 @@ const URL = 'ws://127.0.0.1:8787/session';
 class FakeSocket implements WebSocketLike {
   binaryType: BinaryType = 'blob';
   readyState = 0;
+  bufferedAmount = 0;
   onopen: ((ev: Event) => void) | null = null;
   onmessage: ((ev: MessageEvent) => void) | null = null;
   onclose: ((ev: CloseEvent) => void) | null = null;
@@ -350,6 +351,17 @@ describe('openSession', () => {
     t.session.audio(new Uint8Array([4]), 'self');
     t.session.audio(new Uint8Array([5]), 'other');
     expect(third.written.slice(1)).toEqual([new Uint8Array([4]), JSON.stringify({ t: 'voice', who: 'other' }), new Uint8Array([5])]);
+  });
+
+  it('drops audio while the socket still holds more than two seconds of it unsent, so nothing lags behind the talk', () => {
+    const t = setup();
+    t.last().open();
+    t.last().bufferedAmount = 64_001;
+    t.session.audio(new Uint8Array([1]), 'other');
+    expect(t.last().written).toHaveLength(1);
+    t.last().bufferedAmount = 64_000;
+    t.session.audio(new Uint8Array([2]), 'other');
+    expect(t.last().written.slice(1)).toEqual([JSON.stringify({ t: 'voice', who: 'other' }), new Uint8Array([2])]);
   });
 
   it('writes no voice and no audio while no socket is open', () => {

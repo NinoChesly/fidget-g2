@@ -9,6 +9,7 @@ import type { Clock } from './clock';
 export interface WebSocketLike {
   binaryType: BinaryType;
   readonly readyState: number;
+  readonly bufferedAmount: number;
   onopen: ((ev: Event) => void) | null;
   onmessage: ((ev: MessageEvent) => void) | null;
   onclose: ((ev: CloseEvent) => void) | null;
@@ -28,6 +29,7 @@ export interface Session {
 
 const OPEN = 1;
 const RETRY_MS = [500, 1000, 2000, 4000] as const;
+const BACKLOG_MAX = 64_000;   // about two seconds of audio not yet sent: more is dropped rather than heard late
 
 export function openSession(deps: {
   url: string;
@@ -169,7 +171,7 @@ export function openSession(deps: {
     },
     audio(pcm, who = 'self') {
       const ws = writable();
-      if (ws === null) return;
+      if (ws === null || ws.bufferedAmount > BACKLOG_MAX) return;
       if (who !== voice) {
         voice = who;
         ws.send(JSON.stringify({ t: 'voice', who } satisfies ClientMessage));

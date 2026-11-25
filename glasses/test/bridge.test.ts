@@ -227,14 +227,14 @@ describe('input', () => {
     fake.emit({ textEvent: new Text_ItemEvent({ containerID: 2, eventType: 1 }) });
     fake.emit({ textEvent: new Text_ItemEvent({ containerID: 2, eventType: 2 }) });
     fake.emit({ menuItemClickEvent: new MenuItemClickEvent({ itemID: 2 }) });
-    fake.status(new DeviceStatus({ sn: 'G2', isWearing: false }));
     fake.status(new DeviceStatus({ sn: 'G2', isWearing: true }));
+    fake.status(new DeviceStatus({ sn: 'G2', isWearing: false }));
     expect(inputs).toEqual([
       { t: 'up' },
       { t: 'down' },
       { t: 'menu', id: 2 },
-      { t: 'worn', on: false },
       { t: 'worn', on: true },
+      { t: 'worn', on: false },
     ]);
   });
 
@@ -253,6 +253,16 @@ describe('input', () => {
     fake.status(new DeviceStatus({ sn: 'G2', isWearing: true, batteryLevel: 79 }));
     fake.status(new DeviceStatus({ sn: 'G2', isWearing: false }));
     fake.status(new DeviceStatus({ sn: 'G2', isWearing: false, isCharging: true }));
+    expect(inputs).toEqual([{ t: 'worn', on: true }, { t: 'worn', on: false }]);
+  });
+
+  it('counts glasses that never report wearing as worn: not worn only after worn was seen once', () => {
+    const { fake, inputs } = listen();
+    fake.status(new DeviceStatus({ sn: 'G2', isWearing: false, batteryLevel: 80 }));
+    fake.status(new DeviceStatus({ sn: 'G2', batteryLevel: 79 }));
+    expect(inputs).toEqual([]);
+    fake.status(new DeviceStatus({ sn: 'G2', isWearing: true }));
+    fake.status(new DeviceStatus({ sn: 'G2', isWearing: false }));
     expect(inputs).toEqual([{ t: 'worn', on: true }, { t: 'worn', on: false }]);
   });
 });

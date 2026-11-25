@@ -2,7 +2,8 @@
 // phone, gathered into chunks so the socket carries a few writes a second. With only the wearer's
 // voice, anyone else's is replaced by silence of the same length. With the whole conversation,
 // another voice leaves the phone as itself, in chunks of its own, unless it is so much quieter than
-// the wearer that it cannot be part of the conversation: then it too leaves as silence.
+// the wearer that it cannot be part of the conversation: then it too leaves as silence. The glasses' tag is a
+// guess made frame by frame, so a change of voice counts only once the new tag has held for a quarter of a second.
 
 import type { Clock } from './clock';
 import { dbfs, levelOf } from './meter';
@@ -22,7 +23,13 @@ export const CHUNK_BYTES = 3200;     // 100 ms
 export const CHUNK_MS = 150;
 export const HOLD_TAIL_MS = 600;
 export const LEVELS_MS = 30_000;     // the wearer's level is the median of their voiced chunks this far back
-export const QUIET_UNDER_DB = 18;    // another voice this far under the wearer's level is not in the conversation
+// Another voice this far under the wearer's level is not in the conversation. By distance alone a friend across a table
+// is about 20 dB under the wearer's mouth; 26 holds until a sitting on glasses measures it (the gap is logged).
+export const QUIET_UNDER_DB = 26;
+export const OTHER_HOLD_MS = 600;    // once another voice passes, it passes this long: the soft ends of words are not cut
+export const SWITCH_MS = 250;        // a new voice tag counts once it has held this long
+const SWITCH_BYTES = SWITCH_MS * 32; // 16 kHz, 16-bit mono
+const GAP_LOG_MS = 1000;             // the gap is logged at most this often
 
 type Role = 'self' | 'other' | 'unknown';
 
@@ -45,6 +52,10 @@ export function createEars(deps: {
   let waitingBytes = 0;
   let waitingWho: Voice = 'self';
   let cancelChunk: (() => void) | null = null;
+  let voice: Voice = 'self';                   // the voice frames go in now
+  let probe: { frames: Uint8Array[]; bytes: number } | null = null;   // frames tagged with the other voice, not yet long enough to switch
+  let otherUntil = -Infinity;                  // another voice passes until then, however quiet
+  let gapLoggedAt = -Infinity;
 
   // The wearer's voiced chunks of the last 30 seconds: when each was sent, and how loud it was.
   let levels: { at: number; db: number }[] = [];
@@ -122,7 +133,25 @@ export function createEars(deps: {
       return;
     }
     const wearer = wearerLevel();
-    deps.out(wearer !== null && db < wearer - QUIET_UNDER_DB ? new Uint8Array(chunk.length) : chunk, 'other');
+    const now = deps.clock.now();
+    if (wearer !== null && levelOf(chunk) >= 2 && now - gapLoggedAt >= GAP_LOG_MS) {
+      gapLoggedAt = now;
+      console.info('fidget:ears other gap', Math.round(wearer - db));
+    }
+    const near = wearer === null || db >= wearer - QUIET_UNDER_DB;
+    const passes = near || now < otherUntil;
+    if (near) otherUntil = now + OTHER_HOLD_MS;
+    deps.out(passes ? chunk : new Uint8Array(chunk.length), 'other');
+  }
+
+  /** A frame into the chunk of the voice that is speaking. A chunk never mixes voices: what waits goes first. */
+  function put(pcm: Uint8Array): void {
+    if (waitingBytes > 0 && voice !== waitingWho) send();
+    waitingWho = voice;
+    waiting.push(pcm);
+    waitingBytes += pcm.length;
+    if (waitingBytes >= CHUNK_BYTES) send();
+    else if (cancelChunk === null) cancelChunk = deps.clock.after(CHUNK_MS, send);
   }
 
   function drop(): void {
@@ -130,6 +159,7 @@ export function createEars(deps: {
     cancelChunk = null;
     waiting = [];
     waitingBytes = 0;
+    probe = null;
   }
 
   return {
@@ -144,16 +174,33 @@ export function createEars(deps: {
       if (pcm.length === 0) return;
 
       const wearer = role === 'self' || (role === 'unknown' && !tagged);
-      const who: Voice = wearer || last?.voices !== 'all' ? 'self' : 'other';
-      // A chunk never mixes voices: what waits goes first.
-      if (waitingBytes > 0 && who !== waitingWho) send();
-      waitingWho = who;
+      // Hold to talk, or only the wearer's voice: everything goes in his voice, anyone else's as silence.
+      const all = last?.voices === 'all' && last.listen === 'always';
       // A copy either way: the host may reuse its buffer, and silence keeps the length.
-      waiting.push(wearer || who === 'other' ? pcm.slice() : new Uint8Array(pcm.length));
-      waitingBytes += pcm.length;
-
-      if (waitingBytes >= CHUNK_BYTES) send();
-      else if (cancelChunk === null) cancelChunk = deps.clock.after(CHUNK_MS, send);
+      const data = wearer || all ? pcm.slice() : new Uint8Array(pcm.length);
+      if (!all) {
+        voice = 'self';
+        probe = null;
+        put(data);
+        return;
+      }
+      // A quiet frame with no tag is the pause of whoever is speaking: the wearer's line ends on it.
+      const who: Voice = wearer ? 'self' : role === 'unknown' && levelOf(pcm) < 2 ? voice : 'other';
+      if (who === voice) {
+        // A tag that flickered: its frames stay in the voice that is speaking.
+        if (probe !== null) for (const f of probe.frames) put(f);
+        probe = null;
+        put(data);
+        return;
+      }
+      probe ??= { frames: [], bytes: 0 };
+      probe.frames.push(data);
+      probe.bytes += data.length;
+      if (probe.bytes < SWITCH_BYTES) return;
+      const frames = probe.frames;
+      probe = null;
+      voice = who;
+      for (const f of frames) put(f);
     },
   };
 }
