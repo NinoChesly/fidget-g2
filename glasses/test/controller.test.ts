@@ -1562,6 +1562,41 @@ describe('settings', () => {
     expect(h.phone()).toMatchObject({ status: 'starting', listen: 'hold', mode: 'account' });
   });
 
+  it('keeps the open promises on the phone: read at the start, told to every new session, and gone when one is ticked off', async () => {
+    const leo = { id: 'p1', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: null, due: '2026-11-27T09:00:00+02:00', at: '2026-11-25T14:05:00+02:00', from: 'talk' as const };
+    const alex = { id: 'p2', text: 'Alex pays you back tomorrow.', mine: false, name: 'Alex', person: null, due: null, at: '2026-11-25T14:06:00+02:00', from: 'talk' as const };
+    const h = harness({ stored: { 'fidget.pledges': JSON.stringify([leo, alex]) } });
+    await h.c.start();
+    expect(h.phone().pledges).toEqual([leo, alex]);
+    h.c.link(true);
+    h.c.event({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' });
+    expect(h.written).toContainEqual({ t: 'pledges', open: [leo, alex] });
+    h.c.donePledge('p1');
+    expect(h.phone().pledges).toEqual([alex]);
+    expect(h.written.at(-1)).toEqual({ t: 'pledges', open: [alex] });
+    expect(JSON.parse(h.store.get('fidget.pledges') ?? '')).toEqual([alex]);
+    const writes = h.written.length;
+    h.c.donePledge('nobody');
+    expect(h.written.length).toBe(writes);
+  });
+
+  it('starts with no promises when the stored list is broken, and tells a new session nothing then', async () => {
+    const h = harness({ stored: { 'fidget.pledges': '[{"id":"p1"}]' } });
+    await h.c.start();
+    expect(h.phone().pledges).toEqual([]);
+    h.c.link(true);
+    h.c.event({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' });
+    expect(h.written.some((m) => m.t === 'pledges')).toBe(false);
+  });
+
+  it('plays a script with a list of promises of its own, and leaves the stored one alone', async () => {
+    const stored = JSON.stringify([{ id: 'p1', text: 'Call mum.', mine: true, name: null, person: null, due: null, at: '2026-11-25T14:06:00+02:00', from: 'talk' }]);
+    const h = harness({ scripted: true, stored: { 'fidget.pledges': stored } });
+    await h.c.start();
+    expect(h.phone().pledges).toEqual([]);
+    expect(h.store.get('fidget.pledges')).toBe(stored);
+  });
+
   it('hears the whole conversation unless the wearer chose their own voice only: the choice is stored, sent and said in the hello', async () => {
     const h = await ready();
     expect(h.phone().voices).toBe('all');

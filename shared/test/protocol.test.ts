@@ -75,6 +75,36 @@ describe('parseClientMessage', () => {
     expect(parseClientMessage('{"t":"voices","mode":"all"}')).toEqual({ t: 'voices', mode: 'all' });
     for (const raw of ['{"t":"voices"}', '{"t":"voices","mode":"some"}']) expect(parseClientMessage(raw)).toBeNull();
   });
+  it('takes the open promises the phone keeps, whole or not at all', () => {
+    const pledge = {
+      id: 'p1', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo',
+      person: { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 },
+      due: '2026-11-27T09:00:00+02:00', at: '2026-11-25T14:05:00+02:00', from: 'talk',
+    };
+    const bare = { id: 'p2', text: 'Call mum.', mine: true, name: null, person: null, due: null, at: '2026-11-25T14:06:00+02:00', from: 'sent' };
+    expect(parseClientMessage(JSON.stringify({ t: 'pledges', open: [pledge, bare] }))).toEqual({ t: 'pledges', open: [pledge, bare] });
+    expect(parseClientMessage(JSON.stringify({ t: 'pledges', open: [] }))).toEqual({ t: 'pledges', open: [] });
+    // unknown fields are dropped
+    expect(parseClientMessage(JSON.stringify({ t: 'pledges', open: [{ ...bare, extra: 1 }] }))).toEqual({ t: 'pledges', open: [bare] });
+    // one bad promise refuses the list
+    for (const bad of [
+      { ...bare, text: '' }, { ...bare, text: 'x'.repeat(201) }, { ...bare, mine: 'yes' }, { ...bare, from: 'dream' },
+      { ...bare, due: 5 }, { ...bare, name: '' }, { ...bare, person: { name: 'Leo' } }, { ...bare, id: undefined }, 'p3', null,
+    ]) {
+      expect(parseClientMessage(JSON.stringify({ t: 'pledges', open: [bare, bad] }))).toBeNull();
+    }
+    expect(parseClientMessage(JSON.stringify({ t: 'pledges', open: Array.from({ length: 51 }, (_, i) => ({ ...bare, id: `p${i}` })) }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'pledges', open: 'all' }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'pledges' }))).toBeNull();
+  });
+
+  it('takes a nudge for one promise', () => {
+    expect(parseClientMessage('{"t":"nudge","id":"p1"}')).toEqual({ t: 'nudge', id: 'p1' });
+    expect(parseClientMessage('{"t":"nudge"}')).toBeNull();
+    expect(parseClientMessage('{"t":"nudge","id":""}')).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'nudge', id: 'x'.repeat(65) }))).toBeNull();
+  });
+
   it('takes a hush', () => {
     expect(parseClientMessage('{"t":"hush","for":5}')).toEqual({ t: 'hush' });
   });

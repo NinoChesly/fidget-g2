@@ -17,10 +17,23 @@ export type ClientMessage =
   | { t: 'voice'; who: 'self' | 'other' }         // the audio frames that follow are in this voice
   | { t: 'voices'; mode: 'all' | 'mine' }          // whose voices Fidget may hear
   | { t: 'hush' }                                  // no whispers for five minutes
-  | { t: 'keep' };                                 // the wearer kept the card that is up: whoever it is about stays on the lens
+  | { t: 'keep' }                                  // the wearer kept the card that is up: whoever it is about stays on the lens
+  | { t: 'pledges'; open: Pledge[] }               // the open promises the phone keeps, after every ready and on every change; the server holds them in memory only
+  | { t: 'nudge'; id: string };                    // write the person a message about the promise they made
 
 export interface Person { name: string; network: string; chat: string; others: number }
 export interface Bubble { from: string; mine: boolean; at: string; text: string }
+/** A promise: in code a pledge, since Promise is the language's. */
+export interface Pledge {
+  id: string;
+  text: string;                          // what is owed, as one short line: "Send Leo the deck by Friday."
+  mine: boolean;                         // true: the wearer owes it; false: it is owed to the wearer
+  name: string | null;                   // the other person, as said; null when nobody was named
+  person: Person | null;                 // that person's chat, when the inbox has them
+  due: string | null;                    // when to bring it up again: an ISO time with its offset; null when no time was said
+  at: string;                            // when it was said or written, an ISO time
+  from: 'talk' | 'sent' | 'message';     // heard in the conversation, in a message the wearer sent, or in one that came in
+}
 export interface Source { from: string; network: string; at: string; text: string; mine: boolean; thread: Bubble[]; hit: number }   // thread: up to four messages of the chat in time order; the source message is thread[hit]
 
 export type ServerEvent =
@@ -42,6 +55,8 @@ export type ServerEvent =
   | { t: 'error'; kind: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off'; retryIn?: number }
   | { t: 'incoming'; person: Person; message: Bubble; gist: string | null }       // a new message from someone picked; gist: one line, when the message is long
   | { t: 'chats'; people: Person[]; picked: string[] | 'all' }                    // the recent direct chats and who is picked, for the phone page
+  | { t: 'pledging'; said: string }               // a promise was heard and is being written down: its `words` follow, then `pledge`
+  | { t: 'pledge'; pledge: Pledge; quiet: boolean }   // a promise to keep; quiet: nobody spoke to him. With no `pledging` before it (from a message), it is kept with no card of its own
   | { t: 'wake' }                                 // his name alone: the lens does what a tap on a dark lens does, and who is waiting follows
   // the judge's scores for a line judged whole (his name, a request about messages, a question about the world, the same talk, a follow-up),
   // null when not asked; only when the server's SCORES is 1, for the bench
@@ -52,6 +67,9 @@ const CHESLY_KEY = /^ck_live_\S{16,}$/;
 const SAY_MAX = 300;
 const PICKED_MAX = 50;
 const CHAT_ID_MAX = 200;
+
+const PLEDGES_MAX = 50;
+const PLEDGE_TEXT_MAX = 200;
 
 type Fields = Record<string, unknown>;
 
@@ -77,6 +95,38 @@ function pickedOf(x: unknown): string[] | 'all' | null {
   if (!Array.isArray(x) || x.length > PICKED_MAX) return null;
   const ids = x.map((id) => stringOf(id, 1, CHAT_ID_MAX));
   return ids.every((id) => id !== null) ? (ids as string[]) : null;
+}
+
+function personOf(x: unknown): Person | null {
+  if (typeof x !== 'object' || x === null || Array.isArray(x)) return null;
+  const p = x as Fields;
+  const name = stringOf(p.name, 1, 200);
+  const network = stringOf(p.network, 1, 40);
+  const chat = stringOf(p.chat, 1, CHAT_ID_MAX);
+  if (name === null || network === null || chat === null || typeof p.others !== 'number' || !Number.isFinite(p.others)) return null;
+  return { name, network, chat, others: p.others };
+}
+
+function pledgeOf(x: unknown): Pledge | null {
+  if (typeof x !== 'object' || x === null || Array.isArray(x)) return null;
+  const p = x as Fields;
+  const id = stringOf(p.id, 1, 64);
+  const text = stringOf(p.text, 1, PLEDGE_TEXT_MAX);
+  const at = stringOf(p.at, 1, 40);
+  if (id === null || text === null || at === null || typeof p.mine !== 'boolean') return null;
+  const name = p.name === null ? null : stringOf(p.name, 1, 80);
+  const due = p.due === null ? null : stringOf(p.due, 1, 40);
+  const person = p.person === null ? null : personOf(p.person);
+  if ((p.name !== null && name === null) || (p.due !== null && due === null) || (p.person !== null && person === null)) return null;
+  if (p.from !== 'talk' && p.from !== 'sent' && p.from !== 'message') return null;
+  return { id, text, mine: p.mine, name, person, due, at, from: p.from };
+}
+
+/** A list of open promises: at most 50, every one whole. Anything else is null. The phone reads its stored list with it too. */
+export function pledgesOf(x: unknown): Pledge[] | null {
+  if (!Array.isArray(x) || x.length > PLEDGES_MAX) return null;
+  const all = x.map(pledgeOf);
+  return all.every((p) => p !== null) ? (all as Pledge[]) : null;
 }
 
 function hello(m: Fields): ClientMessage | null {
@@ -152,6 +202,14 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return { t: 'hush' };
     case 'keep':
       return { t: 'keep' };
+    case 'pledges': {
+      const open = pledgesOf(f.open);
+      return open === null ? null : { t: 'pledges', open };
+    }
+    case 'nudge': {
+      const id = stringOf(f.id, 1, 64);
+      return id === null ? null : { t: 'nudge', id };
+    }
     default:
       return null;
   }

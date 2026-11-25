@@ -18,7 +18,7 @@ const fakeArt: Art = {
 // Vitest leaves CSS imports empty, so the sheet is read from disk for the one test that needs the cascade.
 const css = readFileSync(fileURLToPath(import.meta.url).replace(/test\/phone\.test\.ts$/, 'src/phone.css'), 'utf8');
 
-const base: PhoneState = { status: 'listening', mode: 'sample', listen: 'always', voices: 'all', record: false, keyProblem: 'none', people: [], everyone: false, trail: [], scripted: false };
+const base: PhoneState = { status: 'listening', mode: 'sample', listen: 'always', voices: 'all', record: false, keyProblem: 'none', people: [], everyone: false, trail: [], scripted: false, pledges: [] };
 
 const PEOPLE: PhoneState['people'] = [
   { chat: 's_mia', name: 'Mia Korhonen', network: 'telegram', picked: true },
@@ -36,7 +36,7 @@ function mount() {
   document.head.append(style);
   document.body.innerHTML = '<div id="app"></div>';
   const root = document.getElementById('app') as HTMLElement;
-  const actions = { say: vi.fn(), setKey: vi.fn(), setListen: vi.fn(), setVoices: vi.fn(), setRecord: vi.fn(), setPicked: vi.fn(), clearTrail: vi.fn(), again: vi.fn() };
+  const actions = { say: vi.fn(), setKey: vi.fn(), setListen: vi.fn(), setVoices: vi.fn(), setRecord: vi.fn(), setPicked: vi.fn(), clearTrail: vi.fn(), again: vi.fn(), donePledge: vi.fn() };
   const page = mountPhone(root, actions, fakeArt, ZONE);
   return { root, actions, page };
 }

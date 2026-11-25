@@ -4,7 +4,7 @@
 // one `send`. Nothing else in this file writes `send`. A whisper (an answer nobody asked for)
 // shows only on a dark lens or over another whisper; over anything else its events change nothing.
 
-import { LIFE_MS, READ, readMs as readFor, whisperMs, type Person, type ServerEvent, type Source } from '@fidget/shared';
+import { LIFE_MS, READ, pledgesOf, readMs as readFor, whisperMs, type Person, type Pledge, type ServerEvent, type Source } from '@fidget/shared';
 import type { Clock } from './clock';
 import type { Hearing } from './ears';
 import type { PhoneState, PhoneStatus } from './phone';
@@ -70,6 +70,7 @@ export interface Controller {
   say(text: string, who?: 'self' | 'other'): void;   // a typed line spoken to him; with who, a line heard in that voice (a script's scene)
   setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
   setVoices(mode: 'all' | 'mine'): Promise<void>;    // whose voices Fidget may hear, from the phone page; stored as fidget.voices
+  donePledge(id: string): void;                       // a promise is ticked off, from the phone page: it leaves the list, the phone and the server's memory
   setPicked(picked: Picked): void;                   // whose new messages may come to the lens, from the phone page
   clearTrail(): void;                                // today's trail is emptied, from the phone page
   hello(): Hello; at(): { listen: Listen; record: boolean }; card(): Card;
@@ -111,6 +112,15 @@ function pickedOf(stored: string): Picked | null {
   return Array.isArray(value) && value.every((id) => typeof id === 'string') ? value : null;
 }
 
+/** The promises the phone stored: an empty list for anything that is not one. */
+function storedPledgesOf(stored: string): Pledge[] {
+  try {
+    return pledgesOf(JSON.parse(stored)) ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export function createController(deps: ControllerDeps): Controller {
   const { clock, session, store } = deps;
   const keeps = !deps.scripted;   // the wearer's key, picks and trail are read and stored only when no script plays
@@ -125,6 +135,7 @@ export function createController(deps: ControllerDeps): Controller {
   let mode: 'sample' | 'account' = 'sample';
   let listen: Listen = 'always';
   let voices: 'all' | 'mine' = 'all';   // whose voices Fidget may hear
+  let pledges: Pledge[] = [];           // the open promises, kept on the phone as fidget.pledges
   let record = false;                   // off the record
   let held = false;
   let holdEndedAt = -Infinity;
@@ -201,7 +212,7 @@ export function createController(deps: ControllerDeps): Controller {
       lastHearing = h;
       deps.hear(hearing);
     }
-    const phone: PhoneState = { status: status(), mode, listen, voices, record, keyProblem, people, everyone, trail, scripted: deps.scripted };
+    const phone: PhoneState = { status: status(), mode, listen, voices, record, keyProblem, people, everyone, trail, scripted: deps.scripted, pledges };
     const p = JSON.stringify(phone);
     if (p !== lastPhone) {
       lastPhone = p;
@@ -745,6 +756,8 @@ export function createController(deps: ControllerDeps): Controller {
     if (relisten) deps.restyle();
     // A new session starts on the record and unhushed; tell it the wearer is still off it, and still hushed.
     if (record) session.send({ t: 'record', off: true });
+    // A new session knows no promises: it is told the open ones.
+    if (pledges.length > 0) session.send({ t: 'pledges', open: pledges });
     if (clock.now() < hushedUntil) session.send({ t: 'hush' });
     if (card.k === 'error' && card.kind === 'offline') dark();
   }
@@ -1035,6 +1048,19 @@ export function createController(deps: ControllerDeps): Controller {
     await store.set('fidget.voices', next);
   }
 
+  /** The open promises changed: the phone page, the phone's store and the server's memory follow. */
+  function pledgesChanged(): void {
+    changed();
+    session.send({ t: 'pledges', open: pledges });
+    if (keeps) void store.set('fidget.pledges', JSON.stringify(pledges));
+  }
+
+  function donePledge(id: string): void {
+    if (!pledges.some((p) => p.id === id)) return;
+    pledges = pledges.filter((p) => p.id !== id);
+    pledgesChanged();
+  }
+
   async function setKey(next: string | null): Promise<void> {
     key = (next ?? '').trim();
     // While a script plays the key is only kept for later: the session stays on the sample inbox.
@@ -1062,8 +1088,8 @@ export function createController(deps: ControllerDeps): Controller {
   async function start(): Promise<void> {
     const read = (k: string): Promise<string> => store.get(k).catch(() => '');
     const day = deps.today();
-    const [storedKey, storedListen, storedCount, storedPicked, storedTrail, marked, storedVoices] = await Promise.all([
-      read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked'), read(`fidget.trail.${day}`), read('fidget.trail'), read('fidget.voices'),
+    const [storedKey, storedListen, storedCount, storedPicked, storedTrail, marked, storedVoices, storedPledges] = await Promise.all([
+      read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked'), read(`fidget.trail.${day}`), read('fidget.trail'), read('fidget.voices'), read('fidget.pledges'),
     ]);
     // A script plays on the sample inbox with nobody picked, whatever the wearer stored, and leaves the wearer's trail alone.
     picked = keeps ? pickedOf(storedPicked) : [];
@@ -1076,6 +1102,8 @@ export function createController(deps: ControllerDeps): Controller {
     listen = storedListen === 'hold' ? 'hold' : 'always';
     // A script plays scenes of two voices, so it hears the whole conversation whatever the wearer stored.
     voices = keeps && storedVoices === 'mine' ? 'mine' : 'all';
+    // A script keeps a list of its own, and leaves the wearer's promises alone.
+    pledges = keeps ? storedPledgesOf(storedPledges) : [];
     sentDay = day;
     const n = Number.parseInt(storedCount, 10);
     sentCount = Number.isFinite(n) && n > 0 ? n : 0;
@@ -1118,6 +1146,7 @@ export function createController(deps: ControllerDeps): Controller {
     setKey,
     setListen,
     setVoices,
+    donePledge,
     setRecord,
     hello,
     setPicked,

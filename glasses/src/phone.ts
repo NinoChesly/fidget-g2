@@ -1,4 +1,5 @@
 import './phone.css';
+import type { Pledge } from '@fidget/shared';
 import type { Art, PoseName, TrailEntry } from './types';
 import { clock, firstName, networkName } from './words';
 
@@ -9,12 +10,14 @@ export interface PhoneState {
   everyone: boolean;
   trail: TrailEntry[];   // newest first
   scripted: boolean;     // a script plays: the sample inbox is used, whatever key is saved
+  pledges: Pledge[];     // the open promises, in the order they were made
 }
 export interface PhoneActions {
   say(text: string, who?: 'self' | 'other'): void;   // with who: a line heard in that voice, as in a conversation
   setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void; setRecord(off: boolean): void;
   setPicked(picked: string[] | 'all'): void; clearTrail(): void;
   again(): void;   // Fidget shows the app again, from the glasses part
+  donePledge(id: string): void;   // a promise is ticked off
 }
 
 const STATUS: Record<PhoneStatus, string> = {
