@@ -137,6 +137,7 @@ const WHISPER_SYSTEM = [
   'Otherwise, and for anything live, local or personal (the time, the weather, news, scores, prices, where something is, the people there and their plans), reply exactly: Skip.',
   'Never say that you cannot know something: reply Skip. instead.',
   'When the line heard asks nothing, such as a remark, a reply to a person or a new subject, reply exactly: Skip.',
+  'A question given as an example in a reply still asks it, as in "Like what?" answered with "Like how far away is the sun?": answer it.',
   ANSWER_FIRST,
   'At most 12 words in all.',
   NO_OFFERS,

@@ -504,6 +504,13 @@ describe('the prompts', () => {
     expect(s).toContain('« »');
   });
 
+  it('tells the whisper writer that a question given as an example in a reply still asks it', () => {
+    // "Like why is the sky blue?" after "Like what?" was skipped by the writer 3 times in 10 with the talk before it, and 10 of 10
+    // answered with this line; "Like how hard can it be, right?" and such stayed skipped 9 of 9.
+    expect(systemFor('whisper')).toContain('A question given as an example in a reply still asks it, as in "Like what?" answered with "Like how far away is the sun?": answer it.');
+    expect(systemFor('chat')).not.toContain('given as an example');
+  });
+
   it('sets the rules for a question about anything', () => {
     const s = systemFor('chat');
     expect(s).toContain('You are Fidget');
