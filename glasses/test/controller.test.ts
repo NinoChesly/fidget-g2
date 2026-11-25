@@ -140,6 +140,24 @@ function waiting(h: H, person: Person = mia, id = 'd1'): void {
   h.c.event({ t: 'draft', id, person, text: DRAFT });
 }
 
+const ARE_YOU = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:20:00Z', text: 'Are you on your way?' };
+const SUGGESTION = "Stuck in traffic, I'll be there in twenty minutes at least.";
+
+/** "Reply to Mia.": the catch, and the server saying which message of hers the draft answers. */
+function replyCatch(h: H): void {
+  h.c.event({ t: 'catch', kind: 'tell' });
+  h.c.event({ t: 'heard', text: 'Reply to Mia.', final: true });
+  h.c.event({ t: 'person', person: mia });
+  h.c.event({ t: 'replying', person: mia, message: ARE_YOU });
+}
+
+/** A reply he suggested, written and waiting, with the message it answers. */
+function replyWaiting(h: H, id = 'd1'): void {
+  replyCatch(h);
+  h.c.event({ t: 'words', text: 'Stuck in traffic' });
+  h.c.event({ t: 'draft', id, person: mia, text: SUGGESTION, answers: ARE_YOU, suggested: true });
+}
+
 /** A waiting draft, tapped, and its two seconds run out: the send is written. */
 function sending(h: H): void {
   waiting(h);
@@ -282,7 +300,10 @@ describe('the two seconds before a send', () => {
   });
 });
 
-describe('only a tap on a settled waiting draft sends', () => {
+// What may start the window on a settled waiting draft with the id d1: a tap from anywhere, and the wearer's send it.
+const SENDS = ['tap', 'tap from the script', 'tap from the tour', 'sendit d1', 'sendit d1 twice'];
+
+describe('only a tap or send it on a settled waiting draft sends', () => {
   const ev = (e: unknown) => (h: H) => h.c.event(e as ServerEvent);
   const inp = (i: Input, from?: 'glasses' | 'script' | 'tour') => (h: H) => h.c.input(i, from);
 
@@ -324,6 +345,16 @@ describe('only a tap on a settled waiting draft sends', () => {
       (kind): [string, (h: H) => void] => [`error ${kind}`, ev({ t: 'error', kind, retryIn: 40 })],
     ),
     ['incoming', ev(INCOMING)],
+    ['incoming, asked', ev({ ...INCOMING, asked: true })],
+    ['replying', ev({ t: 'replying', person: mia, message: ARE_YOU })],
+    ['replying for another person', ev({ t: 'replying', person: anna, message: TABLE })],
+    ['draft d1 answering, suggested', ev({ t: 'draft', id: 'd1', person: mia, text: DRAFT, answers: ARE_YOU, suggested: true })],
+    ['sendit d1', ev({ t: 'sendit', id: 'd1' })],
+    ['sendit d2', ev({ t: 'sendit', id: 'd2' })],
+    ['sendit d1 twice', (h) => {
+      h.c.event({ t: 'sendit', id: 'd1' });
+      h.c.event({ t: 'sendit', id: 'd1' });
+    }],
     ['incoming with a gist', ev({ t: 'incoming', person: anna, message: TABLE, gist: 'She has a table.' })],
     ['chats', ev(CHATS)],
     ['chats, everyone', ev({ ...CHATS, picked: 'all' })],
@@ -422,6 +453,16 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.settled = false;
     })],
     ['draft waiting, settled', after((h) => waiting(h, anna))],
+    ['draft answering, writing', after((h) => {
+      replyCatch(h);
+      h.c.event({ t: 'words', text: 'Stuck in' });
+    })],
+    ['draft answering, waiting, settled', after((h) => replyWaiting(h))],
+    ['catch answering a new message', after((h) => {
+      h.c.event(INCOMING);
+      h.c.event({ t: 'catch', kind: 'tell' });
+    })],
+    ['incoming, asked', after((h) => h.c.event({ ...INCOMING, asked: true }))],
     ['draft stopped', after((h) => {
       waiting(h);
       h.c.input({ t: 'tap' });
@@ -566,14 +607,14 @@ describe('only a tap on a settled waiting draft sends', () => {
     ['tour', after((h) => h.c.put({ k: 'tour', title: 'Say it', titleLevel: 2, words: 'How far away is the moon?', wordsLevel: 2, hint: 'no mic? your phone can say it', whispers: true }))],
   ];
 
-  it('writes no send for any event or input on any card, except a tap on a settled waiting draft', async () => {
+  it('writes no send for any event or input on any card, except a tap or send it on a settled waiting draft', async () => {
     const extra: string[] = [];
     const seen = new Set<string>();
     let cases = 0;
     for (const [cardName, reach] of CARDS) {
       for (const [actionName, act] of [...EVENTS, ...INPUTS]) {
-        const tapsSettled = cardName === 'draft waiting, settled' && (actionName === 'tap' || actionName === 'tap from the script' || actionName === 'tap from the tour');
-        if (tapsSettled) continue;
+        const settled = cardName === 'draft waiting, settled' || cardName === 'draft answering, waiting, settled';
+        if (settled && SENDS.includes(actionName)) continue;
         const h = harness();
         await boot(h);
         reach(h);
@@ -586,21 +627,319 @@ describe('only a tap on a settled waiting draft sends', () => {
       }
     }
     expect(extra).toEqual([]);
-    expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 3);
+    expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 2 * SENDS.length);
     // Every card kind was reached (a draft in each state but the window, which has its own tests).
     expect([...seen].sort()).toEqual(
       ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'due', 'offrecord', 'pledge', 'sent', 'source', 'today', 'tour', 'whisper'].sort(),
     );
   });
 
-  it('writes exactly one send for a tap on a settled waiting draft, from the glasses or the script', async () => {
-    for (const from of ['glasses', 'script'] as const) {
+  it('writes exactly one send for a tap on a settled waiting draft, from the glasses or the script, or for send it', async () => {
+    for (const [cardName, reach] of [['draft waiting, settled', waiting], ['draft answering, waiting, settled', replyWaiting]] as const) {
+      for (const action of SENDS) {
+        const h = await ready();
+        reach(h);
+        [...EVENTS, ...INPUTS].find(([name]) => name === action)![1](h);
+        h.clock.advance(70_000);
+        expect([cardName, action, h.sends()]).toEqual([cardName, action, [{ t: 'send', draft: 'd1' }]]);
+      }
+    }
+  });
+});
+
+describe('send it, by voice', () => {
+  it('starts the window as a tap does: nothing for 1,999 ms, then exactly one send', async () => {
+    const h = await ready();
+    waiting(h);
+    h.c.event({ t: 'sendit', id: 'd1' });
+    expect(state(h)).toBe('draft window');
+    h.clock.advance(1999);
+    expect(h.sends()).toEqual([]);
+    h.clock.advance(1);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+    expect(state(h)).toBe('draft sending');
+    h.clock.advance(60_000);
+    expect(h.sends()).toHaveLength(1);
+  });
+
+  it('does nothing for another id', async () => {
+    const h = await ready();
+    waiting(h);
+    h.c.event({ t: 'sendit', id: 'd2' });
+    expect(state(h)).toBe('draft waiting');
+    h.clock.advance(70_000);
+    expect(h.sends()).toEqual([]);
+  });
+
+  it('does nothing, then or later, while the words are still appearing', async () => {
+    const h = await ready();
+    waiting(h);
+    h.settled = false;
+    h.c.event({ t: 'sendit', id: 'd1' });
+    expect(state(h)).toBe('draft waiting');
+    h.settled = true;
+    h.clock.advance(70_000);
+    expect(h.sends()).toEqual([]);
+  });
+
+  it('does nothing while the draft is still written, though its id comes before its words are whole', async () => {
+    const h = await ready();
+    tellCatch(h);
+    h.c.event({ t: 'words', text: 'Running ten' });
+    h.c.event({ t: 'sendit', id: 'd1' });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: DRAFT });
+    h.clock.advance(70_000);
+    expect(h.sends()).toEqual([]);
+  });
+
+  for (const swipe of ['up', 'down'] as const) {
+    it(`stops at a swipe ${swipe} at 1,500 ms, as after a tap: no send ever`, async () => {
       const h = await ready();
       waiting(h);
-      h.c.input({ t: 'tap' }, from);
-      h.clock.advance(70_000);
-      expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+      h.c.event({ t: 'sendit', id: 'd1' });
+      h.clock.advance(1500);
+      h.c.input({ t: swipe });
+      expect(state(h)).toBe('draft stopped');
+      h.clock.advance(1500);
+      expect(state(h)).toBe('draft waiting');
+      h.clock.advance(60_000);
+      expect(h.sends()).toEqual([]);
+    });
+  }
+
+  it('a second send it or a tap in the window starts no second timer and no second send', async () => {
+    const h = await ready();
+    waiting(h);
+    h.c.event({ t: 'sendit', id: 'd1' });
+    h.clock.advance(800);
+    h.c.event({ t: 'sendit', id: 'd1' });
+    h.clock.advance(400);
+    h.c.input({ t: 'tap' });
+    h.clock.advance(799);
+    expect(h.sends()).toEqual([]);
+    h.clock.advance(1);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+    h.clock.advance(10_000);
+    expect(h.sends()).toHaveLength(1);
+  });
+
+  it('does nothing over a stopped draft; once it waits again, send it starts the window', async () => {
+    const h = await ready();
+    waiting(h);
+    h.c.input({ t: 'tap' });
+    h.clock.advance(500);
+    h.c.input({ t: 'down' });
+    h.c.event({ t: 'sendit', id: 'd1' });
+    expect(state(h)).toBe('draft stopped');
+    h.clock.advance(1500);
+    expect(state(h)).toBe('draft waiting');
+    expect(h.sends()).toEqual([]);
+    h.c.event({ t: 'sendit', id: 'd1' });
+    h.clock.advance(WINDOW_MS);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+  });
+
+  it('never sends while the lens has not shown the window, as after a tap', async () => {
+    const h = await ready();
+    h.windowLands = false;
+    waiting(h);
+    h.c.event({ t: 'sendit', id: 'd1' });
+    h.clock.advance(54_999);
+    expect(state(h)).toBe('draft window');
+    h.clock.advance(1);
+    expect(h.card().k).toBe('gone');
+    expect(h.sends()).toEqual([]);
+  });
+
+  it('while a script plays, it sends on the sample inbox whatever key is stored', async () => {
+    const h = await ready({ scripted: true, stored: { 'fidget.key': 'ck_live_0123456789abcdef' } });
+    expect(h.c.hello()).toMatchObject({ mode: 'sample' });
+    waiting(h);
+    h.c.event({ t: 'sendit', id: 'd1' });
+    h.clock.advance(WINDOW_MS);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+    expect(h.c.hello()).toMatchObject({ mode: 'sample' });
+    expect(h.c.hello()).not.toHaveProperty('cheslyKey');
+  });
+});
+
+describe('a draft that answers a message', () => {
+  const answering = (h: H) => {
+    const c = h.card();
+    return c.k === 'draft' || c.k === 'sent' || c.k === 'failed' || c.k === 'gone' ? c.answers : c.k === 'catch' ? c.reply?.message : undefined;
+  };
+
+  it('replying puts their message on the catch, and the draft keeps it while it is written and waits', async () => {
+    const h = await ready();
+    replyCatch(h);
+    expect(h.card()).toMatchObject({ k: 'catch', kind: 'tell', person: mia, reply: { chat: 'c-mia', message: ARE_YOU } });
+    h.c.event({ t: 'words', text: 'Stuck in traffic' });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'writing', text: 'Stuck in traffic', answers: ARE_YOU });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: SUGGESTION, answers: ARE_YOU, suggested: true });
+    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: SUGGESTION, state: 'waiting', answers: ARE_YOU, suggested: true });
+  });
+
+  it('keeps their message in the window, stopped, sending, sent and not sent', async () => {
+    const h = await ready();
+    replyWaiting(h);
+    h.c.input({ t: 'tap' });
+    expect([state(h), answering(h)]).toEqual(['draft window', ARE_YOU]);
+    h.clock.advance(500);
+    h.c.input({ t: 'up' });
+    expect([state(h), answering(h)]).toEqual(['draft stopped', ARE_YOU]);
+    h.clock.advance(1500);
+    h.c.event({ t: 'sendit', id: 'd1' });
+    h.clock.advance(WINDOW_MS);
+    expect([state(h), answering(h)]).toEqual(['draft sending', ARE_YOU]);
+    h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T12:00:00Z', sample: true });
+    expect(h.card()).toMatchObject({ k: 'sent', text: SUGGESTION, answers: ARE_YOU });
+    for (const certain of [true, false]) {
+      const k = await ready();
+      replyWaiting(k);
+      k.c.input({ t: 'tap' });
+      k.clock.advance(WINDOW_MS);
+      k.c.event({ t: 'failed', id: 'd1', certain });
+      expect(k.card()).toMatchObject({ k: 'failed', certain, answers: ARE_YOU });
     }
+  });
+
+  const ends: [string, Card['k'], (h: H) => void][] = [
+    ['a swipe drops it', 'gone', (h) => h.c.input({ t: 'down' })],
+    ['scratched', 'gone', (h) => h.c.event({ t: 'dismiss', why: 'scratched' })],
+    ['it waits too long', 'gone', (h) => h.clock.advance(55_000)],
+    ['the link goes down', 'gone', (h) => h.c.link(false)],
+  ];
+  for (const [name, k, end] of ends) {
+    it(`keeps their message when ${name}`, async () => {
+      const h = await ready();
+      replyWaiting(h);
+      end(h);
+      expect([h.card().k, answering(h)]).toEqual([k, ARE_YOU]);
+    });
+  }
+
+  it('shows it for a draft that comes with it and no replying before', async () => {
+    const h = await ready();
+    tellCatch(h);
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: DRAFT, answers: ARE_YOU });
+    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: DRAFT, state: 'waiting', answers: ARE_YOU });
+  });
+
+  it('a plain tell with no replying and no answers shows none', async () => {
+    const h = await ready();
+    waiting(h);
+    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: DRAFT, state: 'waiting' });
+  });
+
+  it('replying changes nothing over a dark lens, an answer, a question, a waiting draft, or a catch about someone else', async () => {
+    const replying: ServerEvent = { t: 'replying', person: mia, message: ARE_YOU };
+    const h = await ready();
+    h.c.event(replying);
+    expect(h.card()).toEqual({ k: 'dark' });
+    answer(h);
+    const was = h.card();
+    h.c.event(replying);
+    expect(h.card()).toBe(was);
+    const q = await ready();
+    q.c.event({ t: 'catch', kind: 'ask' });
+    q.c.event(replying);
+    expect(q.card()).not.toHaveProperty('reply');
+    const w = await ready();
+    waiting(w);
+    const draft = w.card();
+    w.c.event(replying);
+    expect(w.card()).toBe(draft);
+    const o = await ready();
+    tellCatch(o, anna);
+    o.c.event(replying);
+    expect(o.card()).not.toHaveProperty('reply');
+  });
+
+  it('a suggestion becomes the wearer\'s own when a later draft has no suggested, and still shows their message', async () => {
+    const h = await ready();
+    replyWaiting(h);
+    // "Add that she should order for me.": the catch over the draft keeps her message, and so does the changed draft
+    h.c.event({ t: 'catch', kind: 'tell' });
+    expect(h.card()).toMatchObject({ k: 'catch', reply: { chat: 'c-mia', message: ARE_YOU } });
+    h.c.event({ t: 'heard', text: 'Add that she should order for me.', final: true });
+    h.c.event({ t: 'person', person: mia });
+    expect(h.card()).toMatchObject({ k: 'catch', person: mia, reply: { chat: 'c-mia', message: ARE_YOU } });
+    h.c.event({ t: 'words', text: 'Stuck in traffic' });
+    expect(answering(h)).toEqual(ARE_YOU);
+    h.c.event({ t: 'draft', id: 'd2', person: mia, text: `${SUGGESTION} Order for me?` });
+    expect(h.card()).toEqual({ k: 'draft', id: 'd2', person: mia, text: `${SUGGESTION} Order for me?`, state: 'waiting', answers: ARE_YOU });
+  });
+
+  it('a line about someone else, or a question, over a reply draft leaves their message behind', async () => {
+    const h = await ready();
+    replyWaiting(h);
+    h.c.event({ t: 'catch', kind: 'tell' });
+    h.c.event({ t: 'person', person: anna });
+    expect(h.card()).not.toHaveProperty('reply');
+    h.c.event({ t: 'words', text: 'Six works' });
+    h.c.event({ t: 'draft', id: 'd2', person: anna, text: 'Six works!' });
+    expect(answering(h)).toBeUndefined();
+    const q = await ready();
+    replyWaiting(q);
+    q.c.event({ t: 'catch', kind: 'ask' });
+    expect(q.card()).not.toHaveProperty('reply');
+    const n = await ready();
+    replyWaiting(n);
+    n.c.event({ t: 'catch', kind: null });
+    expect(n.card()).toMatchObject({ reply: { chat: 'c-mia' } });
+    n.c.event({ t: 'catch', kind: 'ask' });
+    expect(n.card()).not.toHaveProperty('reply');
+  });
+
+  it('an answer to a new message: the catch over it shows that message, and the draft keeps it', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event({ t: 'catch', kind: 'tell' });
+    expect(h.card()).toMatchObject({ k: 'catch', person: mia, guess: true, reply: { chat: 'c-mia', message: TABLE } });
+    h.c.event({ t: 'person', person: mia });
+    h.c.event({ t: 'words', text: 'Perfect' });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: 'Perfect, see you there!' });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'waiting', answers: TABLE });
+    // a question over a new message names nobody, and shows no message
+    const q = await ready();
+    q.c.event(INCOMING);
+    q.c.event({ t: 'catch', kind: 'ask' });
+    expect(q.card()).not.toHaveProperty('reply');
+  });
+
+  it('the server\'s answers wins over the message the lens showed', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event({ t: 'catch', kind: 'tell' });
+    h.c.event({ t: 'person', person: mia });
+    h.c.event({ t: 'replying', person: mia, message: ARE_YOU });
+    expect(h.card()).toMatchObject({ reply: { chat: 'c-mia', message: ARE_YOU } });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: DRAFT, answers: ARE_YOU });
+    expect(answering(h)).toEqual(ARE_YOU);
+  });
+});
+
+describe('a new message the wearer asked to answer', () => {
+  it('is the incoming card as it is, and adds no line to today\'s trail', async () => {
+    const h = await ready();
+    h.c.event({ ...INCOMING, asked: true });
+    expect(h.card()).toMatchObject({ k: 'incoming', person: mia, message: TABLE, gist: null });
+    expect(h.phone().trail).toEqual([]);
+    h.c.event(INCOMING);
+    expect(h.phone().trail).toHaveLength(1);
+  });
+
+  it('is not a new message arriving: the next socket still brings the first one', async () => {
+    const h = await ready();
+    h.c.event({ ...INCOMING, asked: true });
+    expect(h.c.hello()).not.toHaveProperty('arrived');
+  });
+
+  it('what the wearer says next answers it, with it on the catch', async () => {
+    const h = await ready();
+    h.c.event({ ...INCOMING, asked: true });
+    h.c.event({ t: 'catch', kind: 'tell' });
+    expect(h.card()).toMatchObject({ k: 'catch', person: mia, reply: { chat: 'c-mia', message: TABLE } });
   });
 });
 
@@ -2017,7 +2356,7 @@ describe('a new message', () => {
     const h = await ready();
     h.c.event(INCOMING);
     h.c.input({ t: 'hold', on: true });
-    expect(h.card()).toEqual({ k: 'catch', kind: null, heard: '', person: mia, step: null, guess: true });
+    expect(h.card()).toEqual({ k: 'catch', kind: null, heard: '', person: mia, step: null, guess: true, reply: { chat: 'c-mia', message: TABLE } });
     const g = await ready();
     g.c.event(INCOMING);
     g.c.event({ t: 'catch', kind: null });

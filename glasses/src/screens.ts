@@ -1,6 +1,6 @@
 // Every card as a screen: its exact words, their brightness, and how Fidget moves on it.
 
-import type { Person, Source } from '@fidget/shared';
+import type { Bubble, Person, Source } from '@fidget/shared';
 import { MENU } from './types';
 import type { Card, Chat, ChatCard, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen } from './types';
 import { calledBy, clock, dueWhen, firstName, networkName, when } from './words';
@@ -15,7 +15,12 @@ const BRIGHT_BORDER = 15;   // the source message's card
 const DIM_BORDER = 3;       // the other cards: grey 157 on the simulator, the owner's cards at rest, under their own level 2 and level 1 words
 const SOURCE_LINES = 3;
 const GIST_LINES = 2;   // a long message's card, under its gist
-const NOTHING_TO_SHOW = 'Nothing to show right now.';   // the home card when no answer is coming
+const NOTHING_TO_SHOW = 'Nothing to show right now.';
+// A waiting draft: a tap or the wearer's "send it" starts its two seconds. It fits the hint's box by the lens's measure (298 of 356 px).
+const SEND_HINT = 'tap or say "send it"  ·  swipe: drop it';
+const SUGGESTED_FROM = 'My suggestion.';
+const SUGGESTED = `${SUGGESTED_FROM} Not sent yet.`;
+const ABOVE_LEVEL: Level = 2;   // their message above a draft: a card at rest, as the chat look's other cards   // the home card when no answer is coming
 const HUSHED = 'quiet for five minutes';                 // a whisper swiped away
 const FORGOTTEN = 'forgotten';                           // a promise swiped away
 
@@ -35,6 +40,7 @@ interface Copy {
   chat?: Chat;
   lead?: Line;
   bars?: boolean;
+  above?: Bubble;   // the message of theirs the words answer
 }
 
 const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> = {
@@ -47,6 +53,11 @@ const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> =
   off: ['Paused', 'The sample inbox is resting.', 'Try again later.'],
   offline: ['No connection', 'Fidget is waiting for the network.', 'Nothing is lost.'],
 };
+
+/** `{ above }` for a card that shows the message its words answer, or nothing. */
+function answering(message: Bubble | undefined): { above?: Bubble } {
+  return message === undefined ? {} : { above: message };
+}
 
 function line(text: string, level: Level, flash?: number): Line {
   const shown = text === '' ? { text, level: 0 as Level } : { text, level };
@@ -95,7 +106,7 @@ function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
     else if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
   }
   const right = p === null ? '' : networkName(p.network);
-  return { title, mark, right: line(right, 1, 300), words: card.heard, wordsLevel: 4, pace: 0, under, step };
+  return { title, mark, right: line(right, 1, 300), words: card.heard, wordsLevel: 4, pace: 0, under, step, ...answering(card.reply?.message) };
 }
 
 /**
@@ -168,14 +179,16 @@ function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
 
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
   const others = card.person.others > 0;
-  const base = { title: `To ${calledBy(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED };
+  const base = { title: `To ${calledBy(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED, ...answering(card.answers) };
+  // Words he suggested say so; the wearer's own say only that they are not sent yet.
+  const mine = card.suggested === true ? SUGGESTED : 'Not sent yet.';
   switch (card.state) {
     case 'writing':
       return base;
     case 'waiting':
       return others
-        ? { ...base, under: line('Not sent yet. Swipe up for another chat.', 2), hint: `tap: send${DOT}down: drop it` }
-        : { ...base, under: line('Not sent yet.', 2), hint: `tap: send${DOT}swipe: drop it` };
+        ? { ...base, under: line(`${card.suggested === true ? SUGGESTED_FROM : 'Not sent yet.'} Swipe up for another chat.`, 2), hint: `tap: send${DOT}down: drop it` }
+        : { ...base, under: line(mine, 2), hint: SEND_HINT };
     case 'window':
       return { ...base, under: line('Sending. Swipe to stop.', 4) };
     case 'stopped':
@@ -238,7 +251,7 @@ function dueCopy(card: Extract<Card, { k: 'due' }>, at: At): Copy {
 }
 
 function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
-  const base = { words: card.text, wordsLevel: 2 as const, pace: 0, right: card.person === null ? line('', 0) : net(card.person) };
+  const base = { words: card.text, wordsLevel: 2 as const, pace: 0, right: card.person === null ? line('', 0) : net(card.person), ...answering(card.answers) };
   switch (card.why) {
     case 'scratched':
       return { ...base, title: 'Scratched', mark: 'bubble', markLevel: 1, under: line('Gone. Nothing was sent.', 4) };
@@ -265,13 +278,13 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       const under = card.sample ? 'Sample inbox. No real message was sent.' : time === '' ? tally : `${time}. ${tally}`;
       return {
         title: `Sent to ${firstName(card.person.name)}`, mark: 'sent', right: net(card.person),
-        words: card.text, wordsLevel: 2, pace: 0, under: line(under, 2, 2000),
+        words: card.text, wordsLevel: 2, pace: 0, under: line(under, 2, 2000), ...answering(card.answers),
       };
     }
     case 'failed':
       return {
         title: card.certain ? 'Not sent' : 'Not sure', mark: 'bubble', right: net(card.person), words: card.text, wordsLevel: 2, pace: 0,
-        under: line(card.certain ? 'It did not go. Say it again.' : 'It may have gone. Check the chat.', 4), hint: 'swipe: close',
+        under: line(card.certain ? 'It did not go. Say it again.' : 'It may have gone. Check the chat.', 4), hint: 'swipe: close', ...answering(card.answers),
       };
     case 'answer': {
       const base = { title: 'Found it', mark: 'bulb' as const, words: card.text, wordsLevel: 4 as const, pace: TYPED };
@@ -402,6 +415,7 @@ export function screenFor(card: Card, at: At): Screen {
     ...(c.chat === undefined ? {} : { chat: c.chat }),
     ...(c.lead === undefined ? {} : { lead: c.lead }),
     ...(c.bars === true ? { bars: [1, 1, 1] as [Level, Level, Level] } : {}),
+    ...(c.above === undefined ? {} : { above: { text: plain(c.above.text), level: ABOVE_LEVEL, border: DIM_BORDER } }),
     ...(card.k === 'failed' ? { pulse: true as const } : {}),
     ...(streaming(card) ? { streaming: true as const } : {}),
     ...(card.k === 'whisper' || (card.k === 'pledge' && !card.asked) ? { quiet: true as const } : {}),

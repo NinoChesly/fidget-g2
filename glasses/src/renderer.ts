@@ -1,7 +1,7 @@
 import { getTextWidth, measureTextWrap } from '@evenrealities/pretext';
 import type { LaneNotes, Writer } from './lane';
 import type { TourLook } from './tour';
-import type { Art, Chat, Dim, Level, Line, Page, PoseName, Screen, TextBox } from './types';
+import type { Above, Art, Chat, Dim, Level, Line, Page, PoseName, Screen, TextBox } from './types';
 import { YARD, type Yard, type YardFrame } from './yard';
 
 export interface Measure { width(text: string): number; lines(text: string, width: number): number }
@@ -165,6 +165,10 @@ const CARD = { border: 1, radius: 6, padding: 4, widest: 442, gap: 6, top: BODY,
 const CARD_INSET = CARD.border + CARD.padding;
 const INDENT = '  ';
 const TIME = { room: 27, slack: 6 };
+// Their message above a draft that answers it: a card of the chat look under the title, two lines at most, the words 6 px
+// under it. Their card gives way first: words that need all four rows leave it one line. The words and the lines under
+// them then end where they end on any draft (the last row of words by y 198, the line under them by y 228), clear of Fidget.
+const THEIRS = { id: 8, name: 'theirs', lines: 2 };
 // The tour's speech box: lens text in a box of the cards' family, the calmer of the two beside a bright card, on top of all.
 const SAY = { id: 12, name: 'say', border: 6, rank: 3.9 };
 type Place = { x: number; y: number; w: number; h: number };   // the time line under the source card takes one line before the next card's gap
@@ -347,7 +351,26 @@ function layShared(screen: Screen, measure: Measure): Text[] {
       hint,
     ];
   }
-  const lines = Math.max(1, spaced(measure).lines(fit(spaced(measure), screen.words.full, WIDE.cut, WORDS_LINES), WIDE.cut));
+  const rowsOf = (most: number) => Math.max(1, spaced(measure).lines(fit(spaced(measure), screen.words.full, WIDE.cut, most), WIDE.cut));
+  if (screen.above !== undefined) {
+    // A draft that answers a message: their card on top, and everything else of the shared page one card lower.
+    const theirs = theirsBox(screen.above, rowsOf(WORDS_LINES), measure);
+    const most = WORDS_LINES - (theirs.text.split('\n').length - 1);
+    const top = BODY + theirs.h + CARD.gap;
+    const lines = rowsOf(most);
+    const below = (id: number, name: string, row: number, l: Line): Text => ({ ...line(id, name, row, l), y: top + LINES.y - BODY, h: LINE * (most + 2) + 3 });
+    return [
+      title,
+      right,
+      theirs,
+      { ...wordsBox(shownWords(measure, screen.words.text, screen.words.full, WIDE.cut, most), screen.words.level), y: top, h: LINE * most + 3 },
+      below(ID.under, 'under', lines, screen.under),
+      below(ID.step, 'step', lines + 1, screen.step),
+      below(ID.more, 'more', 0, { text: '', level: 0 }),
+      hint,
+    ];
+  }
+  const lines = rowsOf(WORDS_LINES);
   return [
     title,
     right,
@@ -357,6 +380,19 @@ function layShared(screen: Screen, measure: Measure): Text[] {
     box(ID.more, 'more', LINES.y, LINES.h, WIDE.w, '', 0),
     hint,
   ];
+}
+
+/** Their message as a dim card under the title: two lines, or one when the words under it need all four rows. */
+function theirsBox(above: Above, wordsRows: number, measure: Measure): Text {
+  const two = cardLines(measure, above.text, THEIRS.lines);
+  const lines = two.length > 1 && wordsRows < WORDS_LINES ? two : cardLines(measure, above.text, 1);
+  const room = CARD_INSET + measure.width(INDENT);
+  return {
+    id: THEIRS.id, name: THEIRS.name, x: EDGE, y: BODY,
+    w: Math.ceil(Math.max(...lines.map((l) => measure.width(l)))) + 2 * room, h: LINE * lines.length + 2 * CARD_INSET,
+    text: lines.map((l) => INDENT + l).join('\n'), level: above.level,
+    border: { width: CARD.border, color: above.border, radius: CARD.radius, padding: CARD.padding },
+  };
 }
 
 /** The chat look: the title, the network, words above the cards when there are any, the cards, their time and the hint. */
@@ -392,7 +428,7 @@ function lay(given: Screen, measure: Measure, look: TourLook | null, places: Rec
     });
   }
   const boxes = JSON.stringify([...texts].sort((a, b) => a.id - b.id).map(({ id, x, y, w, h, border }) => [id, x, y, w, h, border ?? null]));
-  const layout = (screen.chat === undefined && box === null ? 'shared' : boxes) + (look === null ? '' : ' tour');
+  const layout = (screen.chat === undefined && screen.above === undefined && box === null ? 'shared' : boxes) + (look === null ? '' : ' tour');
   const { fidget } = screen;
   const mark = screen.title.mark;
   const yardKey = (f: YardFrame | null) => (f === null ? 'yard empty' : `yard ${f.who} ${f.frame} ${f.dim} ${f.x} ${f.feet} ${f.faces}`);

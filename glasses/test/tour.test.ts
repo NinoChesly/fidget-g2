@@ -458,6 +458,44 @@ describe('the glasses part, step by step', () => {
     expect(w.yard()?.x).toBe(SPOT.home);
   });
 
+  for (const step of ['G6', 'G8b'] as const) {
+    it(`${step}: the wearer's "send it" reaches the controller and starts the same window as the tap, on the sample inbox`, async () => {
+      const w = await at(step);
+      w.clock.advance(SETTLE);
+      const draft = w.card();
+      expect(draft).toMatchObject({ k: 'draft', state: 'waiting' });
+      const id = draft.k === 'draft' ? draft.id ?? '' : '';
+      const before = w.sends().length;
+      expect(w.tour.event({ t: 'sendit', id })).toBe(false);
+      w.deliver({ t: 'sendit', id });
+      expect(w.card()).toMatchObject({ k: 'draft', state: 'window' });
+      w.clock.advance(WINDOW_MS);
+      expect(w.sends().slice(before)).toEqual([{ t: 'send', draft: id }]);
+      expect(w.ctl.hello()).toMatchObject({ mode: 'sample' });
+      w.clock.advance(400 + (step === 'G8b' ? SENT_ON_MS : 0));
+      expect(w.step()).toBe(step === 'G6' ? 'G7' : 'G9');
+    });
+  }
+
+  it('a "send it" for another draft, or before the draft is whole, starts nothing', async () => {
+    const w = await at('G6');
+    w.settled = false;
+    w.deliver({ t: 'sendit', id: 'd1' });
+    w.deliver({ t: 'sendit', id: 'd9' });
+    w.settled = true;
+    w.deliver({ t: 'sendit', id: 'd9' });
+    w.clock.advance(WINDOW_MS + 400);
+    expect(w.card()).toMatchObject({ k: 'draft', state: 'waiting' });
+    expect(w.step()).toBe('G6');
+  });
+
+  it('holds the line that answers a message with the line\'s other events, where the tour holds them, and passes an asked new message where it hears', async () => {
+    const w = await at('G7');
+    expect(w.tour.event({ t: 'replying', person: { name: 'Mia Korhonen', network: 'whatsapp', chat: 's_mia', others: 0 }, message: { from: 'Mia', mine: false, at: '', text: 'Are you on your way?' } })).toBe(true);
+    const v = await at('G9');
+    expect(v.tour.event({ t: 'incoming', person: { name: 'Mia Korhonen', network: 'whatsapp', chat: 's_mia', others: 0 }, message: { from: 'Mia', mine: false, at: '', text: 'Are you on your way?' }, gist: null, asked: true })).toBe(false);
+  });
+
   it('G6 sends from the phone\'s button, and from its help after 15 s', async () => {
     const a = await at('G6');
     a.clock.advance(SETTLE);

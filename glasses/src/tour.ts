@@ -114,7 +114,7 @@ export interface Tour {
 /** The steps that hear the wearer: anywhere else a line of his is ended and the tour goes on. */
 const HEARS: ReadonlySet<LensStep> = new Set<LensStep>(['G5', 'G6', 'G8', 'G8b', 'G9', 'G10', 'G12']);
 /** The events of a line, which a step that does not hear ends unseen. */
-const LINE: ReadonlySet<string> = new Set<ServerEvent['t']>(['catch', 'heard', 'person', 'step', 'words', 'draft', 'notfound', 'dismiss', 'offrecord']);
+const LINE: ReadonlySet<string> = new Set<ServerEvent['t']>(['catch', 'heard', 'person', 'replying', 'step', 'words', 'draft', 'notfound', 'dismiss', 'offrecord']);
 /** After an error card, the step the tour goes on to. */
 const ON_AFTER: Partial<Record<LensStep, LensStep>> = { G5: 'G9', G6: 'G9', G7: 'G9', G8: 'G9', G8b: 'G9', G9: 'G12', G10: 'G12', G11: 'G12', G12: 'G14' };
 /** The steps that wait for the server: with the link down they do not wait. */
@@ -588,6 +588,8 @@ export function createTour(host: TourHost): Tour {
   function event(e: ServerEvent): boolean {
     if (lens === 'off') return false;
     if (e.t === 'heard' || e.t === 'catch') heardAt = now();
+    // A message the wearer asked to answer is the answer to a line of his, not news: it goes where the line's events go.
+    if (e.t === 'incoming' && e.asked === true) return !HEARS.has(lens);
     if (e.t === 'incoming') {
       if (lens === 'G7' && !replied && now() - beganAt >= REPLY_AFTER_MS) {
         replied = true;

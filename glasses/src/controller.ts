@@ -1,15 +1,17 @@
 // The controller: turns the server's events and the wearer's input into cards, and owns the
 // two seconds before a send. A message is sent only by this sequence: a tap on a waiting draft
-// whose words are all shown, two seconds in which a swipe or any change of card stops it, then
-// one `send`. Nothing else in this file writes `send`. A whisper (an answer nobody asked for)
+// whose words are all shown, or the wearer's own "send it" for that draft (the server's `sendit`
+// with its id), two seconds in which a swipe or any change of card stops it, then one `send`.
+// Nothing else in this file writes `send`. A whisper (an answer nobody asked for)
 // shows only on a dark lens or over another whisper; over anything else its events change nothing.
 
 import { LIFE_MS, READ, pledgesOf, readMs as readFor, whisperMs, type Person, type Pledge, type ServerEvent, type Source } from '@fidget/shared';
+import type { Bubble } from '@fidget/shared';
 import type { Clock } from './clock';
 import type { Hearing } from './ears';
 import type { PhoneState, PhoneStatus } from './phone';
 import type { Hello, Session } from './session';
-import { MENU, type Card, type Input, type TrailEntry } from './types';
+import { MENU, type Card, type Input, type Reply, type TrailEntry } from './types';
 import { firstName, laterFrom, nineTomorrow } from './words';
 
 export const WINDOW_MS = 2000;
@@ -167,7 +169,7 @@ export function createController(deps: ControllerDeps): Controller {
   let worn = true;
   let said = '';                        // the heard text of the latest catch
   let again = false;                    // `other` was written; the next catch shows what was said
-  let flight: { id: string; person: Person; text: string; at: number; said: string } | null = null;
+  let flight: { id: string; person: Person; text: string; at: number; said: string; answers?: Bubble } | null = null;
   let nowOpen = false;                  // `now` was written and its answer has not come
   let nowCaught = false;                // the `now` line's own catch has come; any catch after it is another line's
   let homeCard: Home | null = null;     // the home card as it was last, to come back to from today's trail
@@ -293,8 +295,29 @@ export function createController(deps: ControllerDeps): Controller {
     // it looks. Under a held finger the first answer is Listening, whatever is up.
     const c = card;
     const own = !held && kind !== 'tell' && ((c.k === 'answer' && c.person === null) || (c.k === 'catch' && c.person === null && (c.step === 'thinking' || c.asked === true)));
-    if (c.k === 'incoming' && kind !== 'ask') show({ k: 'catch', kind, heard, person: c.person, step: null, guess: true });
-    else show({ k: 'catch', kind, heard, person: null, step: null, ...(own ? { asked: true as const } : {}) });
+    // A line that may answer the message on the lens (a new one, or the one a draft answers) keeps it above the words.
+    const reply = kind === 'ask' ? undefined : replyOf(c);
+    const answering = reply === undefined ? {} : { reply };
+    if (c.k === 'incoming' && kind !== 'ask') show({ k: 'catch', kind, heard, person: c.person, step: null, guess: true, ...answering });
+    else show({ k: 'catch', kind, heard, person: null, step: null, ...(own ? { asked: true as const } : {}), ...answering });
+  }
+
+  /** The message of theirs that a card shows as the one a line answers, and whose chat it is in. */
+  function replyOf(c: Card): Reply | undefined {
+    if (c.k === 'incoming') return { chat: c.person.chat, message: c.message };
+    if (c.k === 'draft' && c.answers !== undefined) return { chat: c.person.chat, message: c.answers };
+    if (c.k === 'catch') return c.reply;
+    return undefined;
+  }
+
+  /** A card that shows what a draft answers, or none: `{ answers }` to spread into it. */
+  function answersOf(answers: Bubble | undefined): { answers?: Bubble } {
+    return answers === undefined ? {} : { answers };
+  }
+
+  /** What the draft a catch turns into answers: the message on the catch, when it is in that person's chat. */
+  function catchAnswers(c: Extract<Card, { k: 'catch' }>, person: Person): Bubble | undefined {
+    return c.reply !== undefined && c.reply.chat === person.chat ? c.reply.message : undefined;
   }
 
   /** How long the wearer has to read an answer, a message view or the home card: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */
@@ -347,7 +370,7 @@ export function createController(deps: ControllerDeps): Controller {
         return { at, run: expire };
       }
       case 'draft': {
-        const expired = { at: draftAt + DRAFT_LIFE_MS, run: () => show({ k: 'gone', text: c.text, why: 'expired', person: c.person }) };
+        const expired = { at: draftAt + DRAFT_LIFE_MS, run: () => show({ k: 'gone', text: c.text, why: 'expired', person: c.person, ...answersOf(c.answers) }) };
         switch (c.state) {
           case 'writing':
             return { at: wordsAt + WRITING_QUIET_MS, run: expire };
@@ -444,6 +467,8 @@ export function createController(deps: ControllerDeps): Controller {
         return keepTrail('notfound', said, next.person, next.person !== null ? `Nothing about that from ${firstName(next.person.name)}.`
           : next.name === undefined ? "I didn't catch who." : `No ${next.name} in your chats.`);
       case 'incoming':
+        // One the wearer asked to answer is not news: it is already in the chat, and the exchange is kept when it ends.
+        if (next.asked === true) return;
         return keepTrail('incoming', '', next.person, `${firstName(next.person.name)}: ${next.message.text}`);
       default:
         return;
@@ -451,11 +476,11 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   /** A send that did not surely go: not sent when the server is certain, maybe sent when it is not. */
-  function unsent(person: Person, text: string, certain: boolean, saidText: string): void {
+  function unsent(person: Person, text: string, certain: boolean, saidText: string, answers?: Bubble): void {
     const first = firstName(person.name);
     if (certain) keepTrail('dropped', saidText, person, `Not sent to ${first}: ${text}`);
     else keepTrail('sent', saidText, person, `Maybe sent to ${first}: ${text}`);
-    show({ k: 'failed', person, text, certain });
+    show({ k: 'failed', person, text, certain, ...answersOf(answers) });
   }
 
   function clearTrail(): void {
@@ -495,14 +520,14 @@ export function createController(deps: ControllerDeps): Controller {
       show({ ...d, state: 'waiting' });
       return;
     }
-    flight = { id: d.id, person: d.person, text: d.text, at: clock.now(), said };
+    flight = { id: d.id, person: d.person, text: d.text, at: clock.now(), said, ...answersOf(d.answers) };
     show({ ...d, state: 'sending' });
   }
 
   function notSure(d: Draft): void {
     const saidText = flight?.said ?? said;
     flight = null;
-    unsent(d.person, d.text, false, saidText);
+    unsent(d.person, d.text, false, saidText, d.answers);
   }
 
   function sent(e: Extract<ServerEvent, { t: 'sent' }>): void {
@@ -524,14 +549,14 @@ export function createController(deps: ControllerDeps): Controller {
       moveDue(nudge.id, nineTomorrow(clock.now(), deps.zone));
       nudge = null;
     }
-    show({ k: 'sent', person: f.person, text: f.text, at: e.at, sample: e.sample, count: sentCount });
+    show({ k: 'sent', person: f.person, text: f.text, at: e.at, sample: e.sample, count: sentCount, ...answersOf(f.answers) });
   }
 
   function failed(e: Extract<ServerEvent, { t: 'failed' }>): void {
     if (flight === null || e.id !== flight.id) return;
     const f = flight;
     flight = null;
-    unsent(f.person, f.text, e.certain, f.said);
+    unsent(f.person, f.text, e.certain, f.said, f.answers);
   }
 
   // ---- server events
@@ -552,8 +577,10 @@ export function createController(deps: ControllerDeps): Controller {
     const c = card;
     if (c.k === 'catch' && c.kind === null) {
       catchEventAt = clock.now();
+      // A question answers no message: the one on the catch leaves it.
+      const { reply: _reply, ...unanswering } = c;
       if (kind === 'ask' && c.guess === true) show({ k: 'catch', kind, heard: c.heard, person: null, step: c.step });
-      else show({ ...c, kind });
+      else show(kind === 'ask' ? { ...unanswering, kind } : { ...c, kind });
       return;
     }
     const heard = again ? said : '';
@@ -586,7 +613,7 @@ export function createController(deps: ControllerDeps): Controller {
       }
       wordsAt = clock.now();
       show(c.kind === 'tell' && c.person !== null
-        ? { k: 'draft', id: null, person: c.person, text, state: 'writing' }
+        ? { k: 'draft', id: null, person: c.person, text, state: 'writing', ...answersOf(catchAnswers(c, c.person)) }
         : { k: 'answer', person: c.person, text, source: null });
       return;
     }
@@ -605,7 +632,23 @@ export function createController(deps: ControllerDeps): Controller {
     }
     draftAt = clock.now();
     if (nudge !== null && nudge.draft === null && e.person.chat === nudge.chat) nudge.draft = e.id;
-    show({ k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting' });
+    // The message it answers: the server's, or the one the lens already shows above it in that person's chat.
+    const c = card;
+    const shown = c.k === 'catch' ? catchAnswers(c, e.person) : c.k === 'draft' && c.person.chat === e.person.chat ? c.answers : undefined;
+    show({ k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting', ...answersOf(e.answers ?? shown), ...(e.suggested === true ? { suggested: true as const } : {}) });
+  }
+
+  /** The draft being written answers this message of theirs: it goes above the words, from the catch on. */
+  function replyingEvent(e: Extract<ServerEvent, { t: 'replying' }>): void {
+    const c = card;
+    const reply: Reply = { chat: e.person.chat, message: e.message };
+    if (c.k === 'catch' && c.kind !== 'ask' && (c.person === null || c.person.chat === e.person.chat)) {
+      catchEventAt = clock.now();
+      const { guess: _guess, ...rest } = c;
+      show({ ...rest, person: e.person, reply });
+    } else if (c.k === 'draft' && c.state === 'writing' && c.person.chat === e.person.chat) {
+      show({ ...c, answers: e.message });
+    }
   }
 
   function answerEvent(e: Extract<ServerEvent, { t: 'answer' }>): void {
@@ -931,10 +974,10 @@ export function createController(deps: ControllerDeps): Controller {
         return;
       case 'scratched':
         if (c.k === 'draft') {
-          if (c.state !== 'sending') show({ k: 'gone', text: c.text, why: 'scratched', person: c.person });
+          if (c.state !== 'sending') show({ k: 'gone', text: c.text, why: 'scratched', person: c.person, ...answersOf(c.answers) });
         } else if (c.k === 'catch') {
           if (said === '') dark();   // nothing was heard, so there is nothing to cross out
-          else show({ k: 'gone', text: said, why: 'scratched', person: c.person });
+          else show({ k: 'gone', text: said, why: 'scratched', person: c.person, ...answersOf(c.reply?.message) });
         } else if (c.k !== 'dark' && c.k !== 'offrecord' && c.k !== 'tour') {
           dark();
         }
@@ -942,7 +985,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'dropped':
         if (c.k === 'draft' && c.state === 'sending') {
           flight = null;
-          show({ k: 'gone', text: c.text, why: 'dropped', person: c.person });
+          show({ k: 'gone', text: c.text, why: 'dropped', person: c.person, ...answersOf(c.answers) });
         }
         return;
       case 'declined':
@@ -1025,7 +1068,12 @@ export function createController(deps: ControllerDeps): Controller {
           return { ...c, heard: e.text };
         });
       case 'person':
-        return onCatch(({ guess: _guess, ...c }) => ({ ...c, person: e.person }));
+        // A line about someone else answers none of the message on the catch.
+        return onCatch(({ guess: _guess, reply, ...c }) => ({ ...c, person: e.person, ...(reply !== undefined && reply.chat === e.person.chat ? { reply } : {}) }));
+      case 'replying':
+        return replyingEvent(e);
+      case 'sendit':
+        return sendIt(e.id);
       case 'step':
         // Writing with nobody to read from: a question about the world, which Fidget answers himself.
         return onCatch((c) => ({
@@ -1061,8 +1109,9 @@ export function createController(deps: ControllerDeps): Controller {
       case 'error':
         return error(e);
       case 'incoming':
-        if (mode === 'sample') arrived = true;
-        return show({ k: 'incoming', person: e.person, message: e.message, gist: e.gist });
+        // One the wearer asked to answer did not arrive: the sample inbox's first new message is still to come.
+        if (mode === 'sample' && e.asked !== true) arrived = true;
+        return show({ k: 'incoming', person: e.person, message: e.message, gist: e.gist, ...(e.asked === true ? { asked: true as const } : {}) });
       case 'chats':
         return chats(e);
       case 'wake':
@@ -1102,8 +1151,8 @@ export function createController(deps: ControllerDeps): Controller {
     changed();
     const c = card;
     if (c.k === 'draft') {
-      if (c.state === 'sending') unsent(c.person, c.text, false, saidText);
-      else show({ k: 'gone', text: c.text, why: 'dropped', person: c.person });
+      if (c.state === 'sending') unsent(c.person, c.text, false, saidText, c.answers);
+      else show({ k: 'gone', text: c.text, why: 'dropped', person: c.person, ...answersOf(c.answers) });
     }
     armOffline();
   }
@@ -1119,17 +1168,25 @@ export function createController(deps: ControllerDeps): Controller {
 
   function drop(d: Draft): void {
     session.send({ t: 'drop' });
-    show({ k: 'gone', text: d.text, why: 'dropped', person: d.person });
+    show({ k: 'gone', text: d.text, why: 'dropped', person: d.person, ...answersOf(d.answers) });
+  }
+
+  /** The window begins: only for a waiting draft that has its id and whose words are all on the lens. */
+  function startWindow(d: Draft): void {
+    if (d.state !== 'waiting' || d.id === null || !deps.settled()) return;
+    windowAt = null;
+    show({ ...d, state: 'window' });
+  }
+
+  /** The wearer said to send the draft that waits: what a tap on it does, for that draft and no other. */
+  function sendIt(id: string): void {
+    const c = card;
+    if (c.k === 'draft' && c.id === id) startWindow(c);
   }
 
   function pressDraft(d: Draft, p: Press): void {
     if (d.state === 'waiting') {
-      if (p === 'tap') {
-        if (d.id === null || !deps.settled()) return;
-        windowAt = null;
-        show({ ...d, state: 'window' });
-        return;
-      }
+      if (p === 'tap') return startWindow(d);
       if (p === 'up' && d.person.others > 0) {
         other(d.person);
         return;
