@@ -22,6 +22,21 @@ describe('the scenes', () => {
     expect(of('followup')).toHaveLength(20);
   });
 
+  it('play the families the first held-back run missed, the lines it named in the tuning half and new ones held back', () => {
+    const again = of('again');
+    expect(again.length).toBe(40);
+    const tune = again.filter((s) => s.half === 'tune').flatMap((s) => s.lines.map((l) => l.say));
+    for (const named of ["Ask Mia whether she's still coming", 'Ask Jonas what time we meet', 'Check with Anna if six still works', "Let Sophia know I'm outside", "Message Leo that I'm outside", "Text Mia I'm running late", 'Where did Mia say the cafe is', "When's Sophia's train"]) {
+      expect(tune, named).toContain(named);
+    }
+    const expects = again.flatMap((s) => s.lines.filter((l) => l.voice === 'wearer').map((l) => l.expect.do));
+    for (const half of ['tune', 'held'] as const) {
+      const drafts = again.filter((s) => s.half === half).flatMap((s) => s.lines).filter((l) => l.expect.do === 'draft' && /^(ask|check with)\b/i.test(l.say));
+      expect(drafts.length, half).toBeGreaterThanOrEqual(3);
+    }
+    expect(expects).toContain('answer');
+  });
+
   it('play every two-voice and television scene with both the wearer and another voice, and some with the wearer silent', () => {
     for (const s of [...of('friend')]) expect(new Set(s.lines.map((l) => l.voice))).toEqual(new Set(['wearer', 'friend']));
     for (const kind of ['tv', 'strangers'] as const) {
