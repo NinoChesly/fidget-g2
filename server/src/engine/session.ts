@@ -72,6 +72,8 @@ export const AUDIO_REPORT_SECS = 60;  // the sample inbox's audio is told to the
 const AUDIO_REPORT_BYTES = AUDIO_REPORT_SECS * 32_000;   // 16 kHz, 16-bit mono
 // However quiet, a session asks for a new one after this long, as it does when its calls run out.
 export const SESSION_LIFE_MS = 2 * 3_600_000;
+// A tap's `now` or a `nudge` goes to work at most once in this long: a person taps a few seconds apart at most.
+export const PRESS_GAP_MS = 2_000;
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
@@ -663,6 +665,10 @@ export class Session {
     }, () => {});
   }
 
+  // the presses (a tap's `now`, a `nudge`): when the last one went to work, and one that came too soon, waiting for its gap
+  private pressAt = -Infinity;
+  private pressWaiting: Turn | null = null;
+
   /** For a promise owed to the wearer by someone the inbox has: a draft that asks them for it, which only a send sends. */
   private async nudge(id: string): Promise<void> {
     const pledge = this.open.find((p) => p.id === id);
@@ -672,6 +678,10 @@ export class Session {
     }
     const turn = this.newTurn(true);
     this.running.add(turn);
+    if (!(await this.spaced(turn))) {
+      this.running.delete(turn);
+      return;
+    }
     const end = await turn.nudge(pledge);
     this.running.delete(turn);
     this.ended(turn, end);
@@ -681,9 +691,36 @@ export class Session {
   private async now(): Promise<void> {
     const turn = this.newTurn(true);
     this.running.add(turn);
+    if (!(await this.spaced(turn))) {
+      this.running.delete(turn);
+      return;
+    }
     const end = await turn.now();
     this.running.delete(turn);
     this.ended(turn, end);
+  }
+
+  /**
+   * Whether a press goes to work: at once when the last one went PRESS_GAP_MS ago or more, else once that is up. A newer press
+   * takes the place of one still waiting, and one stopped meanwhile (by a drop, a line that took over, or the session's end)
+   * never goes.
+   */
+  private async spaced(turn: Turn): Promise<boolean> {
+    const before = this.pressWaiting;
+    if (before) {
+      this.kill(before);
+      this.running.delete(before);
+    }
+    this.pressWaiting = null;
+    const wait = this.pressAt + PRESS_GAP_MS - this.deps.now().getTime();
+    if (wait > 0) {
+      this.pressWaiting = turn;
+      await this.sleep(wait);
+      if (this.pressWaiting === turn) this.pressWaiting = null;
+    }
+    if (this.dead.has(turn) || this.closed || this.stopped) return false;
+    this.pressAt = this.deps.now().getTime();
+    return true;
   }
 
   private async other(): Promise<void> {

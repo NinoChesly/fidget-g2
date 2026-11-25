@@ -1,9 +1,10 @@
 // The session's own bounds on the hosted server: how many writer requests one session may start, what each one spent, told to
-// the sample inbox's meter once it is over, and a sample hello on a day already spent. And one socket's bound on its text frames.
+// the sample inbox's meter once it is over, a sample hello on a day already spent, and taps and nudges spaced. And one socket's
+// bound on its text frames.
 
 import { describe, expect, it } from 'vitest';
-import type { ServerEvent } from '@fidget/shared';
-import { Session, type SessionDeps } from '../src/engine/session';
+import type { Pledge, ServerEvent } from '@fidget/shared';
+import { PRESS_GAP_MS, Session, type SessionDeps } from '../src/engine/session';
 import { FrameGate } from '../src/meter';
 import type { AnthropicLike, StreamLike } from '../src/writer/claude';
 import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type JevScript } from './fakes';
@@ -197,5 +198,74 @@ describe('one socket\'s text frames', () => {
     expect(gate.allow('{"t":"hold","on":false}', 600)).toBe(false);
     expect(gate.allow(say('{"t":"voice","who":"other"}'), 601)).toBe(false);
     expect(gate.allow(`{"t":"voice","who":"other","x":"${'y'.repeat(80)}"}`, 602)).toBe(false);
+  });
+});
+
+describe('taps and nudges', () => {
+  const NOW_ASK = '{"t":"now"}';
+  const ANNA = { name: 'Anna Virtanen', network: 'telegram', chat: 's_anna', others: 0 };
+  const OWED: Pledge = { id: 'p1', text: 'Anna brings your charger back tomorrow.', mine: false, name: 'Anna', person: ANNA, due: '2026-11-25T09:00:00+02:00', at: '2026-11-24T17:00:00+02:00', from: 'message' };
+
+  it('go to work at most once in two seconds: one that comes sooner waits for them, and then goes', async () => {
+    const s = await rig();
+    expect(PRESS_GAP_MS).toBe(2_000);
+    await s.session.onText(NOW_ASK);
+    expect(s.anthropic.calls).toHaveLength(1);
+    await s.clock.advance(500);
+    const second = s.session.onText(NOW_ASK);
+    await s.clock.advance(1_499);
+    expect(s.anthropic.calls).toHaveLength(1);
+    await s.clock.advance(1);
+    await second;
+    expect(s.anthropic.calls).toHaveLength(2);
+    expect(answers(s.events)).toHaveLength(2);
+    await s.clock.advance(2_000);
+    await s.session.onText(NOW_ASK);
+    expect(s.anthropic.calls).toHaveLength(3);
+  });
+
+  it('in a burst reach the writer twice: the first at once, the newest once its gap is up, and none of the rest', async () => {
+    const s = await rig();
+    const taps: Promise<void>[] = [];
+    for (let i = 0; i < 20; i += 1) {
+      taps.push(s.session.onText(NOW_ASK));
+      await s.clock.advance(50);
+    }
+    await s.clock.advance(5_000);
+    expect(s.anthropic.calls).toHaveLength(2);
+    expect(answers(s.events)).toHaveLength(2);
+    await Promise.all(taps.slice(0, 1).concat(taps.slice(-1)));
+  });
+
+  it('never go once a drop came while they waited', async () => {
+    const s = await rig();
+    await s.session.onText(NOW_ASK);
+    void s.session.onText(NOW_ASK);
+    await s.clock.advance(100);
+    await s.session.onText('{"t":"drop"}');
+    await s.clock.advance(5_000);
+    expect(s.anthropic.calls).toHaveLength(1);
+  });
+
+  it('share one gap: a nudge right after a tap waits for it, and still writes its draft', async () => {
+    const s = await rig();
+    await s.session.onText(JSON.stringify({ t: 'pledges', open: [OWED] }));
+    await s.session.onText(NOW_ASK);
+    const nudge = s.session.onText(JSON.stringify({ t: 'nudge', id: 'p1' }));
+    await flush();
+    expect(s.anthropic.calls).toHaveLength(1);
+    await s.clock.advance(PRESS_GAP_MS);
+    await nudge;
+    expect(s.anthropic.calls).toHaveLength(2);
+    expect(s.events.filter((e) => e.t === 'draft')).toHaveLength(1);
+  });
+
+  it('that ask for nothing to be written are answered at once, gap or not', async () => {
+    const s = await rig();
+    await s.session.onText(JSON.stringify({ t: 'pledges', open: [{ ...OWED, mine: true }] }));
+    await s.session.onText(NOW_ASK);
+    await s.session.onText(JSON.stringify({ t: 'nudge', id: 'p1' }));
+    await s.session.onText(JSON.stringify({ t: 'nudge', id: 'p9' }));
+    expect(s.events.filter((e) => e.t === 'dismiss')).toEqual([{ t: 'dismiss', why: 'dropped' }, { t: 'dismiss', why: 'dropped' }]);
   });
 });
