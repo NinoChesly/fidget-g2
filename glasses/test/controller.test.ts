@@ -1891,6 +1891,35 @@ describe('an answer that is not about one chat', () => {
     expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
   });
 
+  it('keeps his title for a question asked while his own answer is up, and Listening under a held finger', async () => {
+    const h = await ready();
+    world(h);
+    h.c.event({ t: 'answer', text: WORLD, person: null, source: null });
+    h.c.event({ t: 'catch', kind: 'ask' });
+    expect(h.card()).toMatchObject({ k: 'catch', kind: 'ask', person: null, step: null, asked: true });
+    h.c.event({ t: 'step', step: 'writing' });
+    expect(h.card()).toMatchObject({ k: 'catch', step: 'thinking', asked: true });
+    // a line that starts with nobody's judgement yet keeps it too, and a tell does not use it
+    const g = await ready();
+    world(g);
+    g.c.event({ t: 'answer', text: WORLD, person: null, source: null });
+    g.c.event({ t: 'catch', kind: null });
+    expect(g.card()).toMatchObject({ k: 'catch', kind: null, asked: true });
+    // over an answer about one chat it is Listening as before
+    const i = await ready();
+    i.c.event({ t: 'catch', kind: 'ask' });
+    i.c.event({ t: 'answer', text: ANSWER, person: mia, source });
+    i.c.event({ t: 'catch', kind: 'ask' });
+    expect(i.card()).not.toHaveProperty('asked');
+    // under a held finger the first answer is Listening, whatever is up
+    const j = await ready();
+    world(j);
+    j.c.event({ t: 'answer', text: WORLD, person: null, source: null });
+    j.c.input({ t: 'hold', on: true });
+    j.c.event({ t: 'catch', kind: null });
+    expect(j.card()).not.toHaveProperty('asked');
+  });
+
   it('still holds back words that may be Not found', async () => {
     const h = await ready();
     world(h);

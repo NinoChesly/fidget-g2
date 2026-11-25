@@ -228,9 +228,12 @@ export function createController(deps: ControllerDeps): Controller {
     catchEventAt = fromServer ? clock.now() : null;
     // Over a new message the line most likely answers its sender (the server has put them on the lens): the catch
     // names them from its first write, until the server says who. A question may be about anyone, so it names nobody.
+    // A line that comes while his own answer is up is most likely for him again: it keeps his title until it says where
+    // it looks. Under a held finger the first answer is Listening, whatever is up.
     const c = card;
+    const own = !held && kind !== 'tell' && ((c.k === 'answer' && c.person === null) || (c.k === 'catch' && c.person === null && (c.step === 'thinking' || c.asked === true)));
     if (c.k === 'incoming' && kind !== 'ask') show({ k: 'catch', kind, heard, person: c.person, step: null, guess: true });
-    else show({ k: 'catch', kind, heard, person: null, step: null });
+    else show({ k: 'catch', kind, heard, person: null, step: null, ...(own ? { asked: true as const } : {}) });
   }
 
   /** How long the wearer has to read an answer, a message view or the home card: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */

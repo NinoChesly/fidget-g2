@@ -12,9 +12,10 @@ const CORNER = '└  ';
 const DOT = '  ·  ';
 const TYPED = 22;   // ms a letter, for what Fidget writes
 const BRIGHT_BORDER = 15;   // the source message's card
-const DIM_BORDER = 6;       // the other cards: about the grey of the owner's cards at rest
+const DIM_BORDER = 3;       // the other cards: grey 157 on the simulator, the owner's cards at rest, under their own level 2 and level 1 words
 const SOURCE_LINES = 3;
 const GIST_LINES = 2;   // a long message's card, under its gist
+const NOTHING_TO_SHOW = 'Nothing to show right now.';   // the home card when no answer is coming
 
 /** What a card says, before it is laid out as lines. Lines left out are empty. */
 interface Copy {
@@ -69,7 +70,9 @@ function capital(text: string): string {
 function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
   // A question about the world: Fidget answers it himself, so the card already wears his answer's title. A question
   // that has not said yet where it looks (no person, no step) stays Listening: it may turn out to be about the world.
-  const world = card.kind === 'ask' && card.person === null && card.step === 'thinking';
+  // Asked while his own card is up, it keeps his title and the bulb until it says where it looks.
+  const thinking = card.kind === 'ask' && card.person === null && card.step === 'thinking';
+  const world = thinking || (card.asked === true && card.kind !== 'tell' && card.person === null && card.step === null);
   const looking = card.kind === 'ask' && (card.person !== null || card.step !== null);
   const [title, mark]: [string, Mark] =
     world ? ['Fidget', 'bulb'] : card.kind === 'tell' ? ['Message', 'bubble'] : looking ? ['Looking', 'bulb'] : ['Listening', null];
@@ -77,7 +80,7 @@ function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
   let under = line('', 0);
   let step = line('', 0);
   if (world) {
-    under = line(`${CORNER}thinking…`, 2);
+    if (thinking) under = line(`${CORNER}thinking…`, 2);
   } else if (p === null) {
     if (card.step === 'finding') under = line(`${CORNER}finding them…`, 2);
     else if (card.kind === 'ask' && card.step !== null) under = line(`${CORNER}looking through your chats…`, 2);
@@ -109,7 +112,8 @@ function chatFor(s: Source, at: At): Chat {
       lines: source ? SOURCE_LINES : 1, keep: source ? thread.length : order.indexOf(i) + 1,
     };
   });
-  const said = when(s.at, at.now, at.zone);
+  // On a line of its own the time needs no 'on': 'Friday at 09:12', '3 November'.
+  const said = when(s.at, at.now, at.zone).replace(/^on /u, '');
   return { cards, source: hit, time: line(capital(said), 1) };
 }
 
@@ -121,7 +125,7 @@ function homeCopy(card: Extract<Card, { k: 'home' }>, at: At): Copy {
     case 'waiting':
       return { ...base, words: '', wordsLevel: 0, pace: 0, bars: true };
     case 'none':
-      return { ...base, words: '', wordsLevel: 0, pace: 0 };
+      return { ...base, words: NOTHING_TO_SHOW, wordsLevel: 2, pace: 0 };
     default:
       return { ...base, words: card.text, wordsLevel: 4, pace: TYPED };
   }

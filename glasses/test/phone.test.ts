@@ -360,6 +360,18 @@ describe('mountPhone', () => {
     for (const b of people.querySelectorAll('button')) expect(b.getAttribute('type')).toBe('button');
   });
 
+  it('keeps a person chip on one line: a long name ends in …, its network stays whole', () => {
+    const { root, page } = mount();
+    const people = section(root, 'people');
+    page.update({ ...base, people: [{ chat: 's_max', name: 'Maximilianus-Konstantinopoulos Abernathy', network: 'googlechat', picked: false }] });
+    const chip = button(people, 'Maximilianus-KonstantinopoulosGoogle Chat');
+    expect(getComputedStyle(chip).whiteSpace).toBe('nowrap');
+    const name = chip.querySelector<HTMLElement>('.fp-name')!;
+    expect(name.textContent).toBe('Maximilianus-Konstantinopoulos');
+    expect([getComputedStyle(name).overflow, getComputedStyle(name).textOverflow]).toEqual(['hidden', 'ellipsis']);
+    expect(getComputedStyle(chip.querySelector('.fp-net')!).flexShrink).toBe('0');
+  });
+
   it('shows Everyone alone before any chats arrive', () => {
     const { root } = mount();
     const people = section(root, 'people');

@@ -38,7 +38,7 @@ export type Card =
   | { k: 'dark' }
   | { k: 'splash' }
   | { k: 'home'; text: string; state: 'waiting' | 'writing' | 'done' | 'none'; leaving?: boolean }   // waiting: bars where the words will be; none: no answer is coming
-  | { k: 'catch'; kind: 'tell' | 'ask' | null; heard: string; person: Person | null; step: 'finding' | 'reading' | 'further' | 'writing' | 'thinking' | null; guess?: true }   // thinking: Fidget answers a question about the world himself; guess: the person is the one the lens showed last, not yet confirmed by the server
+  | { k: 'catch'; kind: 'tell' | 'ask' | null; heard: string; person: Person | null; step: 'finding' | 'reading' | 'further' | 'writing' | 'thinking' | null; guess?: true; asked?: true }   // thinking: Fidget answers a question about the world himself; guess: the person is the one the lens showed last, not yet confirmed by the server; asked: it came while his own card (an answer about no one chat) was up
   | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending' }   // id is null while it is being written
   | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number }
   | { k: 'failed'; person: Person; text: string; certain: boolean }

@@ -280,7 +280,20 @@ body {
   margin-top: 0;
 }
 
+.fp-picks .fp-chip {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* A chip is always one line: a long name ends in …, its network stays whole beside it. */
+.fp-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .fp-net {
+  flex: none;
   margin-left: 6px;
   color: var(--quiet);
   font-size: 13px;

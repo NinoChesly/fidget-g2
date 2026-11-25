@@ -106,8 +106,11 @@ const METER = { id: 22, name: 'meter', x: 528, y: 9, w: 40, h: 20 };
 const ID = { title: 1, right: 2, words: 3, under: 4, step: 5, more: 6, hint: 7 } as const;
 const AT_REST = '111';     // the meter's five dots
 const PULSE: Level[] = [3, 2, 1, 2, 3, 4];   // a failed card's title, once, one write a step
-const BOTTOM_UP: number[] = [ID.hint, ID.more, ID.step, ID.under, ID.right];   // how an old card's lines empty
-const AFTER_TITLE: number[] = [ID.right, ID.under, ID.step];                     // how a new card's lines come
+// The lines that come after a card's title and words: on a card from dark the network first, on a turn from one card to
+// the next the line under the words first, since the old one stands there under the new words.
+const ARRIVING: number[] = [ID.right, ID.under, ID.step, ID.more, ID.hint];
+const TURNING: number[] = [ID.under, ID.step, ID.more, ID.right, ID.hint];
+const STACKED = new Set<number>([ID.under, ID.step, ID.more]);   // the lines that share their rows, each pushed down with empty rows
 
 // A message view's cards, as in the chat look the owner chose: a 1 px border with 6 px corners and 4 px of padding,
 // so a one-line card is 37 px tall; two spaces before every line give the room inside, the same on both sides.
@@ -242,6 +245,9 @@ const rows = (n: number): string => ' \n'.repeat(n);
 
 const blank = (text: string): boolean => text.trim() === '';
 
+/** The row a stacked line stands on, or -1 when it is empty. */
+const rowOf = (text: string): number => (blank(text) ? -1 : (text.match(/\n/gu) ?? []).length);
+
 type Text = Omit<TextBox, 'z'>;
 
 /** What the stage wants on the lens, laid out. */
@@ -350,8 +356,10 @@ const NO_NOTES: LaneNotes = { drop: () => undefined, heldRedraw: () => undefined
 /**
  * The renderer as a lane scheduler: it keeps what the glass shows and what the stage wants, and after each write
  * sends the single most important difference, so a newer screen never waits for an older one to finish.
- * The order: a page when the boxes must change (never under a held finger); then the answer to the wearer; then words;
- * then the meter; then the mark; then changes of level that only draw the eye; then Fidget, who waits while words are due.
+ * The order: a page when the boxes must change (never under a held finger); then the answer to the wearer; then the
+ * title and its words; then the lines under them; then the shapes a card arrives with (the meter, the mark, Fidget's
+ * new pose); then more typed letters; then changes of level that only draw the eye; then Fidget's frames, which wait
+ * while letters are to come.
  */
 export function createRenderer(
   writer: Writer,
@@ -368,7 +376,8 @@ export function createRenderer(
   let running = false;
   let idle: (() => void)[] = [];
   let pulse: { title: string; k: number } | null = null;   // the title a pulse belongs to, and how many of its steps went out
-  let turn: string | null = null;   // the title of a card that is turning into the next, until its status lines have landed too
+  let turn: string | null = null;   // the title of a card that is turning into the next, until its words and lines have landed too
+  let stale = new Set<number>();     // the words and stacked lines a new title went on over, until each has changed
   const dueSince = new Map<string, number>();
 
   const picture = (name: Picture, key: string): Uint8Array => {
@@ -422,6 +431,7 @@ export function createRenderer(
           if (held) notes.heldRedraw();
           const page = pageOf(w);
           glass = { layout: w.layout, menu, texts: new Map(page.texts.map((t) => [t.id, { name: t.name, text: t.text, level: t.level }])), pictures: new Map() };
+          stale = new Set();
           await writer.page(page, due);
         },
       };
@@ -437,14 +447,23 @@ export function createRenderer(
     const pulsing = pulse;
     if (pulsing !== null && pulsing.k > 0) texts = texts.map((t) => (t.id === ID.title ? { ...t, level: PULSE[pulsing.k - 1] } : t));
     const eye = new Set<number>((w.screen.eye ?? []).map((k) => ID[k]));
-    if (w.screen.bars !== undefined) for (const id of [ID.under, ID.step, ID.more]) eye.add(id);
-    const first = (t: Text) => t.id === ID.hint && (pageDue || w.screen.leaving === true);
-    const leads: number[] = w.screen.lead !== undefined && w.screen.bars === undefined ? [ID.title, ID.words, ID.under] : [ID.title, ID.words];
+    const bars = w.screen.bars !== undefined;
+    if (bars) for (const id of STACKED) eye.add(id);
+    const shared = w.screen.chat === undefined;
+    const leaving = w.screen.leaving === true;
+    const first = (t: Text) => t.id === ID.hint && (pageDue || leaving);
+    const home = w.screen.lead !== undefined;
+    const typedId = home ? ID.under : ID.words;   // the box what Fidget writes is typed into
+    const leads: number[] = home && !bars ? [ID.title, ID.words, ID.under] : [ID.title, ID.words];
+    const differs = (on: string, want: string) => blank(on) !== blank(want) || (!blank(want) && on !== want);
 
     const text = (t: Text): Job => ({
       name: t.name,
       run: async (due) => {
+        const retitled = t.id === ID.title && differs(g.texts.get(t.id)?.text ?? '', t.text);
         g.texts.set(t.id, { name: t.name, text: t.text, level: t.level });
+        stale.delete(t.id);
+        if (retitled) stale = new Set(texts.filter((x) => (x.id === ID.words || STACKED.has(x.id)) && differs(g.texts.get(x.id)?.text ?? '', x.text)).map((x) => x.id));
         await writer.text(t.id, t.name, t.text, t.level, due);
       },
     });
@@ -457,74 +476,86 @@ export function createRenderer(
       },
     });
 
-    // Every write that is due, ranked. The answer to the wearer goes first. When one card turns into the next, what the
-    // old card said under its title is emptied first, from the bottom up, and an old mark with it when the new title
-    // has no room for one; then the title, then the new card's status lines, then its words. Otherwise: the title, the
-    // first letters of the words, the meter, the lines a card arrives with (the network, then the lines under the
-    // words, top to bottom), the shapes it arrives with (its mark, then Fidget), more letters of words being typed,
-    // a failed card's pulse, a change of mark, what only draws the eye, then Fidget's frames. While letters are still
-    // to come, neither of the last two goes, and Fidget arrives only once a first row is typed. While the meter runs
-    // under a held finger, Fidget does not move.
+    // Every write that is due, ranked. The answer to the wearer goes first. A card's title, then its words in place of
+    // whatever words stood there (on a turn from one card to the next, whether they empty or change, so the old words
+    // never outlive the new title by more than one write; typed words with their first letters), with an old mark put out
+    // before a title that has no room for it; then the lines under the words (the one right under them first on a turn, and
+    // any old line that stands on the row a new line takes before that new line), the network and the hint; then the
+    // shapes the card arrives with: the meter at rest, its mark, Fidget's arriving pose (before the first letter, or once
+    // the last has landed); then more letters of words being typed, a failed card's pulse, what only draws the eye,
+    // and last Fidget's frames, which wait while letters are still to come. On the same title, new words that replace
+    // the old ones go after the lines that empty, so the letters come at an even pace. While the meter runs under a held
+    // finger, Fidget does not move.
     const due: { rank: number; job: Job; name: string }[] = [];
-    const wordsOn = g.texts.get(ID.words)?.text ?? '';
-    const lettering = typing && !blank(wordsOn);
+    const typedOn = g.texts.get(typedId)?.text ?? '';
+    const lettering = typing && !blank(typedOn);
     if (!blank(titleOn) && !blank(titleWanted) && titleOn !== titleWanted) turn = titleWanted;
     else if (turn !== titleWanted) turn = null;
     const turning = turn !== null;
-    let settling = false;   // a line of the turn is still to change
-    const early = turning && !held && titleOn !== titleWanted;   // under a held finger, `Listening` answers first and the old lines follow it
+    const order = turning ? TURNING : ARRIVING;
+    let settling = false;   // the words or a line of the turn are still to change
+    const wordsOn = g.texts.get(ID.words)?.text ?? '';
     const wordsWanted = texts.find((t) => t.id === ID.words);
-    const wordsDue = wordsWanted !== undefined && (blank(wordsOn) !== blank(wordsWanted.text) || (!blank(wordsOn) && wordsOn !== wordsWanted.text));
+    const wordsDue = wordsWanted !== undefined && differs(wordsOn, wordsWanted.text);
+    const replacing = shared && !turning && !home && wordsDue && !blank(wordsOn) && !wordsWanted.text.startsWith(wordsOn.trimEnd());
+    const stacked: { id: number; rank: number; to: number; from: number; changed: boolean }[] = [];
     texts.forEach((t, i) => {
       const on = g.texts.get(t.id);
       if (on === undefined) return;
-      const changed = blank(on.text) !== blank(t.text) || (!blank(t.text) && on.text !== t.text);
+      const changed = differs(on.text, t.text);
       const relevel = !changed && !blank(t.text) && on.level !== t.level;
       if (!changed && !relevel) return;
-      if (relevel && !first(t) && (eye.has(t.id) || (w.screen.leaving === true && t.id !== ID.hint))) {
+      // A change of level alone that only draws the eye: a light-up step, a flash and its step down, a leaving dim.
+      if (relevel && !first(t) && (eye.has(t.id) || t.id === ID.right || (leaving && t.id !== ID.hint))) {
         if (!typing) due.push({ rank: 300 + i, job: text(t), name: t.name });
         return;
       }
       const lead = leads.indexOf(t.id);
-      const goesOn = !blank(on.text) && t.text.startsWith(on.text.trimEnd());   // more letters of what is already there
-      const clears = t.id === ID.right && blank(t.text) && (held || lit('meter'));   // the network makes room for the meter
-      const bar = w.screen.bars !== undefined && (t.id === ID.under || t.id === ID.step || t.id === ID.more);
-      const below = BOTTOM_UP.indexOf(t.id);   // a line of the old card's that empties, the lowest first
-      const status = AFTER_TITLE.indexOf(t.id);   // the new card's line on the title row and the lines under its words
+      const goesOn = changed && typing && !blank(on.text) && t.text.startsWith(on.text.trimEnd());   // more letters of what is being typed
+      const line = shared ? order.indexOf(t.id) : -1;
+      // What an earlier title left of the old card goes before a second new title: one turn ends before the next begins.
+      const left = changed && stale.has(t.id) && !blank(titleOn) && titleOn !== titleWanted;
       let rank: number;
-      const empties = turning && changed && below >= 0 && blank(t.text) && !clears;
-      const fills = turning && changed && status >= 0 && !blank(t.text) && !bar;
-      if (empties || fills) settling = true;
       if (first(t)) rank = -1;
+      else if (left) rank = t.id === ID.words ? -0.3 : -0.2 + Math.max(0, line) / 20;
       else if (lead === 0) rank = 0;
-      else if (empties) rank = (early ? -0.9 : 0.1) + below / 20;
-      else if (fills) rank = 0.2 + status / 20;
-      else if (lead > 0) rank = goesOn ? 50 : lead;
-      else if (clears) rank = 2.5;
-      else if (bar) rank = 2 + t.id / 10;
-      else rank = t.id === ID.right ? 9 : 10 + i;
+      else if (lead > 0) rank = goesOn ? 50 : 1 + (lead - 1) / 10;
+      else if (line >= 0) rank = (replacing && blank(t.text) && STACKED.has(t.id) ? 0.5 : 2) + line / 20;
+      else rank = 10 + i;
+      if (turning && (lead > 0 || line >= 0) && !goesOn) settling = true;
+      if (shared && STACKED.has(t.id)) stacked.push({ id: t.id, rank, to: rowOf(t.text), from: rowOf(on.text), changed });
       due.push({ rank, job: text(t), name: t.name });
     });
+    // A stacked line never goes on over another that still stands on its row: that one changes first.
+    for (const a of stacked) {
+      if (a.to < 0) continue;
+      for (const b of stacked) {
+        if (b.id === a.id || !b.changed || b.from !== a.to || b.rank < a.rank) continue;
+        const d = due.find((x) => x.name === g.texts.get(b.id)?.name);
+        if (d !== undefined) d.rank = a.rank - 0.001;
+      }
+    }
     if (!settling && titleOn === titleWanted) turn = null;
-    // The meter's first five dots and its black at the release answer the finger (the black before anything but words
-    // already due); its moving frames give way to the shapes a card arrives with.
+    // The meter's first five dots and its black at the release answer the finger; the black waits only for words the
+    // wearer said that are due, and goes before letters Fidget types. Its moving frames give way to the shapes a card arrives with.
     const meterKey = meterWanted();
     if (meterKey !== undefined && meterKey !== shows('meter')) {
-      const rank = meterKey === 'blank' ? (wordsDue ? 1.05 : -2) : lit('meter') ? 4.5 : 3;
+      const rank = meterKey === 'blank' ? (wordsDue && w.screen.words.pace === 0 ? 1.05 : -2) : lit('meter') ? 4.5 : 3;
       due.push({ rank, job: pic('meter', meterKey), name: 'meter' });
     }
     if (!pageDue) {
-      // Shapes after the lines a card arrives with; under a held finger, before the meter's moving frames.
-      const arrive = held ? 4 : 45;
+      // A title with no room for the old mark never goes on over it: the mark goes out first, and the title and its
+      // words follow. Under a held finger `Listening` answers first, and the mark goes after its words and the line under them.
       const markKey = w.mark ?? (lit('mark') ? 'blank' : undefined);
-      if (markKey !== undefined && markKey !== shows('mark')) {
-        // A title with no room for a mark never goes on under the old one.
-        const rank = markKey === 'blank' ? (early ? -0.6 : 0.05) : lit('mark') ? 200 : arrive;
-        due.push({ rank, job: pic('mark', markKey), name: 'mark' });
-      }
+      if (markKey !== undefined && markKey !== shows('mark')) due.push({ rank: markKey === 'blank' ? (held ? 2.01 : -0.5) : 4, job: pic('mark', markKey), name: 'mark' });
       if (w.fidget !== null && w.fidget !== shows('fidget')) {
-        if (!lit('fidget') && (!lettering || wordsOn.includes('\n'))) due.push({ rank: arrive + 0.1, job: pic('fidget', w.fidget), name: 'fidget' });
-        else if (!typing && !held) due.push({ rank: 400, job: pic('fidget', w.fidget), name: 'fidget' });
+        // A new pose is an arrival: before the first letter when the lane is free for it, else once the last letter has
+        // landed, so the typing never stops for it. Under a held finger only his first arrival goes, and his frames wait
+        // while letters are to come.
+        const poseOn = shows('fidget')?.split(' ')[0];
+        const arriving = !lit('fidget') || (!held && poseOn !== w.fidget.split(' ')[0]);
+        if (arriving && !lettering) due.push({ rank: 4.1, job: pic('fidget', w.fidget), name: 'fidget' });
+        else if (!arriving && !typing && !held) due.push({ rank: 400, job: pic('fidget', w.fidget), name: 'fidget' });
       }
     }
     // The pulse starts once the card's lines are on the glass, and its steps then go one after another.

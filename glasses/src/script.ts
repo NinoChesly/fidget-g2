@@ -123,6 +123,18 @@ function gallery(): Step[] {
     mine(130, 'How did the venue visit go?'),
     theirs('Sophia Lind', 121, 'Long story. They loved the hall but want the stage moved to the east wall, the chairs in rows of ten, and a written plan for the coat room by Friday. The caterer can do the late slot if we confirm by noon tomorrow, and the florist wants to see the room first, so I said we would all go over on Thursday after lunch.'),
   ], 1, 'slack');
+  const busy = sourceOf([
+    mine(140, 'How did the venue visit go?'),
+    theirs('Sophia Lind', 131, 'Long story. They loved the hall but want the stage moved to the east wall, the chairs in rows of ten, and a written plan for the coat room by Friday.'),
+    theirs('Sophia Lind', 130, 'The caterer can do the late slot.'),
+    mine(128, 'Great, I will call them.'),
+  ], 1, 'slack');
+  const four = sourceOf([
+    theirs('Jonas Berg', 52, 'Are we still on?'),
+    mine(50, 'Yes! Where?'),
+    { ...theirs('Jonas Berg', 47, 'By the north gate at ten.'), at: '' },
+    theirs('Jonas Berg', 46, 'I will bring tea.'),
+  ], 2, 'discord');
   return [
     { show: answer }, { rest: 5000 },
     { show: view }, { rest: 4000 },
@@ -220,6 +232,18 @@ function gallery(): Step[] {
     { menu: 1 }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
     { menu: 1 }, { menu: 2 }, { rest: 1500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // What the second round left unfilmed. A send stopped in its window.
+    { show: { k: 'draft', id: 'gallery-stop', person: mia, text: 'Running ten minutes late, sorry!', state: 'window' } }, { rest: 1500 },
+    { show: { k: 'draft', id: 'gallery-stop', person: mia, text: 'Running ten minutes late, sorry!', state: 'stopped' } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // A thread of four around a long message, which keeps what fits above y 212, and four short ones whose time cannot be read, which all fit.
+    { show: { k: 'source', person: sophia, text: 'They want the stage on the east wall.', source: busy } }, { rest: 4000 },
+    { show: { k: 'source', person: jonas, text: 'By the north gate at ten.', source: four } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // Can't write that, straight from its catch.
+    { show: { k: 'catch', kind: 'tell', heard: 'Tell Jonas his band is the worst thing I have ever heard.', person: jonas, step: 'writing' } }, { rest: 2000 },
+    { show: { k: 'gone', text: 'Tell Jonas his band is the worst thing I have ever heard.', why: 'declined', person: jonas } }, { rest: 3500 },
     { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }

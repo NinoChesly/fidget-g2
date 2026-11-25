@@ -251,7 +251,7 @@ describe('createRenderer', () => {
     expect(r.calls).toEqual([]);
   });
 
-  it('goes from a catch to a draft with text writes alone: the old lines empty from the bottom up, then the title, the words, then Fidget', async () => {
+  it('goes from a catch to a draft with text writes alone: the title, its words in place of the heard line, then the old lines empty, then Fidget', async () => {
     const r = recorder();
     const renderer = createRenderer(r.bridge, art, measure);
     await renderer.show(screen({ under: { text: '└  Mia, on Telegram', level: 1 }, step: { text: '└  writing it…', level: 2 } }));
@@ -261,11 +261,11 @@ describe('createRenderer', () => {
       words: { text: 'Running late.', full: 'Running late.', level: 4, pace: 22 },
       fidget: { pose: 'read', frame: 0, dim: 0 },
     }));
-    expect(order(r)).toEqual(['step', 'under', 'title', 'words', 'fidget']);
-    expect(texts(r)).toEqual(['step "" 2', 'under "" 2', 'title "      To Mia" 4', 'words "Running late." 4']);
+    expect(order(r)).toEqual(['title', 'words', 'under', 'step', 'fidget']);
+    expect(texts(r)).toEqual(['title "      To Mia" 4', 'words "Running late." 4', 'under "" 2', 'step "" 2']);
   });
 
-  it('empties the old lines before the new title goes on, so a new title never stands over the old card', async () => {
+  it('puts the first letters of a new card in place of the old words right after its title, and empties the old lines before more letters come', async () => {
     const r = recorder();
     const draft = (text: string): Screen => screen({
       title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 },
@@ -285,11 +285,11 @@ describe('createRenderer', () => {
     r.clear();
     await typing.show(draft('R'));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(texts(r).slice(0, 4)).toEqual(['step "" 2', 'under "" 2', 'title "      To Mia" 4', 'words "R" 4']);
+    expect(texts(r).slice(0, 5)).toEqual(['title "      To Mia" 4', 'words "R" 4', 'under "" 2', 'step "" 2', 'words "Ru" 4']);
     expect(texts(r).at(-1)).toBe('words "Running" 4');
   });
 
-  it('writes the mark between the first letters of a card that arrives typing, and Fidget once its first row is typed', async () => {
+  it('writes the mark between the first letters of a card that arrives typing, and leaves Fidget for after its last letter', async () => {
     const r = recorder();
     const renderer = createRenderer(r.bridge, art, measure);
     const empty = screen({ title: { text: '', level: 0, mark: null, markLevel: 0 }, right: { text: '', level: 0 }, words: { text: '', full: '', level: 0, pace: 0 }, fidget: null, dark: true });
@@ -302,16 +302,131 @@ describe('createRenderer', () => {
     await renderer.show(answer('A', 0));
     await renderer.show(answer('At the', 1));
     expect(order(r)).toEqual(['title', 'words', 'mark', 'words']);
-    // Once a first row is whole, Fidget may arrive between letters
-    const first = 'x'.repeat(65);
-    const long = (text: string): Screen => screen({
+    await renderer.show({ ...answer('At the north gate.', 1), typing: undefined });
+    expect(order(r)).toEqual(['title', 'words', 'mark', 'words', 'words', 'fidget']);
+  });
+
+  it('holds a new pose that falls due once typing is under way until the last letter has landed', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    const answer = (text: string, pose: PoseName, typing: boolean): Screen => screen({
       title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, right: { text: '', level: 0 },
-      words: { text, full: `${first} running late`, level: 4, pace: 22 }, typing: true, fidget: { pose: 'read', frame: 0, dim: 0 },
+      words: { text, full: 'At the north gate.', level: 4, pace: 22 }, fidget: { pose, frame: 0, dim: 0 }, ...(typing ? { typing: true as const } : {}),
     });
+    await renderer.show(answer('A', 'read', true));
+    await renderer.show(answer('At', 'read', true));
     r.clear();
-    await renderer.show(long(`${first} r`));
-    await renderer.show(long(`${first} ru`));
-    expect(order(r)).toEqual(['words', 'fidget', 'words']);
+    await renderer.show(answer('At the', 'idea', true));
+    await renderer.show(answer('At the north', 'idea', true));
+    expect(order(r)).toEqual(['words', 'words']);
+    await renderer.show(answer('At the north gate.', 'idea', false));
+    expect(order(r)).toEqual(['words', 'words', 'words', 'fidget']);
+  });
+
+  it('comes from a lit answer to a catch with the title, the heard words, then its lines, its mark and Fidget', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    const said = 'Sophia said the venue is the old boathouse by the lake, with the doors open at seven.';
+    await renderer.show(screen({
+      title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, right: { text: 'Slack', level: 1 },
+      words: { text: said, full: said, level: 4, pace: 22 }, under: { text: 'Sophia, on Monday.', level: 2 }, hint: 'tap: the message',
+      fidget: { pose: 'back', frame: 0, dim: 0 },
+    }));
+    r.clear();
+    await renderer.show(screen({
+      words: { text: "Tell her I'll be there at seven.", full: "Tell her I'll be there at seven.", level: 4, pace: 0 },
+      under: { text: '└  Sophia, on Slack', level: 1 }, right: { text: 'Slack', level: 1 }, fidget: { pose: 'hears', frame: 1, dim: 0 },
+    }));
+    expect(order(r)).toEqual(['title', 'words', 'under', 'hint', 'mark', 'fidget']);
+  });
+
+  it('on a turn to Listening, puts out the old mark first, then the title, the words and the old line under them', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen({
+      title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, words: { text: 'At the gate.', full: 'At the gate.', level: 4, pace: 0 },
+      under: { text: 'Sophia, on Friday.', level: 2 }, hint: 'tap: the message',
+    }));
+    r.clear();
+    await renderer.show(screen({
+      title: { text: 'Listening', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 },
+      words: { text: "Tell her I'll be there.", full: "Tell her I'll be there.", level: 4, pace: 0 },
+    }));
+    expect(order(r)).toEqual(['mark', 'title', 'words', 'under', 'right', 'hint']);
+  });
+
+  it('lets the old card\'s words and lines that a title left behind go before a second new title, so the turn ends before the next begins', async () => {
+    const r = recorder();
+    const said = 'Sophia said the venue is the old boathouse by the lake.';
+    const heard = { text: "Tell her I'll be there.", full: "Tell her I'll be there.", level: 4 as Level, pace: 0 };
+    const message = screen({ words: heard, under: { text: '└  Sophia, on Slack', level: 1 }, right: { text: 'Slack', level: 1 } });
+    const renderer = createRenderer({
+      ...r.bridge,
+      async text(id, name, text, level) {
+        await r.bridge.text(id, name, text, level);
+        if (name === 'title' && text === 'Listening') void renderer.show(message);   // the judge says tell while Listening goes out
+      },
+    }, art, measure);
+    await renderer.show(screen({
+      title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, right: { text: 'Slack', level: 1 },
+      words: { text: said, full: said, level: 4, pace: 0 }, under: { text: 'Sophia, on Monday.', level: 2 },
+    }));
+    r.clear();
+    await renderer.show(screen({ title: { text: 'Listening', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 }, words: heard }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(order(r).slice(0, 5)).toEqual(['mark', 'title', 'words', 'under', 'title']);
+  });
+
+  it('empties an old line that stands on the row a new line takes before writing the new one', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen({ under: { text: '└  Mia, on Telegram', level: 1 }, step: { text: '└  writing it…', level: 2 } }));
+    r.clear();
+    const two = 'tell Mia I am running about ten minutes late because the train stopped';
+    await renderer.show(screen({
+      title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 },
+      words: { text: two, full: two, level: 4, pace: 0 }, under: { text: 'Not sent yet.', level: 2 },
+    }));
+    expect(order(r)).toEqual(['title', 'words', 'step', 'under']);
+  });
+
+  it('empties the line under the words before the first letter of new words on the same title, so the letters come at an even pace', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    const fidget = { text: '      Fidget', level: 4 as Level, mark: 'bulb' as const, markLevel: 4 as Level };
+    const heard = 'How tall is the Eiffel Tower?';
+    renderer.hold(true);
+    await renderer.show(screen({ title: fidget, right: { text: '', level: 0 }, words: { text: heard, full: heard, level: 4, pace: 0 } }));
+    renderer.hold(false);
+    r.clear();
+    await renderer.show(screen({
+      title: fidget, right: { text: '', level: 0 }, words: { text: 'T', full: 'The tower is 330 metres tall.', level: 4, pace: 22 }, typing: true,
+      under: { text: '', level: 0 },
+    }));
+    expect(order(r)).toEqual(['meter', 'words']);
+    r.clear();
+    await renderer.show(screen({ title: fidget, right: { text: '', level: 0 }, words: { text: heard, full: heard, level: 4, pace: 0 }, under: { text: '└  thinking…', level: 2 } }));
+    r.clear();
+    await renderer.show(screen({
+      title: fidget, right: { text: '', level: 0 }, words: { text: 'T', full: 'The tower is 330 metres tall.', level: 4, pace: 22 }, typing: true,
+      under: { text: '', level: 0 },
+    }));
+    expect(order(r)).toEqual(['under', 'words']);
+  });
+
+  it('lets the network step down from its flash only once no letters are due', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    const draft = (text: string, level: Level, typing: boolean): Screen => screen({
+      title: { text: '      To Mia', level: 4, mark: 'bubble', markLevel: 4 }, right: { text: 'Telegram', level },
+      words: { text, full: 'Running late.', level: 4, pace: 22 }, ...(typing ? { typing: true as const } : {}),
+    });
+    await renderer.show(draft('R', 4, true));
+    r.clear();
+    await renderer.show(draft('Run', 1, true));
+    expect(order(r)).toEqual(['words']);
+    await renderer.show(draft('Running late.', 1, false));
+    expect(order(r)).toEqual(['words', 'words', 'fidget', 'right']);
   });
 
   it('brings the lines a card arrives with before its mark and Fidget', async () => {
@@ -326,7 +441,7 @@ describe('createRenderer', () => {
     expect(order(r)).toEqual(['title', 'words', 'right', 'under', 'step', 'mark', 'fidget']);
   });
 
-  it('puts out the old mark before a title with no room for it goes on, so it never covers its first letters', async () => {
+  it('puts out the old mark before a title with no room for it, then the title, the words that replace the old ones, the new card\'s lines and Fidget', async () => {
     const r = recorder();
     const renderer = createRenderer(r.bridge, art, measure);
     const answer = screen({
@@ -339,16 +454,26 @@ describe('createRenderer', () => {
       title: { text: 'Fidget', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 }, lead: { text: 'Listening.', level: 2 },
       words: { text: '', full: '', level: 0, pace: 0 }, bars: [1, 1, 1], hint: 'up: today  ·  tap: close', fidget: { pose: 'now', frame: 0, dim: 0 },
     }));
-    expect(order(r).slice(0, 3)).toEqual(['mark', 'title', 'words']);
+    expect(order(r)).toEqual(['mark', 'title', 'words', 'under', 'step', 'more', 'hint', 'fidget']);
     expect(r.calls[0]).toEqual({ c: 'picture', id: 21, name: 'mark', png: 'blank mark' });
     // and to a catch that is still listening
     await renderer.show(answer);
     r.clear();
-    await renderer.show(screen({ title: { text: 'Listening', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 }, words: { text: '', full: '', level: 4, pace: 0 }, lead: undefined }));
-    expect(order(r).slice(0, 2)).toEqual(['mark', 'title']);
+    await renderer.show(screen({
+      title: { text: 'Listening', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 }, words: { text: '', full: '', level: 4, pace: 0 }, lead: undefined,
+    }));
+    expect(order(r).slice(0, 3)).toEqual(['mark', 'title', 'words']);
+    // and to the home card with its answer already there
+    await renderer.show(answer);
+    r.clear();
+    await renderer.show(screen({
+      title: { text: 'Fidget', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 }, lead: { text: 'Listening.', level: 2 },
+      words: { text: 'Nothing to show right now.', full: 'Nothing to show right now.', level: 2, pace: 0 }, hint: 'up: today  ·  tap: close', fidget: { pose: 'idle', frame: 0, dim: 0 },
+    }));
+    expect(order(r)).toEqual(['mark', 'title', 'words', 'under', 'hint', 'fidget']);
   });
 
-  it('sends the status line of a new card right after its title, before its words', async () => {
+  it('sends the words of a new card right after its title, then its status line, its mark and Fidget', async () => {
     const r = recorder();
     const renderer = createRenderer(r.bridge, art, measure);
     const words = { text: 'Running late.', full: 'Running late.', level: 4 as Level, pace: 0 };
@@ -358,7 +483,7 @@ describe('createRenderer', () => {
       title: { text: '      Sent to Mia', level: 4, mark: 'sent', markLevel: 4 }, words: { ...words, level: 2 },
       under: { text: '14:32. That makes 3 sent today.', level: 4 }, fidget: { pose: 'done', frame: 1, dim: 0 },
     }));
-    expect(order(r)).toEqual(['title', 'under', 'words', 'mark', 'fidget']);
+    expect(order(r)).toEqual(['title', 'words', 'under', 'mark', 'fidget']);
   });
 
   it('keeps to that order after the new title has landed, when the words change too', async () => {
@@ -373,7 +498,7 @@ describe('createRenderer', () => {
       title: { text: "Can't write that", level: 4, mark: null, markLevel: 4 },
       words: { text: 'Tell Jonas off.', full: 'Tell Jonas off.', level: 2, pace: 0 }, under: { text: 'Say it another way.', level: 4 },
     }));
-    expect(order(r).slice(0, 4)).toEqual(['mark', 'title', 'under', 'words']);
+    expect(order(r).slice(0, 4)).toEqual(['mark', 'title', 'words', 'under']);
   });
 
   it("pulses a failed card's title once, 3, 2, 1, 2, 3, 4, one write after another, once its lines are on the glass", async () => {
@@ -390,8 +515,8 @@ describe('createRenderer', () => {
     expect(r.calls.flatMap((c) => (c.c === 'text' && c.name === 'title' ? [c.level] : []))).toEqual([4, 3, 2, 1, 2, 3, 4]);
     const names = order(r);
     const start = names.indexOf('title', 1);
-    expect(names.slice(0, start)).toEqual(['title', 'under', 'hint']);
-    expect(names.slice(start)).toEqual(['title', 'title', 'title', 'title', 'title', 'title', 'fidget']);
+    expect(names.slice(0, start)).toEqual(['title', 'under', 'hint', 'fidget']);
+    expect(names.slice(start)).toEqual(['title', 'title', 'title', 'title', 'title', 'title']);
     r.clear();
     await renderer.show({ ...failed, fidget: { pose: 'lost', frame: 1, dim: 0 } });
     expect(order(r)).toEqual(['fidget']);
@@ -496,9 +621,9 @@ describe('createRenderer', () => {
     const renderer = createRenderer(r.bridge, art, measure);
     await renderer.show(screen());
     r.clear();
-    await renderer.show(screen({ words: { text: 'Running', full: 'Running late.', level: 4, pace: 22 }, typing: true, fidget: { pose: 'read', frame: 1, dim: 0 } }));
+    await renderer.show(screen({ words: { text: 'Running', full: 'Running late.', level: 4, pace: 22 }, typing: true, fidget: { pose: 'hears', frame: 1, dim: 0 } }));
     expect(order(r)).toEqual(['words']);
-    await renderer.show(screen({ words: { text: 'Running late.', full: 'Running late.', level: 4, pace: 22 }, fidget: { pose: 'read', frame: 1, dim: 0 } }));
+    await renderer.show(screen({ words: { text: 'Running late.', full: 'Running late.', level: 4, pace: 22 }, fidget: { pose: 'hears', frame: 1, dim: 0 } }));
     expect(order(r)).toEqual(['words', 'words', 'fidget']);
   });
 
@@ -507,8 +632,8 @@ describe('createRenderer', () => {
     const drops: string[] = [];
     const renderer = createRenderer(r.bridge, art, measure, { notes: { drop: (what) => drops.push(what), heldRedraw: () => undefined } });
     await renderer.show(screen());
-    await renderer.show(screen({ words: { text: 'Run', full: 'Running late.', level: 4, pace: 22 }, typing: true, fidget: { pose: 'read', frame: 1, dim: 0 } }));
-    await renderer.show(screen({ words: { text: 'Runn', full: 'Running late.', level: 4, pace: 22 }, typing: true, fidget: { pose: 'read', frame: 0, dim: 0 } }));
+    await renderer.show(screen({ words: { text: 'Run', full: 'Running late.', level: 4, pace: 22 }, typing: true, fidget: { pose: 'hears', frame: 1, dim: 0 } }));
+    await renderer.show(screen({ words: { text: 'Runn', full: 'Running late.', level: 4, pace: 22 }, typing: true, fidget: { pose: 'hears', frame: 0, dim: 0 } }));
     expect(drops).toEqual(['fidget']);
   });
 
@@ -623,14 +748,14 @@ describe('a hold', () => {
   });
   const order = (r: ReturnType<typeof recorder>) => r.calls.map((c) => (c.c === 'page' ? 'page' : c.c === 'text' ? `${c.name} ${JSON.stringify(c.text.trim())} ${c.level}` : `${c.name} ${c.png}`));
 
-  it('answers on the shared page with the title first, the old mark out after it, then the meter at rest, with the network blank', async () => {
+  it('answers on the shared page with the title first, the old words and mark out after it, then the meter at rest, with the network blank', async () => {
     const r = recorder();
     const renderer = createRenderer(r.bridge, art, measure);
     await renderer.show(screen());
     r.clear();
     renderer.hold(true);
     await renderer.show(catchScreen());
-    expect(order(r)).toEqual(['title "Listening" 4', 'mark blank mark', 'words "" 4', 'right "" 0', 'meter meter 111']);
+    expect(order(r)).toEqual(['title "Listening" 4', 'words "" 4', 'mark blank mark', 'right "" 0', 'meter meter 111']);
   });
 
   it('over the chat look, never redraws under the finger: the hint says Listening, then the words heard, and the page waits for the release', async () => {
@@ -696,7 +821,7 @@ describe('a hold', () => {
     expect(order(r)).toEqual(['meter blank meter', 'fidget pose catch 1 0']);
   });
 
-  it('writes the network of a new card right after its title, ahead of the letters of words being typed', async () => {
+  it('writes the network of a new card right after its title and first letters, ahead of the letters that follow', async () => {
     const r = recorder();
     const letters = ['R', 'Ru', 'Run', 'Runn', 'Running'];
     const draft = (text: string): Screen => screen({
@@ -715,7 +840,7 @@ describe('a hold', () => {
     r.clear();
     await typing.show(draft('R'));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(r.calls.filter((c) => c.c === 'text').map((c) => (c.c === 'text' ? c.name : '')).slice(0, 4)).toEqual(['title', 'right', 'words', 'words']);
+    expect(r.calls.filter((c) => c.c === 'text').map((c) => (c.c === 'text' ? c.name : '')).slice(0, 4)).toEqual(['title', 'words', 'right', 'words']);
   });
 
   it('writes the meter black as the first write after the release, ahead of the card the release brings', async () => {

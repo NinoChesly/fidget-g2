@@ -284,7 +284,7 @@ export function mountPhone(
       chipsFor = key;
       personChips.clear();
       const chips = people.map((p) => {
-        const chip = el('button', { class: 'fp-chip', type: 'button', 'aria-pressed': 'false' }, firstName(p.name), el('span', { class: 'fp-net' }, networkName(p.network)));
+        const chip = el('button', { class: 'fp-chip', type: 'button', 'aria-pressed': 'false' }, el('span', { class: 'fp-name' }, firstName(p.name)), el('span', { class: 'fp-net' }, networkName(p.network)));
         // From Everyone, a person tap narrows it to that person; otherwise it toggles them.
         chip.addEventListener('click', () =>
           pick(everyone ? [p.chat] : people.filter((q) => (q.chat === p.chat ? !q.picked : q.picked)).map((q) => q.chat)),
