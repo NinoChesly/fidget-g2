@@ -18,8 +18,9 @@ export interface PromptPledge { text: string; mine: boolean; name: string | null
 
 // overheard: nobody spoke to him (a follow-up he was not asked), so the writer may reply Skip. to a line that asks nothing of him.
 export type WriteJob =
-  // messages: oldest first, numbered from 1; the answer starts with a line the lens never sees, `from: 4`, the message it came from
-  | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; before?: PromptBefore; overheard?: boolean }
+  // messages: oldest first, numbered from 1; now: the time now, so a time a message gives is said as it stands; the answer starts with
+  // a line the lens never sees, `from: 4`, the message it came from
+  | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; now?: string; before?: PromptBefore; overheard?: boolean }
   // A message the wearer dictates, or the draft that waits changed. chat: the chat as it stands, oldest first, numbered from 1; draft: the
   // message that waits, which the wearer changes; talk: the talk of the last 90 seconds, oldest first; promises: the open promises with
   // that person; others: the wearer's other chats it may look in. The answer starts with a line the lens never sees, `answers: 7 9`.
@@ -48,6 +49,11 @@ const QUOTE_RULE =
 const NO_OFFERS = 'Offer nothing more, such as a reminder or a booking, and ask the wearer nothing.';
 const FULL_SENTENCES = 'Write full, natural sentences with their articles, as a friend would say them.';
 const OLDER_PLANS = 'Each message carries its day. Mention an older plan only while it is still ahead, and say when it is.';
+// A day a message names counts from the day it was written, and a time it gives is said as it stands now: a train that came in
+// yesterday is not given as if still to come, and a "tomorrow" written yesterday is today.
+const DAYS = 'a day it names counts from that day, so its "tomorrow" is the day after it was written, and a time it gives with no day is the next such time after it was written. Say a day as it is from now, and when a time it gives has already passed, say when it was, as in: Yesterday at 18:30.';
+const MESSAGE_DAYS = `Each message carries the day it was written, and ${DAYS}`;
+const FOUND_DAYS = `Each message, in the chat or found by a look, carries the day it was written, and ${DAYS}`;
 /** For a line nobody spoke to him, in the user turn. */
 const OVERHEARD = 'Nobody spoke to you: this was overheard. When it asks nothing of you, such as a remark, a reply to a person or a new subject, reply exactly: Skip.';
 
@@ -61,8 +67,9 @@ const FROM_LINE = [
 const ASK_SYSTEM = [
   'You answer a question the wearer of smart glasses asked about their messages. Your answer is shown on a small lens.',
   'Lead with the bare answer, as it would be said across a table, as in: By the station clock, at 17:40.',
-  'At most 12 words, with a full stop. Who wrote it and when are shown under it already: leave them out, and add no "according to".',
+  'At most 12 words, with a full stop. Who wrote it and when it was written are shown under it already: leave them out, and add no "according to".',
   'Keep a time or a place that the same message gives with the thing asked for. Add nothing from other messages.',
+  MESSAGE_DAYS,
   'Use only the quoted messages. Do not guess and do not add anything they do not say.',
   'When the messages do not answer the question, reply exactly: Not found.',
   FROM_LINE,
@@ -104,6 +111,7 @@ const TELL_SYSTEM = [
   'Add no fact the wearer did not say or point at: no times, places, reasons or promises of your own.',
   "Add no apology, greeting or words of your own, as in: Tell Mia I'm ten minutes late. becomes: I'm ten minutes late.",
   POINTS_AT,
+  FOUND_DAYS,
   'When the wearer gave no words to pass on, only who to write to or a plan to write later, or pointed at a fact that neither the chat, the talk nor a look gives, reply exactly: Nothing to send.',
   ANSWERS_LINE,
   LOOKS,
@@ -118,6 +126,7 @@ const REPLY_SYSTEM = [
   'Write it as they would type it themselves: in the first person, in the language and the tone of the chat, at most 14 words, ending with the punctuation a person would type. No emoji.',
   'No greeting or apology that their message does not call for.',
   'Use only what the chat, the talk and a look give. Never invent a fact, a time, a place, a yes or a no.',
+  FOUND_DAYS,
   'Answer what is still open in their messages: what they asked or told the wearer that the wearer has not answered yet, their newest first, as far as the chat, the talk or a look gives the answer.',
   'Their newest message comes first: when it asks for a yes or a no that the chat shows, start with it, as in: Yes! I\'ll bring the cake. to: Still coming on Friday?',
   'Never point out that they asked before or that the wearer already said it, as "like I said" does.',
@@ -555,6 +564,7 @@ export function userFor(job: WriteJob, zone: string): string {
       `The wearer asks: ${quoted(job.question)}`,
       ...beforeLine(job.before),
       ...overheardLine(job),
+      ...(job.now === undefined ? [] : [`It is now ${today(job.now, zone)}.`]),
       '',
       `Messages from the chat with ${quoted(job.who)} on ${job.network}, oldest first, numbered:`,
       numbered(job.messages, zone),

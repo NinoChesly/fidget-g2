@@ -139,6 +139,52 @@ describe('a whisper answers a population', () => {
   });
 });
 
+describe('a time a message gives is said as it stands now', () => {
+  const DAYS = 'a day it names counts from that day, so its "tomorrow" is the day after it was written, and a time it gives with no day is the next such time after it was written. Say a day as it is from now, and when a time it gives has already passed, say when it was, as in: Yesterday at 18:30.';
+
+  it('an answer about one chat: each message carries the day it was written', () => {
+    expect(systemFor('ask')).toContain(`Each message carries the day it was written, and ${DAYS}`);
+  });
+
+  it('a message to send and a reply: the chat\'s messages and those a look finds alike', () => {
+    for (const kind of ['tell', 'reply'] as const) expect(systemFor(kind)).toContain(`Each message, in the chat or found by a look, carries the day it was written, and ${DAYS}`);
+  });
+
+  it('what an answer leaves out is when the message was written, which the lens shows under it', () => {
+    expect(systemFor('ask')).toContain('Who wrote it and when it was written are shown under it already: leave them out, and add no "according to".');
+  });
+
+  it('the summary and the inbox keep their own line on older plans', () => {
+    for (const kind of ['summary', 'inbox'] as const) {
+      expect(systemFor(kind)).toContain('Each message carries its day. Mention an older plan only while it is still ahead, and say when it is.');
+      expect(systemFor(kind)).not.toContain(DAYS);
+    }
+  });
+
+  it('an answer about one chat is told the time now, with the weekday, in the wearer\'s zone', () => {
+    const job: WriteJob = {
+      kind: 'ask', question: "When does Sophia's train get in?", who: 'Sophia Lind', network: 'telegram', now: '2026-11-25T13:00:00Z',
+      messages: [{ from: 'Sophia Lind', text: 'My train gets in at 16:42, platform 3', at: '2026-11-24T06:40:00Z', mine: false }],
+    };
+    const u = userFor(job, 'Europe/Helsinki');
+    expect(u).toContain('It is now Wednesday 25 November 2026, 15:00 (Europe/Helsinki).');
+    expect(u).toContain('1. «Sophia Lind», Tue, 24 Nov 2026, 08:40: «My train gets in at 16:42, platform 3»');
+    const { now: _now, ...without } = job;
+    expect(userFor(without, 'Europe/Helsinki')).not.toContain('It is now');
+  });
+
+  it('a turn hands an answer about one chat the time now', async () => {
+    const { emit } = recorder();
+    const writer = scriptedWriter({ words: ['Yesterday at 16:42, platform 3.'], steps: [{ head: ['from', '2'] }] });
+    const deps: TurnDeps = {
+      inbox: recordingInbox(() => NOW), jev: scriptedJev({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_sophia' }, scan: { 'My train gets in at 16:42, platform 3': 0.96 } }),
+      writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => 'd1',
+    };
+    await new Turn(deps, { held: false, lens: null }).final("When does Sophia's train get in?");
+    expect(writer.jobs[0]).toMatchObject({ kind: 'ask', now: NOW.toISOString() });
+  });
+});
+
 describe('what every writer is told', () => {
   it('holds no em dash for a writer to copy, and never names the model or its maker', () => {
     for (const kind of KINDS) {

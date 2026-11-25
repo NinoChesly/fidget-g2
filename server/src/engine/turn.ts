@@ -1073,7 +1073,7 @@ export class Turn {
     const messages = [...chosen.values()].sort((a, b) => a.at.localeCompare(b.at));
     this.from = null;
     const result = await this.write(
-      { kind: 'ask', question: this.asked, who: person.name, network: person.network, messages: messages.map(prompt), ...this.beforeJob(), ...this.skipJob() },
+      { kind: 'ask', question: this.asked, who: person.name, network: person.network, messages: messages.map(prompt), now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob() },
       { head: (key, value) => this.head(key, value) },
     );
     if (!result.ok) return this.failed(result.why, person);
