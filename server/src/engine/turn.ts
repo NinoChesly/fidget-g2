@@ -1153,9 +1153,10 @@ export class Turn {
   private out(e: ServerEvent): void {
     if (this.cancelled) return;
     if (this.unasked) {
-      // His reply to a new message nobody asked about: the message it answers, its words and the draft, and nothing else.
+      // His reply to a new message nobody asked about: the message it answers, its words and the draft, and, while he looks in
+      // someone else's chat for it, that he looks (the lens says so under the new message); nothing else.
       if (e.t === 'draft') this.deps.emit({ ...e, arrived: true });
-      else if (e.t === 'replying' || e.t === 'words') this.deps.emit(e);
+      else if (e.t === 'replying' || e.t === 'words' || (e.t === 'step' && e.step === 'looking')) this.deps.emit(e);
       return;
     }
     this.deps.emit(e);
