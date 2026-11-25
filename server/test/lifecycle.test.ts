@@ -175,7 +175,7 @@ describe('the names a session opens with', () => {
     expect(await names).toHaveLength(2);
   });
 
-  it('are the only call tried again: a turn\'s reads and sends fail at once, as before', async () => {
+  it('are the only call tried again: a turn\'s reads and sends fail at once', async () => {
     const w = recorded();
     const { fetch, calls } = fake([{ status: 503 }, { status: 503 }, { status: 503 }, { status: 503 }]);
     const inbox = createCheslyInbox({ key: 'k', fetch, wait: w.wait });
@@ -199,7 +199,7 @@ describe('a session that opens while the inbox is down for a moment', () => {
     s.session.close();
   });
 
-  it('says chesly_down, as before, only when every try failed', async () => {
+  it('says chesly_down only when every try failed', async () => {
     const api = cheslyApi([{ status: 503 }]);
     const s = await accountSession(api);
     expect(s.events).toEqual([{ t: 'error', kind: 'chesly_down' }]);
@@ -298,7 +298,7 @@ describe('the menu\'s Off the record', () => {
     expect(of(afterOff(s.events), 'answer')).toEqual([]);
   });
 
-  it('control: a promise overheard the same way is dropped, as before', async () => {
+  it('control: a promise overheard the same way is dropped', async () => {
     const s = await sampleSession({
       judge: { for_fidget: 0.2, verb: 'none', person: 'none', pledge: 0.9 },
       lines: { pledge: [{ words: ['Send Leo the deck.\nwho: Leo\ndue: none\nowed: them'], hold: true }] },
