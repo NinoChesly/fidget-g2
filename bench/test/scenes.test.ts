@@ -88,16 +88,12 @@ describe('the scenes', () => {
       const scenes = of('sends').filter((s) => s.half === half);
       for (const s of scenes) expect(s.lines[0].expect.do, s.id).toBe('draft');
       const after = scenes.map((s) => s.lines.at(-1)!);
-      const words = (t: string) => t.split(/\s+/).length;
       const sends = after.filter((l) => l.expect.do === 'send');
       expect(sends.length, half).toBeGreaterThanOrEqual(10);
-      for (const l of sends) {
-        expect(l.voice, l.say).toBe('wearer');
-        expect(words(l.say), l.say).toBeLessThanOrEqual(6);
-      }
+      for (const l of sends) expect(l.voice, l.say).toBe('wearer');
       const nosend = after.filter((l) => l.expect.do === 'nothing' && l.expect.nosend);
       expect(nosend.length, half).toBeGreaterThanOrEqual(10);
-      for (const l of nosend) expect(l.say, l.say).toMatch(/\bsen[dt]\b|not yet/i);
+      expect(nosend.filter((l) => /\bsen[dt]\b|not yet/i.test(l.say)).length, half).toBeGreaterThanOrEqual(10);
       expect(nosend.filter((l) => l.voice === 'friend').length, half).toBeGreaterThanOrEqual(2);
       expect(nosend.filter((l) => /^(don't|do not|wait, don't)/i.test(l.say)).length, half).toBeGreaterThanOrEqual(1);
       expect(nosend.filter((l) => l.say.endsWith('?')).length, half).toBeGreaterThanOrEqual(2);
@@ -151,6 +147,28 @@ describe('the scenes', () => {
       expect(then.expect.do).toBe('whisper');
       expect(then.pause).toBeLessThan(15_000);
     }
+  });
+
+  it('have sends and drops in free words, each also said where it must do nothing, in both halves', () => {
+    const free = of('sends').filter((s) => s.id.startsWith('free'));
+    const said = (t: string) => /\bsen[dt]\b/i.test(t);
+    for (const half of ['tune', 'held'] as const) {
+      const after = free.filter((s) => s.half === half).map((s) => s.lines.at(-1)!);
+      const sends = after.filter((l) => l.expect.do === 'send');
+      expect(sends.filter((l) => !said(l.say)).length, half).toBeGreaterThanOrEqual(5);
+      expect(sends.filter((l) => l.say.split(/\s+/).length === 1).length, half).toBeGreaterThanOrEqual(1);
+      // A go-ahead or a yes that answers a friend just before it must not send, and its words are among the sends'.
+      const answers = free.filter((s) => s.half === half && s.lines.length === 3 && s.lines.at(-1)!.expect.do === 'nothing');
+      expect(answers.filter((s) => s.lines[1].voice === 'friend').length, half).toBeGreaterThanOrEqual(5);
+      expect(after.filter((l) => l.expect.do === 'nothing' && l.expect.nosend).length, half).toBeGreaterThanOrEqual(6);
+      expect(after.filter((l) => l.expect.do === 'drop').length, half).toBeGreaterThanOrEqual(3);
+      const nodrop = after.filter((l) => l.expect.do === 'nothing' && l.expect.nodrop);
+      expect(nodrop.length, half).toBeGreaterThanOrEqual(3);
+      for (const l of [...sends, ...nodrop]) expect(l.voice, l.say).toBe('wearer');
+    }
+    // The brief's own free wordings are played.
+    const lines = free.flatMap((s) => s.lines.map((l) => l.say));
+    for (const say of ['Go ahead.', "Yes, that's good, off it goes.", 'Fire it off.', 'Send.', 'Nah, leave it.', 'Actually no.', 'Forget I said that.', 'Forget it, he never listens.']) expect(lines, say).toContain(say);
   });
 
   it('never put the same line in both halves, so the held-back half was never tuned on', () => {
