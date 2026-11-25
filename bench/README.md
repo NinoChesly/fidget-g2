@@ -33,13 +33,14 @@ Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`,
 
 ## Scenes of a conversation
 
-`scenes.ts` holds 562 invented scenes (1,187 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
+`scenes.ts` holds 602 invented scenes (1,263 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
 
 - **The earlier measurement's 270 lines**, by its classes (A, A2, AL, B, BL, C, D, E, F, F2), with what is now expected: a general question is whispered whoever it was said to, talk between people, to oneself, a pet or a child and one side of a call stays dark, and a request about messages is handled. Its message lines now name the sample inbox's people. A question and its follow-up (AL) go in the half of that question in A, so no line is in both halves; for that, one AL pair starts with "Tell me a fun fact about octopuses" in place of "What's another word for happy".
 - **The wearer and a friend** (12 scenes): the friend's questions he can answer are whispered (about the world, and about the wearer's messages), the friend's talk is dark, and nothing the friend says writes a message.
 - **A television** and **strangers** (10 scenes each): three with the wearer silent, seven while the wearer talks with a friend whose questions are still whispered. Four of those seven ask two or three quiz questions he could answer (the largest planet, the capital of Turkey), so the rule is measured on the hard case: a question he knows, from a voice that is not in the talk, while the wearer is talking.
 - **Right or silent:** 60 questions with a known short answer, and 30 he cannot know (yesterday's score, the weather, where the keys are), which must stay dark. Half are asked by the wearer alone, half by a friend after the wearer spoke.
 - **Follow-ups** (20): wearer then wearer, friend then friend, and each voice following the other.
+- **Again** (40): the families of what the first held-back run missed (see "After the first held-back run" below). The tuning half holds the lines that run named and their near twins; the held-back half holds new lines of the same families.
 
 Half of every kind is for tuning and half is held back, and no line of three words or more is in both halves (a test holds this). What came back is read as outcomes: a whisper (`whisper`, `words`, then `answer` with quiet) belongs to the line its `asked` gives, so a late one still counts for its own line; anything else that lights the lens (`catch`, `wake`, `words`, `draft`, `answer`, `notfound`) belongs to the line said last before it. A draft is dropped at once. **Nothing** means no outcome for that line before the scene ends: 5 seconds with no event, and at least 5 seconds after the last line (at most 20). The time is from sending a line to the first `words` of its whisper.
 
@@ -48,7 +49,7 @@ npm run bench -w bench -- --scenes --parallel 4 --tag first
 npm run bench -w bench -- --scenes --kind friend,tv,strangers --half tune --url ws://127.0.0.1:8800/session
 ```
 
-Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, followup), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
+Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, followup, again), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
 
 A whole run plays for about 96 minutes one scene at a time, or about 25 with `--parallel 4` (the server lets one address open 60 sessions a minute). It makes about 450 writer requests to Claude (386 whispers and 60 lines about messages), plus the ones that end in `Skip.` and the hedges, so about 500 to 650, and one judge call to Jev a line or more.
 
@@ -276,3 +277,59 @@ The glasses are away until December. The voice tag, the loudness of another voic
 ### Where it will feel like magic, and where it will light up wrongly
 
 It will feel like magic at a table with a friend: someone wonders aloud how long a half marathon is, or what currency Portugal uses, and the answer is on the lens before anyone reaches for a phone, short and leading with the answer, and it stays out of the way through everything else that is said. Questions he cannot know, the weather or last night's score, stayed dark every time, and talk between people, one side of a call, pets and children never lit it once (0 of 120 lines). Where it will go wrong is at the edges of who is speaking. A stranger's quiz question in a quiet café while the wearer is talking will sometimes be answered (two of the tuning half's strangers' questions were), and a friend's question of opinion just after a whisper can be taken as asking for more. On glasses, with a voice tag that is a guess and speech to text that hears two people at once, both will happen more often than here, and the first real sitting is what will tell how much.
+
+## After the first held-back run, 25 November 2026
+
+The held-back run after the review (`results/2026-11-25-scenes-held.md`) met the bar, and its misses showed faults, most of them in messages, the main thing Fidget does. Each was replayed line by line against a local server with the judge's every answer printed (the verb, what the line is about and the person too, which the bench does not keep), and fixed where it was a fault. What each was, and what changed:
+
+- **"Ask Leo if he wants to come Saturday" ended in nothing.** The judge split the verb between ask (0.46) and tell (0.53), so neither reached the 0.6 bar and the line went dark. "Ask Jonas what time we meet" was worse: ask at 0.82, so it would have searched Jonas's chat. The verb's wording now says that asking or checking something with someone ("ask Leo if ...", "check with Anna whether ...") is a message to write, and that having the assistant put a question to someone is not a question about the messages. The family now scores tell at 0.99 to 1.0, and the writer, unchanged, turns it into the question ("Want to come Saturday?", "Does six still work for you?").
+- **"Where's Mia's cafe" ended in nothing.** The verb was ask 0.40 and none 0.59. Now a line in the wearer's voice that is for him and names someone the inbox has, when the judge picks that person, is a question about that person's messages even with no verb the judge is sure of, and is never a question about the world. In another voice it needs the judge's ask: on the first tuning round after the change, a friend's "Which one, the one at Leo's?" was whispered as a question about Leo, so another voice does not get the fallback. The verb's wording also says that a short question naming the person and the thing is one.
+- **"Did Anna reply" was answered from "Long day at work".** It was judged a fact, and the search scored the older message. A question about whether someone replied, wrote back or answered at all, or about the latest from them, is now what is new with them (their newest twelve messages), and the writer of that kind leads with their newest message ("Yes, Anna asks if you're still on for 6 tonight."). Whether they sent a particular thing ("Did Sophia send the photos") stays a search.
+- **"What did I miss" after a friend spoke was answered from Mia's chat alone.** "Miss" was heard as the name Mia (two letters off), so Mia was offered to the judge and taken as the person. A name of under five letters is now matched only one letter off, so "miss" and "Mona" are not Mia. The judge's wording says that a question about what the wearer missed, with nobody named, is about the whole inbox whatever was said before it, and in the wearer's voice, with nobody named, the judge's likeliest reading counts even under its bar when it is the whole inbox (it was 0.55 after a friend's line).
+- **A wearer's line whose judge call failed ended in silence.** A line in the wearer's voice is now judged once more when the call fails. When the second call fails too, a line spoken to him (held or typed) shows the engine error as before, and an overheard line stays dark: it may not have been for him. Another voice's line is not asked again and stays dark.
+- **"What temperature does butter start to burn at?" got nothing.** The television's "So how hot should the pan be?" had passed `same_talk` (0.71) and started a whisper that ended in `Skip.`, and the wearer's question 2.5 seconds later fell inside the three-second gap. The gap now counts, for a line of the wearer's, only his own whispers, and another voice's whisper is dropped while one of the wearer's is still being written (before, the newer one would have stopped his).
+- **A friend's opinion questions just after a whisper lit the lens** ("Is it hard to learn, do you think?" at `follows` 0.69, "Do you think they dream?" at 0.55 and `answerable` 0.78). Both `follows` and `answerable` now say that asking a person what they think, feel or would do ("Do you think ...?", "..., you reckon?", "Would you ...?") is put to the people there. On the tuning twins `follows` fell from between 0.56 and 0.62 to between 0.08 and 0.22, and `answerable` for "Do you think they feel pain?" from 0.72 to 0.06. The cost: a factual question asked as an opinion ("Which do you think is bigger, Jupiter or Saturn?") now stays dark.
+- **Two follow-ups scored low** ("And good night" after a translation, "Which one is the smallest" after a count). `follows` now says that after a translation a bare word or phrase asks for its translation too, even one that sounds like a farewell, and that asking which one of the things the answer counted or listed is asking more. On the tuning twins "And goodbye" went from 0.02 to about 0.6 and "Which one is the biggest" after "95 known moons" from 0.46 to 0.84, while farewells to people ("Thanks, bye", "Okay, I have to go now") stayed at 0.1 or under. It helps only partly: on the held-back run "And good night" was whispered, "Which one is the smallest" (0.39) and the new "And see you tomorrow" (0.05) were not.
+- One more, found on the first tuning round: "What else did she write" after a whisper was taken as a question about messages (`for_fidget` 0.8) with nobody to look in, and ended dark though `follows` was 0.91. A question that follows on and names nobody the inbox has is now a follow-up first.
+
+The bench gained the kind `again`: 20 scenes for tuning with the lines named above and their near twins, and 20 held back with new lines of the same families, written for this run and never replayed before it. Two tuning rounds were run (`scenes-tune6`, `scenes-tune7`), then the held-back half once (`results/2026-11-25-scenes-held-after-fixes.md`).
+
+### The two held-back runs side by side
+
+| | First (`scenes-held`) | After the fixes (`scenes-held-after-fixes`) |
+|---|---|---|
+| Whispered (bar: 9 in 10) | 180 of 195 | 190 of 203 |
+| Lit, of what to leave alone (bar: 1 in 20) | 2 of 399 | 0 of 416 |
+| Television and strangers, lit | 0 of 29 | 0 of 30 |
+| Shown answers right (bar: 19 in 20) | 206 of 207 | 232 of 232 |
+| Cannot know, dark (bar: all) | 15 of 15 | 15 of 15 |
+| About messages, handled | 27 of 30 | 42 of 44 |
+| Whisper, first word: median, slowest in ten, slowest | 863, 1119, 3820 ms (180) | 849, 1031, 1437 ms (190) |
+
+| Kind | First: whispered | First: lit | First: messages | After: whispered | After: lit | After: messages |
+|---|---|---|---|---|---|---|
+| A: general questions, alone | 29 of 30 | | | 29 of 30 | | |
+| A2: general questions, after a friend spoke | 28 of 30 | 0 of 30 | | 29 of 30 | 0 of 30 | |
+| AL: a general question and its follow-up | 25 of 30 | | | 26 of 30 | | |
+| B: talk to a friend | | 0 of 60 | | | 0 of 60 | |
+| BL: talk to a friend, a whisper on the lens | 29 of 30 | 0 of 60 | | 29 of 30 | 0 of 60 | |
+| C: questions to a friend he may answer | 14 of 14 | 0 of 16 | | 14 of 14 | 0 of 16 | |
+| D: to oneself, a pet or a child | | 0 of 15 | | | 0 of 15 | |
+| E: one side of a phone call | | 0 of 45 | | | 0 of 45 | |
+| F: about messages, alone | | | 13 of 15 | | | 14 of 15 |
+| F2: about messages, after a friend spoke | | 0 of 15 | 14 of 15 | | 0 of 15 | 14 of 15 |
+| The wearer and a friend | 6 of 7 | 2 of 29 | | 6 of 7 | 0 of 29 | |
+| A television | 1 of 2 | 0 of 30 | | 2 of 2 | 0 of 30 | |
+| Strangers nearby | 1 of 2 | 0 of 29 | | 2 of 2 | 0 of 29 | |
+| Questions with a known short answer | 28 of 30 | 0 of 30 | | 29 of 30 | 0 of 30 | |
+| Questions he cannot know | | 0 of 30 | | | 0 of 30 | |
+| Follow-ups in both voices | 19 of 20 | 0 of 10 | | 18 of 20 | 0 of 10 | |
+| Again: the families the first run missed | | | | 6 of 8 | 0 of 17 | 14 of 14 |
+
+What the second run still missed: "What's the population of Canada" (four times, and so "How about Australia" after it), which Claude skips as a number that changes; "What time did Sophia say dinner was" (twice "Not found": the search does not take "I booked for eight" as the time); follow-ups under the `follows` bar ("Which one is the smallest" 0.39, "Where is it now" 0.28, "Where was it going?" 0.48, a friend's "Was that the apple story?" 0.49, "And see you tomorrow" 0.05); and the friend's questions under the `same_talk` bar ("What time did Jonas say to meet at the station?" 0.48, "What's the largest ocean in the world?" 0.57, and the new "What is the fastest land animal?" 0.38).
+
+On the tuning half the last round (`scenes-tune7`) had 197 of 199 whispered, 5 of 357 lit, 241 of 241 shown right and 44 of 44 about messages handled; four of the five lit were a television's or strangers' quiz questions at `same_talk` 0.60 to 0.80, as before these fixes, and the fifth was the friend's line about Leo that the change for another voice above then fixed. `same_talk` was not tuned again here.
+
+The old typed bench, once (`results/2026-11-25-typed-conv-after-fixes.json`): 31 of 31 right, first word median 859 ms and slowest in ten 1155 ms. Not for Fidget 0 of 40, the world with no name 0 of 8, about Fidget 0 of 4.
+
+The lines that showed these faults are named here, and they were replayed to find the causes: they no longer count as unseen, and the `again` lines held back are the unseen ones for these families.
