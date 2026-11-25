@@ -58,7 +58,7 @@ describe('the copy, one case per row', () => {
     ['draft writing', { k: 'draft', id: null, person: mia, text: 'Running ten', state: 'writing' },
       row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten', 4], pose: 'read' })],
     ['draft waiting', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'waiting' },
-      row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet.', 2], hint: 'tap or say "send it"  ·  swipe: drop it', pose: 'read' })],
+      row({ title: [`${M}To Mia`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet.', 2], hint: 'tap or tell me to send  ·  swipe: drop it', pose: 'read' })],
     ['draft waiting, others over 0', { k: 'draft', id: 'd1', person: mias, text: 'Running ten minutes late, sorry!', state: 'waiting' },
       row({ title: [`${M}To Mia Korhonen`, 4], mark: 'bubble', right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 4], under: ['Not sent yet. Swipe up for another chat.', 2], hint: 'tap: send  ·  down: drop it', pose: 'read' })],
     ['draft window', { k: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!', state: 'window' },
@@ -656,8 +656,8 @@ describe('a draft that answers a message', () => {
     }
   });
 
-  it('its hint says a tap or "send it" sends it; with another chat on offer, the hint stays as it was', () => {
-    expect(screenFor(draft({}), AT).hint).toBe('tap or say "send it"  ·  swipe: drop it');
+  it('its hint says a tap or telling him sends it, and names no phrase to say; with another chat on offer, the hint stays as it was', () => {
+    expect(screenFor(draft({}), AT).hint).toBe('tap or tell me to send  ·  swipe: drop it');
     expect(screenFor(draft({ person: mias }), AT).hint).toBe('tap: send  ·  down: drop it');
   });
 });

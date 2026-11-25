@@ -7,7 +7,7 @@ Fidget is a pixel squirrel in the corner of your Even Realities G2 lens, and he 
 - **Two models, each for what it is good at.** A small, fast model, Jev, decides in about a fifth of a second what a line is: whether it is for him, a question or a message to send, about whom, and whether he can answer it. A large one writes the one line that goes on the lens.
 - **The bare answer first.** Every answer leads with it, in a few words: "1994." "By the station clock, at 17:40." When he is not sure, he whispers nothing.
 - **Promises, kept.** Say "I'll send you the photos tonight." and he keeps it, with no button and no name, and brings it back to the lens when it is due. A friend's "I'll pay you back tomorrow" is kept as owed to you.
-- **Only your voice writes, and only you send.** A friend's "Tell Mia I'm running late" does nothing, and neither does a friend's "send it". A message goes out only after you have read it and then tapped or said "send it" yourself, and two seconds have passed.
+- **Only your voice writes, and only you send.** A friend's "Tell Mia I'm running late" does nothing, and neither does a friend's "send it". A message goes out only after you have read it and then tapped or told him to send it, in your own words, and two seconds have passed.
 
 On 409 scenes held back from all tuning, the code as shipped whispered 200 of the 215 questions he should answer, lit the lens for 6 of 543 lines he should leave alone, and got all 264 shown answers right. [What was measured](#what-was-measured) has every run.
 
@@ -27,7 +27,7 @@ And a message he wrote, waiting for your tap:
 I'm ten minutes late.
 Not sent yet.
 
-tap: send  ·  swipe: drop it                      (Fidget)
+tap or tell me to send  ·  swipe: drop it         (Fidget)
 ```
 
 There is no inbox on the lens. A tap wakes it and shows who is waiting on you.
@@ -231,7 +231,7 @@ From the phone page, while he listens to the whole conversation (the default):
 - He listens to the conversation you are in, to catch what he can answer.
 - Words go to a speech service and an AI. Fidget's server stores none of them.
 - The last minute and a half stays in memory so he can follow, then it is gone.
-- Only your voice can write a message, and nothing is sent until you tap or say "send it".
+- Only your voice can write a message, and nothing is sent until you tap or tell him to send it.
 - Promises stay on this phone until you tick them off.
 - Today's trail stays on this phone and is gone tomorrow.
 

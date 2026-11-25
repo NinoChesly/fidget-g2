@@ -75,7 +75,7 @@ describe('the copy', () => {
       G5: { line: 'Say it out loud.', field: "Tell Mia I'm ten minutes late.", action: 'Say it for me' },
       G6: { line: 'Tap your temple to send.', quiet: 'Only your voice writes, and only you can send.', action: 'Tap for me' },
       G8: { line: 'Mia wrote back. Answer her out loud.', action: 'Answer for me', second: 'Swipe for me' },
-      G8b: { line: 'Tap, or say "send it".', action: 'Tap for me' },
+      G8b: { line: 'Tap, or just tell him to send it.', action: 'Tap for me' },
       G9: { line: 'Ask me about a message.', field: 'What did Sophia say about the venue?', action: 'Ask it for me' },
       G10: { line: 'Tap your temple to see her message.', action: 'Tap for me' },
       G12: { line: 'Ask anything out loud. No name needed.', field: 'How far away is the moon?', action: 'Ask it for me' },
@@ -103,7 +103,7 @@ describe('the copy', () => {
     expect(CHROME).toEqual({ skip: 'Skip', end: 'End tour', glasses: 'ON YOUR GLASSES' });
     // the lens's two boxes on sending, G6's and G8b's: a tap or the wearer's own "send it"
     expect(CORNER.promise).toEqual(['Only your voice writes,', 'and only you can send.']);
-    expect(CORNER.same).toEqual(['Tap again, or just', 'say "send it".']);
+    expect(CORNER.same).toEqual(['Tap again, or just', 'tell me to send it.']);
   });
 
   it('follows the listening choice where the design says so', () => {

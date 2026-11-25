@@ -16,8 +16,8 @@ const DIM_BORDER = 3;       // the other cards: grey 157 on the simulator, the o
 const SOURCE_LINES = 3;
 const GIST_LINES = 2;   // a long message's card, under its gist
 const NOTHING_TO_SHOW = 'Nothing to show right now.';
-// A waiting draft: a tap or the wearer's "send it" starts its two seconds. It fits the hint's box by the lens's measure (298 of 356 px).
-const SEND_HINT = 'tap or say "send it"  ·  swipe: drop it';
+// A waiting draft: a tap, or the wearer telling him to send it in any words, starts its two seconds. It fits the hint's box by the lens's measure (321 of 356 px).
+const SEND_HINT = 'tap or tell me to send  ·  swipe: drop it';
 const SUGGESTED_FROM = 'My suggestion.';
 const SUGGESTED = `${SUGGESTED_FROM} Not sent yet.`;
 const ABOVE_LEVEL: Level = 2;   // their message above a draft: a card at rest, as the chat look's other cards   // the home card when no answer is coming
