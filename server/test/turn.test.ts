@@ -282,6 +282,59 @@ describe('a turn', () => {
     expect(events.at(-1)).toMatchObject({ t: 'draft', text: 'The meeting moved to Thursday.' });
   });
 
+  describe('a draft sent by voice', () => {
+    const waits = async (over: Partial<Around> = {}) => {
+      const mia = await samplePerson('s_mia');
+      return (): Around => ({ talk: [], shows: 'draft', spokeAgoMs: 1_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: mia, text: "I'm ten minutes late." }, sendable: true, ...over });
+    };
+    const SEND_IT = { for_fidget: 0.97, verb: 'tell' as const, person: 'none', sends: 0.95 };
+
+    it('asks the judge whether the wearer\'s line sends the draft that waits, and ends in a send with no event of its own', async () => {
+      const { deps, events, writer, jev } = rig({ judge: SEND_IT });
+      const end = await new Turn(deps, start({ around: await waits() })).final('Okay, send it.');
+      expect(jev.calls[0].questions).toHaveProperty('sends');
+      expect(jev.calls[0].questions.sends.instructions).toContain("«I'm ten minutes late.»");
+      expect(end).toEqual({ kind: 'sendit' });
+      expect(events).toEqual([]);
+      expect(writer.jobs).toHaveLength(0);
+    });
+
+    it('typed or held, shows no catch before the judge has read it', async () => {
+      const { deps, events } = rig({ judge: SEND_IT });
+      expect(await new Turn(deps, start({ held: true, around: await waits() })).final('Send it.')).toEqual({ kind: 'sendit' });
+      expect(events).toEqual([]);
+    });
+
+    it('never asks for another voice, a line of more than six words, a draft that may not be sent, or no draft', async () => {
+      const cases: [string, Partial<TurnStart>, Partial<Around>][] = [
+        ['Send it.', { voice: 'other' }, {}],
+        ['Okay so go ahead and send it now.', {}, {}],
+        ['Send it.', {}, { sendable: false }],
+        ['Send it.', {}, { sendable: undefined }],
+        ['Send it.', {}, { draft: null, shows: 'nothing', busy: false }],
+      ];
+      for (const [line, over, around] of cases) {
+        const { deps, jev } = rig({ judge: SEND_IT });
+        const end = await new Turn(deps, start({ ...over, around: await waits(around) })).final(line);
+        expect(jev.calls.every((c) => !('sends' in c.questions)), line).toBe(true);
+        expect(end, line).not.toEqual({ kind: 'sendit' });
+      }
+    });
+
+    it('counts six words without his name before them', async () => {
+      const { deps, jev } = rig({ judge: SEND_IT });
+      expect(await new Turn(deps, start({ around: await waits() })).final('Fidget, okay, go ahead and send it.')).toEqual({ kind: 'sendit' });
+      expect(jev.calls[0].questions).toHaveProperty('sends');
+    });
+
+    it('never sends on a question or a line that says not to, whatever the judge says', async () => {
+      for (const line of ['Did you send it?', "Don't send it.", 'Do not send that.', 'Never send it.', 'Send it, not yet.']) {
+        const { deps } = rig({ judge: SEND_IT });
+        expect(await new Turn(deps, start({ around: await waits() })).final(line), line).not.toEqual({ kind: 'sendit' });
+      }
+    });
+  });
+
   describe('a changed draft that is the instruction itself is never shown', () => {
     const OLD = "I'm ten minutes late.";
     const edit = async (writes: WriteScript[], held = false, said = 'Make it twenty minutes.') => {

@@ -18,6 +18,7 @@ export interface Env {
   HEDGE_MS: string;
   EARLY_CATCH: string;
   SCORES: string;
+  VOICE_SEND: string;
   VERSION?: string;   // the commit a deploy was made from; set by npm run deploy, absent in wrangler dev
   ANTHROPIC_API_KEY: string;
   TYPESAFE_API_KEY: string;

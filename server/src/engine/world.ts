@@ -3,7 +3,7 @@
 // Who is speaking is a fact the code holds; it is never handed to the model as truth.
 
 import { choice, noul } from '../jev/client';
-import { BAR, aboutOf, type Shows, type Verb } from '../jev/questions';
+import { BAR, SENDS, aboutOf, type Shows, type Verb } from '../jev/questions';
 import type { Voice } from './talk';
 
 export const FOLLOW_MS = 15_000;       // for this long after an answer went out, a line may follow on from it
@@ -27,6 +27,10 @@ export interface Signals {
   follow: 'card' | 'whisper' | null;   // the style of an answer that went out in the last 15 seconds
   incoming: boolean;                   // a new message is on the lens, and the line is in the wearer's voice: the judge was asked whether it answers it
   drafting: boolean;                   // a draft waits, and the line is in the wearer's voice: the judge was asked whether it changes it
+  // a draft waits, written whole and not on its way, the line is in the wearer's voice and short enough, and sending by voice is on:
+  // the judge was asked whether it sends it
+  sendable?: boolean;
+  naming?: boolean;                    // the line names someone, as a name, whether the inbox has them or not
 }
 
 /**
@@ -37,6 +41,7 @@ export type Act =
   | { act: 'dark' }
   | { act: 'wake' }
   | { act: 'command'; command: 'scratch' | 'off_record' }
+  | { act: 'sendit' }                  // the wearer said to send the draft that waits: the lens starts its window, as after a tap
   | { act: 'tell'; overheard: boolean; reply?: true; edit?: true }   // reply: the answer to the new message on the lens, for its writer; edit: a change to the draft that waits
   | { act: 'messages'; about: 'fact' | 'summary' | 'inbox' | 'promises'; quiet: boolean; overheard: boolean }
   | { act: 'world'; quiet: boolean }
@@ -93,6 +98,8 @@ export function decide(s: Signals): Act {
   // twenty minutes." is also read as a tell, and as one it would be sent as the line itself; "Remove the charger." is read as a
   // scratch. A whole cancel and a tell to someone else score under its bar.
   const edit = s.voice === 'self' && s.drafting && at(a.edits, BAR.edits);
+  // While a draft waits, the wearer's own "Send it." starts its send, as a tap does. Only the wearer's voice is ever asked this.
+  const sendit = s.voice === 'self' && s.sendable === true && at(a.sends, SENDS.bar);
   // 7 and 8: a whisper is dropped while he is hushed and while something of the wearer's is going on. The three seconds
   // between whispers are kept by the session, which holds the newest line inside them back until they are up.
   const whisper = (act: Act): Act => (s.hushed || s.busy ? DARK : act);
@@ -110,6 +117,8 @@ export function decide(s: Signals): Act {
   if (s.nameAlone) return s.voice === 'self' ? { act: 'wake' } : DARK;
 
   if (s.voice === 'self') {
+    // It comes before a change, a new message or a scratch, spoken to him or overheard: the judge reads "Send it." as a tell too.
+    if (sendit) return { act: 'sendit' };
     // 1: spoken to him, held, typed or by name: everything as today, in the full card.
     if (spoken) {
       if (edit) return { act: 'tell', overheard: false, edit: true };
@@ -130,11 +139,16 @@ export function decide(s: Signals): Act {
       return s.shows === 'incoming' ? DARK : { act: 'world', quiet: false };
     }
     if (edit) return { act: 'tell', overheard: true, edit: true };
+    // With a draft waiting, the wearer taking it back ("Never mind.", "Drop it.") drops it, though the judge is not sure the line
+    // was for him: measured, "Never mind." is a scratch at 0.99 and for him at 0.38 to 0.43.
+    if (s.drafting && verb === 'scratch') return { act: 'command', command: 'scratch' };
     // 2: about the wearer's messages, overheard: as today, in the full card.
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
-      // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise.
-      if (verb === 'tell' && !(pledged && !s.person)) return { act: 'tell', overheard: true };
+      // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise. With a draft
+      // waiting, a line that names nobody is no new message: "He said just send it." would be written to the person on the lens
+      // in the draft's place.
+      if (verb === 'tell' && !(pledged && !s.person) && !(s.drafting && s.naming === false)) return { act: 'tell', overheard: true };
     }
     if (reply) return { act: 'tell', overheard: true, reply: true };
     if (forFidget) {

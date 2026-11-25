@@ -302,6 +302,34 @@ describe('the writer', () => {
     expect(await write(SUMMARY, 'She is on her way')).toEqual({ ok: true, text: 'She is on her way' });
   });
 
+  it('keeps only what follows a sentence of his own answer that corrects itself, and never shows the correction as it streams', async () => {
+    const write = async (job: WriteJob, deltas: string[]) => {
+      const seen: string[] = [];
+      const result = await createWriter({ client: fakeClient([{ deltas }]), zone: 'UTC', hedgeMs: 0 }).write(job, (w) => seen.push(w));
+      return { result, seen };
+    };
+    // Seen live: "14 June 1946. Wait, fix typo. 14 June 1946."
+    const typo = await write(CHAT, ['14 June 1946.', ' Wait, fix', ' typo. 14 June', ' 1946.']);
+    expect(typo.result).toEqual({ ok: true, text: '14 June 1946.' });
+    expect(typo.seen).toEqual(['14 June 1946.']);
+    for (const [said, kept] of [
+      ['The euro. Correction: the escudo, until 2002. The euro.', 'The euro.'],
+      ['About 384,000 km. Sorry, let me check. About 384,400 km.', 'About 384,400 km.'],
+      ['Canberra. Oops, Canberra.', 'Canberra.'],
+      ['Sydney. Actually, Canberra.', 'Canberra.'],
+      ['1994. Let me fix that: 1995.', '1995.'],
+      ['Mount Everest. Wait, fix typo.', 'Mount Everest.'],
+      ['Correction: 1995.', 'Correction: 1995.'],
+      ['Actually, tomatoes are a fruit.', 'Actually, tomatoes are a fruit.'],
+      ['Four. Waiters carry it.', 'Four. Waiters carry it.'],
+    ] as const) {
+      expect((await write(WHISPER, [said])).result, said).toEqual({ ok: true, text: kept });
+    }
+    // Only his own answers: a message to send, or an answer from messages, is as written.
+    expect((await write(TELL, ['On my way. Sorry, ten minutes late.'])).result).toEqual({ ok: true, text: 'On my way. Sorry, ten minutes late.' });
+    expect((await write(ASK, ['By the clock. Actually, at 17:40.'])).result).toEqual({ ok: true, text: 'By the clock. Actually, at 17:40.' });
+  });
+
   it('keeps the 40-word runaway guard for a summary and the inbox', async () => {
     const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
     const write = (job: WriteJob, text: string) => createWriter({ client: fakeClient([{ deltas: [text] }]), zone: 'UTC', hedgeMs: 0 }).write(job, () => {});
@@ -474,6 +502,13 @@ describe('the prompts', () => {
     expect(s).toContain('Nobody has written today.');
     expect(s).toContain('Never reply "Not found."');
     expect(s).toContain('« »');
+  });
+
+  it('tells the whisper writer that a question given as an example in a reply still asks it', () => {
+    // "Like why is the sky blue?" after "Like what?" was skipped by the writer 3 times in 10 with the talk before it, and 10 of 10
+    // answered with this line; "Like how hard can it be, right?" and such stayed skipped 9 of 9.
+    expect(systemFor('whisper')).toContain('A question given as an example in a reply still asks it, as in "Like what?" answered with "Like how far away is the sun?": answer it.');
+    expect(systemFor('chat')).not.toContain('given as an example');
   });
 
   it('sets the rules for a question about anything', () => {

@@ -5,7 +5,7 @@ import type { Bubble, Person, Pledge, ServerEvent, Source } from '@fidget/shared
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  BAR, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
+  BAR, SENDS, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
   talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -58,6 +58,7 @@ export interface Around {
   before: Before | null;           // an answer that went out in the last 15 seconds
   incoming: { person: InboxPerson; text: string } | null;   // the new message on the lens, while its card is up
   draft?: { person: InboxPerson; text: string } | null;     // the draft that waits on the lens
+  sendable?: boolean;              // the draft that waits may be sent by voice: written whole, not on its way, nothing rewriting it
 }
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
@@ -67,6 +68,7 @@ export type TurnEnd =
   | { kind: 'draft'; id: string; person: InboxPerson; text: string }
   | { kind: 'answer'; person: InboxPerson | null }   // null: the answer is not about one chat
   | { kind: 'command'; command: 'scratch' | 'off_record' }
+  | { kind: 'sendit' }                               // the wearer said to send the draft that waits
   | { kind: 'pledge' }                               // a promise was kept
   | { kind: 'asked'; person: InboxPerson; message: InboxMessage }   // asked to reply with nothing to suggest: their message is up, to be answered
   | { kind: 'nothing' };
@@ -135,6 +137,14 @@ export function lostOld(draft: string, old: string): boolean {
   const now = new Set([...telling(draft)].map(stem));
   const before = [...telling(old)];
   return before.length > 0 && before.filter((w) => now.has(stem(w))).length * 2 < before.length;
+}
+
+// A question, or a line that says not to, never sends, whatever the judge reads: "Did you send it?", "Don't send it yet."
+const NOT_A_SEND = /\?|\b(?:not|never)\b|n['’]t\b/iu;
+
+/** Whether a line of the wearer's may send the draft that waits: at most six words besides his name, and no question or "not". */
+function maySend(asked: string): boolean {
+  return wordsOf(asked).length <= SENDS.words && !NOT_A_SEND.test(asked);
 }
 
 function plainCommand(text: string): boolean {
@@ -323,6 +333,11 @@ export class Turn {
     return this.gaveBack;
   }
 
+  /** A message is being written or rewritten for this line: the draft that waits may not be sent by voice meanwhile. */
+  get writing(): boolean {
+    return this.verb === 'tell' || this.changing !== null;
+  }
+
   /** The line became a whisper. */
   get quiet(): boolean {
     return this.whispering;
@@ -459,12 +474,14 @@ export class Turn {
     if (this.voice === 'other' && !near(around.spokeAgoMs, around.shows)) return NOTHING;
     this.line = line;
     this.asked = withoutName(line);
+    const sends = this.sendsFor(around);
 
     // What was heard goes to the lens only inside a catch: at once when one is already out. `finding them…` is said
-    // only for a line that names someone the inbox knows: a question about the world finds nobody.
+    // only for a line that names someone the inbox knows: a question about the world finds nobody. A line that may send the
+    // draft that waits shows none first: as a send, it lights nothing of its own.
     const candidates = candidateNames(this.asked, this.deps.names);
     if (this.caught) this.showFinal();
-    if (this.start.held && !this.caught && !plainCommand(line)) {
+    if (this.start.held && !this.caught && !plainCommand(line) && sends === null) {
       this.emitCatch(null);
       if (!this.picked && candidates.length > 0) this.emit({ t: 'step', step: 'finding' });
     }
@@ -488,7 +505,7 @@ export class Turn {
     const after = this.after;
     const questions = {
       ...judgeQuestions(options, {
-        other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around), draft: this.draftFor(around),
+        other: this.voice === 'other', before: around.before, incoming: this.incomingFor(around), draft: this.draftFor(around), sends,
         ...(talkNames.length > 0 ? { talk: talkNames } : {}),
       }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
@@ -519,11 +536,12 @@ export class Turn {
     const chosen = talkPeople ? await this.fromTalk(answers.person, talkNames, talkPeople) : this.choose(options, answers.person);
     this.check();
     const stranger = named && this.matched.length === 0 && chosen === null;
-    const act = decide(this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger));
+    const act = decide({ ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), sendable: sends !== null, naming: named });
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
       return NOTHING;
     }
+    if (act.act === 'sendit') return { kind: 'sendit' };   // the session sends `sendit` for the draft, and nothing else goes out
     if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
     if (act.act === 'command') return { kind: 'command', command: act.command };
     if (act.act === 'pledge') return this.pledge(act.quiet, around, act.tie === true);
@@ -588,6 +606,11 @@ export class Turn {
   /** The draft that waits, for the judge: only for a line in the wearer's voice, since no other voice may change it. */
   private draftFor(around: Around): { name: string; text: string } | null {
     return this.voice === 'self' && around.draft ? { name: around.draft.person.name, text: around.draft.text } : null;
+  }
+
+  /** The draft that waits, for the judge to read whether the line sends it: only the wearer's, only a short line, and only when it may be sent. */
+  private sendsFor(around: Around): { name: string; text: string } | null {
+    return around.sendable === true && maySend(this.asked) ? this.draftFor(around) : null;
   }
 
   /** The judge's answers and what the code knows, as the rule takes them. */

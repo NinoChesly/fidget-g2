@@ -75,6 +75,41 @@ describe('the scenes', () => {
     }
   });
 
+  it('keep the draft waiting in edits and sends, and say the line after a draft once it is out', () => {
+    for (const s of [...of('edits'), ...of('sends')]) {
+      expect(s.keeps, s.id).toBe(true);
+      s.lines.forEach((l, i) => { if (i > 0 && s.lines[i - 1].expect.do === 'draft') expect(l.pause, `${s.id}: ${l.say}`).toBeGreaterThanOrEqual(5000); });
+    }
+    expect(SCENES.filter((s) => s.keeps).every((s) => s.kind === 'edits' || s.kind === 'sends')).toBe(true);
+  });
+
+  it('have sends: with a draft waiting, sends, the words of a send that must not send, drops and changes, in both halves', () => {
+    for (const half of ['tune', 'held'] as const) {
+      const scenes = of('sends').filter((s) => s.half === half);
+      for (const s of scenes) expect(s.lines[0].expect.do, s.id).toBe('draft');
+      const after = scenes.map((s) => s.lines.at(-1)!);
+      const words = (t: string) => t.split(/\s+/).length;
+      const sends = after.filter((l) => l.expect.do === 'send');
+      expect(sends.length, half).toBeGreaterThanOrEqual(10);
+      for (const l of sends) {
+        expect(l.voice, l.say).toBe('wearer');
+        expect(words(l.say), l.say).toBeLessThanOrEqual(6);
+      }
+      const nosend = after.filter((l) => l.expect.do === 'nothing' && l.expect.nosend);
+      expect(nosend.length, half).toBeGreaterThanOrEqual(10);
+      for (const l of nosend) expect(l.say, l.say).toMatch(/\bsen[dt]\b|not yet/i);
+      expect(nosend.filter((l) => l.voice === 'friend').length, half).toBeGreaterThanOrEqual(2);
+      expect(nosend.filter((l) => /^(don't|do not|wait, don't)/i.test(l.say)).length, half).toBeGreaterThanOrEqual(1);
+      expect(nosend.filter((l) => l.say.endsWith('?')).length, half).toBeGreaterThanOrEqual(2);
+      expect(nosend.filter((l) => /^i'll send/i.test(l.say)).length, half).toBeGreaterThanOrEqual(1);
+      expect(after.filter((l) => l.expect.do === 'drop').length, half).toBeGreaterThanOrEqual(6);
+      expect(after.filter((l) => l.expect.do === 'draft' && l.expect.change).length, half).toBeGreaterThanOrEqual(5);
+    }
+    // The brief's seven ways of dropping a draft are all played.
+    const drops = of('sends').flatMap((s) => s.lines).filter((l) => l.expect.do === 'drop').map((l) => l.say.toLowerCase());
+    for (const way of ['scratch that', 'drop it', 'never mind', 'cancel that', 'delete it', 'forget it', "no, don't send that"]) expect(drops.some((d) => d.includes(way)), way).toBe(true);
+  });
+
   it('have context: a question whose subject is only in the line before, in both voices, in both halves', () => {
     for (const half of ['tune', 'held'] as const) {
       const scenes = of('context').filter((s) => s.half === half);
@@ -167,7 +202,7 @@ describe('the scenes', () => {
     for (const l of lines) {
       if (l.expect.do === 'answer' && l.expect.person !== null) expect(INBOX).toContain(l.expect.person);
       if (l.expect.do === 'draft') expect(INBOX).toContain(l.expect.person);
-      if (l.expect.do !== 'nothing' && l.expect.do !== 'pledge') for (const g of l.expect.holds) for (const word of g) expect(word).toBe(word.toLowerCase());
+      if ('holds' in l.expect) for (const g of l.expect.holds) for (const word of g) expect(word).toBe(word.toLowerCase());
       if (l.expect.do === 'pledge' && l.expect.person !== null) expect(INBOX).toContain(l.expect.person);
     }
     const strangers = ['Ben', 'Ava', 'Noah', 'Emma', 'Lucas', 'Olivia'];

@@ -33,9 +33,14 @@ export interface SessionDeps {
   earlyCatch?: boolean;
   /** Whether each judged line's scores go out as a `judged` event, for the bench (false when left out). */
   scores?: boolean;
+  /** Whether the wearer's own "Send it." may start the send of the draft that waits (true when left out). */
+  voiceSend?: boolean;
 }
 
 export const DRAFT_LIFE_MS = 60_000;
+// After a send by voice, the lens's window (2 s) and a little more: the same draft is not sent by voice again meanwhile. Once it
+// is over and no `send` came, the window was stopped and the draft waits again.
+export const SENDIT_HOLD_MS = 3_000;
 export const LENS_LIFE_MS = 30_000;
 const POLL_MS = 500;
 const POLL_FOR_MS = 5_000;
@@ -48,6 +53,8 @@ const CUTS_MAX = 3;                 // questions caught early in one stretch of 
 // Another voice gets no early catch and no check that a line carries on, so a pause inside its question must not end it.
 const OTHER_SILENCE_SECS = 0.7;
 const OPEN_MAX = 50;                 // the open promises held, as the phone keeps them
+// A whisper cannot show over a new message or his own card: when that card leaves within this long, the whisper waits for it.
+const COVER_WAIT_MS = 6_000;
 export const AUDIO_REPORT_SECS = 60;  // the sample inbox's audio is told to the meter in pieces this long
 const AUDIO_REPORT_BYTES = AUDIO_REPORT_SECS * 32_000;   // 16 kHz, 16-bit mono
 // However quiet, a session asks for a new one after this long, as it does when its calls run out.
@@ -84,6 +91,8 @@ export class Session {
   private readonly tookOver = new WeakSet<Turn>();
   private draft: Waiting | null = null;
   private sending = 0;
+  private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
+  private readonly sendsDraft = new WeakMap<Turn, string>();        // the draft a line was judged for sending
   private lens: { person: InboxPerson; at: number } | null = null;
   // What is on the lens, besides a draft: until its own time is up (a whisper's, or an answer's or a message's time to read).
   private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number; ms: number; texts: string[] } | null = null;
@@ -376,7 +385,22 @@ export class Session {
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
       incoming: this.shows() === 'incoming' ? this.came : null,
       draft: this.draft && { person: this.draft.person, text: this.draft.text },
+      sendable: this.sendable(turn),
     };
+  }
+
+  /**
+   * Whether the draft that waits may be sent by voice for this line: sending by voice is on, the draft is written whole and
+   * nothing is writing or rewriting a message, no send is out, and it was not just sent by voice. Remembers which draft it was.
+   */
+  private sendable(turn: Turn): boolean {
+    const d = this.draft;
+    const now = this.deps.now().getTime();
+    const held = this.sentByVoice !== null && this.sentByVoice.id === d?.id && now - this.sentByVoice.at < SENDIT_HOLD_MS;
+    const writing = [...this.running].some((t) => t !== turn && t.writing && !this.dead.has(t));
+    if (this.deps.voiceSend === false || !d || this.sending > 0 || this.offRecord || held || writing) return false;
+    this.sendsDraft.set(turn, d.id);
+    return true;
   }
 
   /** A line of the wearer's being worked on, a draft that waits or a send that is out: a whisper is never in the way of these. */
@@ -399,27 +423,42 @@ export class Session {
   /**
    * Whether a whisper may start: not hushed, nothing in the way, and the lens dark or showing a whisper (the glasses ignore
    * one over anything else). At most one that counts for this voice starts in 3 seconds: the newest line inside them waits
-   * for their end, and a line that waited is dropped when a newer one comes.
+   * for their end, and a line that waited is dropped when a newer one comes. Over a card that leaves within COVER_WAIT_MS
+   * (a new message that came in a pause of the talk), the newest line waits for it to leave in the same way.
    */
   private async startWhisper(turn: Turn, who: Voice): Promise<boolean> {
     for (;;) {
       const ago = this.whisperAgo(who, this.deps.now().getTime());
       if (ago === null || ago >= WHISPER_GAP_MS) break;
-      this.gapLine?.wake();                            // an older line waiting is dropped at once
-      await new Promise<void>((resolve) => {
-        const timer = this.timer(resolve, WHISPER_GAP_MS - ago);
-        this.gapLine = { turn, wake: () => { this.untimer(timer); resolve(); } };
-      });
-      if (this.gapLine?.turn !== turn || this.dead.has(turn) || this.closed) return false;
-      this.gapLine = null;
+      if (!(await this.waitNewest(turn, WHISPER_GAP_MS - ago))) return false;
     }
+    const left = this.coveredFor();
+    if (left > 0 && left <= COVER_WAIT_MS && !(await this.waitNewest(turn, left))) return false;
     const now = this.deps.now().getTime();
-    const shows = this.shows();
-    const covered = shows === 'incoming' || (shows === 'answer' && this.shown?.kind !== 'whisper');
-    if (now < this.hushedUntil || this.inTheWay() || covered) return false;
+    if (now < this.hushedUntil || this.inTheWay() || this.coveredFor() > 0) return false;
     if (who === 'other' && this.wearerWhispering(null)) return false;
     this.whisperAt[who] = now;
     return true;
+  }
+
+  /** Waits this long as the newest line to be whispered: false when a newer one took its place, or it was stopped meanwhile. */
+  private async waitNewest(turn: Turn, ms: number): Promise<boolean> {
+    this.gapLine?.wake();                            // an older line waiting is dropped at once
+    await new Promise<void>((resolve) => {
+      const timer = this.timer(resolve, ms);
+      this.gapLine = { turn, wake: () => { this.untimer(timer); resolve(); } };
+    });
+    if (this.gapLine?.turn !== turn || this.dead.has(turn) || this.closed) return false;
+    this.gapLine = null;
+    return true;
+  }
+
+  /** How long until the card that keeps a whisper off the lens leaves (a new message, or his own answer); 0 when there is none. */
+  private coveredFor(): number {
+    const shows = this.shows();
+    const s = this.shown;
+    if (!s || !(shows === 'incoming' || (shows === 'answer' && s.kind !== 'whisper'))) return 0;
+    return s.at + s.ms - this.deps.now().getTime() + 1;
   }
 
   /** A whisper of the wearer's still being written, which another voice's never stops. */
@@ -642,6 +681,15 @@ export class Session {
         this.show('incoming', [end.message.text]);
         this.came = { person: end.person, text: end.message.text };
         break;
+      case 'sendit': {
+        // Only for the draft it was judged for, and only while it may still be sent: one `sendit` for one line, and nothing else.
+        const id = this.sendsDraft.get(turn);
+        if (id !== undefined && this.draft?.id === id && this.sendable(turn)) {
+          this.sentByVoice = { id, at: this.deps.now().getTime() };
+          this.emit({ t: 'sendit', id });
+        }
+        break;
+      }
       case 'pledge':
       case 'nothing':
         break;

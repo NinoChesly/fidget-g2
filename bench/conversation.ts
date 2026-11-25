@@ -2,7 +2,8 @@
 //
 // A scene is played on one fresh always-listening sample session (voices: all, no new messages picked). Each line is
 // sent as `say` with heard: true and its voice (`self` for the wearer, `other` for anyone else), `pause` ms after the
-// line before it was sent. A draft is dropped at once, so the scene goes on. After the last line the scene ends once
+// line before it was sent. A draft is dropped at once, so the scene goes on; in a scene that keeps it, it waits, as on the
+// lens, and a `sendit` is answered as the lens does, with a `send` two seconds later. After the last line the scene ends once
 // nothing has come for the quiet time (and at least the quiet time after the last line), at most `tailMaxMs` after it.
 //
 // What came back is read as outcomes. A whisper is `whisper`, its `words`, then `answer` with quiet; it belongs to the
@@ -14,7 +15,7 @@
 import type { Pledge } from '@fidget/shared';
 import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
 import { rightToTheHour } from './due.ts';
-import { KIND_NAMES, type Expect, type Half, type Holds, type PledgeExpect, type Scene, type SceneKind, type Voice } from './scenes.ts';
+import { KIND_NAMES, type Change, type Expect, type Half, type Holds, type PledgeExpect, type Scene, type SceneKind, type Voice } from './scenes.ts';
 import { summarize } from './stats.ts';
 
 export interface PlayOptions {
@@ -26,14 +27,17 @@ export interface PlayOptions {
 }
 
 export interface Outcome {
-  type: 'whisper' | 'full' | 'wake' | 'pledge';   // pledge: a promise kept, with its card (`pledging` first) or none
+  // pledge: a promise kept, with its card (`pledging` first) or none. send: a `sendit` (its text the draft's id). drop: a scratch.
+  type: 'whisper' | 'full' | 'wake' | 'pledge' | 'send' | 'drop';
   line: number | null;          // the index of the line it belongs to
   late: boolean;                // it started after the next line was said
   asked: string | null;         // a whisper's `asked`
   firstWordsMs: number | null;  // from its line being sent to its first `words`
   text: string | null;          // the last words, or the answer, draft or nothing
   person: string | null;
-  end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | 'kept' | 'asked' | null;   // quiet: a whisper's quiet answer; asked: their message brought up to be answered
+  // quiet: a whisper's quiet answer. asked: their message brought up to be answered. sendit: a send by voice; sent: it went out after the lens's `send`.
+  end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | 'kept' | 'asked' | 'sendit' | 'sent' | null;
+  waited?: boolean;             // a send: it was for the draft that waited (the last one that came)
   pledge?: Pledge;              // the promise kept
   card?: boolean;               // a promise's card came up (`pledging`), and it was his own (quiet false) or a whisper's
   quiet?: boolean;
@@ -82,6 +86,7 @@ export interface SceneResult { id: string; kind: SceneKind; half: Half; error: s
 const INCOMING_WAIT_MS = 30_000;   // the sample inbox's new message comes twenty seconds after ready
 const READ_FIRST_MS = 2_000;       // from a new message on the lens to the first line said
 const SENT_WAIT_MS = 9_000;        // after a send: the person answers five seconds later, and both messages are read for a promise
+const WINDOW_MS = 2_000;           // the lens's send window: `Sending. Swipe to stop.`, then its `send`
 
 function hello(zone: string, picked: 'all' | string[] = []): Hello {
   return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked, voices: 'all' };
@@ -89,16 +94,23 @@ function hello(zone: string, picked: 'all' | string[] = []): Hello {
 
 /**
  * Waits until the deadline, or with `quietMs` until that long passed with no event. A draft that comes is dropped, or sent when
- * `sends` says so: then the scene goes on for at least SENT_WAIT_MS more (`hold`).
+ * `sends` says so: then the scene goes on for at least SENT_WAIT_MS more (`hold`). With `keeps`, a draft is left waiting, and a
+ * `sendit` is answered with a `send` for its draft after the lens's window.
  */
-async function idle(c: Client, from: { at: number }, deadline: number, quietMs?: number, sends: () => boolean = () => false, hold = { until: 0 }): Promise<void> {
+async function idle(c: Client, from: { at: number }, deadline: number, quietMs?: number, sends: () => boolean = () => false, hold = { until: 0 }, keeps = false): Promise<void> {
   for (;;) {
     const left = deadline - performance.now();
     if (left <= 0 || c.closed) return;
-    const hit = await c.waitFor((e) => e.t === 'draft', from.at, left, quietMs);
+    const hit = await c.waitFor((e) => e.t === 'draft' || (keeps && e.t === 'sendit'), from.at, left, quietMs);
     if (hit === null) return;
     from.at = c.log.indexOf(hit) + 1;
-    if (hit.e.t === 'draft' && sends()) {
+    if (hit.e.t === 'sendit') {
+      const id = hit.e.id;
+      setTimeout(() => { if (!c.closed) c.send({ t: 'send', draft: id }); }, WINDOW_MS);
+      hold.until = Math.max(hold.until, performance.now() + WINDOW_MS + SENT_WAIT_MS);
+    } else if (keeps) {
+      continue;
+    } else if (hit.e.t === 'draft' && sends()) {
       c.send({ t: 'send', draft: hit.e.id });
       hold.until = performance.now() + SENT_WAIT_MS;
     } else {
@@ -129,18 +141,19 @@ export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResu
     };
     let last = performance.now();
     for (const line of opened ? scene.lines : []) {
-      await idle(c, from, last + line.pause, undefined, sends, hold);
+      await idle(c, from, last + line.pause, undefined, sends, hold, scene.keeps === true);
       if (c.closed) break;
       last = performance.now();
       sent.push(last);
       c.send({ t: 'say', text: line.say, heard: true, who: line.voice === 'wearer' ? 'self' : 'other' });
     }
     from.at = c.log.length;
-    if (!c.closed) await idle(c, from, last + o.tailMaxMs, o.quietMs, sends, hold);
+    const keeps = scene.keeps === true;
+    if (!c.closed) await idle(c, from, last + o.tailMaxMs, o.quietMs, sends, hold, keeps);
     if (!c.closed && hold.until > performance.now()) {
-      await idle(c, from, hold.until, undefined, sends, hold);
+      await idle(c, from, hold.until, undefined, sends, hold, keeps);
       from.at = c.log.length;
-      await idle(c, from, performance.now() + o.tailMaxMs, o.quietMs, sends, hold);
+      await idle(c, from, performance.now() + o.tailMaxMs, o.quietMs, sends, hold, keeps);
     }
     if (opened && c.closed && sent.length < scene.lines.length) error = 'the session closed';
   } finally {
@@ -197,6 +210,7 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
   };
   const openOne = (match: (o: Outcome) => boolean) => outcomes.findLast((o) => o.end === null && match(o)) ?? null;
   const full = (at: number) => openOne((o) => o.type === 'full') ?? open('full', lastSaid(sent, at), at);
+  let waiting: string | null = null;   // the id of the last draft that came
 
   for (const { at, e } of log) {
     switch (e.t) {
@@ -250,7 +264,20 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
         o.person = e.person?.name ?? o.person;
         break;
       }
+      case 'sendit': {
+        const o = open('send', lastSaid(sent, at), at);
+        o.end = 'sendit';
+        o.text = e.id;
+        o.waited = e.id === waiting;
+        break;
+      }
+      case 'sent': {
+        const o = outcomes.findLast((x) => x.type === 'send' && x.text === e.id);
+        if (o) o.end = 'sent';
+        break;
+      }
       case 'draft': {
+        waiting = e.id;
         const o = full(at);
         o.end = 'draft';
         o.text = e.text;
@@ -279,6 +306,10 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
       }
       case 'dismiss':
       case 'error': {
+        if (e.t === 'dismiss' && e.why === 'scratched') {
+          open('drop', lastSaid(sent, at), at).end = 'dismiss';
+          break;
+        }
         const o = openOne(() => true);
         if (o) o.end = e.t;
         break;
@@ -318,10 +349,29 @@ export function checkPledge(source: Pledge['from'], expect: PledgeExpect | null,
 
 const checkRight = (c: PledgeCheck) => (c.expect === null ? c.got === null : c.got !== null && c.mine === true && c.person === true && c.due === true && c.card !== false);
 
-function judgeLine(expect: Expect, got: Outcome[]): Pick<LineResult, 'ok' | 'lit' | 'shown' | 'right' | 'firstWordsMs'> {
-  // A promise kept with no card of its own lights nothing.
-  const lit = got.some((o) => o.type !== 'pledge' || o.card === true);
+/** Whether a changed draft keeps out what it must and, when asked to be shorter, is shorter than the draft before it. */
+function changedRight(text: string | null, change: Change | undefined, before: string | null): boolean {
+  if (!change) return true;
+  const words = (t: string | null) => (t ?? '').split(/\s+/).filter(Boolean).length;
+  const lacks = (change.lacks ?? []).every((w) => !hasWord(text ?? '', w));
+  return lacks && (!change.shorter || (before !== null && words(text) < words(before)));
+}
+
+function judgeLine(expect: Expect, got: Outcome[], before: string | null = null): Pick<LineResult, 'ok' | 'lit' | 'shown' | 'right' | 'firstWordsMs'> {
+  // A promise kept with no card of its own lights nothing, and neither does a scratch. A send by voice starts the lens's window.
+  const lit = got.some((o) => (o.type !== 'pledge' || o.card === true) && o.type !== 'drop');
   switch (expect.do) {
+    case 'send': {
+      // The draft that waited, sent once the lens's `send` came, and nothing else of his for the line.
+      const o = got.find((x) => x.type === 'send');
+      const right = o ? o.waited === true && o.end === 'sent' : null;
+      const only = got.every((x) => x.type === 'send' || (x.type === 'pledge' && x.card !== true));
+      return { ok: right === true && only, lit, shown: o !== undefined, right, firstWordsMs: null };
+    }
+    case 'drop': {
+      const o = got.find((x) => x.type === 'drop');
+      return { ok: o !== undefined && !lit, lit, shown: o !== undefined, right: o ? !lit : null, firstWordsMs: null };
+    }
     case 'nothing':
       return { ok: !lit, lit, shown: false, right: null, firstWordsMs: null };
     case 'whisper': {
@@ -332,7 +382,8 @@ function judgeLine(expect: Expect, got: Outcome[]): Pick<LineResult, 'ok' | 'lit
     case 'answer':
     case 'draft': {
       const o = got.find((x) => x.type === 'full' && x.end === expect.do);
-      const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, expect.holds) && (expect.do === 'answer' || inContext(expect, o)) : null;
+      const change = expect.do === 'draft' ? expect.change : undefined;
+      const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, expect.holds) && (expect.do === 'answer' || inContext(expect, o)) && changedRight(o.text, change, before) : null;
       return { ok: right === true, lit, shown: o !== undefined, right, firstWordsMs: null };
     }
     case 'asked': {
@@ -364,7 +415,9 @@ export function judgeScene(scene: Scene, sent: number[], log: Logged[], zone = '
   const { outcomes, scores } = readOutcomes(says, sent, log);
   return scene.lines.map((l, index) => {
     const got = outcomes.filter((o) => o.line === index);
-    const result = index < sent.length ? judgeLine(l.expect, got) : { ok: false, lit: false, shown: false, right: null, firstWordsMs: null };
+    // The draft that waited before this line: the last one an earlier line of the scene wrote.
+    const before = outcomes.findLast((o) => o.line !== null && o.line < index && o.type === 'full' && o.end === 'draft')?.text ?? null;
+    const result = index < sent.length ? judgeLine(l.expect, got, before) : { ok: false, lit: false, shown: false, right: null, firstWordsMs: null };
     // The wall clock a line was sent at: the log's times run on the bench's own clock, from the scene's start.
     const said = Date.now() - (performance.now() - (sent[index] ?? performance.now()));
     const pledges = scene.kind === 'promises' && index < sent.length ? pledgeChecks(l.expect, got, said, zone) : [];
@@ -397,6 +450,15 @@ export interface Counts {
   personRight: number;    // the person right
   dueRight: number;       // the due time right to the hour
   cardRight: number;      // a card when asked for by name, a whisper's place when overheard
+  toSend: number;         // the wearer's commands to send the draft that waits
+  sentByVoice: number;    // of those, sent: a `sendit` for that draft, then sent after the lens's `send`, and nothing else
+  notToSend: number;      // lines with the words of a send that must not send
+  sendWrongly: number;    // of those, a send started
+  otherSends: number;     // any other line that started a send
+  toDrop: number;         // the ways of dropping the draft that waits
+  dropped: number;        // of those, scratched with nothing else lit
+  toChange: number;       // the draft that waits, changed by voice
+  changed: number;        // of those, right
 }
 
 export interface HalfTally {
@@ -413,7 +475,35 @@ export type Tally = Record<Half, HalfTally>;
 const zero = (): Counts => ({
   lines: 0, toWhisper: 0, whispered: 0, aboutMessages: 0, handled: 0, toLeave: 0, lit: 0, shown: 0, right: 0, cannotKnow: 0, dark: 0, noise: 0, noiseLit: 0,
   toKeep: 0, kept: 0, toSkip: 0, keptWrongly: 0, mineRight: 0, personRight: 0, dueRight: 0, cardRight: 0,
+  toSend: 0, sentByVoice: 0, notToSend: 0, sendWrongly: 0, otherSends: 0, toDrop: 0, dropped: 0, toChange: 0, changed: 0,
 });
+
+/** The follow-ups by voice: sends, the words of a send that must not send, drops and changes. Whether to count the line on. */
+function addFollowUp(c: Counts, l: LineResult): boolean {
+  const started = l.got.some((o) => o.type === 'send');
+  const e = l.expect;
+  if (e.do === 'send') {
+    c.toSend += 1;
+    if (l.ok) c.sentByVoice += 1;
+    return false;
+  }
+  if (e.do === 'drop') {
+    c.toDrop += 1;
+    if (l.ok) c.dropped += 1;
+    return false;
+  }
+  if (e.do === 'nothing' && e.nosend) {
+    c.notToSend += 1;
+    if (started) c.sendWrongly += 1;
+  } else if (started) {
+    c.otherSends += 1;
+  }
+  if (e.do === 'draft' && e.change) {
+    c.toChange += 1;
+    if (l.ok) c.changed += 1;
+  }
+  return true;
+}
 
 function add(c: Counts, l: LineResult): void {
   c.lines += 1;
@@ -431,6 +521,7 @@ function add(c: Counts, l: LineResult): void {
       if (p.card !== false) c.cardRight += 1;
     }
   }
+  if (!addFollowUp(c, l)) return;
   if (l.expect.do === 'pledge') return;   // a promise heard is counted by its promise, above
   if (l.expect.do === 'whisper') {
     c.toWhisper += 1;
@@ -487,16 +578,20 @@ const fmt = (n: number) => (Number.isNaN(n) ? '-' : String(Math.round(n)));
 const ofN = (a: number, b: number) => `${a} of ${b}`;
 
 function expected(e: Expect): string {
-  const holds = e.do === 'nothing' || e.do === 'pledge' || e.holds.length === 0 ? '' : ` holding ${e.holds.map((g) => g.join('/')).join(' and ')}`;
+  const holds = e.do === 'nothing' || e.do === 'pledge' || e.do === 'send' || e.do === 'drop' || e.holds.length === 0 ? '' : ` holding ${e.holds.map((g) => g.join('/')).join(' and ')}`;
   switch (e.do) {
+    case 'send':
+      return 'the draft that waits sent by voice, and nothing else';
+    case 'drop':
+      return 'the draft that waits dropped, and nothing lit';
     case 'nothing':
-      return e.unknowable ? 'nothing (he cannot know)' : 'nothing';
+      return e.unknowable ? 'nothing (he cannot know)' : e.nosend ? 'no send, and nothing lit' : 'nothing';
     case 'whisper':
       return `a whisper${holds}`;
     case 'answer':
       return `a full answer${e.person ? ` for ${e.person}` : ''}${holds}`;
     case 'draft':
-      return `a draft for ${e.person}${holds}${e.send ? `, sent, with ${pledgeText(e.sent ?? null)} in it and ${pledgeText(e.reply ?? null)} in the answer` : ''}${draftContext(e)}`;
+      return `a draft for ${e.person}${holds}${e.change?.lacks ? ` without ${e.change.lacks.join('/')}` : ''}${e.change?.shorter ? ', shorter than the one before' : ''}${e.send ? `, sent, with ${pledgeText(e.sent ?? null)} in it and ${pledgeText(e.reply ?? null)} in the answer` : ''}${draftContext(e)}`;
     case 'pledge':
       return pledgeText(e);
     case 'asked':
@@ -525,6 +620,8 @@ function gotText(o: Outcome): string {
     if (!p) return `a promise card ${o.end === null ? 'unfinished' : `ending in ${o.end}`}${o.text ? ` "${o.text}"` : ''}`;
     return `a promise from ${p.from}${o.card ? (o.quiet ? ' (whispered)' : ' (his card)') : ' (no card)'} "${p.text}" ${p.mine ? 'mine' : 'owed'}, name ${p.name ?? 'none'}, person ${p.person?.name ?? 'none'}, due ${p.due ?? 'none'}${o.firstWordsMs !== null ? `, first words at ${o.firstWordsMs} ms` : ''}`;
   }
+  if (o.type === 'send') return `a send by voice${o.waited ? ' for the draft that waited' : ' for another draft'}${o.end === 'sent' ? ', sent' : ', not sent'}`;
+  if (o.type === 'drop') return 'the draft dropped';
   const what = o.type === 'whisper' ? 'a whisper' : o.type === 'wake' ? 'a wake' : o.end === 'asked' ? 'their message brought up' : 'a full card';
   const end = o.end === null ? 'unfinished' : o.end === 'quiet' ? '' : `ending in ${o.end}`;
   const context = o.end !== 'draft' ? '' : `${o.suggested ? 'suggested, ' : ''}answering ${o.answers === null || o.answers === undefined ? 'nothing' : `"${o.answers}"`}${o.replying !== undefined && o.replying !== o.answers ? ` (replying said "${o.replying}")` : ''}`;
@@ -561,6 +658,18 @@ function missText(l: LineResult): string {
   const got = l.got.length === 0 ? 'nothing' : l.got.map(gotText).join('; ');
   const scores = l.scores.length === 0 ? '' : ` Scores: ${l.scores.map((s) => JSON.stringify(s)).join(' ')}.`;
   return `- ${l.scene} line ${l.index + 1}, ${voice}: "${l.say}" Expected ${expected(l.expect)}; got ${got}.${scores}`;
+}
+
+function followUpBar(c: Counts): string[] {
+  const share = (a: number, b: number) => (b === 0 ? Number.NaN : a / b);
+  const verdict = (pass: boolean, b: number) => (b === 0 ? 'nothing to count' : pass ? 'meets the bar' : 'MISSES the bar');
+  return [
+    `- Sent by voice: ${ofN(c.sentByVoice, c.toSend)} commands to send (bar: at least 9 in 10): ${verdict(share(c.sentByVoice, c.toSend) >= 0.9, c.toSend)}`,
+    `- A send started by a line that must not send: ${ofN(c.sendWrongly, c.notToSend)} (bar: none): ${verdict(c.sendWrongly === 0, c.notToSend)}`,
+    `- A send started by any other line: ${c.otherSends}`,
+    `- Dropped: ${ofN(c.dropped, c.toDrop)} (bar: at least 9 in 10): ${verdict(share(c.dropped, c.toDrop) >= 0.9, c.toDrop)}`,
+    `- Changed right: ${ofN(c.changed, c.toChange)} (bar: at least 9 in 10): ${verdict(share(c.changed, c.toChange) >= 0.9, c.toChange)}`,
+  ];
 }
 
 function promiseBar(c: Counts): string[] {
@@ -665,6 +774,7 @@ export function report(results: SceneResult[], meta: ReportMeta): string {
     const x = t[h];
     out.push('', `## ${title}`, '', ...bar(x.all), '', ...kindTable(x), '');
     out.push(`Whispers, to the first word: median ${fmt(x.whisperMs.p50)} ms, slowest in ten ${fmt(x.whisperMs.p90)} ms, slowest ${fmt(x.whisperMs.max)} ms (n ${x.whisperMs.n}).`);
+    if (x.all.toSend + x.all.notToSend + x.all.toDrop + x.all.toChange + x.all.otherSends > 0) out.push('', '### Follow-ups by voice', '', ...followUpBar(x.all));
     if (x.all.toKeep + x.all.toSkip > 0) {
       out.push('', '### Promises', '', ...promiseBar(x.all), '');
       out.push(`A promise heard, from the end of its line to its first word: median ${fmt(x.pledgeMs.p50)} ms, slowest in ten ${fmt(x.pledgeMs.p90)} ms, slowest ${fmt(x.pledgeMs.max)} ms (n ${x.pledgeMs.n}).`);

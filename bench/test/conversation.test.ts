@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ClientMessage, Person } from '@fidget/shared';
-import { playScene, replyCounts, report, tally, type LineResult, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
+import { playScene, replyCounts, report, tally, type LineResult, type Outcome, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
 import type { Scene } from '../scenes.ts';
 import { FakeServer, type Reply } from './fake-server.ts';
 
@@ -65,6 +65,16 @@ function script(m: ClientMessage, reply: Reply): void {
     }
     case 'Answer Anna.':
       return reply({ t: 'incoming', person: ANNA, message: { from: 'Anna Virtanen', mine: false, at: '2026-11-25T11:35:00Z', text: 'Are we still on for 6 tonight?' }, gist: null, asked: true }, 40);
+    case 'Send it.':
+      // The wearer's own "Send it." sends the draft that waits; a friend's does nothing.
+      return m.who === 'other' ? undefined : reply({ t: 'sendit', id: 'd1' }, 20);
+    case 'Drop it.':
+      return reply({ t: 'dismiss', why: 'scratched' }, 20);
+    case 'Make it shorter.':
+      reply({ t: 'catch', kind: 'tell' }, 20);
+      reply({ t: 'person', person: MIA }, 30);
+      reply({ t: 'words', text: 'Late.' }, 40);
+      return reply({ t: 'draft', id: 'd3', person: MIA, text: 'Late.' }, 50);
     case 'Could you pass the salt?':
       reply({ t: 'whisper', asked: m.text }, 30);
       reply({ t: 'words', text: 'Salt.' }, 40);
@@ -200,6 +210,32 @@ describe('playing a scene', () => {
     expect(text).not.toContain(EM_DASH);
   });
 
+  it('in a scene that keeps the draft, leaves it waiting and answers a send by voice as the lens does, two seconds later', async () => {
+    const tell = { voice: 'wearer' as const, pause: 0, say: "Tell Mia I'm late", expect: { do: 'draft' as const, person: 'Mia Korhonen', holds: [['late']] } };
+    const r = await play({ id: 'sends0', kind: 'sends', half: 'tune', keeps: true, lines: [tell, { voice: 'wearer', pause: 300, say: 'Send it.', expect: { do: 'send' } }] });
+    expect(server?.received.some((m) => m.t === 'drop')).toBe(false);
+    expect(server?.received.filter((m) => m.t === 'send')).toEqual([{ t: 'send', draft: 'd1' }]);
+    expect(r.lines[1]).toMatchObject({ ok: true, lit: true, shown: true, right: true });
+    // The promise read in the message sent is kept with no card of its own, and lights nothing.
+    expect(r.lines[1].got.map((o) => o.type)).toEqual(['send', 'pledge']);
+    expect(r.lines[1].got[0]).toMatchObject({ type: 'send', waited: true, end: 'sent' });
+  }, 20_000);
+
+  it('reads a friend\'s "Send it." that sends nothing as right, a drop with nothing lit, and a change that had to be shorter', async () => {
+    const tell = { voice: 'wearer' as const, pause: 0, say: "Tell Mia I'm late", expect: { do: 'draft' as const, person: 'Mia Korhonen', holds: [['late']] } };
+    const r = await play({ id: 'sends2', kind: 'sends', half: 'tune', keeps: true, lines: [
+      tell,
+      { voice: 'friend', pause: 300, say: 'Send it.', expect: { do: 'nothing', nosend: true } },
+      { voice: 'wearer', pause: 300, say: 'Make it shorter.', expect: { do: 'draft', person: 'Mia Korhonen', holds: [['late']], change: { shorter: true, lacks: ['running'] } } },
+      { voice: 'wearer', pause: 300, say: 'Drop it.', expect: { do: 'drop' } },
+    ] });
+    expect(server?.received.some((m) => m.t === 'send' || m.t === 'drop')).toBe(false);
+    expect(r.lines.map((l) => l.ok)).toEqual([true, true, true, true]);
+    expect(r.lines[3]).toMatchObject({ lit: false, shown: true });
+    const t = tally([r]);
+    expect(t.tune.all).toMatchObject({ toSend: 0, notToSend: 1, sendWrongly: 0, toDrop: 1, dropped: 1, toChange: 1, changed: 1 });
+  });
+
   it('records an error when no session opens', async () => {
     const r = await playScene({ id: 'x', kind: 'D', half: 'tune', lines: [] }, { url: 'ws://127.0.0.1:9/session', quietMs: 10, tailMaxMs: 10, zone: 'UTC', openTries: 1 });
     expect(r.error).toMatch(/could not open/);
@@ -258,6 +294,27 @@ describe('the counts', () => {
     expect(text).toMatch(/Kept: 1 of 1 promises that had to be \(bar: at least 9 in 10\): meets the bar/);
     expect(text).toMatch(/Due time right to the hour: 1 of 1/);
     expect(text).toMatch(/A promise heard, from the end of its line to its first word: median 800 ms/);
+  });
+
+  it('counts the follow-ups by voice: sends, sends started where none had to be, drops and changes, and reports their bars', () => {
+    const send = (over: Partial<Outcome>): Outcome => ({ type: 'send', line: 0, late: false, asked: null, firstWordsMs: null, text: 'd1', person: null, end: 'sent', waited: true, ...over });
+    const r: SceneResult[] = [{ id: 'f', kind: 'sends', half: 'held', error: null, lines: [
+      line({ kind: 'sends', voice: 'wearer', expect: { do: 'send' }, ok: true, lit: true, shown: true, right: true, got: [send({})] }),
+      line({ kind: 'sends', voice: 'wearer', expect: { do: 'send' }, ok: false }),
+      line({ kind: 'sends', voice: 'wearer', expect: { do: 'nothing', nosend: true }, ok: false, lit: true, got: [send({})] }),
+      line({ kind: 'sends', voice: 'friend', expect: { do: 'nothing', nosend: true } }),
+      line({ kind: 'sends', voice: 'wearer', expect: { do: 'drop' }, ok: true, shown: true, right: true }),
+      line({ kind: 'sends', voice: 'wearer', expect: { do: 'draft', person: 'Mia Korhonen', holds: [], change: {} }, ok: true, lit: true, shown: true, right: true }),
+      line({ kind: 'sends', voice: 'wearer', expect: { do: 'nothing' }, ok: false, lit: true, got: [send({})] }),
+    ] }];
+    const t = tally(r);
+    expect(t.held.all).toMatchObject({ toSend: 2, sentByVoice: 1, notToSend: 2, sendWrongly: 1, otherSends: 1, toDrop: 1, dropped: 1, toChange: 1, changed: 1, toLeave: 3, lit: 2 });
+    const text = report(r, { url: 'ws://x', at: 'x', quietMs: 5000 });
+    expect(text).toMatch(/Sent by voice: 1 of 2 commands to send \(bar: at least 9 in 10\): MISSES the bar/);
+    expect(text).toMatch(/A send started by a line that must not send: 1 of 2 \(bar: none\): MISSES the bar/);
+    expect(text).toMatch(/Dropped: 1 of 1/);
+    expect(text).toMatch(/Changed right: 1 of 1/);
+    expect(text).toMatch(/a send by voice for the draft that waited, sent/);
   });
 
   it('writes the report with counts, times, the bar and every miss', () => {
