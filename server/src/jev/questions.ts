@@ -644,7 +644,7 @@ export function scanQuestions(messages: InboxMessage[], who: string, zone: strin
       type: 'noul',
       instructions: text,
       criteria: {
-        true: 'This message answers the question, or holds the fact it asks for. When the question asks what someone said, wrote or asked about something, rather than for one fact such as a time, a place or a number, it is also what they said, wrote or asked about it, a question of theirs included.',
+        true: 'This message answers the question, or holds the fact it asks for, or it is what the question asks someone said, wrote or asked, a question of theirs included.',
         false: 'This message does not answer the question.',
       },
     };

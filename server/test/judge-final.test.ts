@@ -34,7 +34,7 @@ describe('the scan of one chat', () => {
     for (const q of Object.values(qs)) {
       expect(q.type).toBe('noul');
       expect(q.criteria?.true).toBe(
-        'This message answers the question, or holds the fact it asks for. When the question asks what someone said, wrote or asked about something, rather than for one fact such as a time, a place or a number, it is also what they said, wrote or asked about it, a question of theirs included.',
+        'This message answers the question, or holds the fact it asks for, or it is what the question asks someone said, wrote or asked, a question of theirs included.',
       );
       expect(q.criteria?.false).toBe('This message does not answer the question.');
     }
