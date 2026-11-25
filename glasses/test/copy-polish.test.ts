@@ -7,7 +7,7 @@ import { createRenderer, pretextMeasure, wordsShown } from '../src/renderer';
 import { DARK, motionFor, screenFor } from '../src/screens';
 import { createStage } from '../src/stage';
 import { AWAKE_MS, createTour, sayBoxes, SENT_ON_MS, type TourLook } from '../src/tour';
-import { CORNER } from '../src/tour-copy';
+import { CHROME, CORNER, HOLD_LINE, P4_QUIET, PHONE, PROMPT, STAGE } from '../src/tour-copy';
 import type { Art, Card, Page, TrailEntry } from '../src/types';
 import { TOUR_FRAMES } from '../src/yard';
 import { fakeClock } from './fake-clock';
@@ -485,5 +485,22 @@ describe("the tour's corner box and the lines under a draft, by the lens's own m
     expect(u.text.startsWith('└  …')).toBe(true);
     expect(u.text.endsWith('how far away is the moon?')).toBe(true);
     expect(8 + pretextMeasure.width(u.text)).toBeLessThanOrEqual(corner.x - 8);
+  });
+});
+
+describe("the tour's copy, in Fidget's own voice", () => {
+  it('G8b asks for the tap or the words to send in the first person, as the lens box beside it does', () => {
+    expect(PHONE.G8b.line).toBe('Tap, or just tell me to send it.');
+    expect(CORNER.same.join(' ')).toBe('Tap again, or just tell me to send it.');
+  });
+
+  it('never speaks of him as he or him, on the phone or on the lens', () => {
+    const lines = [
+      ...Object.values(PHONE).flatMap((s) => [s.line, s.quiet ?? '', s.action ?? '', s.second ?? '']),
+      ...Object.values(P4_QUIET), ...Object.values(HOLD_LINE), ...Object.values(CHROME), ...Object.values(PROMPT),
+      ...Object.values(STAGE).flat(), ...Object.values(CORNER).flatMap((v) => ('always' in v ? [...v.always, ...v.hold] : [...v])),
+    ];
+    expect(lines.length).toBeGreaterThan(60);
+    expect(lines.filter((l) => /\b(he|him|his)\b/i.test(l))).toEqual([]);
   });
 });

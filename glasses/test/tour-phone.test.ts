@@ -75,7 +75,7 @@ describe('the copy', () => {
       G5: { line: 'Say it out loud.', field: "Tell Mia I'm ten minutes late.", action: 'Say it for me' },
       G6: { line: 'Tap your temple to send.', quiet: 'Only your voice writes, and only you can send.', action: 'Tap for me' },
       G8: { line: 'Mia wrote back. Answer her out loud.', action: 'Answer for me', second: 'Swipe for me' },
-      G8b: { line: 'Tap, or just tell him to send it.', action: 'Tap for me' },
+      G8b: { line: 'Tap, or just tell me to send it.', action: 'Tap for me' },
       G9: { line: 'Ask me about a message.', field: 'What did Sophia say about the venue?', action: 'Ask it for me' },
       G10: { line: 'Tap your temple to see her message.', action: 'Tap for me' },
       G12: { line: 'Ask anything out loud. No name needed.', field: 'How far away is the moon?', action: 'Ask it for me' },
