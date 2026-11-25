@@ -428,9 +428,9 @@ function dropsQuestion(draft: { name: string; text: string }): JevQuestion {
   };
 }
 
-/** For a half-said line: who it means, and whether it is for Fidget. */
+/** For a half-said line: who it means, whether it is for Fidget, and whether it is a question (last-rules: asks). */
 export function partialQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
-  return { person: personQuestion(people), for_fidget: forFidgetQuestion(true) };
+  return { person: personQuestion(people), for_fidget: forFidgetQuestion(true), asks: ASKS_QUESTION };
 }
 
 /**
@@ -467,6 +467,23 @@ export function judgeQuestions(
 }
 
 // ---- a question caught while the wearer keeps talking ----
+
+/** asks' bar, found by probing the judge alone (bench/README.md, "The last word rules"). */
+export const ASKS_BAR = 0.5;
+
+/**
+ * For words still coming in, asked in the call that looks for where a question ends and in the early pick: whether they are a
+ * question, rather than a message to write or send, a request or a remark. Only a question is taken before the pause, and only for
+ * one is the chat searched before the line ends (last-rules: in place of a list of question words and a question mark).
+ */
+export const ASKS_QUESTION: JevQuestion = {
+  type: 'noul',
+  instructions: 'The viewer is still talking, and the line is what speech to text has heard so far. Is the viewer asking a question, of the assistant about their messages or about the world, rather than having the assistant write or send a message, asking for something else, or making a remark?',
+  criteria: {
+    true: 'The words so far are, or open with, a question: what someone wrote or said, a fact from the viewer\'s messages, or a question about the world, as in "Where did Ben say we meet" or "How tall is the tower in Pisa", even when other talk follows it.',
+    false: 'A message for the assistant to write or send, even one put as a question, as in "Can you text Ben that I\'m late"; a request to do something; a remark, a story or thinking aloud; or a question to someone nearby about themselves or the here and now, as in "Are you cold?".',
+  },
+};
 
 /** For words still coming in: which of the newest word ends closes a complete question. Option w{k} is the first k words. */
 export function cutQuestion(words: string[]): JevQuestion {

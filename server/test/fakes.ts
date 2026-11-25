@@ -57,7 +57,7 @@ export function recorder(): { events: ServerEvent[]; emit: (e: ServerEvent) => v
 
 /** Person values are chat ids ('s_mia') or 'none'. Scan maps a message text to its score; the rest score 0.1. */
 export interface JevScript {
-  partial?: { for_fidget: number; person: string };
+  partial?: { for_fidget: number; person: string; asks?: number };   // asks: the words so far are a question (last-rules; 0.9 when left out)
   // about: 'fact', and named, answerable, same_talk, follows, replies, edits and pledge 0.1, when left out
   judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number; replies?: number; edits?: number; pledge?: number }
     & { sends?: number; drops?: number }   // sends and drops: 0.1 when left out
@@ -67,7 +67,7 @@ export interface JevScript {
   again?: Record<string, number>;       // a new promise, by an open promise's text: whether it is that one again (0.1 when left out)
   failAgain?: boolean;                   // jevFetch only: the call that asks whether a promise is an open one again fails
   scan?: Record<string, number>;
-  cut?: { at: string; p: number };   // words still coming in: the question that ends at these words, picked with p
+  cut?: { at: string; p: number; asks?: number };   // words still coming in: the question that ends at these words, picked with p; asks as in partial
   continues?: number;                // a line after a question taken early: whether it carries that question on (default 0.1)
   holdJudge?: boolean;   // the judge call waits for release()
   holdLine?: string;     // jevFetch only: a judge call whose line holds this text waits for release()
@@ -93,7 +93,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     const q = questions.cut;
     const c = script.cut;
     const key = c && q.type === 'choice' ? Object.keys(q.criteria).find((k) => k !== 'none' && q.criteria[k].includes(quoted(c.at))) : undefined;
-    return { cut: key && c ? { choice: key, confidence: c.p, probabilities: { [key]: c.p, none: 1 - c.p } } : pick('none') };
+    return { cut: key && c ? { choice: key, confidence: c.p, probabilities: { [key]: c.p, none: 1 - c.p } } : pick('none'), asks: { noul: c?.asks ?? 0.9 } };
   }
   if ('m0' in questions) {
     const out: Record<string, unknown> = {};
@@ -127,7 +127,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
-  return { for_fidget: { noul: p.for_fidget }, person: personAnswer(questions.person, p.person) };
+  return { for_fidget: { noul: p.for_fidget }, person: personAnswer(questions.person, p.person), ...('asks' in questions ? { asks: { noul: p.asks ?? 0.9 } } : {}) };
 }
 
 export interface JevCall { state: Record<string, unknown>; questions: Record<string, JevQuestion> }
