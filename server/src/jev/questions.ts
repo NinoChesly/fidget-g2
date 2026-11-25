@@ -176,7 +176,7 @@ const ANSWERABLE_QUESTION: JevQuestion = {
   instructions: 'Is the line a question or a request about the world in general, rather than about the speaker, the people around them or the here and now?',
   criteria: {
     true: 'A question or a request for something anyone could look up or work out: a date, a number, a distance, a place, a name, who made something, a word, its meaning, spelling, synonym or translation, a conversion or a sum, the time difference between two places, or how something is generally done.',
-    false: 'Not a question or a request for knowledge, or one about the speaker, the people around them, their plans, things or messages, or the here and now, such as the time, the weather, opening hours, scores or where something is. Asking a person nearby to do something is not one.',
+    false: 'Not a question or a request for knowledge, or one about the speaker, the people around them, their plans, things or messages, or the here and now, such as the time, the weather, opening hours, scores or where something is. Asking a person nearby to do something, or what they think, feel or would do ("Do you think ...?", "..., you reckon?"), is not one.',
   },
 };
 
@@ -193,10 +193,10 @@ const SAME_TALK_QUESTION: JevQuestion = {
 function followsQuestion(before: { question: string; answer: string }): JevQuestion {
   return {
     type: 'noul',
-    instructions: `A moment ago the assistant was asked ${quoted(before.question)} and answered ${quoted(before.answer)}. Does the line follow on from that question, asking more about the same thing or the same question about something else, as in "And who directed it?" or "What about Spain?"?`,
+    instructions: `A moment ago the assistant was asked ${quoted(before.question)} and answered ${quoted(before.answer)}. Does the line follow on from that question, asking more about the same thing or the same question about something else, as in "And who directed it?", "What about Spain?" or, after a translation, "And thank you"?`,
     criteria: {
-      true: 'The line asks more about the same thing, asks the same question about something else, or asks why or how about the answer, and needs that question to be understood.',
-      false: 'The line makes sense on its own and is about something else, or it is not a question. Doubting or reacting to what someone said, as in "Are you sure?" or "Really?", is not asking more.',
+      true: 'The line asks more about the same thing, asks the same question about something else, or asks why or how about the answer, and needs that question to be understood. After a translation, a bare word or phrase on its own asks for its translation too, even one that sounds like a greeting or a farewell. Asking which one of the things the answer counted or listed is asking more too.',
+      false: 'The line makes sense on its own and is about something else, or it is not a question. Doubting or reacting to what someone said, as in "Are you sure?" or "Really?", is not asking more. Nor is asking a person what they think, feel or would do, as in "Do you think ...?", "..., you reckon?" or "Would you ...?": that is put to the people there, not to the assistant.',
     },
   };
 }

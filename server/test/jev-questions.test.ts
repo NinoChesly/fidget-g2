@@ -95,6 +95,15 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.instructions).toContain('And who directed it?');
     expect(q.instructions).toContain('What about Spain?');
     expect((q.criteria as Record<string, string>).false).toContain('Are you sure?');
+    // A friend's question of opinion just after a whisper is put to the people there; a bare phrase after a translation asks for it too.
+    expect((q.criteria as Record<string, string>).false).toContain('Nor is asking a person what they think, feel or would do');
+    expect((q.criteria as Record<string, string>).true).toContain('After a translation, a bare word or phrase on its own asks for its translation too');
+    expect((q.criteria as Record<string, string>).true).toContain('Asking which one of the things the answer counted or listed is asking more too.');
+    expect(q.instructions).toContain('after a translation, "And thank you"');
+  });
+
+  it('does not count asking a person what they think as a question about the world', () => {
+    expect((judgeQuestions(PEOPLE).answerable.criteria as Record<string, string>).false).toContain('or what they think, feel or would do ("Do you think ...?", "..., you reckon?"), is not one.');
   });
 
   it('asks what a question is about: one fact, what is new with one person, the whole inbox, or the world', () => {
