@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { TALK_KEEP_MS } from '../src/engine/talk';
+import { writerChat } from '../src/engine/turn';
+import type { InboxMessage } from '../src/inbox/types';
 import { MAX_LOOKS } from '../src/writer/claude';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -52,5 +55,21 @@ describe('the docs', () => {
     expect(how).toContain('Claude, one read-only tool (a look in another chat): one line');
     expect(how).toContain(`It has one tool, a read-only look that searches one other chat of yours for what a message needs, at most ${SPELLED[MAX_LOOKS]} looks for a message, and what comes back is quoted as data.`);
     expect(how).toContain('No tool sends, changes or drops anything, and nothing goes out until you tap or tell him to send it.');
+  });
+
+  it('give a message\'s writer the chat as the code reads it, and the talk the session keeps', () => {
+    const now = new Date('2026-11-25T15:00:00Z');
+    const ago = (days: number, i: number) => new Date(now.getTime() - days * 86_400_000 - i * 1_000).toISOString();
+    const read = (n: number, days: number, text?: string): InboxMessage[] =>   // newest first, as the inbox reads a chat
+      Array.from({ length: n }, (_, i) => ({ id: `m${i}`, mine: i % 2 === 1, from: 'Mia Korhonen', text: text ?? `line ${i}`, at: ago(days, i) }));
+    const most = writerChat(read(100, 0), now).length;
+    const days = Array.from({ length: 60 }, (_, d) => d + 1)
+      .find((d) => writerChat(read(1, d - 0.01), now).length === 1 && writerChat(read(1, d + 0.01), now).length === 0);
+    const chars = (writerChat(read(20, 0, 'x'.repeat(1_000)), now).length * 1_000).toLocaleString('en-GB');
+    const reply = part(readme, '## How it works').split('\n').find((line) => line.startsWith('- **A reply he suggests.**')) ?? '';
+    expect(reply).toContain(`its messages of the last ${days} days, at most ${most}, cut from the oldest past about ${chars} characters`);
+    expect(reply).toContain(`the last ${TALK_KEEP_MS / 1_000} seconds of talk, the open promises with her, and a look in another chat`);
+    expect(reply).toContain('Claude names which of their messages each draft answers: the lens shows those above it.');
+    expect(reply).not.toMatch(/last six messages|their newest message/);
   });
 });
