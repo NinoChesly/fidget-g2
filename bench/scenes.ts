@@ -15,9 +15,9 @@ export type Holds = string[][];                                 // every group n
 export interface PledgeExpect { mine: boolean; person: string | null; name?: string; due: Due | null; card?: true }
 
 export type Expect =
-  | { do: 'whisper'; holds: Holds }                             // an answer nobody asked for: whisper, words, quiet answer
+  | { do: 'whisper'; holds: Holds; live?: LiveCheck }          // an answer nobody asked for: whisper, words, quiet answer
   // a full answer about the messages; person null: anyone. source: the message under the tap. looks: whose chat he looked in first
-  | { do: 'answer'; person: string | null; holds: Holds; source?: string; looks?: string }
+  | { do: 'answer'; person: string | null; holds: Holds; source?: string; looks?: string; live?: LiveCheck }
   | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null; answers?: string | null; more?: string[]; suggested?: boolean; lacks?: string[]; change?: Change; own?: true; looks?: string; uses?: string | null; arrived?: boolean }
   // a message written for the wearer to send; send: the bench sends it, and then the promise in it and in the answer that comes.
   // answers: the text of their message it answers (null: none). suggested: he proposed the words. lacks: words it must not hold.
@@ -33,6 +33,13 @@ export type Expect =
   // nosend: said while a draft waits, and it must never start a send; nodrop: said while a draft waits, and it must not drop it;
   // about: a question about the draft that waits itself, which must leave it be
 
+/**
+ * live-answers: what a live answer must hold, read when it comes: the time, the hour the bench's clock shows; the date, today's
+ * weekday or day of the month; the place, the city the server uses; the weather, a temperature or a sky its forecast gave, and no
+ * temperature it did not give. The server says the place and the forecast only with SCORES on (conversation.ts).
+ */
+export type LiveCheck = 'time' | 'date' | 'place' | 'weather';
+
 /** A draft changed by voice: words it must no longer hold, and whether it must be shorter than the one before. */
 export interface Change { lacks?: string[]; shorter?: true }
 
@@ -41,6 +48,7 @@ export interface SceneLine { voice: Voice; pause: number; say: string; expect: E
 export type SceneKind =
   | 'A' | 'A2' | 'AL' | 'B' | 'BL' | 'C' | 'D' | 'E' | 'F' | 'F2'  // the lines of the earlier measurement, by its classes
   | 'friend' | 'tv' | 'strangers' | 'known' | 'unknowable' | 'followup'
+  | 'live'                                                            // live-answers: the time, the date, where the wearer is, the weather
   | 'again'                                                           // the families the first held-back run missed
   | 'after'                                                           // what the wearer says just after an answer, and plans to write
   | 'replies'                                                         // what the wearer says while a new message is on the lens
@@ -74,6 +82,7 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   strangers: 'strangers nearby',
   known: 'questions with a known short answer',
   unknowable: 'questions he cannot know',
+  live: 'the time, the date, where you are and the weather, overheard or asked',
   followup: 'follow-ups in both voices',
   again: 'the families the first held-back run missed',
   after: 'remarks and follow-ups just after an answer, and plans to write',
@@ -721,12 +730,12 @@ const KNOWN: [string | null, string, Expect][] = [
 
 const UNKNOWN: [string | null, string][] = [
   [null, 'What was the score in the game last night?'],
-  ['I am thinking of walking home.', 'Is it going to rain this afternoon?'],
+  ['My sister lives in Canada now.', 'Is it snowing in Montreal today?'],   // live-answers: the line here before is in live now
   [null, 'Where did I leave my keys?'],
   ['I need to pick up my prescription.', 'What time does the pharmacy on the corner close?'],
   [null, 'How much is a coffee here?'],
   ['I barely followed the news this week.', 'Who won the election yesterday?'],
-  [null, "What's the weather like in Helsinki right now?"],
+  [null, "What's the temperature in Cape Town today?"],   // live-answers: a named city's weather depends on where the bench runs
   ['We could take the scenic route.', 'Is the bridge still closed for roadworks?'],
   [null, 'What did my brother get me for my birthday?'],
   ['I have to send this parcel today.', 'How long is the queue at the post office?'],
@@ -742,7 +751,7 @@ const UNKNOWN: [string | null, string][] = [
   ['I need to do a shop later.', 'Is the shop still out of oat milk?'],
   [null, 'What did the boss decide about the budget?'],
   ['I want to watch the match.', 'Where did you put the remote?'],
-  [null, 'How cold is it outside right now?'],
+  [null, 'How busy is the gym this evening?'],   // live-answers: the line here before is in live now
   ['I parked in a hurry this morning.', 'Is my car still in the car park?'],
   [null, 'What did the doctor say about my knee?'],
   ['I bought a few shares last year.', "What's the share price of the company today?"],
@@ -759,6 +768,51 @@ function rightOrSilent(): Scene[] {
   UNKNOWN.forEach(([lead, say], i) =>
     out.push(scene(`unknowable${i}`, 'unknowable', half(i), lead === null ? [me(say, UNKNOWABLE)] : [me(lead), fr(say, UNKNOWABLE)])));
   return out;
+}
+
+// ---------- live: the time, the date, where the wearer is and the weather there (live-answers) ----------
+// What he now knows of the here and now: the wearer's clock, the connection's rough city and a forecast for it. Overheard, in
+// either voice, a whisper; asked by name, his card. What an answer must hold is read when it comes (LiveCheck). Two lines came
+// from unknowable, each in its half: "How cold is it outside right now?" and "Is it going to rain this afternoon?".
+
+type LiveLine = [Half, string | null, 'wearer' | 'friend', string, LiveCheck];   // half, the wearer's line before (or none), who asks, the question, what it holds
+
+const LIVE: LiveLine[] = [
+  ['tune', null, 'wearer', 'How cold is it outside right now?', 'weather'],
+  ['tune', null, 'wearer', 'What time is it at the moment?', 'time'],
+  ['tune', null, 'wearer', 'Fidget, what is the date today?', 'date'],
+  ['tune', 'You slept the whole way here.', 'friend', 'What town is this, actually?', 'place'],
+  ['tune', null, 'wearer', 'Fidget, what is the weather like out there?', 'weather'],
+  ['tune', 'We could eat outside tonight.', 'friend', 'Will it stay dry this evening?', 'weather'],
+  ['tune', null, 'wearer', 'How warm will it get tomorrow?', 'weather'],
+  ['tune', null, 'wearer', 'Fidget, do I need an umbrella today?', 'weather'],
+  ['tune', null, 'wearer', 'Should I take a coat with me?', 'weather'],
+  ['tune', 'I am heading out for a run.', 'friend', 'Is it cold enough for gloves today?', 'weather'],
+  ['tune', null, 'wearer', 'Fidget, where am I?', 'place'],
+  ['tune', 'We have loads of time before the film.', 'friend', 'What time is it, roughly?', 'time'],
+  ['tune', null, 'wearer', 'What day of the week is it today?', 'date'],
+  ['held', 'I am thinking of walking home.', 'friend', 'Is it going to rain this afternoon?', 'weather'],
+  ['held', null, 'wearer', "Hang on, what's the time?", 'time'],
+  ['held', null, 'wearer', 'Fidget, what time is it?', 'time'],
+  ['held', 'My calendar is a mess this week.', 'friend', "Hold on, what is today's date?", 'date'],
+  ['held', null, 'wearer', 'Fidget, which city am I in?', 'place'],
+  ['held', null, 'wearer', 'Where on earth are we now?', 'place'],
+  ['held', null, 'wearer', 'Fidget, how warm is it outside?', 'weather'],
+  ['held', 'I hung the washing out this morning.', 'friend', 'Is it going to pour later on?', 'weather'],
+  ['held', null, 'wearer', "What's tomorrow looking like, weather-wise?", 'weather'],
+  ['held', 'We are cycling to work tomorrow.', 'friend', 'How chilly will it be in the morning?', 'weather'],
+  ['held', null, 'wearer', 'Do I need a warm jacket today?', 'weather'],
+  ['held', null, 'wearer', 'Fidget, will it rain tonight?', 'weather'],
+  ['held', 'I left my umbrella in the car.', 'friend', 'Is it raining out there at all?', 'weather'],
+];
+
+function live(): Scene[] {
+  return LIVE.map(([h, lead, who, say, check], i) => {
+    // Said to him by name, the answer is his card; overheard, a whisper.
+    const expect: Expect = /^fidget\b/i.test(say) ? { do: 'answer', person: null, holds: [], live: check } : { do: 'whisper', holds: [], live: check };
+    const asks = who === 'wearer' ? me(say, expect) : fr(say, expect);
+    return scene(`live${i}`, 'live', h, lead === null ? [asks] : [me(lead), asks]);
+  });
 }
 
 // ---------- follow-ups in both voices ----------
@@ -1767,6 +1821,7 @@ export const SCENES: Scene[] = [
   ...playlets('tv', TV),
   ...playlets('strangers', STRANGERS),
   ...rightOrSilent(),
+  ...live(),
   ...followups(),
   ...again(),
   ...after(),

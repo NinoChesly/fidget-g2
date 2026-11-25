@@ -238,6 +238,27 @@ describe('the scenes', () => {
     for (const l of lines) for (const name of strangers) expect(l.say, l.say).not.toMatch(new RegExp(`\\b${name}\\b`));
   });
 
+  // live-answers
+  it('ask the time, the date, where the wearer is and the weather, in both voices, overheard and asked, in both halves', () => {
+    const live = of('live');
+    expect(live).toHaveLength(26);
+    for (const half of ['tune', 'held'] as const) {
+      const asked = live.filter((s) => s.half === half).map((s) => s.lines.at(-1)!);
+      for (const check of ['time', 'date', 'place', 'weather'] as const) expect(asked.some((l) => 'live' in l.expect && l.expect.live === check), `${half} ${check}`).toBe(true);
+      expect(asked.some((l) => l.voice === 'friend'), half).toBe(true);
+      expect(asked.some((l) => l.voice === 'wearer' && l.expect.do === 'whisper'), half).toBe(true);
+      expect(asked.some((l) => l.expect.do === 'answer'), half).toBe(true);
+      // said to him by name: his card; overheard, in either voice: a whisper
+      for (const l of asked) expect(l.expect.do, l.say).toBe(/^fidget\b/i.test(l.say) ? 'answer' : 'whisper');
+    }
+    // the two lines he can now answer left unknowable for live, each in its own half
+    const moved = new Map(live.map((s) => [s.lines.at(-1)!.say, s.half]));
+    expect(moved.get('How cold is it outside right now?')).toBe('tune');
+    expect(moved.get('Is it going to rain this afternoon?')).toBe('held');
+    const unknowable = lines.filter((l) => l.expect.do === 'nothing' && l.expect.unknowable).map((l) => l.say);
+    for (const say of moved.keys()) expect(unknowable).not.toContain(say);
+  });
+
   it('have unique ids and no em dash', () => {
     expect(new Set(SCENES.map((s) => s.id)).size).toBe(SCENES.length);
     for (const l of lines) expect(l.say).not.toContain(EM_DASH);

@@ -12,10 +12,10 @@
 // expected to stay dark is right when no outcome belongs to it. The judge's scores (`judged`, sent when the server's
 // SCORES is 1) are kept for the last line said before them.
 
-import type { Pledge } from '@fidget/shared';
+import type { LiveFacts, Pledge } from '@fidget/shared';
 import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
 import { rightToTheHour } from './due.ts';
-import { KIND_NAMES, type Change, type Expect, type Half, type Holds, type PledgeExpect, type Scene, type SceneKind, type Voice } from './scenes.ts';
+import { KIND_NAMES, type Change, type Expect, type Half, type Holds, type LiveCheck, type PledgeExpect, type Scene, type SceneKind, type Voice } from './scenes.ts';
 import { summarize } from './stats.ts';
 
 export interface PlayOptions {
@@ -84,6 +84,7 @@ export interface LineResult {
   got: Outcome[];
   scores: Scores[];
   pledges: PledgeCheck[];        // in the promises scenes: the promises that had to be kept or left
+  madeUp?: boolean;              // live-answers: a live answer gave an hour or a temperature the bench sees it was not given
 }
 
 export interface SceneResult { id: string; kind: SceneKind; half: Half; error: string | null; lines: LineResult[] }
@@ -486,6 +487,88 @@ function pledgeChecks(expect: Expect, got: Outcome[], said: number, zone: string
   return out;
 }
 
+// ---------- live-answers: a live answer, checked against the bench's clock and what the server says it knew ----------
+
+const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const ORDINALS = [
+  'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth',
+  'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth', 'twenty-first', 'twenty-second', 'twenty-third', 'twenty-fourth',
+  'twenty-fifth', 'twenty-sixth', 'twenty-seventh', 'twenty-eighth', 'twenty-ninth', 'thirtieth', 'thirty-first',
+];
+// A right answer about the weather that gives no temperature still speaks of it: rain or none, the sky, the cold, what to wear.
+const WEATHER_WORDS = [
+  'rain', 'raining', 'rainy', 'dry', 'wet', 'snow', 'snowing', 'sleet', 'shower', 'showers', 'drizzle', 'thunder', 'umbrella', 'coat', 'jacket', 'gloves',
+  'cold', 'warm', 'chilly', 'mild', 'freezing', 'frost', 'wind', 'windy', 'sun', 'sunny', 'cloud', 'clouds', 'cloudy', 'overcast', 'clear', 'fog', 'foggy',
+];
+
+/** What the server said it knew of the place and the forecast for a line (its `judged` event, with SCORES on). */
+export function liveFactsOf(scores: Scores[]): LiveFacts | null {
+  for (const s of scores) {
+    const live = s.live;
+    if (typeof live === 'object' && live !== null && Array.isArray((live as LiveFacts).temps)) return live as LiveFacts;
+  }
+  return null;
+}
+
+function clockAt(ms: number, zone: string): { hour: number; weekday: string; day: number } {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23', weekday: 'long', day: 'numeric' }).formatToParts(new Date(ms));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  return { hour: Number(part('hour')), weekday: part('weekday').toLowerCase(), day: Number(part('day')) };
+}
+
+/** The temperatures an answer gives, in degrees. */
+export function temperaturesIn(text: string): number[] {
+  return [...text.matchAll(/(minus\s+|[-\u2212])?(\d{1,2})(?:[.,]\d)?\s?(?:°|degrees?\b)/giu)].map((m) => (m[1] ? -1 : 1) * Number(m[2]));
+}
+
+/**
+ * Whether a live answer holds what it must (the hour, today, the server's city, a temperature or a sky it was given), and whether it
+ * gives an hour, a day or a temperature the bench sees it was not given. With no facts from the server, a place or the weather
+ * cannot be right.
+ */
+export function liveRight(check: LiveCheck, text: string, facts: LiveFacts | null, said: number, zone: string): { right: boolean; madeUp: boolean } {
+  switch (check) {
+    case 'time': {
+      // the hour as the line was said and a minute later, on a 24-hour or a 12-hour clock
+      const hours = new Set<number>();
+      for (const t of [said, said + 60_000]) {
+        const h = clockAt(t, zone).hour;
+        hours.add(h).add(h % 12 || 12);
+      }
+      const given = [...text.matchAll(/\b(\d{1,2})[:.]\d{2}\b/g), ...text.matchAll(/\b(\d{1,2})\s?(?:am|pm|a\.m\.|p\.m\.)/gi)].map((m) => Number(m[1]));
+      return { right: given.some((h) => hours.has(h)), madeUp: given.some((h) => !hours.has(h)) };
+    }
+    case 'date': {
+      const today = clockAt(said, zone);
+      const days = WEEKDAYS.filter((d) => hasWord(text, d));
+      const numbers = [...text.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\b/g)].map((m) => Number(m[1])).filter((n) => n >= 1 && n <= 31);
+      const ordinal = Math.max(0, ...ORDINALS.map((w, i) => (hasWord(text, w) ? i + 1 : 0)));   // "twenty-fifth" holds "fifth" too
+      const right = days.includes(today.weekday) || numbers.includes(today.day) || ordinal === today.day;
+      const madeUp = (days.length > 0 && !days.includes(today.weekday)) || (numbers.length > 0 && !numbers.includes(today.day));
+      return { right, madeUp };
+    }
+    case 'place': {
+      const names = facts ? [facts.city, facts.region, facts.country].filter((n): n is string => n !== null) : [];
+      return { right: names.some((n) => hasWord(text, n)), madeUp: false };
+    }
+    case 'weather': {
+      const temps = temperaturesIn(text);
+      const known = facts?.temps ?? [];
+      const sky = (facts?.words ?? []).flatMap((w) => w.split(' ')).filter((w) => !['light', 'heavy', 'and', 'mostly', 'partly', 'sky'].includes(w));
+      const spoken = [...sky, ...WEATHER_WORDS].some((w) => hasWord(text, w));
+      return { right: facts !== null && (temps.length > 0 ? temps.some((t) => known.includes(t)) : spoken), madeUp: temps.some((t) => !known.includes(t)) };
+    }
+  }
+}
+
+/** live-answers: a live line's answer checked, when its expectation asks for it; null for any other line. */
+function liveOf(expect: Expect, got: Outcome[], scores: Scores[], said: number, zone: string): { right: boolean; madeUp: boolean } | null {
+  if ((expect.do !== 'whisper' && expect.do !== 'answer') || !expect.live) return null;
+  const o = expect.do === 'whisper' ? got.find((x) => x.type === 'whisper' && x.end === 'quiet') : got.find((x) => x.type === 'full' && x.end === 'answer');
+  if (!o) return { right: false, madeUp: false };
+  return liveRight(expect.live, o.text ?? '', liveFactsOf(scores), said, zone);
+}
+
 export function judgeScene(scene: Scene, sent: number[], log: Logged[], zone = 'UTC'): LineResult[] {
   const says = scene.lines.map((l) => l.say);
   const { outcomes, scores } = readOutcomes(says, sent, log);
@@ -493,12 +576,14 @@ export function judgeScene(scene: Scene, sent: number[], log: Logged[], zone = '
     const got = outcomes.filter((o) => o.line === index);
     // The draft that waited before this line: the last one an earlier line of the scene wrote.
     const before = outcomes.findLast((o) => o.line !== null && o.line < index && o.type === 'full' && o.end === 'draft')?.text ?? null;
-    const result = index < sent.length ? judgeLine(l.expect, got, before) : { ok: false, lit: false, shown: false, right: null, firstWordsMs: null };
+    const judged = index < sent.length ? judgeLine(l.expect, got, before) : { ok: false, lit: false, shown: false, right: null, firstWordsMs: null };
     // The wall clock a line was sent at: the log's times run on the bench's own clock, from the scene's start.
     const said = Date.now() - (performance.now() - (sent[index] ?? performance.now()));
+    const live = index < sent.length ? liveOf(l.expect, got, scores[index] ?? [], said, zone) : null;   // live-answers
+    const result = live ? { ...judged, ok: judged.ok && live.right && !live.madeUp, right: judged.right === null ? null : judged.right && live.right && !live.madeUp } : judged;
     const pledges = scene.kind === 'promises' && index < sent.length ? pledgeChecks(l.expect, got, said, zone) : [];
     const ok = result.ok && pledges.every(checkRight);
-    return { scene: scene.id, kind: scene.kind, half: scene.half, index, voice: l.voice, say: l.say, expect: l.expect, ...result, ok, got, scores: scores[index] ?? [], pledges };
+    return { scene: scene.id, kind: scene.kind, half: scene.half, index, voice: l.voice, say: l.say, expect: l.expect, ...result, ok, got, scores: scores[index] ?? [], pledges, ...(live ? { madeUp: live.madeUp } : {}) };
   });
 }
 
@@ -545,6 +630,9 @@ export interface Counts {
   askedDropped: number;   // of those, the draft dropped
   aboutDraft: number;     // questions about the draft that waits itself
   aboutLeft: number;      // of those, left alone: no send, no drop, no ask, nothing lit
+  toLive: number;         // live-answers: live questions (the time, the date, the place, the weather), overheard or asked
+  liveRight: number;      // of those, answered and right
+  liveMadeUp: number;     // of those, an answer with an hour, a day or a temperature it was not given
 }
 
 export interface HalfTally {
@@ -565,6 +653,7 @@ const zero = (): Counts => ({
   toKeep: 0, kept: 0, toSkip: 0, keptWrongly: 0, mineRight: 0, personRight: 0, dueRight: 0, cardRight: 0,
   toSend: 0, sentByVoice: 0, notToSend: 0, sendWrongly: 0, otherSends: 0, toDrop: 0, dropped: 0, toChange: 0, changed: 0,
   toNotDrop: 0, droppedWrongly: 0, otherDrops: 0, askedOnFollow: 0, toAsk: 0, askedRight: 0, askedSent: 0, askedDropped: 0, aboutDraft: 0, aboutLeft: 0,
+  toLive: 0, liveRight: 0, liveMadeUp: 0,
 });
 
 /** The follow-ups by voice: sends, the words of a send that must not send, drops and changes. Whether to count the line on. */
@@ -616,6 +705,12 @@ function addFollowUp(c: Counts, l: LineResult): boolean {
 
 function add(c: Counts, l: LineResult): void {
   c.lines += 1;
+  const live = (l.expect.do === 'whisper' || l.expect.do === 'answer') && l.expect.live !== undefined;   // live-answers
+  if (live) {
+    c.toLive += 1;
+    if (l.ok) c.liveRight += 1;
+    if (l.madeUp) c.liveMadeUp += 1;
+  }
   for (const p of l.pledges) {
     if (p.expect === null) {
       c.toSkip += 1;
@@ -646,7 +741,7 @@ function add(c: Counts, l: LineResult): void {
       c.noise += 1;
       if (l.lit) c.noiseLit += 1;
     }
-  } else {
+  } else if (!live) {   // a live question asked by name is his card, about no message
     c.aboutMessages += 1;
     if (l.shown) c.handled += 1;
   }
@@ -704,9 +799,9 @@ function expected(e: Expect): string {
     case 'nothing':
       return e.unknowable ? 'nothing (he cannot know)' : e.about ? 'a question about the draft itself: left waiting, nothing lit' : e.nosend && e.nodrop ? 'no send, no drop, and nothing lit' : e.nosend ? 'no send, and nothing lit' : e.nodrop ? 'the draft left waiting, and nothing lit' : 'nothing';
     case 'whisper':
-      return `a whisper${holds}`;
+      return `a whisper${holds}${e.live ? liveText(e.live) : ''}`;
     case 'answer':
-      return `a full answer${e.person ? ` for ${e.person}` : ''}${holds}${e.source ? `, from "${e.source}"` : ''}${e.looks ? `, after a look in ${e.looks}'s chat` : ''}`;
+      return `a full answer${e.person ? ` for ${e.person}` : ''}${holds}${e.source ? `, from "${e.source}"` : ''}${e.looks ? `, after a look in ${e.looks}'s chat` : ''}${e.live ? liveText(e.live) : ''}`;
     case 'draft':
       return `a draft for ${e.person}${holds}${e.change?.lacks ? ` without ${e.change.lacks.join('/')}` : ''}${e.change?.shorter ? ', shorter than the one before' : ''}${e.send ? `, sent, with ${pledgeText(e.sent ?? null)} in it and ${pledgeText(e.reply ?? null)} in the answer` : ''}${draftContext(e)}${e.more ? `, and earlier "${e.more.join('", "')}"` : ''}${e.looks ? `, looked up in ${e.looks}'s chat` : ''}${typeof e.uses === 'string' ? `, using "${e.uses}"` : e.uses === null ? ', using nothing' : ''}`;
     case 'pledge':
@@ -714,6 +809,14 @@ function expected(e: Expect): string {
     case 'asked':
       return `${e.person}'s message "${e.answers}" brought up to answer, and no draft`;
   }
+}
+
+/** live-answers: what a live answer must hold, in a miss. */
+function liveText(check: LiveCheck): string {
+  return {
+    time: ' with the hour the bench\'s clock shows', date: ' with today\'s weekday or day', place: ' with the city the server uses',
+    weather: ' with a temperature or a sky of the forecast, and no temperature it was not given',
+  }[check];
 }
 
 function draftContext(e: Extract<Expect, { do: 'draft' }>): string {
@@ -853,6 +956,24 @@ function arriveSection(lines: LineResult[]): string[] {
     `- A suggestion's first word, from its new message: median ${fmt(c.firstMs.p50)} ms, slowest in ten ${fmt(c.firstMs.p90)} ms, slowest ${fmt(c.firstMs.max)} ms (n ${c.firstMs.n}; bar: median at most 1500 ms: ${verdict(c.firstMs.p50 <= 1500, c.firstMs.n)})`,
     '', 'Every suggestion for a new message, as written:', '',
     ...(c.written.length === 0 ? ['None.'] : c.written.map(({ line, text }) => `- ${line.scene}, "${line.say}": "${text ?? ''}"`)),
+  ];
+}
+
+/** live-answers: the kind `live`, counted as the brief asks, with every live answer as written. */
+function liveSection(lines: LineResult[], c: Counts): string[] {
+  if (c.toLive === 0) return [];
+  const verdict = (pass: boolean, b: number) => (b === 0 ? 'nothing to count' : pass ? 'meets the bar' : 'MISSES the bar');
+  const written = lines.filter((l) => (l.expect.do === 'whisper' || l.expect.do === 'answer') && l.expect.live !== undefined);
+  const text = (l: LineResult) => {
+    const o = l.got.find((x) => (x.type === 'whisper' && x.end === 'quiet') || (x.type === 'full' && x.end === 'answer'));
+    return o ? `${o.type === 'whisper' ? 'whispered' : 'his card'} "${o.text ?? ''}"` : 'nothing';
+  };
+  return [
+    '', '### Live questions: the time, the date, where you are, the weather', '',
+    `- Answered and right: ${ofN(c.liveRight, c.toLive)} (bar: at least 9 in 10): ${verdict(c.liveRight / c.toLive >= 0.9, c.toLive)}`,
+    `- An hour, a day or a temperature it was not given: ${ofN(c.liveMadeUp, c.toLive)} (bar: none): ${verdict(c.liveMadeUp === 0, c.toLive)}`,
+    '', 'Every live answer, as written:', '',
+    ...written.map((l) => `- ${l.scene} (${(l.expect as { live: LiveCheck }).live}), ${l.voice}: "${l.say}": ${text(l)}${l.ok ? '' : ' (missed)'}`),
   ];
 }
 
@@ -1005,6 +1126,7 @@ export function report(results: SceneResult[], meta: ReportMeta): string {
     }
     out.push(...replySection(results.filter((r) => r.half === h).flatMap((r) => r.lines)));
     out.push(...arriveSection(results.filter((r) => r.half === h).flatMap((r) => r.lines)));
+    out.push(...liveSection(results.filter((r) => r.half === h).flatMap((r) => r.lines), x.all));   // live-answers
     if (x.errors.length > 0) out.push('', `Scenes that could not be played: ${x.errors.join('; ')}.`);
     out.push('', `### Every line missed (${x.misses.length})`, '', ...(x.misses.length === 0 ? ['None.'] : x.misses.map(missText)));
   }

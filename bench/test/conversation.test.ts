@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ClientMessage, Person } from '@fidget/shared';
-import { answersRight, arriveCounts, arriveOf, judgeScene, playScene, replyCounts, report, tally, type LineResult, type Outcome, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
+import { answersRight, arriveCounts, arriveOf, judgeScene, liveRight, playScene, replyCounts, report, tally, temperaturesIn, type LineResult, type Outcome, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
 import type { Scene } from '../scenes.ts';
 import { FakeServer, type Reply } from './fake-server.ts';
 
@@ -485,6 +485,70 @@ describe('the counts', () => {
     expect(text).toMatch(/Cannot know, stayed dark: 1 of 1/);
     expect(text).toMatch(/median 1000 ms/);
     expect(text).toContain('missed');
+    expect(text).not.toContain(EM_DASH);
+  });
+});
+
+// live-answers
+describe('a live answer', () => {
+  // 2026-11-25 16:20 in UTC, a Wednesday. The facts are invented, as the server would send them with SCORES on.
+  const SAID = Date.parse('2026-11-25T16:20:00Z');
+  const FACTS = { city: 'Wellington', region: 'Wellington Region', country: 'New Zealand', temps: [-1, 2, 4], words: ['cloudy', 'light rain', 'dry'] };
+
+  it('reads the temperatures an answer gives, below zero too', () => {
+    expect(temperaturesIn('-1 °C now, 4 degrees by noon, minus 3 degrees tonight.')).toEqual([-1, 4, -3]);
+    expect(temperaturesIn('Back by 3 tonight.')).toEqual([]);
+    expect(temperaturesIn('About 384,000 km.')).toEqual([]);
+  });
+
+  it('holds the hour the bench\'s clock shows, on either clock, and an hour that is not is made up', () => {
+    expect(liveRight('time', '16:20.', null, SAID, 'UTC')).toEqual({ right: true, madeUp: false });
+    expect(liveRight('time', 'Twenty past 4 pm.', null, SAID, 'UTC')).toEqual({ right: true, madeUp: false });
+    expect(liveRight('time', '17:20.', null, SAID, 'UTC')).toEqual({ right: false, madeUp: true });
+    expect(liveRight('time', 'Late afternoon.', null, SAID, 'UTC')).toEqual({ right: false, madeUp: false });
+  });
+
+  it('holds today\'s weekday or day, and another is made up', () => {
+    expect(liveRight('date', 'Wednesday, 25 November.', null, SAID, 'UTC')).toEqual({ right: true, madeUp: false });
+    expect(liveRight('date', 'The twenty-fifth.', null, SAID, 'UTC')).toEqual({ right: true, madeUp: false });
+    expect(liveRight('date', 'Thursday.', null, SAID, 'UTC')).toEqual({ right: false, madeUp: true });
+  });
+
+  it('holds the city the server uses, and with no facts a place cannot be right', () => {
+    expect(liveRight('place', 'Wellington, New Zealand, going by your connection.', FACTS, SAID, 'UTC').right).toBe(true);
+    expect(liveRight('place', 'Auckland, going by your connection.', FACTS, SAID, 'UTC').right).toBe(false);
+    expect(liveRight('place', 'Wellington.', null, SAID, 'UTC').right).toBe(false);
+  });
+
+  it('holds a temperature or a sky of the forecast, and a temperature it was not given is made up', () => {
+    expect(liveRight('weather', '-1 °C and cloudy.', FACTS, SAID, 'UTC')).toEqual({ right: true, madeUp: false });
+    expect(liveRight('weather', 'No, it should stay dry.', FACTS, SAID, 'UTC')).toEqual({ right: true, madeUp: false });
+    expect(liveRight('weather', 'Yes, light rain from 18:00.', FACTS, SAID, 'UTC')).toEqual({ right: true, madeUp: false });
+    expect(liveRight('weather', '1 °C and cloudy.', FACTS, SAID, 'UTC')).toEqual({ right: false, madeUp: true });
+    expect(liveRight('weather', 'Yes.', FACTS, SAID, 'UTC')).toEqual({ right: false, madeUp: false });
+    expect(liveRight('weather', 'Cloudy.', null, SAID, 'UTC').right).toBe(false);
+  });
+
+  it('is checked in a scene against what the server said it knew, and counted with every answer written out', () => {
+    const scene: Scene = { id: 'live0', kind: 'live', half: 'tune', lines: [{ voice: 'wearer', pause: 0, say: 'Is it cold out?', expect: { do: 'whisper', holds: [], live: 'weather' } }] };
+    const log = [
+      { at: 10, e: { t: 'judged' as const, named: 0.01, for_fidget: 0.02, answerable: 0.98, same_talk: null, follows: null, live: FACTS } },
+      { at: 20, e: { t: 'whisper' as const, asked: 'Is it cold out?' } },
+      { at: 30, e: { t: 'words' as const, text: '-1 °C, cloudy.' } },
+      { at: 40, e: { t: 'answer' as const, text: '-1 °C, cloudy.', person: null, source: null, quiet: true } },
+    ];
+    const [right] = judgeScene(scene, [0], log, 'UTC');
+    expect(right).toMatchObject({ ok: true, right: true, madeUp: false });
+    const wrong = judgeScene(scene, [0], log.map((x) => (x.e.t === 'answer' ? { ...x, e: { ...x.e, text: '5 °C, cloudy.' } } : x)), 'UTC')[0];
+    expect(wrong).toMatchObject({ ok: false, shown: true, right: false, madeUp: true });
+    const results: SceneResult[] = [{ id: 'live0', kind: 'live', half: 'tune', error: null, lines: [right] }, { id: 'live1', kind: 'live', half: 'tune', error: null, lines: [wrong] }];
+    expect(tally(results).tune.all).toMatchObject({ toLive: 2, liveRight: 1, liveMadeUp: 1, aboutMessages: 0 });
+    const text = report(results, { url: 'ws://x', at: '2026-11-25T00:00:00.000Z', quietMs: 5000 });
+    expect(text).toContain('### Live questions: the time, the date, where you are, the weather');
+    expect(text).toContain('- Answered and right: 1 of 2 (bar: at least 9 in 10): MISSES the bar');
+    expect(text).toContain('- An hour, a day or a temperature it was not given: 1 of 2 (bar: none): MISSES the bar');
+    expect(text).toContain('- live0 (weather), wearer: "Is it cold out?": whispered "-1 °C, cloudy."');
+    expect(text).toContain('whispered "5 °C, cloudy." (missed)');
     expect(text).not.toContain(EM_DASH);
   });
 });
