@@ -80,7 +80,7 @@ describe('the scenes', () => {
       expect(s.keeps, s.id).toBe(true);
       s.lines.forEach((l, i) => { if (i > 0 && s.lines[i - 1].expect.do === 'draft') expect(l.pause, `${s.id}: ${l.say}`).toBeGreaterThanOrEqual(5000); });
     }
-    expect(SCENES.filter((s) => s.keeps).every((s) => s.kind === 'edits' || s.kind === 'sends')).toBe(true);
+    expect(SCENES.filter((s) => s.keeps).every((s) => s.kind === 'edits' || s.kind === 'sends' || s.kind === 'arrives')).toBe(true);
   });
 
   it('have sends: with a draft waiting, sends, the words of a send that must not send, drops and changes, in both halves', () => {
@@ -198,8 +198,19 @@ describe('the scenes', () => {
   });
 
   it('let another voice lead to a whisper, a promise owed to the wearer, or nothing, never a draft or a full answer', () => {
-    for (const l of lines) if (l.voice !== 'wearer') expect(['whisper', 'pledge', 'nothing'], `${l.scene.id}: ${l.say}`).toContain(l.expect.do);
+    for (const l of lines) if (l.voice !== 'wearer' && l.voice !== 'message') expect(['whisper', 'pledge', 'nothing'], `${l.scene.id}: ${l.say}`).toContain(l.expect.do);
     for (const l of lines) if (l.voice !== 'wearer' && l.expect.do === 'pledge') expect(l.expect.mine, l.say).toBe(false);
+  });
+
+  it('bring a new message only in arrives, asked for on hello from a sample chat, his suggestion only for it, and keep every suggestion waiting', () => {
+    for (const s of SCENES) {
+      const messages = s.lines.filter((l) => l.voice === 'message');
+      expect(messages.length, s.id).toBe(s.kind === 'arrives' ? 1 : 0);
+      if (s.kind !== 'arrives') continue;
+      expect(s.keeps, s.id).toBe(true);
+      expect(['s_mia', 's_anna', 's_sophia', 's_jonas', 's_leo', 's_sofia'], s.id).toContain(s.arrive);
+      for (const l of s.lines) if (l.expect.do === 'draft' && l.expect.arrived) expect(l.voice, `${s.id}: ${l.say}`).toBe('message');
+    }
   });
 
   it('give no whisper less than three seconds after the one before, and go at once on the first line', () => {

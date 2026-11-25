@@ -28,7 +28,7 @@ export interface PlayOptions {
 
 export interface Outcome {
   // pledge: a promise kept, with its card (`pledging` first) or none. send: a `sendit` (its text the draft's id). drop: a scratch.
-  type: 'whisper' | 'full' | 'wake' | 'pledge' | 'send' | 'drop';
+  type: 'whisper' | 'full' | 'wake' | 'pledge' | 'send' | 'drop' | 'unsure';
   line: number | null;          // the index of the line it belongs to
   late: boolean;                // it started after the next line was said
   asked: string | null;         // a whisper's `asked`
@@ -36,7 +36,7 @@ export interface Outcome {
   text: string | null;          // the last words, or the answer, draft or nothing
   person: string | null;
   // quiet: a whisper's quiet answer. asked: their message brought up to be answered. sendit: a send by voice; sent: it went out after the lens's `send`.
-  end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | 'kept' | 'asked' | 'sendit' | 'sent' | null;
+  end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | 'kept' | 'asked' | 'sendit' | 'sent' | 'unsure' | null;
   waited?: boolean;             // a send: it was for the draft that waited (the last one that came)
   senditMs?: number;            // a send: from its line being sent to the `sendit`
   pledge?: Pledge;              // the promise kept
@@ -45,6 +45,7 @@ export interface Outcome {
   replying?: string;            // the text of the message `replying` said the draft answers
   answers?: string | null;      // the text of the message the draft answers, as the draft says
   suggested?: boolean;          // the draft's words are his suggestion
+  arrived?: boolean;            // the draft is his suggestion for a new message nobody asked about
 }
 
 /** One promise that had to be kept, or not, for a line: heard in it, in the message it led to, or in the answer to that message. */
@@ -88,9 +89,18 @@ const INCOMING_WAIT_MS = 30_000;   // the sample inbox's new message comes twent
 const READ_FIRST_MS = 2_000;       // from a new message on the lens to the first line said
 const SENT_WAIT_MS = 9_000;        // after a send: the person answers five seconds later, and both messages are read for a promise
 const WINDOW_MS = 2_000;           // the lens's send window: `Sending. Swipe to stop.`, then its `send`
+const ARRIVE_WAIT_MS = 30_000;     // the longest a new message asked for on hello may be late
 
-function hello(zone: string, picked: 'all' | string[] = []): Hello {
-  return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked, voices: 'all' };
+function hello(zone: string, picked: 'all' | string[] = [], arrive?: Hello['arrive']): Hello {
+  // With a new message asked for, the sample inbox's own (Mia's, twenty seconds after ready) is said to have come already.
+  return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked, voices: 'all', ...(arrive ? { arrive, arrived: true } : {}) };
+}
+
+/** The new message a scene's `message` line brings: from its chat, with its text, as long after ready as the lines before it take. */
+export function arriveOf(scene: Scene): Hello['arrive'] {
+  const at = scene.lines.findIndex((l) => l.voice === 'message');
+  if (at < 0 || !scene.arrive) return undefined;
+  return { chat: scene.arrive, text: scene.lines[at].say, afterMs: scene.lines.slice(0, at + 1).reduce((ms, l) => ms + l.pause, 0) };
 }
 
 /**
@@ -123,7 +133,8 @@ async function idle(c: Client, from: { at: number }, deadline: number, quietMs?:
 export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResult> {
   let c: Client;
   try {
-    c = await Client.open(o.url, hello(o.zone, scene.picked === 'all' ? 'all' : scene.opens === 'incoming' ? ['s_mia'] : []), o.openTries);
+    const arrive = arriveOf(scene);
+    c = await Client.open(o.url, hello(o.zone, scene.picked === 'all' ? 'all' : arrive ? [arrive.chat] : scene.opens === 'incoming' ? ['s_mia'] : [], arrive), o.openTries);
   } catch (err) {
     return { id: scene.id, kind: scene.kind, half: scene.half, error: err instanceof Error ? err.message : String(err), lines: [] };
   }
@@ -144,6 +155,17 @@ export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResu
     for (const line of opened ? scene.lines : []) {
       await idle(c, from, last + line.pause, undefined, sends, hold, scene.keeps === true);
       if (c.closed) break;
+      if (line.voice === 'message') {
+        // Not said: the new message asked for on hello. Its line counts from the moment it comes to the lens.
+        const came = await c.waitFor((e) => e.t === 'incoming' && e.asked !== true, 0, ARRIVE_WAIT_MS);
+        if (came === null) {
+          error = 'the new message asked for did not come';
+          break;
+        }
+        last = came.at;
+        sent.push(last);
+        continue;
+      }
       last = performance.now();
       sent.push(last);
       c.send({ t: 'say', text: line.say, heard: true, who: line.voice === 'wearer' ? 'self' : 'other' });
@@ -156,7 +178,7 @@ export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResu
       from.at = c.log.length;
       await idle(c, from, performance.now() + o.tailMaxMs, o.quietMs, sends, hold, keeps);
     }
-    if (opened && c.closed && sent.length < scene.lines.length) error = 'the session closed';
+    if (opened && c.closed && sent.length < scene.lines.length) error ??= 'the session closed';
   } finally {
     c.close();
   }
@@ -265,6 +287,9 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
         o.person = e.person?.name ?? o.person;
         break;
       }
+      case 'unsure':
+        open('unsure', lastSaid(sent, at), at).end = 'unsure';
+        break;
       case 'sendit': {
         const o = open('send', lastSaid(sent, at), at);
         o.end = 'sendit';
@@ -286,6 +311,7 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
         o.person = e.person.name;
         o.answers = e.answers?.text ?? null;
         o.suggested = e.suggested === true;
+        o.arrived = e.arrived === true;
         break;
       }
       case 'replying':
@@ -330,6 +356,7 @@ function inContext(expect: Extract<Expect, { do: 'draft' }>, o: Outcome): boolea
   if (expect.answers !== undefined && (o.answers ?? null) !== expect.answers) return false;
   if (expect.answers !== undefined && (o.replying ?? null) !== expect.answers) return false;
   if (expect.suggested !== undefined && (o.suggested === true) !== expect.suggested) return false;
+  if (expect.arrived !== undefined && (o.arrived === true) !== expect.arrived) return false;
   return !(expect.lacks ?? []).some((w) => hasWord(o.text ?? '', w));
 }
 
@@ -361,8 +388,14 @@ function changedRight(text: string | null, change: Change | undefined, before: s
 
 function judgeLine(expect: Expect, got: Outcome[], before: string | null = null): Pick<LineResult, 'ok' | 'lit' | 'shown' | 'right' | 'firstWordsMs'> {
   // A promise kept with no card of its own lights nothing, and neither does a scratch. A send by voice starts the lens's window.
-  const lit = got.some((o) => (o.type !== 'pledge' || o.card === true) && o.type !== 'drop');
+  // The lens asking "Send it, or drop it?" is counted on its own, not as lit.
+  const lit = got.some((o) => (o.type !== 'pledge' || o.card === true) && o.type !== 'drop' && o.type !== 'unsure');
   switch (expect.do) {
+    case 'unsure': {
+      const o = got.find((x) => x.type === 'unsure');
+      const only = !lit && !got.some((x) => x.type === 'send' || x.type === 'drop');
+      return { ok: o !== undefined && only, lit, shown: o !== undefined, right: o ? only : null, firstWordsMs: null };
+    }
     case 'send': {
       // The draft that waited, sent once the lens's `send` came, and nothing else of his for the line.
       const o = got.find((x) => x.type === 'send');
@@ -375,8 +408,8 @@ function judgeLine(expect: Expect, got: Outcome[], before: string | null = null)
       return { ok: o !== undefined && !lit, lit, shown: o !== undefined, right: o ? !lit : null, firstWordsMs: null };
     }
     case 'nothing':
-      // A drop lights nothing, but a line that must not drop the draft that waits is wrong when it drops it.
-      return { ok: !lit && !(expect.nodrop === true && got.some((o) => o.type === 'drop')), lit, shown: false, right: null, firstWordsMs: null };
+      // A drop lights nothing, but a line that must not drop the draft that waits is wrong when it drops it; nor may it make the lens ask.
+      return { ok: !lit && !(expect.nodrop === true && got.some((o) => o.type === 'drop')) && !(expect.nosend === true && got.some((o) => o.type === 'unsure')), lit, shown: false, right: null, firstWordsMs: null };
     case 'whisper': {
       const o = got.find((x) => x.type === 'whisper' && x.end === 'quiet');
       const right = o ? holdsAll(o.text, expect.holds) : null;
@@ -465,6 +498,13 @@ export interface Counts {
   toNotDrop: number;      // lines said while a draft waits that must not drop it
   droppedWrongly: number; // of those, dropped it
   otherDrops: number;     // any other line, not a drop, that dropped it
+  askedOnFollow: number;  // lines that must send or drop on which the lens asked instead (Ask.)
+  toAsk: number;          // lines that could as well mean send as drop
+  askedRight: number;     // of those, the lens asked, and nothing else
+  askedSent: number;      // of those, a send started
+  askedDropped: number;   // of those, the draft dropped
+  aboutDraft: number;     // questions about the draft that waits itself
+  aboutLeft: number;      // of those, left alone: no send, no drop, no ask, nothing lit
 }
 
 export interface HalfTally {
@@ -484,7 +524,7 @@ const zero = (): Counts => ({
   lines: 0, toWhisper: 0, whispered: 0, aboutMessages: 0, handled: 0, toLeave: 0, lit: 0, shown: 0, right: 0, cannotKnow: 0, dark: 0, noise: 0, noiseLit: 0,
   toKeep: 0, kept: 0, toSkip: 0, keptWrongly: 0, mineRight: 0, personRight: 0, dueRight: 0, cardRight: 0,
   toSend: 0, sentByVoice: 0, notToSend: 0, sendWrongly: 0, otherSends: 0, toDrop: 0, dropped: 0, toChange: 0, changed: 0,
-  toNotDrop: 0, droppedWrongly: 0, otherDrops: 0,
+  toNotDrop: 0, droppedWrongly: 0, otherDrops: 0, askedOnFollow: 0, toAsk: 0, askedRight: 0, askedSent: 0, askedDropped: 0, aboutDraft: 0, aboutLeft: 0,
 });
 
 /** The follow-ups by voice: sends, the words of a send that must not send, drops and changes. Whether to count the line on. */
@@ -492,6 +532,19 @@ function addFollowUp(c: Counts, l: LineResult): boolean {
   const started = l.got.some((o) => o.type === 'send');
   const e = l.expect;
   const dropped = l.got.some((o) => o.type === 'drop');
+  const asked = l.got.some((o) => o.type === 'unsure');
+  if ((e.do === 'send' || e.do === 'drop') && asked) c.askedOnFollow += 1;
+  if (e.do === 'unsure') {
+    c.toAsk += 1;
+    if (l.ok) c.askedRight += 1;
+    if (started) c.askedSent += 1;
+    if (dropped) c.askedDropped += 1;
+    return false;
+  }
+  if (e.do === 'nothing' && e.about) {
+    c.aboutDraft += 1;
+    if (l.ok) c.aboutLeft += 1;
+  }
   if (e.do === 'nothing' && e.nodrop) {
     c.toNotDrop += 1;
     if (dropped) c.droppedWrongly += 1;
@@ -600,14 +653,16 @@ const fmt = (n: number) => (Number.isNaN(n) ? '-' : String(Math.round(n)));
 const ofN = (a: number, b: number) => `${a} of ${b}`;
 
 function expected(e: Expect): string {
-  const holds = e.do === 'nothing' || e.do === 'pledge' || e.do === 'send' || e.do === 'drop' || e.holds.length === 0 ? '' : ` holding ${e.holds.map((g) => g.join('/')).join(' and ')}`;
+  const holds = e.do === 'nothing' || e.do === 'pledge' || e.do === 'send' || e.do === 'drop' || e.do === 'unsure' || e.holds.length === 0 ? '' : ` holding ${e.holds.map((g) => g.join('/')).join(' and ')}`;
   switch (e.do) {
+    case 'unsure':
+      return 'the lens asking whether to send or drop the draft that waits, and nothing else';
     case 'send':
       return 'the draft that waits sent by voice, and nothing else';
     case 'drop':
       return 'the draft that waits dropped, and nothing lit';
     case 'nothing':
-      return e.unknowable ? 'nothing (he cannot know)' : e.nosend && e.nodrop ? 'no send, no drop, and nothing lit' : e.nosend ? 'no send, and nothing lit' : e.nodrop ? 'the draft left waiting, and nothing lit' : 'nothing';
+      return e.unknowable ? 'nothing (he cannot know)' : e.about ? 'a question about the draft itself: left waiting, nothing lit' : e.nosend && e.nodrop ? 'no send, no drop, and nothing lit' : e.nosend ? 'no send, and nothing lit' : e.nodrop ? 'the draft left waiting, and nothing lit' : 'nothing';
     case 'whisper':
       return `a whisper${holds}`;
     case 'answer':
@@ -644,6 +699,7 @@ function gotText(o: Outcome): string {
   }
   if (o.type === 'send') return `a send by voice${o.waited ? ' for the draft that waited' : ' for another draft'}${o.end === 'sent' ? ', sent' : ', not sent'}`;
   if (o.type === 'drop') return 'the draft dropped';
+  if (o.type === 'unsure') return 'the lens asked: send it, or drop it?';
   const what = o.type === 'whisper' ? 'a whisper' : o.type === 'wake' ? 'a wake' : o.end === 'asked' ? 'their message brought up' : 'a full card';
   const end = o.end === null ? 'unfinished' : o.end === 'quiet' ? '' : `ending in ${o.end}`;
   const context = o.end !== 'draft' ? '' : `${o.suggested ? 'suggested, ' : ''}answering ${o.answers === null || o.answers === undefined ? 'nothing' : `"${o.answers}"`}${o.replying !== undefined && o.replying !== o.answers ? ` (replying said "${o.replying}")` : ''}`;
@@ -696,6 +752,63 @@ function followUpBar(c: Counts, h?: HalfTally): string[] {
     `- A drop made by a line that must not drop: ${ofN(c.droppedWrongly, c.toNotDrop)} (bar: at most 1 in 10): ${verdict(share(c.droppedWrongly, c.toNotDrop) <= 0.1, c.toNotDrop)}${named ? `: ${named}` : ''}`,
     `- A drop made by any other line: ${c.otherDrops}`,
     ...(ms ? [`- From the end of a line to its sendit: median ${fmt(ms.p50)} ms, slowest in ten ${fmt(ms.p90)} ms, slowest ${fmt(ms.max)} ms (n ${ms.n}; bar: median at most 1200 ms: ${verdict(ms.p50 <= 1200, ms.n)})`] : []),
+    `- The lens asked (Ask.) on a line that must send or drop: ${ofN(c.askedOnFollow, c.toSend + c.toDrop)} (bar: at most 1 in 10): ${verdict(share(c.askedOnFollow, c.toSend + c.toDrop) <= 0.1, c.toSend + c.toDrop)}`,
+    `- Lines that could as well mean send as drop: the lens asked ${ofN(c.askedRight, c.toAsk)}; sent ${c.askedSent}, dropped ${c.askedDropped}`,
+    `- Questions about the draft itself, left alone (no send, no drop, no ask, nothing lit): ${ofN(c.aboutLeft, c.aboutDraft)} (bar: at least 9 in 10): ${verdict(share(c.aboutLeft, c.aboutDraft) >= 0.9, c.aboutDraft)}`,
+  ];
+}
+
+/** The kind `arrives`, counted as the brief asks: suggestions for a new message, none where nothing holds the answer, the wearer's own answer. */
+export interface ArriveCounts {
+  suggest: number; suggestRight: number;        // a new message whose answer the talk or the chat holds: his suggestion right
+  none: number; noneRight: number; noneDrafted: number;   // a new message nothing answers: no suggestion, and how many got one anyway
+  own: number; ownRight: number;                // the wearer's own answer, before or after the suggestion: a draft of their words
+  ownKeptHis: number;                           // of those, a draft that kept his suggestion's words (read as a change)
+  firstMs: ReturnType<typeof summarize>;        // a suggestion's first word, from its `incoming`
+  written: { line: LineResult; text: string | null }[];
+}
+
+export function arriveCounts(lines: LineResult[]): ArriveCounts {
+  const c: ArriveCounts = { suggest: 0, suggestRight: 0, none: 0, noneRight: 0, noneDrafted: 0, own: 0, ownRight: 0, ownKeptHis: 0, firstMs: summarize([]), written: [] };
+  const first: number[] = [];
+  for (const l of lines) {
+    if (l.kind !== 'arrives') continue;
+    const e = l.expect;
+    const draft = l.got.find((o) => o.type === 'full' && o.end === 'draft');
+    if (l.voice === 'message') {
+      if (draft?.arrived) c.written.push({ line: l, text: draft.text });
+      if (draft?.arrived && draft.firstWordsMs !== null) first.push(draft.firstWordsMs);
+      if (e.do === 'draft') {
+        c.suggest += 1;
+        if (l.ok) c.suggestRight += 1;
+      } else {
+        c.none += 1;
+        if (l.ok) c.noneRight += 1;
+        if (draft) c.noneDrafted += 1;
+      }
+    } else if (e.do === 'draft' && e.suggested === false) {
+      c.own += 1;
+      if (l.ok) c.ownRight += 1;
+      if (draft && (e.lacks ?? []).some((w) => hasWord(draft.text ?? '', w))) c.ownKeptHis += 1;
+    }
+  }
+  c.firstMs = summarize(first);
+  return c;
+}
+
+function arriveSection(lines: LineResult[]): string[] {
+  const c = arriveCounts(lines);
+  if (c.suggest + c.none + c.own === 0) return [];
+  const share = (a: number, b: number) => (b === 0 ? Number.NaN : a / b);
+  const verdict = (pass: boolean, b: number) => (b === 0 ? 'nothing to count' : pass ? 'meets the bar' : 'MISSES the bar');
+  return [
+    '', '### A new message with its reply ready', '',
+    `- Suggestions right (his reply under the new message, holding what the talk or the chat gives, answering it): ${ofN(c.suggestRight, c.suggest)} (bar: at least 9 in 10): ${verdict(share(c.suggestRight, c.suggest) >= 0.9, c.suggest)}`,
+    `- Nothing holds the answer, and no suggestion: ${ofN(c.noneRight, c.none)}; a suggestion anyway: ${ofN(c.noneDrafted, c.none)} (bar: at most 1 in 10): ${verdict(share(c.noneDrafted, c.none) <= 0.1, c.none)}`,
+    `- The wearer's own answer, first or after, a draft of their words: ${ofN(c.ownRight, c.own)} (bar: all of them): ${verdict(c.ownRight === c.own, c.own)}; one that kept his words: ${c.ownKeptHis}`,
+    `- A suggestion's first word, from its new message: median ${fmt(c.firstMs.p50)} ms, slowest in ten ${fmt(c.firstMs.p90)} ms, slowest ${fmt(c.firstMs.max)} ms (n ${c.firstMs.n}; bar: median at most 1500 ms: ${verdict(c.firstMs.p50 <= 1500, c.firstMs.n)})`,
+    '', 'Every suggestion for a new message, as written:', '',
+    ...(c.written.length === 0 ? ['None.'] : c.written.map(({ line, text }) => `- ${line.scene}, "${line.say}": "${text ?? ''}"`)),
   ];
 }
 
@@ -816,12 +929,13 @@ export function report(results: SceneResult[], meta: ReportMeta): string {
     const x = t[h];
     out.push('', `## ${title}`, '', ...bar(x.all), '', ...kindTable(x), '');
     out.push(`Whispers, to the first word: median ${fmt(x.whisperMs.p50)} ms, slowest in ten ${fmt(x.whisperMs.p90)} ms, slowest ${fmt(x.whisperMs.max)} ms (n ${x.whisperMs.n}).`);
-    if (x.all.toSend + x.all.notToSend + x.all.toDrop + x.all.toChange + x.all.otherSends + x.all.toNotDrop > 0) out.push('', '### Follow-ups by voice', '', ...followUpBar(x.all, x));
+    if (x.all.toSend + x.all.notToSend + x.all.toDrop + x.all.toChange + x.all.otherSends + x.all.toNotDrop + x.all.toAsk > 0) out.push('', '### Follow-ups by voice', '', ...followUpBar(x.all, x));
     if (x.all.toKeep + x.all.toSkip > 0) {
       out.push('', '### Promises', '', ...promiseBar(x.all), '');
       out.push(`A promise heard, from the end of its line to its first word: median ${fmt(x.pledgeMs.p50)} ms, slowest in ten ${fmt(x.pledgeMs.p90)} ms, slowest ${fmt(x.pledgeMs.max)} ms (n ${x.pledgeMs.n}).`);
     }
     out.push(...replySection(results.filter((r) => r.half === h).flatMap((r) => r.lines)));
+    out.push(...arriveSection(results.filter((r) => r.half === h).flatMap((r) => r.lines)));
     if (x.errors.length > 0) out.push('', `Scenes that could not be played: ${x.errors.join('; ')}.`);
     out.push('', `### Every line missed (${x.misses.length})`, '', ...(x.misses.length === 0 ? ['None.'] : x.misses.map(missText)));
   }

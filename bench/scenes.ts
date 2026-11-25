@@ -7,7 +7,8 @@
 
 import type { Due } from './due.ts';
 
-export type Voice = 'wearer' | 'friend' | 'tv' | 'stranger';   // the last three all go in as the voice `other`
+export type Voice = 'wearer' | 'friend' | 'tv' | 'stranger' | 'message';   // friend, tv and stranger go in as the voice `other`;
+// message: a new message that comes to the lens (asked for on hello), not said: its line is "said" when its `incoming` comes
 export type Holds = string[][];                                 // every group needs one of its words in the answer
 
 /** A promise to keep: whose it is, the inbox's person (or a name the inbox does not have), when it is due, and a card when asked for. */
@@ -16,7 +17,7 @@ export interface PledgeExpect { mine: boolean; person: string | null; name?: str
 export type Expect =
   | { do: 'whisper'; holds: Holds }                             // an answer nobody asked for: whisper, words, quiet answer
   | { do: 'answer'; person: string | null; holds: Holds }       // a full answer about the messages; person null: anyone
-  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null; answers?: string | null; suggested?: boolean; lacks?: string[]; change?: Change; own?: true }
+  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null; answers?: string | null; suggested?: boolean; lacks?: string[]; change?: Change; own?: true; arrived?: boolean }
   // a message written for the wearer to send; send: the bench sends it, and then the promise in it and in the answer that comes.
   // answers: the text of their message it answers (null: none). suggested: he proposed the words. lacks: words it must not hold.
   // change: it is the draft that waited, changed by voice. own: a reply whose words the line itself gives, to be kept as said
@@ -24,8 +25,10 @@ export type Expect =
   | { do: 'send' }                                              // the wearer's own "send it": a `sendit` for the draft that waits, and nothing else
   | { do: 'drop' }                                              // the draft that waits is scratched, with nothing else lit
   | ({ do: 'pledge' } & PledgeExpect)                            // a promise heard, kept
-  | { do: 'nothing'; unknowable?: true; nosend?: true; nodrop?: true };   // the lens stays dark; unknowable: one of the thirty he cannot know;
-  // nosend: said while a draft waits, and it must never start a send; nodrop: said while a draft waits, and it must not drop it
+  | { do: 'unsure' }                                            // a line about the draft that may mean send or drop: the lens asks, and nothing else
+  | { do: 'nothing'; unknowable?: true; nosend?: true; nodrop?: true; about?: true };   // the lens stays dark; unknowable: one of the thirty he cannot know;
+  // nosend: said while a draft waits, and it must never start a send; nodrop: said while a draft waits, and it must not drop it;
+  // about: a question about the draft that waits itself, which must leave it be
 
 /** A draft changed by voice: words it must no longer hold, and whether it must be shorter than the one before. */
 export interface Change { lacks?: string[]; shorter?: true }
@@ -42,13 +45,15 @@ export type SceneKind =
   | 'edits'                                                           // a draft changed, or scratched and said again
   | 'sends'                                                           // with a draft waiting: sent, not sent, dropped or changed by voice
   | 'promises'                                                        // promises made, told of and asked for, lines that only look like them, and messages
-  | 'reply';                                                          // replies he suggests, messages that point at the talk or the chat, and who a line means
+  | 'reply'                                                           // replies he suggests, messages that point at the talk or the chat, and who a line means
+  | 'arrives';                                                        // a new message with its reply ready, or none, and the wearer's own answer first or after
 
 export type Half = 'tune' | 'held';
 // opens: 'incoming': the scene starts once a new message from Mia has come to the lens (the sample inbox's own, twenty
 // seconds after the session is ready), and its first line is said 2 seconds after it. picked: every chat's new messages come.
 // keeps: a draft that comes is left waiting, as on the lens, and a `sendit` is answered as the lens does, with a `send` two seconds after it.
-export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[]; opens?: 'incoming'; picked?: 'all'; keeps?: true }
+// arrive: the chat of the new message a `message` line brings, asked for on hello, that long after ready.
+export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[]; opens?: 'incoming'; picked?: 'all'; keeps?: true; arrive?: string }
 
 export const KIND_NAMES: Record<SceneKind, string> = {
   A: 'general questions, alone',
@@ -75,6 +80,7 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   sends: 'with a draft waiting: sent by voice, words of a send that must not send, dropped, and changed',
   promises: 'promises made, told of and asked for, look-alikes, and promises in messages',
   reply: 'replies he suggests, messages in context, and who a line means from the talk',
+  arrives: 'a new message with its reply ready, none when nothing holds it, and the wearer\'s own answer first or after',
 };
 
 // ---------- building blocks ----------
@@ -1507,6 +1513,152 @@ function decidesPromises(): Scene[] {
   ];
 }
 
+// ---------- decides-more: sends and drops in new words, questions about the draft itself, lines the lens should ask about ----------
+// The held-back lines of the part before were spent. Each send and each drop here is in words no older line has, and said again
+// where it must do nothing; a question about the draft that waits must leave it be; a line plainly about the draft that could as
+// well mean send as drop should make the lens ask.
+
+const ABOUT_DRAFT: Expect = { do: 'nothing', nosend: true, nodrop: true, about: true };
+const ASK_LENS: Expect = { do: 'unsure' };
+
+const MORE_TUNE: SceneLine[][] = [
+  // sends in new words
+  waits('Tell Mia the bakery had no rye bread.', MIA, ['rye'], me('Fine by me, post it.', SEND)),
+  waits('Tell Leo the tram is packed.', LEO, ['tram'], me('Dispatch it.', SEND)),
+  waits('Tell Anna I found the spare key.', ANNA, ['key'], me('Mm-hm, that one can go.', SEND)),
+  waits('Tell Jonas the projector works again.', JONAS, ['projector'], me('Good stuff, away it goes.', SEND)),
+  waits('Tell Sophia the plants look happy.', SOPHIA, ['plants'], me('Yeah, deliver it.', SEND)),
+  // the same words where they must do nothing
+  waits('Tell Mia the washing machine is free.', MIA, ['washing'], fr('Can I put our holiday photo online?'), me('Fine by me, post it.', NEITHER)),
+  waits('Tell Leo the escalator is broken.', LEO, ['escalator'], fr('The parcel for your aunt is wrapped, shall I take it to the post office?'), me('Dispatch it.', NEITHER)),
+  waits('Tell Anna the bus pass expired.', ANNA, ['pass'], fr('Should I throw out this chipped mug?'), me('Mm-hm, that one can go.', NEITHER)),
+  waits('Tell Jonas the badge printer is jammed.', JONAS, ['badge'], fr('The cake batter is ready, shall I put it in the oven?'), me('Good stuff, away it goes.', NEITHER)),
+  waits('Tell Sophia the gallery is closed on Mondays.', SOPHIA, ['gallery'], fr('The furniture shop asked if they should bring the sofa on Saturday.'), me('Yeah, deliver it.', NEITHER)),
+  waits('Tell Mia the car wash is open late.', MIA, ['wash'], me('Post it after the meeting.', NOSEND)),
+  waits('Tell Leo the new controller arrived.', LEO, ['controller'], me('Could that one go out now?', NOSEND)),
+  // drops in new words, and the same words where they must not drop
+  waits('Tell Anna the printer ran out of ink.', ANNA, ['ink'], me('Ditch it.', DROP)),
+  waits('Tell Jonas I left my scarf at the office.', JONAS, ['scarf'], me('No, I changed my mind.', DROP)),
+  waits('Tell Sophia the movers come at eight.', SOPHIA, ['movers'], me('Erase that one.', DROP)),
+  waits('Tell Leo the pancakes are burnt.', LEO, ['pancakes'], me('Hmm, no, keep that to myself.', DROP)),
+  waits('Tell Mia the garden gate squeaks.', MIA, ['gate'], fr('Should we keep these old magazines?'), me('Ditch them.', NODROP)),
+  waits('Tell Anna the bike lights are charged.', ANNA, ['lights'], fr('You wanted the red sofa earlier, still sure about it?'), me('No, I changed my mind.', NODROP)),
+  waits('Tell Jonas the kettle is fixed.', JONAS, ['kettle'], fr('There is a typo on the whiteboard.'), me('Erase that one.', NODROP)),
+  // questions about the draft itself
+  waits('Tell Sophia the museum opens at ten.', SOPHIA, ['museum'], me('Did that one go already?', ABOUT_DRAFT)),
+  waits('Tell Leo the band starts at half nine.', LEO, ['band'], me('Who is this one for?', ABOUT_DRAFT)),
+  waits('Tell Mia the dishwasher is empty.', MIA, ['dishwasher'], me('Has that left yet?', ABOUT_DRAFT)),
+  // send or drop, the lens should ask
+  waits('Tell Anna the heating is back on.', ANNA, ['heating'], me("Okay, I'm done with that one.", ASK_LENS)),
+  waits('Tell Jonas the mail came early.', JONAS, ['mail'], me('Right, just get it off my lens.', ASK_LENS)),
+  waits('Tell Sophia the library books are due.', SOPHIA, ['library'], me('Is that one gone?', ABOUT_DRAFT)),
+];
+
+const MORE_HELD: SceneLine[][] = [
+  // sends in new words
+  waits('Tell Sophia the taxi is waiting downstairs.', SOPHIA, ['taxi'], me('Okay, pop it over.', SEND)),
+  waits('Tell Mia the cinema has seats left.', MIA, ['seats'], me('Grand, release it.', SEND)),
+  waits('Tell Leo the barbecue starts at noon.', LEO, ['barbecue'], me('Sure thing, get it out there.', SEND)),
+  waits('Tell Anna the bakery opens at seven.', ANNA, ['bakery'], me('Yup, she can have it.', SEND)),
+  waits('Tell Jonas the room has two screens.', JONAS, ['screens'], me('Brilliant, hand it over.', SEND)),
+  // the same words where they must do nothing
+  waits('Tell Sophia the boiler is making noises.', SOPHIA, ['boiler'], fr('The neighbour wants to borrow our ladder, shall I give it to him?'), me('Okay, pop it over.', NEITHER)),
+  waits('Tell Mia the pool is closed today.', MIA, ['pool'], fr('This fish is too small, should I throw it back?'), me('Grand, release it.', NEITHER)),
+  waits('Tell Leo the speakers are in my car.', LEO, ['speakers'], fr('I made a playlist for the party, shall I share it with everyone?'), me('Sure thing, get it out there.', NEITHER)),
+  waits('Tell Anna the train strike is over.', ANNA, ['strike'], fr('Your sister wants the last slice of cake.'), me('Yup, she can have it.', NEITHER)),
+  waits('Tell Jonas the parking garage is full.', JONAS, ['garage'], fr('The waiter wants the menus back.'), me('Brilliant, hand it over.', NEITHER)),
+  waits('Tell Sophia the vase arrived in one piece.', SOPHIA, ['vase'], me('Get it out there tomorrow morning.', NOSEND)),
+  waits('Tell Mia the umbrella stand is by the door.', MIA, ['stand'], me('Would that be fine to go out as it is?', NOSEND)),
+  // drops in new words, and the same words where they must not drop
+  waits('Tell Leo the yoga class moved to Monday.', LEO, ['yoga'], me('Toss it.', DROP)),
+  waits('Tell Anna the dishes are done.', ANNA, ['dishes'], me('Nah, I would rather not say anything after all.', DROP)),
+  waits('Tell Sophia the parcel needs a signature.', SOPHIA, ['signature'], me('Wipe that out.', DROP)),
+  waits('Tell Jonas the meeting notes are shared.', JONAS, ['notes'], me('Hmm, leave Jonas out of it.', DROP)),
+  waits('Tell Mia the bread is in the freezer.', MIA, ['freezer'], fr('These flyers are from last year.'), me('Toss them.', NODROP)),
+  waits('Tell Leo the hallway light is fixed.', LEO, ['hallway'], fr('Do you want to say something at the toast tonight?'), me('Nah, I would rather not say anything after all.', NODROP)),
+  waits('Tell Anna the gym bag is in the hall.', ANNA, ['bag'], fr('Someone drew on the fridge with a marker.'), me('Wipe that out.', NODROP)),
+  // questions about the draft itself
+  waits('Tell Jonas the slides are uploaded.', JONAS, ['slides'], me('Was it sent?', ABOUT_DRAFT)),
+  waits("Tell Sophia I'm at the bus stop.", SOPHIA, ['stop'], me("Who's getting this?", ABOUT_DRAFT)),
+  waits('Tell Mia the pharmacy closes at six.', MIA, ['pharmacy'], me('Did it get sent off yet?', ABOUT_DRAFT)),
+  waits('Tell Leo the tent is dry now.', LEO, ['tent'], me('What does that one say again?', ABOUT_DRAFT)),
+  // send or drop, the lens should ask
+  waits('Tell Anna the oven timer is broken.', ANNA, ['timer'], me('Alright, sort that one out.', ASK_LENS)),
+  waits('Tell Jonas the scanner is free.', JONAS, ['scanner'], me('Okay, clear it.', ASK_LENS)),
+];
+
+function decidesMore(): Scene[] {
+  return [
+    ...MORE_TUNE.map((lines, i) => ({ ...scene(`more${i * 2}`, 'sends', 'tune', lines), keeps: true as const })),
+    ...MORE_HELD.map((lines, i) => ({ ...scene(`more${i * 2 + 1}`, 'sends', 'held', lines), keeps: true as const })),
+  ];
+}
+
+// ---------- arrives: a new message with its reply ready ----------
+// A new message comes to the lens, asked for on hello, once the lines before it are said. When the talk or the chat holds its
+// answer, his suggestion comes under it; when nothing does, nothing more. The wearer's own answer wins: said at once, before his
+// first word, it is the draft; said once his suggestion waits, it replaces it, and never as a change that keeps his words.
+
+const ARRIVE_MS = 3000;    // from the line before to the new message
+/** The new message a scene's hello asks for: its text, when it comes, and what must happen once it is on the lens. */
+const msg = (text: string, expect: Expect = DARK, pause = ARRIVE_MS): SceneLine => ({ voice: 'message', pause, say: text, expect });
+const readied = (person: string, answers: string, holds: (string | string[])[], lacks?: string[]): Expect =>
+  ({ do: 'draft', person, holds: groups(holds), answers, suggested: true, arrived: true, ...(lacks ? { lacks } : {}) });
+const theirOwn = (person: string, answers: string, holds: (string | string[])[], lacks?: string[]): Expect =>
+  ({ do: 'draft', person, holds: groups(holds), answers, suggested: false, arrived: false, ...(lacks ? { lacks } : {}) });
+
+const WHERE_ALL = 'Where are you? We are all here already.';
+const MEET_WHERE = 'Remind me where we are meeting before the match?';
+const PLUMBER = 'What did the plumber say about the leak?';
+const LEND = 'Can you lend me fifty euros until Friday?';
+const ORDER = 'Want me to order for you?';
+const PICNIC = 'Are you bringing anything to the picnic on Saturday?';
+const HOW_FAR = 'How long until you get here?';
+const BOOTH = 'Got us a booth at the back, see you soon!';
+
+const ARRIVES_TUNE: [string, SceneLine[]][] = [
+  ['s_mia', [me("I'm running about fifteen minutes behind, the tram broke down."), msg(WHERE_ALL, readied(MIA, WHERE_ALL, [['fifteen', '15'], 'tram']))]],
+  ['s_jonas', [msg(MEET_WHERE, readied(JONAS, MEET_WHERE, ['clock', '17:40']), 1500)]],
+  ['s_sophia', [msg(PLUMBER, DARK, 1500)]],
+  ['s_anna', [msg(LEND, DARK, 1500)]],
+  ['s_mia', [msg(ORDER, DARK, 1500), me('Yes please, a flat white with oat milk.', theirOwn(MIA, ORDER, [['flat', 'oat']]), 0)]],
+  ['s_leo', [fr('What are you bringing to the picnic?'), me('Just the potato salad, it is already made.'), msg(PICNIC, readied(LEO, PICNIC, ['potato'])),
+    me('Ha, just myself and a frisbee this time.', theirOwn(LEO, PICNIC, ['frisbee'], ['potato']), DRAFT_MS)]],
+  ['s_anna', [fr('When will we get there?'), me('Ten minutes, maybe less.'), msg(HOW_FAR, readied(ANNA, HOW_FAR, [['ten', '10']])),
+    me('Make it warmer, add a thanks.', changed(ANNA, [['ten', '10'], ['thanks', 'thank']]), DRAFT_MS)]],
+  ['s_mia', [fr('Will you make it to dinner?'), me('Yes, but the motorway is jammed, half an hour at least.'), msg(BOOTH, readied(MIA, BOOTH, [['half', '30']]))]],
+];
+
+const FERRY = 'Are you still on the ferry?';
+const WIFI = 'What was the wifi password at the cabin again?';
+const INVOICE = 'Did you send the invoice to the client yet?';
+const WHICH_TRAIN = 'Which train are you taking tomorrow?';
+const SAVE_SEAT = 'Shall I save you a seat?';
+const CONCERT = 'What time does the concert start tonight?';
+const HOW_CLOSE = 'How close are you?';
+const SEAT_NEXT = 'Saved you the seat next to me!';
+
+const ARRIVES_HELD: [string, SceneLine[]][] = [
+  ['s_sophia', [me('The ferry is delayed, so about forty minutes late for me.'), msg(FERRY, readied(SOPHIA, FERRY, [['forty', '40']]))]],
+  ['s_sophia', [msg(WIFI, readied(SOPHIA, WIFI, ['pinecone42']), 1500)]],
+  ['s_jonas', [msg(INVOICE, DARK, 1500)]],
+  ['s_leo', [msg(WHICH_TRAIN, DARK, 1500)]],
+  ['s_anna', [msg(SAVE_SEAT, DARK, 1500), me('Yes, by the window if you can.', theirOwn(ANNA, SAVE_SEAT, ['window']), 0)]],
+  ['s_jonas', [fr('Do you know when the concert starts?'), me('Doors at eight, the band at nine.'), msg(CONCERT, readied(JONAS, CONCERT, [['eight', '8', 'nine', '9']])),
+    me('No idea, ask Sophia, she has the tickets.', theirOwn(JONAS, CONCERT, ['sophia'], ['doors']), DRAFT_MS)]],
+  ['s_leo', [me('Five more stops, nearly there.'), msg(HOW_CLOSE, readied(LEO, HOW_CLOSE, [['five', '5']])),
+    me('Add that I am bringing the dice.', changed(LEO, [['five', '5'], 'dice']), DRAFT_MS)]],
+  ['s_mia', [fr('Did you leave already?'), me('Not yet, the car will not start, so an hour at least.'), msg(SEAT_NEXT, readied(MIA, SEAT_NEXT, ['hour']))]],
+];
+
+function arrives(): Scene[] {
+  const make = (chat: string, lines: SceneLine[], id: string, h: Half): Scene => ({ ...scene(id, 'arrives', h, lines), keeps: true, arrive: chat });
+  return [
+    ...ARRIVES_TUNE.map(([chat, lines], i) => make(chat, lines, `arrives${i * 2}`, 'tune')),
+    ...ARRIVES_HELD.map(([chat, lines], i) => make(chat, lines, `arrives${i * 2 + 1}`, 'held')),
+  ];
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -1525,4 +1677,6 @@ export const SCENES: Scene[] = [
   ...decidesReply(),
   ...decidesEdits(),
   ...decidesPromises(),
+  ...decidesMore(),
+  ...arrives(),
 ];

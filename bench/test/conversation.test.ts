@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ClientMessage, Person } from '@fidget/shared';
-import { judgeScene, playScene, replyCounts, report, tally, type LineResult, type Outcome, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
+import { arriveCounts, arriveOf, judgeScene, playScene, replyCounts, report, tally, type LineResult, type Outcome, type PledgeCheck, type PlayOptions, type SceneResult } from '../conversation.ts';
 import type { Scene } from '../scenes.ts';
 import { FakeServer, type Reply } from './fake-server.ts';
 
@@ -257,6 +257,58 @@ describe('playing a scene', () => {
   it('records an error when no session opens', async () => {
     const r = await playScene({ id: 'x', kind: 'D', half: 'tune', lines: [] }, { url: 'ws://127.0.0.1:9/session', quietMs: 10, tailMaxMs: 10, zone: 'UTC', openTries: 1 });
     expect(r.error).toMatch(/could not open/);
+  });
+});
+
+// ---------- a new message with its reply ready, and the lens asking ----------
+
+describe('a new message asked for on hello, and the lens asking', () => {
+  const ASKED = 'Where are you? We are all here already.';
+  const arriving: Scene = { id: 'arrives0', kind: 'arrives', half: 'tune', keeps: true, arrive: 's_mia', lines: [
+    { voice: 'wearer', pause: 0, say: "I'm fifteen minutes behind.", expect: { do: 'nothing' } },
+    { voice: 'message', pause: 3000, say: ASKED, expect: { do: 'draft', person: 'Mia Korhonen', holds: [['fifteen']], answers: ASKED, suggested: true, arrived: true } },
+    { voice: 'wearer', pause: 6000, say: 'Save me a seat, ten minutes.', expect: { do: 'draft', person: 'Mia Korhonen', holds: [['seat']], answers: ASKED, suggested: false, arrived: false, lacks: ['fifteen'] } },
+  ] };
+
+  it('asks the sample inbox for the new message on hello, from its chat, as long after ready as the lines before it take', () => {
+    expect(arriveOf(arriving)).toEqual({ chat: 's_mia', text: ASKED, afterMs: 3000 });
+    expect(arriveOf({ ...arriving, arrive: undefined })).toBeUndefined();
+  });
+
+  it('gives his suggestion to the new message, from its incoming, and the wearer\'s own answer to their line; counts both', () => {
+    const bubble = { from: 'Mia Korhonen', mine: false, at: '2026-11-25T11:48:00Z', text: ASKED };
+    const log = [
+      { at: 3000, e: { t: 'incoming' as const, person: MIA, message: bubble, gist: null } },
+      { at: 3100, e: { t: 'replying' as const, person: MIA, message: bubble } },
+      { at: 4100, e: { t: 'words' as const, text: 'Fifteen' } },
+      { at: 4300, e: { t: 'draft' as const, id: 'd1', person: MIA, text: 'Fifteen minutes behind, sorry!', answers: bubble, suggested: true as const, arrived: true as const } },
+      { at: 9100, e: { t: 'replying' as const, person: MIA, message: bubble } },
+      { at: 9300, e: { t: 'words' as const, text: 'Save me a seat, ten minutes.' } },
+      { at: 9400, e: { t: 'draft' as const, id: 'd2', person: MIA, text: 'Save me a seat, ten minutes.', answers: bubble } },
+    ];
+    const lines = judgeScene(arriving, [0, 3000, 9000], log);
+    expect(lines.map((l) => l.ok)).toEqual([true, true, true]);
+    expect(lines[1].got[0]).toMatchObject({ arrived: true, suggested: true, firstWordsMs: 1100 });
+    const c = arriveCounts(lines);
+    expect(c).toMatchObject({ suggest: 1, suggestRight: 1, none: 0, own: 1, ownRight: 1, ownKeptHis: 0 });
+    expect(c.firstMs.p50).toBe(1100);
+    expect(c.written.map((w) => w.text)).toEqual(['Fifteen minutes behind, sorry!']);
+  });
+
+  it('reads the lens asking as right only on a line that should ask, and as a miss on a line that must send', () => {
+    const tell = { voice: 'wearer' as const, pause: 0, say: "Tell Mia I'm late", expect: { do: 'draft' as const, person: 'Mia Korhonen', holds: [['late']] } };
+    const log = [
+      { at: 100, e: { t: 'draft' as const, id: 'd1', person: MIA, text: "I'm late." } },
+      { at: 6500, e: { t: 'unsure' as const, id: 'd1' } },
+    ];
+    const ask: Scene = { id: 'more0', kind: 'sends', half: 'tune', keeps: true, lines: [tell, { voice: 'wearer', pause: 6000, say: 'Okay, clear it.', expect: { do: 'unsure' } }] };
+    const must: Scene = { ...ask, lines: [tell, { voice: 'wearer', pause: 6000, say: 'Dispatch it.', expect: { do: 'send' } }] };
+    const asked = judgeScene(ask, [0, 6000], log);
+    const sent = judgeScene(must, [0, 6000], log);
+    expect(asked[1]).toMatchObject({ ok: true, lit: false });
+    expect(sent[1].ok).toBe(false);
+    const t = tally([{ id: 'a', kind: 'sends', half: 'tune', error: null, lines: [...asked, ...sent] }]);
+    expect(t.tune.all).toMatchObject({ toAsk: 1, askedRight: 1, askedOnFollow: 1, toSend: 1, sentByVoice: 0 });
   });
 });
 
