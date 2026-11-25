@@ -130,6 +130,11 @@ const TITLE = { y: 5, w: 330, h: 30, cut: 324 };
 // narrower blank glyph), so its advance ends at x 572 within 2.5 px and the ink of its last letter, 3 to 5 px inside the
 // advance, ends near x 568. The box is 204 px wide so a label rounded up never wraps out of sight; it ends at the screen's edge.
 const RIGHT = { x: 372, y: 5, w: 204, h: 30, cut: 200, end: 200 };
+// The box that takes the wearer's touches, one a page. After a swipe the glasses draw a short scroll mark at its right edge
+// for about a quarter of a second, even when it is empty, so on a dark lens a swipe showed a lone line. The network's box,
+// flush with the lens's right edge, takes them, and runs on this far past the edge, so the mark is drawn off the lens. Its
+// label is pushed right within RIGHT.w and does not move.
+const TOUCH_OVERHANG = 24;
 const WIDE = { w: 560, cut: 556 };
 const WORDS_LINES = 4;
 const ABOVE_CARDS_LINES = 2;   // words above a chat's cards, such as a new message's gist
@@ -324,8 +329,8 @@ interface Want {
 function layShared(screen: Screen, measure: Measure): Text[] {
   const one = (text: string, width: number) => fit(measure, text, width, 1);
   const box = (id: number, name: string, y: number, h: number, w: number, text: string, level: Level): Text => ({ id, name, x: EDGE, y, w, h, text, level });
-  const title: Text = { ...box(ID.title, 'title', TITLE.y, TITLE.h, TITLE.w, one(screen.title.text, TITLE.cut), screen.title.level), capture: true };
-  const right: Text = { id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level };
+  const title: Text = box(ID.title, 'title', TITLE.y, TITLE.h, TITLE.w, one(screen.title.text, TITLE.cut), screen.title.level);
+  const right: Text = { id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w + TOUCH_OVERHANG, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level, capture: true };
   const cut = (l: Line): string => {
     if (l.keep === undefined) return one(l.text, Math.min(l.room ?? WIDE.cut, WIDE.cut));
     const corner = l.text.slice(0, l.keep);
@@ -411,9 +416,9 @@ function theirsBox(above: Above, wordsRows: number, measure: Measure): Text {
 /** The chat look: the title, the network, words above the cards when there are any, the cards, their time and the hint. */
 function layChatLook(screen: Screen, chat: Chat, measure: Measure): Text[] {
   const texts: Text[] = [
-    { id: ID.title, name: 'title', x: EDGE, y: TITLE.y, w: TITLE.w, h: TITLE.h, text: fit(measure, screen.title.text, TITLE.cut, 1), level: screen.title.level, capture: true },
+    { id: ID.title, name: 'title', x: EDGE, y: TITLE.y, w: TITLE.w, h: TITLE.h, text: fit(measure, screen.title.text, TITLE.cut, 1), level: screen.title.level },
   ];
-  texts.push({ id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level });
+  texts.push({ id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w + TOUCH_OVERHANG, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level, capture: true });
   let top = CARD.top;
   if (screen.words.full !== '') {
     const above = Math.max(1, spaced(measure).lines(fit(spaced(measure), screen.words.full, WIDE.cut, ABOVE_CARDS_LINES), WIDE.cut));

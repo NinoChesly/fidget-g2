@@ -190,8 +190,10 @@ describe('createRenderer', () => {
       c: 'page',
       page: {
         texts: [
-          { id: 1, name: 'title', x: 8, y: 5, w: 330, h: 30, text: '      Message', level: 4, z: 3, capture: true },
-          { id: 2, name: 'right', x: 372, y: 5, w: 204, h: 30, text: right('Telegram'), level: 1, z: 4 },
+          { id: 1, name: 'title', x: 8, y: 5, w: 330, h: 30, text: '      Message', level: 4, z: 3 },
+          // the network's box takes the touches, and runs 24 px past the lens's right edge, so the glasses' scroll mark after a
+          // swipe is drawn off the lens (on a dark lens it was a lone line)
+          { id: 2, name: 'right', x: 372, y: 5, w: 228, h: 30, text: right('Telegram'), level: 1, z: 4, capture: true },
           { id: 3, name: 'words', x: 8, y: 44, w: 560, h: 111, text: 'tell Mia I am late', level: 4, z: 5 },
           { id: 4, name: 'under', x: 8, y: 50, w: 560, h: 165, text: ' \nNot sent yet.', level: 2, z: 6 },
           { id: 5, name: 'step', x: 8, y: 50, w: 560, h: 165, text: '', level: 2, z: 7 },
@@ -206,6 +208,24 @@ describe('createRenderer', () => {
       { c: 'picture', id: 21, name: 'mark', png: 'mark bubble 4' },
       { c: 'picture', id: 20, name: 'fidget', png: 'pose hears 0 0' },
     ]);
+  });
+
+  it('lets the box that takes the touches run past the right edge on every page, so a swipe leaves no mark on the lens', async () => {
+    const r = recorder();
+    const renderer = createRenderer(r.bridge, art, measure);
+    await renderer.show(screen({ hint: 'tap: send' }));
+    // and the chat look: a card of their message, its time and the hint
+    await renderer.show(screen({
+      hint: 'tap: back', words: { text: '', full: '', level: 4, pace: 0 },
+      chat: { cards: [{ text: 'I got us the table.', mine: false, level: 4, border: 15, lines: 3, keep: 1 }], source: 0, time: { text: '14:28', level: 1 } },
+    }));
+    const pages = r.calls.filter((c): c is Extract<typeof c, { c: 'page' }> => c.c === 'page');
+    expect(pages.length).toBe(2);
+    for (const { page } of pages) {
+      const takers = page.texts.filter((t) => t.capture === true);
+      expect(takers).toHaveLength(1);
+      expect(takers[0].x + takers[0].w).toBeGreaterThan(576);
+    }
   });
 
   it('pushes the network to the right end of its fixed box with the nearest number of spaces, never past its 204 px', async () => {
