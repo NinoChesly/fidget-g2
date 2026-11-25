@@ -3,7 +3,7 @@
 import type { Person, Source } from '@fidget/shared';
 import { MENU } from './types';
 import type { Card, Chat, ChatCard, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen } from './types';
-import { calledBy, clock, firstName, networkName, when } from './words';
+import { calledBy, clock, dueWhen, firstName, networkName, when } from './words';
 
 export interface At { now: Date; zone: string; listen: 'always' | 'hold'; record: boolean }   // record: off the record
 
@@ -17,6 +17,7 @@ const SOURCE_LINES = 3;
 const GIST_LINES = 2;   // a long message's card, under its gist
 const NOTHING_TO_SHOW = 'Nothing to show right now.';   // the home card when no answer is coming
 const HUSHED = 'quiet for five minutes';                 // a whisper swiped away
+const FORGOTTEN = 'forgotten';                           // a promise swiped away
 
 /** What a card says, before it is laid out as lines. Lines left out are empty. */
 interface Copy {
@@ -192,6 +193,50 @@ function whisperCopy(card: Extract<Card, { k: 'whisper' }>): Copy {
   return { title: 'Fidget', titleLevel: 1, mark: null, words: card.text, wordsLevel: 4, pace: TYPED, under };
 }
 
+/** A promise he heard: his name, dim and with no mark unless he was asked to remember it, the promise as it is written, and when it comes back. */
+function pledgeCopy(card: Extract<Card, { k: 'pledge' }>, at: At): Copy {
+  const base = card.asked ? { title: 'Fidget', mark: 'bulb' as const } : { title: 'Fidget', titleLevel: 1 as Level, mark: null };
+  const words = { ...base, words: card.text, wordsLevel: 4 as Level, pace: TYPED };
+  if (card.state === 'writing') return words;
+  if (card.state === 'forgotten') return { ...words, under: line(`${CORNER}${FORGOTTEN}`, 2) };
+  const back = card.due === null ? '' : dueWhen(card.due, at.now, at.zone);
+  return {
+    ...words,
+    under: line(back === '' ? `${CORNER}I'll keep it for you` : `${CORNER}I'll remind you ${back}`, 1),
+    hint: card.asked ? 'swipe: forget it' : 'swipe: not a promise',
+  };
+}
+
+/** Whose promise a due one is, as its title says it. */
+function dueTitle(card: Extract<Card, { k: 'due' }>): string {
+  const p = card.pledge;
+  const name = p.name === null ? null : firstName(p.name);
+  if (card.asked && p.name === null) return 'Remember';
+  if (p.mine) return name === null ? 'You promised' : `You promised ${name}`;
+  return name === null ? 'Promised to you' : `${name} promised you`;
+}
+
+/** Where and when a due promise was made: said aloud, in the wearer's message, or in theirs. Empty when the time cannot be read. */
+function dueMade(p: Extract<Card, { k: 'due' }>['pledge'], at: At): string {
+  const said = when(p.at, at.now, at.zone);
+  if (said === '') return '';
+  if (p.from === 'talk') return `${CORNER}said ${said}`;
+  if (p.from === 'sent') return `${CORNER}in your message, ${said}`;
+  const who = p.name !== null ? firstName(p.name) : p.person !== null ? firstName(p.person.name) : null;
+  return `${CORNER}in ${who === null ? 'their' : `${who}'s`} message, ${said}`;
+}
+
+/** A promise that is due: who promised whom, with the bulb, the promise, where it was made, and what a tap does. */
+function dueCopy(card: Extract<Card, { k: 'due' }>, at: At): Copy {
+  const p = card.pledge;
+  const base = { title: dueTitle(card), mark: 'bulb' as const, right: p.person === null ? line('', 0) : net(p.person), words: p.text, wordsLevel: 4 as Level, pace: 0 };
+  if (card.state === 'done') return { ...base, under: line(`${CORNER}done`, 2) };
+  if (card.state === 'later') return { ...base, under: line(`${CORNER}later`, 2) };
+  // A nudge asks the person for what they promised: only for a promise owed to the wearer by someone the inbox has.
+  const nudge = !p.mine && p.person !== null ? `nudge ${firstName(p.name ?? p.person.name)}` : 'done';
+  return { ...base, under: line(dueMade(p, at), 1), hint: `tap: ${nudge}${DOT}swipe: later` };
+}
+
 function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
   const base = { words: card.text, wordsLevel: 2 as const, pace: 0, right: card.person === null ? line('', 0) : net(card.person) };
   switch (card.why) {
@@ -248,6 +293,10 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       return todayCopy(card, at);
     case 'whisper':
       return whisperCopy(card);
+    case 'pledge':
+      return pledgeCopy(card, at);
+    case 'due':
+      return dueCopy(card, at);
     case 'source':
       return {
         title: calledBy(card.person), mark: 'bulb', right: net(card.person), words: '', wordsLevel: 0, pace: 0,
@@ -331,7 +380,7 @@ function leaving(s: Screen): Screen {
 
 /** Whether more of a card's words are still being written: a draft, an answer, and the home card's answer. */
 function streaming(card: Card): boolean {
-  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper') return card.state === 'writing';
+  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper' || card.k === 'pledge') return card.state === 'writing';
   return card.k === 'answer' && card.source === null && card.done !== true;
 }
 
@@ -355,7 +404,7 @@ export function screenFor(card: Card, at: At): Screen {
     ...(c.bars === true ? { bars: [1, 1, 1] as [Level, Level, Level] } : {}),
     ...(card.k === 'failed' ? { pulse: true as const } : {}),
     ...(streaming(card) ? { streaming: true as const } : {}),
-    ...(card.k === 'whisper' ? { quiet: true as const } : {}),
+    ...(card.k === 'whisper' || (card.k === 'pledge' && !card.asked) ? { quiet: true as const } : {}),
   };
   return 'leaving' in card && card.leaving === true ? leaving(screen) : screen;
 }
@@ -405,6 +454,13 @@ export function motionFor(card: Card): Motion | null {
       return move('pause', [0], 430, false, 'idle');
     case 'whisper':
       return move('idea', [0, 1], 430, false);
+    case 'pledge':
+      // He writes it down, once; a promise swiped away he tosses, as a dropped draft.
+      return card.state === 'forgotten' ? move('toss', [0, 1], 360, false) : move('todo', [0, 1], 430, false);
+    case 'due':
+      if (card.state === 'done') return move('done', [1, 2], 330, false);
+      if (card.state === 'later') return move('todo', [0], 430, false);
+      return move('todo', [0, 1, 0, 1, 0], 430, false);
     case 'tour':
       // The tour moves him itself, in its yard.
       return move('idle', [0], 430, false);

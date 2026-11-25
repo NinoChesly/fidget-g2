@@ -1417,6 +1417,80 @@ describe('the stage and the renderer together', () => {
       expect(r.calls).toContainEqual({ c: 'text', id: 4, name: 'under', text: ' \n└  How many planets are there?', level: 1 });
     });
   });
+
+  describe('a promise heard', () => {
+    const TEXT = 'Send Leo the deck by Friday.';
+    const promise = (text: string, state: 'writing' | 'whole' | 'forgotten' = 'writing'): Card =>
+      ({ k: 'pledge', id: state === 'writing' ? null : 'p1', said: "I'll send you the deck by Friday.", text, due: state === 'writing' ? null : '2026-11-26T09:00:00Z', asked: false, state });
+
+    function together() {
+      const r = recorder();
+      const clock = fakeClock();
+      const renderer = createRenderer(r.bridge, art, measure, { freeze: (on) => stage.freeze(on) });
+      const at = { now: new Date('2026-11-25T12:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
+      const stage = createStage({ show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2 });
+      const settle = async (ms: number) => {
+        for (let t = 0; t < ms; t += 10) {
+          clock.advance(10);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      };
+      const set = async (card: Card) => {
+        stage.set(card);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+      const names = () => r.calls.map((c) => (c.c === 'page' ? 'page' : c.name));
+      return { r, set, settle, names };
+    }
+
+    it('costs text and picture writes alone from a dark lens: his name at 1, its letters, then the line and the hint, and Fidget after the last letter', async () => {
+      const { r, set, settle, names } = together();
+      await set({ k: 'dark' });
+      await settle(100);
+      r.clear();
+      await set(promise('Send Leo'));
+      await settle(300);
+      await set(promise(TEXT));
+      await settle(800);
+      await set(promise(TEXT, 'whole'));
+      await settle(3000);
+      expect(names()).not.toContain('page');
+      expect(names()).not.toContain('mark');
+      expect(r.calls[0]).toMatchObject({ c: 'text', name: 'title', text: 'Fidget', level: 1 });
+      expect(r.calls[1]).toMatchObject({ c: 'text', name: 'words', text: 'S', level: 4 });
+      expect(r.calls).toContainEqual({ c: 'text', id: 4, name: 'under', text: " \n└  I'll remind you tomorrow", level: 1 });
+      expect(r.calls.filter((c) => c.c === 'text' && c.name === 'hint').map((c) => (c.c === 'text' ? [c.text, c.level] : []))).toEqual([['swipe: not a promise', 1]]);
+      expect(r.calls.filter((c) => c.c === 'text' && c.name === 'title')).toHaveLength(1);
+      const first = names().indexOf('words');
+      const last = names().lastIndexOf('words');
+      expect(names().slice(first, last).filter((n) => n === 'fidget')).toEqual([]);
+      expect(r.calls.filter((c) => c.c === 'picture').map((c) => (c.c === 'picture' ? c.png : ''))).toEqual(['pose todo 0 0', 'pose todo 1 0']);
+    });
+
+    it('swiped away, writes its line at 2, takes the hint off, and Fidget tosses it: no page until the lens goes dark', async () => {
+      const { r, set, settle, names } = together();
+      await set({ k: 'dark' });
+      await set(promise(TEXT, 'whole'));
+      await settle(4000);
+      r.clear();
+      await set(promise(TEXT, 'forgotten'));
+      await settle(1200);
+      expect(names()).not.toContain('page');
+      expect(r.calls[0]).toEqual({ c: 'text', id: 4, name: 'under', text: ' \n└  forgotten', level: 2 });
+      expect(names().filter((n) => n !== 'fidget')).toEqual(['under', 'hint']);
+    });
+
+    it('takes the place of a whisper with text and picture writes alone', async () => {
+      const { set, settle, names, r } = together();
+      await set({ k: 'dark' });
+      await set({ k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' });
+      await settle(3000);
+      r.clear();
+      await set(promise('Send'));
+      await settle(1000);
+      expect(names()).not.toContain('page');
+    });
+  });
 });
 
 describe('the controller, the stage and the renderer over a slow lane', () => {

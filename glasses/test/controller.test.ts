@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ClientMessage, Person, ServerEvent, Source } from '@fidget/shared';
+import { readMs, whisperMs, type ClientMessage, type Person, type Pledge, type ServerEvent, type Source } from '@fidget/shared';
 import { createController, HOLD_END_MS, WINDOW_MS } from '../src/controller';
 import type { Hearing } from '../src/ears';
 import type { PhoneState } from '../src/phone';
@@ -23,8 +23,8 @@ const INCOMING: ServerEvent = { t: 'incoming', person: mia, message: TABLE, gist
 const CHATS: ServerEvent = { t: 'chats', people: [mia, { ...anna, others: 0 }], picked: ['c-mia'] };
 const WAITING = 'Mia wants to know if you are still coming at six.';
 
-function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[]; stays?: (card: Card) => boolean } = {}) {
-  const clock = fakeClock(0);
+function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[]; stays?: (card: Card) => boolean; now?: number; free?: () => boolean } = {}) {
+  const clock = fakeClock(opts.now ?? 0);
   const cards: Card[] = [];
   const written: ClientMessage[] = [];
   const hearing: Hearing[] = [];
@@ -86,6 +86,7 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
     ...(opts.fits ? { fits: opts.fits } : {}),
     ...(opts.onLens ? { onLens: opts.onLens } : {}),
     ...(opts.stays ? { stays: opts.stays } : {}),
+    ...(opts.free ? { free: opts.free } : {}),
   });
   return h;
 }
@@ -311,6 +312,14 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.c.event({ t: 'whisper', asked: 'Where did Mia say to meet?' });
       h.c.event({ t: 'words', text: 'By the station' });
     }],
+    ['pledging', ev({ t: 'pledging', said: "I'll send you the deck." })],
+    ['pledge', ev({ t: 'pledge', pledge: { id: 'p1', text: 'Send Leo the deck.', mine: true, name: 'Leo', person: null, due: null, at: '2026-11-24T12:00:00Z', from: 'talk' }, quiet: true })],
+    ['a promise owed by someone in the inbox, due', ev({ t: 'pledge', pledge: { id: 'p2', text: 'Mia sends the photos.', mine: false, name: 'Mia', person: mia, due: '1970-01-01T00:00:00Z', at: '1970-01-01T00:00:00Z', from: 'message' }, quiet: true })],
+    ['a whole promise, asked for', (h) => {
+      h.c.event({ t: 'pledging', said: 'Remind me to call mum.' });
+      h.c.event({ t: 'words', text: 'Call mum.' });
+      h.c.event({ t: 'pledge', pledge: { id: 'p3', text: 'Call mum.', mine: true, name: null, person: null, due: null, at: '2026-11-24T12:00:00Z', from: 'talk' }, quiet: false });
+    }],
     ['answer quiet', ev({ t: 'answer', text: 'About 384,000 km.', person: null, source: null, quiet: true })],
     ['answer quiet about a message', ev({ t: 'answer', text: ANSWER, person: mia, source, quiet: true })],
     ['a whole whisper about a message', (h) => {
@@ -505,6 +514,18 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.c.event({ t: 'words', text: 'About' });
       h.c.input({ t: 'tap' });
     })],
+    ['pledge writing', after((h) => {
+      h.c.event({ t: 'pledging', said: "I'll send you the deck." });
+      h.c.event({ t: 'words', text: 'Send Leo' });
+    })],
+    ['pledge whole', after((h) => {
+      h.c.event({ t: 'pledging', said: "I'll send you the deck." });
+      h.c.event({ t: 'pledge', pledge: { id: 'p1', text: 'Send Leo the deck.', mine: true, name: 'Leo', person: null, due: null, at: '2026-11-24T12:00:00Z', from: 'talk' }, quiet: true });
+    })],
+    ['pledge forgotten', after((h) => {
+      h.c.event({ t: 'pledging', said: "I'll send you the deck." });
+      h.c.input({ t: 'down' });
+    })],
     ['error', after((h) => h.c.event({ t: 'error', kind: 'engine' }))],
     ['error offline', after((h) => {
       h.c.link(false);
@@ -536,7 +557,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 3);
     // Every card kind was reached (a draft in each state but the window, which has its own tests).
     expect([...seen].sort()).toEqual(
-      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'sent', 'source', 'today', 'tour', 'whisper'].sort(),
+      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'pledge', 'sent', 'source', 'today', 'tour', 'whisper'].sort(),
     );
   });
 
@@ -2816,5 +2837,198 @@ describe('the tour', () => {
     expect(state(h)).toBe('draft waiting');
     h.c.input({ t: 'tap' }, 'tour');
     expect(state(h)).toBe('draft window');
+  });
+});
+
+// ---- promises
+
+const NOON = Date.parse('2026-11-25T12:00:00+02:00');   // a Wednesday in Helsinki, the harness's zone
+const SAID_LEO = "I'll send you the deck by Friday.";
+const LEO_TEXT = 'Send Leo the deck by Friday.';
+function pledge(over: Partial<Pledge> = {}): Pledge {
+  return { id: 'p1', text: LEO_TEXT, mine: true, name: 'Leo', person: null, due: '2026-11-27T09:00:00+02:00', at: '2026-11-25T11:59:00+02:00', from: 'talk', ...over };
+}
+
+/** A promise heard: pledging, its words in two steps, then the promise. */
+function heard(h: H, p: Pledge = pledge(), quiet = true, said = SAID_LEO): void {
+  h.c.event({ t: 'pledging', said });
+  h.c.event({ t: 'words', text: p.text.slice(0, 8) });
+  h.c.event({ t: 'words', text: p.text });
+  h.c.event({ t: 'pledge', pledge: p, quiet });
+}
+
+const stored = (h: H): Pledge[] => JSON.parse(h.store.get('fidget.pledges') ?? '[]') as Pledge[];
+const toldServer = (h: H): ClientMessage | undefined => h.written.filter((m) => m.t === 'pledges').at(-1);
+
+describe('a promise heard', () => {
+  it('comes up from a dark lens as it is written: pledging, its words, then the promise, whole with when it comes back', async () => {
+    const h = await ready({ now: NOON });
+    h.c.event({ t: 'pledging', said: SAID_LEO });
+    expect(h.card()).toEqual({ k: 'pledge', id: null, said: SAID_LEO, text: '', due: null, asked: false, state: 'writing' });
+    h.c.event({ t: 'words', text: 'Send Leo' });
+    expect(h.card()).toMatchObject({ k: 'pledge', text: 'Send Leo', state: 'writing' });
+    h.c.event({ t: 'words', text: LEO_TEXT });
+    h.c.event({ t: 'pledge', pledge: pledge(), quiet: true });
+    expect(h.card()).toEqual({ k: 'pledge', id: 'p1', said: SAID_LEO, text: LEO_TEXT, due: '2026-11-27T09:00:00+02:00', asked: false, state: 'whole' });
+    // kept: on the phone page, in the phone's store, told to the server, and in today's trail
+    expect(h.phone().pledges).toEqual([pledge()]);
+    expect(stored(h)).toEqual([pledge()]);
+    expect(toldServer(h)).toEqual({ t: 'pledges', open: [pledge()] });
+    expect(h.phone().trail[0]).toMatchObject({ said: SAID_LEO, who: null, text: LEO_TEXT, kind: 'pledge' });
+  });
+
+  it('stays as a whisper stays, from when its words are whole on the lens, and a tap keeps it for its time to read', async () => {
+    const h = await ready({ now: NOON });
+    heard(h);
+    h.c.shown();
+    lasts(h, whisperMs(LEO_TEXT), 'pledge');
+    const k = await ready({ now: NOON });
+    heard(k);
+    k.c.shown();
+    k.clock.advance(2000);
+    k.c.input({ t: 'tap' });
+    expect(k.card()).toMatchObject({ k: 'pledge', state: 'whole' });
+    lasts(k, readMs([LEO_TEXT]), 'pledge');
+    expect(k.phone().pledges).toHaveLength(1);
+  });
+
+  it('keeps a promise with no pledging before it, from a message, with no card and no line in the trail', async () => {
+    const h = await ready({ now: NOON });
+    const p = pledge({ from: 'message', mine: false, text: 'Alex pays you back tomorrow.', name: 'Alex', id: 'p2' });
+    h.c.event({ t: 'pledge', pledge: p, quiet: true });
+    expect(h.card().k).toBe('dark');
+    expect(h.cards).toEqual([]);
+    expect(h.phone().pledges).toEqual([p]);
+    expect(toldServer(h)).toEqual({ t: 'pledges', open: [p] });
+    expect(h.phone().trail).toEqual([]);
+  });
+
+  it('takes the place of a whisper, but over any other card it is kept with no card, and its words change nothing', async () => {
+    const h = await ready({ now: NOON });
+    h.c.event({ t: 'whisper', asked: 'How far away is the moon?' });
+    h.c.event({ t: 'words', text: 'About' });
+    h.c.event({ t: 'pledging', said: SAID_LEO });
+    expect(h.card()).toMatchObject({ k: 'pledge', state: 'writing' });
+    h.c.event({ t: 'answer', text: 'About 384,000 km.', person: null, source: null, quiet: true });
+    expect(h.card()).toMatchObject({ k: 'pledge', state: 'writing' });
+
+    const k = await ready({ now: NOON });
+    waiting(k);
+    const draft = k.card();
+    heard(k);
+    expect(k.card()).toBe(draft);
+    expect(k.phone().pledges).toEqual([pledge()]);
+    expect(k.phone().trail[0]).toMatchObject({ kind: 'pledge', text: LEO_TEXT });
+  });
+
+  it('a swipe forgets it: the line says so for 1.2 s, then the lens is dark and the list, the store and the server have it no more', async () => {
+    for (const swipe of ['down', 'up'] as const) {
+      const h = await ready({ now: NOON });
+      heard(h);
+      h.c.input({ t: swipe });
+      expect(h.card()).toMatchObject({ k: 'pledge', state: 'forgotten', text: LEO_TEXT });
+      expect(h.phone().pledges).toEqual([]);
+      expect(stored(h)).toEqual([]);
+      expect(toldServer(h)).toEqual({ t: 'pledges', open: [] });
+      expect(h.phone().trail).toEqual([]);
+      lasts(h, 1200, 'pledge');
+      h.c.input({ t: 'tap' });   // swipes and taps on a forgotten one change nothing
+    }
+  });
+
+  it('a swipe while it is still written forgets it before it is kept', async () => {
+    const h = await ready({ now: NOON });
+    h.c.event({ t: 'pledging', said: SAID_LEO });
+    h.c.event({ t: 'words', text: 'Send Leo' });
+    h.c.input({ t: 'down' });
+    expect(h.card()).toMatchObject({ k: 'pledge', state: 'forgotten' });
+    h.c.event({ t: 'words', text: LEO_TEXT });
+    h.c.event({ t: 'pledge', pledge: pledge(), quiet: true });
+    expect(h.card()).toMatchObject({ k: 'pledge', state: 'forgotten', text: 'Send Leo' });
+    expect(h.phone().pledges).toEqual([]);
+    expect(h.written.some((m) => m.t === 'pledges')).toBe(false);
+  });
+
+  it('is his own card when he was asked to remember it, over the catch of the line that asked', async () => {
+    const h = await ready({ now: NOON });
+    h.c.event({ t: 'catch', kind: null });
+    h.c.event({ t: 'heard', text: 'Fidget, remind me to call mum tomorrow.', final: true });
+    const mum = pledge({ id: 'p3', text: 'Call mum.', name: null, due: '2026-11-26T09:00:00+02:00' });
+    heard(h, mum, false, 'Fidget, remind me to call mum tomorrow.');
+    expect(h.card()).toMatchObject({ k: 'pledge', asked: true, state: 'whole', text: 'Call mum.' });
+    h.c.shown();
+    lasts(h, readMs(['Call mum.']), 'pledge');
+    // A quiet card the server then says was asked for becomes his own.
+    const k = await ready({ now: NOON });
+    heard(k, mum, false);
+    expect(k.card()).toMatchObject({ k: 'pledge', asked: true, state: 'whole' });
+  });
+
+  it('writes no send, whatever is done to it', async () => {
+    for (const press of ['tap', 'down', 'up', 'double'] as const) {
+      const h = await ready({ now: NOON });
+      heard(h);
+      h.c.input({ t: press });
+      h.clock.advance(70_000);
+      expect(h.sends()).toEqual([]);
+    }
+  });
+
+  it('keeps at most 50: the oldest with no time gives way, else the oldest', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => pledge({ id: `o${i}`, due: i % 2 === 0 ? '2026-11-30T09:00:00+02:00' : null }));
+    const h = harness({ now: NOON, stored: { 'fidget.pledges': JSON.stringify(many) } });
+    await boot(h);
+    h.c.event({ t: 'pledge', pledge: pledge({ id: 'new' }), quiet: true });
+    expect(h.phone().pledges).toHaveLength(50);
+    expect(h.phone().pledges.map((p) => p.id)).not.toContain('o1');
+    expect(h.phone().pledges.map((p) => p.id)).toContain('o0');
+    expect(h.phone().pledges.at(-1)?.id).toBe('new');
+    const timed = Array.from({ length: 50 }, (_, i) => pledge({ id: `t${i}` }));
+    const k = harness({ now: NOON, stored: { 'fidget.pledges': JSON.stringify(timed) } });
+    await boot(k);
+    k.c.event({ t: 'pledge', pledge: pledge({ id: 'new' }), quiet: true });
+    expect(k.phone().pledges.map((p) => p.id)).not.toContain('t0');
+    expect(k.phone().pledges).toHaveLength(50);
+  });
+
+  it('keeps one promise once: the same id again takes its place', async () => {
+    const h = await ready({ now: NOON });
+    h.c.event({ t: 'pledge', pledge: pledge(), quiet: true });
+    h.c.event({ t: 'pledge', pledge: pledge({ text: 'Send Leo the deck on Friday.' }), quiet: true });
+    expect(h.phone().pledges).toEqual([pledge({ text: 'Send Leo the deck on Friday.' })]);
+  });
+
+  it('shows and keeps nothing while the tour runs', async () => {
+    const h = await ready({ now: NOON });
+    h.c.tour(true);
+    heard(h);
+    expect(h.card().k).toBe('dark');
+    expect(h.phone().pledges).toEqual([]);
+    expect(h.phone().trail).toEqual([]);
+  });
+
+  it('keeps it with no card while the lens is not the app\'s (the splash and the phone part of the tour)', async () => {
+    const h = await ready({ now: NOON, free: () => false });
+    heard(h);
+    expect(h.card().k).toBe('dark');
+    expect(h.phone().pledges).toEqual([pledge()]);
+  });
+
+  it('a script keeps a list of its own and leaves the wearer\'s alone', async () => {
+    const mine = JSON.stringify([pledge({ id: 'w1' })]);
+    const h = await ready({ now: NOON, scripted: true, stored: { 'fidget.pledges': mine } });
+    heard(h);
+    h.c.input({ t: 'down' }, 'script');
+    expect(h.phone().pledges).toEqual([]);
+    heard(h, pledge({ id: 'p9' }));
+    expect(h.phone().pledges).toEqual([pledge({ id: 'p9' })]);
+    expect(h.store.get('fidget.pledges')).toBe(mine);
+  });
+
+  it('a promise ticked off on the phone takes its card off the lens', async () => {
+    const h = await ready({ now: NOON });
+    heard(h);
+    h.c.donePledge('p1');
+    expect(h.card().k).toBe('dark');
   });
 });
