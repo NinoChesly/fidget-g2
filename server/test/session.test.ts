@@ -1012,15 +1012,19 @@ describe('what he answers, whoever asked', () => {
     expect(kinds(s.events.slice(mark))).toEqual(['sending', 'sent']);
   });
 
-  it('starts at most one whisper every three seconds, and a newer one stops an older one still being written', async () => {
+  it('starts at most one whisper every three seconds: the newest line inside them waits for their end, and a newer one stops an older one still being written', async () => {
     const s = await sample({ judge: WORLD, lines: [{ words: ['1994.'], hold: true }, { words: ['Frank Herbert.'] }] });
     const first = s.session.heard('When did the Channel Tunnel open?', true);
     for (let i = 0; i < 50 && s.anthropic.calls.length === 0; i += 1) await settle();
-    await s.clock.advance(2_999);
-    await s.session.heard('Who wrote Dune?', true);
+    await s.clock.advance(1_000);
+    const peru = s.session.heard('What is the capital of Peru?', true);
+    await s.clock.advance(1_000);
+    const dune = s.session.heard('Who wrote Dune?', true);
+    await peru;                                          // the newer line takes its place: Peru is dropped
+    await s.clock.advance(999);
     expect(s.anthropic.calls).toHaveLength(1);
     await s.clock.advance(1);
-    await s.session.heard('Who wrote Dune?', true);
+    await dune;
     expect(s.anthropic.calls).toHaveLength(2);
     s.anthropic.release();
     await first;
@@ -1029,6 +1033,15 @@ describe('what he answers, whoever asked', () => {
       { t: 'whisper', asked: 'Who wrote Dune?' },
       { t: 'answer', text: 'Frank Herbert.', person: null, source: null, quiet: true },
     ]);
+  });
+
+  it('answers two questions asked at once one after the other, three seconds apart', async () => {
+    const s = await sample({ judge: WORLD, lines: [{ words: ['Lima.'] }, { words: ['Leonardo da Vinci.'] }] });
+    await s.session.heard('What is the capital of Peru?', true);
+    const second = s.session.heard('Who painted the Mona Lisa?', true, 'other');
+    await s.clock.advance(3_000);
+    await second;
+    expect(whispers(s.events).filter((e) => e.t === 'answer').map((e) => (e as { text: string }).text)).toEqual(['Lima.', 'Leonardo da Vinci.']);
   });
 
   it('a line of the wearer\'s that takes over stops a whisper still being written, which then sends nothing', async () => {
@@ -1236,8 +1249,12 @@ describe('what he answers, whoever asked', () => {
     const s = await sample({ judge: WORLD, lines: [{ words: ['About 150 C.'] }, { words: ['Lima.'] }] });
     await s.session.heard('What temperature does butter start to burn at?', true);
     await s.clock.advance(2_000);
-    await s.session.heard('What is the capital city of Peru?', true, 'other');
+    const peru = s.session.heard('What is the capital city of Peru?', true, 'other');
+    await s.clock.advance(999);
     expect(s.anthropic.calls).toHaveLength(1);
+    await s.clock.advance(1);
+    await peru;
+    expect(s.anthropic.calls).toHaveLength(2);
   });
 
   it('a newer whisper that turns out to be Skip. leaves the older one to finish', async () => {
@@ -1303,6 +1320,7 @@ describe('what he answers, whoever asked', () => {
     await s.session.heard('Who wrote Dune?', true);
     await s.session.onText('{"t":"record","off":true}');
     await s.session.onText('{"t":"record","off":false}');
+    await s.clock.advance(3_000);
     await s.session.heard('And who directed the film?', true);
     expect(judgeCalls(s.fetch).at(-1)?.questions.follows).toBeUndefined();
   });

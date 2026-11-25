@@ -26,7 +26,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
 function self(s: Scores = {}, over: Partial<Signals> = {}): Signals {
   return {
     answers: answers(s), voice: 'self', held: false, nameAlone: false, person: false, shows: 'nothing', spokeAgoMs: null,
-    hushed: false, busy: false, whisperAgoMs: null, follow: null, ...over,
+    hushed: false, busy: false, follow: null, ...over,
   };
 }
 
@@ -69,7 +69,7 @@ describe('1. spoken to him: held, typed or by name, in the wearer\'s voice', () 
   });
 
   it('is not hushed, rate limited or kept out of the way', () => {
-    const s = self({ verb: 'ask', about: 'world' }, { held: true, hushed: true, busy: true, whisperAgoMs: 100 });
+    const s = self({ verb: 'ask', about: 'world' }, { held: true, hushed: true, busy: true });
     expect(decide(s)).toEqual({ act: 'world', quiet: false });
   });
 
@@ -188,7 +188,6 @@ describe('5. a follow-up, within 15 seconds of an answer', () => {
     expect(decide(other({ follows: 0.5 }, { follow: 'card' }))).toEqual({ act: 'follow', quiet: true });
     expect(decide(other({ follows: 0.49 }, { follow: 'card' }))).toEqual(DARK);
     expect(decide(other({ follows: 0.9 }, { follow: 'card', hushed: true }))).toEqual(DARK);
-    expect(decide(other({ follows: 0.9 }, { follow: 'card', whisperAgoMs: 1_000 }))).toEqual(DARK);
   });
 
   it('in the wearer\'s voice: a question that follows on and names nobody is a follow-up before a question about messages', () => {
@@ -235,20 +234,16 @@ describe('6. another voice counts only in the wearer\'s conversation', () => {
 });
 
 describe('7. never in the way', () => {
-  it('in the wearer\'s voice: no whisper while busy, or within 3 seconds of the last one; a card is not held back', () => {
+  it('in the wearer\'s voice: no whisper while busy; a card is not held back (the three seconds between whispers are the session\'s)', () => {
     expect(decide(self(WORLD, { busy: true }))).toEqual(DARK);
-    expect(decide(self(WORLD, { whisperAgoMs: 2_999 }))).toEqual(DARK);
-    expect(decide(self(WORLD, { whisperAgoMs: 3_000 }))).toEqual(WORLD_WHISPER);
     expect(decide(self({ follows: 0.9 }, { follow: 'whisper', busy: true }))).toEqual(DARK);
     expect(decide(self(ASK, { busy: true }))).toMatchObject({ act: 'messages', quiet: false });
   });
 
-  it('in another voice: nothing at all while busy, a follow-up in the card too, and no whisper within 3 seconds', () => {
+  it('in another voice: nothing at all while busy, a follow-up in the card too', () => {
     expect(decide(other(WORLD, { busy: true }))).toEqual(DARK);
     expect(decide(other(ASK, { busy: true }))).toEqual(DARK);
     expect(decide(other({ follows: 0.9 }, { follow: 'card', busy: true }))).toEqual(DARK);
-    expect(decide(other(WORLD, { whisperAgoMs: 1_000 }))).toEqual(DARK);
-    expect(decide(other(ASK, { whisperAgoMs: 1_000 }))).toEqual(DARK);
   });
 });
 

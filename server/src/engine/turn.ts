@@ -34,7 +34,7 @@ export interface TurnStart {
   cut?: ((words: string[], question: string) => void) | null;
   voice?: Voice;              // whose voice the line is in: the wearer's when left out
   around?: () => Around;      // what the session knows around the line when it is judged
-  whisper?: () => boolean;    // the line is to become a whisper: whether the session lets one start now
+  whisper?: () => Promise<boolean>;   // the line is to become a whisper: whether the session lets one start, once it may
 }
 
 /** An answer that went out, as a line that follows on from it needs it. topic: what it was about; person: the chat it came from. */
@@ -47,12 +47,11 @@ export interface Around {
   spokeAgoMs: number | null;       // since the wearer last said something
   hushed: boolean;
   busy: boolean;                   // a line of the wearer's is being worked on, a draft waits or a send is out
-  whisperAgoMs: number | null;     // since the last whisper started
   before: Before | null;           // an answer that went out in the last 15 seconds
 }
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
-const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, whisperAgoMs: null, before: null };
+const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null };
 
 export type TurnEnd =
   | { kind: 'draft'; id: string; person: InboxPerson; text: string }
@@ -370,7 +369,8 @@ export class Turn {
     if (act.act === 'command') return { kind: 'command', command: act.command };
     // A catch already on the lens keeps the line in the card.
     if (act.act !== 'tell' && act.quiet && !this.caught) {
-      if (this.start.whisper && !this.start.whisper()) return NOTHING;
+      if (this.start.whisper && !(await this.start.whisper())) return NOTHING;
+      this.check();
       this.whispering = true;
     }
     if (act.act === 'world') return this.chat();
@@ -394,7 +394,7 @@ export class Turn {
   private signals(answers: Record<string, unknown>, around: Around, person: boolean, nameAlone = false): Signals {
     return {
       answers, voice: this.voice, held: this.start.held, nameAlone, person,
-      shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy, whisperAgoMs: around.whisperAgoMs,
+      shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy,
       follow: around.before ? (around.before.quiet ? 'whisper' : 'card') : null,
     };
   }

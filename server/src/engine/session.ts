@@ -89,6 +89,7 @@ export class Session {
   // whispers
   private hushedUntil = 0;
   private readonly whisperAt: Record<Voice, number | null> = { self: null, other: null };   // when the last whisper in each voice started
+  private gapLine: { turn: Turn; wake: () => void } | null = null;   // the newest line to be whispered, waiting for the 3 seconds since the last to pass
 
   // new messages that come to the lens
   private picked: string[] | 'all' = [];
@@ -291,7 +292,7 @@ export class Session {
     const before = this.before;
     return {
       talk: (said?.talk ?? []).filter((l) => this.hears(l.who)), shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
-      hushed: now < this.hushedUntil, busy: this.inTheWay(turn), whisperAgoMs: this.whisperAgo(turn.voice, now),
+      hushed: now < this.hushedUntil, busy: this.inTheWay(turn),
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person },
     };
   }
@@ -314,15 +315,26 @@ export class Session {
   }
 
   /**
-   * Whether a whisper may start now: not hushed, nothing in the way, the lens dark or showing a whisper (the glasses ignore
-   * one over anything else), and none that counts for this voice started in the last 3 seconds.
+   * Whether a whisper may start: not hushed, nothing in the way, and the lens dark or showing a whisper (the glasses ignore
+   * one over anything else). At most one that counts for this voice starts in 3 seconds: the newest line inside them waits
+   * for their end, and a line that waited is dropped when a newer one comes.
    */
-  private startWhisper(who: Voice): boolean {
+  private async startWhisper(turn: Turn, who: Voice): Promise<boolean> {
+    for (;;) {
+      const ago = this.whisperAgo(who, this.deps.now().getTime());
+      if (ago === null || ago >= WHISPER_GAP_MS) break;
+      this.gapLine?.wake();                            // an older line waiting is dropped at once
+      await new Promise<void>((resolve) => {
+        const timer = this.timer(resolve, WHISPER_GAP_MS - ago);
+        this.gapLine = { turn, wake: () => { this.untimer(timer); resolve(); } };
+      });
+      if (this.gapLine?.turn !== turn || this.dead.has(turn) || this.closed) return false;
+      this.gapLine = null;
+    }
     const now = this.deps.now().getTime();
     const shows = this.shows();
     const covered = shows === 'incoming' || (shows === 'answer' && this.shown?.kind !== 'whisper');
-    const ago = this.whisperAgo(who, now);
-    if (now < this.hushedUntil || this.inTheWay() || covered || (ago !== null && ago < WHISPER_GAP_MS)) return false;
+    if (now < this.hushedUntil || this.inTheWay() || covered) return false;
     if (who === 'other' && this.wearerWhispering(null)) return false;
     this.whisperAt[who] = now;
     return true;
@@ -364,7 +376,7 @@ export class Session {
       // A score is no event of the turn's own: it takes nothing over.
       ...(this.deps.scores ? { judged: (scores) => this.emit({ t: 'judged', ...scores }) } : {}),
     }, {
-      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(who),
+      held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(turn, who),
       cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
     });
     return turn;

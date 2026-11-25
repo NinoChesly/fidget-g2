@@ -726,7 +726,7 @@ describe('a question caught while the wearer keeps talking', () => {
 
 describe('a whisper', () => {
   const quietStart = (over: Partial<TurnStart> = {}, around: Partial<Around> = {}): TurnStart => start({
-    around: () => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, whisperAgoMs: null, before: null, ...around }),
+    around: () => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, before: null, ...around }),
     ...over,
   });
   const JONAS = { judge: { for_fidget: 0.95, verb: 'ask' as const, person: 's_jonas', same_talk: 0.9 }, scan: { 'Meet by the station clock at 17:40': 0.95 } };
@@ -764,7 +764,7 @@ describe('a whisper', () => {
 
   it('starts nothing when the session refuses the whisper', async () => {
     const { deps, events, writer } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 }, words: ['1994.'] });
-    expect(await new Turn(deps, quietStart({ whisper: () => false })).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
+    expect(await new Turn(deps, quietStart({ whisper: async () => false })).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
     expect(events).toEqual([]);
     expect(writer.jobs).toHaveLength(0);
   });
@@ -869,7 +869,7 @@ describe('a whisper', () => {
 describe('a follow-up', () => {
   const before = (over: Partial<Before> = {}): Before => ({ question: 'Who wrote Dune?', answer: 'Frank Herbert.', quiet: true, topic: 'world', person: null, ...over });
   const after = (b: Before, over: Partial<TurnStart> = {}): TurnStart => start({
-    around: () => ({ talk: [], shows: 'answer', spokeAgoMs: 5_000, hushed: false, busy: false, whisperAgoMs: 5_000, before: b }),
+    around: () => ({ talk: [], shows: 'answer', spokeAgoMs: 5_000, hushed: false, busy: false, before: b }),
     ...over,
   });
 
@@ -1002,7 +1002,7 @@ describe('what the first held-back run showed', () => {
   it('another voice\'s line whose judge call fails is not asked again, and stays dark', async () => {
     const { deps, events } = rig({ judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9, same_talk: 0.9 }, words: ['1994.'] });
     const jev = flaky(deps, 1);
-    const around = (): Around => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, whisperAgoMs: null, before: null });
+    const around = (): Around => ({ talk: [], shows: 'nothing', spokeAgoMs: 5_000, hushed: false, busy: false, before: null });
     expect(await new Turn(deps, start({ voice: 'other', around })).final('When did the Channel Tunnel open?')).toEqual({ kind: 'nothing' });
     expect(jev.calls()).toBe(1);
     expect(events).toEqual([]);

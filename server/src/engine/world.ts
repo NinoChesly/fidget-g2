@@ -22,7 +22,6 @@ export interface Signals {
   spokeAgoMs: number | null;           // since the wearer last said something; null when nothing of theirs is in the talk
   hushed: boolean;
   busy: boolean;                       // a line of the wearer's is being worked on, a draft waits or a send is out
-  whisperAgoMs: number | null;         // since the last whisper started; null when none has
   follow: 'card' | 'whisper' | null;   // the style of an answer that went out in the last 15 seconds
 }
 
@@ -76,8 +75,9 @@ export function decide(s: Signals): Act {
   const about = inbox ? 'inbox' : read === 'world' && aboutSomeone ? 'fact' : read;
   const follows = s.follow !== null && at(a.follows, BAR.follows);
   const answerable = at(a.answerable, BAR.answerable);
-  // 7 and 8: a whisper is dropped while he is hushed, while something of the wearer's is going on, and within 3 seconds of the last.
-  const whisper = (act: Act): Act => (s.hushed || s.busy || (s.whisperAgoMs !== null && s.whisperAgoMs < WHISPER_GAP_MS) ? DARK : act);
+  // 7 and 8: a whisper is dropped while he is hushed and while something of the wearer's is going on. The three seconds
+  // between whispers are kept by the session, which holds the newest line inside them back until they are up.
+  const whisper = (act: Act): Act => (s.hushed || s.busy ? DARK : act);
   // 5: in the style of the answer before it.
   const followUp = (): Act => (s.follow === 'whisper' ? whisper({ act: 'follow', quiet: true }) : { act: 'follow', quiet: false });
 
