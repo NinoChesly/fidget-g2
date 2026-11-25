@@ -1,7 +1,7 @@
 // What the phone says during the tour, in Fidget's voice: the onboarding design's two tables, word for word.
 
-// P0: the splash. G12w: G12 once the whisper is up. watch: G2, G4, G7 and G11, where the phone shows the lens and Fidget's line and has no button.
-export type TourScreen = 'P0' | 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'G3' | 'G5' | 'G6' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G12' | 'G12w' | 'G14' | 'watch';
+// P0: the splash. P3b: the promise he keeps, between the whisper and how he listens. G12w: G12 once the whisper is up. watch: G2, G4, G7 and G11, where the phone shows the lens and Fidget's line and has no button.
+export type TourScreen = 'P0' | 'P1' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5' | 'G3' | 'G5' | 'G6' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G12' | 'G12w' | 'G14' | 'watch';
 
 // line: the screen's line. quiet: the quiet line under it. field: the sentence to say, shown in curly quotes in its soft field.
 // action: the yellow button. second: the text button under it.
@@ -10,6 +10,7 @@ export const PHONE: Record<Exclude<TourScreen, 'watch'>, { line: string; quiet?:
   P1: { line: 'Say it, and I write it. You tap to send.', action: 'Next' },
   P2: { line: 'Ask me what someone said.', action: 'Next' },
   P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. Nothing is sent until you tap.', action: 'Next' },
+  P3b: { line: 'Promise something, and I keep it.', quiet: 'No button and no name. I bring it back when it is due.', action: 'Next' },
   P4: { line: 'How should I listen?', quiet: 'I answer what I know, whoever asks. Only your voice can write a message.', action: 'Next' },
   P5: { line: "Put your glasses on. I'll show you the rest there.", action: 'Start on the glasses' },
   G3: { line: 'Tap your temple to wake me.', action: 'Tap for me' },

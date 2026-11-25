@@ -552,8 +552,8 @@ describe('SCRIPTS', () => {
 
   it('tour walks the phone with its buttons, then every glasses step by gesture and typed line', () => {
     const t = SCRIPTS.tour;
-    expect(steps(t)).toEqual(['P0', 'P1', 'P2', 'P3', 'P4', 'P5', ...GLASSES]);
-    expect(t.filter((s) => 'phone' in s)).toHaveLength(5);
+    expect(steps(t)).toEqual(['P0', 'P1', 'P2', 'P3', 'P3b', 'P4', 'P5', ...GLASSES]);
+    expect(t.filter((s) => 'phone' in s)).toHaveLength(6);
     expect(says(t)).toEqual(["Tell Mia I'm ten minutes late.", 'On my way, see you in ten!', 'What did Sophia say about the venue?', 'How far away is the moon?']);
     expect(t.find((s) => 'say' in s && s.say === 'How far away is the moon?')).toEqual({ say: 'How far away is the moon?', heard: true, who: 'self' });
     expect(t.filter((s) => 'tap' in s)).toHaveLength(6);
@@ -562,7 +562,7 @@ describe('SCRIPTS', () => {
   it('tour-phone walks it all with the phone\'s buttons and nothing else', () => {
     const t = SCRIPTS['tour-phone'];
     expect(t.some((s) => 'say' in s || 'tap' in s || 'swipe' in s || 'up' in s || 'hold' in s)).toBe(false);
-    expect(steps(t)).toEqual(['P0', 'P1', 'P2', 'P3', 'P4', 'P5', ...GLASSES]);
+    expect(steps(t)).toEqual(['P0', 'P1', 'P2', 'P3', 'P3b', 'P4', 'P5', ...GLASSES]);
     expect(t.filter((s) => 'phone' in s).length).toBeGreaterThanOrEqual(14);
     // A pass proves the whisper: G12's press is followed by waiting for it.
     const g12 = t.findIndex((s) => 'step' in s && s.step === 'G12');
@@ -572,7 +572,7 @@ describe('SCRIPTS', () => {
   it('tour-idle starts the glasses part from the phone and then does nothing at all: the help carries it to the end', () => {
     const t = SCRIPTS['tour-idle'];
     expect(t.some((s) => 'say' in s || 'tap' in s || 'swipe' in s || 'up' in s || 'hold' in s)).toBe(false);
-    expect(t.filter((s) => 'phone' in s)).toHaveLength(6);
+    expect(t.filter((s) => 'phone' in s)).toHaveLength(7);
     expect(steps(t).slice(-GLASSES.length + 1)).toEqual(GLASSES.slice(1));
     const g12 = t.findIndex((s) => 'step' in s && s.step === 'G12');
     expect(t[g12 + 1]).toEqual({ until: 'whisper' });

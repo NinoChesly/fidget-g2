@@ -32,7 +32,7 @@ export function copyFor(view: TourView): TourCopy {
   return copy;
 }
 
-const STEPS = ['P1', 'P2', 'P3', 'P4', 'P5'] as const;
+const STEPS = ['P1', 'P2', 'P3', 'P3b', 'P4', 'P5'] as const;
 const GUARD_MS = 400;     // a button takes no second press this soon after one
 const FADE_MS = 180;      // the words fade in on a change of screen
 
@@ -78,7 +78,7 @@ export function mountTourPhone(root: HTMLElement, lens: HTMLElement, actions: To
 
   // The top bar: the progress or the glasses tag on the left, Skip or End tour on the right.
   const segs = STEPS.map(() => el('span', { class: 'tp-seg', 'data-seg': '' }));
-  const progress = el('div', { class: 'tp-progress', 'data-progress': '', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': '5', 'aria-valuenow': '1' }, ...segs);
+  const progress = el('div', { class: 'tp-progress', 'data-progress': '', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(STEPS.length), 'aria-valuenow': '1' }, ...segs);
   const tag = el('p', { class: 'tp-tag', 'data-glasses': '' }, el('span', { class: 'tp-dot', 'aria-hidden': 'true' }), el('span', { class: 'tp-tag-text' }, CHROME.glasses));
   const end = pressable(el('button', { class: 'tp-end', type: 'button', 'data-end': '' }, CHROME.skip));
   end.addEventListener('click', press(() => actions.end()));

@@ -68,6 +68,7 @@ describe('the copy', () => {
       P1: { line: 'Say it, and I write it. You tap to send.', action: 'Next' },
       P2: { line: 'Ask me what someone said.', action: 'Next' },
       P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. Nothing is sent until you tap.', action: 'Next' },
+      P3b: { line: 'Promise something, and I keep it.', quiet: 'No button and no name. I bring it back when it is due.', action: 'Next' },
       P4: { line: 'How should I listen?', quiet: 'I answer what I know, whoever asks. Only your voice can write a message.', action: 'Next' },
       P5: { line: "Put your glasses on. I'll show you the rest there.", action: 'Start on the glasses' },
       G3: { line: 'Tap your temple to wake me.', action: 'Tap for me' },
@@ -155,16 +156,17 @@ describe('mountTourPhone', () => {
     expect(visibleText()).toEqual(['Skip', 'Fidget', PHONE.P0.quiet, 'Show me']);
   });
 
-  it('fills the progress up to the current screen on P1 to P5', () => {
+  it('fills the progress up to the current screen on P1 to P5, the promise between the whisper and how he listens', () => {
     const { tour } = setup();
-    ['P1', 'P2', 'P3', 'P4', 'P5'].forEach((screen, i) => {
+    ['P1', 'P2', 'P3', 'P3b', 'P4', 'P5'].forEach((screen, i) => {
       tour.show(view(screen as TourScreen));
       const bar = q('[data-progress]');
       expect(shown(bar), screen).toBe(true);
       const segs = [...bar.querySelectorAll('[data-seg]')];
-      expect(segs.length).toBe(5);
-      expect(segs.map((s) => s.hasAttribute('data-on')), screen).toEqual([0, 1, 2, 3, 4].map((n) => n <= i));
+      expect(segs.length).toBe(6);
+      expect(segs.map((s) => s.hasAttribute('data-on')), screen).toEqual([0, 1, 2, 3, 4, 5].map((n) => n <= i));
       expect(bar.getAttribute('aria-valuenow')).toBe(String(i + 1));
+      expect(bar.getAttribute('aria-valuemax')).toBe('6');
       expect(shown(q('[data-glasses]')), screen).toBe(false);
     });
   });
