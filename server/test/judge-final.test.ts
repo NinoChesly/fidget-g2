@@ -5,7 +5,7 @@ import { UNDER_BAR, decide, type Signals } from '../src/engine/world';
 import type { InboxMessage } from '../src/inbox/types';
 import { NEAR, judgeQuestions, nearHits, scanQuestions, topHits } from '../src/jev/questions';
 import type { WriteJob } from '../src/writer/prompts';
-import { NAMES, NOW, ZONE, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter, type JevScript, type WriteScript } from './fakes';
+import { NAMES, NOW, ZONE, flush, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter, type JevScript, type WriteScript } from './fakes';
 
 const JONAS = 'Jonas Berg';
 const message = (id: string, text: string, mine = false): InboxMessage => ({ id, mine, from: mine ? 'You' : JONAS, text, at: '2026-11-24T15:10:00Z' });
@@ -105,6 +105,38 @@ describe('a question about one chat whose answer scored just under the bar', () 
     const { deps, writer } = rig({ ...ASKED, scan: { [BOATHOUSE]: 0.62, [DINNER]: 0.45 } }, [{ result: { ok: false, why: 'skipped' } }]);
     await new Turn(deps, start()).final('What time did Sophia say dinner was?');
     expect(writer.jobs).toHaveLength(1);
+  });
+});
+
+describe('a card already out when the writer of an overheard line replies Skip', () => {
+  const ends = (events: ServerEvent[]) => events.filter((e) => e.t === 'dismiss' || e.t === 'answer' || e.t === 'notfound' || e.t === 'error' || e.t === 'words');
+
+  it('is closed, for a line caught from its first words that the judge then scores just under its bar', async () => {
+    const script = { partial: { for_fidget: 0.9, person: 's_sophia' }, judge: { for_fidget: 0.5, verb: 'ask', person: 's_sophia' }, scan: { [DINNER]: 0.9 } } as const;
+    const { deps, events, writer } = rig(script, [{ words: ['Skip.'] }]);
+    const turn = new Turn(deps, start());
+    turn.partial('So did Sophia say when dinner');
+    await flush();
+    expect(events.map((e) => e.t)).toEqual(['catch', 'person']);
+    expect(await turn.final('So did Sophia say when dinner is, I wonder')).toEqual({ kind: 'nothing' });
+    const job = writer.jobs[0];
+    expect(job.kind === 'ask' && job.overheard).toBe(true);
+    expect(ends(events)).toEqual([{ t: 'dismiss', why: 'not_for_fidget' }]);
+    expect(events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+  });
+
+  it('is closed, for a line caught from its first words just after an answer', async () => {
+    const script = { partial: { for_fidget: 0.9, person: 's_sophia' }, judge: { for_fidget: 0.8, verb: 'ask', person: 's_sophia' }, scan: { [DINNER]: 0.9 } } as const;
+    const { deps, events, writer } = rig(script, [{ words: ['Skip.'] }]);
+    const before = { question: 'What did I miss?', answer: 'Mia asks if you are on your way.', quiet: false, topic: 'inbox' as const, person: null };
+    const around: Around = { talk: [], shows: 'answer', spokeAgoMs: 3_000, hushed: false, busy: false, before, incoming: null };
+    const turn = new Turn(deps, start({ around: () => around }));
+    turn.partial('So did Sophia say when dinner');
+    await flush();
+    await turn.final('So did Sophia say when dinner is, I wonder');
+    const job = writer.jobs[0];
+    expect(job.kind === 'ask' && job.overheard).toBe(true);
+    expect(ends(events)).toEqual([{ t: 'dismiss', why: 'not_for_fidget' }]);
   });
 });
 

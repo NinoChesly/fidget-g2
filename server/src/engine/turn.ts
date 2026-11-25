@@ -1206,7 +1206,8 @@ export class Turn {
 
   private failed(why: Extract<WriteResult, { ok: false }>['why'], person: InboxPerson | null): TurnEnd {
     this.check();
-    if (why === 'skipped' || why === 'empty') return NOTHING;   // a whisper he was not sure of, a remark: nothing at all
+    // A whisper he was not sure of, a remark: nothing more, and a card already on the lens for the line is closed.
+    if (why === 'skipped' || why === 'empty') return this.notForFidget();
     if (why === 'declined') this.emit({ t: 'dismiss', why: 'declined' });
     else if (why === 'notfound') this.emit({ t: 'notfound', person: person && this.personEvent(person) });
     else this.emit({ t: 'error', kind: 'engine' });
