@@ -282,6 +282,66 @@ describe('a turn', () => {
     expect(events.at(-1)).toMatchObject({ t: 'draft', text: 'The meeting moved to Thursday.' });
   });
 
+  describe('a changed draft that is the instruction itself is never shown', () => {
+    const OLD = "I'm ten minutes late.";
+    const edit = async (writes: WriteScript[], held = false, said = 'Make it twenty minutes.') => {
+      const mia = await samplePerson('s_mia');
+      const around = (): Around => ({ talk: [], shows: 'draft', spokeAgoMs: 1_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: mia, text: OLD } });
+      const r = rig({ judge: { for_fidget: 0.88, verb: 'tell', person: 's_mia', edits: 0.92 }, writes });
+      const end = await new Turn(r.deps, start({ around, held, lens: mia })).final(said);
+      return { ...r, end };
+    };
+    const texts = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'words' || e.t === 'draft' ? [e.text] : []));
+
+    it('asks the writer once more when the new draft is the heard line, and shows only the right one', async () => {
+      const { end, events, writer } = await edit([{ words: ['Make it', 'Make it twenty minutes.'] }, { words: ["I'm twenty", "I'm twenty minutes late."] }]);
+      expect(writer.jobs).toHaveLength(2);
+      expect(writer.jobs[1]).toMatchObject({ kind: 'tell', said: 'Make it twenty minutes.', draft: OLD });
+      expect(end).toMatchObject({ kind: 'draft', text: "I'm twenty minutes late.", person: { chat: 's_mia' } });
+      expect(texts(events)).toEqual(["I'm twenty minutes late.", "I'm twenty minutes late."]);
+      expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'words', 'draft']);
+    });
+
+    it('asks once more when the new draft still carries the instruction', async () => {
+      for (const [said, bad] of [
+        ['Make it twenty minutes.', "I'm ten minutes late. Make it twenty minutes."],
+        ["Actually, add that I'm bringing cheese too.", "Add that I'm bringing cheese too!"],
+        ['Change that to six.', "Change it to six, I'll call you then."],
+        ['Say nine instead.', 'Say nine instead of eight.'],
+      ]) {
+        const { end, writer } = await edit([{ words: [bad] }, { words: ['Fine now.'] }], false, said);
+        expect(writer.jobs).toHaveLength(2);
+        expect(end).toMatchObject({ kind: 'draft', text: 'Fine now.' });
+      }
+    });
+
+    it('keeps a new draft that only uses the same words in a sentence of its own', async () => {
+      const { end, writer } = await edit([{ words: ["Sorry, I can't make it until eight."] }], false, 'Make it eight instead.');
+      expect(writer.jobs).toHaveLength(1);
+      expect(end).toMatchObject({ kind: 'draft', text: "Sorry, I can't make it until eight." });
+    });
+
+    it('overheard, leaves the old draft as it was, with nothing shown, when the second try fails too', async () => {
+      const { end, events, writer } = await edit([{ words: ['Make it twenty minutes.'] }, { words: ['Make it twenty minutes, please.'] }]);
+      expect(writer.jobs).toHaveLength(2);
+      expect(end).toEqual({ kind: 'nothing' });
+      expect(events).toEqual([]);
+    });
+
+    it('held, puts the old draft back as it was when the second try fails too', async () => {
+      const { end, events } = await edit([{ words: ['Make it twenty minutes.'] }], true);
+      expect(end).toMatchObject({ kind: 'draft', text: OLD, person: { chat: 's_mia' } });
+      expect(events.at(-1)).toMatchObject({ t: 'draft', text: OLD, person: { chat: 's_mia' } });
+      expect(texts(events).filter((t) => t !== OLD)).toEqual([]);
+    });
+
+    it('a failed write leaves the old draft too', async () => {
+      const { end, events } = await edit([{ result: { ok: false, why: 'failed' } }], true);
+      expect(end).toMatchObject({ kind: 'draft', text: OLD });
+      expect(events.some((e) => e.t === 'error')).toBe(false);
+    });
+  });
+
   it('a held line that only starts like a command still shows its catch at once', async () => {
     const { deps, events } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 's_mia' }, words: ['Scratch the plan, sorry!'] });
     await new Turn(deps, start({ held: true })).final('Tell Mia to scratch that plan.');

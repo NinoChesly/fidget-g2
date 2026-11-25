@@ -325,10 +325,21 @@ describe('a change to the draft on the lens', () => {
     expect(decide(self({ edits: 0.9 }, { ...up, held: true }))).toEqual({ act: 'tell', overheard: false, edit: true });
   });
 
-  it('leaves a line that changes nothing alone, and lets scratch that and a tell to someone come first', () => {
+  it('leaves a line that changes nothing alone, and lets a cancel and a tell to someone else come first', () => {
     expect(decide(self({ edits: 0.3 }, up))).toEqual(DARK);
-    expect(decide(self({ for_fidget: 0.95, verb: 'scratch', edits: 0.9 }, up))).toEqual({ act: 'command', command: 'scratch' });
-    expect(decide(self({ ...TELL, edits: 0.9 }, { ...up, person: true }))).toEqual({ act: 'tell', overheard: true });
+    // Measured: a whole cancel ("Cancel that.", "Never mind, don't send it.") scores edits 0.1 to 0.3, a tell to someone else under 0.1.
+    expect(decide(self({ for_fidget: 0.95, verb: 'scratch', edits: 0.3 }, up))).toEqual({ act: 'command', command: 'scratch' });
+    expect(decide(self({ ...TELL, edits: 0.05 }, { ...up, person: true }))).toEqual({ act: 'tell', overheard: true });
+  });
+
+  it('is a change, not a new message nor a cancel, when the judge also reads it as a tell or a scratch', () => {
+    // "Make it twenty minutes." scores edits 0.9 with verb tell 0.85: as a new message it would be sent as the line itself.
+    for (const over of [{}, { person: true }, { held: true }]) {
+      const overheard = !('held' in over);
+      expect(decide(self({ ...TELL, edits: 0.9 }, { ...up, ...over }))).toEqual({ act: 'tell', overheard, edit: true });
+      // "Remove the charger." scores edits 0.88 with verb scratch 0.7: it takes out a part, it does not scratch the draft.
+      expect(decide(self({ for_fidget: 0.72, verb: 'scratch', edits: 0.88 }, { ...up, ...over }))).toEqual({ act: 'tell', overheard, edit: true });
+    }
   });
 
   it('counts only while a draft waits, and never for another voice', () => {
