@@ -68,14 +68,14 @@ describe('the questions Fidget asks Jev', () => {
   it('asks whether a line is a question about the world in general', () => {
     const q = judgeQuestions(PEOPLE).answerable;
     expect(q.type).toBe('noul');
-    expect(q.instructions).toBe('Is the line a question about the world in general, rather than about the speaker, the people around them or the here and now?');
+    expect(q.instructions).toBe('Is the line a question or a request about the world in general, rather than about the speaker, the people around them or the here and now?');
   });
 
   it('asks whether a line belongs to the wearer\'s conversation only for another voice', () => {
     expect(judgeQuestions(PEOPLE)).not.toHaveProperty('same_talk');
     const q = judgeQuestions(PEOPLE, { other: true }).same_talk;
     expect(q.type).toBe('noul');
-    expect(q.instructions).toBe('Does this line belong to the conversation the wearer is having, as an answer to, a continuation of or a response to what was said just before, rather than unrelated speech nearby such as a television, a radio or other people\'s talk?');
+    expect(q.instructions).toBe('Does this line belong to the conversation the wearer is having, as an answer to, a continuation of or a response to what was said just before, or as a new question or remark put to the people in it, rather than unrelated speech nearby such as a television, a radio or other people\'s talk? The wearer is the viewer.');
   });
 
   it('asks whether a line follows on from the answer before it only when one went out, quoted', () => {
@@ -85,6 +85,8 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.instructions).toContain('«Who wrote " Dune?»');
     expect(q.instructions).toContain('«Frank Herbert.»');
     expect(q.instructions).toContain('And who directed it?');
+    expect(q.instructions).toContain('What about Spain?');
+    expect((q.criteria as Record<string, string>).false).toContain('Are you sure?');
   });
 
   it('asks what a question is about: one fact, what is new with one person, the whole inbox, or the world', () => {
@@ -163,7 +165,7 @@ describe('the questions Fidget asks Jev', () => {
     for (const line of ['Fidget, what time is it?', 'Hey', 'Fidgets', 'Hey there', '']) expect(onlyName(line)).toBe(false);
   });
 
-  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.7, same_talk: 0.6, follows: 0.6 }));
+  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.5, follows: 0.5 }));
 
   it('offers the newest twenty word ends of three words or more as the end of a question, and none', () => {
     const words = 'What did Sophia say about » the venue? Anyway'.split(' ');

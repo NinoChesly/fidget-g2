@@ -112,13 +112,13 @@ describe('3. about the wearer\'s messages, in another voice', () => {
 
 describe('4. about the world, with nobody spoken to', () => {
   it('in the wearer\'s voice: a whisper at the answerable bar or over, dark under it', () => {
-    expect(decide(self({ answerable: 0.7 }))).toEqual(WORLD_WHISPER);
-    expect(decide(self({ answerable: 0.69, about: 'world', for_fidget: 0.95, verb: 'ask' }))).toEqual(DARK);
+    expect(decide(self({ answerable: 0.6 }))).toEqual(WORLD_WHISPER);
+    expect(decide(self({ answerable: 0.59, about: 'world', for_fidget: 0.95, verb: 'ask' }))).toEqual(DARK);
   });
 
   it('in another voice: a whisper at the answerable bar or over, dark under it', () => {
-    expect(decide(other({ answerable: 0.7 }))).toEqual(WORLD_WHISPER);
-    expect(decide(other({ answerable: 0.69 }))).toEqual(DARK);
+    expect(decide(other({ answerable: 0.6 }))).toEqual(WORLD_WHISPER);
+    expect(decide(other({ answerable: 0.59 }))).toEqual(DARK);
   });
 
   it('a request about the wearer\'s messages comes before the world', () => {
@@ -129,17 +129,17 @@ describe('4. about the world, with nobody spoken to', () => {
 
 describe('5. a follow-up, within 15 seconds of an answer', () => {
   it('in the wearer\'s voice: in the style of the answer before it', () => {
-    expect(decide(self({ follows: 0.6 }, { follow: 'whisper' }))).toEqual({ act: 'follow', quiet: true });
-    expect(decide(self({ follows: 0.6 }, { follow: 'card' }))).toEqual({ act: 'follow', quiet: false });
+    expect(decide(self({ follows: 0.5 }, { follow: 'whisper' }))).toEqual({ act: 'follow', quiet: true });
+    expect(decide(self({ follows: 0.5 }, { follow: 'card' }))).toEqual({ act: 'follow', quiet: false });
     expect(decide(self({ follows: 0.6, verb: 'ask', about: 'world' }, { follow: 'whisper', held: true }))).toEqual({ act: 'follow', quiet: false });
-    expect(decide(self({ follows: 0.59 }, { follow: 'whisper' }))).toEqual(DARK);
+    expect(decide(self({ follows: 0.49 }, { follow: 'whisper' }))).toEqual(DARK);
     expect(decide(self({ follows: 0.95 }))).toEqual(DARK);   // no answer went out
   });
 
   it('in another voice: in the style of the answer before it', () => {
-    expect(decide(other({ follows: 0.6 }, { follow: 'whisper' }))).toEqual({ act: 'follow', quiet: true });
-    expect(decide(other({ follows: 0.6 }, { follow: 'card' }))).toEqual({ act: 'follow', quiet: false });
-    expect(decide(other({ follows: 0.59 }, { follow: 'card' }))).toEqual(DARK);
+    expect(decide(other({ follows: 0.5 }, { follow: 'whisper' }))).toEqual({ act: 'follow', quiet: true });
+    expect(decide(other({ follows: 0.5 }, { follow: 'card' }))).toEqual({ act: 'follow', quiet: false });
+    expect(decide(other({ follows: 0.49 }, { follow: 'card' }))).toEqual(DARK);
   });
 
   it('a tell or a command in the wearer\'s voice is never taken for a follow-up', () => {
@@ -155,8 +155,8 @@ describe('6. another voice counts only in the wearer\'s conversation', () => {
     expect(decide(other(WORLD, { spokeAgoMs: null }))).toEqual(DARK);
     expect(decide(other(WORLD, { spokeAgoMs: null, shows: 'answer' }))).toEqual(WORLD_WHISPER);
     expect(decide(other(WORLD, { spokeAgoMs: null, shows: 'incoming' }))).toEqual(DARK);
-    expect(decide(other({ ...WORLD, same_talk: 0.59 }))).toEqual(DARK);
-    expect(decide(other({ ...WORLD, same_talk: 0.6 }))).toEqual(WORLD_WHISPER);
+    expect(decide(other({ ...WORLD, same_talk: 0.49 }))).toEqual(DARK);
+    expect(decide(other({ ...WORLD, same_talk: 0.5 }))).toEqual(WORLD_WHISPER);
     const noScore = other(WORLD);
     delete noScore.answers.same_talk;
     expect(decide(noScore)).toEqual(DARK);

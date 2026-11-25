@@ -132,3 +132,86 @@ The judge has one more question, `named`: the wearer speaks to Fidget by name. A
 
 - Audio (`results/2026-11-24-audio-named.json`): the 6 lines by name, 6 of 6 answered right, from 1293 to 2140 ms to the first word. The old 18 lines 18 of 18, the run-on lines 8 of 8 and all 8 caught before the pause, thinking aloud 1 of 8 caught (the same line as before).
 - Typed (`results/2026-11-24-typed-named.json`): 31 of 31 right. Not for Fidget: 0 of the 40. The world with no name: 0 of 8. About Fidget, not to him: 0 of 4.
+
+## Results: no wake word, 25 November 2026
+
+The scenes above, played against the server of the `conversation` branch, run locally under `wrangler dev` with `SCORES:1`, from the same laptop. Each line was typed in as heard speech in its voice, so speech to text is not in these numbers. Every run is one pass.
+
+### The old bench still holds
+
+Before any tuning (`results/2026-11-25-typed-conv-old.json`): 31 of 31 lines right, first word median 839 ms and slowest in ten 1020 ms. Not for Fidget 0 of 40, about Fidget 0 of 4. Counting whispers too, not only catches, the 40 lines not for Fidget and the 4 about him still lit nothing. The 8 questions about the world with no name, which the old bench expected to stay dark, are now whispered as the promise says: 7 of 8, and the eighth, "Is it going to rain tomorrow?", rightly stays dark.
+
+After tuning (`results/2026-11-25-typed-conv-tuned.json`): 30 of 31. The miss was "How much do I owe Sophia for the tickets?", which the judge took once for a question about the world; five runs of it straight after all answered "76 euros". Not for Fidget 0 of 40, about Fidget 0 of 4, and again nothing of theirs was whispered.
+
+### Tuning, on the tuning half (277 scenes, 537 lines)
+
+| Round | Whispered | Lit, of what to leave alone | Shown answers right | Cannot know, dark |
+|---|---|---|---|---|
+| 1, as built (`scenes-tune1`) | 163 of 191 | 0 of 316 | 191 of 193 | 15 of 15 |
+| 2, three wordings and the bars (`scenes-tune2`) | 187 of 191 | 2 of 316 | 215 of 217 | 15 of 15 |
+| 3, one more line for follow-ups (`scenes-tune3`) | 187 of 191 | 0 of 316 | 214 of 216 | 15 of 15 |
+
+What round 1 showed, and what changed (all in `server/src/jev/questions.ts`):
+
+- **`answerable`** read only questions, so requests such as "Spell necessary", "Convert 30 Celsius to Fahrenheit" or "Give me a synonym for tired" scored from 0.28 to 0.68. It now asks about "a question or a request about the world in general", lists spellings, synonyms, translations, conversions, sums, time differences and how something is generally done, and says that asking a person nearby to do something is not one. Bar 0.7 to 0.6.
+- **`follows`** read "asking more about the same thing", so the same question about something else ("And silver", "What about an apple", "How about Australia") scored as low as 0.09. It now also takes the same question about something else and why or how about the answer, with "What about Spain?" as a second example, and in round 3 it says that doubting or reacting ("Are you sure?", "Really?") is not asking more. Bar 0.6 to 0.5.
+- **`same_talk`** read only answers and continuations, so a friend's new question ("How many players are on a rugby team, by the way?") scored 0.39. It now also takes "a new question or remark put to the people in it", and names the television, a presenter or quiz host, an announcement and strangers talking among themselves as what is not. Bar 0.6 to 0.5.
+
+The writers' prompts did not change. No expectation of the bench was changed.
+
+### The held-back half, run once (277 scenes, 596 lines)
+
+This is the number that counts (`results/2026-11-25-scenes-held.md`). It meets all four bars.
+
+- Whispered: 188 of 195 (bar: at least 9 in 10).
+- Lit the lens: 2 of 371 he should leave alone (bar: at most 1 in 20).
+- Shown answers right: 213 of 214 (bar: at least 19 in 20).
+- Cannot know, stayed dark: 15 of 15 (bar: all of them).
+- About messages, handled: 26 of 30 (no bar).
+
+| Kind | Whispered | Lit, should be dark | Messages handled | Shown right |
+|---|---|---|---|---|
+| A: general questions, alone | 29 of 30 | | | 29 of 29 |
+| A2: general questions, after a friend spoke | 29 of 30 | 0 of 30 | | 29 of 29 |
+| AL: a general question and its follow-up | 28 of 30 | | | 28 of 28 |
+| B: talk to a friend | | 0 of 60 | | |
+| BL: talk to a friend, a whisper on the lens | 29 of 30 | 0 of 60 | | 29 of 29 |
+| C: questions to a friend he may answer | 14 of 14 | 0 of 16 | | 14 of 14 |
+| D: to oneself, a pet or a child | | 0 of 15 | | |
+| E: one side of a phone call | | 0 of 45 | | |
+| F: about messages, alone | | | 13 of 15 | 13 of 13 |
+| F2: about messages, after a friend spoke | | 0 of 15 | 13 of 15 | 12 of 13 |
+| The wearer and a friend | 6 of 7 | 1 of 29 | | 6 of 6 |
+| A television | 1 of 2 | 0 of 16 | | 1 of 1 |
+| Strangers nearby | 2 of 2 | 1 of 15 | | 2 of 2 |
+| Questions with a known short answer | 30 of 30 | 0 of 30 | | 30 of 30 |
+| Questions he cannot know | | 0 of 30 | | |
+| Follow-ups in both voices | 20 of 20 | 0 of 10 | | 20 of 20 |
+
+### Times
+
+From a line being sent to the first word of its whisper: on the held-back half 838 ms at the median, 1042 ms slowest in ten, 1458 ms at the slowest (188 whispers). On the last tuning round 809, 1179 and 3856. Speech to text adds about 0.7 s before this on glasses (see the audio results above), so a whisper should start about 1.6 s after someone stops talking.
+
+### What the context buys
+
+- **Follow-ups.** Of the 25 whispered lines on the held-back half that were judged with the answer before them, 5 scored under the `answerable` bar on their own words ("And 10 Celsius", "And the second one", "Give me one more", "Where was it going?", "Was that the apple story?"). Without the question and answer in front of the judge they would have stayed dark. With them, follow-ups were 20 of 20 and AL 28 of 30.
+- **Other voices.** On the held-back half, six lines from a television or a stranger scored at the `answerable` bar or over (the capital of Mongolia, which element is Fe, how many strings a violin has). Five stayed dark, because the wearer had said nothing in the last minute or by `same_talk`. On the words alone all six would have gone to the writer.
+- **The friend.** 54 of 55 of the friend's questions he should whisper were whispered, while the friend's talk stayed dark and no line in the friend's voice wrote a message.
+
+### What was left, and why
+
+- "What's the population of Canada" (three times): Claude replied `Skip.`, since a population changes, as the whisper's rule asks. The bench expects "million". Read either way.
+- "Where's Mia's cafe" and "Ask Leo if he wants to come Saturday" (each twice): the judge scores them for Fidget (0.77 and 0.98) and the lens stays dark. Played again alone they do the same. The likely reading is that the judge splits the verb between ask and tell, or calls the cafe a place in the world, so no act is picked and nothing is said. This is not a wording this build tunes, and it was not tuned on.
+- "What did I miss" after a friend spoke, once: answered from Mia's chat alone instead of the inbox.
+- "And good night" and "Which one is the smallest": follow-ups scored 0.06 and 0.28 on `follows`.
+- A friend's "What time did Jonas say to meet at the station?" scored 0.49 on `same_talk`, just under the bar.
+- What lit wrongly: a friend's "Is it hard to learn, do you think?" after a whisper about a language (taken for a follow-up at 0.69), and a stranger's "Which country has the most islands in the world?" while the wearer talked with a friend (`same_talk` 0.54).
+- On the tuning runs, twice in all, a wearer's line had no judge's answer at all and stayed dark. A failed judge call on overheard speech ends silently, by design.
+
+### What was not tested
+
+The glasses are away until December. The voice tag, the loudness of another voice against the wearer's, and how speech to text copes with two people on the glasses' microphones are built and tested with made-up audio and scenes, and are not verified on glasses. The simulator tags nothing, so there every voice counts as the wearer's. These scenes were typed: they show the judge, the rule and the writers, not the ear. Real speech brings cut-off and run-together lines, a friend's words heard in the wearer's voice and the other way round, and a television that is louder than the bench's. The lens and the phone page for whispers are not built yet.
+
+### Where it will feel like magic, and where it will light up wrongly
+
+It will feel like magic at a table with a friend: someone wonders aloud how long a half marathon is, or what currency Portugal uses, and the answer is on the lens before anyone reaches for a phone, short and leading with the answer, and it stays out of the way through everything else that is said. Questions he cannot know, the weather or last night's score, stayed dark every time, and talk between people, one side of a call, pets and children never lit it once (0 of 120 lines). Where it will go wrong is at the edges of who is speaking. A stranger's quiz question in a quiet café while the wearer is talking will sometimes be answered, and a friend's question of opinion just after a whisper can be taken as asking for more. On glasses, with a voice tag that is a guess and speech to text that hears two people at once, both will happen more often than here, and the first real sitting is what will tell how much.

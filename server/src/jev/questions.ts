@@ -8,8 +8,8 @@ import { quoted } from '../quote';
 
 export { quoted } from '../quote';
 
-// answerable, same_talk and follows are starting points, to be tuned on the bench.
-export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.7, same_talk: 0.6, follows: 0.6 } as const;
+// answerable, same_talk and follows were tuned on the conversation bench's tuning half (bench/README.md).
+export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.5, follows: 0.5 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
 /** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, or none of the viewer's messages. */
@@ -169,22 +169,22 @@ export function aboutOf(answer: unknown): About {
   return c && c.p >= BAR.pick && Object.hasOwn(ABOUT_CRITERIA, c.choice) ? (c.choice as About) : 'fact';
 }
 
-// The earlier measurement's wording 2: it separates a question about the world from talk almost perfectly on single lines.
+// The earlier measurement's wording 2, widened on the bench to requests such as "Spell necessary" or "Convert 30 Celsius to Fahrenheit".
 const ANSWERABLE_QUESTION: JevQuestion = {
   type: 'noul',
-  instructions: 'Is the line a question about the world in general, rather than about the speaker, the people around them or the here and now?',
+  instructions: 'Is the line a question or a request about the world in general, rather than about the speaker, the people around them or the here and now?',
   criteria: {
-    true: 'A question about the world in general, with one answer that anyone could look up: a date, a number, a distance, a place, a name, a word or who made something.',
-    false: 'Not a question, or a question about the speaker, the people around them, their plans, things or messages, or the here and now, such as the time, the weather or where something is.',
+    true: 'A question or a request for something anyone could look up or work out: a date, a number, a distance, a place, a name, who made something, a word, its meaning, spelling, synonym or translation, a conversion or a sum, the time difference between two places, or how something is generally done.',
+    false: 'Not a question or a request for knowledge, or one about the speaker, the people around them, their plans, things or messages, or the here and now, such as the time, the weather, opening hours, scores or where something is. Asking a person nearby to do something is not one.',
   },
 };
 
 const SAME_TALK_QUESTION: JevQuestion = {
   type: 'noul',
-  instructions: 'Does this line belong to the conversation the wearer is having, as an answer to, a continuation of or a response to what was said just before, rather than unrelated speech nearby such as a television, a radio or other people\'s talk?',
+  instructions: 'Does this line belong to the conversation the wearer is having, as an answer to, a continuation of or a response to what was said just before, or as a new question or remark put to the people in it, rather than unrelated speech nearby such as a television, a radio or other people\'s talk? The wearer is the viewer.',
   criteria: {
-    true: 'The line is part of the wearer\'s conversation.',
-    false: 'The line is unrelated speech nearby, or nothing was said just before that it could belong to.',
+    true: 'Someone talking with the viewer says it to them: a reply, more of the same talk, or a new question or subject, even one brought up with "by the way".',
+    false: 'Speech not said to the viewer and the people with them: a television or radio, a presenter or quiz host, an announcement, or strangers talking among themselves.',
   },
 };
 
@@ -192,10 +192,10 @@ const SAME_TALK_QUESTION: JevQuestion = {
 function followsQuestion(before: { question: string; answer: string }): JevQuestion {
   return {
     type: 'noul',
-    instructions: `A moment ago the assistant was asked ${quoted(before.question)} and answered ${quoted(before.answer)}. Does the line follow on from that question, asking more about the same thing, as in "And who directed it?"?`,
+    instructions: `A moment ago the assistant was asked ${quoted(before.question)} and answered ${quoted(before.answer)}. Does the line follow on from that question, asking more about the same thing or the same question about something else, as in "And who directed it?" or "What about Spain?"?`,
     criteria: {
-      true: 'The line asks more about the same thing, and needs that question to be understood.',
-      false: 'The line is about something else, or it is not a question.',
+      true: 'The line asks more about the same thing, asks the same question about something else, or asks why or how about the answer, and needs that question to be understood.',
+      false: 'The line makes sense on its own and is about something else, or it is not a question. Doubting or reacting to what someone said, as in "Are you sure?" or "Really?", is not asking more.',
     },
   };
 }
