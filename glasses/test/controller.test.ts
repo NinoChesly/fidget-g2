@@ -275,6 +275,18 @@ describe('only a tap on a settled waiting draft sends', () => {
     ['chats, everyone', ev({ ...CHATS, picked: 'all' })],
     ['renew', ev({ t: 'renew' })],
     ['new_thing', ev({ t: 'new_thing' })],
+    ['whisper', ev({ t: 'whisper', asked: 'How far away is the moon?' })],
+    ['whisper and its words', (h) => {
+      h.c.event({ t: 'whisper', asked: 'Where did Mia say to meet?' });
+      h.c.event({ t: 'words', text: 'By the station' });
+    }],
+    ['answer quiet', ev({ t: 'answer', text: 'About 384,000 km.', person: null, source: null, quiet: true })],
+    ['answer quiet about a message', ev({ t: 'answer', text: ANSWER, person: mia, source, quiet: true })],
+    ['a whole whisper about a message', (h) => {
+      h.c.event({ t: 'whisper', asked: 'Where did Mia say to meet?' });
+      h.c.event({ t: 'words', text: ANSWER });
+      h.c.event({ t: 'answer', text: ANSWER, person: mia, source, quiet: true });
+    }],
   ];
 
   const INPUTS: [string, (h: H) => void][] = [
@@ -308,6 +320,8 @@ describe('only a tap on a settled waiting draft sends', () => {
     }],
     ['mic refused', (h) => h.c.micOk(false)],
     ['say', (h) => h.c.say('Tell Mia yes.')],
+    ['say, heard in another voice', (h) => h.c.say('Tell Mia yes.', 'other')],
+    ['say, heard in the wearer\'s voice', (h) => h.c.say('Tell Mia yes.', 'self')],
     ['record off', (h) => h.c.setRecord(true)],
     ['record on', (h) => h.c.setRecord(false)],
     ['listen hold', (h) => void h.c.setListen('hold')],
@@ -437,6 +451,24 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.c.shown();
       h.clock.advance(6000);
     })],
+    ['whisper writing', after((h) => {
+      h.c.event({ t: 'whisper', asked: 'How far away is the moon?' });
+      h.c.event({ t: 'words', text: 'About' });
+    })],
+    ['whisper whole', after((h) => {
+      h.c.event({ t: 'whisper', asked: 'Where did Mia say to meet?' });
+      h.c.event({ t: 'words', text: ANSWER });
+      h.c.event({ t: 'answer', text: ANSWER, person: mia, source, quiet: true });
+    })],
+    ['whisper hushed', after((h) => {
+      h.c.event({ t: 'whisper', asked: 'How far away is the moon?' });
+      h.c.input({ t: 'down' });
+    })],
+    ['whisper kept while written', after((h) => {
+      h.c.event({ t: 'whisper', asked: 'How far away is the moon?' });
+      h.c.event({ t: 'words', text: 'About' });
+      h.c.input({ t: 'tap' });
+    })],
     ['error', after((h) => h.c.event({ t: 'error', kind: 'engine' }))],
     ['error offline', after((h) => {
       h.c.link(false);
@@ -467,7 +499,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 2);
     // Every card kind was reached (a draft in each state but the window, which has its own tests).
     expect([...seen].sort()).toEqual(
-      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'sent', 'source', 'splash', 'today'].sort(),
+      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'sent', 'source', 'splash', 'today', 'whisper'].sort(),
     );
   });
 
@@ -2200,5 +2232,296 @@ describe('today on the lens', () => {
     h.c.input({ t: 'up' });
     h.c.clearTrail();
     expect(h.card()).toEqual({ k: 'today', entry: null, i: 0, n: 0 });
+  });
+});
+
+describe('a whisper', () => {
+  const ASKED = 'How far away is the moon?';
+  const SAID = 'About 384,000 km, a little over a light-second.';
+  const WHISPER: ServerEvent = { t: 'whisper', asked: ASKED };
+  const quiet = (text = SAID, person: Person | null = null, src: Source | null = null): ServerEvent => ({ t: 'answer', text, person, source: src, quiet: true });
+  /** A whisper as the server sends it: whisper and its first words, more words, then its quiet answer. */
+  const whispered = (h: H, text = SAID, person: Person | null = null, src: Source | null = null) => {
+    h.c.event(WHISPER);
+    h.c.event({ t: 'words', text: text.slice(0, 5) });
+    h.c.event({ t: 'words', text });
+    h.c.event(quiet(text, person, src));
+  };
+  const trailOf = (h: H): TrailEntry[] => h.phone().trail;
+
+  it('comes up on a dark lens, takes its words as they come, and is whole at its quiet answer', async () => {
+    const h = await ready();
+    h.c.event(WHISPER);
+    expect(h.card()).toEqual({ k: 'whisper', asked: ASKED, text: '', state: 'writing' });
+    h.c.event({ t: 'words', text: 'About' });
+    expect(h.card()).toEqual({ k: 'whisper', asked: ASKED, text: 'About', state: 'writing' });
+    h.c.event({ t: 'words', text: SAID });
+    h.c.event(quiet());
+    expect(h.card()).toEqual({ k: 'whisper', asked: ASKED, text: SAID, state: 'whole' });
+  });
+
+  it('gives its place at once to a newer one', async () => {
+    const h = await ready();
+    whispered(h);
+    h.c.event({ t: 'whisper', asked: 'And how many planets are there?' });
+    expect(h.card()).toEqual({ k: 'whisper', asked: 'And how many planets are there?', text: '', state: 'writing' });
+    h.c.event({ t: 'words', text: 'Eight.' });
+    expect(h.card()).toMatchObject({ k: 'whisper', text: 'Eight.' });
+  });
+
+  it('stays 4 s and 50 ms a character of its answer from when its words are whole on the lens, at least 6 s and at most 14 s, and does not dim first', async () => {
+    for (const [text, ms] of [['1989.', 6000], ['x'.repeat(60), 7000], [SAID, 6350], ['x'.repeat(300), 14_000]] as const) {
+      const h = await ready();
+      whispered(h, text);
+      h.clock.advance(60_000);
+      expect(h.card().k).toBe('whisper');   // nothing runs before the lens has shown it whole
+      h.c.shown();
+      const from = h.cards.length;
+      lasts(h, ms, 'whisper');
+      expect(h.cards.slice(from).map((c) => c.k)).toEqual(['dark']);
+    }
+  });
+
+  it('keeps an answer in today\'s trail, with what was asked and who it was about', async () => {
+    const h = await ready();
+    whispered(h);
+    expect(trailOf(h)).toEqual([{ at: new Date(1500).toISOString(), said: ASKED, who: null, net: null, text: SAID, kind: 'answer' }]);
+    whispered(h, ANSWER, mia, source);
+    expect(trailOf(h)[0]).toMatchObject({ said: ASKED, who: 'Mia Korhonen', net: 'telegram', text: ANSWER, kind: 'answer' });
+  });
+
+  it('kept with a tap, becomes the answer card as if he had been asked, with its own time to read, and is kept in the trail once', async () => {
+    const h = await ready();
+    whispered(h);
+    h.c.shown();
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'answer', person: null, source: null, done: true, text: SAID });
+    expect(h.written).toEqual([]);
+    h.c.shown();
+    h.clock.advance(6000 + 60 * SAID.length - 2000);
+    expect(h.card()).toMatchObject({ k: 'answer', leaving: true });
+    expect(trailOf(h)).toHaveLength(1);
+  });
+
+  it('kept with a tap, a whisper about a message opens like any answer about one', async () => {
+    const h = await ready();
+    whispered(h, ANSWER, mia, source);
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'answer', person: mia, text: ANSWER, source });
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toMatchObject({ k: 'source', person: mia });
+  });
+
+  it('kept while it is still written, goes on as an answer being written, and is whole at its quiet answer', async () => {
+    const h = await ready();
+    h.c.event(WHISPER);
+    h.c.event({ t: 'words', text: 'About' });
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: 'About', source: null });
+    h.c.event({ t: 'words', text: SAID });
+    expect(h.card()).toMatchObject({ k: 'answer', text: SAID });
+    h.c.event(quiet());
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: SAID, source: null, done: true });
+    expect(trailOf(h)).toEqual([expect.objectContaining({ said: ASKED, text: SAID, kind: 'answer' })]);
+  });
+
+  for (const swipe of ['down', 'up'] as const) {
+    it(`hushes him at a swipe ${swipe}: hush is written, the quiet line shows for 1.2 s, then the lens is dark`, async () => {
+      const h = await ready();
+      whispered(h);
+      h.c.input({ t: swipe });
+      expect(h.written).toEqual([{ t: 'hush' }]);
+      expect(h.card()).toEqual({ k: 'whisper', asked: ASKED, text: SAID, state: 'hushed' });
+      h.c.input({ t: 'tap' });
+      h.c.input({ t: 'down' });
+      expect(h.written).toEqual([{ t: 'hush' }]);
+      lasts(h, 1200, 'whisper');
+    });
+  }
+
+  it('hushed while it is still written, takes none of its words or its answer, and keeps nothing in the trail', async () => {
+    const h = await ready();
+    h.c.event(WHISPER);
+    h.c.event({ t: 'words', text: 'About' });
+    h.c.input({ t: 'down' });
+    const card = h.card();
+    h.c.event({ t: 'words', text: SAID });
+    h.c.event(quiet());
+    expect(h.card()).toBe(card);
+    expect(trailOf(h)).toEqual([]);
+    h.clock.advance(1200);
+    h.c.event({ t: 'words', text: SAID });
+    h.c.event(quiet());
+    expect(h.card().k).toBe('dark');
+  });
+
+  it('goes dark at a dismiss after its words, and keeps nothing in the trail, kept or not', async () => {
+    for (const keep of [false, true]) {
+      const h = await ready();
+      h.c.event(WHISPER);
+      h.c.event({ t: 'words', text: 'About 384' });
+      if (keep) h.c.input({ t: 'tap' });
+      h.c.event({ t: 'dismiss', why: 'not_for_fidget' });
+      expect(h.card().k).toBe('dark');
+      expect(trailOf(h)).toEqual([]);
+    }
+  });
+
+  it('goes dark 8 s after its last words when neither its answer nor a dismiss comes', async () => {
+    const h = await ready();
+    h.c.event(WHISPER);
+    h.c.event({ t: 'words', text: 'About' });
+    h.clock.advance(3000);
+    h.c.event({ t: 'words', text: 'About 384,000' });
+    lasts(h, 8000, 'whisper');
+    h.c.event(quiet());
+    expect(h.card().k).toBe('dark');
+    expect(trailOf(h)).toEqual([]);
+  });
+
+  it('gives way to a hold, and to a line of the wearer\'s', async () => {
+    const h = await ready();
+    whispered(h);
+    h.c.input({ t: 'hold', on: true });
+    expect(h.card()).toMatchObject({ k: 'catch', kind: null });
+    const g = await ready();
+    whispered(g);
+    g.c.event({ t: 'catch', kind: 'ask' });
+    expect(g.card()).toMatchObject({ k: 'catch', kind: 'ask' });
+  });
+
+  // Each brings the controller to a card a whisper may not cover.
+  const COVERED: [string, (h: H) => void][] = [
+    ['a waiting draft', (h) => waiting(h)],
+    ['a draft being written', (h) => {
+      tellCatch(h);
+      h.c.event({ t: 'words', text: 'Running' });
+    }],
+    ['a message that came in', (h) => h.c.event(INCOMING)],
+    ['an asked answer', (h) => answer(h)],
+    ['an asked answer about no one chat', (h) => {
+      h.c.event({ t: 'catch', kind: 'ask' });
+      h.c.event({ t: 'answer', text: 'Water boils at 100 degrees.', person: null, source: null });
+    }],
+    ['a catch', (h) => tellCatch(h)],
+    ['a catch with nothing known yet', (h) => h.c.event({ t: 'catch', kind: null })],
+    ['the home card', (h) => h.c.input({ t: 'tap' })],
+    ['off the record', (h) => h.c.event({ t: 'offrecord', off: true })],
+  ];
+  for (const [name, reach] of COVERED) {
+    it(`over ${name}, changes nothing on the lens and nothing the controller holds`, async () => {
+      const h = await ready();
+      reach(h);
+      const card = h.card();
+      const cards = h.cards.length;
+      const phone = JSON.stringify(h.phone());
+      const written = h.written.length;
+      const hearing = h.hearing.length;
+      h.c.event(WHISPER);
+      h.c.event({ t: 'words', text: 'About' });
+      h.c.event({ t: 'words', text: SAID });
+      h.c.event(quiet(SAID, mia, source));
+      expect(h.card()).toBe(card);
+      expect(h.cards).toHaveLength(cards);
+      expect(JSON.stringify(h.phone())).toBe(phone);
+      expect(h.written).toHaveLength(written);
+      expect(h.hearing).toHaveLength(hearing);
+      // and its dismiss too
+      h.c.event(WHISPER);
+      h.c.event({ t: 'words', text: 'About' });
+      h.c.event({ t: 'dismiss', why: 'not_for_fidget' });
+      expect(h.card()).toBe(card);
+      expect(JSON.stringify(h.phone())).toBe(phone);
+    });
+  }
+
+  it('takes no notice of the recent chats, a send\'s result or the record while it is still written', async () => {
+    const h = await ready();
+    h.c.event(WHISPER);
+    h.c.event({ t: 'words', text: 'About' });
+    h.c.event(CHATS);
+    h.c.event({ t: 'sent', id: 'd9', at: '2026-11-24T12:00:00Z', sample: true });
+    h.c.event({ t: 'words', text: SAID });
+    h.c.event(quiet());
+    expect(h.card()).toEqual({ k: 'whisper', asked: ASKED, text: SAID, state: 'whole' });
+  });
+
+  it('ignored over a message that came in, its later words never reach a line of the wearer\'s that starts after the chats', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event(WHISPER);
+    h.c.event(CHATS);
+    h.c.event({ t: 'words', text: SAID });
+    expect(h.card().k).toBe('incoming');
+  });
+
+  it('over a catch, leaves the catch to go on as it would: its life, its words and its answer', async () => {
+    const h = await ready();
+    h.c.event({ t: 'catch', kind: 'ask' });
+    h.c.event({ t: 'heard', text: 'Where did Mia say to meet?', final: true });
+    h.clock.advance(4000);
+    h.c.event(WHISPER);
+    h.c.event({ t: 'words', text: SAID });
+    h.c.event(quiet());
+    h.c.event({ t: 'person', person: mia });
+    h.c.event({ t: 'words', text: 'By the station' });
+    expect(h.card()).toEqual({ k: 'answer', person: mia, text: 'By the station', source: null });
+    h.c.event({ t: 'answer', text: ANSWER, person: mia, source });
+    expect(h.phone().trail).toEqual([expect.objectContaining({ said: 'Where did Mia say to meet?', text: ANSWER })]);
+    const g = await ready();
+    g.c.event({ t: 'catch', kind: 'ask' });
+    g.clock.advance(4000);
+    g.c.event(WHISPER);
+    g.c.event({ t: 'words', text: SAID });
+    g.clock.advance(3999);
+    expect(g.card().k).toBe('catch');
+    g.clock.advance(1);
+    expect(g.card().k).toBe('dark');
+  });
+
+  it('writes no send in a scene of two voices, whatever the wearer taps or swipes, until the wearer taps his own waiting draft', async () => {
+    const h = await ready();
+    const tapAll = () => {
+      h.c.input({ t: 'tap' });
+      h.c.input({ t: 'tap' });
+    };
+    // The friend asks; the whisper comes; the wearer taps it, then the message, then back.
+    h.c.say("When does Sophia's train get in?", 'other');
+    whispered(h, 'At 16:42, on platform 3.', mia, source);
+    tapAll();
+    h.c.input({ t: 'tap' });
+    h.clock.advance(30_000);
+    // The friend asks about the world; it is written, kept, and closed.
+    h.c.say('How far away is the moon?', 'other');
+    h.c.event(WHISPER);
+    h.c.event({ t: 'words', text: 'About' });
+    tapAll();
+    h.c.event({ t: 'words', text: SAID });
+    h.c.event(quiet());
+    h.c.input({ t: 'down' });
+    // The friend asks to tell someone something: nothing comes, and taps on a dark lens only wake it.
+    h.c.say("Tell Mia I'm late.", 'other');
+    tapAll();
+    h.clock.advance(30_000);
+    // A whisper while the wearer's own draft waits changes nothing, and a swipe hushes the next one.
+    waiting(h);
+    h.c.event(WHISPER);
+    h.c.event({ t: 'words', text: SAID });
+    h.c.event(quiet());
+    h.c.input({ t: 'down' });
+    h.clock.advance(5000);
+    whispered(h);
+    h.c.input({ t: 'up' });
+    h.clock.advance(70_000);
+    expect(h.sends()).toEqual([]);
+    expect(h.written.filter((m) => m.t === 'say')).toEqual([
+      { t: 'say', text: "When does Sophia's train get in?", heard: true, who: 'other' },
+      { t: 'say', text: 'How far away is the moon?', heard: true, who: 'other' },
+      { t: 'say', text: "Tell Mia I'm late.", heard: true, who: 'other' },
+    ]);
+    waiting(h, mia, 'd9');
+    h.c.input({ t: 'tap' });
+    h.clock.advance(WINDOW_MS);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd9' }]);
   });
 });

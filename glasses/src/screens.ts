@@ -16,10 +16,12 @@ const DIM_BORDER = 3;       // the other cards: grey 157 on the simulator, the o
 const SOURCE_LINES = 3;
 const GIST_LINES = 2;   // a long message's card, under its gist
 const NOTHING_TO_SHOW = 'Nothing to show right now.';   // the home card when no answer is coming
+const HUSHED = 'quiet for five minutes';                 // a whisper swiped away
 
 /** What a card says, before it is laid out as lines. Lines left out are empty. */
 interface Copy {
   title: string;
+  titleLevel?: Level;
   mark: Mark;
   markLevel?: Level;
   right?: Line;
@@ -181,6 +183,13 @@ function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
   }
 }
 
+/** An answer nobody asked him for: his name, dim, the words as they come, and what was asked under them, or that he is quiet. */
+function whisperCopy(card: Extract<Card, { k: 'whisper' }>): Copy {
+  const asked = plain(card.asked);
+  const under = card.state === 'hushed' ? line(`${CORNER}${HUSHED}`, 2) : asked === '' ? line('', 0) : line(`${CORNER}${asked}`, 1);
+  return { title: 'Fidget', titleLevel: 1, mark: null, words: card.text, wordsLevel: 4, pace: TYPED, under };
+}
+
 function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
   const base = { words: card.text, wordsLevel: 2 as const, pace: 0, right: card.person === null ? line('', 0) : net(card.person) };
   switch (card.why) {
@@ -237,6 +246,8 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       return incomingCopy(card, at);
     case 'today':
       return todayCopy(card, at);
+    case 'whisper':
+      return whisperCopy(card);
     case 'source':
       return {
         title: calledBy(card.person), mark: 'bulb', right: net(card.person), words: '', wordsLevel: 0, pace: 0,
@@ -315,7 +326,7 @@ function leaving(s: Screen): Screen {
 
 /** Whether more of a card's words are still being written: a draft, an answer, and the home card's answer. */
 function streaming(card: Card): boolean {
-  if (card.k === 'draft' || card.k === 'home') return card.state === 'writing';
+  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper') return card.state === 'writing';
   return card.k === 'answer' && card.source === null && card.done !== true;
 }
 
@@ -326,7 +337,7 @@ export function screenFor(card: Card, at: At): Screen {
   const words = plain(c.words);
   const motion = motionFor(card) as Motion;
   const screen: Screen = {
-    title: { text: c.mark === null ? c.title : MARK_ROOM + c.title, level: 4, mark: c.mark, markLevel: c.markLevel ?? 4 },
+    title: { text: c.mark === null ? c.title : MARK_ROOM + c.title, level: c.titleLevel ?? 4, mark: c.mark, markLevel: c.markLevel ?? 4 },
     right: c.right ?? line('', 0),
     words: { ...line(words, c.wordsLevel), full: words, pace: c.pace },
     under: c.under ?? line('', 0),
@@ -339,6 +350,7 @@ export function screenFor(card: Card, at: At): Screen {
     ...(c.bars === true ? { bars: [1, 1, 1] as [Level, Level, Level] } : {}),
     ...(card.k === 'failed' ? { pulse: true as const } : {}),
     ...(streaming(card) ? { streaming: true as const } : {}),
+    ...(card.k === 'whisper' ? { quiet: true as const } : {}),
   };
   return 'leaving' in card && card.leaving === true ? leaving(screen) : screen;
 }
@@ -388,5 +400,7 @@ export function motionFor(card: Card): Motion | null {
       return move('lost', [0, 1], 430, false);
     case 'offrecord':
       return move('pause', [0], 430, false, 'idle');
+    case 'whisper':
+      return move('idea', [0, 1], 430, false);
   }
 }

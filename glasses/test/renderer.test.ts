@@ -1269,4 +1269,106 @@ describe('the stage and the renderer together', () => {
     expect(names.slice(first, last).filter((n) => n === 'fidget')).toEqual([]);
     expect(names.slice(last)).toContain('fidget');
   });
+
+  describe('a whisper', () => {
+    const ASKED = 'How far away is the moon?';
+    const SAID = 'About 384,000 km, a little over a light-second.';
+    const whisper = (text: string, state: 'writing' | 'whole' | 'hushed' = 'writing', asked = ASKED): Card => ({ k: 'whisper', asked, text, state });
+
+    function together() {
+      const r = recorder();
+      const clock = fakeClock();
+      const renderer = createRenderer(r.bridge, art, measure, { freeze: (on) => stage.freeze(on) });
+      const at = { now: new Date('2026-11-25T12:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
+      const stage = createStage({ show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2 });
+      const settle = async (ms: number) => {
+        for (let t = 0; t < ms; t += 10) {
+          clock.advance(10);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      };
+      const set = async (card: Card) => {
+        stage.set(card);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+      const names = () => r.calls.map((c) => (c.c === 'page' ? 'page' : c.name));
+      return { r, set, settle, names };
+    }
+
+    it('costs text and picture writes alone from a dark lens: his name at 1 first, the first letter, the line under it, Fidget after the last letter, and no mark', async () => {
+      const { r, set, settle, names } = together();
+      await set({ k: 'dark' });
+      await settle(100);
+      r.clear();
+      await set(whisper('About 384,000'));
+      await settle(200);
+      await set(whisper('About 384,000 km, a little'));
+      await settle(500);
+      await set(whisper(SAID, 'whole'));
+      await settle(3000);
+      expect(names()).not.toContain('page');
+      expect(names()).not.toContain('mark');
+      const calls = r.calls.flatMap((c) => (c.c === 'text' ? [`${c.name} ${c.level}`] : []));
+      expect(calls.slice(0, 3)).toEqual(['title 1', 'words 4', 'under 1']);
+      expect(r.calls[0]).toMatchObject({ text: 'Fidget' });
+      expect(r.calls[1]).toMatchObject({ text: 'A' });
+      expect(r.calls[2]).toMatchObject({ text: ` \n└  ${ASKED}` });
+      // nothing that only draws the eye: every text write is the title once, letters, and the line under them
+      expect(new Set(calls)).toEqual(new Set(['title 1', 'words 4', 'under 1']));
+      expect(calls.filter((c) => c === 'title 1')).toHaveLength(1);
+      const first = names().indexOf('words');
+      const last = names().lastIndexOf('words');
+      expect(names().slice(first, last).filter((n) => n === 'fidget')).toEqual([]);
+      expect(r.calls.filter((c) => c.c === 'picture').map((c) => (c.c === 'picture' ? c.png : ''))).toEqual(['pose idea 0 0', 'pose idea 1 0']);
+    });
+
+    it('goes dark with its words at 1 and then one page', async () => {
+      const { r, set, settle, names } = together();
+      await set({ k: 'dark' });
+      await set(whisper(SAID, 'whole'));
+      await settle(4000);
+      r.clear();
+      await set({ k: 'dark' });
+      await settle(400);
+      expect(names()).toEqual(['words', 'page']);
+      expect(r.calls[0]).toMatchObject({ level: 1 });
+    });
+
+    it('kept with a tap, becomes the answer card with text writes and its mark, never its words again and never Fidget', async () => {
+      const { r, set, settle, names } = together();
+      await set({ k: 'dark' });
+      await set(whisper(SAID, 'whole'));
+      await settle(4000);
+      r.clear();
+      await set({ k: 'answer', person: null, text: SAID, source: null, done: true });
+      await settle(3000);
+      expect(names()).toEqual(['title', 'under', 'mark']);
+      expect(r.calls[0]).toMatchObject({ text: '      Fidget', level: 4 });
+      expect(r.calls[1]).toMatchObject({ text: '' });
+    });
+
+    it('hushed, writes the quiet line and nothing else', async () => {
+      const { r, set, settle } = together();
+      await set({ k: 'dark' });
+      await set(whisper(SAID, 'whole'));
+      await settle(4000);
+      r.clear();
+      await set(whisper(SAID, 'hushed'));
+      await settle(1000);
+      expect(r.calls).toEqual([{ c: 'text', id: 4, name: 'under', text: ' \n└  quiet for five minutes', level: 2 }]);
+    });
+
+    it('a newer one takes the place of the last with text writes alone: its line, then its letters', async () => {
+      const { r, set, settle, names } = together();
+      await set({ k: 'dark' });
+      await set(whisper(SAID, 'whole'));
+      await settle(4000);
+      r.clear();
+      await set(whisper('Eight.', 'writing', 'How many planets are there?'));
+      await settle(1000);
+      expect(names()).not.toContain('page');
+      expect(r.calls.filter((c) => c.c === 'text').map((c) => (c.c === 'text' ? c.text : '')).at(-1)).toBe('Eight.');
+      expect(r.calls).toContainEqual({ c: 'text', id: 4, name: 'under', text: ' \n└  How many planets are there?', level: 1 });
+    });
+  });
 });

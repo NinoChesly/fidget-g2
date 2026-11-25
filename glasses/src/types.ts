@@ -25,6 +25,7 @@ export interface Screen {
   typing?: true;    // the words still have letters to come: Fidget waits
   streaming?: true; // more of the words are still being written: letters are to come even when the shown ones have caught up
   pulse?: true;     // the title pulses once, 3, 2, 1, 2, 3, 4, one write a step, once the card's lines are on the glass
+  quiet?: true;     // a whisper: it comes up in one step with the line under its words, and is settled once its words are whole
   eye?: Glow[];     // lines whose change of level only draws the eye (a light-up step, a flash, a pulse): they go after the mark
 }
 
@@ -47,6 +48,9 @@ export type Card =
   | { k: 'source'; person: Person; text: string; source: Source; leaving?: boolean }
   | { k: 'incoming'; person: Person; message: Bubble; gist: string | null; leaving?: boolean }
   | { k: 'today'; entry: TrailEntry | null; i: number; n: number; leaving?: boolean }   // one exchange of today's trail, the i-th of n in the order they happened; entry is null when there is none yet
+  // An answer nobody asked him for, shown quietly. writing: its words are still coming; whole: its answer has come and its time on the
+  // lens runs; hushed: the wearer swiped it away, and it says he is quiet.
+  | { k: 'whisper'; asked: string; text: string; state: 'writing' | 'whole' | 'hushed' }
   | { k: 'notfound'; person: Person | null; heard: string }
   | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
   | { k: 'offrecord' }
