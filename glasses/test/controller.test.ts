@@ -1754,6 +1754,37 @@ describe('a new message', () => {
     h.c.input({ t: 'hold', on: true });
     expect(h.card()).toMatchObject({ k: 'catch', kind: null });
   });
+
+  it('keeps its sender on the catch that answers it, held or heard, until the server says who', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.input({ t: 'hold', on: true });
+    expect(h.card()).toEqual({ k: 'catch', kind: null, heard: '', person: mia, step: null, guess: true });
+    const g = await ready();
+    g.c.event(INCOMING);
+    g.c.event({ t: 'catch', kind: null });
+    expect(g.card()).toMatchObject({ person: mia, guess: true });
+    g.c.event({ t: 'catch', kind: 'tell' });
+    expect(g.card()).toMatchObject({ kind: 'tell', person: mia, guess: true });
+    // a guess never starts a draft: the server names the person first
+    g.c.event({ t: 'words', text: 'We are' });
+    expect(g.card().k).toBe('catch');
+    g.c.event({ t: 'person', person: anna });
+    expect(g.card()).toEqual({ k: 'catch', kind: 'tell', heard: '', person: anna, step: null });
+  });
+
+  it('lets go of its sender when the line turns out to be a question, which may be about anyone', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event({ t: 'catch', kind: null });
+    h.c.event({ t: 'catch', kind: 'ask' });
+    expect(h.card()).toEqual({ k: 'catch', kind: 'ask', heard: '', person: null, step: null });
+    const g = await ready();
+    g.c.event(INCOMING);
+    g.c.event({ t: 'catch', kind: 'ask' });
+    expect(g.card()).toMatchObject({ k: 'catch', kind: 'ask', person: null });
+    expect(g.card()).not.toHaveProperty('guess');
+  });
 });
 
 describe('who can reach the lens', () => {
@@ -1815,6 +1846,27 @@ describe('an answer that is not about one chat', () => {
     h.c.event({ t: 'heard', text: 'At what heat does water boil?', final: true });
     h.c.event({ t: 'step', step: 'writing' });
   }
+
+  it('says Fidget is thinking while he writes, and not that he looks through the chats', async () => {
+    const h = await ready();
+    world(h);
+    expect(h.card()).toMatchObject({ k: 'catch', kind: 'ask', person: null, step: 'thinking' });
+    // held: the catch came before the judge
+    const g = await ready();
+    g.c.input({ t: 'hold', on: true });
+    g.c.event({ t: 'catch', kind: null });
+    g.c.event({ t: 'heard', text: 'How tall is the Eiffel Tower?', final: true });
+    g.c.input({ t: 'hold', on: false });
+    g.c.event({ t: 'catch', kind: 'ask' });
+    g.c.event({ t: 'step', step: 'writing' });
+    expect(g.card()).toMatchObject({ k: 'catch', kind: 'ask', step: 'thinking' });
+    // a question about the whole inbox reads first, and then writes as before
+    const i = await ready();
+    i.c.event({ t: 'catch', kind: 'ask' });
+    i.c.event({ t: 'step', step: 'reading' });
+    i.c.event({ t: 'step', step: 'writing' });
+    expect(i.card()).toMatchObject({ step: 'writing' });
+  });
 
   it('types its words as they come, with no person, and keeps them at the answer', async () => {
     const h = await ready();

@@ -3,7 +3,7 @@
 import type { Person, Source } from '@fidget/shared';
 import { MENU } from './types';
 import type { Card, Chat, ChatCard, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen } from './types';
-import { clock, firstName, networkName, when } from './words';
+import { calledBy, clock, firstName, networkName, when } from './words';
 
 export interface At { now: Date; zone: string; listen: 'always' | 'hold'; record: boolean }   // record: off the record
 
@@ -54,10 +54,6 @@ function plain(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-function who(person: Person): string {
-  return person.others > 0 ? plain(person.name) : firstName(person.name);
-}
-
 function net(person: Person): Line {
   return line(networkName(person.network), 1);
 }
@@ -71,17 +67,23 @@ function capital(text: string): string {
 }
 
 function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
+  // A question about the world: Fidget answers it himself, so the card already wears his answer's title. A question
+  // that has not said yet where it looks (no person, no step) stays Listening: it may turn out to be about the world.
+  const world = card.kind === 'ask' && card.person === null && card.step === 'thinking';
+  const looking = card.kind === 'ask' && (card.person !== null || card.step !== null);
   const [title, mark]: [string, Mark] =
-    card.kind === 'tell' ? ['Message', 'bubble'] : card.kind === 'ask' ? ['Looking', 'bulb'] : ['Listening', null];
+    world ? ['Fidget', 'bulb'] : card.kind === 'tell' ? ['Message', 'bubble'] : looking ? ['Looking', 'bulb'] : ['Listening', null];
   const p = card.person;
   let under = line('', 0);
   let step = line('', 0);
-  if (p === null) {
+  if (world) {
+    under = line(`${CORNER}thinking…`, 2);
+  } else if (p === null) {
     if (card.step === 'finding') under = line(`${CORNER}finding them…`, 2);
     else if (card.kind === 'ask' && card.step !== null) under = line(`${CORNER}looking through your chats…`, 2);
     if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
   } else {
-    under = line(`${CORNER}${who(p)}, on ${networkName(p.network)}`, 1);
+    under = line(`${CORNER}${calledBy(p)}, on ${networkName(p.network)}`, 1);
     if (card.step === 'reading') step = line(`${CORNER}looking in ${networkName(p.network)}…`, 2);
     else if (card.step === 'further') step = line(`${CORNER}looking further back…`, 2);
     else if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
@@ -135,7 +137,7 @@ function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
     time: line(clock(card.message.at, at.zone), 1),
   };
   return {
-    title: who(card.person), mark: 'bubble', right: net(card.person), words: gist, wordsLevel: lit ? 0 : 4, pace: 0,
+    title: calledBy(card.person), mark: 'bubble', right: net(card.person), words: gist, wordsLevel: lit ? 0 : 4, pace: 0,
     hint: `say your answer${DOT}swipe: later`, chat,
   };
 }
@@ -158,7 +160,7 @@ function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
 
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
   const others = card.person.others > 0;
-  const base = { title: `To ${who(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED };
+  const base = { title: `To ${calledBy(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED };
   switch (card.state) {
     case 'writing':
       return base;
@@ -233,7 +235,7 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       return todayCopy(card, at);
     case 'source':
       return {
-        title: who(card.person), mark: 'bulb', right: net(card.person), words: '', wordsLevel: 0, pace: 0,
+        title: calledBy(card.person), mark: 'bulb', right: net(card.person), words: '', wordsLevel: 0, pace: 0,
         hint: 'tap: back', chat: chatFor(card.source, at),
       };
     case 'notfound':
@@ -325,6 +327,7 @@ export function screenFor(card: Card, at: At): Screen {
     ...(c.chat === undefined ? {} : { chat: c.chat }),
     ...(c.lead === undefined ? {} : { lead: c.lead }),
     ...(c.bars === true ? { bars: [1, 1, 1] as [Level, Level, Level] } : {}),
+    ...(card.k === 'failed' ? { pulse: true as const } : {}),
   };
   return 'leaving' in card && card.leaving === true ? leaving(screen) : screen;
 }
@@ -347,7 +350,7 @@ export function motionFor(card: Card): Motion | null {
       return move('idle', [0], 430, false);
     case 'catch':
       if (card.step === null) return move('catch', [0, 1, 2], 190, false, 'hears');
-      if (card.step === 'writing') return move('read', [0, 1], 320, true, 'hears');
+      if (card.step === 'writing' || card.step === 'thinking') return move('read', [0, 1], 320, true, 'hears');
       return move('dig', [0, 1], 250, true, 'hears');
     case 'draft':
       if (card.state === 'writing') return move('read', [0, 1], 320, true);

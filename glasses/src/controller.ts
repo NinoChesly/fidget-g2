@@ -226,7 +226,11 @@ export function createController(deps: ControllerDeps): Controller {
 
   function freshCatch(kind: 'tell' | 'ask' | null, heard: string, fromServer: boolean): void {
     catchEventAt = fromServer ? clock.now() : null;
-    show({ k: 'catch', kind, heard, person: null, step: null });
+    // Over a new message the line most likely answers its sender (the server has put them on the lens): the catch
+    // names them from its first write, until the server says who. A question may be about anyone, so it names nobody.
+    const c = card;
+    if (c.k === 'incoming' && kind !== 'ask') show({ k: 'catch', kind, heard, person: c.person, step: null, guess: true });
+    else show({ k: 'catch', kind, heard, person: null, step: null });
   }
 
   /** How long the wearer has to read an answer, a message view or the home card: 6 s and 60 ms for each character of its words on the lens, from 8 to 25 s. */
@@ -454,7 +458,8 @@ export function createController(deps: ControllerDeps): Controller {
     const c = card;
     if (c.k === 'catch' && c.kind === null) {
       catchEventAt = clock.now();
-      show({ ...c, kind });
+      if (kind === 'ask' && c.guess === true) show({ k: 'catch', kind, heard: c.heard, person: null, step: c.step });
+      else show({ ...c, kind });
       return;
     }
     const heard = again ? said : '';
@@ -478,8 +483,8 @@ export function createController(deps: ControllerDeps): Controller {
       return;
     }
     if (c.k === 'catch') {
-      // A message needs its person; an answer is typed as it comes, before its person is known or when it has none.
-      if (c.kind === null || (c.kind === 'tell' && c.person === null)) return;
+      // A message needs its person, named by the server; an answer is typed as it comes, before its person is known or when it has none.
+      if (c.kind === null || (c.kind === 'tell' && (c.person === null || c.guess === true))) return;
       if (c.kind === 'ask' && NOT_FOUND.startsWith(text.toLowerCase())) {
         catchEventAt = clock.now();
         schedule();
@@ -660,9 +665,13 @@ export function createController(deps: ControllerDeps): Controller {
           return { ...c, heard: e.text };
         });
       case 'person':
-        return onCatch((c) => ({ ...c, person: e.person }));
+        return onCatch(({ guess: _guess, ...c }) => ({ ...c, person: e.person }));
       case 'step':
-        return onCatch((c) => ({ ...c, step: e.step }));
+        // Writing with nobody to read from: a question about the world, which Fidget answers himself.
+        return onCatch((c) => ({
+          ...c,
+          step: e.step === 'writing' && c.kind === 'ask' && c.person === null && c.step !== 'reading' && c.step !== 'further' ? 'thinking' : e.step,
+        }));
       case 'words':
         return words(e.text);
       case 'draft':

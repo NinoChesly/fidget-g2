@@ -258,15 +258,16 @@ export class Turn {
     this.line = line;
     this.asked = withoutName(line);
 
-    // What was heard goes to the lens only inside a catch: at once when one is already out.
+    // What was heard goes to the lens only inside a catch: at once when one is already out. `finding them…` is said
+    // only for a line that names someone the inbox knows: a question about the world finds nobody.
+    const candidates = candidateNames(this.asked, this.deps.names);
     if (this.caught) this.showFinal();
     if (this.start.held && !this.caught && !plainCommand(line)) {
       this.emitCatch(null);
-      if (!this.picked) this.emit({ t: 'step', step: 'finding' });
+      if (!this.picked && candidates.length > 0) this.emit({ t: 'step', step: 'finding' });
     }
 
     // The whole line is always looked up: a half-said line's pick is only a head start, and the name may have changed.
-    const candidates = candidateNames(this.asked, this.deps.names);
     const queries = candidates.length > 0 ? candidates.map((n) => n.split(/\s+/)[0]) : capitalWords(this.asked);
     const fresh = [...new Set(queries)].filter((q) => !this.queried.has(q));
     if (fresh.length > 0) {

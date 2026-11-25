@@ -86,9 +86,10 @@ const LINE = 27;
 const BODY = 44;
 const ROW = 30;
 const TITLE = { y: 5, w: 330, h: 30, cut: 324 };
-// The network or `{i} of {n}` in a fixed box, pushed right with spaces of 5 px: a text over 200 px would wrap out of
-// sight, so its spaces are rounded down, and the box stands 4 px right of x 368 so the ink ends between x 564 and 569.
-const RIGHT = { x: 372, y: 5, w: 200, h: 30, cut: 200 };
+// The network or `{i} of {n}` in a fixed box, pushed right with the nearest number of 5 px spaces (the font has no
+// narrower blank glyph), so its advance ends at x 572 within 2.5 px and the ink of its last letter, 3 to 5 px inside the
+// advance, ends near x 568. The box is 204 px wide so a label rounded up never wraps out of sight; it ends at the screen's edge.
+const RIGHT = { x: 372, y: 5, w: 204, h: 30, cut: 200, end: 200 };
 const WIDE = { w: 560, cut: 556 };
 const WORDS_LINES = 4;
 const ABOVE_CARDS_LINES = 2;   // words above a chat's cards, such as a new message's gist
@@ -104,6 +105,9 @@ const MARK = { id: 21, name: 'mark', x: 8, y: 9, w: 20, h: 20 };
 const METER = { id: 22, name: 'meter', x: 528, y: 9, w: 40, h: 20 };
 const ID = { title: 1, right: 2, words: 3, under: 4, step: 5, more: 6, hint: 7 } as const;
 const AT_REST = '111';     // the meter's five dots
+const PULSE: Level[] = [3, 2, 1, 2, 3, 4];   // a failed card's title, once, one write a step
+const BOTTOM_UP: number[] = [ID.hint, ID.more, ID.step, ID.under, ID.right];   // how an old card's lines empty
+const AFTER_TITLE: number[] = [ID.right, ID.under, ID.step];                     // how a new card's lines come
 
 // A message view's cards, as in the chat look the owner chose: a 1 px border with 6 px corners and 4 px of padding,
 // so a one-line card is 37 px tall; two spaces before every line give the room inside, the same on both sides.
@@ -227,7 +231,10 @@ function tail(measure: Measure, text: string, width: number): string {
 function pushedRight(measure: Measure, text: string): string {
   const shown = fit(measure, text, RIGHT.cut, 1);
   if (shown === '') return '';
-  return ' '.repeat(Math.max(0, Math.floor((RIGHT.w - measure.width(shown)) / measure.width(' ')))) + shown;
+  const space = measure.width(' ');
+  const width = measure.width(shown);
+  const n = Math.max(0, Math.round((RIGHT.end - width) / space));
+  return ' '.repeat(n * space + width > RIGHT.w ? n - 1 : n) + shown;
 }
 
 /** Empty rows that push a line down to row `n` of its box. */
@@ -360,6 +367,8 @@ export function createRenderer(
   let meterFrame: string | null = null;
   let running = false;
   let idle: (() => void)[] = [];
+  let pulse: { title: string; k: number } | null = null;   // the title a pulse belongs to, and how many of its steps went out
+  let turn: string | null = null;   // the title of a card that is turning into the next, until its status lines have landed too
   const dueSince = new Map<string, number>();
 
   const picture = (name: Picture, key: string): Uint8Array => {
@@ -418,8 +427,15 @@ export function createRenderer(
       };
     }
     const g = glass!;
-    const texts = target(w, pageDue);
+    let texts = target(w, pageDue);
     const typing = w.screen.typing === true;
+    const titleOn = g.texts.get(ID.title)?.text ?? '';
+    const titleWanted = texts.find((t) => t.id === ID.title)?.text ?? '';
+    // One pulse a title: while it runs the title's level is the step last written, so nothing else writes it.
+    if (w.screen.pulse !== true) pulse = null;
+    else if (pulse === null || pulse.title !== titleWanted) pulse = { title: titleWanted, k: 0 };
+    const pulsing = pulse;
+    if (pulsing !== null && pulsing.k > 0) texts = texts.map((t) => (t.id === ID.title ? { ...t, level: PULSE[pulsing.k - 1] } : t));
     const eye = new Set<number>((w.screen.eye ?? []).map((k) => ID[k]));
     if (w.screen.bars !== undefined) for (const id of [ID.under, ID.step, ID.more]) eye.add(id);
     const first = (t: Text) => t.id === ID.hint && (pageDue || w.screen.leaving === true);
@@ -441,14 +457,24 @@ export function createRenderer(
       },
     });
 
-    // Every write that is due, ranked: the answer to the wearer, the title, the first letters of the words, the meter,
-    // the shapes a card arrives with (its mark, then Fidget), the lines that empty, more letters of words being typed,
-    // the lines that fill, a change of mark, then what only draws the eye, then Fidget's frames. While letters are
-    // still to come, neither of the last two goes, and Fidget arrives only before the first letter. While the meter
-    // runs under a held finger, Fidget does not move.
+    // Every write that is due, ranked. The answer to the wearer goes first. When one card turns into the next, what the
+    // old card said under its title is emptied first, from the bottom up, and an old mark with it when the new title
+    // has no room for one; then the title, then the new card's status lines, then its words. Otherwise: the title, the
+    // first letters of the words, the meter, the lines a card arrives with (the network, then the lines under the
+    // words, top to bottom), the shapes it arrives with (its mark, then Fidget), more letters of words being typed,
+    // a failed card's pulse, a change of mark, what only draws the eye, then Fidget's frames. While letters are still
+    // to come, neither of the last two goes, and Fidget arrives only once a first row is typed. While the meter runs
+    // under a held finger, Fidget does not move.
     const due: { rank: number; job: Job; name: string }[] = [];
-    const onWords = !blank(g.texts.get(ID.words)?.text ?? '');
-    const lettering = typing && onWords;
+    const wordsOn = g.texts.get(ID.words)?.text ?? '';
+    const lettering = typing && !blank(wordsOn);
+    if (!blank(titleOn) && !blank(titleWanted) && titleOn !== titleWanted) turn = titleWanted;
+    else if (turn !== titleWanted) turn = null;
+    const turning = turn !== null;
+    let settling = false;   // a line of the turn is still to change
+    const early = turning && !held && titleOn !== titleWanted;   // under a held finger, `Listening` answers first and the old lines follow it
+    const wordsWanted = texts.find((t) => t.id === ID.words);
+    const wordsDue = wordsWanted !== undefined && (blank(wordsOn) !== blank(wordsWanted.text) || (!blank(wordsOn) && wordsOn !== wordsWanted.text));
     texts.forEach((t, i) => {
       const on = g.texts.get(t.id);
       if (on === undefined) return;
@@ -463,25 +489,60 @@ export function createRenderer(
       const goesOn = !blank(on.text) && t.text.startsWith(on.text.trimEnd());   // more letters of what is already there
       const clears = t.id === ID.right && blank(t.text) && (held || lit('meter'));   // the network makes room for the meter
       const bar = w.screen.bars !== undefined && (t.id === ID.under || t.id === ID.step || t.id === ID.more);
-      // The network names the chat on the title row: it goes ahead of more letters, which may run for seconds.
-      const label = t.id === ID.right && !blank(t.text);
-      const rank = first(t) ? -1 : lead === 0 ? 0 : lead > 0 ? (goesOn ? 50 : lead) : clears ? 2.5 : bar ? 2 + t.id / 10 : blank(t.text) ? 10 + i : label ? 40 : 100 + i;
+      const below = BOTTOM_UP.indexOf(t.id);   // a line of the old card's that empties, the lowest first
+      const status = AFTER_TITLE.indexOf(t.id);   // the new card's line on the title row and the lines under its words
+      let rank: number;
+      const empties = turning && changed && below >= 0 && blank(t.text) && !clears;
+      const fills = turning && changed && status >= 0 && !blank(t.text) && !bar;
+      if (empties || fills) settling = true;
+      if (first(t)) rank = -1;
+      else if (lead === 0) rank = 0;
+      else if (empties) rank = (early ? -0.9 : 0.1) + below / 20;
+      else if (fills) rank = 0.2 + status / 20;
+      else if (lead > 0) rank = goesOn ? 50 : lead;
+      else if (clears) rank = 2.5;
+      else if (bar) rank = 2 + t.id / 10;
+      else rank = t.id === ID.right ? 9 : 10 + i;
       due.push({ rank, job: text(t), name: t.name });
     });
-    // The meter's first five dots and its black at the release answer the finger; its moving frames give way to the shapes a card arrives with.
+    if (!settling && titleOn === titleWanted) turn = null;
+    // The meter's first five dots and its black at the release answer the finger (the black before anything but words
+    // already due); its moving frames give way to the shapes a card arrives with.
     const meterKey = meterWanted();
     if (meterKey !== undefined && meterKey !== shows('meter')) {
-      due.push({ rank: meterKey === 'blank' || !lit('meter') ? 3 : 4.5, job: pic('meter', meterKey), name: 'meter' });
+      const rank = meterKey === 'blank' ? (wordsDue ? 1.05 : -2) : lit('meter') ? 4.5 : 3;
+      due.push({ rank, job: pic('meter', meterKey), name: 'meter' });
     }
     if (!pageDue) {
-      // Shapes first, then the words in the same place: before the first typed letter, the mark and Fidget go ahead of it.
-      const ahead = typing && !onWords ? 0.5 : 4;
+      // Shapes after the lines a card arrives with; under a held finger, before the meter's moving frames.
+      const arrive = held ? 4 : 45;
       const markKey = w.mark ?? (lit('mark') ? 'blank' : undefined);
-      if (markKey !== undefined && markKey !== shows('mark')) due.push({ rank: lit('mark') ? 200 : ahead, job: pic('mark', markKey), name: 'mark' });
+      if (markKey !== undefined && markKey !== shows('mark')) {
+        // A title with no room for a mark never goes on under the old one.
+        const rank = markKey === 'blank' ? (early ? -0.6 : 0.05) : lit('mark') ? 200 : arrive;
+        due.push({ rank, job: pic('mark', markKey), name: 'mark' });
+      }
       if (w.fidget !== null && w.fidget !== shows('fidget')) {
-        if (!lit('fidget') && !lettering) due.push({ rank: ahead + 0.1, job: pic('fidget', w.fidget), name: 'fidget' });
+        if (!lit('fidget') && (!lettering || wordsOn.includes('\n'))) due.push({ rank: arrive + 0.1, job: pic('fidget', w.fidget), name: 'fidget' });
         else if (!typing && !held) due.push({ rank: 400, job: pic('fidget', w.fidget), name: 'fidget' });
       }
+    }
+    // The pulse starts once the card's lines are on the glass, and its steps then go one after another.
+    if (pulsing !== null && pulsing.k < PULSE.length && titleOn === pulsing.title) {
+      const t = texts.find((x) => x.id === ID.title)!;
+      const level = PULSE[pulsing.k];
+      due.push({
+        rank: pulsing.k === 0 ? 150 : 5,
+        name: 'title',
+        job: {
+          name: 'title',
+          run: async (at) => {
+            pulsing.k++;
+            g.texts.set(t.id, { name: t.name, text: t.text, level });
+            await writer.text(t.id, t.name, t.text, level, at);
+          },
+        },
+      });
     }
     due.sort((a, b) => a.rank - b.rank);
     stamp(due.filter((x) => x.rank < 200).map((x) => x.name));

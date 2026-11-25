@@ -1,5 +1,8 @@
 // Names and times, in the words the lens uses.
 
+import type { Person } from '@fidget/shared';
+
+// Each network as its brand writes it; any other id is only capitalised ('telegram' → 'Telegram').
 const NETWORKS: Record<string, string> = {
   twitter: 'X',
   gmessages: 'Messages',
@@ -7,14 +10,25 @@ const NETWORKS: Record<string, string> = {
   whatsapp: 'WhatsApp',
   imessage: 'iMessage',
   linkedin: 'LinkedIn',
+  line: 'LINE',
+  tiktok: 'TikTok',
+  wechat: 'WeChat',
+  grokbot: 'Grok Bot',
+  chatgptdots: 'OpenAI Dots',
 };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_MS = 86_400_000;
 
-/** 'Mia Korhonen' → 'Mia'. */
+/** 'Mia Korhonen' → 'Mia'. A name whose first word has no letter (a number saved as the name) stays whole. */
 export function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? '';
+  const words = name.trim().split(/\s+/);
+  return /\p{L}/u.test(words[0] ?? '') ? words[0] : words.join(' ');
+}
+
+/** How the lens names a chat: its first name, or its whole name when another chat matches it too. */
+export function calledBy(person: Person): string {
+  return person.others > 0 ? person.name.replace(/\s+/g, ' ').trim() : firstName(person.name);
 }
 
 /** A network id as the wearer knows it: 'telegram' → 'Telegram', 'twitter' → 'X'. */

@@ -17,7 +17,7 @@ import { motionFor, screenFor } from './screens';
 import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
 import { createStage } from './stage';
-import type { Bridge, Card } from './types';
+import { MENU, type Bridge, type Card } from './types';
 
 /** 'YYYY-MM-DD' for a moment, in the given time zone. */
 function dayIn(zone: string, at: number): string {
@@ -53,17 +53,20 @@ async function gallery(): Promise<void> {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const clock = createClock();
   const renderer = lensFor(bridge, clock);
+  let listen: 'always' | 'hold' = 'always';
+  let record = false;   // off the record
   const stage = createStage({
     show: (screen) => void renderer.show(screen),
     clock,
-    screen: (card) => screenFor(card, { now: new Date(clock.now()), zone, listen: 'always', record: false }),
+    screen: (card) => screenFor(card, { now: new Date(clock.now()), zone, listen, record }),
     motion: motionFor,
     frames: art.frames,
     visible: (full) => wordsShown(pretextMeasure, full),
   });
   // A stalled page's timers catch up on anything that arrives from the glasses.
   bridge.onInput(() => clock.poke());
-  // Nothing is said, pressed or spoken here: the gallery has no server, no wearer and no microphone.
+  // Nothing is said or spoken here: the gallery has no server, no wearer and no microphone. Its holds and menu
+  // changes only reach the lens, to film how a hold and each listening mode look.
   const host: ScriptHost = {
     show(card) {
       stage.set(card);
@@ -72,7 +75,16 @@ async function gallery(): Promise<void> {
     card: stage.card,
     settled: stage.settled,
     say: () => undefined,
-    input: () => undefined,
+    input(i) {
+      if (i.t === 'hold') {
+        stage.hold(i.on);
+        renderer.hold(i.on);
+      } else if (i.t === 'menu') {
+        if (i.id === MENU.record) record = !record;
+        else if (i.id === MENU.listen) listen = listen === 'always' ? 'hold' : 'always';
+        stage.redraw();
+      }
+    },
     speak: () => Promise.reject(new Error('fidget:gallery no voice')),
   };
   await runScript(SCRIPTS.gallery, host, clock, (line) => console.log(line), 'gallery');

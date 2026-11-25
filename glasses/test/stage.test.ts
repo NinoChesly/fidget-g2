@@ -87,6 +87,7 @@ function stand(card: Card): Screen {
         words: { text: card.text, full: card.text, level: 2, pace: 0 },
         under: { text: 'It may have gone. Check the chat.', level: 4 },
         hint: 'swipe: close',
+        pulse: true,
       };
     case 'gone':
       return {
@@ -197,7 +198,7 @@ beforeEach(() => {
 });
 
 describe('lighting up from dark', () => {
-  it('steps the title up at 0, 90 and 190 ms, writes the mark once at its level with the third, shows what was heard with it, then starts the motion at 430 ms', () => {
+  it('steps the title up at 0, 90 and 190 ms, writes the mark once at its level with the third, shows what was heard from the first, then starts the motion at 430 ms', () => {
     const { clock, shown, stage } = setup();
     stage.set(catchCard('Tell Ada I am late'));
     clock.advance(430);
@@ -208,14 +209,14 @@ describe('lighting up from dark', () => {
     expect(a.title).toMatchObject({ text: '      Message', level: 1, mark: null });
     expect(a.eye).toEqual(['title', 'right']);
     expect(a.right.text).toBe('');
-    expect(a.words.text).toBe('');
-    expect(a.under.text).toBe('');
+    expect(a.words.text).toBe('Tell Ada I am late');
+    expect(a.under.text).toBe('└  Ada Lind, on Telegram');
     // Fidget arrives with the mark, once the title is all the way on: the last frame of his arriving pose, at full brightness
     expect(a.fidget).toBeNull();
 
     expect(b.title).toMatchObject({ level: 2, mark: null });
     expect(b.right).toMatchObject({ text: NET, level: 1 });
-    expect(b.words.text).toBe('');
+    expect(b.words.text).toBe('Tell Ada I am late');
     expect(b.fidget).toBeNull();
 
     expect(c.title).toMatchObject({ level: 4, mark: 'bubble', markLevel: 4 });
@@ -242,29 +243,29 @@ describe('lighting up from dark', () => {
     const { clock, shown, stage } = setup();
     stage.set(sent('See you at eight'));
     clock.advance(429);
-    expect(shown.map((x) => x.s.fidget)).toEqual([null, null, { pose: 'done', frame: 1, dim: 0 }]);
+    expect(shown.filter((x) => x.t <= 190).map((x) => x.s.fidget)).toEqual([null, null, { pose: 'done', frame: 1, dim: 0 }]);
     clock.advance(331);
     expect(shown[shown.length - 1].s.fidget).toEqual({ pose: 'done', frame: 2, dim: 0 });
   });
 
-  it('shows the words of a card with a pace of 0 with the third step, its under line 260 ms later and its hint 340 ms after that', () => {
+  it('shows the words of a card with a pace of 0 with the first step, its under line 260 ms later and its hint 340 ms after that', () => {
     const { clock, shown, stage } = setup();
     stage.set({ k: 'offrecord' });
     clock.advance(5000);
-    expect(firstTime(shown, (s) => s.words.text !== '')).toBe(190);
-    const third = shown.find((x) => x.t === 190)?.s;
-    expect(third?.title.level).toBe(4);
-    expect(third?.words).toMatchObject({ text: 'Not listening.', level: 4 });
-    expect(third?.under.text).toBe('');
-    expect(firstTime(shown, (s) => s.under.text !== '')).toBe(450);
-    expect(shown.find((x) => x.t === 450)?.s.under).toMatchObject({ text: 'Tap to listen again.', level: 2 });
+    expect(firstTime(shown, (s) => s.words.text !== '')).toBe(0);
+    const first = shown[0].s;
+    expect(first.title.level).toBe(1);
+    expect(first.words).toMatchObject({ text: 'Not listening.', level: 4 });
+    expect(first.under.text).toBe('');
+    expect(firstTime(shown, (s) => s.under.text !== '')).toBe(260);
+    expect(shown.find((x) => x.t === 260)?.s.under).toMatchObject({ text: 'Tap to listen again.', level: 2 });
 
     const f = setup();
     f.stage.set(failed('See you at eight'));
     f.clock.advance(5000);
-    expect(firstTime(f.shown, (s) => s.words.text !== '')).toBe(190);
-    expect(firstTime(f.shown, (s) => s.under.text !== '')).toBe(450);
-    expect(firstTime(f.shown, (s) => s.hint !== '')).toBe(790);
+    expect(firstTime(f.shown, (s) => s.words.text !== '')).toBe(0);
+    expect(firstTime(f.shown, (s) => s.under.text !== '')).toBe(260);
+    expect(firstTime(f.shown, (s) => s.hint !== '')).toBe(600);
   });
 
   it('still begins the words of a card with a pace at 430 ms', () => {
@@ -720,6 +721,13 @@ describe('a message view', () => {
   const view: Card = { k: 'source', person: ada, text: 'x', source: { from: 'Ada Lind', network: 'telegram', text: 'At the gate.', at: '2026-11-24T14:05:00Z', mine: false, thread: [], hit: 0 } };
   const levels = (s: Screen) => [...(s.chat?.cards.map((c) => c.level) ?? []), s.chat?.time.level];
 
+  it('comes with its hint on its page, from the first screen', () => {
+    const { clock, shown, stage } = setup();
+    stage.set(view);
+    clock.advance(2000);
+    expect(shown.every((x) => x.s.hint === 'tap: back')).toBe(true);
+  });
+
   it('comes whole with its page, its cards at their own levels, with no light-up steps', () => {
     const { clock, shown, stage } = setup();
     stage.set(view);
@@ -862,14 +870,14 @@ describe('what the stage tells the renderer', () => {
     stage.hold(false);
   });
 
-  it("pulses a failed card's title once, 3, 2, 1, 2, 3, 4, a step every 80 ms, once its words are written", () => {
+  it("hands a failed card's pulse to the renderer, which paces it by the lane, and keeps its title at its own level", () => {
     const { clock, shown, stage, settle } = setup();
     settle(draft('See you at eight', 'sending'));
     stage.set(failed('See you at eight'));
     clock.advance(5000);
-    const title = shown.map((x) => [x.t, x.s.title.level]).filter(([, l], i, all) => i === 0 || l !== all[i - 1][1]);
-    expect(title).toEqual([[10_000, 4], [10_400, 3], [10_480, 2], [10_560, 1], [10_640, 2], [10_720, 3], [10_800, 4]]);
-    expect(shown.find((x) => x.t === 10_480)?.s.eye).toContain('title');
+    expect(shown.every((x) => x.s.pulse === true && x.s.title.level === 4 && x.s.eye?.includes('title') !== true)).toBe(true);
+    stage.set({ k: 'dark' });
+    expect(shown.at(-1)?.s.pulse).toBeUndefined();
   });
 
   it('says which lines only draw the eye when their level changes: a flash', () => {

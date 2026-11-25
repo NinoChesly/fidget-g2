@@ -174,6 +174,16 @@ describe('a turn', () => {
     expect(await done).toMatchObject({ kind: 'draft' });
   });
 
+  it('says it is finding them only when a held line names someone it could find', async () => {
+    const { deps, events, jev } = rig({ judge: { for_fidget: 0.2, verb: 'ask', person: 'none', about: 'world' }, holdJudge: true, words: ['About 330 metres.'] });
+    const done = new Turn(deps, start({ held: true })).final('How tall is the Eiffel Tower?');
+    await settle();
+    expect(events).toEqual([{ t: 'catch', kind: null }, { t: 'heard', text: 'How tall is the Eiffel Tower?', final: true }]);
+    jev.release();
+    await done;
+    expect(events.some((e) => e.t === 'step' && e.step === 'finding')).toBe(false);
+  });
+
   it('ignores speech that is not a sentence', async () => {
     const { deps, events, jev, writer } = rig({});
     for (const line of ['Uh', '', '   ']) expect(await new Turn(deps, start()).final(line)).toEqual({ kind: 'nothing' });
@@ -349,9 +359,9 @@ describe('a question about the whole inbox', () => {
   it('reads the six most recent chats, three messages each, and answers with no person first', async () => {
     const { deps, events, writer, inbox, jev } = rig({ judge: inboxJudge, words: ['You last talked to mia.'] });
     const end = await new Turn(deps, start({ held: true })).final('Who did I talk to last?');
-    expect(kinds(events)).toEqual(['catch', 'heard', 'step', 'catch', 'step', 'step', 'words', 'answer']);
+    expect(kinds(events)).toEqual(['catch', 'heard', 'catch', 'step', 'step', 'words', 'answer']);
     expect(events.filter((e) => e.t === 'catch').at(-1)).toEqual({ t: 'catch', kind: 'ask' });
-    expect(events.filter((e) => e.t === 'step').map((e) => e.t === 'step' && e.step)).toEqual(['finding', 'reading', 'writing']);
+    expect(events.filter((e) => e.t === 'step').map((e) => e.t === 'step' && e.step)).toEqual(['reading', 'writing']);
     expect(inbox.recents).toEqual([6]);
     expect(inbox.reads).toEqual(['s_mia', 's_anna', 's_sophia', 's_jonas', 's_leo', 's_sofia'].map((chat) => ({ chat, limit: 3 })));
     expect(jev.calls).toHaveLength(1);   // the judge, and no scan
@@ -489,9 +499,9 @@ describe('a question about anything', () => {
   it('answers a held line from what Claude knows, with no person, no source and no read', async () => {
     const { deps, events, writer, inbox, jev } = rig({ judge: worldJudge(), words: ['About 330', 'About 330 metres tall.'] });
     const end = await new Turn(deps, start({ held: true })).final('How tall is the Eiffel Tower?');
-    expect(kinds(events)).toEqual(['catch', 'heard', 'step', 'catch', 'step', 'words', 'words', 'answer']);
-    expect(events[3]).toEqual({ t: 'catch', kind: 'ask' });
-    expect(events[4]).toEqual({ t: 'step', step: 'writing' });
+    expect(kinds(events)).toEqual(['catch', 'heard', 'catch', 'step', 'words', 'words', 'answer']);
+    expect(events[2]).toEqual({ t: 'catch', kind: 'ask' });
+    expect(events[3]).toEqual({ t: 'step', step: 'writing' });
     expect(events.at(-1)).toEqual({ t: 'answer', text: 'About 330 metres tall.', person: null, source: null });
     expect(writer.jobs).toEqual([{ kind: 'chat', question: 'How tall is the Eiffel Tower?', now: NOW.toISOString() }]);
     expect(inbox.reads).toEqual([]);

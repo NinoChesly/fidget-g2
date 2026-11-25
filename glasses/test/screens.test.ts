@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Person, Source } from '@fidget/shared';
 import { DARK, motionFor, screenFor } from '../src/screens';
-import { clock, firstName, networkName, when } from '../src/words';
+import { calledBy, clock, firstName, networkName, when } from '../src/words';
 import type { Card, ErrorKind, Level, Mark, Motion, PoseName, Screen, TrailEntry } from '../src/types';
 import { MENU } from '../src/types';
 
@@ -138,6 +138,14 @@ describe('the copy, one case per row', () => {
   });
 });
 
+describe('a failed card', () => {
+  it('asks for its title to pulse once, and no other card does', () => {
+    expect(screen({ k: 'failed', person: mia, text: 'x', certain: true }).pulse).toBe(true);
+    expect(screen({ k: 'failed', person: mia, text: 'x', certain: false }).pulse).toBe(true);
+    expect(screen({ k: 'sent', person: mia, text: 'x', at: '', sample: false, count: 1 }).pulse).toBeUndefined();
+  });
+});
+
 describe('a catch shows its progress in the under and step lines', () => {
   const catchAt = (person: Person | null, step: 'finding' | 'reading' | 'further' | 'writing' | null): Screen =>
     screen({ k: 'catch', kind: 'tell', heard: "Tell Mia I'm ten minutes late.", person, step });
@@ -180,6 +188,20 @@ describe('a catch shows its progress in the under and step lines', () => {
     expect([s.under.text, s.under.level]).toEqual(['└  looking through your chats…', 2]);
     expect([s.step.text, s.step.level]).toEqual(['', 0]);
     expect(s.right.text).toBe('');
+  });
+
+  it('a question about the world: Fidget with the bulb, thinking, and nothing about chats or a network', () => {
+    const s = screen({ k: 'catch', kind: 'ask', heard: 'How tall is the Eiffel Tower?', person: null, step: 'thinking' });
+    expect([s.title.text, s.title.mark, s.title.level]).toEqual([`${M}Fidget`, 'bulb', 4]);
+    expect([s.under.text, s.under.level]).toEqual(['└  thinking…', 2]);
+    expect([s.step.text, s.right.text]).toEqual(['', '']);
+    expect(s.fidget).toEqual({ pose: 'read', frame: 0, dim: 0 });
+  });
+
+  it('a question that has not yet said where it looks stays Listening, so it never says Looking before it says Fidget', () => {
+    const s = screen({ k: 'catch', kind: 'ask', heard: 'Fidget, how far away is the moon?', person: null, step: null });
+    expect([s.title.text, s.title.mark]).toEqual(['Listening', null]);
+    expect(screen({ k: 'catch', kind: 'ask', heard: "What's in my inbox?", person: null, step: 'reading' }).title.text).toBe(`${M}Looking`);
   });
 
   it('a question about the whole inbox, writing: the step line as usual', () => {
@@ -464,9 +486,22 @@ describe('words', () => {
     expect(firstName('')).toBe('');
   });
 
+  it('firstName keeps a name with no letters in its first word whole: a number is not cut to its country code', () => {
+    expect(firstName('+358 40 123 4567')).toBe('+358 40 123 4567');
+    expect(firstName('(040)  123-4567')).toBe('(040) 123-4567');
+    expect(firstName('040 Pizza')).toBe('040 Pizza');
+    expect(firstName('Ánh Nguyen')).toBe('Ánh');
+  });
+
+  it('calledBy: the first name, or the whole name when another chat matches too', () => {
+    expect(calledBy(mia)).toBe('Mia');
+    expect(calledBy({ ...mia, name: 'Mia  Korhonen', others: 1 })).toBe('Mia Korhonen');
+  });
+
   it.each([
     ['telegram', 'Telegram'], ['twitter', 'X'], ['gmessages', 'Messages'], ['googlechat', 'Google Chat'], ['email', 'Email'],
     ['whatsapp', 'WhatsApp'], ['imessage', 'iMessage'], ['linkedin', 'LinkedIn'], ['slack', 'Slack'], ['zulip', 'Zulip'],
+    ['line', 'LINE'], ['tiktok', 'TikTok'], ['wechat', 'WeChat'], ['grokbot', 'Grok Bot'], ['chatgptdots', 'OpenAI Dots'],
   ])('networkName(%s) is %s', (id, name) => {
     expect(networkName(id)).toBe(name);
   });

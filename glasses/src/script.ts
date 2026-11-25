@@ -10,6 +10,7 @@ import type { Card, Input, TrailEntry } from './types';
 export type Step =
   | { say: string } | { speak: string } | { until: Card['k'] } | { rest: number } | { show: Card }
   | { tap: true } | { swipe: true } | { up: true } | { hold: boolean }   // input as the script; a swipe is a swipe down
+  | { menu: number }                                                       // a menu item chosen, by its id
   | { pick: string[] | 'all' };                                            // whose new messages may reach the lens
 
 /** What a script drives: the controller, the stage's settled() and the ears. */
@@ -88,6 +89,11 @@ const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000)
 const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'gallery-jonas', others: 0 };
 const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'gallery-mia', others: 0 };
 const sophia: Person = { name: 'Sophia Lind', network: 'slack', chat: 'gallery-sophia', others: 0 };
+// One invented person on each network the gallery has not shown yet, to look at the right label.
+const NETWORKS: Person[] = [
+  ['Leo Virtanen', 'whatsapp'], ['Anna Berg', 'linkedin'], ['Sofia Ek', 'instagram'], ['Noah Laine', 'signal'],
+  ['Emma Saari', 'line'], ['Oskar Holm', 'tiktok'], ['Ida Lehto', 'messenger'], ['Eero Aalto', 'googlechat'],
+].map(([name, network]) => ({ name, network, chat: `gallery-${network}`, others: 0 }));
 const theirs = (from: string, minutes: number, text: string): Bubble => ({ from, mine: false, at: ago(minutes), text });
 const mine = (minutes: number, text: string): Bubble => ({ from: '', mine: true, at: ago(minutes), text });
 
@@ -178,6 +184,43 @@ function gallery(): Step[] {
     { show: { k: 'error', kind: 'chesly_down' } }, { rest: 3000 },
     { show: { k: 'offrecord' } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
+    // What the first round left unfilmed. A hold over a new message, which answers it, then a drop.
+    { show: { k: 'incoming', person: mia, message: theirs('Mia Korhonen', 0, 'I got us the table by the window.'), gist: null } }, { rest: 3000 },
+    { hold: true },
+    { show: { k: 'catch', kind: null, heard: '', person: mia, step: null, guess: true } }, { rest: 1200 },
+    { show: { k: 'catch', kind: null, heard: "Tell her we're five minutes away, and that I'll bring the wine.", person: mia, step: null, guess: true } }, { rest: 1500 },
+    { hold: false },
+    { show: { k: 'catch', kind: 'tell', heard: "Tell her we're five minutes away, and that I'll bring the wine.", person: mia, step: 'writing' } }, { rest: 2000 },
+    { show: { k: 'draft', id: 'gallery-five', person: mia, text: "We're five minutes away, I'll bring the wine.", state: 'waiting' } }, { rest: 3000 },
+    { show: { k: 'gone', text: "We're five minutes away, I'll bring the wine.", why: 'dropped', person: mia } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // A question about the world, its answer, and the home card after it, which has no mark.
+    { show: { k: 'catch', kind: 'ask', heard: 'Fidget, how far away is the moon?', person: null, step: 'thinking' } }, { rest: 2000 },
+    { show: { k: 'answer', person: null, text: 'About 384,000 kilometres, on average.', source: null, done: true } }, { rest: 3500 },
+    { show: { k: 'home', text: '', state: 'none' } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // The right label on every other network, on one page.
+    ...NETWORKS.flatMap((p): Step[] => [
+      { show: { k: 'catch', kind: 'ask', heard: `What did ${p.name.split(' ')[0]} say about Friday?`, person: p, step: 'reading' } }, { rest: 1500 },
+    ]),
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // How a tell can end: not sent for certain (with its pulse), can't write that, and a draft that waited too long.
+    { show: { k: 'failed', person: mia, text: 'Running ten minutes late, sorry!', certain: true } }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'gone', text: 'Tell Jonas his band is the worst thing I have ever heard.', why: 'declined', person: jonas } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'gone', text: "I'll be there at seven.", why: 'expired', person: mia } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // A long message with its gist, leaving.
+    { show: { k: 'incoming', person: sophia, message: theirs('Sophia Lind', 0, VENUE_CALLED), gist: 'She needs the headcount by noon tomorrow to keep Saturday.', leaving: true } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // The home card with nothing coming, hold to talk only, then off the record, and the menu back as it was.
+    { menu: 2 },
+    { show: { k: 'home', text: '', state: 'none' } }, { rest: 3000 },
+    { menu: 1 }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { menu: 1 }, { menu: 2 }, { rest: 1500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }
 
@@ -235,6 +278,7 @@ function inputOf(step: Step): Input | null {
   if ('swipe' in step) return { t: 'down' };
   if ('up' in step) return { t: 'up' };
   if ('hold' in step) return { t: 'hold', on: step.hold };
+  if ('menu' in step) return { t: 'menu', id: step.menu };
   return null;
 }
 

@@ -183,6 +183,16 @@ describe('runScript', () => {
     expect(result).toBe(true);
   });
 
+  it('changes a menu item as the script', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    let result: boolean | null = null;
+    void runScript([{ menu: 2 }, { menu: 1 }], fake.host, clock, () => {}, 'gallery').then((r) => (result = r));
+    await run(clock, 100);
+    expect(fake.inputs.map((x) => [x.i, x.from])).toEqual([[{ t: 'menu', id: 2 }, 'script'], [{ t: 'menu', id: 1 }, 'script']]);
+    expect(result).toBe(true);
+  });
+
   it('fails a pick step where nothing can pick', async () => {
     const clock = fakeClock(0);
     const { pick: _, ...host } = fakeHost(clock).host;
@@ -447,8 +457,10 @@ describe('SCRIPTS', () => {
     }
     const views = cards.filter((c): c is Extract<Card, { k: 'source' }> => c.k === 'source');
 
-    it('only shows cards and rests, a few seconds each, and ends dark', () => {
-      expect(steps.every((x) => 'show' in x || 'rest' in x)).toBe(true);
+    it('only shows cards and rests, a few seconds each, holds and changes the menu, and ends dark, always listening and on the record', () => {
+      expect(steps.every((x) => 'show' in x || 'rest' in x || 'hold' in x || 'menu' in x)).toBe(true);
+      for (const id of [1, 2]) expect(steps.filter((x) => 'menu' in x && x.menu === id).length % 2).toBe(0);
+      expect(steps.filter((x) => 'hold' in x).map((x) => ('hold' in x ? x.hold : null))).toEqual([true, false]);
       steps.forEach((x, i) => {
         if ('show' in x && i < steps.length - 2) expect(steps[i + 1]).toMatchObject({ rest: expect.any(Number) });
       });
@@ -477,6 +489,22 @@ describe('SCRIPTS', () => {
       for (const k of ['catch none', 'catch tell', 'catch ask', 'draft writing', 'draft waiting', 'draft window', 'draft sending', 'sent', 'failed', 'gone', 'notfound', 'error', 'offrecord']) expect(kinds).toContain(k);
       const drafts = cards.filter((c): c is Extract<Card, { k: 'draft' }> => c.k === 'draft');
       expect(drafts.some((d) => pretextMeasure.lines(d.text, 556) > 4)).toBe(true);
+    });
+
+    it('shows what the first round left unfilmed', () => {
+      const kinds = cards.map((c) => (c.k === 'home' ? `home ${c.state}` : c.k === 'gone' ? `gone ${c.why}` : c.k === 'failed' ? `failed ${c.certain}` : c.k));
+      for (const k of ['home none', 'failed true', 'gone declined', 'gone dropped', 'gone expired']) expect(kinds).toContain(k);
+      expect(cards).toContainEqual(expect.objectContaining({ k: 'incoming', gist: expect.any(String), leaving: true }));
+      expect(cards).toContainEqual(expect.objectContaining({ k: 'catch', kind: 'ask', person: null, step: 'thinking' }));
+      const networks = new Set(cards.flatMap((c) => ('person' in c && c.person !== null ? [c.person.network] : [])));
+      for (const n of ['whatsapp', 'linkedin', 'instagram', 'signal', 'line', 'tiktok', 'messenger']) expect(networks).toContain(n);
+      // a hold over a new message, which answers it
+      const held = steps.findIndex((x) => 'hold' in x && x.hold);
+      expect(steps.slice(0, held).filter((x) => 'show' in x).at(-1)).toMatchObject({ show: { k: 'incoming' } });
+      // the home card in each listening mode: hold to talk, then off the record
+      const menus = steps.flatMap((x, i) => ('menu' in x ? [i] : []));
+      expect(menus.length).toBeGreaterThanOrEqual(4);
+      expect(steps.slice(menus[0], menus[1]).some((x) => 'show' in x && x.show.k === 'home')).toBe(true);
     });
 
     it('fits every page of the gallery in eight text boxes', async () => {
