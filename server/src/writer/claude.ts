@@ -75,6 +75,42 @@ function stopped(job: WriteJob, text: string): string {
   return (job.kind === 'whisper' || job.kind === 'chat') && /[\p{L}\p{N}]$/u.test(text) ? `${text}.` : text;
 }
 
+// ---- an answer of his own that corrects itself ----
+
+/** His own answers: to a question about anything, a whisper, and a follow-up to either (which is one of the two). */
+const OWN = new Set<WriteJob['kind']>(['chat', 'whisper']);
+const OPENERS = ['wait', 'correction', 'sorry', 'actually', 'oops', 'let me'];
+const OPENS = new RegExp(`^(?:${OPENERS.join('|')})(?![\\p{L}])[\\s,:;.!-]*`, 'iu');
+/** What is left of a correcting sentence that only says it corrects: "fix typo", "let me check". */
+const ONLY_FIXING = /^(?:fix|fixing|typo|check|checking|correct|correcting|rephrase|again|one moment|i mean)\b/iu;
+
+function sentencesOf(text: string): string[] {
+  return text.trim().split(/(?<=[.!?])\s+/u).filter((x) => x !== '');
+}
+
+/**
+ * Seen live: "14 June 1946. Wait, fix typo. 14 June 1946.". When a sentence after the first opens by correcting itself (Wait,
+ * Correction, Sorry, Actually, Oops, Let me), only what follows it is kept. When nothing follows it, what it says after its
+ * opening (after a colon, when it has one) is the answer, unless it only says it corrects: then the answer before it stands.
+ */
+export function selfCorrected(text: string): string {
+  const sentences = sentencesOf(text);
+  const at = sentences.findLastIndex((x, i) => i > 0 && OPENS.test(x));
+  if (at < 0) return text;
+  if (at < sentences.length - 1) return sentences.slice(at + 1).join(' ');
+  let rest = sentences[at].replace(OPENS, '');
+  if (rest.includes(':')) rest = rest.slice(rest.lastIndexOf(':') + 1).trim();
+  if (rest === '' || ONLY_FIXING.test(rest)) return sentences.slice(0, at).join(' ');
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** Whether words still coming may be a correction of his own answer: a sentence after the first that opens with one, or may yet. */
+function mayCorrect(text: string): boolean {
+  const sentences = sentencesOf(text);
+  const last = sentences.at(-1)?.toLowerCase() ?? '';
+  return sentences.some((x, i) => i > 0 && OPENS.test(x)) || (sentences.length > 1 && OPENERS.some((o) => o.startsWith(last)));
+}
+
 function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) return resolve();
@@ -149,7 +185,7 @@ export function createWriter(opts: {
           if (job.kind === 'tell' && /^nothing to send\.?$/i.test(shown)) return { ok: false, why: 'empty' };
           if (wordCount(shown) > MAX_WORDS[job.kind]) return FAILED;
           // A promise comes back with its lines, for the caller to read; anything else as the one line shown.
-          return { ok: true, text: job.kind === 'pledge' ? o.text : stopped(job, capped(job, shown)) };
+          return { ok: true, text: job.kind === 'pledge' ? o.text : stopped(job, capped(job, OWN.has(job.kind) ? selfCorrected(shown) : shown)) };
         };
 
         const run = async (i: number): Promise<Outcome> => {
@@ -179,7 +215,9 @@ export function createWriter(opts: {
                 const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(lower);
                 const maybeSkip = skippable(job) && SKIP.startsWith(lower);
                 const maybeEmpty = job.kind === 'tell' && NOTHING_TO_SEND.startsWith(lower);
-                if (now && now !== shown && !maybeNotFound && !maybeSkip && !maybeEmpty) {
+                // A correction of his own is never shown as it streams: the answer comes whole, corrected.
+                const correcting = OWN.has(job.kind) && mayCorrect(now);
+                if (now && now !== shown && !maybeNotFound && !maybeSkip && !maybeEmpty && !correcting) {
                   shown = now;
                   onWords(now);
                 }
