@@ -450,9 +450,9 @@ describe('the prompts', () => {
     expect(s).toContain('You are Fidget');
     expect(s).toContain('Never say that you are an AI');
     expect(s).not.toMatch(/Claude|Anthropic/);
-    expect(s).toContain('Lead with the bare answer, as a few words, then at most one short clause');
-    expect(s).toContain('1994.');
-    expect(s).toContain('About 384,000 km, a little over a light-second.');
+    expect(s).toContain('Lead with the bare answer, as a few words, rounded as people say it, as in: 1994. Or: About 384,000 km.');
+    expect(s).toContain('Add at most one short clause, only when the answer would mislead without it, and never a second fact.');
+    expect(s).not.toContain('light-second');
     expect(s).toContain('12 words');
     expect(s).toContain('from what you know');
     expect(s).toContain('weather, news or prices');
@@ -472,7 +472,7 @@ describe('the prompts', () => {
     expect(s).toContain('live, local or personal');
     expect(s).toContain('reply exactly: Skip.');
     expect(s).toContain('Never say that you cannot know');
-    expect(s).toContain('Lead with the bare answer, as a few words, then at most one short clause');
+    expect(s).toContain('Lead with the bare answer, as a few words, rounded as people say it, as in: 1994. Or: About 384,000 km.');
     expect(s).toContain('12 words');
     expect(s).toContain('« »');
   });
