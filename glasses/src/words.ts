@@ -99,15 +99,21 @@ function daysTo(d: Date, now: Date, zone: string): number {
   return Math.round((Date.UTC(a.year, a.month - 1, a.day) - Date.UTC(b.year, b.month - 1, b.day)) / DAY_MS);
 }
 
-/** When a promise is brought up again, as Fidget says it after 'I'll remind you': 'in an hour', 'at 15:00', 'tonight', 'tomorrow', 'on Friday', 'on 3 December'. Empty when the time cannot be read. */
+/**
+ * When a promise is due, as Fidget says it after 'I'll remind you' and as the phone page lists it: 'in an hour', 'at 15:00',
+ * 'tonight', 'tomorrow', 'on Friday', 'on 3 December'. One that fell due reads as plainly: 'at 09:00' earlier today,
+ * 'yesterday', then its date. Empty when the time cannot be read.
+ */
 export function dueWhen(iso: string, now: Date, zone: string): string {
   const d = dateOf(iso);
   if (d === null) return '';
-  if (Math.abs(d.getTime() - now.getTime() - HOUR_MS) <= NEAR_HOUR_MS) return 'in an hour';
+  const ahead = d.getTime() - now.getTime();
+  if (Math.abs(ahead - HOUR_MS) <= NEAR_HOUR_MS) return 'in an hour';
   const p = partsOf(d, zone);
   const days = daysTo(d, now, zone);
-  if (days === 0) return Number(p.time.slice(0, 2)) >= EVENING ? 'tonight' : `at ${p.time}`;
+  if (days === 0) return ahead > 0 && Number(p.time.slice(0, 2)) >= EVENING ? 'tonight' : `at ${p.time}`;
   if (days === 1) return 'tomorrow';
+  if (days === -1) return 'yesterday';
   if (days > 1 && days <= 6) return `on ${p.weekday}`;
   const date = `${p.day} ${MONTHS[p.month - 1]}`;
   return p.year === partsOf(now, zone).year ? `on ${date}` : `on ${date} ${p.year}`;

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pledge } from '@fidget/shared';
-import { dueWords, keyLooksRight, mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
+import { keyLooksRight, mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
 import type { Art, TrailEntry } from '../src/types';
 import { clock } from '../src/words';
 
@@ -663,41 +663,6 @@ describe('mountPhone', () => {
     expect(actions.clearTrail).toHaveBeenCalledTimes(1);
     page.update(base);
     expect(visibleText(today)).toEqual(['Nothing yet today.']);
-  });
-});
-
-describe('dueWords', () => {
-  const at = (iso: string) => dueWords(iso, NOW, ZONE);
-  it('says when a promise is due, as the lens says it', () => {
-    expect(at('2026-11-25T13:00:00+02:00')).toBe('in an hour');
-    expect(at('2026-11-25T12:45:00+02:00')).toBe('in an hour');
-    expect(at('2026-11-25T12:20:00+02:00')).toBe('at 12:20');
-    expect(at('2026-11-25T15:00:00+02:00')).toBe('at 15:00');
-    expect(at('2026-11-25T18:00:00+02:00')).toBe('tonight');
-    expect(at('2026-11-25T22:30:00+02:00')).toBe('tonight');
-    expect(at('2026-11-26T09:00:00+02:00')).toBe('tomorrow');
-    expect(at('2026-11-26T23:59:00+02:00')).toBe('tomorrow');
-    expect(at('2026-11-27T09:00:00+02:00')).toBe('on Friday');
-    expect(at('2026-12-01T09:00:00+02:00')).toBe('on Tuesday');
-    expect(at('2026-12-02T09:00:00+02:00')).toBe('on 2 December');
-    expect(at('2026-12-03T09:00:00+02:00')).toBe('on 3 December');
-    expect(at('2027-01-03T09:00:00+02:00')).toBe('on 3 January 2027');
-  });
-
-  it('reads the day in the wearer’s zone, whatever offset the time carries', () => {
-    expect(at('2026-11-25T22:30:00Z')).toBe('tomorrow');   // 00:30 on Thursday in Helsinki
-  });
-
-  it('says when a promise that fell due was, as plainly', () => {
-    expect(at('2026-11-25T09:00:00+02:00')).toBe('at 09:00');
-    expect(at('2026-11-24T09:00:00+02:00')).toBe('yesterday');
-    expect(at('2026-11-23T09:00:00+02:00')).toBe('on Monday');
-    expect(at('2026-11-02T09:00:00+02:00')).toBe('on 2 November');
-  });
-
-  it('is empty for a time it cannot read', () => {
-    expect(at('')).toBe('');
-    expect(at('soon')).toBe('');
   });
 });
 

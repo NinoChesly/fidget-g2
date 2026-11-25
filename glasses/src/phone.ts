@@ -1,7 +1,7 @@
 import './phone.css';
 import type { Pledge } from '@fidget/shared';
 import type { Art, PoseName, TrailEntry } from './types';
-import { calledBy, clock, firstName, networkName } from './words';
+import { calledBy, clock, dueWhen, firstName, networkName } from './words';
 
 export type PhoneStatus = 'starting' | 'listening' | 'hold' | 'offrecord' | 'offline' | 'notsetup' | 'paused' | 'nomic' | 'nohear';
 export interface PhoneState {
@@ -98,46 +98,10 @@ const NO_PROMISES = 'Nothing yet. Promise someone something out loud, and Fidget
 const PROMISES_FOLDED = 5;   // the promises shown before the list folds
 const TICK_MS = 400;         // a ticked promise shows its tick this long before it leaves the list
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const DAY_MS = 86_400_000;
-const dayFormats = new Map<string, Intl.DateTimeFormat>();
-
-function dayOf(date: Date, zone: string): { day: number; date: number; month: number; year: number; weekday: string; hour: number; time: string } {
-  let f = dayFormats.get(zone);
-  if (f === undefined) {
-    f = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-    dayFormats.set(zone, f);
-  }
-  const p: Record<string, string> = {};
-  for (const { type, value } of f.formatToParts(date)) p[type] = value;
-  const [year, month, d] = [Number(p.year), Number(p.month), Number(p.day)];
-  return { day: Date.UTC(year, month - 1, d) / DAY_MS, date: d, month, year, weekday: p.weekday ?? '', hour: Number(p.hour), time: `${p.hour}:${p.minute}` };
-}
-
-/** When a promise is due, in the lens's words: 'in an hour', 'at 15:00', 'tonight', 'tomorrow', 'on Friday', 'on 3 December'.
- *  One that fell due reads as plainly: 'at 09:00' earlier today, 'yesterday', 'on Monday', 'on 2 November'. Empty when the time cannot be read. */
-export function dueWords(iso: string, now: Date, zone: string): string {
-  const due = new Date(iso);
-  if (iso === '' || Number.isNaN(due.getTime())) return '';
-  const a = dayOf(due, zone);
-  const b = dayOf(now, zone);
-  const days = a.day - b.day;
-  const ahead = due.getTime() - now.getTime();
-  if (days === 0) {
-    if (ahead > 30 * 60_000 && ahead <= 61 * 60_000) return 'in an hour';
-    return ahead > 0 && a.hour >= 18 ? 'tonight' : `at ${a.time}`;
-  }
-  if (days === 1) return 'tomorrow';
-  if (days === -1) return 'yesterday';
-  if (Math.abs(days) <= 6) return `on ${a.weekday}`;
-  const date = `${a.date} ${MONTHS[a.month - 1]}`;
-  return a.year === b.year ? `on ${date}` : `on ${date} ${a.year}`;
-}
-
 /** The quiet line under a promise: '{first name} · {when}', one of the two, or 'no date'. */
 function pledgeLine(p: Pledge, now: Date, zone: string): string {
   const name = p.person ? calledBy(p.person) : p.name?.trim() ? firstName(p.name) : '';
-  const due = p.due === null ? '' : dueWords(p.due, now, zone);
+  const due = p.due === null ? '' : dueWhen(p.due, now, zone);
   return [name, due].filter(Boolean).join(' \u00b7 ') || 'no date';
 }
 

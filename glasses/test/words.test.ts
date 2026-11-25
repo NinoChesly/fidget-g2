@@ -39,6 +39,16 @@ describe('when a promise comes back, as he says it', () => {
     expect(dueWhen('2026-11-25T16:00:00Z', NOON, ZONE)).toBe('tonight');
   });
 
+  it('says when a promise that fell due was, as plainly', () => {
+    expect(dueWhen('2026-11-25T09:00:00+02:00', NOON, ZONE)).toBe('at 09:00');
+    expect(dueWhen('2026-11-24T09:00:00+02:00', NOON, ZONE)).toBe('yesterday');
+    // further back a weekday would read as the coming one, so it is the date
+    expect(dueWhen('2026-11-23T09:00:00+02:00', NOON, ZONE)).toBe('on 23 November');
+    expect(dueWhen('2026-11-02T09:00:00+02:00', NOON, ZONE)).toBe('on 2 November');
+    // an evening that has passed is a time, not 'tonight'
+    expect(dueWhen('2026-11-25T18:00:00+02:00', new Date('2026-11-25T19:30:00+02:00'), ZONE)).toBe('at 18:00');
+  });
+
   it('says nothing for a time it cannot read', () => {
     expect(dueWhen('', NOON, ZONE)).toBe('');
     expect(dueWhen('soon', NOON, ZONE)).toBe('');
