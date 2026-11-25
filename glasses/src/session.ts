@@ -1,7 +1,8 @@
 // The one link to Fidget's server. It writes the hello on every new socket, passes events on,
 // comes back by itself after a drop, and swaps to a fresh socket when the server asks (renew)
-// without the link ever going down for it. What a renew carries over is kept in memory only, never
-// stored or logged, and given back once, in the hello of the socket that renew opened.
+// without the link ever going down for it. A session that could not start because the wearer's
+// inbox did not answer is opened again after a wait that grows. What a renew carries over is kept
+// in memory only, never stored or logged, and given back once, in the hello of the socket that renew opened.
 
 import { PROTOCOL_VERSION, carryOf, type ClientMessage, type ServerEvent } from '@fidget/shared';
 import type { Arrive } from './types';
@@ -32,6 +33,8 @@ export interface Session {
 
 const OPEN = 1;
 const RETRY_MS = [500, 1000, 2000, 4000] as const;
+// A session whose inbox did not answer as it started is opened again after these waits, the last one repeating.
+const START_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 30_000] as const;
 const BACKLOG_MAX = 64_000;   // about two seconds of audio not yet sent: more is dropped rather than heard late
 
 export function openSession(deps: {
@@ -48,9 +51,12 @@ export function openSession(deps: {
   let renewing: { ws: WebSocketLike; carry: string | null } | null = null;   // the socket a renew opened, and the newest carry for its hello
   let up = false;
   let tries = 0;                              // connects since the last ready, for the wait before the next
+  let greeted = false;                        // the live socket's session has said ready
+  let failedStarts = 0;                       // sessions in a row whose inbox did not answer as they started
   let cancelRetry: (() => void) | null = null;
   let ended = false;
-  let voice: Voice = 'self';                  // the voice the live socket was last told; a new one starts in the wearer's
+  // The voice the live socket was last told; a new one starts in the wearer's. null: not known, so the next chunk names its voice.
+  let voice: Voice | null = 'self';
 
   function link(now: boolean): void {
     if (up === now) return;
@@ -98,6 +104,7 @@ export function openSession(deps: {
       retiring = live;
     }
     live = ws;
+    greeted = false;
     voice = 'self';
     const carry = renewing?.ws === ws ? renewing.carry : null;
     renewing = null;
@@ -124,10 +131,38 @@ export function openSession(deps: {
     }
     if (t === 'ready') {
       tries = 0;
+      failedStarts = 0;
+      greeted = true;
       shut(retiring);
       retiring = null;
     }
+    if (t === 'error' && !greeted && (e as { kind?: unknown }).kind === 'chesly_down') return unstarted(ws, e as ServerEvent);
     deps.onEvent(e as ServerEvent);
+  }
+
+  /** The live socket's session could not start: the wearer's inbox did not answer it. */
+  function unstarted(ws: WebSocketLike, e: ServerEvent): void {
+    if (retiring !== null) {
+      // The session a renew opened: the one it was to take over from still works, so the link stays on that one, as when
+      // the new socket fails to open, and nothing is said of it. That socket's voice is not known here.
+      shut(ws);
+      live = retiring;
+      retiring = null;
+      greeted = true;
+      voice = null;
+      return;
+    }
+    // No session works on this link: the first error of a run is passed on, and a new session is opened after a wait.
+    if (failedStarts === 0) deps.onEvent(e);
+    const wait = START_RETRY_MS[Math.min(failedStarts, START_RETRY_MS.length - 1)];
+    failedStarts++;
+    cancelRetry?.();
+    cancelRetry = deps.clock.after(wait, () => {
+      cancelRetry = null;
+      closeAll();
+      link(false);
+      connect();
+    });
   }
 
   function lost(ws: WebSocketLike): void {
@@ -152,6 +187,7 @@ export function openSession(deps: {
   }
 
   function retry(): void {
+    cancelRetry?.();   // the wait to open again a session that could not start gives way to this one
     const wait = RETRY_MS[Math.min(tries, RETRY_MS.length - 1)];
     tries++;
     cancelRetry = deps.clock.after(wait, () => {
@@ -197,6 +233,7 @@ export function openSession(deps: {
       closeAll();
       link(false);
       tries = 0;
+      failedStarts = 0;
       connect();
     },
     close() {

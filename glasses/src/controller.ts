@@ -156,7 +156,6 @@ export function createController(deps: ControllerDeps): Controller {
   // What the controller remembers besides the card.
   let linkUp = false;
   let ready = false;
-  let answered = false;                 // a first ready or error has come
   let key = '';
   let mode: 'sample' | 'account' = 'sample';
   let listen: Listen = 'always';
@@ -236,9 +235,9 @@ export function createController(deps: ControllerDeps): Controller {
 
   function status(): PhoneStatus {
     if (offline) return 'offline';
-    if (!answered) return 'starting';
     if (paused) return 'paused';
     if (notSetup) return 'notsetup';
+    if (!ready) return 'starting';   // no session on the link has said ready: nothing hears him until one does
     if (micRefused) return 'nomic';
     if (clock.now() < nohearUntil) return 'nohear';
     if (record) return 'offrecord';
@@ -1094,7 +1093,6 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   function error(e: Extract<ServerEvent, { t: 'error' }>): void {
-    answered = true;
     if (e.kind === 'speech') {
       nohearUntil = clock.now() + NOHEAR_MS;
       cancelNohear?.();
@@ -1119,7 +1117,6 @@ export function createController(deps: ControllerDeps): Controller {
 
   function readyEvent(e: Extract<ServerEvent, { t: 'ready' }>): void {
     ready = true;
-    answered = true;
     paused = false;
     notSetup = false;
     keyProblem = 'none';
