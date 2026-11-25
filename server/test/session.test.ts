@@ -1021,6 +1021,7 @@ describe('what he answers, whoever asked', () => {
     s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
     await s.session.onText(say('Tell Mia I am ten minutes late.'));
     const d1 = drafts(s.events)[0];
+    s.script.judge = { ...s.script.judge, new_message: 0.1 };   // last-rules: "Sure." beside the draft is no new message, as the judge reads it
     await s.session.heard('Sure.', true);
     mark = s.events.length;
     const lines: [string, JevScript['judge']][] = [

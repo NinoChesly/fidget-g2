@@ -289,6 +289,28 @@ function editsQuestion(draft: { name: string; text: string }): JevQuestion {
   };
 }
 
+// ---- last-rules: a line beside a waiting draft, read as a new message or not (in place of a match of its words against names) ----
+
+/** new_message's bar, found by probing the judge alone (bench/README.md, "The last word rules"). */
+export const NEW_MESSAGE_BAR = 0.5;
+
+/**
+ * While a message the wearer has not sent yet waits on the lens: whether the line asks for one more message, besides the waiting
+ * one. An overheard line read as a message to write is one only then: "He said just send it." would otherwise be written to the
+ * person on the lens in the draft's place. The draft is in front of the judge, quoted as data.
+ */
+function newMessageQuestion(draft: { name: string; text: string }): JevQuestion {
+  const who = quoted(draft.name);
+  return {
+    type: 'noul',
+    instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. Does the line ask the assistant to write one more message, a new one besides the waiting one?`,
+    criteria: {
+      true: 'The viewer has the assistant tell, text, ask or let someone know something new, as in "Text Ben that the gate is open" or "Ask Kim whether the van is free", even when it is to the same person.',
+      false: 'Anything else: sending, dropping or changing the waiting message; telling of what someone said, asked or did, as in "Ben said to just post it" or "She keeps asking me to mail them"; a remark or a question to someone nearby; or thinking aloud.',
+    },
+  };
+}
+
 /**
  * While a draft waits and may be sent, the judge screens every line of the wearer's for a send and for a drop: at these bars or
  * over, the writer's `confirm` decides with the talk in front of it. Low on purpose, found by measuring (bench/README.md, "The
@@ -438,6 +460,7 @@ export function judgeQuestions(
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
     ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
     ...(more.draft ? { edits: editsQuestion(more.draft) } : {}),
+    ...(more.draft ? { new_message: newMessageQuestion(more.draft) } : {}),   // last-rules
     ...(more.sends ? { sends: sendsQuestion(more.sends), drops: dropsQuestion(more.sends) } : {}),
     ...(more.other ? {} : { open_reply: OPEN_REPLY_QUESTION }),
   };

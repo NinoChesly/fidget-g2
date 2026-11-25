@@ -3,7 +3,7 @@
 // Who is speaking is a fact the code holds; it is never handed to the model as truth.
 
 import { choice, noul } from '../jev/client';
-import { BAR, aboutOf, type Shows, type Verb } from '../jev/questions';
+import { BAR, NEW_MESSAGE_BAR, aboutOf, type Shows, type Verb } from '../jev/questions';
 import type { Voice } from './talk';
 
 export const FOLLOW_MS = 15_000;       // for this long after an answer went out, a line may follow on from it
@@ -32,7 +32,6 @@ export interface Signals {
   // by voice is off); left out: it was not read so
   sendable?: boolean;
   followup?: 'send' | 'drop' | 'leave';   // what confirm said of the line, when it was asked
-  naming?: boolean;                    // the line names someone, as a name, whether the inbox has them or not
 }
 
 /**
@@ -155,9 +154,9 @@ export function decide(s: Signals): Act {
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise. With a draft
-      // waiting, a line that names nobody is no new message: "He said just send it." would be written to the person on the lens
-      // in the draft's place.
-      if (verb === 'tell' && !(pledged && !s.person) && !(s.drafting && s.naming === false)) return { act: 'tell', overheard: true };
+      // waiting, a line is a new message only when the judge reads it as one more message besides that one (last-rules): "He said
+      // just send it." would be written to the person on the lens in the draft's place.
+      if (verb === 'tell' && !(pledged && !s.person) && !(s.drafting && !at(a.new_message, NEW_MESSAGE_BAR))) return { act: 'tell', overheard: true };
     }
     if (reply) return { act: 'tell', overheard: true, reply: true };
     if (forFidget) {

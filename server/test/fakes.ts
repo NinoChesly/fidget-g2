@@ -61,7 +61,8 @@ export interface JevScript {
   // about: 'fact', and named, answerable, same_talk, follows, replies, edits and pledge 0.1, when left out
   judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number; replies?: number; edits?: number; pledge?: number }
     & { sends?: number; drops?: number }   // sends and drops: 0.1 when left out
-    & { open_reply?: number };   // a reply left to him: 0.1 when left out
+    & { open_reply?: number }   // a reply left to him: 0.1 when left out
+    & { new_message?: number };   // last-rules: beside a waiting draft, one more message (0.9 when left out: a line that writes one)
   rewritten?: Record<string, number>;   // a draft written again, by its new text: whether it is right (0.9 when left out)
   again?: Record<string, number>;       // a new promise, by an open promise's text: whether it is that one again (0.1 when left out)
   failAgain?: boolean;                   // jevFetch only: the call that asks whether a promise is an open one again fails
@@ -122,6 +123,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     if ('sends' in questions) out.sends = { noul: j.sends ?? 0.1 };
     if ('drops' in questions) out.drops = { noul: j.drops ?? 0.1 };
     if ('open_reply' in questions) out.open_reply = { noul: j.open_reply ?? 0.1 };
+    if ('new_message' in questions) out.new_message = { noul: j.new_message ?? 0.9 };
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };

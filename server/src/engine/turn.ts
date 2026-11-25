@@ -482,7 +482,7 @@ export class Turn {
     this.check();
     const stranger = named && this.matched.length === 0 && chosen === null;
     const act = decide({
-      ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), naming: named,
+      ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger),
       ...(follow !== null ? { sendable: around.sendable === true } : {}), ...(followup ? { followup } : {}),
     });
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {

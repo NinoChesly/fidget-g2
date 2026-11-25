@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxPerson } from '../src/inbox/types';
-import { SCREEN, againCheck, againKey, rewriteCheck } from '../src/jev/questions';
+import { NEW_MESSAGE_BAR, SCREEN, againCheck, againKey, rewriteCheck } from '../src/jev/questions';
 import {
   BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, onlyName, saysName, withoutName, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
 } from '../src/jev/questions';
@@ -122,6 +122,18 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.instructions).toContain('«Jonas Berg»');
     expect(q.instructions).toContain('«The meeting " moved to Friday.»');
     expect((q.criteria as Record<string, string>).true).toContain('Make it Thursday instead');
+  });
+
+  it('beside a waiting draft only, asks whether the line asks for one more message, with the draft quoted as data (last-rules)', () => {
+    expect(judgeQuestions(PEOPLE, { draft: null })).not.toHaveProperty('new_message');
+    expect(judgeQuestions(PEOPLE, {})).not.toHaveProperty('new_message');
+    const q = judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'The meeting » moved to Friday.' } }).new_message;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('«Jonas Berg»');
+    expect(q.instructions).toContain('«The meeting " moved to Friday.»');
+    // What someone said or did is not one more message: the case the old match of words against names was there for.
+    expect((q.criteria as Record<string, string>).false).toContain('telling of what someone said');
+    expect(NEW_MESSAGE_BAR).toBeGreaterThan(0);
   });
 
   it('asks whether a line follows on from the answer before it only when one went out, quoted', () => {

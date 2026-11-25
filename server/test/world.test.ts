@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { decide, near, type Act, type Signals } from '../src/engine/world';
-import type { About, Verb } from '../src/jev/questions';
+import { NEW_MESSAGE_BAR, type About, type Verb } from '../src/jev/questions';
 
 const pick = (choice: string, p = 0.95) => ({ choice, confidence: p, probabilities: { [choice]: p } });
 
@@ -10,6 +10,7 @@ interface Scores {
   for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number; replies?: number; pledge?: number; edits?: number;
   person?: string;   // the judge's pick of a person the inbox has: a chat key, or none (the default)
   sends?: number;
+  new_message?: number;   // last-rules: beside a waiting draft, whether the line asks for one more message
 }
 
 /** The judge's answers: low scores, no verb and a fact, unless a test says otherwise. */
@@ -23,6 +24,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
   if (s.replies !== undefined) out.replies = { noul: s.replies };
   if (s.edits !== undefined) out.edits = { noul: s.edits };
   if (s.sends !== undefined) out.sends = { noul: s.sends };
+  if (s.new_message !== undefined) out.new_message = { noul: s.new_message };
   return out;
 }
 
@@ -367,7 +369,7 @@ describe('a change to the draft on the lens', () => {
     expect(decide(self({ edits: 0.3 }, up))).toEqual(DARK);
     // Measured: a whole cancel ("Cancel that.", "Never mind, don't send it.") scores edits 0.1 to 0.3, a tell to someone else under 0.1.
     expect(decide(self({ for_fidget: 0.95, verb: 'scratch', edits: 0.3 }, up))).toEqual({ act: 'command', command: 'scratch' });
-    expect(decide(self({ ...TELL, edits: 0.05 }, { ...up, person: true }))).toEqual({ act: 'tell', overheard: true });
+    expect(decide(self({ ...TELL, edits: 0.05, new_message: 0.9 }, { ...up, person: true }))).toEqual({ act: 'tell', overheard: true });
   });
 
   it('is a change, not a new message nor a cancel, when the judge also reads it as a tell or a scratch', () => {
@@ -443,17 +445,25 @@ describe('a draft sent or dropped by voice: what the two models decided', () => 
 
 describe('a remark beside a draft', () => {
   const up = { drafting: true, shows: 'draft' as const, busy: true, saysName: false };
-  it('overheard, a message to write that names nobody is no new message while a draft waits: it would take the draft\'s place', () => {
+  it('overheard, a message to write is a new message beside a waiting draft only when the judge reads it as one more message', () => {
     // Measured on the tuning half: "He said just send it." and "She said she would send them." were read as a tell (for_fidget
     // 0.75 to 0.77) to the person on the lens, and written back as the message in place of the draft.
-    expect(decide(self({ ...TELL, person: 's_jonas' }, { ...up, person: true, naming: false }))).toEqual(DARK);
-    expect(decide(self(TELL, { ...up, naming: false }))).toEqual(DARK);
+    expect(decide(self({ ...TELL, person: 's_jonas', new_message: 0.2 }, { ...up, person: true }))).toEqual(DARK);
+    expect(decide(self({ ...TELL, new_message: 0.2 }, up))).toEqual(DARK);
+    expect(decide(self(TELL, up))).toEqual(DARK);   // not read at all: no new message
   });
 
-  it('a message to someone it names, one spoken to him, or one with no draft waiting, is written as before', () => {
-    expect(decide(self(TELL, { ...up, person: true, naming: true }))).toEqual({ act: 'tell', overheard: true });
-    expect(decide(self(TELL, { ...up, person: true, naming: false, held: true }))).toEqual({ act: 'tell', overheard: false });
-    expect(decide(self(TELL, { person: true, naming: false }))).toEqual({ act: 'tell', overheard: true });
+  it('no name in the line decides it: the judge\'s reading does, at its bar', () => {
+    // A line that names someone is no new message when the judge says so ("Mia always tells me to keep it short."), and one that
+    // names nobody is one when the judge reads it so.
+    expect(decide(self({ ...TELL, person: 's_mia', new_message: NEW_MESSAGE_BAR - 0.01 }, { ...up, person: true }))).toEqual(DARK);
+    expect(decide(self({ ...TELL, new_message: NEW_MESSAGE_BAR }, up))).toEqual({ act: 'tell', overheard: true });
+  });
+
+  it('one the judge reads as new, one spoken to him, or one with no draft waiting, is written as before', () => {
+    expect(decide(self({ ...TELL, new_message: 0.9 }, { ...up, person: true }))).toEqual({ act: 'tell', overheard: true });
+    expect(decide(self({ ...TELL, new_message: 0.2 }, { ...up, person: true, held: true }))).toEqual({ act: 'tell', overheard: false });
+    expect(decide(self(TELL, { person: true }))).toEqual({ act: 'tell', overheard: true });
   });
 });
 
