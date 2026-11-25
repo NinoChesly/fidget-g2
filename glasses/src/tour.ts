@@ -562,6 +562,10 @@ export function createTour(host: TourHost): Tour {
       }
       held.delete(e.person.chat);
       held.set(e.person.chat, e);
+      // The server sends a new message only when nothing of the wearer's is under way, and from then on counts it as up,
+      // which keeps any whisper off the lens: over the tour's own card it is told the lens is free.
+      const c = host.card();
+      if (glasses && (c.k === 'tour' || c.k === 'dark')) host.drop();
       return true;
     }
     if (e.t === 'wake') {

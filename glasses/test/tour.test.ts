@@ -666,6 +666,20 @@ describe('the glasses part, step by step', () => {
     expect(w.written).toEqual([{ t: 'drop' }]);
   });
 
+  it('frees the lens on the server when it holds a new message over its own card, but never while something of his is up', async () => {
+    const w = await at('G12');
+    w.written.length = 0;
+    w.deliver({ t: 'incoming', person: mia, message: REPLY, gist: null });
+    expect(w.card().k).toBe('tour');
+    expect(w.written).toEqual([{ t: 'drop' }]);
+    w.ctl.say(FOR_ME.G12, 'self');
+    w.clock.advance(320);
+    expect(w.card().k).toBe('whisper');
+    w.written.length = 0;
+    w.deliver({ t: 'incoming', person: mia, message: TABLE, gist: null });
+    expect(w.written).toEqual([]);
+  });
+
   it('G12 asks it from the phone as overheard, so a whisper comes', async () => {
     const w = await at('G12');
     w.tour.act();
