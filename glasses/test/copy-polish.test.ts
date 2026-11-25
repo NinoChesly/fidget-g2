@@ -108,17 +108,13 @@ describe('the lens copy, by the lens\'s own measure', () => {
   });
 });
 
-/** The app's controller on fakes, every card it puts up kept, each shown whole at once. */
+/** The app's controller on fakes, each card it puts up shown whole at once. */
 function lens(stored: Record<string, string> = {}) {
   const clock = fakeClock(0);
-  const cards: Card[] = [];
   const written: ClientMessage[] = [];
   const phones: PhoneState[] = [];
   const ctl: ReturnType<typeof createController> = createController({
-    set: (card) => {
-      cards.push(card);
-      ctl.shown();
-    },
+    set: () => ctl.shown(),
     settled: () => true, redraw: () => undefined, restyle: () => undefined, hold: () => undefined,
     session: { send: (m) => (written.push(m), true), reconnect: () => undefined },
     hear: () => undefined, store: { get: async (k) => stored[k] ?? '', set: async () => undefined },
@@ -130,7 +126,7 @@ function lens(stored: Record<string, string> = {}) {
     ctl.event({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' });
     clock.advance(1500);
   };
-  return { clock, cards, written, phones, ctl, boot };
+  return { clock, written, phones, ctl, boot };
 }
 
 const MIA: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
@@ -212,7 +208,7 @@ describe('the tour\'s speech box on sending', () => {
 });
 
 describe('a dark lens and a burst of cards', () => {
-  const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
+  const mia = MIA;
   const asked = { from: 'Mia Korhonen', mine: false, at: '2026-11-25T14:48:00Z', text: 'Are you on your way?' };
   const reply = { chat: 's_mia', message: asked };
   const said = 'Stuck in traffic, twenty minutes at least.';
