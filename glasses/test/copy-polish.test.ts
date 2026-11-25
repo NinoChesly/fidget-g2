@@ -5,6 +5,8 @@ import { createController } from '../src/controller';
 import { mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
 import { pretextMeasure } from '../src/renderer';
 import { screenFor } from '../src/screens';
+import { AWAKE_MS, createTour, SENT_ON_MS, type TourLook } from '../src/tour';
+import { CORNER } from '../src/tour-copy';
 import type { Art, Card, TrailEntry } from '../src/types';
 import { fakeClock } from './fake-clock';
 
@@ -149,5 +151,59 @@ describe('the offline card', () => {
     expect([s.title.text, s.words.text, s.under.text]).toEqual(['No connection', 'Fidget is waiting for the network.', 'It comes back by itself.']);
     expect(pretextMeasure.width(s.under.text)).toBe(200);
     expect(l.written.filter((m) => m.t === 'send')).toEqual([]);
+  });
+});
+
+/** The tour on a fake host: the cards the controller would put up are told to it by hand, and every look it lays over the lens is kept. */
+function tourOn() {
+  const clock = fakeClock(0);
+  let card: Card = { k: 'dark' };
+  const looks: (TourLook | null)[] = [];
+  const tour = createTour({
+    clock, store: { get: async () => '', set: async () => undefined }, keeps: false,
+    look: (l) => looks.push(l), splash: () => Promise.resolve(),
+    put: (c) => void (card = c), card: () => card, settled: () => true,
+    input: () => undefined, say: () => true, pass: () => undefined, drop: () => undefined, keep: () => undefined, online: () => true,
+    touring: () => undefined, reschedule: () => undefined, listen: () => 'always', voices: () => 'all',
+    setListen: () => undefined, setVoices: () => undefined, phone: () => undefined, lensCard: () => undefined,
+  });
+  const seen = (c: Card) => {
+    card = c;
+    tour.seen(c);
+  };
+  return { clock, tour, seen, box: () => looks.at(-1)?.box?.lines ?? null };
+}
+
+describe('the tour\'s speech box on sending', () => {
+  const draft = (id: string, state: 'writing' | 'waiting' | 'window'): Card => ({ k: 'draft', id, person: MIA, text: "I'm ten minutes late.", state });
+  const sent: Card = { k: 'sent', person: MIA, text: "I'm ten minutes late.", at: '2026-11-25T15:00:00Z', sample: true, count: 0 };
+
+  it('G8b takes its box down when the two seconds start, over Sending and over Sent; G6 keeps its own line, and G9 brings the next', () => {
+    const t = tourOn();
+    t.tour.again();
+    t.clock.advance(6000);
+    t.tour.input({ t: 'tap' });
+    t.clock.advance(AWAKE_MS);
+    expect(t.tour.step()).toBe('G5');
+    t.seen(draft('d1', 'writing'));
+    t.seen(draft('d1', 'waiting'));
+    t.clock.advance(400);
+    expect([t.tour.step(), t.box()]).toEqual(['G6', CORNER.promise]);
+    t.seen(draft('d1', 'window'));
+    expect(t.box()).toEqual(CORNER.promise);
+    t.seen(sent);
+    expect(t.tour.step()).toBe('G7');
+    t.seen({ k: 'incoming', person: MIA, message: { from: 'Mia Korhonen', mine: false, at: '2026-11-25T15:00:05Z', text: 'Okay, see you soon!' }, gist: null });
+    t.seen(draft('d2', 'writing'));
+    t.seen(draft('d2', 'waiting'));
+    t.clock.advance(400);
+    expect([t.tour.step(), t.box()]).toEqual(['G8b', CORNER.same]);
+    t.seen(draft('d2', 'window'));
+    expect(t.box()).toBeNull();
+    t.seen(sent);
+    t.clock.advance(SENT_ON_MS - 1);
+    expect([t.tour.step(), t.box()]).toEqual(['G8b', null]);
+    t.clock.advance(1);
+    expect([t.tour.step(), t.box()]).toEqual(['G9', CORNER.ask]);
   });
 });

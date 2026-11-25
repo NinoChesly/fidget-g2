@@ -638,7 +638,11 @@ export function createTour(host: TourHost): Tour {
         return lastStep(c);
       case 'G6':
       case 'G8b':
-        if (c.k === 'draft' && c.state === 'window') return home();
+        if (c.k === 'draft' && c.state === 'window') {
+          // G8b's box asks for the send: once its two seconds run, it is answered, and the box goes.
+          if (lens === 'G8b') hush();
+          return home();
+        }
         if (c.k === 'sent') {
           if (lens === 'G6') return go('G7');
           at(SENT_ON_MS, () => go('G9'));
