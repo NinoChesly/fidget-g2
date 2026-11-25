@@ -47,6 +47,29 @@ describe('parseClientMessage', () => {
     const account = { t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC' };
     expect(parseClientMessage(JSON.stringify({ ...account, carry: 'c' }))).toEqual({ ...account, carry: 'c' });
   });
+  it('takes on hello one more new message for the sample inbox, whole or not at all, and never on an account', () => {
+    const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC' };
+    const arrive = { chat: 's_leo', text: 'Where are you meeting Jonas before the match?', afterMs: 25_000 };
+    expect(parseClientMessage(JSON.stringify({ ...hello, arrive }))).toEqual({ ...hello, arrive });
+    expect(parseClientMessage(JSON.stringify({ ...hello, arrive: { ...arrive, afterMs: 0 } }))).toEqual({ ...hello, arrive: { ...arrive, afterMs: 0 } });
+    expect(parseClientMessage(JSON.stringify({ ...hello, arrive: { ...arrive, afterMs: 600_000, extra: 1 } }))).toEqual({ ...hello, arrive: { ...arrive, afterMs: 600_000 } });
+    expect(parseClientMessage(JSON.stringify({ ...hello, arrive: { ...arrive, text: 'a'.repeat(300) } }))).toEqual({ ...hello, arrive: { ...arrive, text: 'a'.repeat(300) } });
+    // A bad one is no arrival: the hello is still good.
+    for (const bad of [
+      { ...arrive, afterMs: -1 }, { ...arrive, afterMs: 600_001 }, { ...arrive, afterMs: 1.5 }, { ...arrive, afterMs: '100' },
+      { ...arrive, text: '' }, { ...arrive, text: '   ' }, { ...arrive, text: 'a'.repeat(301) }, { ...arrive, chat: '' }, { ...arrive, chat: 'x'.repeat(201) },
+      { text: arrive.text, afterMs: 0 }, 'arrive', null, [arrive],
+    ]) expect(parseClientMessage(JSON.stringify({ ...hello, arrive: bad }))).toEqual(hello);
+    const account = { t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC' };
+    expect(parseClientMessage(JSON.stringify({ ...account, arrive }))).toEqual(account);
+  });
+  it('takes on hello that the session wants no reply suggested for a new message, and only as false', () => {
+    const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC' };
+    expect(parseClientMessage(JSON.stringify({ ...hello, suggest: false }))).toEqual({ ...hello, suggest: false });
+    for (const suggest of [true, 'no', 0, null]) expect(parseClientMessage(JSON.stringify({ ...hello, suggest }))).toEqual(hello);
+    const account = { t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC' };
+    expect(parseClientMessage(JSON.stringify({ ...account, suggest: false }))).toEqual({ ...account, suggest: false });
+  });
   it('reads a carry the same way wherever it comes from', () => {
     expect(carryOf('abc')).toBe('abc');
     for (const x of [undefined, '', 'x'.repeat(CARRY_MAX + 1), 1, {}]) expect(carryOf(x)).toBeNull();

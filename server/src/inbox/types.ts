@@ -1,3 +1,7 @@
+import type { ClientMessage } from '@fidget/shared';
+
+/** One more new message a script or the bench asks the sample inbox for on hello: from that chat, that long after the watch starts. */
+export type Arrive = NonNullable<Extract<ClientMessage, { t: 'hello' }>['arrive']>;
 export interface InboxPerson { name: string; network: string; chat: string; lastAt: string | null; unread: number }
 export interface InboxMessage { id: string; mine: boolean; from: string; text: string; at: string }   // at: ISO 8601
 export interface Delivery { status: 'queued' | 'sent' | 'delivered' | 'failed'; certain: boolean }
