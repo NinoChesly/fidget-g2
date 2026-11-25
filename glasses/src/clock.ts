@@ -1,6 +1,7 @@
 // Time for everything that moves on the lens. Every delay is decided by the clock's time,
 // and a timer is only a wake-up: a timer that fires late, or a poke() after the page was
-// stalled, runs every callback that is already due, in the order they fell due.
+// stalled, runs every callback that is already due, in the order they fell due. A script can move the
+// clock on (shift), as if that much time had passed: what falls due by then runs at once.
 
 export interface Clock {
   now(): number;
@@ -39,8 +40,10 @@ export function dueList() {
   };
 }
 
-export function createClock(): Clock & { poke(): void } {
+export function createClock(): Clock & { poke(): void; shift(ms: number): void } {
   const due = dueList();
+  let ahead = 0;   // how far a script has moved the clock on
+  const now = (): number => Date.now() + ahead;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let timerAt = Infinity;
 
@@ -51,7 +54,7 @@ export function createClock(): Clock & { poke(): void } {
     if (timer !== null) clearTimeout(timer);
     timer = null;
     timerAt = at;
-    if (next !== undefined) timer = setTimeout(wake, Math.max(0, at - Date.now()));
+    if (next !== undefined) timer = setTimeout(wake, Math.max(0, at - now()));
   }
 
   function wake(): void {
@@ -62,16 +65,16 @@ export function createClock(): Clock & { poke(): void } {
 
   function poke(): void {
     try {
-      for (let d = due.take(Date.now()); d !== undefined; d = due.take(Date.now())) d.fn();
+      for (let d = due.take(now()); d !== undefined; d = due.take(now())) d.fn();
     } finally {
       arm();
     }
   }
 
   return {
-    now: () => Date.now(),
+    now,
     after(ms, fn) {
-      const d = due.add(Date.now() + Math.max(0, ms), fn);
+      const d = due.add(now() + Math.max(0, ms), fn);
       arm();
       return () => {
         due.remove(d);
@@ -79,5 +82,13 @@ export function createClock(): Clock & { poke(): void } {
       };
     },
     poke,
+    shift(ms) {
+      ahead += Math.max(0, ms);
+      // The timer was set for the old time: it is set again.
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      timerAt = Infinity;
+      poke();
+    },
   };
 }

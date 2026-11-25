@@ -1,6 +1,6 @@
 // Runs the plugin's script mode in Even's simulator and keeps a picture of every card.
 //
-//   npm run e2e -w glasses -- --script incoming,shots,today,anything,twenty,voice,voices [--film] [--lane] [--simulator <path>]
+//   npm run e2e -w glasses -- --script incoming,shots,today,anything,twenty,voice,voices,promises [--film] [--lane] [--simulator <path>]
 //   npm run e2e -w glasses -- --script tour [--film] [--lane]       (or tour-phone, or tour-idle: the onboarding, from its first phone screen)
 //   npm run e2e -w glasses -- --gallery [--lane] [--plugin-port 5318] [--automation-port 9943]
 //
@@ -10,7 +10,7 @@
 // saves the lens 1.2 s after each new card (and at 3.5 s while it is still up), stops the simulator, and writes out/index.html.
 // With --film it also films the lens as often as the simulator answers, into out/film/, and saves the phone page once.
 // With --lane the app paces its writes as real glasses would (?lane=1), and out/lane.txt holds the lane's log.
-// Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice, today, anything, voices) sent nothing.
+// Exit 0 only when every script ended done, showed its cards in order, and (twenty, voice, today, anything, voices, promises) sent nothing.
 
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
@@ -25,7 +25,7 @@ const CLICK_MS = 500;           // a click this often keeps a hidden window's ti
 const SHOT_AFTER_MS = 1200;     // a card is pictured this long after it came up
 const LATER_MS = 3500;          // and again this long after, when it is still up, so its hint is seen too
 const STOP_MS = 5000;
-const NO_SENDS = new Set(['twenty', 'voice', 'today', 'anything', 'voices']);
+const NO_SENDS = new Set(['twenty', 'voice', 'today', 'anything', 'voices', 'promises']);
 const FILM_MS = 100;            // with --film, a picture of the lens this often, or as often as the simulator answers
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

@@ -2,7 +2,7 @@
 // can be watched and filmed without anyone talking. Only the script's own input acts in this
 // mode, and only a tap written into a script ever starts a send.
 
-import type { Bubble, Person, Source } from '@fidget/shared';
+import type { Bubble, Person, Pledge, ServerEvent, Source } from '@fidget/shared';
 import { LINES, type Line } from '../../bench/lines';
 import type { Clock } from './clock';
 import { FOR_ME } from './tour-copy';
@@ -16,7 +16,9 @@ export type Step =
   | { menu: number }                                                       // a menu item chosen, by its id
   | { pick: string[] | 'all' }                                             // whose new messages may reach the lens
   | { step: string }                                                       // the tour has reached this step, on the lens (G1 to G14, off) or on the phone (P0 to P5)
-  | { phone: 'act' | 'second' | 'end' };                                   // a button of the tour's phone screens: the yellow one, the text one under it, Skip or End tour
+  | { phone: 'act' | 'second' | 'end' }                                    // a button of the tour's phone screens: the yellow one, the text one under it, Skip or End tour
+  | { feed: ServerEvent | ((now: number) => ServerEvent) }                // a server event, as if the server had sent it; made at the moment it plays when it holds a time
+  | { later: number };                                                     // the clock moves on this many ms, as if that time had passed (play it on a dark lens)
 
 /** What a script drives: the controller, the stage's settled() and the ears. */
 export interface ScriptHost {
@@ -29,6 +31,8 @@ export interface ScriptHost {
   speak(id: string): Promise<void>;   // a fixture from bench/fixtures, played to the ears as the wearer's voice
   tour?(): { lens: string; phone: string | null };   // where the tour is; only a script with a tour can wait for its steps
   press?(button: 'act' | 'second' | 'end'): void;   // a button of the tour's phone screens, pressed
+  feed?(e: ServerEvent): void;         // a server event, to the app as if the server had sent it; only a script with a controller can
+  later?(ms: number): void;            // the clock moves on; only a script with a controller can
 }
 
 /** What a run of several scripts also needs: whether the server is ready, and the record. */
@@ -124,6 +128,53 @@ function voice(): Step[] {
   return [tell, ask].flatMap((line): Step[] => (line === undefined ? [] : [{ speak: line.id }, expected(line)]));
 }
 
+// Promises, for the lens before the server writes them down: the script feeds the server's events itself. The wearer
+// promises a friend something with a time, a friend promises the wearer, a swipe forgets a line that was no promise, then
+// the clock moves on: one falls due and is ticked off, the friend's falls due and a tap nudges him, up to the draft,
+// which a swipe drops. Nothing is sent. People of the sample inbox.
+const MIA_SAMPLE: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
+const LEO_SAMPLE: Person = { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 };
+const HOUR = 3_600_000;
+
+/** A promise heard: pledging, its words growing in three pieces as they stream, then the promise, whole and shown. */
+function promised(said: string, text: string, make: (now: number) => Omit<Pledge, 'text' | 'at'>, quiet = true): Step[] {
+  const words = text.split(' ');
+  const piece = (n: number): Step => ({ feed: { t: 'words', text: words.slice(0, Math.max(1, Math.round((words.length * n) / 3))).join(' ') } });
+  return [
+    { feed: { t: 'pledging', said } }, { rest: 350 },
+    piece(1), { rest: 400 }, piece(2), { rest: 400 }, piece(3), { rest: 300 },
+    { feed: (now) => ({ t: 'pledge', pledge: { ...make(now), text, at: new Date(now).toISOString() }, quiet }) },
+    { until: 'pledge' },
+  ];
+}
+
+// The lens rests dark between the moments, so each comes to a dark lens, and the clock moves on only then.
+const DARK_REST = 2500;
+const NUDGE = 'Hey Leo, any chance you could send the 20 € today?';
+const promises: Step[] = [
+  // the splash still has the lens at the first script's start: nothing of his shows until it is the app's
+  { rest: 2500 },
+  // the wearer promises a friend something, with a time
+  ...promised("I'll send you the photos in an hour, promise.", 'Send Mia the photos in an hour.',
+    (now) => ({ id: 'script-photos', mine: true, name: 'Mia', person: MIA_SAMPLE, due: new Date(now + HOUR).toISOString(), from: 'talk' })),
+  { rest: 2500 }, { until: 'dark' }, { rest: DARK_REST },
+  // a friend promises the wearer
+  ...promised("I'll pay you back the 20 euros later today.", 'Leo pays you back the 20 € later today.',
+    (now) => ({ id: 'script-money', mine: false, name: 'Leo', person: LEO_SAMPLE, due: new Date(now + 4 * HOUR).toISOString(), from: 'talk' })),
+  { rest: 2500 }, { until: 'dark' }, { rest: DARK_REST },
+  // a line that was no promise: a swipe forgets it
+  ...promised("I'll have the soup, I think.", 'Order the soup.', () => ({ id: 'script-soup', mine: true, name: null, person: null, due: null, from: 'talk' })),
+  { rest: 1500 }, { swipe: true }, { until: 'dark' }, { rest: DARK_REST },
+  // an hour on, the photos are due: ticked off
+  { later: HOUR }, { until: 'due' }, { rest: 3500 }, { tap: true }, { until: 'dark' }, { rest: DARK_REST },
+  // three hours more, the money is due: a tap nudges Leo, and the draft to him comes; a swipe drops it
+  { later: 3 * HOUR }, { until: 'due' }, { rest: 3500 }, { tap: true }, { rest: 900 },
+  { feed: { t: 'words', text: 'Hey Leo, any chance' } }, { rest: 500 },
+  { feed: { t: 'words', text: NUDGE } }, { rest: 400 },
+  { feed: { t: 'draft', id: 'script-nudge', person: LEO_SAMPLE, text: NUDGE } }, { until: 'draft' }, { rest: 3000 },
+  { swipe: true }, { until: 'dark' }, { rest: DARK_REST },
+];
+
 // The gallery: cards put up one after another with no server, to look at the lens. Invented people, as in the sample inbox.
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'gallery-jonas', others: 0 };
@@ -134,6 +185,7 @@ const NETWORKS: Person[] = [
   ['Leo Virtanen', 'whatsapp'], ['Anna Berg', 'linkedin'], ['Sofia Ek', 'instagram'], ['Noah Laine', 'signal'],
   ['Emma Saari', 'line'], ['Oskar Holm', 'tiktok'], ['Ida Lehto', 'messenger'], ['Eero Aalto', 'googlechat'],
 ].map(([name, network]) => ({ name, network, chat: `gallery-${network}`, others: 0 }));
+const ahead = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
 const theirs = (from: string, minutes: number, text: string): Bubble => ({ from, mine: false, at: ago(minutes), text });
 const mine = (minutes: number, text: string): Bubble => ({ from: '', mine: true, at: ago(minutes), text });
 
@@ -150,6 +202,11 @@ const LONG_DRAFT = "Running about twenty minutes late, the train stopped outside
 const SKY = 'Like why is the sky blue?';
 const SKY_SAID = 'Sunlight scatters off the air, and blue scatters most.';
 const MEET_ASKED = 'Where did Jonas say we should all meet before the match tonight, and should we bring anything for after?';
+const DECK_SAID = "I'll send you the deck by Friday, promise.";
+const DECK = 'Send Leo the deck by Friday.';
+const heard = (text: string, state: 'writing' | 'whole' | 'forgotten', due: string | null, asked = false, said = DECK_SAID): Card =>
+  ({ k: 'pledge', id: state === 'writing' ? null : 'gallery-pledge', said, text, due, asked, state });
+const owed = (over: Partial<Pledge>): Pledge => ({ id: 'gallery-due', text: DECK, mine: true, name: 'Leo', person: null, due: ahead(0), at: ago(26 * 60), from: 'talk', ...over });
 const WHO_WAITS = 'Mia wants to know if you are still coming at six. Jonas asked where to meet on Saturday, and Sophia needs the plan for the coat room by Friday.';
 
 function gallery(): Step[] {
@@ -305,6 +362,38 @@ function gallery(): Step[] {
     { show: { k: 'whisper', asked: MEET_ASKED, text: 'By the station clock, at 17:40.', state: 'whole' } }, { rest: 3500 },
     { show: { k: 'whisper', asked: MEET_ASKED, text: 'By the station clock, at 17:40.', state: 'hushed' } }, { rest: 1500 },
     { show: { k: 'dark' } }, { rest: 1500 },
+    // A promise heard: typed as it is written, whole with when it comes back, and forgotten with a swipe; one with no time,
+    // one an hour away, the longest he writes, and one he was asked to remember.
+    { show: heard('Send Leo', 'writing', null) }, { rest: 600 },
+    { show: heard('Send Leo the deck', 'writing', null) }, { rest: 800 },
+    { show: heard(DECK, 'writing', null) }, { rest: 1500 },
+    { show: heard(DECK, 'whole', ahead(24 * 60)) }, { rest: 4000 },
+    { show: heard(DECK, 'forgotten', ahead(24 * 60)) }, { rest: 1500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: heard('Alex pays you back.', 'whole', null, false, "I'll pay you back, don't worry.") }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: heard('Call Leo back.', 'whole', ahead(60), false, "Let me check and I'll call you back in an hour.") }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: heard('Send Sophia the signed contract and the floor plan.', 'whole', ahead(20 * 24 * 60), false, "I'll get you the signed contract and the floor plan, promise.") }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: heard('Call mum', 'writing', null, true, 'Fidget, remind me to call mum on Saturday.') }, { rest: 800 },
+    { show: heard('Call mum.', 'whole', ahead(3 * 24 * 60), true, 'Fidget, remind me to call mum on Saturday.') }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    // A promise that is due, under each title: the wearer's, ticked off; a friend's in a message, with a nudge, leaving;
+    // the wearer's in a message to nobody named, put off; one owed by nobody named; and one to remember.
+    { show: { k: 'due', pledge: owed({}), asked: false, state: 'up' } }, { rest: 4000 },
+    { show: { k: 'due', pledge: owed({}), asked: false, state: 'done' } }, { rest: 1500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'due', pledge: owed({ text: 'Leo pays you back the 20 € today.', mine: false, person: NETWORKS[0], from: 'message', at: ago(5 * 60) }), asked: false, state: 'up' } }, { rest: 4000 },
+    { show: { k: 'due', pledge: owed({ text: 'Leo pays you back the 20 € today.', mine: false, person: NETWORKS[0], from: 'message', at: ago(5 * 60) }), asked: false, state: 'up', leaving: true } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'due', pledge: owed({ text: 'Send the photos tonight.', name: null, from: 'sent', at: ago(3 * 60) }), asked: false, state: 'up' } }, { rest: 3500 },
+    { show: { k: 'due', pledge: owed({ text: 'Send the photos tonight.', name: null, from: 'sent', at: ago(3 * 60) }), asked: false, state: 'later' } }, { rest: 1500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'due', pledge: owed({ text: 'They send you the address.', mine: false, name: null, at: ago(50) }), asked: false, state: 'up' } }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'due', pledge: owed({ text: 'Call mum.', name: null, at: ago(3 * 24 * 60) }), asked: true, state: 'up' } }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }
 
@@ -352,6 +441,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   today,
   anything,
   voices,
+  promises,
   gallery: gallery(),
 };
 
@@ -384,7 +474,8 @@ function counts(k: Card['k'], c: ScriptHost, before: Card): boolean {
   if (card.k === 'draft') return card.state === 'waiting' && c.settled();
   if (card.k === 'answer') return (card.source !== null || card.done === true) && c.settled();
   if (card.k === 'home') return (card.state === 'done' || card.state === 'none') && c.settled();
-  if (card.k === 'whisper') return card.state === 'whole' && c.settled();
+  if (card.k === 'whisper' || card.k === 'pledge') return card.state === 'whole' && c.settled();
+  if (card.k === 'due') return card.state === 'up' && c.settled();
   return true;
 }
 
@@ -451,6 +542,12 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
     } else if ('phone' in step) {
       if (c.press === undefined) ok = false;
       else c.press(step.phone);
+    } else if ('feed' in step) {
+      if (c.feed === undefined) ok = false;
+      else c.feed(typeof step.feed === 'function' ? step.feed(clock.now()) : step.feed);
+    } else if ('later' in step) {
+      if (c.later === undefined) ok = false;
+      else c.later(step.later);
     } else if ('rest' in step) {
       await pause(clock, step.rest);
     }
