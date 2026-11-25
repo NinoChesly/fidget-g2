@@ -107,8 +107,9 @@ describe('a line that names someone the inbox knows is first a question about th
     expect(decide(self({ ...MIA, about: 'summary' }, { person: true }))).toEqual({ act: 'messages', about: 'summary', quiet: false, overheard: true });
   });
 
-  it('in another voice: the same line is a whisper', () => {
-    expect(decide(other(MIA, { person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: true, overheard: true });
+  it('in another voice: a question the judge reads as one is a whisper, but a line with no verb stays dark ("Which one, the one at Leo\'s?")', () => {
+    expect(decide(other({ ...MIA, verb: 'ask' }, { person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: true, overheard: true });
+    expect(decide(other(MIA, { person: true }))).toEqual(DARK);
     expect(decide(other({ ...MIA, verb: 'ask', about: 'world', answerable: 0.9 }, { person: true }))).toEqual({ act: 'messages', about: 'fact', quiet: true, overheard: true });
   });
 
