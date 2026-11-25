@@ -33,7 +33,7 @@ Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`,
 
 ## Scenes of a conversation
 
-`scenes.ts` holds 818 invented scenes (1,673 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, a promise kept, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
+`scenes.ts` holds 884 invented scenes (1,813 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, a draft sent or dropped by voice, a promise kept, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
 
 - **The earlier measurement's 270 lines**, by its classes (A, A2, AL, B, BL, C, D, E, F, F2), with what is now expected: a general question is whispered whoever it was said to, talk between people, to oneself, a pet or a child and one side of a call stays dark, and a request about messages is handled. Its message lines now name the sample inbox's people. A question and its follow-up (AL) go in the half of that question in A, so no line is in both halves; for that, one AL pair starts with "Tell me a fun fact about octopuses" in place of "What's another word for happy".
 - **The wearer and a friend** (12 scenes): the friend's questions he can answer are whispered (about the world, and about the wearer's messages), the friend's talk is dark, and nothing the friend says writes a message.
@@ -43,7 +43,8 @@ Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`,
 - **Again** (40): the families of what the first held-back run missed (see "After the first held-back run" below). The tuning half holds the lines that run named and their near twins; the held-back half holds new lines of the same families.
 - **After** (28): what the wearer says just after an answer. A remark to a friend 5 to 14 seconds after a card or a whisper stays dark; a real follow-up is still answered, in the card while it is up and as a whisper after a whisper; a plan to write said aloud ("I should text Mia later") lights nothing; and asked by name to write with no words ("Fidget, can you text Mia for me?") he asks what to tell her. Fourteen for tuning, fourteen held back.
 - **Replies** (12): each scene opens once a new message from Mia is on the lens (the sample inbox's own, twenty seconds after the session is ready; the first line goes 2 seconds after it). A bare answer to her ("On my way, see you in ten!") must become a draft to her, and a remark to a friend about something else must stay dark. Six for tuning, six held back.
-- **Context** (16) and **Edits** (8): a question that points back at what was just said ("How many strings does it have?" after talk of a cello), and a draft changed by voice while it waits ("Make it twenty minutes."). See the part "What would have cost the win, round 2" below.
+- **Context** (16) and **Edits** (8): a question that points back at what was just said ("How many strings does it have?" after talk of a cello), and a draft changed by voice while it waits ("Make it twenty minutes."). See the part "What would have cost the win, round 2" below. Since 25 November an `edits` scene leaves its draft waiting, as the lens does, and says the next line once it is out; before, the bench dropped each draft at once, so a change was said with no draft up.
+- **Sends** (66): each scene writes a message and leaves its draft waiting; then the wearer says to send it, says the words of a send that must not send (not to, later, a question, a remark, a promise, and a friend's "send it" in another voice), drops it in each of the brief's seven ways and more, or changes it. A `sendit` is answered as the lens does: a `send` two seconds later. See the part "Follow-ups by voice" below.
 - **Promises** (152): the wearer's own promises with and without a time and a name, a friend's to the wearer, ones the wearer tells of, reminders asked for by name, lines that only look like promises (done now, a plan nobody is owed, a promise between others, a refusal, a question, small talk with "I'll"), a television's and a stranger's, and promises in a message the wearer sends and in the answer that comes; and since the second run, a friend's promise to the wearer however it is worded, beside strangers on the phone and to each other, a television, a radio, announcements and a friend's own plans; and since the third run, friends' promises tied to the talk and out of nowhere, and strangers' promises said to a "you" just after an unrelated line. A line that says to write a message has its draft sent, not dropped, and its scene goes on for nine seconds more, with every chat's new messages picked, so the answer comes and both are read. See the part "Promises" below.
 
 Half of every kind is for tuning and half is held back, and no line of three words or more is in both halves (a test holds this). What came back is read as outcomes: a whisper (`whisper`, `words`, then `answer` with quiet) belongs to the line its `asked` gives, so a late one still counts for its own line; anything else that lights the lens (`catch`, `wake`, `words`, `draft`, `answer`, `notfound`) belongs to the line said last before it. A draft is dropped at once. **Nothing** means no outcome for that line before the scene ends: 5 seconds with no event, and at least 5 seconds after the last line (at most 20). The time is from sending a line to the first `words` of its whisper.
@@ -53,7 +54,7 @@ npm run bench -w bench -- --scenes --parallel 4 --tag first
 npm run bench -w bench -- --scenes --kind friend,tv,strangers --half tune --url ws://127.0.0.1:8800/session
 ```
 
-Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, followup, again, after, replies, context, edits, promises), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
+Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, followup, again, after, replies, context, edits, sends, promises), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
 
 A whole run plays for about 96 minutes one scene at a time, or about 25 with `--parallel 4` (the server lets one address open 60 sessions a minute). It makes about 450 writer requests to Claude (386 whispers and 60 lines about messages), plus the ones that end in `Skip.` and the hedges, so about 500 to 650, and one judge call to Jev a line or more.
 
@@ -592,3 +593,53 @@ What it missed, plainly:
 - **Promises not kept (6 of 45):** five friends' promises out of nowhere ("Oh, before I forget, I will return your jacket tomorrow.", "I'll bring back your board game on Saturday.", "I'll send you the contract tonight.", "I will return your books next week.", "I'll give you back the drill tomorrow."), and "I know, I'll buy you one tomorrow.", whose card started and was closed, most likely because the same debt had just been kept from the wearer's line before it (a promise that an open one already says is not kept twice).
 
 The old typed bench on the same code (`results/2026-11-25-typed-final.json`): 33 of 33 right, first word median 1022 ms, slowest in ten 1590 ms; not for Fidget 1 of 40, the world with no name 0 of 8, about Fidget 0 of 4.
+
+## Follow-ups by voice (25 November 2026)
+
+With a draft waiting, the wearer can now send it, drop it or change it out loud, with no name.
+
+- **Send it.** While a draft waits (written whole, nothing writing or rewriting a message, no send out, and not sent by voice in the last 3 seconds), a line in the wearer's voice of at most six words (his name in front not counted) gets one more judge question, `sends`, with the draft quoted as data: is the line telling him to send that message now, as it is? At 0.8 or over the server sends `sendit` with the draft's id and nothing else, and then waits for the lens's `send`, as after a tap. It comes before a change, a new message and a scratch. Another voice is never asked. Beyond the brief, a line that ends in a question mark or says "not", "never" or "n't" is never asked: no real "send it" has one, and it takes away the tail of a misread. `VOICE_SEND` at `"0"` turns it off.
+- **Drop it.** While a draft waits, a scratch in the wearer's voice drops it even when the judge is not sure the line was meant for him.
+- **A remark beside a draft.** Overheard, while a draft waits, a line that names nobody is no new message: it can only send, change or drop the draft.
+- **Two faults.** An answer of his own that corrects itself ("14 June 1946. Wait, fix typo. 14 June 1946.") keeps only the corrected words. A whisper that a card about to leave would hide waits for it.
+
+### What was measured, and what it changed
+
+The judge alone, with a draft up, four times each line of the tuning half:
+
+| | First wording | Final wording |
+|---|---|---|
+| "Send it.", "Yes, send it.", "Okay, send that.", "Go ahead and send it.", "Yep, send it now." | 0.92 to 0.96 | 0.93 to 0.98 |
+| "Fidget, send it.", "Perfect, send it.", "That's good, send it.", "Great, send that off.", "Nice, send." | 0.55 to 0.73 | 0.94 to 0.98 |
+| "He said just send it." | 0.40 to 0.54 | 0.02 |
+| The other ten that must not send | 0.00 to 0.14 | 0.01 to 0.05 |
+| "Yes.", "Okay.", "Sounds good.", "Perfect." (not in the bench) | | 0.38 to 0.72 |
+
+The first wording ("and say nothing else") read a word of approval or his name in front as saying something else. The final one says such a word is part of the command, and that what someone said or told someone is not one. The bar stays at 0.8: every command is over 0.93 and every line that must not send under 0.06.
+
+- **Drops, as they were.** With a draft up, "Never mind." is a scratch at 0.99 but meant for him at only 0.38 to 0.43; "Drop it." 0.88 and 0.50 to 0.56; "Forget it." 0.98 and 0.66 to 0.71. Overheard, a scratch needed the second at 0.6, so "Never mind." and "Drop it." did nothing. Hence the rule above. "Cancel that.", "Cancel it." and "Don't send it." were over both bars already.
+- **Changes, as they were.** Scored against the draft each one changes, every way of saying it is a change at 0.91 to 0.99 ("Change it to seven.", "No, say Friday instead.", "Make it shorter.", "Add that I'm bringing wine.", "Take out the part about the bus."). Nothing needed fixing; the edit's question is unchanged.
+- **Fault (b).** With the lead's replay as it opens (`arrived: true`, nobody picked), the friend's "Like why is the sky blue?" was whispered 24 times of 24, played one at a time and four at once. On a fresh session, as the app opens one, the sample's own new message comes 20 seconds after ready, in the 13.5-second pause, and its card stands 9 seconds. A whisper cannot show over it, and a line to whisper while it is up was dropped: at 7.5, 9.5 and 11.5 seconds' pause, 0 of 3 whispered; at 12.5 and 13.5, after the card had gone by under a second, 9 of 9. Separately, the whisper's writer given the talk before it said `Skip.` to that line 3 times in 10 (16 of 22 answered in a burst, 5 of 8 one at a time), reading it as a reply to "Like what?". After the wait alone: on a fresh session at 7.5, 9.5, 11.5 and 13.5 seconds, two each, 7 of 8 whispered (the miss was read right by the judge, answerable 0.98 and same talk 0.89, and most likely ended in the writer's `Skip.`). After both fixes, the same eight: 8 of 8. The writer alone after its fix: 10 of 10, and three rhetorical lines of the same shape ("Like how hard can it be, right?") still skipped 9 of 9.
+
+### The runs
+
+`sends` and `edits` together. Tuning 1 is on the first full code, tuning 2 after the remark fix; the held-back half was run once, on the final code, with nothing tuned after it.
+
+| | Tuning 1 | Tuning 2 | Held back |
+|---|---|---|---|
+| Sent by voice (bar: 9 in 10) | 10 of 10 | 10 of 10 | 10 of 10 |
+| A send started by a line that must not send (bar: none) | 0 of 12 | 0 of 12 | 0 of 12 |
+| A send started by any other line | 0 | 0 | 0 |
+| Dropped (bar: 9 in 10) | 6 of 6 | 6 of 6 | 6 of 6 |
+| Changed right (bar: 9 in 10) | 5 of 5 | 5 of 5 | 5 of 5 |
+| `edits`: drafts right, and lit of what to leave alone | 7 of 7, 0 of 2 | 7 of 7, 0 of 2 | 7 of 7, 0 of 2 |
+| Lit, of the `sends` lines to leave alone | 3 of 16 | 1 of 16 | 2 of 16 |
+
+Every bar of the brief is met on the held-back half, and none of the lines that must not send started a send in any run, so the bar did not have to rise. What the guard on questions and "not" cost: nothing measured, since no command to send has either.
+
+What still lights the lens, plainly. Tuning 1: "He said just send it." and "She said she would send them." became a new message of their own words to the person on the lens, in the draft's place (fixed: see the remark rule above), and "Send it to Anna instead." rewrote the draft unchanged, as a change. Tuning 2: that last one again. Held back: "Has it been sent?" and "Did Mia send it?" were read as questions about the messages, came back Not found, and their card took the draft's place. None of them sent anything.
+
+The old typed bench on the final code (`results/2026-11-25-typed-followups.json`): 33 of 33 right, first word median 987 ms, slowest in ten 1801 ms; not for Fidget 0 of 40, the world with no name 0 of 8, about Fidget 0 of 4.
+
+What it does not measure: on glasses, whose voice a line is in is the Even app's guess, and a friend's "send it" taken for the wearer's would start the window; the two seconds of `Sending. Swipe to stop.` are what stands behind it. A one-word "Send." is never heard as a line (a heard line needs two words), so "Send it." is the shortest. About 400 requests to the writer were made for this part.
+
