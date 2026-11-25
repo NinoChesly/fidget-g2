@@ -15,7 +15,7 @@
     {
       "name": "network",
       "desc": "Reach Fidget's server, which reads and sends your messages",
-      "whitelist": ["http://127.0.0.1:8787", "ws://127.0.0.1:8787"]
+      "whitelist": ["https://fidget-g2.fidget-server.workers.dev", "wss://fidget-g2.fidget-server.workers.dev"]
     }
   ]
 }
