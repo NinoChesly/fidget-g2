@@ -5,7 +5,7 @@ import type { Bubble, Person, ServerEvent, Source } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  BAR, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, onlyName, partialQuestions, personKey, scanQuestions, scanState,
+  BAR, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
   topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -37,8 +37,11 @@ export interface TurnStart {
   whisper?: () => Promise<boolean>;   // the line is to become a whisper: whether the session lets one start, once it may
 }
 
-/** An answer that went out, as a line that follows on from it needs it. topic: what it was about; person: the chat it came from. */
-export interface Before { question: string; answer: string; quiet: boolean; topic: 'world' | 'inbox' | 'person'; person: InboxPerson | null }
+/**
+ * An answer that went out, as a line that follows on from it needs it. topic: what it was about; person: the chat it came
+ * from. tell: it asked the wearer what to tell that person, so the wearer's next words are the message.
+ */
+export interface Before { question: string; answer: string; quiet: boolean; topic: 'world' | 'inbox' | 'person'; person: InboxPerson | null; tell?: boolean }
 
 /** What the session knows around a line when it is judged. */
 export interface Around {
@@ -177,6 +180,9 @@ export class Turn {
   private worded = false;                                  // a whisper's words have gone out
   private whole = false;                                   // a whisper's quiet answer has gone out
   private following: Before | null = null;                 // the answer this line follows on from
+  private overheard = false;                               // nobody spoke to him: a message with nothing to send ends dark
+  private mayskip = false;                                 // a follow-up nobody asked him for: its writer may reply Skip.
+  private holding = false;                                 // nothing goes out until the writer has begun: then the card comes whole
   private lastAnswer: Before | null = null;
 
   readonly voice: Voice;                                   // whose voice the line is in
@@ -367,6 +373,15 @@ export class Turn {
     }
     if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
     if (act.act === 'command') return { kind: 'command', command: act.command };
+    this.overheard = act.act === 'tell' || act.act === 'messages' || act.act === 'follow' ? act.overheard : false;
+    // Just after an answer, the judge reads a remark of the wearer's in its light ("I finally booked the flights for March."
+    // after "Fidget, what did I miss?"): an overheard question about his messages may then be no question at all.
+    const lately = around.before !== null;
+    const overheardAsk = act.act === 'messages' && act.overheard && !act.quiet && lately;
+    this.mayskip = (act.act === 'follow' && act.overheard) || overheardAsk;
+    // Overheard, a follow-up in the card, a message to write, or a question just after an answer may come to nothing (a
+    // remark, no words to send, nothing found): it lights nothing until its writer has begun.
+    if (!this.caught && ((act.act === 'follow' && act.overheard && !act.quiet) || (act.act === 'tell' && act.overheard) || overheardAsk)) this.holding = true;
     // A catch already on the lens keeps the line in the card.
     if (act.act !== 'tell' && act.quiet && !this.caught) {
       if (this.start.whisper && !(await this.start.whisper())) return NOTHING;
@@ -393,15 +408,21 @@ export class Turn {
   /** The judge's answers and what the code knows, as the rule takes them. */
   private signals(answers: Record<string, unknown>, around: Around, person: boolean, nameAlone = false): Signals {
     return {
-      answers, voice: this.voice, held: this.start.held, nameAlone, person,
+      answers, voice: this.voice, held: this.start.held, nameAlone, saysName: saysName(this.line), person,
       shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy,
       follow: around.before ? (around.before.quiet ? 'whisper' : 'card') : null,
     };
   }
 
   /** A line that follows on from the answer before it: asked of the same chat, the inbox, or what Fidget knows, with that question and answer. */
-  private follow(before: Before): Promise<TurnEnd> {
+  private async follow(before: Before): Promise<TurnEnd> {
     this.following = before;
+    if (before.tell) {
+      // The words for the message he asked for: only from the wearer, and only in a card, since a whisper sends nothing.
+      if (this.voice !== 'self' || this.whispering || !before.person) return NOTHING;
+      this.verb = 'tell';
+      return this.deliver(before.person, 'tell');
+    }
     if (before.person) {
       this.verb = 'ask';
       return this.deliver(before.person, 'ask');
@@ -453,6 +474,7 @@ export class Turn {
         name: person.name, network: person.network, lastAt: person.lastAt, unread: person.unread, messages: [...read].reverse().map(prompt),
       })),
       ...this.beforeJob(),
+      ...this.skipJob(),
     });
     if (!result.ok) return this.failed(result.why, null);
 
@@ -467,7 +489,9 @@ export class Turn {
     this.emitCatch('ask');
     this.emit({ t: 'step', step: 'writing' });
     const kind = this.whispering ? 'whisper' : 'chat';
-    const result = await this.write({ kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob() });
+    const result = await this.write(kind === 'whisper'
+      ? { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob() }
+      : { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob() });
     if (!result.ok) return this.failed(result.why, null);
     this.answer(result.text, null, null, 'world', null);
     return { kind: 'answer', person: null };
@@ -487,7 +511,7 @@ export class Turn {
     this.emit({ t: 'step', step: 'writing' });
     const result = await this.write({
       kind: 'summary', question: this.asked, who: person.name, network: person.network, now: this.deps.now().toISOString(),
-      messages: [...read].reverse().map(prompt),
+      messages: [...read].reverse().map(prompt), ...this.skipJob(),
     });
     if (!result.ok) return this.failed(result.why, person);
 
@@ -503,6 +527,7 @@ export class Turn {
     this.check();
     const job: WriteJob = { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent };
     const result = await this.write(job);
+    if (!result.ok && result.why === 'empty') return this.nothingToSend(person);
     if (!result.ok) return this.failed(result.why, person);
     const id = this.deps.newId();
     this.emit({ t: 'draft', id, person: this.personEvent(person), text: result.text });
@@ -536,7 +561,7 @@ export class Turn {
       chosen.set(hit.id, hit);
     }
     const messages = [...chosen.values()].sort((a, b) => a.at.localeCompare(b.at)).map(prompt);
-    const result = await this.write({ kind: 'ask', question: this.asked, who: person.name, network: person.network, messages, ...this.beforeJob() });
+    const result = await this.write({ kind: 'ask', question: this.asked, who: person.name, network: person.network, messages, ...this.beforeJob(), ...this.skipJob() });
     if (!result.ok) return this.failed(result.why, person);
 
     this.answer(result.text, this.personEvent(person), sourceOf(hits[0], person.network, read), 'person', person);
@@ -599,14 +624,31 @@ export class Turn {
     this.lastAnswer = { question: this.asked, answer: text, quiet: this.whispering, topic, person: about };
   }
 
+  /**
+   * The wearer gave no words to send. Spoken to him, he asks for them, in a card that cannot be sent, and the wearer's next
+   * words become the message. Overheard, nothing at all.
+   */
+  private nothingToSend(person: InboxPerson): TurnEnd {
+    this.check();
+    if (this.overheard) return this.notForFidget();
+    this.answer(`What should I tell ${firstName(person.name)}?`, this.personEvent(person), null, 'person', person);
+    this.lastAnswer = { ...this.lastAnswer!, tell: true };
+    return { kind: 'answer', person };
+  }
+
+  /** For the writer of a follow-up nobody asked him for: it may skip a line that asks nothing of him. */
+  private skipJob(): { overheard?: true } {
+    return this.mayskip ? { overheard: true } : {};
+  }
+
   /** For the writer of a line that follows on: the question and answer before it. */
   private beforeJob(): { before?: { question: string; answer: string } } {
     return this.following ? { before: { question: this.following.question, answer: this.following.answer } } : {};
   }
 
-  private failed(why: 'declined' | 'notfound' | 'failed' | 'skipped', person: InboxPerson | null): TurnEnd {
+  private failed(why: Extract<WriteResult, { ok: false }>['why'], person: InboxPerson | null): TurnEnd {
     this.check();
-    if (why === 'skipped') return NOTHING;   // a whisper he was not sure of: nothing at all
+    if (why === 'skipped' || why === 'empty') return NOTHING;   // a whisper he was not sure of, a remark: nothing at all
     if (why === 'declined') this.emit({ t: 'dismiss', why: 'declined' });
     else if (why === 'notfound') this.emit({ t: 'notfound', person: person && this.personEvent(person) });
     else this.emit({ t: 'error', kind: 'engine' });
@@ -642,6 +684,17 @@ export class Turn {
   }
 
   private emit(e: ServerEvent): void {
+    if (this.holding) {
+      // Held back until the writer has begun: then the catch, the line and the person come first, as one card.
+      if (e.t !== 'words' && e.t !== 'draft' && e.t !== 'answer') return;
+      this.holding = false;
+      this.out({ t: 'catch', kind: this.verb === 'tell' ? 'tell' : 'ask' });
+      if (this.line) {
+        this.finalShown = true;
+        this.out({ t: 'heard', text: this.line, final: true });
+      }
+      if (this.current) this.out({ t: 'person', person: this.personEvent(this.current) });
+    }
     if (!this.whispering) {
       this.out(e);
       return;

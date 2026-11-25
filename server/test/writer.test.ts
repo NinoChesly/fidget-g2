@@ -246,6 +246,28 @@ describe('the writer', () => {
     expect(await createWriter({ client: chat, zone: 'UTC', hedgeMs: 0 }).write(CHAT, () => {})).toEqual({ ok: true, text: 'Skip.' });
   });
 
+  it('reads "Skip." as skipped for a line nobody spoke to him, holding it back, and as text when he was spoken to', async () => {
+    for (const job of [{ ...CHAT, overheard: true }, { ...INBOX, overheard: true }, { ...ASK, overheard: true }] as WriteJob[]) {
+      const client = fakeClient([{ deltas: ['Sk', 'ip.'] }]);
+      const seen: string[] = [];
+      expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(job, (s) => seen.push(s))).toEqual({ ok: false, why: 'skipped' });
+      expect(seen).toEqual([]);
+    }
+    const chat = fakeClient([{ deltas: ['Skip.'] }]);
+    expect(await createWriter({ client: chat, zone: 'UTC', hedgeMs: 0 }).write(CHAT, () => {})).toEqual({ ok: true, text: 'Skip.' });
+  });
+
+  it('reads "Nothing to send." as empty for a tell, holding it back the whole time', async () => {
+    const client = fakeClient([{ deltas: ['Nothing', ' to', ' send.'] }]);
+    const seen: string[] = [];
+    expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(TELL, (s) => seen.push(s))).toEqual({ ok: false, why: 'empty' });
+    expect(seen).toEqual([]);
+    const words = fakeClient([{ deltas: ['Nothing', ' beats', ' pizza!'] }]);
+    const shown: string[] = [];
+    expect(await createWriter({ client: words, zone: 'UTC', hedgeMs: 0 }).write(TELL, (s) => shown.push(s))).toEqual({ ok: true, text: 'Nothing beats pizza!' });
+    expect(shown).toEqual(['Nothing beats', 'Nothing beats pizza!']);
+  });
+
   it('holds a whisper back while the text so far may still be "Skip.", and hands it over from the first letter that cannot', async () => {
     const client = fakeClient([{ deltas: ['S', 'ki', 'ing', ' was born in Norway.'] }]);
     const seen: string[] = [];
@@ -290,7 +312,7 @@ describe('the writer', () => {
     const tell = fakeClient([{ deltas: ['Not', ' found.'] }]);
     const told: string[] = [];
     await createWriter({ client: tell, zone: 'UTC', hedgeMs: 0 }).write(TELL, (s) => told.push(s));
-    expect(told).toEqual(['Not', 'Not found.']);
+    expect(told).toEqual(['Not found.']);   // "Not" may still have been the start of "Nothing to send."
   });
 
   it('shows a line a little over the prompt\'s limit as written, and reads one over 40 words as failed', async () => {
@@ -350,8 +372,20 @@ describe('the prompts', () => {
     expect(s).toContain('« »');
   });
 
+  it('tells a line nobody spoke to him that he may skip it, and says nothing of it otherwise', () => {
+    const line = 'Nobody spoke to you: this was overheard. When it asks nothing of you, such as a remark, a reply to a person or a new subject, reply exactly: Skip.';
+    for (const job of [{ ...CHAT, overheard: true }, { ...ASK, overheard: true }, { ...INBOX, overheard: true }] as WriteJob[]) expect(userFor(job, 'UTC')).toContain(line);
+    for (const job of [CHAT, ASK, INBOX]) expect(userFor(job, 'UTC')).not.toContain('overheard');
+  });
+
+  it('never offers what he cannot do, in any answer', () => {
+    for (const kind of ['ask', 'summary', 'inbox', 'chat', 'whisper'] as const) expect(systemFor(kind)).toContain('Offer nothing more, such as a reminder or a booking, and ask the wearer nothing.');
+    expect(systemFor('whisper')).toContain('When the line heard asks nothing, such as a remark, a reply to a person or a new subject, reply exactly: Skip.');
+  });
+
   it('sets the rules for a tell', () => {
     const s = systemFor('tell');
+    expect(s).toContain('When the wearer gave no words to pass on, only who to write to or a plan to write later, reply exactly: Nothing to send.');
     expect(s).toContain('16 words');
     expect(s).toContain('emoji');
     expect(s).toContain('language of the chat');

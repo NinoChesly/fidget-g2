@@ -1,8 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { clean, systemFor, userFor, type WriteJob } from './prompts';
 
-/** skipped: a whisper's writer was not sure, and said so with "Skip.". */
-export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' | 'skipped' };
+/** skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no words to send. */
+export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' | 'skipped' | 'empty' };
 
 export interface Writer { write(job: WriteJob, onWords: (soFar: string) => void, signal?: AbortSignal): Promise<WriteResult> }
 
@@ -35,8 +35,14 @@ const FAILED: WriteResult = { ok: false, why: 'failed' };
 export const MAX_WORDS = { tell: 40, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20 } as const;
 const NOT_FOUND = 'not found.';
 const SKIP = 'skip.';
+const NOTHING_TO_SEND = 'nothing to send.';
 /** The kinds of job whose "Not found." means nothing was found. */
 const FINDS = new Set<WriteJob['kind']>(['ask', 'summary']);
+
+/** A job that may end in "Skip.": a whisper, or a line nobody spoke to him. */
+function skippable(job: WriteJob): boolean {
+  return job.kind === 'whisper' || ('overheard' in job && job.overheard === true);
+}
 
 function wordCount(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
@@ -111,7 +117,8 @@ export function createWriter(opts: {
           if (o.stop === 'refusal') return { ok: false, why: 'declined' };
           if (!o.text) return FAILED;
           if (FINDS.has(job.kind) && /^not found\.?$/i.test(o.text)) return { ok: false, why: 'notfound' };
-          if (job.kind === 'whisper' && /^skip\.?$/i.test(o.text)) return { ok: false, why: 'skipped' };
+          if (skippable(job) && /^skip\.?$/i.test(o.text)) return { ok: false, why: 'skipped' };
+          if (job.kind === 'tell' && /^nothing to send\.?$/i.test(o.text)) return { ok: false, why: 'empty' };
           if (wordCount(o.text) > MAX_WORDS[job.kind]) return FAILED;
           return { ok: true, text: o.text };
         };
@@ -138,10 +145,12 @@ export function createWriter(opts: {
                 }
                 text += ev.delta.text;
                 const now = clean(text);
-                // An answer that may still turn out to be "Not found.", or a whisper that may still be "Skip.", is held back until it cannot.
-                const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(now.toLowerCase());
-                const maybeSkip = job.kind === 'whisper' && SKIP.startsWith(now.toLowerCase());
-                if (now && now !== shown && !maybeNotFound && !maybeSkip) {
+                // An answer that may still turn out to be "Not found.", "Skip." or "Nothing to send." is held back until it cannot.
+                const lower = now.toLowerCase();
+                const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(lower);
+                const maybeSkip = skippable(job) && SKIP.startsWith(lower);
+                const maybeEmpty = job.kind === 'tell' && NOTHING_TO_SEND.startsWith(lower);
+                if (now && now !== shown && !maybeNotFound && !maybeSkip && !maybeEmpty) {
                   shown = now;
                   onWords(now);
                 }

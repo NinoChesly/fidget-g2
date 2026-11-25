@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxPerson } from '../src/inbox/types';
 import {
-  BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, onlyName, withoutName, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
+  BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, onlyName, saysName, withoutName, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
 } from '../src/jev/questions';
 
 const NAMES = ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin'];
@@ -118,9 +118,16 @@ describe('the questions Fidget asks Jev', () => {
     expect((about.criteria as Record<string, string>).fact).toContain('whether they sent or said a particular thing');
   });
 
+  it('hears his name anywhere in a line, as speech to text may spell it, and nothing else as his name', () => {
+    for (const line of ['Fidget, who wrote Dune?', 'Hey fidget what time is it', 'So, Fidgit, how far is the moon?', 'Thanks Fidget.']) expect(saysName(line), line).toBe(true);
+    for (const line of ['I finally booked the flights for March.', 'Did you lock the car, by the way?', 'Stop fiddling with it.', 'Fifty, I think.']) expect(saysName(line), line).toBe(false);
+  });
+
   it('reads "ask Leo if ..." as a message to write, and a short question naming someone as a question', () => {
     const verb = judgeQuestions(PEOPLE).verb.criteria as Record<string, string>;
     expect(verb.tell).toContain('ask or check something with them, as in "ask Leo if he can come"');
+    // A plan said aloud is no request: it never lights a made-up draft.
+    expect(verb.tell).toContain('"I should text Mia later" or "I need to tell Jonas about the folder", is a plan, not a request');
     expect(verb.ask).toContain('as in "ask Leo if ...", is not: that is a message to write');
     expect(verb.ask).toContain('"Leo\'s address?"');
   });
