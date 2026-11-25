@@ -4,7 +4,7 @@ import type { Art, Dim, PoseName } from './types';
 // The yard: during the tour one picture, the bottom right quarter of the lens, in place of the app's
 // 192 x 64 Fidget. He is drawn into it wherever he stands, so moving him is one picture write.
 
-export const YARD = { id: 22, name: 'yard', x: 288, y: 144, w: 288, h: 144 } as const;   // the bottom right quarter of the lens; its place and size are these constants and nothing else
+export const YARD = { id: 23, name: 'yard', x: 288, y: 144, w: 288, h: 144 } as const;   // the bottom right quarter of the lens; its place and size are these constants and nothing else
 export const SPOT = { home: 536, hello: 440, point: 346, off: 600, feet: 282, hop: 262 } as const;   // lens x of the middle of his body; feet: lens y of his feet on the ground; hop: of his feet at the top of a bound
 export type Sprite = 'stand' | 'bound' | 'point' | 'talk';
 export interface YardFrame { who: PoseName | Sprite; frame: number; dim: Dim; x: number; feet: number; faces: 'text' | 'away' }
@@ -334,13 +334,13 @@ export const TOUR_FRAMES = {
   /** G1's 300 ms fade before G2. */
   idleFade: [p('idle', 0, 2)],
   /** G2: he bounds in from the right edge to the hello spot, 170 ms a frame. */
-  helloIn: [s('bound', 1, SPOT.off, up), s('bound', 2, 540), s('bound', 0, 540), s('bound', 1, 490, up), s('bound', 2, SPOT.hello)],
+  helloIn: [s('bound', 1, SPOT.off, up), s('bound', 2, 540), s('bound', 0, 540), s('bound', 1, 500, up), s('bound', 2, SPOT.hello)],
   /** G2 and G3: talking at the hello spot, alternate them (six frames, 260 ms each). */
   helloTalk: [s('talk', 0, SPOT.hello), s('talk', 1, SPOT.hello)],
   /** G2 and G3: standing at the hello spot between lines. */
   helloStand: [s('stand', 0, SPOT.hello)],
-  /** G3: he bounds off to the right; the last is the empty yard. */
-  leave: [s('bound', 0, SPOT.hello, away), s('bound', 1, 540, { ...away, ...up }), s('bound', 1, 620, { ...away, ...up }), null],
+  /** G3: he bounds off to the right; the last is the empty yard (a bound wholly past the edge would only repeat it). */
+  leave: [s('bound', 0, SPOT.hello, away), s('bound', 1, 540, { ...away, ...up }), null],
   /** G3, at 6 s on the dark lens: he peeks in at the right edge. */
   peek: [s('stand', 0, 566, { dim: 1 })],
   /** G4: he lands home with a nut. */

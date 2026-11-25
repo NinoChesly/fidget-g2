@@ -41,10 +41,11 @@ export const HOLD_LINE: Partial<Record<Exclude<TourScreen, 'watch'>, string>> = 
   G12: 'Hold your temple and ask anything.',
 };
 
-// What a "for me" button says as the wearer would: the field's sentence, and G8's answer to Mia.
+// What a "for me" button says as the wearer would: the field's sentence, and G8's answer to Mia. G8's names its errand:
+// the server makes a bare "On my way, see you in ten!" no draft to Mia (typed it is taken for a question, overheard it stays dark).
 export const FOR_ME = {
   G5: "Tell Mia I'm ten minutes late.",
-  G8: 'On my way, see you in ten!',
+  G8: "Tell her I'm on my way, see you in ten!",
   G9: 'What did Sophia say about the venue?',
   G12: 'How far away is the moon?',
 } as const;

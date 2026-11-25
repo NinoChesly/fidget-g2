@@ -1,6 +1,8 @@
 import { getTextWidth, measureTextWrap } from '@evenrealities/pretext';
 import type { LaneNotes, Writer } from './lane';
+import type { TourLook } from './tour';
 import type { Art, Chat, Dim, Level, Line, Page, PoseName, Screen, TextBox } from './types';
+import { YARD, type Yard, type YardFrame } from './yard';
 
 export interface Measure { width(text: string): number; lines(text: string, width: number): number }
 
@@ -162,7 +164,10 @@ const STACKED = new Set<number>([ID.under, ID.step, ID.more]);   // the lines th
 const CARD = { border: 1, radius: 6, padding: 4, widest: 442, gap: 6, top: BODY, bottom: 212, most: 4 };
 const CARD_INSET = CARD.border + CARD.padding;
 const INDENT = '  ';
-const TIME = { room: 27, slack: 6 };   // the time line under the source card takes one line before the next card's gap
+const TIME = { room: 27, slack: 6 };
+// The tour's speech box: lens text in a box of the cards' family, the calmer of the two beside a bright card, on top of all.
+const SAY = { id: 12, name: 'say', border: 6, rank: 3.9 };
+type Place = { x: number; y: number; w: number; h: number };   // the time line under the source card takes one line before the next card's gap
 
 /** A greedy wrap at spaces, each line at most the widest a card holds; a word wider than that stays on a line of its own. */
 function wrap(measure: Measure, words: string[]): string[] {
@@ -300,10 +305,13 @@ type Text = Omit<TextBox, 'z'>;
 
 /** What the stage wants on the lens, laid out. */
 interface Want {
-  layout: string;            // 'shared', or the chat look's boxes: when it changes, a page is needed
+  layout: string;            // 'shared', or the chat look's boxes, and in the tour where its box stands: when it changes, a page is needed
   texts: Text[];             // in the order the eye reads them, which is also their stacking
   menu: Page['menu'];
-  fidget: string | null;     // what Fidget's picture shows, as `${pose} ${frame} ${dim}`
+  fidget: string | null;     // what Fidget's picture shows, as `${pose} ${frame} ${dim}`, or in the tour his yard, as `yard ${frame}`
+  yard: YardFrame | null;    // in the tour: the frame of his yard
+  tour: boolean;
+  emptied: boolean;          // in the tour, a dark card: its lines empty on the page that stays
   mark: string | null;       // what the mark shows, as `${mark} ${level}`
   screen: Screen;
 }
@@ -366,26 +374,39 @@ function layChatLook(screen: Screen, chat: Chat, measure: Measure): Text[] {
   return texts;
 }
 
-function lay(screen: Screen, measure: Measure): Want {
+/** The tour's look over a screen: its box last, so it stands on top; and in the tour, a dark card is a page whose lines are empty. */
+function lay(given: Screen, measure: Measure, look: TourLook | null, places: Record<'stage' | 'corner', Place> | undefined): Want {
+  const screen: Screen = look === null || given.dark !== true ? given : (({ dark: _dark, ...rest }) => rest)(given);
   const texts = screen.chat === undefined ? layShared(screen, measure) : layChatLook(screen, screen.chat, measure);
-  const layout = screen.chat === undefined
-    ? 'shared'
-    : JSON.stringify([...texts].sort((a, b) => a.id - b.id).map(({ id, x, y, w, h, border }) => [id, x, y, w, h, border ?? null]));
+  const box = look?.box ?? null;
+  if (box !== null && places !== undefined) {
+    const at = places[box.place];
+    texts.push({
+      id: SAY.id, name: SAY.name, ...at, text: box.lines.map((l) => INDENT + l).join('\n'), level: box.level,
+      border: { width: CARD.border, color: SAY.border, radius: CARD.radius, padding: CARD.padding },
+    });
+  }
+  const boxes = JSON.stringify([...texts].sort((a, b) => a.id - b.id).map(({ id, x, y, w, h, border }) => [id, x, y, w, h, border ?? null]));
+  const layout = (screen.chat === undefined && box === null ? 'shared' : boxes) + (look === null ? '' : ' tour');
   const { fidget } = screen;
   const mark = screen.title.mark;
+  const yardKey = (f: YardFrame | null) => (f === null ? 'yard empty' : `yard ${f.who} ${f.frame} ${f.dim} ${f.x} ${f.feet} ${f.faces}`);
   return {
     layout,
     texts,
     menu: screen.menu,
-    fidget: fidget ? `${fidget.pose} ${fidget.frame} ${fidget.dim}` : null,
+    fidget: look !== null ? yardKey(look.yard) : fidget ? `${fidget.pose} ${fidget.frame} ${fidget.dim}` : null,
+    yard: look?.yard ?? null,
+    tour: look !== null,
+    emptied: look !== null && given.dark === true,
     mark: mark ? `${mark} ${screen.title.markLevel}` : null,
     screen,
   };
 }
 
-/** A whole page of the wanted boxes: pictures lowest, then the texts in the order the eye reads them. */
+/** A whole page of the wanted boxes: pictures lowest, then the texts in the order the eye reads them. In the tour his yard takes Fidget's place. */
 function pageOf(want: Want): Page {
-  const pictures = [FIDGET, MARK, METER].map((p, z) => ({ ...p, z }));
+  const pictures = [want.tour ? YARD : FIDGET, MARK, METER].map(({ id, name, x, y, w, h }, z) => ({ id, name, x, y, w, h, z }));
   const texts = want.texts.map(({ capture, ...box }, i) => ({ ...box, z: pictures.length + i, ...(capture ? { capture } : {}) }));
   return { texts, pictures, menu: want.menu.map((m) => ({ ...m })) };
 }
@@ -416,8 +437,9 @@ export function createRenderer(
   // freeze: told when a write that is not a letter goes out while letters are being typed, and when it has landed, so the
   // letters' clock stops for it and the letters go on at their pace instead of jumping
   // landed: told after each write has landed, so whoever waits for the glass to show a card can look again
-  opts: { notes?: LaneNotes; now?: () => number; freeze?: (on: boolean) => void; landed?: () => void } = {},
-): { show(screen: Screen): Promise<void>; reset(): void; hold(on: boolean): void; meter(frame: string | null): void; caughtUp(): boolean } {
+  // yard and boxes: the tour's yard pictures and its speech box's two places
+  opts: { notes?: LaneNotes; now?: () => number; freeze?: (on: boolean) => void; landed?: () => void; yard?: Pick<Yard, 'ready' | 'png'>; boxes?: Record<'stage' | 'corner', Place> } = {},
+): { show(screen: Screen): Promise<void>; reset(): void; hold(on: boolean): void; meter(frame: string | null): void; caughtUp(): boolean; tour(look: TourLook | null): void } {
   const notes = opts.notes ?? NO_NOTES;
   const now = opts.now ?? (() => Date.now());
   let glass: Glass | null = null;
@@ -436,8 +458,14 @@ export function createRenderer(
   let lastTyped = false;
   let poseStale = false;   // Fidget still wears the pose of the card before this turn: his first new pose may go early   // the write that went last was letters of the words being typed
   let grace: { since: number; cancel: () => void } | null = null;   // his old words, still up for a moment over a question with nothing heard yet
+  let look: TourLook | null = null;   // the tour's box and yard, over whatever the stage wants
 
-  const picture = (name: Picture, key: string): Uint8Array => {
+  const picture = async (name: Picture, key: string, stands: YardFrame | null): Promise<Uint8Array> => {
+    if (name === 'fidget' && key.startsWith('yard ')) {
+      const yard = opts.yard;
+      if (yard === undefined) throw new Error('fidget:renderer no yard');
+      return yard.ready(stands) ?? yard.png(stands);   // prewarmed while the splash plays, so it is ready
+    }
     if (name !== 'fidget' && key === 'blank') return art.blank(name);
     if (name === 'meter') return art.meter(key);
     if (name === 'mark') {
@@ -541,8 +569,8 @@ export function createRenderer(
       run: async (due) => {
         g.pictures.set(name, key);
         if (name === 'fidget') poseStale = false;
-        const box = name === 'fidget' ? FIDGET : name === 'mark' ? MARK : METER;
-        await writer.picture(box.id, box.name, picture(name, key), due);
+        const box = name === 'fidget' ? (key.startsWith('yard ') ? YARD : FIDGET) : name === 'mark' ? MARK : METER;
+        await writer.picture(box.id, box.name, await picture(name, key, w.yard), due);
       },
     });
 
@@ -573,7 +601,7 @@ export function createRenderer(
     const wordsDue = wordsWanted !== undefined && differs(wordsOn, wordsWanted.text);
     const replacing = shared && !turning && !home && wordsDue && !blank(wordsOn) && !wordsWanted.text.startsWith(wordsOn.trimEnd());
     // A question over his own card with nothing heard yet: his words stay a moment, so the heard line replaces them in one write.
-    const graceDue = shared && !home && !held && !turning && w.screen.dark !== true && titleOn === titleWanted
+    const graceDue = shared && !home && !held && !turning && w.screen.dark !== true && !w.emptied && titleOn === titleWanted
       && wordsWanted !== undefined && blank(wordsWanted.text) && !blank(wordsOn);
     if (!graceDue) {
       grace?.cancel();
@@ -603,7 +631,8 @@ export function createRenderer(
       const left = changed && stale.has(t.id) && !blank(titleOn) && titleOn !== titleWanted;
       const old = turning && changed && OLD_LINES.includes(t.id) && !blank(on.text);   // a line of the old card, still on the glass
       let rank: number;
-      if (first(t)) rank = -1;
+      if (t.id === SAY.id) rank = SAY.rank;   // what he says goes before any frame of his
+      else if (first(t)) rank = -1;
       else if (left) rank = t.id === ID.words ? -0.3 : -0.2 + Math.max(0, OLD_LINES.indexOf(t.id)) / 20;
       else if (lead === 0) rank = 0;
       else if (lead > 0) rank = goesOn ? (lastTyped ? 50 : 1.1) : !changed && turning ? 1.45 : 1 + (lead - 1) / 10;
@@ -732,7 +761,7 @@ export function createRenderer(
 
   return {
     show(screen) {
-      const next = lay(screen, measure);
+      const next = lay(screen, measure, look, opts.boxes);
       const before = want;
       // A frame that was wanted, never reached the glass, and is no longer wanted was dropped for words.
       if (before !== null && glass !== null) {
@@ -746,6 +775,14 @@ export function createRenderer(
     },
     reset() {
       glass = null;
+    },
+    tour(next) {
+      look = next;
+      const w = want;
+      if (w === null) return;
+      if (w.fidget !== null && glass !== null && w.fidget !== shows('fidget') && w.layout === lay(w.screen, measure, next, opts.boxes).layout && next !== null) notes.drop('fidget');
+      want = lay(w.screen, measure, next, opts.boxes);
+      void kick();
     },
     caughtUp() {
       // Every word the stage wants is on the glass and no text or page is still on its way there. Levels, pictures

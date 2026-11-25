@@ -491,6 +491,16 @@ describe('the glasses part, step by step', () => {
     expect(w.card()).toMatchObject({ k: 'incoming', message: REPLY });
   });
 
+  it('G7 takes a message that comes in its first 4 s for another, holds it, and shows her reply', async () => {
+    const w = await at('G7');
+    w.clock.advance(1000);
+    w.deliver({ t: 'incoming', person: mia, message: TABLE, gist: null });
+    expect(w.card().k).toBe('sent');
+    w.clock.advance(4000);
+    expect(w.step()).toBe('G8');
+    expect(w.card()).toMatchObject({ k: 'incoming', message: REPLY });
+  });
+
   it('G7 uses Mia\'s new message held from earlier when no reply comes in 8 s, and says she is quiet when there is none', async () => {
     const a = await glasses({ replies: false });
     a.deliver({ t: 'incoming', person: mia, message: TABLE, gist: null });

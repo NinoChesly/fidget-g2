@@ -30,6 +30,7 @@ export const HELP_ACT_MS = 1_500;    // what he says he will do, then he does it
 export const ASK_WAIT_MS = 12_000;   // G12: how long the tour waits for a question of the wearer's
 export const FRIEND_WAIT_MS = 12_000;  // G12: how long after the friend's line the tour waits for its whisper
 export const REPLY_WAIT_MS = 8_000;  // G7: how long after the send Mia's reply may take
+export const REPLY_AFTER_MS = 4_000; // G7: a message sooner than this after the send is not her reply (she answers 5 s after it)
 export const AWAY_MS = 3_000;        // an error's line, before the next step
 export const SOURCE_MS = 5_000;      // G11: her message, before G12
 export const AWAKE_MS = 3_000;       // G4, before G5
@@ -89,6 +90,7 @@ export interface TourHost {
   setVoices(mode: 'all' | 'mine'): void;
   phone(view: TourView | null): void;              // the tour's phone screens; null gives the page back
   lensCard(what: LensCard): void;
+  reached?(where: LensStep | PhoneStep): void;     // a new step, on the lens or the phone, for the log
 }
 
 export interface Tour {
@@ -258,6 +260,7 @@ export function createTour(host: TourHost): Tour {
   function go(step: LensStep): void {
     clear();
     lens = step;
+    host.reached?.(step);
     if (step === 'G12') answered = false;
     host.reschedule();
     if (!paused) begin(step);
@@ -432,6 +435,7 @@ export function createTour(host: TourHost): Tour {
   function finish(): void {
     clear();
     lens = 'off';
+    host.reached?.('off');
     box = null;
     yard = null;
     host.look(null);
@@ -548,7 +552,7 @@ export function createTour(host: TourHost): Tour {
     if (lens === 'off') return false;
     if (e.t === 'heard' || e.t === 'catch') heardAt = now();
     if (e.t === 'incoming') {
-      if (lens === 'G7' && !replied) {
+      if (lens === 'G7' && !replied && now() - beganAt >= REPLY_AFTER_MS) {
         replied = true;
         return false;
       }
@@ -677,6 +681,7 @@ export function createTour(host: TourHost): Tour {
       const next = PHONE_NEXT[phoneAt];
       if (next === null) return startGlasses();
       phoneAt = next;
+      host.reached?.(next);
       if (next === 'P5') {
         persist('phone');
         if (lens === 'G1') {
@@ -728,6 +733,7 @@ export function createTour(host: TourHost): Tour {
     if (lens === 'off') return;
     clear();
     lens = 'off';
+    host.reached?.('off');
     box = null;
     yard = null;
     host.look(null);
@@ -738,10 +744,11 @@ export function createTour(host: TourHost): Tour {
 
   return {
     async start(how) {
+      lens = 'G0';   // from now on the lens is the splash's: nothing else draws on it
       stored = how === 'stored' && host.keeps ? ((await host.store.get(TOUR_KEY).catch(() => '')) as Stored) : how === 'fresh' ? '' : 'done';
+      if (stored !== '' && stored !== 'phone' && stored !== 'done' && stored !== 'skipped') stored = '';
       if (stored === '') phoneAt = 'P0';
       else if (stored === 'phone') phoneAt = 'P5';
-      lens = 'G0';
       tell();
       await host.splash();
       lens = 'off';

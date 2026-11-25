@@ -46,7 +46,7 @@ type Listen = 'always' | 'hold';
 const LINE_EVENTS: ReadonlySet<string> = new Set<ServerEvent['t']>(['ready', 'catch', 'heard', 'person', 'step', 'draft', 'notfound', 'wake']);
 
 /** Input that script mode takes only from the script. */
-const SCRIPTED: ReadonlySet<Input['t']> = new Set(['tap', 'double', 'up', 'down', 'hold', 'menu']);
+export const SCRIPTED: ReadonlySet<Input['t']> = new Set(['tap', 'double', 'up', 'down', 'hold', 'menu']);
 
 export interface ControllerDeps {
   set: (card: Card) => void; settled: () => boolean; redraw: () => void;      // the stage; redraw is the renderer's reset() followed by the stage's redraw()

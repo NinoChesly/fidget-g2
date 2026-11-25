@@ -94,7 +94,7 @@ describe('the copy', () => {
     });
     expect(FOR_ME).toEqual({
       G5: "Tell Mia I'm ten minutes late.",
-      G8: 'On my way, see you in ten!',
+      G8: "Tell her I'm on my way, see you in ten!",
       G9: 'What did Sophia say about the venue?',
       G12: 'How far away is the moon?',
     });

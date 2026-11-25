@@ -1,6 +1,7 @@
 // Runs the plugin's script mode in Even's simulator and keeps a picture of every card.
 //
-//   npm run e2e -w glasses -- --script incoming,tour,today,anything,twenty,voice,voices [--film] [--lane] [--simulator <path>]
+//   npm run e2e -w glasses -- --script incoming,shots,today,anything,twenty,voice,voices [--film] [--lane] [--simulator <path>]
+//   npm run e2e -w glasses -- --script tour [--film] [--lane]       (or tour-phone, or tour-idle: the onboarding, from its first phone screen)
 //   npm run e2e -w glasses -- --gallery [--lane] [--plugin-port 5318] [--automation-port 9943]
 //
 // It expects Fidget's server on 127.0.0.1:8787 (or --server-port) and the plugin's dev server on 127.0.0.1:5317 (or --plugin-port).
@@ -119,7 +120,7 @@ async function nameFilm(film, starts, consoleLines) {
     pictures.push({ file, script: s.name, ms, at: f.at, took: f.took });
   }
   const cards = consoleLines
-    .filter((l) => /fidget:(card|script|lane)/.test(l.message))
+    .filter((l) => /fidget:(card|script|lane|tour)/.test(l.message))
     .map((l) => {
       const s = owner(Number(l.ts));
       return { at: Number(l.ts), script: s.name, ms: Number(l.ts) - s.ts, line: l.message.slice(l.message.indexOf('fidget:')) };
@@ -253,6 +254,10 @@ async function main() {
       case 'fidget:scripts':
         if (words[1] === 'over') over = true;
         return;
+      case 'fidget:tour':
+        // where the tour is: kept in console.json, film.json and lane.txt, and shown as it happens
+        console.log(`e2e: tour ${words[1]}`);
+        return;
       case 'fidget:lane':
         // the lane's log goes to out/lane.txt; only what must never happen is shown as it happens
         if (words[1] === 'held-redraw' || words[1] === 'repeat') console.log(`e2e: ${message}`);
@@ -343,7 +348,7 @@ async function main() {
   await writeFile(`${OUT}index.html`, page(shots));
   await writeFile(`${OUT}console.json`, `${JSON.stringify(consoleLines, null, 1)}\n`);
   if (opts.lane) {
-    const laneLines = consoleLines.filter((l) => /fidget:(lane|card|script)/.test(l.message)).map((l) => `${l.ts} ${l.message.slice(l.message.indexOf('fidget:'))}`);
+    const laneLines = consoleLines.filter((l) => /fidget:(lane|card|script|tour)/.test(l.message)).map((l) => `${l.ts} ${l.message.slice(l.message.indexOf('fidget:'))}`);
     await writeFile(`${OUT}lane.txt`, `${laneLines.join('\n')}\n`);
   }
   if (opts.film) await nameFilm(film, starts, consoleLines);
