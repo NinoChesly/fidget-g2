@@ -165,6 +165,27 @@ describe('a nudge', () => {
   });
 });
 
+describe('a promise in another voice the judge is less sure of', () => {
+  it('under same_talk 0.8 its writer is asked to keep it only when it is tied to the talk; at 0.8 and over, it is not', async () => {
+    const TIE = 'Keep it only when it is tied to the talk';
+    const s = await rig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, lines: [{ words: ['Skip.'] }, { words: THREE('They pay you back tomorrow.', 'none', 'none') }] });
+    await s.session.onText(heard('The lights in here are so bright.'));
+    s.script.judge = { ...PLEDGE_JUDGE, same_talk: 0.7 };
+    await s.session.onText(heard("I'll lend you my notes tomorrow.", 'other'));
+    expect(of(s.events, 'pledge')).toEqual([]);
+    expect(of(s.events, 'pledging')).toEqual([]);
+    await s.clock.advance(4_000);
+    s.script.judge = { ...PLEDGE_JUDGE, same_talk: 0.85 };
+    await s.session.onText(heard("Thanks, I'll pay you back tomorrow.", 'other'));
+    expect(of(s.events, 'pledge').map((e) => e.pledge.mine)).toEqual([false]);
+    const users = s.anthropic.calls.map(userText);
+    expect(users.length).toBe(2);
+    expect(users[0]).toContain(TIE);
+    expect(users[1]).not.toContain(TIE);
+    expect(users[1]).toContain('Keep this line only when it is said to the wearer');
+  });
+});
+
 describe('what another voice may do with a promise', () => {
   it('a friend\'s line that a judge reads as a message to write and a promise: only a promise owed to the wearer, never a draft or a send', async () => {
     const s = await rig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, lines: [{ words: THREE('They text Mia that you are late.', 'none', 'none') }] });
