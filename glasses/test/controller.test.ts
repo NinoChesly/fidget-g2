@@ -3,7 +3,7 @@ import { readMs, whisperMs, type ClientMessage, type Person, type Pledge, type S
 import { createController, HOLD_END_MS, WINDOW_MS } from '../src/controller';
 import type { Hearing } from '../src/ears';
 import type { PhoneState } from '../src/phone';
-import { MENU, type Card, type Input, type TrailEntry } from '../src/types';
+import { MENU, type Arrive, type Card, type Input, type TrailEntry, type Used } from '../src/types';
 import { fakeClock } from './fake-clock';
 
 // Invented people and messages, as in the sample inbox.
@@ -23,7 +23,7 @@ const INCOMING: ServerEvent = { t: 'incoming', person: mia, message: TABLE, gist
 const CHATS: ServerEvent = { t: 'chats', people: [mia, { ...anna, others: 0 }], picked: ['c-mia'] };
 const WAITING = 'Mia wants to know if you are still coming at six.';
 
-function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[]; stays?: (card: Card) => boolean; now?: number; free?: () => boolean } = {}) {
+function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[]; stays?: (card: Card) => boolean; now?: number; free?: () => boolean; arrive?: Arrive } = {}) {
   // The fake clock, counting the timers that are set and not yet run or cancelled.
   const raw = fakeClock(opts.now ?? 0);
   let live = 0;
@@ -109,6 +109,7 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
     ...(opts.onLens ? { onLens: opts.onLens } : {}),
     ...(opts.stays ? { stays: opts.stays } : {}),
     ...(opts.free ? { free: opts.free } : {}),
+    ...(opts.arrive ? { arrive: opts.arrive } : {}),
   });
   return h;
 }
@@ -156,6 +157,25 @@ function replyWaiting(h: H, id = 'd1'): void {
   replyCatch(h);
   h.c.event({ t: 'words', text: 'Stuck in traffic' });
   h.c.event({ t: 'draft', id, person: mia, text: SUGGESTION, answers: ARE_YOU, suggested: true });
+}
+
+const LEO_MSG = { from: 'Leo Salminen', mine: false, at: '2026-11-24T14:25:00Z', text: 'Where are you meeting Jonas before the match?' };
+const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'c-leo', others: 0 };
+const CLOCK_USED: Used = { from: 'Jonas Berg', network: 'slack', at: '2026-11-23T19:14:00Z', text: 'Meet by the station clock at 17:40' };
+const MEET = 'By the station clock at 17:40.';
+
+/** A new message, and the reply he suggests for it typed under it on its card, written and waiting: nobody asked. */
+function arrivalWaiting(h: H, id = 'd1'): void {
+  h.c.event(INCOMING);
+  h.c.event({ t: 'replying', person: mia, message: TABLE, more: [ARE_YOU] });
+  h.c.event({ t: 'words', text: 'Stuck in traffic' });
+  h.c.event({ t: 'draft', id, person: mia, text: SUGGESTION, answers: TABLE, more: [ARE_YOU], suggested: true, arrived: true });
+}
+
+/** A waiting draft the wearer said something about that may mean send or drop: the lens asks. */
+function unsureWaiting(h: H): void {
+  waiting(h);
+  h.c.event({ t: 'unsure', id: 'd1' });
 }
 
 /** A waiting draft, tapped, and its two seconds run out: the send is written. */
@@ -348,6 +368,19 @@ describe('only a tap or send it on a settled waiting draft sends', () => {
     ['incoming, asked', ev({ ...INCOMING, asked: true })],
     ['replying', ev({ t: 'replying', person: mia, message: ARE_YOU })],
     ['replying for another person', ev({ t: 'replying', person: anna, message: TABLE })],
+    ['replying to several', ev({ t: 'replying', person: mia, message: TABLE, more: [ARE_YOU] })],
+    ['replying to a new message', ev({ t: 'replying', person: mia, message: TABLE })],
+    ['step looking', ev({ t: 'step', step: 'looking', name: 'Jonas Berg' })],
+    ['step looking, nobody named', ev({ t: 'step', step: 'looking' })],
+    ['draft d1 for a new message, looked up', ev({ t: 'draft', id: 'd1', person: mia, text: DRAFT, answers: TABLE, more: [ARE_YOU], suggested: true, arrived: true, uses: [CLOCK_USED] })],
+    ['draft d2 for a new message', ev({ t: 'draft', id: 'd2', person: leo, text: MEET, answers: LEO_MSG, suggested: true, arrived: true })],
+    ['draft d1 looked up', ev({ t: 'draft', id: 'd1', person: mia, text: DRAFT, uses: [CLOCK_USED] })],
+    ['unsure d1', ev({ t: 'unsure', id: 'd1' })],
+    ['unsure d2', ev({ t: 'unsure', id: 'd2' })],
+    ['unsure d1, then sendit d2', (h) => {
+      h.c.event({ t: 'unsure', id: 'd1' });
+      h.c.event({ t: 'sendit', id: 'd2' });
+    }],
     ['draft d1 answering, suggested', ev({ t: 'draft', id: 'd1', person: mia, text: DRAFT, answers: ARE_YOU, suggested: true })],
     ['sendit d1', ev({ t: 'sendit', id: 'd1' })],
     ['sendit d2', ev({ t: 'sendit', id: 'd2' })],
@@ -463,6 +496,21 @@ describe('only a tap or send it on a settled waiting draft sends', () => {
       h.c.event({ t: 'catch', kind: 'tell' });
     })],
     ['incoming, asked', after((h) => h.c.event({ ...INCOMING, asked: true }))],
+    ['incoming, looking', after((h) => {
+      h.c.event(INCOMING);
+      h.c.event({ t: 'step', step: 'looking', name: 'Jonas Berg' });
+    })],
+    ['draft for a new message, writing', after((h) => {
+      h.c.event(INCOMING);
+      h.c.event({ t: 'replying', person: mia, message: TABLE });
+      h.c.event({ t: 'words', text: 'Stuck in' });
+    })],
+    ['draft for a new message, waiting, settled', after((h) => arrivalWaiting(h))],
+    ['draft unsure, waiting, settled', after((h) => unsureWaiting(h))],
+    ['catch looking', after((h) => {
+      tellCatch(h);
+      h.c.event({ t: 'step', step: 'looking', name: 'Sophia Lind' });
+    })],
     ['draft stopped', after((h) => {
       waiting(h);
       h.c.input({ t: 'tap' });
@@ -607,13 +655,16 @@ describe('only a tap or send it on a settled waiting draft sends', () => {
     ['tour', after((h) => h.c.put({ k: 'tour', title: 'Say it', titleLevel: 2, words: 'How far away is the moon?', wordsLevel: 2, hint: 'no mic? your phone can say it', whispers: true }))],
   ];
 
+  // The settled waiting drafts with the id d1, on which a tap or send it starts the window.
+  const SETTLED = ['draft waiting, settled', 'draft answering, waiting, settled', 'draft for a new message, waiting, settled', 'draft unsure, waiting, settled'];
+
   it('writes no send for any event or input on any card, except a tap or send it on a settled waiting draft', async () => {
     const extra: string[] = [];
     const seen = new Set<string>();
     let cases = 0;
     for (const [cardName, reach] of CARDS) {
       for (const [actionName, act] of [...EVENTS, ...INPUTS]) {
-        const settled = cardName === 'draft waiting, settled' || cardName === 'draft answering, waiting, settled';
+        const settled = SETTLED.includes(cardName);
         if (settled && SENDS.includes(actionName)) continue;
         const h = harness();
         await boot(h);
@@ -627,7 +678,7 @@ describe('only a tap or send it on a settled waiting draft sends', () => {
       }
     }
     expect(extra).toEqual([]);
-    expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 2 * SENDS.length);
+    expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - SETTLED.length * SENDS.length);
     // Every card kind was reached (a draft in each state but the window, which has its own tests).
     expect([...seen].sort()).toEqual(
       ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'due', 'offrecord', 'pledge', 'sent', 'source', 'today', 'tour', 'whisper'].sort(),
@@ -635,7 +686,12 @@ describe('only a tap or send it on a settled waiting draft sends', () => {
   });
 
   it('writes exactly one send for a tap on a settled waiting draft, from the glasses or the script, or for send it', async () => {
-    for (const [cardName, reach] of [['draft waiting, settled', waiting], ['draft answering, waiting, settled', replyWaiting]] as const) {
+    const drafts: [string, (h: H) => void][] = [
+      ['draft waiting, settled', (h) => waiting(h)], ['draft answering, waiting, settled', (h) => replyWaiting(h)],
+      ['draft for a new message, waiting, settled', (h) => arrivalWaiting(h)], ['draft unsure, waiting, settled', unsureWaiting],
+    ];
+    expect(drafts.map(([name]) => name)).toEqual(SETTLED);
+    for (const [cardName, reach] of drafts) {
       for (const action of SENDS) {
         const h = await ready();
         reach(h);
@@ -940,6 +996,226 @@ describe('a new message the wearer asked to answer', () => {
     h.c.event({ ...INCOMING, asked: true });
     h.c.event({ t: 'catch', kind: 'tell' });
     expect(h.card()).toMatchObject({ k: 'catch', person: mia, reply: { chat: 'c-mia', message: TABLE } });
+  });
+});
+
+describe('Fidget reads the conversation, on the lens', () => {
+  const answering = (h: H) => {
+    const c = h.card();
+    return c.k === 'draft' || c.k === 'sent' || c.k === 'failed' || c.k === 'gone' ? { answers: c.answers, more: c.more, tall: c.tall } : c.k === 'catch' ? c.reply : undefined;
+  };
+
+  it('several of their messages: replying puts them on the catch, and the draft keeps them to its sent card', async () => {
+    const h = await ready();
+    h.c.event({ t: 'catch', kind: 'tell' });
+    h.c.event({ t: 'heard', text: 'Reply to Mia.', final: true });
+    h.c.event({ t: 'person', person: mia });
+    h.c.event({ t: 'replying', person: mia, message: TABLE, more: [ARE_YOU] });
+    expect(h.card()).toMatchObject({ k: 'catch', reply: { chat: 'c-mia', message: TABLE, more: [ARE_YOU] } });
+    h.c.event({ t: 'words', text: 'Stuck in' });
+    expect(answering(h)).toEqual({ answers: TABLE, more: [ARE_YOU], tall: undefined });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: SUGGESTION, answers: TABLE, more: [ARE_YOU], suggested: true });
+    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: SUGGESTION, state: 'waiting', answers: TABLE, more: [ARE_YOU], suggested: true });
+    h.c.input({ t: 'tap' });
+    h.clock.advance(WINDOW_MS);
+    h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T14:30:00Z', sample: true });
+    expect(h.card()).toMatchObject({ k: 'sent', answers: TABLE, more: [ARE_YOU] });
+  });
+
+  it('looking: the catch says whose chat he looks in while it is the newest step, and a newer step takes it off', async () => {
+    const h = await ready();
+    tellCatch(h);
+    h.c.event({ t: 'step', step: 'looking', name: 'Sophia Lind' });
+    expect(h.card()).toMatchObject({ k: 'catch', person: mia, step: 'looking', looking: 'Sophia Lind' });
+    h.c.event({ t: 'step', step: 'writing' });
+    expect(h.card()).toMatchObject({ k: 'catch', step: 'writing' });
+    expect(h.card()).not.toHaveProperty('looking');
+    // a question that looks stays a look in someone's chat, never his own thinking
+    const q = await ready();
+    q.c.event({ t: 'catch', kind: 'ask' });
+    q.c.event({ t: 'step', step: 'looking', name: 'Jonas Berg' });
+    q.c.event({ t: 'step', step: 'writing' });
+    expect(q.card()).toMatchObject({ k: 'catch', step: 'writing' });
+  });
+
+  it('a draft that took what it says from another chat carries where it came from, to its sent card', async () => {
+    const h = await ready();
+    tellCatch(h);
+    h.c.event({ t: 'step', step: 'looking', name: 'Sophia Lind' });
+    h.c.event({ t: 'words', text: "Sophia's train" });
+    expect(h.card()).not.toHaveProperty('looking');
+    const used: Used = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in at 16:42, platform 3' };
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: "Sophia's train gets in at 16:42, platform 3.", uses: [used] });
+    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: "Sophia's train gets in at 16:42, platform 3.", state: 'waiting', uses: [used] });
+    h.c.input({ t: 'tap' });
+    h.clock.advance(WINDOW_MS);
+    h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T14:30:00Z', sample: true });
+    expect(h.card()).toMatchObject({ k: 'sent', uses: [used] });
+    const d = await ready();
+    tellCatch(d);
+    d.c.event({ t: 'draft', id: 'd1', person: mia, text: DRAFT, uses: [used] });
+    d.c.input({ t: 'down' });
+    expect(d.card()).toMatchObject({ k: 'gone', why: 'dropped', uses: [used] });
+  });
+
+  it('a new message with its reply ready: the card turns into the reply look, her message keeping its lines, his words typed under it', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event({ t: 'replying', person: mia, message: TABLE, more: [ARE_YOU] });
+    // the earlier message it answers too waits for a page of its own: the turn costs none
+    expect(h.card()).toEqual({ k: 'draft', id: null, person: mia, text: '', state: 'writing', answers: TABLE, tall: true, suggested: true, arrived: true });
+    h.c.event({ t: 'words', text: 'Stuck in traffic' });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'writing', text: 'Stuck in traffic', answers: TABLE, tall: true, arrived: true });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: SUGGESTION, answers: TABLE, more: [ARE_YOU], suggested: true, arrived: true });
+    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: SUGGESTION, state: 'waiting', answers: TABLE, tall: true, suggested: true, arrived: true });
+    // nothing is sent until the wearer taps it, or tells him to
+    h.clock.advance(50_000);
+    expect(h.sends()).toEqual([]);
+  });
+
+  it('a new message whose reply answers another message of theirs, or a long one with a gist: the reply look is built with all it answers', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event({ t: 'replying', person: mia, message: ARE_YOU });
+    expect(h.card()).toEqual({ k: 'draft', id: null, person: mia, text: '', state: 'writing', answers: ARE_YOU, suggested: true, arrived: true });
+    const g = await ready();
+    g.c.event({ ...INCOMING, gist: 'She has the table.' } as ServerEvent);
+    g.c.event({ t: 'replying', person: mia, message: TABLE, more: [ARE_YOU] });
+    expect(g.card()).toEqual({ k: 'draft', id: null, person: mia, text: '', state: 'writing', answers: TABLE, more: [ARE_YOU], suggested: true, arrived: true });
+  });
+
+  it('a new message he looks up a reply for says whose chat, then the reply look keeps saying it until his words begin', async () => {
+    const h = await ready();
+    h.c.event({ t: 'incoming', person: leo, message: LEO_MSG, gist: null });
+    h.c.shown();
+    h.c.event({ t: 'step', step: 'looking', name: 'Jonas Berg' });
+    expect(h.card()).toEqual({ k: 'incoming', person: leo, message: LEO_MSG, gist: null, suggest: true, looking: 'Jonas Berg' });
+    expect(h.phone().trail).toHaveLength(1);   // the same new message: no second line in today's trail
+    h.c.event({ t: 'replying', person: leo, message: LEO_MSG });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'writing', text: '', looking: 'Jonas Berg', arrived: true });
+    h.c.event({ t: 'words', text: 'By the station' });
+    expect(h.card()).not.toHaveProperty('looking');
+    h.c.event({ t: 'draft', id: 'd1', person: leo, text: MEET, answers: LEO_MSG, suggested: true, arrived: true, uses: [CLOCK_USED] });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'waiting', answers: LEO_MSG, tall: true, arrived: true, uses: [CLOCK_USED] });
+    // the looking line also comes and goes over a reply already being written, before its words
+    const w = await ready();
+    w.c.event({ t: 'incoming', person: leo, message: LEO_MSG, gist: null });
+    w.c.event({ t: 'replying', person: leo, message: LEO_MSG });
+    w.c.event({ t: 'step', step: 'looking', name: 'Jonas Berg' });
+    expect(w.card()).toMatchObject({ k: 'draft', state: 'writing', looking: 'Jonas Berg' });
+    w.c.event({ t: 'step', step: 'writing' });
+    expect(w.card()).not.toHaveProperty('looking');
+  });
+
+  it('a swipe while his reply to a new message is written leaves the message for later and stops him: nothing of it shows after', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event({ t: 'replying', person: mia, message: TABLE });
+    h.c.event({ t: 'words', text: 'Stuck' });
+    h.c.input({ t: 'down' });
+    expect(h.card().k).toBe('dark');
+    expect(h.written).toEqual([{ t: 'closed' }]);
+    // its words and its draft, late, light nothing
+    h.c.event({ t: 'words', text: 'Stuck in traffic' });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: SUGGESTION, answers: TABLE, suggested: true, arrived: true });
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(60_000);
+    expect(h.sends()).toEqual([]);
+  });
+
+  it('a swipe on his waiting reply to a new message drops it, and the message counts as seen: the lens goes dark', async () => {
+    for (const t of ['down', 'up'] as const) {
+      const h = await ready();
+      arrivalWaiting(h);
+      h.c.input({ t });
+      expect(h.card().k).toBe('dark');
+      expect(h.written).toEqual([{ t: 'drop' }, { t: 'closed' }]);
+      expect(h.phone().trail.map((e) => e.kind)).toEqual(['incoming']);
+    }
+  });
+
+  it('his reply to a new message comes only over it: over a dark lens, another chat or a line of the wearer\'s it shows nothing', async () => {
+    const draft: ServerEvent = { t: 'draft', id: 'd1', person: mia, text: SUGGESTION, answers: TABLE, suggested: true, arrived: true };
+    const h = await ready();
+    h.c.event(draft);
+    expect(h.card().k).toBe('dark');
+    const o = await ready();
+    o.c.event({ t: 'incoming', person: leo, message: LEO_MSG, gist: null });
+    o.c.event(draft);
+    expect(o.card()).toMatchObject({ k: 'incoming', person: leo });
+    const l = await ready();
+    l.c.event(INCOMING);
+    l.c.event({ t: 'catch', kind: 'tell' });
+    l.c.event(draft);
+    expect(l.card().k).toBe('catch');
+    // straight over its new message, with no replying before, it shows, her message keeping its lines
+    const d = await ready();
+    d.c.event(INCOMING);
+    d.c.event(draft);
+    expect(d.card()).toMatchObject({ k: 'draft', state: 'waiting', answers: TABLE, tall: true, arrived: true });
+  });
+
+  it('the wearer\'s own answer out loud over his waiting reply keeps her message above, and the draft is the wearer\'s', async () => {
+    const h = await ready();
+    arrivalWaiting(h);
+    h.c.event({ t: 'catch', kind: 'tell' });
+    expect(h.card()).toMatchObject({ k: 'catch', reply: { chat: 'c-mia', message: TABLE, tall: true } });
+    h.c.event({ t: 'heard', text: 'On my way, see you in ten!', final: true });
+    h.c.event({ t: 'person', person: mia });
+    h.c.event({ t: 'words', text: 'On my way' });
+    h.c.event({ t: 'draft', id: 'd2', person: mia, text: 'On my way, see you in ten!', answers: TABLE });
+    expect(h.card()).toEqual({ k: 'draft', id: 'd2', person: mia, text: 'On my way, see you in ten!', state: 'waiting', answers: TABLE, tall: true });
+  });
+
+  it('unsure: the waiting draft asks, a tap sends it, any swipe drops it, and anything new from the server ends the question', async () => {
+    const h = await ready();
+    unsureWaiting(h);
+    expect(h.card()).toMatchObject({ k: 'draft', id: 'd1', state: 'waiting', unsure: true });
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'window' });
+    expect(h.card()).not.toHaveProperty('unsure');
+    h.clock.advance(WINDOW_MS);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+    // a swipe up drops it even with another chat on offer
+    const u = await ready();
+    waiting(u, anna);
+    u.c.event({ t: 'unsure', id: 'd1' });
+    u.c.input({ t: 'up' });
+    expect(u.card()).toMatchObject({ k: 'gone', why: 'dropped' });
+    expect(u.written.filter((m) => m.t === 'other')).toEqual([]);
+    // the wrong id, or a draft not waiting, is not asked about
+    const w = await ready();
+    waiting(w);
+    w.c.event({ t: 'unsure', id: 'd2' });
+    expect(w.card()).not.toHaveProperty('unsure');
+    // send it by voice, a changed draft, or a new line end the question
+    for (const next of [{ t: 'sendit', id: 'd1' }, { t: 'draft', id: 'd2', person: mia, text: 'On my way.' }, { t: 'catch', kind: 'tell' }] as ServerEvent[]) {
+      const n = await ready();
+      unsureWaiting(n);
+      n.c.event(next);
+      expect([next.t, n.card()]).not.toEqual([next.t, expect.objectContaining({ unsure: true })]);
+    }
+    // left alone, it waits as any draft does, and goes at the end of its life with nothing sent
+    const l = await ready();
+    unsureWaiting(l);
+    l.clock.advance(55_000);
+    expect(l.card()).toMatchObject({ k: 'gone', why: 'expired' });
+    expect(l.sends()).toEqual([]);
+  });
+
+  it('the hello of a script asks for its one more new message on the sample inbox until it has come; outside a script never', async () => {
+    const arrive: Arrive = { chat: 's_leo', text: LEO_MSG.text, afterMs: 60_000 };
+    const h = await ready({ scripted: true, arrive, stored: { 'fidget.key': 'ck_live_0123456789abcdef' } });
+    expect(h.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: [], arrive });
+    h.c.event({ t: 'incoming', person: { ...leo, chat: 's_leo' }, message: { ...LEO_MSG, text: 'Something else.' }, gist: null });
+    expect(h.c.hello()).toHaveProperty('arrive');
+    h.c.event({ t: 'incoming', person: { ...leo, chat: 's_leo' }, message: LEO_MSG, gist: null });
+    expect(h.c.hello()).not.toHaveProperty('arrive');
+    const k = await ready({ arrive, stored: { 'fidget.key': 'ck_live_0123456789abcdef' } });
+    expect(k.c.hello()).not.toHaveProperty('arrive');
+    const t = await ready({ scripted: true, arrive });
+    t.c.tour(true);
+    expect(t.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', arrived: true, suggest: false });
   });
 });
 
@@ -2280,10 +2556,14 @@ describe('a tap on a dark lens', () => {
 });
 
 describe('a new message', () => {
-  it('comes to the lens as a card', async () => {
+  it('comes to the lens as a card, laid out for a reply under it, except in the tour', async () => {
     const h = await ready();
     h.c.event(INCOMING);
-    expect(h.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist: null });
+    expect(h.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist: null, suggest: true });
+    const t = await ready();
+    t.c.tour(true);
+    t.c.event(INCOMING);
+    expect(t.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist: null });
   });
 
   it('stays for the time to read its message and its gist, then dims, a tap keeps it, and a swipe closes it and tells the server', async () => {
@@ -2299,7 +2579,7 @@ describe('a new message', () => {
     h.clock.advance(1);
     expect(h.card()).toMatchObject({ k: 'incoming', leaving: true });
     h.c.input({ t: 'tap' });
-    expect(h.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist });
+    expect(h.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist, suggest: true });
     for (const t of ['up', 'down'] as const) {
       const g = await ready();
       g.c.event(INCOMING);
@@ -2356,7 +2636,8 @@ describe('a new message', () => {
     const h = await ready();
     h.c.event(INCOMING);
     h.c.input({ t: 'hold', on: true });
-    expect(h.card()).toEqual({ k: 'catch', kind: null, heard: '', person: mia, step: null, guess: true, reply: { chat: 'c-mia', message: TABLE } });
+    // her message keeps the lines of its card, which is laid out as the reply look's, so the catch needs no page
+    expect(h.card()).toEqual({ k: 'catch', kind: null, heard: '', person: mia, step: null, guess: true, reply: { chat: 'c-mia', message: TABLE, tall: true } });
     const g = await ready();
     g.c.event(INCOMING);
     g.c.event({ t: 'catch', kind: null });
@@ -3127,8 +3408,8 @@ describe('the tour', () => {
     const own = { mode: 'account', cheslyKey: KEY, listen: 'always', zone: 'Europe/Helsinki', voices: 'mine', picked: ['c-real'] };
     expect(h.c.hello()).toEqual(own);
     h.c.tour(true);
-    // Mia's first new message does not come in the tour, so it never stands in the way of her reply
-    expect(h.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', arrived: true });
+    // Mia's first new message does not come in the tour, so it never stands in the way of her reply, and no reply is suggested for a new message
+    expect(h.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', arrived: true, suggest: false });
     expect(h.reconnects).toBe(1);
     h.c.tour(true);
     expect(h.reconnects).toBe(1);
@@ -3152,12 +3433,15 @@ describe('the tour', () => {
     expect(h.phone().voices).toBe('mine');
   });
 
-  it('does not reconnect when the wearer is already on the sample inbox, its first new message come, with the whole conversation and nobody picked', async () => {
+  it('reconnects for the tour even when the wearer is already on the sample inbox, its first new message come: the tour asks for no suggestions', async () => {
     const h = await ready();
     h.c.event({ t: 'incoming', person: mia, message: TABLE, gist: null });
     h.c.tour(true);
+    expect(h.reconnects).toBe(1);
+    expect(h.c.hello()).toMatchObject({ suggest: false });
     h.c.tour(false);
-    expect(h.reconnects).toBe(0);
+    expect(h.reconnects).toBe(2);
+    expect(h.c.hello()).not.toHaveProperty('suggest');
   });
 
   it('keeps no exchange of the tour in today\'s trail and counts no send of it', async () => {

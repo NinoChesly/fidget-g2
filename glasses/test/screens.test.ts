@@ -713,6 +713,77 @@ describe('a new message', () => {
   });
 });
 
+describe('Fidget reads the conversation: the looks', () => {
+  const table = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:28:00Z', text: 'I got us the table by the window.' };
+  const onWay = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:20:00Z', text: 'Are you on your way?' };
+  const cinnamon = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:05:00Z', text: 'They have cinnamon buns today' };
+  const text = "Stuck in traffic, twenty minutes at least.";
+  const leoUsed = { from: 'Leo Salminen', network: 'discord', at: '2026-11-21T16:10:00Z', text: 'Game night moved to Sunday, my place at six' };
+  const sophiaUsed = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in at 16:42, platform 3' };
+  const draft = (over: Partial<Extract<Card, { k: 'draft' }>>): Card => ({ k: 'draft', id: 'd1', person: mia, text, state: 'waiting', ...over });
+
+  it('several of their messages go above the words in one dim card, oldest first, on every card of the draft', () => {
+    const above = { text: table.text, level: 2, border: 3, more: [cinnamon.text, onWay.text] };
+    expect(screenFor(draft({ answers: table, more: [cinnamon, onWay] }), AT).above).toEqual(above);
+    expect(screenFor({ k: 'catch', kind: 'tell', heard: 'Reply to Mia.', person: mia, step: 'writing', reply: { chat: 'c1', message: table, more: [cinnamon, onWay] } }, AT).above).toEqual(above);
+    expect(screenFor({ k: 'sent', person: mia, text, at: '2026-11-24T14:32:00Z', sample: true, count: 0, answers: table, more: [cinnamon, onWay] }, AT).above).toEqual(above);
+    expect(screenFor({ k: 'gone', text, why: 'dropped', person: mia, answers: table, more: [cinnamon, onWay] }, AT).above).toEqual(above);
+  });
+
+  it('looking: the catch says whose messages he looks in, where it says finding them today, or on its step line under the person', () => {
+    const c = (over: Partial<Extract<Card, { k: 'catch' }>>): Card => ({ k: 'catch', kind: 'tell', heard: "Tell Mia when Sophia's train gets in.", person: null, step: 'looking', looking: 'Sophia Lind', ...over });
+    expect(screenFor(c({}), AT).under).toEqual({ text: "└  looking in Sophia's messages…", level: 2 });
+    const named = screenFor(c({ person: mia }), AT);
+    expect([named.under, named.step]).toEqual([{ text: '└  Mia, on Telegram', level: 1 }, { text: "└  looking in Sophia's messages…", level: 2 }]);
+    expect(screenFor(c({ kind: 'ask', heard: 'Is game night still on?', looking: 'Jonas Berg' }), AT).under.text).toBe("└  looking in Jonas's messages…");
+    expect(screenFor(c({ looking: '' }), AT).under.text).toBe('└  looking in your other chats…');
+    expect(motionFor(c({}))).toEqual({ pose: 'dig', frames: [0, 1], ms: 250, loop: true, arrive: 'hears' });
+  });
+
+  it('where it came from: one corner line at level 1 under the line under its words, and the suggestion still says it is his', () => {
+    const s = screenFor(draft({ suggested: true, answers: table, uses: [leoUsed] }), AT);
+    expect([s.under, s.step]).toEqual([{ text: 'My suggestion. Not sent yet.', level: 2 }, { text: '└  from Leo, Discord', level: 1, room: 360 }]);
+    expect(screenFor(draft({ uses: [leoUsed, { ...leoUsed, text: 'Bring snacks' }] }), AT).step.text).toBe('└  from Leo, Discord');
+    // two people: their names, since their networks too would reach Fidget's corner
+    expect(screenFor(draft({ uses: [leoUsed, sophiaUsed] }), AT).step.text).toBe('└  from Leo and Sophia');
+    expect(screenFor(draft({ uses: [leoUsed, { ...leoUsed, network: 'slack' }] }), AT).step.text).toBe('└  from Leo, Discord and Slack');
+    for (const state of ['window', 'stopped', 'sending'] as const) expect(screenFor(draft({ state, uses: [sophiaUsed] }), AT).step.text).toBe('└  from Sophia, Telegram');
+    expect(screenFor({ k: 'sent', person: mia, text, at: '2026-11-24T14:32:00Z', sample: true, count: 0, uses: [sophiaUsed] }, AT).step.text).toBe('└  from Sophia, Telegram');
+    expect(screenFor(draft({}), AT).step).toEqual({ text: '', level: 0 });
+  });
+
+  it('unsure: the line under the words asks, and the hint says what a tap and a swipe do', () => {
+    const s = screenFor(draft({ unsure: true, suggested: true }), AT);
+    expect([s.under, s.hint]).toEqual([{ text: 'Send it, or drop it?', level: 4 }, 'tap: send  ·  swipe: drop it']);
+    expect(screenFor(draft({ unsure: true, person: mias }), AT).hint).toBe('tap: send  ·  swipe: drop it');
+  });
+
+  it('a new message a reply may come under is the reply look\'s card: bright, on up to three lines, its time under it, whole with its page', () => {
+    const s = screenFor({ k: 'incoming', person: mia, message: table, gist: null, suggest: true }, AT);
+    expect(s).not.toHaveProperty('chat');
+    expect(s.above).toEqual({ text: table.text, level: 4, border: 3, most: 3 });
+    expect(s.stamp).toEqual({ text: '14:28', level: 1 });
+    expect([s.whole, s.words.full, s.title.text, s.right.text, s.hint]).toEqual([true, '', `${M}Mia`, 'Telegram', 'say your answer  ·  swipe: later']);
+    // a long one with its gist stays in the chat look; in the tour none is laid out for a reply
+    expect(screenFor({ k: 'incoming', person: mia, message: table, gist: 'She has a table.', suggest: true }, AT).chat).toBeDefined();
+    expect(screenFor({ k: 'incoming', person: mia, message: table, gist: null }, AT).chat).toBeDefined();
+    // he looks in someone's chat for its reply: the line under its time says whose
+    expect(screenFor({ k: 'incoming', person: mia, message: table, gist: null, suggest: true, looking: 'Jonas Berg' }, AT).under).toEqual({ text: "└  looking in Jonas's messages…", level: 2 });
+    // leaving, its message dims with the rest
+    const l = screenFor({ k: 'incoming', person: mia, message: table, gist: null, suggest: true, leaving: true }, AT);
+    expect([l.above?.level, l.stamp?.level, l.hint]).toEqual([3, 1, 'tap: keep it']);
+  });
+
+  it('his reply to it is the reply look on the same card: her message dim on the same lines, his words, his suggestion, the waiting draft\'s hint', () => {
+    const writing = screenFor(draft({ id: null, state: 'writing', text: '', answers: table, tall: true, suggested: true, arrived: true }), AT);
+    expect(writing.above).toEqual({ text: table.text, level: 2, border: 3, most: 3 });
+    expect(writing.title.text).toBe(`${M}To Mia`);
+    const waiting = screenFor(draft({ answers: table, tall: true, suggested: true, arrived: true }), AT);
+    expect([waiting.under.text, waiting.hint]).toEqual(['My suggestion. Not sent yet.', 'tap or tell me to send  ·  swipe: drop it']);
+    expect(screenFor(draft({ id: null, state: 'writing', text: '', answers: table, tall: true, arrived: true, looking: 'Jonas Berg' }), AT).under.text).toBe("└  looking in Jonas's messages…");
+  });
+});
+
 describe('an answer that is not about one chat', () => {
   const WORLD = 'Water boils at 100 degrees at sea level.';
 

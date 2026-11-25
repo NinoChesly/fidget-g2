@@ -179,9 +179,9 @@ export function createStage(deps: {
     told = false;
   }
 
-  /** Whether a card lights up in steps: not under a held finger, not the home card, not a whisper, and not a chat-look card, which comes with its own page. */
+  /** Whether a card lights up in steps: not under a held finger, not the home card, not a whisper, and not a card that comes with its own page (the chat look, a new message). */
   function stepped(s: Screen): boolean {
-    return !held && s.lead === undefined && s.chat === undefined && s.quiet !== true;
+    return !held && s.lead === undefined && s.chat === undefined && s.quiet !== true && s.whole !== true;
   }
 
   function lightUp(s: Screen, m: Motion | null, t: number): void {
@@ -283,12 +283,14 @@ export function createStage(deps: {
       under: line('under', b.under),
       step: line('step', b.step),
       // The home card's hint and a chat-look card's stand from the start: what a tap and a swipe do there does not wait
-      // for its words, and a chat-look card's page carries its hint, so it costs no write of its own.
-      hint: hintOn || b.lead !== undefined || b.chat !== undefined ? b.hint : '',
+      // for its words, and a chat-look card's page carries its hint, so it costs no write of its own. So does a new message's.
+      hint: hintOn || b.lead !== undefined || b.chat !== undefined || b.whole === true ? b.hint : '',
       fidget: ramp ? null : fidgetAt(b, t),
       menu: b.menu,
       ...(b.chat === undefined ? {} : { chat: b.chat }),
       ...(b.above === undefined ? {} : { above: b.above }),
+      ...(b.stamp === undefined ? {} : { stamp: b.stamp }),
+      ...(b.whole === true ? { whole: true as const } : {}),
       ...(b.lead === undefined ? {} : { lead: b.lead }),
       ...(bars === undefined ? {} : { bars }),
       ...(b.leaving === true ? { leaving: true } : {}),
@@ -378,8 +380,8 @@ export function createStage(deps: {
       const t = clock.now();
       advance(t);
       if (next.k === 'dark') {
-        // A lit card on the shared page dims its words and title first; a chat-look card or one already leaving goes at once.
-        if (phase === 'lit' && last !== null && last.chat === undefined && last.leaving !== true) {
+        // A lit card on the shared page dims its words and title first; a chat-look card, a new message's, or one already leaving goes at once.
+        if (phase === 'lit' && last !== null && last.chat === undefined && last.whole !== true && last.leaving !== true) {
           phase = 'fade';
           fadeAt = t;
           fadeFrom = last;

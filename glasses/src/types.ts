@@ -1,4 +1,10 @@
-import type { Bubble, Person, Pledge, Source } from '@fidget/shared';
+import type { Bubble, ClientMessage, Person, Pledge, ServerEvent, Source } from '@fidget/shared';
+
+// The wire's own shapes that shared's index does not export by name: read off the events that carry them.
+/** A message in someone else's chat that a draft took what it says from. */
+export type Used = NonNullable<Extract<ServerEvent, { t: 'draft' }>['uses']>[number];
+/** Sample mode only: one more new message from a sample chat, this long after `ready`. */
+export type Arrive = NonNullable<Extract<ClientMessage, { t: 'hello' }>['arrive']>;
 
 export type Level = 0 | 1 | 2 | 3 | 4;
 export type Mark = 'bubble' | 'sent' | 'bulb' | null;       // an open bubble, a full bubble, a lightbulb
@@ -7,7 +13,8 @@ export type Dim = 0 | 1 | 2 | 3;                              // 0 is full brigh
 
 // flash: when this line's text changes on a lit card it shows at level 4 for that many ms, then at its level.
 // keep: a line too long for its row is cut at its start after this many characters (its corner), not at its end.
-export interface Line { text: string; level: Level; flash?: number; keep?: number }
+// room: the most px it may take, cut at its end with … beyond: a line that must keep clear of Fidget's corner.
+export interface Line { text: string; level: Level; flash?: number; keep?: number; room?: number }
 export interface ChatCard { text: string; mine: boolean; level: Level; border: number; lines: number; keep: number }   // border: its colour, 0 to 15; lines: the most it may take; keep: when the cards do not all fit, the lowest gives way first
 export interface Chat { cards: ChatCard[]; source: number; time: Line }   // source: the card the time line sits under
 export interface Screen {
@@ -30,13 +37,19 @@ export interface Screen {
   quiet?: true;     // a whisper: it comes up in one step with the line under its words, and is settled once its words are whole
   eye?: Glow[];     // lines whose change of level only draws the eye (a light-up step, a flash, a pulse): they go after the mark
   above?: Above;    // their message, which the words answer: a dim card above the words, in the chat cards' family
+  whole?: true;     // it comes whole with a page of its own (a new message laid out as the reply look): no light-up steps, its hint from the start
+  stamp?: Line;     // a line right under their card while the words are empty: a new message's time
 }
 
-export interface Above { text: string; level: Level; border: number }   // border: its colour, 0 to 15
+// text: their newest message; more: the earlier ones it answers too, oldest first (one line each, the newest three at most);
+// most: the lines one message may take (2 when left out; 3 on a new message's card, which a reply typed under it keeps)
+export interface Above { text: string; level: Level; border: number; more?: string[]; most?: number }   // border: its colour, 0 to 15
 
 export type Glow = 'title' | 'right' | 'under' | 'step';
 
-export interface Reply { chat: string; message: Bubble }   // a message of theirs that a line answers, and the chat it is in
+// A message of theirs that a line answers, and the chat it is in. more: earlier ones of theirs it answers too, oldest first.
+// tall: shown as a new message's card shows it, up to three lines, so a reply under it keeps that card's page.
+export interface Reply { chat: string; message: Bubble; more?: Bubble[]; tall?: true }
 
 export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'dropped' | 'notfound' | 'incoming' | 'pledge' }   // one exchange of today, kept on the phone; pledge: a promise he heard and keeps
 
@@ -48,16 +61,23 @@ export type Card =
   | { k: 'home'; text: string; state: 'waiting' | 'writing' | 'done' | 'none'; leaving?: boolean }   // waiting: bars where the words will be; none: no answer is coming
   // thinking: Fidget answers a question about the world himself; guess: the person is the one the lens showed last, not yet
   // confirmed by the server; asked: it came while his own card (an answer about no one chat) was up; reply: the message of
-  // theirs the line most likely answers (the server said so, or the lens showed it last), and in whose chat it is
-  | { k: 'catch'; kind: 'tell' | 'ask' | null; heard: string; person: Person | null; step: 'finding' | 'reading' | 'further' | 'writing' | 'thinking' | null; guess?: true; asked?: true; reply?: Reply }
-  // id is null while it is being written. answers: the message of theirs it answers, shown above it. suggested: Fidget
-  // proposed the words; the wearer did not say them.
-  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; suggested?: true }
-  | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number; answers?: Bubble }
-  | { k: 'failed'; person: Person; text: string; certain: boolean; answers?: Bubble }
+  // theirs the line most likely answers (the server said so, or the lens showed it last), and in whose chat it is.
+  // looking: he looks in someone else's chat, whose (the name as the inbox has it; empty when the server named nobody).
+  | { k: 'catch'; kind: 'tell' | 'ask' | null; heard: string; person: Person | null; step: 'finding' | 'reading' | 'further' | 'writing' | 'thinking' | 'looking' | null; guess?: true; asked?: true; reply?: Reply; looking?: string }
+  // id is null while it is being written. answers: the message of theirs it answers, shown above it; more: the earlier ones
+  // it answers too, oldest first. suggested: Fidget proposed the words; the wearer did not say them. arrived: proposed for a
+  // new message that just came, on that message's card, nobody asked. tall: their message keeps up to three lines, as on its
+  // new message's card. uses: what it took from other chats. unsure: the wearer said something about it that may mean send
+  // or drop, and the lens asks. looking: while it is written, he looks in this person's chat.
+  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; tall?: true; uses?: Used[]; unsure?: true; looking?: string }
+  | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
+  | { k: 'failed'; person: Person; text: string; certain: boolean; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean }   // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its time to read is nearly over
   | { k: 'source'; person: Person; text: string; source: Source; leaving?: boolean }
-  | { k: 'incoming'; person: Person; message: Bubble; gist: string | null; leaving?: boolean; asked?: true }   // asked: the wearer asked to answer it; it did not just arrive
+  // asked: the wearer asked to answer it; it did not just arrive. suggest: a reply he suggests may come under it, so a short
+  // one is laid out as the reply look's card (the reply then needs no page); in the tour, which asks for none, it is not.
+  // looking: he looks in this person's chat for the reply.
+  | { k: 'incoming'; person: Person; message: Bubble; gist: string | null; leaving?: boolean; asked?: true; suggest?: true; looking?: string }
   | { k: 'today'; entry: TrailEntry | null; i: number; n: number; leaving?: boolean }   // one exchange of today's trail, the i-th of n in the order they happened; entry is null when there is none yet
   // An answer nobody asked him for, shown quietly. writing: its words are still coming; whole: its answer has come and its time on the
   // lens runs; hushed: the wearer swiped it away, and it says he is quiet.
@@ -68,7 +88,7 @@ export type Card =
   // A promise that is due, up as a new message is: up, ticked off (done), or put off (later). asked: one he was asked to remember.
   | { k: 'due'; pledge: Pledge; asked: boolean; state: 'up' | 'done' | 'later'; leaving?: boolean }
   | { k: 'notfound'; person: Person | null; heard: string; name?: string }   // name: whom it named, whom the chats do not have
-  | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null; answers?: Bubble }   // person: whose draft or request it was, when known; answers: the message of theirs the draft answered
+  | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }   // person: whose draft or request it was, when known; answers, more: the messages of theirs the draft answered
   | { k: 'offrecord' }
   | { k: 'error'; kind: ErrorKind; retryIn?: number }
   // The tour's own card on the shared page: a prompt where the wearer's words will land, a hint alone, or the home card as

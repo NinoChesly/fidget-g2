@@ -2,7 +2,7 @@
 
 import type { Bubble, Person, Source } from '@fidget/shared';
 import { MENU } from './types';
-import type { Card, Chat, ChatCard, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen } from './types';
+import type { Card, Chat, ChatCard, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen, Used } from './types';
 import { calledBy, clock, dueWhen, firstName, networkName, when } from './words';
 
 export interface At { now: Date; zone: string; listen: 'always' | 'hold'; record: boolean }   // record: off the record
@@ -20,7 +20,12 @@ const NOTHING_TO_SHOW = 'Nothing to show right now.';
 const SEND_HINT = 'tap or tell me to send  ·  swipe: drop it';
 const SUGGESTED_FROM = 'My suggestion.';
 const SUGGESTED = `${SUGGESTED_FROM} Not sent yet.`;
-const ABOVE_LEVEL: Level = 2;   // their message above a draft: a card at rest, as the chat look's other cards   // the home card when no answer is coming
+// The wearer said something about the waiting draft that may mean send as well as drop: the lens asks, and a tap or a swipe answers.
+const UNSURE = 'Send it, or drop it?';
+const UNSURE_HINT = `tap: send${DOT}swipe: drop it`;
+const ABOVE_LEVEL: Level = 2;   // their message above a draft: a card at rest, as the chat look's other cards
+const FROM_ROOM = 360;          // the line that says where a draft's facts came from never reaches Fidget's corner (x 376)
+const TALL = 3;                 // the lines a new message's card gives its message, which a reply typed under it keeps
 const HUSHED = 'quiet for five minutes';                 // a whisper swiped away
 const FORGOTTEN = 'forgotten';                           // a promise swiped away
 
@@ -40,8 +45,13 @@ interface Copy {
   chat?: Chat;
   lead?: Line;
   bars?: boolean;
-  above?: Bubble;   // the message of theirs the words answer
+  above?: AboveCopy;   // the messages of theirs the words answer
+  stamp?: Line;        // a new message's time, right under its card while the words are empty
+  whole?: true;        // it comes whole with a page of its own
 }
+
+/** The messages of theirs a card's words answer: the newest, the earlier ones oldest first, and how it is lit. */
+interface AboveCopy { message: Bubble; more?: Bubble[]; tall?: true; level?: Level; border?: number }
 
 const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> = {
   chesly_key: ['Not set up', "Fidget can't read your messages.", 'Open Fidget on your phone.'],
@@ -54,9 +64,40 @@ const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> =
   offline: ['No connection', 'Fidget is waiting for the network.', 'Nothing is lost.'],
 };
 
-/** `{ above }` for a card that shows the message its words answer, or nothing. */
-function answering(message: Bubble | undefined): { above?: Bubble } {
-  return message === undefined ? {} : { above: message };
+/** `{ above }` for a card that shows the messages its words answer (the newest, and earlier ones oldest first), or nothing. */
+function answering(message: Bubble | undefined, more?: Bubble[], tall?: true): { above?: AboveCopy } {
+  if (message === undefined) return {};
+  return { above: { message, ...(more !== undefined && more.length > 0 ? { more } : {}), ...(tall === true ? { tall } : {}) } };
+}
+
+/** Whose messages he is looking in, as the line under a catch or a new message says it: `looking in Leo's messages…`. */
+function lookingIn(name: string): string {
+  const first = firstName(name);
+  return `${CORNER}${first === '' ? 'looking in your other chats…' : `looking in ${first}'s messages…`}`;
+}
+
+/** A list as it is said: 'Leo', 'Leo and Sophia', 'Leo, Sophia and Mia'. */
+function both(items: string[]): string {
+  return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+/**
+ * Where a draft's facts came from, as one corner line in the lens's grammar: `└  from Leo, Discord` for one person (with
+ * each network their messages were on), `└  from Leo and Sophia` for more, whose networks would crowd Fidget's corner.
+ */
+function fromLine(uses: Used[] | undefined): Line {
+  const people = new Map<string, string[]>();
+  for (const u of uses ?? []) {
+    const name = firstName(u.from);
+    const nets = people.get(name) ?? [];
+    const net = networkName(u.network);
+    if (!nets.includes(net)) nets.push(net);
+    people.set(name, nets);
+  }
+  if (people.size === 0) return line('', 0);
+  const [[name, nets]] = [...people];
+  const named = people.size === 1 ? `${name}, ${both(nets)}` : both([...people.keys()]);
+  return { ...line(`${CORNER}from ${named}`, 1), room: FROM_ROOM };
 }
 
 function line(text: string, level: Level, flash?: number): Line {
@@ -97,16 +138,18 @@ function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
     if (thinking) under = line(`${CORNER}thinking…`, 2);
   } else if (p === null) {
     if (card.step === 'finding') under = line(`${CORNER}finding them…`, 2);
+    else if (card.step === 'looking') under = line(lookingIn(card.looking ?? ''), 2);
     else if (card.kind === 'ask' && card.step !== null) under = line(`${CORNER}looking through your chats…`, 2);
     if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
   } else {
     under = line(`${CORNER}${calledBy(p)}, on ${networkName(p.network)}`, 1);
-    if (card.step === 'reading') step = line(`${CORNER}looking in ${networkName(p.network)}…`, 2);
+    if (card.step === 'looking') step = line(lookingIn(card.looking ?? ''), 2);
+    else if (card.step === 'reading') step = line(`${CORNER}looking in ${networkName(p.network)}…`, 2);
     else if (card.step === 'further') step = line(`${CORNER}looking further back…`, 2);
     else if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
   }
   const right = p === null ? '' : networkName(p.network);
-  return { title, mark, right: line(right, 1, 300), words: card.heard, wordsLevel: 4, pace: 0, under, step, ...answering(card.reply?.message) };
+  return { title, mark, right: line(right, 1, 300), words: card.heard, wordsLevel: 4, pace: 0, under, step, ...answering(card.reply?.message, card.reply?.more, card.reply?.tall) };
 }
 
 /**
@@ -145,10 +188,22 @@ function homeCopy(card: Extract<Card, { k: 'home' }>, at: At): Copy {
   }
 }
 
-/** A new message as a card in the chat look: bright on three lines, or dim on two under its gist. */
+/**
+ * A new message as a card in the chat look: bright on three lines, or dim on two under its gist. A short one that a reply
+ * he suggests may come under is laid out as the reply look's card (bright, on up to three lines, its time under it), so
+ * the reply turns it into the reply look with text writes alone: no page, no blink.
+ */
 function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
   const gist = card.gist === null ? '' : plain(card.gist);
   const lit = gist === '';
+  const hint = `${at.listen === 'hold' ? 'hold to answer' : 'say your answer'}${DOT}swipe: later`;
+  if (lit && card.suggest === true) {
+    return {
+      title: calledBy(card.person), mark: 'bubble', right: net(card.person), words: '', wordsLevel: 0, pace: 0, hint,
+      above: { message: card.message, tall: true, level: 4, border: DIM_BORDER }, stamp: line(clock(card.message.at, at.zone), 1), whole: true,
+      ...(card.looking === undefined ? {} : { under: line(lookingIn(card.looking), 2) }),
+    };
+  }
   const chat: Chat = {
     cards: [{ text: plain(card.message.text), mine: false, level: lit ? 4 : 2, border: lit ? BRIGHT_BORDER : DIM_BORDER, lines: lit ? SOURCE_LINES : GIST_LINES, keep: 1 }],
     source: 0,
@@ -157,7 +212,7 @@ function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
   return {
     title: calledBy(card.person), mark: 'bubble', right: net(card.person), words: gist, wordsLevel: lit ? 0 : 4, pace: 0,
     // Only a held line is heard in hold to talk only. Off the record no new message comes (the server keeps it until then).
-    hint: `${at.listen === 'hold' ? 'hold to answer' : 'say your answer'}${DOT}swipe: later`, chat,
+    hint, chat,
   };
 }
 
@@ -179,13 +234,19 @@ function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
 
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
   const others = card.person.others > 0;
-  const base = { title: `To ${calledBy(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED, ...answering(card.answers) };
+  // Where its facts came from stands on the row under the line under its words, so that line stays where it is on every draft.
+  const base = {
+    title: `To ${calledBy(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED,
+    ...answering(card.answers, card.more, card.tall), step: fromLine(card.uses),
+  };
   // Words he suggested say so; the wearer's own say only that they are not sent yet.
   const mine = card.suggested === true ? SUGGESTED : 'Not sent yet.';
   switch (card.state) {
     case 'writing':
-      return base;
+      // While he looks in someone else's chat for it, the line under the words says whose.
+      return card.looking === undefined ? base : { ...base, under: line(lookingIn(card.looking), 2) };
     case 'waiting':
+      if (card.unsure === true) return { ...base, under: line(UNSURE, 4), hint: UNSURE_HINT };
       return others
         ? { ...base, under: line(`${card.suggested === true ? SUGGESTED_FROM : 'Not sent yet.'} Swipe up for another chat.`, 2), hint: `tap: send${DOT}down: drop it` }
         : { ...base, under: line(mine, 2), hint: SEND_HINT };
@@ -251,7 +312,7 @@ function dueCopy(card: Extract<Card, { k: 'due' }>, at: At): Copy {
 }
 
 function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
-  const base = { words: card.text, wordsLevel: 2 as const, pace: 0, right: card.person === null ? line('', 0) : net(card.person), ...answering(card.answers) };
+  const base = { words: card.text, wordsLevel: 2 as const, pace: 0, right: card.person === null ? line('', 0) : net(card.person), ...answering(card.answers, card.more, card.tall), step: fromLine(card.uses) };
   switch (card.why) {
     case 'scratched':
       return { ...base, title: 'Scratched', mark: 'bubble', markLevel: 1, under: line('Gone. Nothing was sent.', 4) };
@@ -278,13 +339,13 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       const under = card.sample ? 'Sample inbox. No real message was sent.' : time === '' ? tally : `${time}. ${tally}`;
       return {
         title: `Sent to ${firstName(card.person.name)}`, mark: 'sent', right: net(card.person),
-        words: card.text, wordsLevel: 2, pace: 0, under: line(under, 2, 2000), ...answering(card.answers),
+        words: card.text, wordsLevel: 2, pace: 0, under: line(under, 2, 2000), ...answering(card.answers, card.more, card.tall), step: fromLine(card.uses),
       };
     }
     case 'failed':
       return {
         title: card.certain ? 'Not sent' : 'Not sure', mark: 'bubble', right: net(card.person), words: card.text, wordsLevel: 2, pace: 0,
-        under: line(card.certain ? 'It did not go. Say it again.' : 'It may have gone. Check the chat.', 4), hint: 'swipe: close', ...answering(card.answers),
+        under: line(card.certain ? 'It did not go. Say it again.' : 'It may have gone. Check the chat.', 4), hint: 'swipe: close', ...answering(card.answers, card.more, card.tall), step: fromLine(card.uses),
       };
     case 'answer': {
       const base = { title: 'Found it', mark: 'bulb' as const, words: card.text, wordsLevel: 4 as const, pace: TYPED };
@@ -365,6 +426,15 @@ function darkFor(at: Pick<At, 'listen' | 'record'>): Screen {
 /** The dark lens: every line empty, no Fidget, and the menu of an always-listening wearer who is on the record. */
 export const DARK: Screen = darkFor({ listen: 'always', record: false });
 
+/** Their messages above the words as the lens lays them: the newest, the earlier ones, and the most lines one message takes. */
+function aboveOf(a: AboveCopy): NonNullable<Screen['above']> {
+  const more = (a.more ?? []).map((b) => plain(b.text)).filter((t) => t !== '');
+  return {
+    text: plain(a.message.text), level: a.level ?? ABOVE_LEVEL, border: a.border ?? DIM_BORDER,
+    ...(more.length > 0 ? { more } : {}), ...(a.tall === true ? { most: TALL } : {}),
+  };
+}
+
 /** One level dimmer, but never below 1: level 0 may vanish on glasses. */
 const dimmer = (level: Level): Level => Math.max(1, level - 1) as Level;
 
@@ -387,6 +457,8 @@ function leaving(s: Screen): Screen {
     fidget: s.fidget && { ...s.fidget, dim: 1 },
     ...(chat === undefined ? {} : { chat }),
     ...(s.lead === undefined ? {} : { lead: down(s.lead) }),
+    ...(s.above === undefined ? {} : { above: { ...s.above, level: dimmer(s.above.level) } }),
+    ...(s.stamp === undefined ? {} : { stamp: down(s.stamp) }),
     leaving: true,
   };
 }
@@ -415,7 +487,9 @@ export function screenFor(card: Card, at: At): Screen {
     ...(c.chat === undefined ? {} : { chat: c.chat }),
     ...(c.lead === undefined ? {} : { lead: c.lead }),
     ...(c.bars === true ? { bars: [1, 1, 1] as [Level, Level, Level] } : {}),
-    ...(c.above === undefined ? {} : { above: { text: plain(c.above.text), level: ABOVE_LEVEL, border: DIM_BORDER } }),
+    ...(c.above === undefined ? {} : { above: aboveOf(c.above) }),
+    ...(c.stamp === undefined ? {} : { stamp: c.stamp }),
+    ...(c.whole === true ? { whole: true as const } : {}),
     ...(card.k === 'failed' ? { pulse: true as const } : {}),
     ...(streaming(card) ? { streaming: true as const } : {}),
     ...(card.k === 'whisper' || (card.k === 'pledge' && !card.asked) ? { quiet: true as const } : {}),

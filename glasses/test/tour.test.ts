@@ -270,7 +270,7 @@ describe('how the tour starts', () => {
     expect(w.step()).toBe('G1');
     w.clock.advance(1);
     expect(w.step()).toBe('G2');
-    expect(w.hellos.at(-1)).toEqual({ mode: 'sample', listen: 'always', zone: 'UTC', arrived: true });
+    expect(w.hellos.at(-1)).toEqual({ mode: 'sample', listen: 'always', zone: 'UTC', arrived: true, suggest: false });
     expect(w.store.get('fidget.tour')).toBe('skipped');
     expect(w.screen()).toBe('watch');
   });
@@ -1022,7 +1022,7 @@ describe('nothing real is sent', () => {
       expect(w.sends()).toEqual([{ t: 'send', draft: 'd1' }, { t: 'send', draft: 'd2' }]);
       expect(w.written.filter((m) => m.t === 'hush')).toEqual([]);
       // every send went over a session that the tour had put on the sample inbox
-      expect(w.hellos.slice(0, 1)).toEqual([{ mode: 'sample', listen: 'always', zone: 'UTC', arrived: true }]);
+      expect(w.hellos.slice(0, 1)).toEqual([{ mode: 'sample', listen: 'always', zone: 'UTC', arrived: true, suggest: false }]);
       expect(w.hellos.at(-1)).toMatchObject({ mode: 'account', cheslyKey: KEY });
       expect([...w.store.keys()].filter((k) => k.startsWith('fidget.trail') || k.startsWith('fidget.sent'))).toEqual([]);
       expect(w.view()).toBeNull();
