@@ -313,11 +313,7 @@ async function main(): Promise<void> {
       await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => ears.frame(frame, 'self'), clock);
     },
     pick: ctl.setPicked,
-    // A scene the server cannot play yet: its events go where the server's go, and the clock moves on as the scene says.
-    feed(e) {
-      if (!touring.event(e)) ctl.event(e);
-    },
-    later: (ms) => clock.shift(ms),
+    later: (ms) => clock.shift(ms),   // a scene of promises moves the clock on to when they are due
     ready: () => ready,
     record: () => ctl.at().record,
     setRecord: ctl.setRecord,

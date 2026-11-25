@@ -319,34 +319,24 @@ describe('runScript', () => {
   });
 });
 
-describe('server events and the clock, for a scene the server cannot play yet', () => {
-  it('feeds a server event as it is, or made at the moment it plays, and moves the clock on', async () => {
+describe('the clock, for a scene of promises', () => {
+  it('moves the clock on', async () => {
     const clock = fakeClock(5000);
-    const fake = fakeHost(clock);
-    const fed: ServerEvent[] = [];
     const moved: number[] = [];
-    const host = { ...fake.host, feed: (e: ServerEvent) => void fed.push(e), later: (ms: number) => void moved.push(ms) };
-    const steps: Step[] = [
-      { feed: { t: 'pledging', said: 'x' } }, { rest: 100 },
-      { feed: (now: number) => ({ t: 'words', text: String(now) }) },
-      { later: 3_600_000 },
-    ];
+    const host = { ...fakeHost(clock).host, later: (ms: number) => void moved.push(ms) };
     let result: boolean | null = null;
-    void runScript(steps, host, clock, () => {}, 'promises').then((r) => (result = r));
+    void runScript([{ rest: 100 }, { later: 3_600_000 }], host, clock, () => {}, 'promises').then((r) => (result = r));
     await run(clock, 200);
-    expect(fed).toEqual([{ t: 'pledging', said: 'x' }, { t: 'words', text: '5100' }]);
     expect(moved).toEqual([3_600_000]);
     expect(result).toBe(true);
   });
 
-  it('fails a feed or a later where nothing can take it', async () => {
-    for (const step of [{ feed: { t: 'wake' } }, { later: 1000 }] as Step[]) {
-      const clock = fakeClock(0);
-      const log: string[] = [];
-      void runScript([step], fakeHost(clock).host, clock, (l) => log.push(l), 'promises');
-      await run(clock, 100);
-      expect(log.at(-1)).toBe('fidget:script failed promises 1');
-    }
+  it('fails a later where nothing can take it', async () => {
+    const clock = fakeClock(0);
+    const log: string[] = [];
+    void runScript([{ later: 1000 }], fakeHost(clock).host, clock, (l) => log.push(l), 'promises');
+    await run(clock, 100);
+    expect(log.at(-1)).toBe('fidget:script failed promises 1');
   });
 
   it('counts a promise heard once it is whole and shown, and one that is due once it is up and shown', async () => {
@@ -707,32 +697,27 @@ describe('SCRIPTS', () => {
 
   describe('promises', () => {
     const steps = SCRIPTS.promises;
-    const NOW = Date.parse('2026-11-25T10:00:00+02:00');
-    const fed = (x: Step): ServerEvent | null => ('feed' in x ? (typeof x.feed === 'function' ? x.feed(NOW) : x.feed) : null);
-    const events = steps.map(fed).filter((e): e is ServerEvent => e !== null);
-    const kept = events.flatMap((e) => (e.t === 'pledge' ? [e.pledge] : []));
+    const said = steps.flatMap((x, i) => ('say' in x ? [{ ...x, i }] : []));
+    const next = (i: number): Step => steps[i + 1];
     const at = (pred: (x: Step) => boolean, from = 0) => steps.findIndex((x, i) => i >= from && pred(x));
 
-    it('plays with fed events, rests, gestures and a moving clock alone: nothing is said to the server', () => {
-      expect(steps.every((x) => 'feed' in x || 'rest' in x || 'until' in x || 'tap' in x || 'swipe' in x || 'later' in x || 'dark' in x)).toBe(true);
+    it('is heard for real: typed lines in both voices, rests, gestures and a moving clock, and nothing typed to him', () => {
+      expect(steps.every((x) => 'say' in x || 'rest' in x || 'until' in x || 'dark' in x || 'tap' in x || 'swipe' in x || 'later' in x)).toBe(true);
+      expect(said.every((x) => x.heard === true && x.who !== undefined)).toBe(true);
+      expect(said.some((x) => x.who === 'other')).toBe(true);
+      expect(said.some((x) => /fidget/i.test(x.say))).toBe(false);
     });
 
-    it('hears each promise in order: pledging, its words growing, then the promise', () => {
-      const t = events.map((e) => e.t).filter((x) => x === 'pledging' || x === 'pledge');
-      expect(t.length).toBeGreaterThanOrEqual(6);
-      for (let i = 0; i < t.length; i += 2) expect([t[i], t[i + 1]]).toEqual(['pledging', 'pledge']);
-      events.forEach((e, i) => {
-        if (e.t !== 'pledge') return;
-        const words = events.slice(0, i).reverse();
-        const lastWords = words.find((w) => w.t === 'words');
-        expect(lastWords).toEqual({ t: 'words', text: e.pledge.text });
-      });
-    });
-
-    it('the wearer promises a friend something with a time, and a friend promises the wearer, someone the inbox has', () => {
-      expect(kept.some((p) => p.mine && p.due !== null && p.name !== null)).toBe(true);
-      expect(kept.some((p) => !p.mine && p.person !== null && p.due !== null)).toBe(true);
-      expect(new Set(kept.map((p) => p.id)).size).toBe(kept.length);
+    it('waits for each promise whole, and for a dark lens after a line that is none', () => {
+      const kept = said.filter((x) => 'until' in next(x.i));
+      expect(kept.length).toBeGreaterThanOrEqual(3);
+      for (const x of kept) expect(next(x.i)).toEqual({ until: 'pledge' });
+      for (const x of said.filter((y) => !kept.includes(y))) expect(next(x.i)).toMatchObject({ dark: expect.any(Number) });
+      // only the wearer's lines are kept in this scene, one of them about someone the inbox has
+      expect(kept.every((x) => x.who === 'self')).toBe(true);
+      expect(kept.some((x) => /\bLeo\b/.test(x.say))).toBe(true);
+      // and one line only sounds like a promise
+      expect(said.some((x) => x.who === 'self' && /^I'll /.test(x.say) && 'dark' in next(x.i))).toBe(true);
     });
 
     it('a swipe forgets one, right after it is whole', () => {
@@ -749,10 +734,20 @@ describe('SCRIPTS', () => {
       const nudge = at((x) => 'tap' in x, second);
       expect(steps.slice(second, nudge)).toContainEqual({ until: 'due' });
       const after = steps.slice(nudge + 1);
-      expect(after.map(fed).some((e) => e?.t === 'draft')).toBe(true);
       expect(after).toContainEqual({ until: 'draft' });
       expect(after.some((x) => 'tap' in x)).toBe(false);
+      expect(after.some((x) => 'swipe' in x)).toBe(true);
       expect(steps.some((x) => 'until' in x && x.until === 'sent')).toBe(false);
+    });
+
+    it('moves the clock only on a dark lens, and far enough for each promise whatever the hour it is played at', () => {
+      const moves = steps.flatMap((x, i) => ('later' in x ? [{ ms: x.later, i }] : []));
+      expect(moves).toHaveLength(2);
+      for (const m of moves) expect(steps.slice(0, m.i).filter((x) => 'until' in x).at(-1)).toEqual({ until: 'dark' });
+      // an hour for the first, and two hours in all for the second: both said as a time from now, so no hour of the day matters
+      expect(moves[0].ms).toBeGreaterThan(3_600_000);
+      expect(moves[0].ms + moves[1].ms).toBeGreaterThan(2 * 3_600_000);
+      expect(said.filter((x) => /\bin (an hour|two hours)\b/.test(x.say))).toHaveLength(2);
     });
   });
 
