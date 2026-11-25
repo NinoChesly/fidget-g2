@@ -452,12 +452,26 @@ function aroundLines(talk: PromptTalk[] | undefined): string[] {
   return ['', 'Said around the wearer just before, oldest first:', ...talk.map((l) => `- ${l.who === 'wearer' ? 'the wearer' : 'someone with the wearer'}: ${quoted(l.text)}`)];
 }
 
+/**
+ * A new message nobody asked about: it gets a reply only when it wants one and the chat or the talk holds it. The reply takes up that
+ * message, since the lens shows it alone above the reply, and says in its own words what else it answers. The message is the newest
+ * of theirs in the chat, which is the one the turn reads as the message that came.
+ */
+function arrivedLines(job: Extract<WriteJob, { kind: 'reply' }>): string[] {
+  const at = job.chat.findLastIndex((m) => !m.mine);
+  return [
+    `A new message from ${quoted(job.to)} just came in, and nobody asked you to answer it.${at < 0 ? '' : ` It is number ${at + 1} in the chat below.`}`,
+    'Suggest a reply only when their message wants one and the chat or the talk gives what it needs. A message that only closes the exchange, such as an okay, a thanks or a goodbye, wants none, unless the talk or the chat holds something they should hear from the wearer now and the chat does not show it was already said. Otherwise reply exactly: Nothing to suggest.',
+    'News or a promise that asks the wearer nothing, such as a booking made or something they will send, wants a reply only to pass on what they should hear from the wearer now: something said in the talk, or the answer to a question of theirs still open that the chat, the talk or a look gives.',
+    'A reply you suggest takes up their new message: it answers it, and for news or a promise, a thanks or an okay is enough. When it cannot take it up, reply exactly: Nothing to suggest.',
+    'It may also answer what is still open in their older messages. The lens shows only their new message above the reply, so the reply then says in its own words what it answers, as in: And for Friday, I\'ll bring the cake.',
+    'Start with the answers line, and write no reasoning and no note: when you look, look right after that line.',
+  ];
+}
+
 function replyUser(job: Extract<WriteJob, { kind: 'reply' }>, zone: string): string {
   return [
-    // decides-more: a new message nobody asked about gets a reply only when it wants one and the chat or the talk holds it.
-    job.arrived
-      ? `A new message from ${quoted(job.to)} just came in, and nobody asked you to answer it. Suggest a reply only when their message wants one and the chat or the talk gives what it needs. A message that only closes the exchange, such as an okay, a thanks or a goodbye, wants none, unless the talk or the chat holds something they should hear from the wearer now and the chat does not show it was already said. Otherwise reply exactly: Nothing to suggest.`
-      : `The wearer asked: ${quoted(job.said)}`,
+    ...(job.arrived ? arrivedLines(job) : [`The wearer asked: ${quoted(job.said)}`]),
     `It is now ${today(job.now, zone)}.`,
     '',
     `The chat with ${quoted(job.to)} on ${job.network} as it stands, oldest first, numbered:`,

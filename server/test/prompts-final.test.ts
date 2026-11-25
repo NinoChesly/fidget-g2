@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { systemFor } from '../src/writer/prompts';
+import { Turn, type TurnDeps } from '../src/engine/turn';
+import { systemFor, userFor, type PromptMessage, type WriteJob } from '../src/writer/prompts';
+import { NAMES, NOW, ZONE, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter } from './fakes';
 
 /** Every sentence the writers are told, for checking the copy rules over all of them. */
 const KINDS = ['ask', 'tell', 'reply', 'summary', 'inbox', 'gist', 'chat', 'whisper', 'pledge', 'promises', 'nudge', 'confirm'] as const;
@@ -22,6 +24,67 @@ describe('the reply writer answers what they asked', () => {
   it('keeps the rules it had: their open messages newest first, and the wearer\'s words passed on first', () => {
     expect(s).toContain('Answer what is still open in their messages: what they asked or told the wearer that the wearer has not answered yet, their newest first');
     expect(s).toContain('When the wearer said something in the talk just before asking that is for them, the reply passes it on first, in their words.');
+  });
+});
+
+describe('the reply to a new message nobody asked about', () => {
+  const CHAT: PromptMessage[] = [
+    { from: 'Leo Salminen', text: 'What are you bringing on Sunday?', at: '2026-11-24T07:00:00Z', mine: false },
+    { from: 'You', text: 'Not sure yet', at: '2026-11-24T07:05:00Z', mine: true },
+    { from: 'Leo Salminen', text: 'Where are you meeting Jonas before the match?', at: '2026-11-24T15:55:00Z', mine: false },
+  ];
+  const REPLY: Extract<WriteJob, { kind: 'reply' }> = {
+    kind: 'reply', said: '', to: 'Leo Salminen', network: 'discord', chat: CHAT, talk: [], now: '2026-11-24T16:00:00Z', arrived: true,
+  };
+  const u = userFor(REPLY, 'UTC');
+
+  it('names their new message by its number in the chat, the newest of theirs', () => {
+    expect(u).toContain('A new message from «Leo Salminen» just came in, and nobody asked you to answer it. It is number 3 in the chat below.');
+    expect(u).toContain('3. «Leo Salminen», Tue, 24 Nov 2026, 15:55: «Where are you meeting Jonas before the match?»');
+    // A message of the wearer's after it does not move it: it is still the newest of theirs.
+    const after = userFor({ ...REPLY, chat: [...CHAT, { from: 'You', text: 'One sec', at: '2026-11-24T15:56:00Z', mine: true }] }, 'UTC');
+    expect(after).toContain('It is number 3 in the chat below.');
+  });
+
+  it('keeps when a message wants a reply, and adds that news or a promise wants one only to pass something on', () => {
+    expect(u).toContain('Suggest a reply only when their message wants one and the chat or the talk gives what it needs.');
+    expect(u).toContain('A message that only closes the exchange, such as an okay, a thanks or a goodbye, wants none');
+    expect(u).toContain('Otherwise reply exactly: Nothing to suggest.');
+    expect(u).toContain('News or a promise that asks the wearer nothing, such as a booking made or something they will send, wants a reply only to pass on what they should hear from the wearer now: something said in the talk, or the answer to a question of theirs still open that the chat, the talk or a look gives.');
+  });
+
+  it('takes up the message that just came, or says Nothing to suggest', () => {
+    expect(u).toContain('A reply you suggest takes up their new message: it answers it, and for news or a promise, a thanks or an okay is enough. When it cannot take it up, reply exactly: Nothing to suggest.');
+  });
+
+  it('says in its own words what else it answers, since the lens shows only the new message above it', () => {
+    expect(u).toContain('It may also answer what is still open in their older messages. The lens shows only their new message above the reply, so the reply then says in its own words what it answers, as in: And for Friday, I\'ll bring the cake.');
+  });
+
+  it('starts with its answers line, with no reasoning, and looks right after that line', () => {
+    expect(u).toContain('Start with the answers line, and write no reasoning and no note: when you look, look right after that line.');
+  });
+
+  it('none of it reaches a reply the wearer asked for', () => {
+    const asked = userFor({ ...REPLY, said: 'Reply to Leo.', arrived: undefined }, 'UTC');
+    expect(asked).toContain('The wearer asked: «Reply to Leo.»');
+    for (const part of ['nobody asked you', 'in the chat below', 'News or a promise', 'takes up their new message', 'The lens shows only', 'Start with the answers line']) expect(asked).not.toContain(part);
+  });
+
+  it('a new message in a session: the number its writer is told is the message that came', async () => {
+    const ARRIVED = 'I got us the table by the window.';
+    const { events, emit } = recorder();
+    const writer = scriptedWriter({ words: ['Nothing to suggest.'], steps: [{ head: ['answers', 'none'] }] });
+    const inbox = recordingInbox(() => NOW, { plant: { chat: 's_mia', text: ARRIVED } });
+    const deps: TurnDeps = { inbox, jev: scriptedJev({}), writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => 'd1' };
+    await new Turn(deps, { held: false, lens: null }).arrival(await samplePerson('s_mia'));
+    const job = writer.jobs[0];
+    expect(job).toMatchObject({ kind: 'reply', arrived: true });
+    if (job.kind !== 'reply') throw new Error('not a reply');
+    const n = Number(/It is number (\d+) in the chat below\./.exec(userFor(job, ZONE))?.[1]);
+    expect(job.chat[n - 1]).toMatchObject({ text: ARRIVED, mine: false });
+    // Nothing to suggest: nothing at all goes out.
+    expect(events).toEqual([]);
   });
 });
 
