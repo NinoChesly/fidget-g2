@@ -1008,7 +1008,9 @@ export class Turn {
   }
 
   private write(job: WriteJob): Promise<WriteResult> {
-    return this.deps.writer.write(job, (soFar) => this.emit({ t: 'words', text: soFar }), this.ctrl.signal);
+    // decides-more: the reply he suggests for a new message nobody asked about says so to its writer.
+    const told = this.unasked && job.kind === 'reply' ? { ...job, arrived: true as const } : job;
+    return this.deps.writer.write(told, (soFar) => this.emit({ t: 'words', text: soFar }), this.ctrl.signal);
   }
 
   /** Sends an answer, and keeps it for a line that may follow on from it. */

@@ -22,7 +22,8 @@ export type WriteJob =
   // recent: oldest first, at most 6; draft: the message that waits, which the wearer changes; talk: the talk of the last 90 seconds, oldest first
   | { kind: 'tell'; said: string; to: string; network: string; recent: PromptMessage[]; draft?: string; talk?: PromptTalk[] }
   // A reply asked for with nothing said about what to say. chat: its last six messages, oldest first; talk: the last 90 seconds, oldest first.
-  | { kind: 'reply'; said: string; to: string; network: string; chat: PromptMessage[]; talk: PromptTalk[]; now: string }
+  // arrived: their new message just came in and nobody asked (decides-more): `said` is then empty, and the reply only when it is wanted.
+  | { kind: 'reply'; said: string; to: string; network: string; chat: PromptMessage[]; talk: PromptTalk[]; now: string; arrived?: true }
   | { kind: 'summary'; question: string; who: string; network: string; now: string; messages: PromptMessage[]; overheard?: boolean }   // oldest first
   | { kind: 'inbox'; question: string; now: string; chats: PromptChat[]; before?: PromptBefore; overheard?: boolean }   // the most recent chat first
   | { kind: 'gist'; who: string; network: string; text: string }                                  // a long new message, for the line above it
@@ -364,7 +365,10 @@ function aroundLines(talk: PromptTalk[] | undefined): string[] {
 
 function replyUser(job: Extract<WriteJob, { kind: 'reply' }>, zone: string): string {
   return [
-    `The wearer asked: ${quoted(job.said)}`,
+    // decides-more: a new message nobody asked about gets a reply only when it wants one and the chat or the talk holds it.
+    job.arrived
+      ? `A new message from ${quoted(job.to)} just came in, and nobody asked you to answer it. Suggest a reply only when their message wants one and the chat or the talk gives what it needs; a message that closes the exchange, such as an okay, a thanks or a goodbye, wants none; otherwise reply exactly: Nothing to suggest.`
+      : `The wearer asked: ${quoted(job.said)}`,
     `It is now ${today(job.now, zone)}.`,
     '',
     `The chat with ${quoted(job.to)} on ${job.network}, its last messages, oldest first:`,

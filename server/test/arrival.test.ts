@@ -67,6 +67,7 @@ describe('a new message with its reply ready', () => {
     expect(at).toBeGreaterThanOrEqual(0);
     expect(s.replies()).toHaveLength(1);
     expect(JSON.stringify(s.replies()[0])).toContain(ARRIVAL);
+    expect(JSON.stringify(s.replies()[0])).toContain('just came in, and nobody asked you to answer it');
     const after = s.events.slice(at + 1);
     expect(kinds(after).filter((k) => k !== 'words')).toEqual(['replying', 'draft']);
     expect(after[0]).toEqual({ t: 'replying', person: MIA, message: expect.objectContaining({ text: ARRIVAL, mine: false }) });

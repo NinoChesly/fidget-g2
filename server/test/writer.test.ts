@@ -853,6 +853,16 @@ describe('a reply he suggests', () => {
     expect(s).not.toContain('said nothing about what to say');
   });
 
+  it('for a new message nobody asked about, says so in place of the line, and that a message that wants no reply gets none', () => {
+    const u = userFor({ ...REPLY, said: '', arrived: true }, 'UTC');
+    expect(u).not.toContain('The wearer asked');
+    expect(u).toContain('A new message from «Mia Korhonen» just came in, and nobody asked you to answer it.');
+    expect(u).toContain('Suggest a reply only when their message wants one and the chat or the talk gives what it needs');
+    expect(u).toContain('otherwise reply exactly: Nothing to suggest.');
+    expect(u).toContain('- «Mia Korhonen», Tue, 24 Nov 2026, 15:48: «Are you on your way?»');
+    expect(userFor(REPLY, 'UTC')).not.toContain('nobody asked you');
+  });
+
   it('quotes the line, the chat with who wrote each and when, the talk by voice, and the time', () => {
     const u = userFor(REPLY, 'UTC');
     expect(u).toContain('The wearer asked: «Reply to Mia.»');

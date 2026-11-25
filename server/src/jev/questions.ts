@@ -11,8 +11,9 @@ export { quoted } from '../quote';
 // answerable, same_talk and follows were tuned on the conversation bench's tuning half (bench/README.md); pledge, and pledge_talk
 // (how sure the judge must be that another voice's promise may be in the wearer's conversation: under same_talk's own bar, since
 // the writer then reads whether it was said to the wearer), and pledge_tied (under it, the writer keeps another voice's promise
-// only when it is tied to the talk), on the promises bench's.
-export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8, own_reply: 0.6, about_draft: 0.6 } as const;
+// only when it is tied to the talk), on the promises bench's. own_reply and about_draft were found by probing the judge alone,
+// each line four times (bench/README.md, "A new message with its reply ready, and follow-ups that know what they do not know").
+export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8, own_reply: 0.4, about_draft: 0.6 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
 /** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, none of the viewer's messages, or their promises. */
@@ -432,10 +433,10 @@ function ownReplyQuestion(own: { name: string; text: string; draft: string }): J
   const who = quoted(own.name);
   return {
     type: 'noul',
-    instructions: `A new message from ${who} is on the viewer's lens: ${quoted(own.text)}. Under it waits a reply the assistant suggested, which the viewer has not sent: ${quoted(own.draft)}. Is the line the viewer's own answer to ${who}, words of their own for ${who} to read in place of the suggestion?`,
+    instructions: `A new message from ${who} is on the viewer's lens: ${quoted(own.text)}. Under it waits a reply the assistant suggested on its own, not sent: ${quoted(own.draft)}. Does the line give the viewer's own answer to ${who}, to go in place of the suggestion: the reply itself, spoken as ${who} will read it, or what to tell ${who}?`,
     criteria: {
-      true: `The viewer answers ${who} themselves, in their own words, as a reply to the message would, even with no name, as in "Ha, I owe you one", "No, Friday suits me better" or "Order without me, I'll be late".`,
-      false: 'An instruction to the assistant about the suggested reply (send it, drop it, make it shorter, add or take out something), a question about it, a remark or a question to someone nearby, thinking aloud, or anything else.',
+      true: `The line is the viewer's own answer to ${who}, whatever it says and even when it differs from the suggestion: the reply in their own words, as in "Running late, grab us a table!" or "Ha, not this time, I'm swamped", or what to tell ${who}, as in "Tell her I'm nearly at the harbour".`,
+      false: 'The line tells the assistant what to do with the suggested reply: send it, drop it, or change it (make it shorter or warmer, add something to it, take something out, change a time or a word); or it is a question, a remark or a question to someone nearby, thinking aloud, or anything else.',
     },
   };
 }
