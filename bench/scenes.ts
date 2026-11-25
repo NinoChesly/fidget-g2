@@ -1507,6 +1507,38 @@ function decidesPromises(): Scene[] {
   ];
 }
 
+// ---------- last-rules: the jobs of the last word rules, now a model's reading ----------
+// edits: beside a waiting draft, a new message to someone (written) and a line that tells of what someone said (dark, even when it
+// names someone): the judge's new_message, in place of a match of the line's words against names. Whose promise it is (the
+// writer's owed: line) was measured with five more promise lines in the tuning run only (bench/README.md, "The last word rules"):
+// balancing them with held-back lines would have needed a held-back run of promises that did not fit this part's budget.
+
+const LAST_EDITS_TUNE: SceneLine[][] = [
+  [me('Tell Mia the oven timer is broken.', draft(MIA, 'timer')), me('Tell Jonas the match starts at seven.', draft(JONAS, ['seven', '7']))],
+  [me('Text Anna that the plumber came.', draft(ANNA, 'plumber')), me('Text Leo that I found his scarf.', draft(LEO, 'scarf'))],
+  [me('Tell Sophia the parcel came today.', draft(SOPHIA, 'parcel')), me('Leo told me to ask Anna about it.', NEITHER)],
+  [me('Tell Leo the heating is back on.', draft(LEO, 'heating')), me('Jonas said to text him on Monday.', NEITHER)],
+  [me('Tell Jonas the paint is dry.', draft(JONAS, 'paint')), me('My brother says I should just send it.', NEITHER)],
+  [me("Tell Anna I'm at the pharmacy.", draft(ANNA, 'pharmacy')), me('Ask Mia if she can feed the cat tonight.', draft(MIA, 'cat'))],
+];
+
+const LAST_EDITS_HELD: SceneLine[][] = [
+  [me('Tell Jonas the printer needs paper.', draft(JONAS, 'paper')), me('Let Sophia know the gate code changed.', draft(SOPHIA, ['gate', 'code']))],
+  [me('Tell Mia the bakery was closed.', draft(MIA, 'bakery')), me('Anna said she wanted tulips next time.', NEITHER)],
+  [me('Tell Leo the train was cancelled.', draft(LEO, ['cancelled', 'canceled'])), me('My dad keeps telling me to text less.', NEITHER)],
+  [me('Tell Anna the dog walker is sick.', draft(ANNA, ['walker', 'sick'])), me('Message Leo that practice moved to Friday.', draft(LEO, 'friday'))],
+  [me('Tell Sophia I left the keys inside.', draft(SOPHIA, 'keys')), me('Mia texted that she might be late.', NEITHER)],
+  [me('Tell Jonas the lift is broken again.', draft(JONAS, 'lift')), me('Ask Anna whether she still has my charger.', draft(ANNA, 'charger'))],
+];
+
+function lastRules(): Scene[] {
+  const kept = (x: Scene): Scene => ({ ...x, keeps: true, lines: x.lines.map((l, i) => (i > 0 && x.lines[i - 1].expect.do === 'draft' ? { ...l, pause: Math.max(l.pause, DRAFT_MS) } : l)) });
+  return [
+    ...LAST_EDITS_TUNE.map((lines, i) => kept(scene(`edits-last${i * 2}`, 'edits', 'tune', lines))),
+    ...LAST_EDITS_HELD.map((lines, i) => kept(scene(`edits-last${i * 2 + 1}`, 'edits', 'held', lines))),
+  ];
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -1525,4 +1557,5 @@ export const SCENES: Scene[] = [
   ...decidesReply(),
   ...decidesEdits(),
   ...decidesPromises(),
+  ...lastRules(),
 ];

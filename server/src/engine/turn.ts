@@ -5,7 +5,7 @@ import type { Bubble, Person, Pledge, ServerEvent, Source } from '@fidget/shared
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
+  ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
   rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -80,7 +80,6 @@ export function toPerson(p: InboxPerson, others: number): Person {
 }
 
 const NOTHING: TurnEnd = { kind: 'nothing' };
-const QUESTION_WORDS = new Set(['what', 'when', 'where', 'which', 'who', 'did', 'does', 'do', 'is', 'are', 'was', 'how', 'has', 'have']);
 const CUT_MIN = 3;
 /** What his name alone asks, as a tap on a dark lens does, and the answer when nobody is waiting. */
 export const WAITING = { question: 'Who is waiting on me, and what do they want?', nobody: 'Nobody is waiting on you.' } as const;
@@ -106,16 +105,6 @@ class Cancelled extends Error {}
 
 function wordsOf(text: string): string[] {
   return text.trim().split(/\s+/).filter(Boolean);
-}
-
-/** Words that open a question or hold one: only then may a question about the world be caught before a person is known. */
-function asksSomething(text: string): boolean {
-  return looksLikeQuestion(text) || text.includes('?');
-}
-
-function looksLikeQuestion(text: string): boolean {
-  const first = (wordsOf(text)[0] ?? '').toLowerCase().replace(/[^\p{L}]/gu, '');
-  return text.trim().endsWith('?') || QUESTION_WORDS.has(first);
 }
 
 /** Words after the first that start with a capital letter, as written: maybe a name the list does not hold. */
@@ -239,6 +228,8 @@ export class Turn {
   private latest = '';                                     // the newest words of a line still coming in
   private checked = '';                                    // the words last asked about for a question that has ended
   private checking = false;
+  private asking = false;                                  // the judge's newest reading: the words so far are a question (last-rules)
+  private askedOf = 0;                                     // how many words that reading was of
   private cutting = false;                                 // this turn's line is a question taken early
   private gaveBack = false;
   private whispering = false;                              // the line is a whisper: its events are only whisper, words and a quiet answer
@@ -350,6 +341,7 @@ export class Turn {
     this.merge(people);
     const { answers } = await this.deps.jev.ask(lineState(text, this.deps.now(), this.deps.zone, this.start.lens), partialQuestions(people));
     if (this.cancelled || this.picked) return;
+    this.readAsks(answers.asks, wordsOf(text).length);
     const person = this.choose(people, answers.person);
     if (!person) return;
     this.picked = person;
@@ -362,23 +354,34 @@ export class Turn {
     this.checkCut();
   }
 
-  /** Once a person is known, asks whether the words so far hold a question that has ended: one call at a time, on the newest words. */
+  /** The judge's reading that the words so far are a question, kept when it is of at least as many words as the one before it. */
+  private readAsks(answer: unknown, words: number): void {
+    if (words < this.askedOf) return;
+    this.askedOf = words;
+    this.asking = (noul(answer) ?? 0) >= ASKS_BAR;
+  }
+
+  /**
+   * Asks whether the words so far are a question, and where one that has ended ends: one call at a time, on the newest words. Only
+   * what the judge reads as a question is taken early (last-rules); a message to send waits for the pause.
+   */
   private checkCut(): void {
     const cut = this.start.cut;
-    if (!cut || (!this.picked && !asksSomething(this.latest)) || this.checking || this.cancelled || this.ended || this.latest === this.checked) return;
+    if (!cut || this.checking || this.cancelled || this.ended || this.latest === this.checked) return;
     const text = this.latest;
     const words = wordsOf(text);
     if (words.length < CUT_MIN) return;
     this.checked = text;
     this.checking = true;
-    this.deps.jev.ask(lineState(text, this.deps.now(), this.deps.zone, this.start.lens), { cut: cutQuestion(words) })
+    this.deps.jev.ask(lineState(text, this.deps.now(), this.deps.zone, this.start.lens), { cut: cutQuestion(words), asks: ASKS_QUESTION })
       .then(({ answers }) => {
         if (this.cancelled || this.ended) return;
+        this.readAsks(answers.asks, words.length);
+        if (!this.asking) return;
         const k = cutOf(answers.cut, words.length);
         if (k === null) return;
         const taken = words.slice(0, k);
         const question = taken.join(' ').replace(/[\s,;:-]+$/u, '');
-        if (!looksLikeQuestion(question)) return;    // only a question is taken early: a message to send waits for the pause
         this.cutting = true;
         cut(taken, question);
       })
@@ -453,7 +456,8 @@ export class Turn {
       if (this.voice !== 'self' || this.cancelled || !(err instanceof JevError)) throw err;
       return this.deps.jev.ask(state, questions);
     });
-    if (this.picked && looksLikeQuestion(line)) {
+    // The judge read the words as a question while they came in: the chat is searched beside the judge's call.
+    if (this.picked && this.asking) {
       const chat = this.picked.chat;
       this.early = { chat, question: line, hits: kept(this.scan(chat, line)) };
     }
@@ -482,7 +486,7 @@ export class Turn {
     this.check();
     const stranger = named && this.matched.length === 0 && chosen === null;
     const act = decide({
-      ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), naming: named,
+      ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger),
       ...(follow !== null ? { sendable: around.sendable === true } : {}), ...(followup ? { followup } : {}),
     });
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxPerson } from '../src/inbox/types';
-import { SCREEN, againCheck, againKey, rewriteCheck } from '../src/jev/questions';
+import { ASKS_BAR, ASKS_QUESTION, NEW_MESSAGE_BAR, SCREEN, againCheck, againKey, rewriteCheck } from '../src/jev/questions';
 import {
   BAR, aboutOf, candidateNames, continuesQuestion, cutOf, cutQuestion, onlyName, saysName, withoutName, judgeQuestions, lineState, partialQuestions, personKey, quoted, scanQuestions, scanState, topHits,
 } from '../src/jev/questions';
@@ -52,7 +52,7 @@ describe('the questions Fidget asks Jev', () => {
 
   it('offers each person and none', () => {
     const qs = partialQuestions(PEOPLE);
-    expect(Object.keys(qs).sort()).toEqual(['for_fidget', 'person']);
+    expect(Object.keys(qs).sort()).toEqual(['asks', 'for_fidget', 'person']);
     expect(qs.person.type).toBe('choice');
     expect(Object.keys(qs.person.criteria ?? {})).toEqual([...PEOPLE.map(personKey), 'none']);
     expect((qs.person.criteria as Record<string, string>)[personKey(PEOPLE[1])]).toBe('The line means «Sofia Marin», on slack, or a name that sounds like it.');
@@ -122,6 +122,18 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.instructions).toContain('«Jonas Berg»');
     expect(q.instructions).toContain('«The meeting " moved to Friday.»');
     expect((q.criteria as Record<string, string>).true).toContain('Make it Thursday instead');
+  });
+
+  it('beside a waiting draft only, asks whether the line asks for one more message, with the draft quoted as data (last-rules)', () => {
+    expect(judgeQuestions(PEOPLE, { draft: null })).not.toHaveProperty('new_message');
+    expect(judgeQuestions(PEOPLE, {})).not.toHaveProperty('new_message');
+    const q = judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'The meeting » moved to Friday.' } }).new_message;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('«Jonas Berg»');
+    expect(q.instructions).toContain('«The meeting " moved to Friday.»');
+    // What someone said or did is not one more message: the case the old match of words against names was there for.
+    expect((q.criteria as Record<string, string>).false).toContain('telling of what someone said');
+    expect(NEW_MESSAGE_BAR).toBeGreaterThan(0);
   });
 
   it('asks whether a line follows on from the answer before it only when one went out, quoted', () => {
@@ -255,6 +267,14 @@ describe('the questions Fidget asks Jev', () => {
   });
 
   it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8 }));
+
+  it('asks whether the words so far are a question, not a message to send put as one, with examples that name nobody of the inbox (last-rules)', () => {
+    expect(ASKS_QUESTION.type).toBe('noul');
+    const c = ASKS_QUESTION.criteria as Record<string, string>;
+    expect(c.false).toContain('A message for the assistant to write or send, even one put as a question');
+    for (const name of ['Mia', 'Anna', 'Sophia', 'Jonas', 'Leo']) expect(`${ASKS_QUESTION.instructions} ${c.true} ${c.false}`).not.toContain(name);
+    expect(ASKS_BAR).toBeGreaterThan(0);
+  });
 
   it('offers the newest twenty word ends of three words or more as the end of a question, and none', () => {
     const words = 'What did Sophia say about » the venue? Anyway'.split(' ');

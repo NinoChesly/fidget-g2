@@ -1,3 +1,4 @@
+import { ASKS_BAR } from '../src/jev/questions';
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { CONFIRM_MS, Turn, type Around, type Before, type TurnDeps, type TurnStart } from '../src/engine/turn';
@@ -909,14 +910,30 @@ describe('a question caught while the wearer keeps talking', () => {
     expect(cuts).toEqual([{ words: ['What', 'did', 'Sophia', 'say', 'about', 'the', 'venue?'], question: 'What did Sophia say about the venue?' }]);
   });
 
-  it('asks nothing before a person is known, unless the words open or hold a question', async () => {
-    const { deps, jev } = rig({ ...sophia, partial: { for_fidget: 0.9, person: 'none' }, cut: { at: 'She said the venue is lovely,', p: 0.95 } });
+  it('asks the judge, with nobody known yet, whether the words are a question, and takes none it reads as no question (last-rules)', async () => {
+    // No list of question words decides whether the judge is asked: the judge reads it, in the same call as where a question ends.
+    const { deps, jev } = rig({ ...sophia, partial: { for_fidget: 0.9, person: 'none' }, cut: { at: 'She said the venue is lovely,', p: 0.95, asks: 0.2 } });
     const { cuts, cut } = cutter();
     const turn = new Turn(deps, start({ cut }));
     turn.partial('She said the venue is lovely, anyway');
-    await settle();
-    expect(cutCalls(jev)).toHaveLength(0);
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cutCalls(jev)).toHaveLength(1);
+    expect(cutCalls(jev)[0].questions).toHaveProperty('asks');
     expect(cuts).toEqual([]);
+  });
+
+  it('takes a question the judge reads as one whatever its first word, and none at the bar\'s edge under it', async () => {
+    // "Sophia's train, when does it get in?" opens with no question word: the judge's reading is what counts.
+    const at = rig({ ...sophia, cut: { at: "Sophia's train, when does it get in?", p: 0.85, asks: ASKS_BAR } });
+    const a = cutter();
+    new Turn(at.deps, start({ cut: a.cut })).partial("Sophia's train, when does it get in? Anyway, I was");
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(a.cuts.map((c) => c.question)).toEqual(["Sophia's train, when does it get in?"]);
+    const under = rig({ ...sophia, cut: { at: 'What did Sophia say about the venue?', p: 0.85, asks: ASKS_BAR - 0.01 } });
+    const b = cutter();
+    new Turn(under.deps, start({ cut: b.cut })).partial('What did Sophia say about the venue? Anyway, I was');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(b.cuts).toEqual([]);
   });
 
   it('takes a question that ends with the last word only at 0.9', async () => {
@@ -951,8 +968,8 @@ describe('a question caught while the wearer keeps talking', () => {
     expect(cutCalls(jev)).toHaveLength(2);
   });
 
-  it('takes no words that do not read as a question', async () => {
-    const { deps } = rig({ ...sophia, cut: { at: 'Sophia said the venue is lovely,', p: 0.95 } });
+  it('takes no words the judge does not read as a question', async () => {
+    const { deps } = rig({ ...sophia, cut: { at: 'Sophia said the venue is lovely,', p: 0.95, asks: 0.1 } });
     const { cuts, cut } = cutter();
     new Turn(deps, start({ cut })).partial('Sophia said the venue is lovely, I think');
     for (let i = 0; i < 5; i += 1) await settle();
@@ -1294,11 +1311,30 @@ describe('a question about the world caught while the wearer keeps talking', () 
     expect(turn.declined).toBe(false);
   });
 
-  it('asks nothing for words that do not open or hold a question', async () => {
-    const { deps, jev } = rig({ cut: { at: 'I was thinking about the moon', p: 0.95 } });
-    new Turn(deps, start({ cut: () => {} })).partial('I was thinking about the moon and then');
+  it('takes nothing of words the judge does not read as a question', async () => {
+    const { deps, jev } = rig({ cut: { at: 'I was thinking about the moon', p: 0.95, asks: 0.1 } });
+    const cuts: string[] = [];
+    new Turn(deps, start({ cut: (_w, q) => cuts.push(q) })).partial('I was thinking about the moon and then');
     for (let i = 0; i < 5; i += 1) await settle();
-    expect(jev.calls.filter((c) => 'cut' in c.questions)).toHaveLength(0);
+    expect(jev.calls.filter((c) => 'cut' in c.questions)).toHaveLength(1);
+    expect(cuts).toEqual([]);
+  });
+
+  it('searches the chat beside the judge only when the judge read the words as a question while they came in', async () => {
+    // A message to send that names someone is never searched for early: the judge read it as no question.
+    const scans = (jev: { calls: { questions: Record<string, unknown> }[] }) => jev.calls.filter((c) => 'm0' in c.questions).length;
+    const asked = rig({ partial: { for_fidget: 0.9, person: 's_sophia', asks: 0.9 }, judge: { for_fidget: 0.95, verb: 'ask', person: 's_sophia' }, words: ['At 16:42.'] });
+    const q = new Turn(asked.deps, start());
+    q.partial("When does Sophia's train");
+    for (let i = 0; i < 5; i += 1) await settle();
+    await q.final("When does Sophia's train get in?");
+    expect(scans(asked.jev)).toBe(1);
+    const told = rig({ partial: { for_fidget: 0.9, person: 's_mia', asks: 0.1 }, judge: { for_fidget: 0.95, verb: 'tell', person: 's_mia' }, words: ['On my way.'] });
+    const t = new Turn(told.deps, start());
+    t.partial('Tell Mia I am on');
+    for (let i = 0; i < 5; i += 1) await settle();
+    await t.final('Tell Mia I am on my way.');
+    expect(scans(told.jev)).toBe(0);
   });
 
   it('a question taken early that ends dark is given back', async () => {
@@ -1377,14 +1413,14 @@ describe('what the first held-back run showed', () => {
 
 describe('a promise', () => {
   // NOW is Tuesday 24 November 2026, 18:00 in Helsinki.
-  const THREE = (first: string, who: string, due: string) => `${first}\nwho: ${who}\ndue: ${due}`;
+  const THREE = (first: string, who: string, due: string, owed: 'wearer' | 'them') => `${first}\nwho: ${who}\ndue: ${due}\nowed: ${owed}`;
   const keepRig = (o: RigOptions & { open?: import('@fidget/shared').Pledge[] } = {}) => {
     const r = rig(o);
     const open = o.open ?? [];
     return { ...r, deps: { ...r.deps, pledges: () => open } };
   };
   const around = (over: Partial<Around> = {}): Around => ({ talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null, ...over });
-  const write = (first: string, who: string, due: string): WriteScript => ({ words: [first.split(' ').slice(0, 2).join(' '), first], result: { ok: true, text: THREE(first, who, due) } });
+  const write = (first: string, who: string, due: string, owed: 'wearer' | 'them' = 'them'): WriteScript => ({ words: [first.split(' ').slice(0, 2).join(' '), first], result: { ok: true, text: THREE(first, who, due, owed) } });
 
   it('overheard in the wearer\'s voice: pledging, its words, then the promise, mine, with the inbox\'s person', async () => {
     const { deps, events, writer } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Send Leo the deck by Friday.', 'Leo', '2026-11-27T09:00')] });
@@ -1407,20 +1443,32 @@ describe('a promise', () => {
   });
 
   it('in another voice: owed to the wearer, never the wearer\'s own', async () => {
-    const owed = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, same_talk: 0.9 }, writes: [write('They pay you back tomorrow.', 'none', '2026-11-25T09:00')] });
+    const owed = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, same_talk: 0.9 }, writes: [write('They pay you back tomorrow.', 'none', '2026-11-25T09:00', 'wearer')] });
     await new Turn(owed.deps, start({ voice: 'other', around: () => around({ spokeAgoMs: 1000 }) })).final("I'll pay you back tomorrow.");
     expect(owed.events.at(-1)).toMatchObject({ t: 'pledge', pledge: { text: 'They pay you back tomorrow.', mine: false, name: null, person: null, due: '2026-11-25T09:00:00+02:00' } });
     expect(owed.writer.jobs[0]).toMatchObject({ voice: 'other' });
-    // The writer put it as the wearer's own: another voice cannot give the wearer a promise to keep. The words out are closed.
-    const wrong = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, same_talk: 0.9 }, writes: [write('Pay them back tomorrow.', 'none', 'none')] });
+    // The writer said it is the wearer's own: another voice cannot give the wearer a promise to keep. The words out are closed.
+    const wrong = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, same_talk: 0.9 }, writes: [write('They pay you back tomorrow.', 'none', 'none', 'them')] });
     await new Turn(wrong.deps, start({ voice: 'other', around: () => around({ spokeAgoMs: 1000 }) })).final("I'll pay you back tomorrow.");
     expect(kinds(wrong.events)).toEqual(['pledging', 'words', 'words', 'dismiss']);
   });
 
   it('the wearer telling of someone\'s promise: owed to the wearer, by that person', async () => {
-    const { deps, events } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Leo sends you the contract on Monday.', 'Leo', '2026-11-30T09:00')] });
+    const { deps, events } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Leo sends you the contract on Monday.', 'Leo', '2026-11-30T09:00', 'wearer')] });
     await new Turn(deps, start()).final("Leo said he'd send the contract Monday.");
     expect(events.at(-1)).toMatchObject({ t: 'pledge', pledge: { mine: false, name: 'Leo', person: { chat: 's_leo' }, due: '2026-11-30T09:00:00+02:00' } });
+  });
+
+  it('whose promise it is is the writer\'s own line, never the first word of the promise (last-rules)', async () => {
+    // "Your sister lends you her car on Saturday." starts with neither the name nor They: the old reading of its first word took it
+    // for the wearer's own. The writer's `owed: wearer` says it is owed to the wearer.
+    const told = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Your sister lends you her car on Saturday.', 'sister', '2026-11-28T09:00', 'wearer')] });
+    await new Turn(told.deps, start()).final("My sister said she'd lend me her car on Saturday.");
+    expect(told.events.at(-1)).toMatchObject({ t: 'pledge', pledge: { text: 'Your sister lends you her car on Saturday.', mine: false, name: 'sister' } });
+    // And a promise of the wearer's own that starts with the person's name is the wearer's when the writer says so.
+    const mine = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Leo gets the drill back from you on Friday.', 'Leo', '2026-11-27T09:00', 'them')] });
+    await new Turn(mine.deps, start()).final("Leo will get his drill back from me on Friday.");
+    expect(mine.events.at(-1)).toMatchObject({ t: 'pledge', pledge: { mine: true, name: 'Leo', person: { chat: 's_leo' } } });
   });
 
   it('asked for by name: his card, with the line he heard, the same events, and quiet false', async () => {
@@ -1448,7 +1496,7 @@ describe('a promise', () => {
   });
 
   it('a reading that parses badly is dropped, and the words out are closed once', async () => {
-    for (const text of ['Send Leo the deck.\nwho: Leo\ndue: Friday', 'Send Leo the deck.']) {
+    for (const text of ['Send Leo the deck.\nwho: Leo\ndue: Friday\nowed: them', 'Send Leo the deck.\nwho: Leo\ndue: none', 'Send Leo the deck.']) {
       const { deps, events } = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [{ words: ['Send Leo the deck.'], result: { ok: true, text } }] });
       expect(await new Turn(deps, start()).final("I'll send Leo the deck.")).toEqual({ kind: 'nothing' });
       expect(kinds(events)).toEqual(['pledging', 'words', 'dismiss']);

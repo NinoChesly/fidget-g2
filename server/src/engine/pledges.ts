@@ -6,11 +6,11 @@ import { clean } from '../writer/prompts';
 
 const DAY = 86_400_000;
 const YEAR_MS = 365 * DAY;
-const TEXT_MAX = 200;      // as the wire takes it
+const TEXT_MAX = 200;      // as the wire takes it: a longer promise is cut to fit, never dropped
 const NAME_MAX = 80;
-export const PLEDGE_WORDS_MAX = 16;   // a first line a little over the prompt's 10 words is kept; a longer one is no promise
 
-export interface PledgeReading { text: string; who: string | null; due: string | null }
+/** owed: whose the promise is, as the writer read it: owed to the wearer (someone else's), or owed by the wearer to them (their own). */
+export interface PledgeReading { text: string; who: string | null; due: string | null; owed: 'wearer' | 'them' }
 
 interface Wall { y: number; mo: number; d: number; h: number; mi: number }
 
@@ -84,42 +84,44 @@ export function dueOf(said: string, now: Date, zone: string): string | null | 'b
   return zoneIso(at, zone);
 }
 
+/** A promise longer than the wire takes, cut at the last whole word that fits, with … after it: it is never dropped for its length. */
+function fitted(text: string): string {
+  if (text.length <= TEXT_MAX) return text;
+  const room = text.slice(0, TEXT_MAX - 1);
+  const space = room.search(/\s\S*$/u);
+  return `${(space > 0 ? room.slice(0, space) : room).replace(/[\s,;:.-]+$/u, '')}…`;
+}
+
 /**
- * The writer's answer for a promise: the promise as one line, then `who:` and `due:`. Null when it parses badly (no first
- * line, a line missing or twice, more than was asked, a due time that is not a time, a line too long): it is dropped, never guessed.
+ * The writer's answer for a promise: the promise as one line, then `who:`, `due:` and `owed:` (whose it is). Null when it parses
+ * badly (no first line, a line missing or twice, more than was asked, a due time that is not a time, whose it is not as asked): it is
+ * dropped, never guessed. Its length never drops it.
  */
 export function readPledge(raw: string, now: Date, zone: string): PledgeReading | null {
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');
-  if (lines.length !== 3) return null;
+  if (lines.length !== 4) return null;
   const [first, ...hidden] = lines;
-  if (/^(who|due)\s*:/i.test(first)) return null;
+  if (/^(who|due|owed)\s*:/i.test(first)) return null;
   const field = (name: string) => {
     const found = hidden.filter((l) => new RegExp(`^${name}\\s*:`, 'i').test(l));
     return found.length === 1 ? found[0].slice(found[0].indexOf(':') + 1).trim() : null;
   };
   const whoSaid = field('who');
   const dueSaid = field('due');
+  const owedSaid = field('owed')?.replace(/[.!]+$/u, '').trim().toLowerCase();
   if (whoSaid === null || dueSaid === null) return null;
-  const text = clean(first);
-  if (text === '' || text.length > TEXT_MAX || text.split(/\s+/).length > PLEDGE_WORDS_MAX) return null;
+  if (owedSaid !== 'wearer' && owedSaid !== 'them') return null;
+  const text = fitted(clean(first));
+  if (text === '') return null;
   const name = whoSaid.replace(/[.,;:!?]+$/u, '').trim();
   if (name === '' || name.length > NAME_MAX || !/\p{L}/u.test(name)) return null;
   const due = dueOf(dueSaid, now, zone);
   if (due === 'bad') return null;
-  return { text, who: /^none$/i.test(name) ? null : name, due };
+  return { text, who: /^none$/i.test(name) ? null : name, due, owed: owedSaid };
 }
 
 function firstWord(text: string): string {
   return (text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/\p{L}+/u) ?? [''])[0];
-}
-
-/**
- * Whether the writer put the promise as one owed to the wearer: someone else's starts with their name, or "They" when no name
- * is known ("Alex pays you back tomorrow."); the wearer's own is an instruction ("Send Leo the deck by Friday.").
- */
-export function owedForm(text: string, who: string | null): boolean {
-  const lead = firstWord(text);
-  return lead === 'they' || (who !== null && lead === firstWord(who));
 }
 
 function fold(name: string | null): string | null {

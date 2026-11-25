@@ -803,3 +803,64 @@ What went wrong, line by line:
 - Held back, in this part's area: **"I'll text Mia the holiday photos tonight too." was dropped** as the same as "Call Mia back tonight.": a promise lost. Replayed, the judge reads that pair at 0.83 to 0.89 with the talk in front of it (where the wearer had just said the Mia call twice) and at 0.02 to 0.03 without it: it read the talk as part of the new promise. **"Tell Jonas I'm on the train." after "No wait, scratch that." dropped the draft**: the reworded `edits` reads "No wait, scratch that." as a change at 0.73 to 0.77 (the wording before scored it 0.49 to 0.58), so the scratch became a rewrite and the next line was read in its light. Both were found after the held-back run and are not fixed on this branch; a side branch (`decides-replies-after-held`) puts the `edits` wording back and leaves the talk out of the promise check, checked on the judge alone, never on the bench. "Yes, I will call Mia back tonight." after "I'll ring Mia back this evening." was not kept twice, but its card typed and closed, as a double's card does today, and is counted as lit. One expectation was wrong: Anna's sample reply to the receipts holds a promise of its own ("Anna brings your charger back tomorrow."), counted as kept wrongly; the expectation now says so. The rest are the lines the part "Promises" names: four friends' promises out of nowhere, a stranger's promise kept, "Remember you owe me a coffee." kept as owed, and the friend's "I know, I'll buy you one tomorrow." read as that debt again.
 
 **What it does not measure.** The promise check is asked whenever a promise is open, beside the writer, before it is known whose promise the new one is; a reading later than 400 ms after the writer keeps the promise, and the sample inbox never makes it late. `open_reply` is asked in every call for a line in the wearer's voice. About 500 requests to the writer were made for this part.
+
+## The last word rules (25 November 2026)
+
+Three decisions that a rule over what a person said made in the server are now a model's reading. No word list, pattern over the words or count of them decides any of them.
+
+- **A line beside a waiting draft.** `Signals.naming` (a match of the line's words, and of its capitalised words, against names) is gone. While a draft waits, the judge's call for a line in the wearer's voice asks one more question, `new_message`, with the draft quoted as data: does the line ask the assistant to write one more message, a new one besides the waiting one? An overheard line read as a message to write is one only at 0.7 or over (`NEW_MESSAGE_BAR`). "He said just send it." stays dark as before, and so now does a line that tells of what someone said and names someone ("Leo told me to ask Anna about it."), which the old rule wrote as a new message.
+- **Whose promise it is.** `owedForm()` (the first word of the writer's promise: the person's name or "They") is gone. The promise writer answers four lines: the promise, `who:`, `due:` and `owed: wearer` (someone else promised the wearer, or the wearer tells of what someone promised them) or `owed: them` (the wearer's own promise, or a reminder). A missing or unreadable `owed:` line is a reading that parses badly, as a missing `who:` is. **No promise is dropped for its length**: `PLEDGE_WORDS_MAX` is gone from the reading and from the writer's runaway count. The writer is still asked for a short line; a longer one is kept, and one longer than the 200 characters the wire takes is cut at a word, with an ellipsis.
+- **Only a question is taken before the pause.** `asksSomething()`, `looksLikeQuestion()` and `QUESTION_WORDS` are gone. The call that looks for where a question ends asks one more question, `asks`: are the words so far a question, of the assistant about messages or about the world, rather than a message to write or send, a request or a remark? It is asked on the wearer's newest words once there are three, whether or not a person is known yet, and a question is taken early only at 0.5 or over (`ASKS_BAR`). The early pick asks it too, and the chat is searched beside the judge's call only when the newest reading says question.
+
+### The judge alone, and the writer alone
+
+Each line four times for the judge (one call, as the server asks it), twice for the writer. The old rule's reading is worked out on the same answers.
+
+| Reading | Must be yes | Must be no |
+|---|---|---|
+| `new_message`, a draft waiting | "Tell Jonas the match starts at seven.", "Text Leo that I found his scarf.", "Ask Mia if she can feed the cat tonight.", "And let Anna know I will be late too.": 0.93 to 0.98 | the lines the old rule was made for, "He said just send it." 0.02, "She said she would send them." 0.06 to 0.07, "I told him to just send it." 0.10 to 0.11; lines that tell of what someone said and name someone, "Leo told me to ask Anna about it." 0.14 to 0.16 (verb `tell` 0.91 to 0.94 and `for_fidget` 0.73 to 0.82, so the old rule wrote it as a new message), "Mia always tells me to keep my messages short." 0.08 to 0.15; every one of the 51 wearer lines of the `sends` tuning half, with the draft its scene wrote: 0.01 to 0.20, but an addition, "Add that I'm bringing wine.", 0.30 to 0.50, which the change question reads first |
+| `owed:`, the promise writer | 13 lines, 26 answers: whose it is right 26 of 26, none dropped for a missing or unreadable line | the first word of the same 26 promises: right 23 of 26. Wrong on all three where the wearer tells of a promise from someone described, not named: "Your sister lends you her car on Saturday.", "The landlord fixes your heater by Friday.", "The garage has your car ready by Thursday." were read as the wearer's own |
+| `asks`, words still coming in | the audio bench's run-on and by-name questions and their prefixes as speech to text gives them: 0.77 to 0.99 (the lowest, "Fidget, how far", three words) | its messages to send and their prefixes: 0.01 to 0.28 (the highest, "Can you tell Mia", three words); thinking aloud: 0.01 to 0.15 |
+
+The cut question alone takes messages to send: "Tell Jonas I'll bring the blue folder." (4 of 4), "Tell Sophia I'll wait at platform 3." (4 of 4), "Text Leo that the game starts at eight" (4 of 4) and "Can you tell Mia I will be late tonight" (4 of 4) were each offered as a complete question that has ended. That was the old question test's job, and `asks` (0.01 to 0.02 on each) does it now. The new questions ride in calls the server already makes: the judge's call took 171 ms at the median with them.
+
+`new_message`'s bar was first 0.5 and went to 0.7 after the judge alone read the `sends` lines (the addition at 0.50 once); no outcome on the bench lies between the two.
+
+### The runs
+
+Tuning halves before the change (`results/2026-11-25-scenes-tune-rules-before.md`, the code at `255eea6`) and after changes one and two (`-tune-rules-after.md`), compared on the same scenes: all of `edits` and `promises`, and the 24 `sends` scenes where a line must do nothing (the only lines a message to write beside a waiting draft can reach; the judge alone covers the rest of `sends` above). Then `edits` again on the final code (`-tune-rules-edits-final.md`) and its held-back half, once (`-held-rules-edits.md`).
+
+| | Before | After | Final code, tuning | Held back, once |
+|---|---|---|---|---|
+| `sends`, 24 scenes: lit, of the lines to leave alone | 1 of 35 | 0 of 35 | | |
+| `sends`, 24 scenes: a send started, or a drop made, by a line that must do neither | 0 of 20, 0 of 9 | 0 of 20, 0 of 9 | | |
+| `edits`: drafts right | 11 of 11 | 11 of 11 (older), 9 of 9 (new) | 20 of 20 | 20 of 20 |
+| `edits`: lit, of the lines to leave alone | 0 of 2 | 0 of 2 (older), 0 of 3 (new) | 0 of 5 | 0 of 5 |
+| `edits`: a send started or a drop made by a line that must do neither | | 0 of 3, 0 of 3 (new) | 0 of 3, 0 of 3 | 0 of 3, 0 of 3 |
+| Promises kept | 43 of 51 | 42 of 51 | | |
+| Promises kept wrongly | 1 of 113 | 0 of 113 | | |
+| Whose it is, the person, the due time to the hour, the card: right, of those kept | 43 of 43 | 42 of 42 | | |
+| `promises`, lit of what to leave alone | 2 of 104 | 1 of 104 | | |
+| A promise card's first word: median, slowest in ten (ms) | 880, 1442 (40) | 959, 1281 (39) | | |
+
+The line `sends` no longer lights is "Send it to Anna instead.", which wrote a new draft to Anna in the draft's place before (`new_message` 0.04 to 0.07). The promise kept before and not after is "By the way, I'll return your umbrella tomorrow.", a friend's promise out of nowhere (`same_talk` 0.78, under the tie rule of the part "Promises"); played again alone it was kept, owed to the wearer. The one kept wrongly before and not after is a stranger's "Don't worry, I'll pay for the tickets this time.", the same family.
+
+Five more promise lines were in the tuning run after the change (they are not in `scenes.ts`: balancing them with held-back lines would have needed a held-back run of `promises`, about 90 requests, that this part's budget did not have). "The landlord promised he'd fix the heater by Friday." was kept as "The landlord fixes the heater by Friday.", owed to the wearer, and "The garage swore my car will be ready by Thursday." as "The garage has your car ready by Thursday.", owed: by their first word both would have been the wearer's own. "My sister said she'll lend me her car on Saturday." was kept as "They lend you their car on Saturday.", owed. A promise said in 22 words was written as "Send Anna the wedding photos and speech video by Sunday." and kept: the writer keeps its lines short (no promise in either run was over 10 words), so the length rule is held by unit tests, not by the bench. "Yes, Leo gets his drill back from me on Friday." brought nothing, twice, not even the card's first words: the judge's promise question or the writer's `Skip.` stopped it before `owed:` is read (the writer alone kept it 2 of 2).
+
+**The audio bench**, one pass before (`results/2026-11-25-audio-before-rules.json`) and after (`-audio-after-rules.json`), live speech to text:
+
+| | Before | After |
+|---|---|---|
+| Right, the 24 lines (18 and 6 by name) | 22 of 24 | 22 of 24 |
+| First word from the end of speech: median, slowest in ten (ms) | 1641, 1823 | 1555, 1744 |
+| Run on: right, caught before the pause | 7 of 8, 7 of 8 | 7 of 8, 6 of 8 |
+| Run on: first word from the end of the question, median (ms) | 1845 | 1942 |
+| Thinking aloud, caught | 1 of 8 | 1 of 8 |
+| The six messages to send: heard sentence, from the end of speech (ms) | 670 to 1831 | 673 to 1487 |
+| Judge calls for the run's 40 lines | 166 | 193 |
+
+The same two lines missed both times: "How many people is Anna's table for?" (no answer in 20 seconds, alone and run on) and "Fidget, what did Anna ask me to bring?" (answered without the words the bench looks for). The run-on line caught after the pause in the second run is "When is game night at Leo's? Last time we played until two in the morning.": its question was cut off 1.5 seconds before the end of speech, but its card came after it, and its first word 3958 ms after the question. Played again alone, twice, it was caught 1.1 seconds before the end of speech and answered before the pause, so it is counted as a slow moment, not a change. No message to send was taken early in either run: each one's sentence was heard after the end of speech, and each became its draft.
+
+**What it costs.** The `asks` question is asked on every stretch of the wearer's speech of three words or more, where before only a stretch with a person known, a question word first or a question mark was: 16% more judge calls on this run's 40 lines, more on a day of talk that names nobody. Each counts against a session's `CALL_BUDGET`, so a session renews sooner. The old typed bench was not run: a typed line has no words still coming in, so nothing of the early catch can touch it, and none of its lines writes beside a waiting draft or keeps a promise.
+
+**What it does not measure.** Held lines (the temple held) are never cut, and the chat is searched early for them only when the early pick's reading says question: the audio bench plays only always-listening sessions. About 580 requests to the large model and 8.5 minutes of speech to text were used for this part.

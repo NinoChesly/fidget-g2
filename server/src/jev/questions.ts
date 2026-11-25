@@ -289,6 +289,32 @@ function editsQuestion(draft: { name: string; text: string }): JevQuestion {
   };
 }
 
+// ---- last-rules: a line beside a waiting draft, read as a new message or not (in place of a match of its words against names) ----
+
+/**
+ * new_message's bar, found by probing the judge alone (bench/README.md, "The last word rules"): a new message beside a draft read
+ * 0.93 to 0.98, every line of the sends tuning half 0.02 to 0.20 but an addition, "Add that I'm bringing wine.", at 0.30 to 0.50,
+ * which the change question reads first.
+ */
+export const NEW_MESSAGE_BAR = 0.7;
+
+/**
+ * While a message the wearer has not sent yet waits on the lens: whether the line asks for one more message, besides the waiting
+ * one. An overheard line read as a message to write is one only then: "He said just send it." would otherwise be written to the
+ * person on the lens in the draft's place. The draft is in front of the judge, quoted as data.
+ */
+function newMessageQuestion(draft: { name: string; text: string }): JevQuestion {
+  const who = quoted(draft.name);
+  return {
+    type: 'noul',
+    instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. Does the line ask the assistant to write one more message, a new one besides the waiting one?`,
+    criteria: {
+      true: 'The viewer has the assistant tell, text, ask or let someone know something new, as in "Text Ben that the gate is open" or "Ask Kim whether the van is free", even when it is to the same person.',
+      false: 'Anything else: sending, dropping or changing the waiting message; telling of what someone said, asked or did, as in "Ben said to just post it" or "She keeps asking me to mail them"; a remark or a question to someone nearby; or thinking aloud.',
+    },
+  };
+}
+
 /**
  * While a draft waits and may be sent, the judge screens every line of the wearer's for a send and for a drop: at these bars or
  * over, the writer's `confirm` decides with the talk in front of it. Low on purpose, found by measuring (bench/README.md, "The
@@ -406,9 +432,9 @@ function dropsQuestion(draft: { name: string; text: string }): JevQuestion {
   };
 }
 
-/** For a half-said line: who it means, and whether it is for Fidget. */
+/** For a half-said line: who it means, whether it is for Fidget, and whether it is a question (last-rules: asks). */
 export function partialQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
-  return { person: personQuestion(people), for_fidget: forFidgetQuestion(true) };
+  return { person: personQuestion(people), for_fidget: forFidgetQuestion(true), asks: ASKS_QUESTION };
 }
 
 /**
@@ -438,12 +464,30 @@ export function judgeQuestions(
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
     ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
     ...(more.draft ? { edits: editsQuestion(more.draft) } : {}),
+    ...(more.draft ? { new_message: newMessageQuestion(more.draft) } : {}),   // last-rules
     ...(more.sends ? { sends: sendsQuestion(more.sends), drops: dropsQuestion(more.sends) } : {}),
     ...(more.other ? {} : { open_reply: OPEN_REPLY_QUESTION }),
   };
 }
 
 // ---- a question caught while the wearer keeps talking ----
+
+/** asks' bar, found by probing the judge alone (bench/README.md, "The last word rules"). */
+export const ASKS_BAR = 0.5;
+
+/**
+ * For words still coming in, asked in the call that looks for where a question ends and in the early pick: whether they are a
+ * question, rather than a message to write or send, a request or a remark. Only a question is taken before the pause, and only for
+ * one is the chat searched before the line ends (last-rules: in place of a list of question words and a question mark).
+ */
+export const ASKS_QUESTION: JevQuestion = {
+  type: 'noul',
+  instructions: 'The viewer is still talking, and the line is what speech to text has heard so far. Is the viewer asking a question, of the assistant about their messages or about the world, rather than having the assistant write or send a message, asking for something else, or making a remark?',
+  criteria: {
+    true: 'The words so far are, or open with, a question: what someone wrote or said, a fact from the viewer\'s messages, or a question about the world, as in "Where did Ben say we meet" or "How tall is the tower in Pisa", even when other talk follows it.',
+    false: 'A message for the assistant to write or send, even one put as a question, as in "Can you text Ben that I\'m late"; a request to do something; a remark, a story or thinking aloud; or a question to someone nearby about themselves or the here and now, as in "Are you cold?".',
+  },
+};
 
 /** For words still coming in: which of the newest word ends closes a complete question. Option w{k} is the first k words. */
 export function cutQuestion(words: string[]): JevQuestion {

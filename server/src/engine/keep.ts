@@ -6,7 +6,7 @@ import type { Inbox, InboxPerson } from '../inbox/types';
 import { noul, type Jev } from '../jev/client';
 import { READS, againCheck, againKey, candidateNames, type PledgeCame } from '../jev/questions';
 import type { Writer } from '../writer/claude';
-import { owedForm, readPledge, sameSides, zoneIso } from './pledges';
+import { readPledge, sameSides, zoneIso } from './pledges';
 
 export interface KeepDeps {
   inbox: Inbox; writer: Writer; jev: Jev; now: () => Date; zone: string; names: string[]; newId: () => string;
@@ -55,14 +55,14 @@ export function againOf(d: Pick<KeepDeps, 'jev' | 'now' | 'zone'>, open: Pledge[
 }
 
 /**
- * The writer's three lines as a promise to keep, or null: when they parse badly, when the way it is put does not fit who said it
- * (another voice's or another person's message can only be owed to the wearer), and when an open promise the same way round and
- * with the same person is one the judge read it as again. A judge that failed, or had not answered, keeps it.
+ * The writer's four lines as a promise to keep, or null: when they parse badly, when whose it is, as the writer read it, does not
+ * fit who said it (another voice's or another person's message can only be owed to the wearer), and when an open promise the same
+ * way round and with the same person is one the judge read it as again. A judge that failed, or had not answered, keeps it.
  */
 export async function makePledge(d: KeepDeps, raw: string, src: Source, again: Again): Promise<Pledge | null> {
   const r = readPledge(raw, d.now(), d.zone);
   if (!r) return null;
-  const owed = owedForm(r.text, r.who);
+  const owed = r.owed === 'wearer';   // the writer's own line, never the first word of the promise (last-rules)
   if (!src.wearer && !owed) return null;
   const sameChat = src.other !== null && (r.who === null || candidateNames(r.who, [src.other.name]).length > 0);
   const person = sameChat ? src.other : r.who === null ? null : await personFor(d.inbox, d.names, r.who);

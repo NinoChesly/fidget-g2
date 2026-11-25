@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Pledge } from '@fidget/shared';
-import { dueLine, dueOf, owedForm, readPledge, sameSides, zoneIso } from '../src/engine/pledges';
+import { dueLine, dueOf, readPledge, sameSides, zoneIso } from '../src/engine/pledges';
 
 const ZONE = 'Europe/Helsinki';
 // Wednesday 25 November 2026, 14:05 in Helsinki (UTC+2).
@@ -60,48 +60,51 @@ describe('the due time the writer gives, checked by code', () => {
   });
 });
 
-describe('reading the writer\'s three lines', () => {
-  it('takes the promise, who and when', () => {
-    expect(readPledge('Send Leo the deck by Friday.\nwho: Leo\ndue: 2026-11-27T09:00', NOW, ZONE))
-      .toEqual({ text: 'Send Leo the deck by Friday.', who: 'Leo', due: '2026-11-27T09:00:00+02:00' });
-    expect(readPledge('Call mum tomorrow.\nwho: none\ndue: 2026-11-26T09:00\n', NOW, ZONE))
-      .toEqual({ text: 'Call mum tomorrow.', who: null, due: '2026-11-26T09:00:00+02:00' });
-    expect(readPledge('  They pay you back.  \n\nWho: None\nDue: none', NOW, ZONE)).toEqual({ text: 'They pay you back.', who: null, due: null });
-    // The two hidden lines in either order, a name with a full stop after it, a due time with seconds.
-    expect(readPledge('Alex pays you back tomorrow.\ndue: 2026-11-26T09:00:00\nwho: Alex.', NOW, ZONE))
-      .toEqual({ text: 'Alex pays you back tomorrow.', who: 'Alex', due: '2026-11-26T09:00:00+02:00' });
+describe('reading the writer\'s four lines', () => {
+  it('takes the promise, who, when, and whose it is', () => {
+    expect(readPledge('Send Leo the deck by Friday.\nwho: Leo\ndue: 2026-11-27T09:00\nowed: them', NOW, ZONE))
+      .toEqual({ text: 'Send Leo the deck by Friday.', who: 'Leo', due: '2026-11-27T09:00:00+02:00', owed: 'them' });
+    expect(readPledge('Call mum tomorrow.\nwho: none\ndue: 2026-11-26T09:00\nowed: them\n', NOW, ZONE))
+      .toEqual({ text: 'Call mum tomorrow.', who: null, due: '2026-11-26T09:00:00+02:00', owed: 'them' });
+    expect(readPledge('  They pay you back.  \n\nWho: None\nDue: none\nOwed: Wearer.', NOW, ZONE)).toEqual({ text: 'They pay you back.', who: null, due: null, owed: 'wearer' });
+    // The hidden lines in any order, a name with a full stop after it, a due time with seconds.
+    expect(readPledge('Alex pays you back tomorrow.\nowed: wearer\ndue: 2026-11-26T09:00:00\nwho: Alex.', NOW, ZONE))
+      .toEqual({ text: 'Alex pays you back tomorrow.', who: 'Alex', due: '2026-11-26T09:00:00+02:00', owed: 'wearer' });
   });
 
   it('keeps a promise whose time is in the past or too far, with no time', () => {
-    expect(readPledge('Send Leo the deck.\nwho: Leo\ndue: 2026-11-20T09:00', NOW, ZONE)).toEqual({ text: 'Send Leo the deck.', who: 'Leo', due: null });
+    expect(readPledge('Send Leo the deck.\nwho: Leo\ndue: 2026-11-20T09:00\nowed: them', NOW, ZONE)).toEqual({ text: 'Send Leo the deck.', who: 'Leo', due: null, owed: 'them' });
+  });
+
+  it('never drops a promise for its length: a long one is kept, and one longer than the wire takes is cut at a word', () => {
+    const twenty = `Send Leo the deck, the photos from the wedding and the dinner, and both contracts by Friday at noon please.`;
+    expect(twenty.split(' ').length).toBeGreaterThan(16);
+    expect(readPledge(`${twenty}\nwho: Leo\ndue: none\nowed: them`, NOW, ZONE)).toEqual({ text: twenty, who: 'Leo', due: null, owed: 'them' });
+    const long = readPledge(`${'Bring the boxes '.repeat(20)}to Leo.\nwho: Leo\ndue: none\nowed: them`, NOW, ZONE);
+    expect(long).not.toBeNull();
+    expect(long!.text.length).toBeLessThanOrEqual(200);
+    expect(long!.text).toMatch(/^Bring the boxes Bring/);
+    expect(long!.text.endsWith('…')).toBe(true);
+    expect(long!.text).not.toMatch(/\s…$/);
   });
 
   it('drops a reading that parses badly, and never guesses', () => {
     for (const bad of [
-      '', 'Skip.', 'who: Leo\ndue: none',                              // no first line
-      'Send Leo the deck.',                                            // no hidden lines
-      'Send Leo the deck.\nwho: Leo',                                  // no due line
-      'Send Leo the deck.\ndue: none',                                 // no who line
-      'Send Leo the deck.\nwho: Leo\ndue: Friday',                     // a due time that is not a time
-      'Send Leo the deck.\nwho: Leo\ndue: none\nAnd something more.',  // more than was asked
-      'Send Leo the deck.\nwho: Leo\nwho: Mia\ndue: none',
-      'Send Leo the deck.\nwho: \ndue: none',
-      `${'word '.repeat(50)}\nwho: none\ndue: none`,                  // far too long for a line on the lens
-      `Send ${'L'.repeat(90)} the deck.\nwho: ${'L'.repeat(90)}\ndue: none`,
+      '', 'Skip.', 'who: Leo\ndue: none\nowed: them',                       // no first line
+      'Send Leo the deck.',                                                    // no hidden lines
+      'Send Leo the deck.\nwho: Leo\nowed: them',                             // no due line
+      'Send Leo the deck.\ndue: none\nowed: them',                            // no who line
+      'Send Leo the deck.\nwho: Leo\ndue: none',                              // no line for whose it is
+      'Send Leo the deck.\nwho: Leo\ndue: none\nowed: Leo',                  // whose it is, not as asked
+      'Send Leo the deck.\nwho: Leo\ndue: none\nowed: them\nowed: wearer',  // twice
+      'Send Leo the deck.\nwho: Leo\ndue: Friday\nowed: them',               // a due time that is not a time
+      'Send Leo the deck.\nwho: Leo\ndue: none\nowed: them\nAnd something more.',   // more than was asked
+      'Send Leo the deck.\nwho: Leo\nwho: Mia\ndue: none\nowed: them',
+      'Send Leo the deck.\nwho: \ndue: none\nowed: them',
+      `Send ${'L'.repeat(90)} the deck.\nwho: ${'L'.repeat(90)}\ndue: none\nowed: them`,
     ]) {
       expect(readPledge(bad, NOW, ZONE)).toBeNull();
     }
-  });
-});
-
-describe('whose promise it is, from how the writer put it', () => {
-  it('reads a line that starts with the person or "They" as owed to the wearer', () => {
-    expect(owedForm('Alex pays you back tomorrow.', 'Alex')).toBe(true);
-    expect(owedForm('They send you the photos tonight.', null)).toBe(true);
-    expect(owedForm('Leo sends you the contract on Monday.', 'Leo Salminen')).toBe(true);
-    expect(owedForm('Send Leo the deck by Friday.', 'Leo')).toBe(false);
-    expect(owedForm('Call mum tomorrow.', null)).toBe(false);
-    expect(owedForm('Pay Alex back.', 'Alex')).toBe(false);
   });
 });
 
