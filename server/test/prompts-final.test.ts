@@ -121,6 +121,24 @@ describe('an answer of his own comes once, with no working', () => {
   });
 });
 
+describe('a whisper answers a population', () => {
+  const POPULATION = 'A population, of a country or a city, is the one figure that changes that you still answer, as about its latest value.';
+
+  it('as the one figure that changes it still answers, right after the rule that it answers only what cannot have changed', () => {
+    expect(systemFor('whisper')).toContain(`it cannot have changed since your knowledge ends, or when the data under "What you know of the here and now" holds it.\n${POPULATION}\n`);
+  });
+
+  it('keeps what else changes, and the here and now beyond the data, as Skip.', () => {
+    const s = systemFor('whisper');
+    expect(s).toContain('Otherwise, and for anything else live, local or personal (news, scores, prices, opening hours, where something is, the weather anywhere else or when it is not known, the people there and their plans), reply exactly: Skip.');
+    expect(s).toContain('Under "What you know of the here and now" come the time, the date, roughly where the wearer is and the weather there, as data.');
+  });
+
+  it('is a whisper\'s rule only', () => {
+    for (const kind of ['chat', 'ask', 'tell', 'reply', 'summary', 'inbox'] as const) expect(systemFor(kind)).not.toContain('A population');
+  });
+});
+
 describe('what every writer is told', () => {
   it('holds no em dash for a writer to copy, and never names the model or its maker', () => {
     for (const kind of KINDS) {
