@@ -100,6 +100,21 @@ function commandOf(text: string): 'scratch' | 'off_record' | null {
   return said === 'scratch that' ? 'scratch' : said === 'off the record' ? 'off_record' : null;
 }
 
+// What starts a spoken change to a draft. A new draft is the change itself when a sentence of it starts with one that the
+// heard line holds too: "Make it twenty minutes." written back as the message. "I can't make it until eight." is a message.
+const CHANGES = ['make (?:it|that)', 'change (?:it|that|this)', 'add that', 'say\\b.*\\binstead', 'take out', 'remove'];
+const LEAD = /^(?:(?:actually|oh|and|also|no|okay|ok|wait|so)\b[,\s]*)*/iu;
+
+/** Whether a draft rewritten from a spoken change is that change itself, or still carries it, rather than the message. */
+export function carriesChange(draft: string, said: string): boolean {
+  const flat = (t: string) => wordsOf(t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ')).join(' ');
+  if (flat(draft) === flat(said)) return true;
+  return draft.split(/(?<=[.!?])\s+/u).some((sentence) => {
+    const head = sentence.trim().replace(LEAD, '');
+    return CHANGES.some((c) => new RegExp(`^${c}\\b`, 'iu').test(head) && new RegExp(`\\b${c}\\b`, 'iu').test(said));
+  });
+}
+
 function plainCommand(text: string): boolean {
   return commandOf(text) !== null;
 }
@@ -688,13 +703,36 @@ export class Turn {
     const read = this.reads.get(person.chat) ?? this.deps.inbox.messages(person.chat, TELL_READ);
     const recent = (await read).slice(0, TELL_RECENT).reverse().map(prompt);
     this.check();
-    const job: WriteJob = { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent, ...(this.changing === null ? {} : { draft: this.changing }) };
+    if (this.changing !== null) return this.change(person, { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent, draft: this.changing }, this.changing);
+    const job: WriteJob = { kind: 'tell', said: this.asked, to: person.name, network: person.network, recent };
     const result = await this.write(job);
     if (!result.ok && result.why === 'empty') return this.nothingToSend(person);
     if (!result.ok) return this.failed(result.why, person);
     const id = this.deps.newId();
     this.emit({ t: 'draft', id, person: this.personEvent(person), text: result.text });
     return { kind: 'draft', id, person, text: result.text };
+  }
+
+  /**
+   * The draft that waits, written again with the wearer's change. It is written whole before any of it is shown, since it may
+   * come back as the change itself ("Make it twenty minutes."): then the writer is asked once more, and failing that the old
+   * draft stays as it was. Overheard, nothing of the turn went out, so it is still on the lens; held, its card took the lens,
+   * so the old draft comes back to it.
+   */
+  private async change(person: InboxPerson, job: Extract<WriteJob, { kind: 'tell' }>, old: string): Promise<TurnEnd> {
+    for (let tries = 0; tries < 2; tries++) {
+      const result = await this.deps.writer.write(job, () => {}, this.ctrl.signal);
+      this.check();
+      if (result.ok && !carriesChange(result.text, this.asked)) return this.showDraft(person, result.text, true);
+    }
+    return this.holding ? NOTHING : this.showDraft(person, old, false);
+  }
+
+  private showDraft(person: InboxPerson, text: string, worded: boolean): TurnEnd {
+    if (worded) this.emit({ t: 'words', text });
+    const id = this.deps.newId();
+    this.emit({ t: 'draft', id, person: this.personEvent(person), text });
+    return { kind: 'draft', id, person, text };
   }
 
   private async ask(person: InboxPerson): Promise<TurnEnd> {

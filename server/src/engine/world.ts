@@ -89,7 +89,9 @@ export function decide(s: Signals): Act {
   // and no "tell her" needed ("On my way, see you in ten!"). Only the wearer's voice is ever asked this.
   const reply = s.voice === 'self' && s.incoming && at(a.replies, BAR.replies);
   // While a draft waits, a line of the wearer's that changes it ("Make it Thursday instead.") writes it again. Only the
-  // wearer's voice is ever asked this.
+  // wearer's voice is ever asked this. It comes before what the judge reads as a message to write or a scratch: "Make it
+  // twenty minutes." is also read as a tell, and as one it would be sent as the line itself; "Remove the charger." is read as a
+  // scratch. A whole cancel and a tell to someone else score under its bar.
   const edit = s.voice === 'self' && s.drafting && at(a.edits, BAR.edits);
   // 7 and 8: a whisper is dropped while he is hushed and while something of the wearer's is going on. The three seconds
   // between whispers are kept by the session, which holds the newest line inside them back until they are up.
@@ -110,9 +112,9 @@ export function decide(s: Signals): Act {
   if (s.voice === 'self') {
     // 1: spoken to him, held, typed or by name: everything as today, in the full card.
     if (spoken) {
+      if (edit) return { act: 'tell', overheard: false, edit: true };
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       if (verb === 'tell' && (s.person || about !== 'world')) return { act: 'tell', overheard: false };
-      if (edit) return { act: 'tell', overheard: false, edit: true };
       if (reply) return { act: 'tell', overheard: false, reply: true };
       if (pledged) return { act: 'pledge', quiet: false };
       if (about === 'promises') return { act: 'messages', about, quiet: false, overheard: false };
@@ -123,13 +125,13 @@ export function decide(s: Signals): Act {
       if (s.held && s.stranger) return { act: 'messages', about, quiet: false, overheard: false };
       return DARK;
     }
+    if (edit) return { act: 'tell', overheard: true, edit: true };
     // 2: about the wearer's messages, overheard: as today, in the full card.
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
       // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise.
       if (verb === 'tell' && !(pledged && !s.person)) return { act: 'tell', overheard: true };
     }
-    if (edit) return { act: 'tell', overheard: true, edit: true };
     if (reply) return { act: 'tell', overheard: true, reply: true };
     if (forFidget) {
       // A question that follows on from the answer before and names nobody the inbox has ("What else did she write?") is a follow-up.

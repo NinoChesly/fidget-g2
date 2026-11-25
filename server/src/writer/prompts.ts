@@ -163,10 +163,13 @@ const PLEDGE_SYSTEM = [
 
 // Another voice's line is kept only as a promise owed to the wearer, and only when it is said to them: whether it is, the
 // writer reads from the line and the talk before it (the judge's same_talk only says it may be in the wearer's conversation).
+// A friend's "Tell Leo I will bring the snacks on Sunday." is said to the wearer and tied to the talk, but owed to Leo.
 const OTHER_VOICE = [
   'Keep this line only when it is said to the wearer, as a promise to the wearer or to the people with them.',
   'Reply exactly Skip. when it is said to somebody else: one side of a phone call (calling or ringing back, a goodbye, "love you", a name or a "Mum" for someone who is not there),',
   'a television, a radio, an advert or an announcement, strangers nearby talking among themselves, or the speaker\'s own plan or a promise to somebody who is not there, as in "I\'ll call my mum tonight" or "I promised my boss I\'d finish it".',
+  'A line that asks the wearer to tell, ask or remind somebody else something is a message for that person, passed through the wearer, as in "Tell Anna I\'ll drop the keys off tomorrow" or "Ask your mum if I can come on Sunday":',
+  'whatever it promises is owed to that person, not to the wearer, even when it is tied to the talk: reply exactly Skip.',
   'A promise to pass something on for the wearer, as in "I\'ll tell Sam you said hi", is to the wearer. When nothing shows that it is said to somebody else, it is said to the wearer.',
 ].join(' ');
 
@@ -184,6 +187,7 @@ const PROMISES_SYSTEM = [
   FULL_SENTENCES,
   'Name people by their first names, and say when a promise is due when it has a time.',
   'Say an hour only when the promise gives one, and never an hour it does not give.',
+  'With no hour, say the day, and the part of the day when it has one, as in: tonight, this afternoon, by the end of the day.',
   'Use only the promises given. When none fits the question, say so in plain words, such as: You have promised Leo nothing.',
   NO_OFFERS,
   QUOTE_RULE,
@@ -254,10 +258,18 @@ function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): s
   ].join('\n');
 }
 
-/** When a promise is due, for an answer: 09:00 is only when a day with no hour is brought up, so it is said with no hour. */
+/**
+ * The hours the promise writer fills in when none was said (PLEDGE_SYSTEM): a day alone is 09:00, "this afternoon" 13:00,
+ * "by the end of the day" 17:00, "tonight" and "this evening" 18:00. Said in an answer, only the part of the day is true.
+ */
+const FILLED: Record<string, string> = { '09:00': '', '13:00': 'in the afternoon, ', '17:00': 'by the end of the day, ', '18:00': 'in the evening, ' };
+
+/** When a promise is due, for an answer: an hour the promise writer filled in is said as the part of the day, with no hour. */
 function dueWhen(due: string, zone: string): string {
   const at = when(due, zone);
-  return at.endsWith(', 09:00') ? `${at.slice(0, -', 09:00'.length)}, with no hour` : at;
+  const hour = /, (\d{2}:\d{2})$/.exec(at);
+  const part = hour ? FILLED[hour[1]] : undefined;
+  return hour && part !== undefined ? `${at.slice(0, -hour[0].length)}, ${part}with no hour` : at;
 }
 
 function pledgeLine(p: PromptPledge, zone: string): string {

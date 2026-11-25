@@ -676,6 +676,19 @@ describe('a promise in another voice: the writer says whether it was said to the
     expect(userFor({ ...HEARD, tie: true, from: 'message', to: 'Anna Virtanen', talk: [] }, 'UTC')).not.toContain(TIE);
   });
 
+  it('never keeps a line that asks the wearer to tell, ask or remind somebody else something, tied to the talk or not', () => {
+    // "Tell Leo I will bring the snacks on Sunday." is the friend's promise to Leo, passed through the wearer: nothing is owed to the wearer.
+    const RELAY = 'A line that asks the wearer to tell, ask or remind somebody else something is a message for that person, passed through the wearer';
+    for (const job of [HEARD, { ...HEARD, tie: true as const }]) {
+      const u = userFor(job, 'UTC');
+      expect(u).toContain(RELAY);
+      expect(u).toContain('whatever it promises is owed to that person, not to the wearer, even when it is tied to the talk: reply exactly Skip.');
+      expect(u).toContain("I'll tell Sam you said hi");
+      expect(u).not.toMatch(/\bAI\b|—/);
+    }
+    expect(userFor({ ...HEARD, voice: 'wearer' }, 'UTC')).not.toContain(RELAY);
+  });
+
   it('is not asked of the wearer\'s own line, nor of a message that came in', () => {
     expect(userFor({ ...HEARD, voice: 'wearer' }, 'UTC')).not.toContain(RULE);
     expect(userFor({ ...HEARD, from: 'message', to: 'Anna Virtanen', talk: [] }, 'UTC')).not.toContain(RULE);
@@ -715,6 +728,20 @@ describe('an answer about promises', () => {
     // 09:00 is the wearer's clock: in another zone the same instant has an hour of its own.
     expect(userFor({ ...ASKED, open: [{ ...ASKED.open[0], due: '2026-11-26T09:00:00+02:00' }] }, 'UTC')).toContain('Due Thu, 26 Nov 2026, 07:00.');
     expect(systemFor('promises')).toContain('Say an hour only when the promise gives one, and never an hour it does not give.');
+  });
+
+  it('says the part of the day, never the hour, for the hours the promise writer fills in for one', () => {
+    const one = (due: string) => userFor({ ...ASKED, open: [{ ...ASKED.open[0], due }] }, 'Europe/Helsinki');
+    // "this afternoon" is 13:00, "by the end of the day" 17:00, "tonight" and "this evening" 18:00.
+    expect(one('2026-11-25T13:00:00+02:00')).toContain('Due Wed, 25 Nov 2026, in the afternoon, with no hour.');
+    expect(one('2026-11-25T17:00:00+02:00')).toContain('Due Wed, 25 Nov 2026, by the end of the day, with no hour.');
+    expect(one('2026-11-25T18:00:00+02:00')).toContain('Due Wed, 25 Nov 2026, in the evening, with no hour.');
+    for (const h of ['13', '17', '18']) expect(one(`2026-11-25T${h}:00:00+02:00`)).not.toMatch(/\b(13|17|18):00\b|\b[156] ?p\.?m/i);
+    // An hour the wearer said is said: 20:00 is no hour the writer fills in.
+    expect(one('2026-11-25T20:00:00+02:00')).toContain('Due Wed, 25 Nov 2026, 20:00.');
+    const s = systemFor('promises');
+    expect(s).toContain('With no hour, say the day, and the part of the day when it has one, as in: tonight, this afternoon, by the end of the day.');
+    expect(s).not.toMatch(/\bAI\b|—/);
   });
 
   it('is cut at 16 words, at the last clause', async () => {
