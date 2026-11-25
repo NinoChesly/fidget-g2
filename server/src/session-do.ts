@@ -79,6 +79,7 @@ export class SessionDO extends DurableObject<Env> {
       sttKey: env.ELEVENLABS_API_KEY,
       stt: sttFrom(env),
       earlyCatch: env.EARLY_CATCH !== '0',
+      turnBar: numberVar(env.TURN_BAR, 0.4),
       scores: env.SCORES === '1',
       voiceSend: env.VOICE_SEND !== '0',
       suggestOnArrival: env.SUGGEST_ON_ARRIVAL !== '0',

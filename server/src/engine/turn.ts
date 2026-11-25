@@ -41,6 +41,9 @@ export interface TurnStart {
   lens: InboxPerson | null;
   after?: string | null;
   cut?: ((words: string[], question: string) => void) | null;
+  // With a speech model that reads whether the speaker has finished, a question caught at the last word heard waits for that
+  // reading to reach this bar (0.4 when left out): the words can trail the voice.
+  turnBar?: number;
   voice?: Voice;              // whose voice the line is in: the wearer's when left out
   around?: () => Around;      // what the session knows around the line when it is judged
   whisper?: () => Promise<boolean>;   // the line is to become a whisper: whether the session lets one start, once it may
@@ -219,6 +222,9 @@ export class Turn {
   private last: TurnEnd = NOTHING;
   private after: string | null;
   private latest = '';                                     // the newest words of a line still coming in
+  private latestTurn: number | undefined;                  // the speech model's reading of whether the speaker has finished them
+  // A question the judge read as ended at the last word heard, held while the speech model read the speaker as not done.
+  private heldCut: { text: string; taken: string[]; question: string } | null = null;
   private checked = '';                                    // the words last asked about for a question that has ended
   private checking = false;
   private asking = false;                                  // the judge's newest reading: the words so far are a question (last-rules)
@@ -286,10 +292,12 @@ export class Turn {
   }
 
   /** The words so far. May find the person and start reading their chat before the line ends. */
-  partial(text: string): void {
+  partial(text: string, turn?: number): void {
     if (this.cancelled || this.ended) return;
     if (this.caught) this.emit({ t: 'heard', text, final: false });
     this.latest = text;
+    this.latestTurn = turn;
+    this.takeHeldCut(text, turn);
     this.checkCut();
     // Another voice never shows a catch, so nothing is asked of its words before they end.
     if (this.voice === 'other' || this.picking || this.picked) return;
@@ -386,6 +394,25 @@ export class Turn {
     this.asking = (noul(answer) ?? 0) >= ASKS_BAR;
   }
 
+  private get turnBar(): number {
+    return this.start.turnBar ?? 0.4;
+  }
+
+  /** A held question is taken once the same words come with a reading at the bar, and let go when other words come. */
+  private takeHeldCut(text: string, turn: number | undefined): void {
+    const held = this.heldCut;
+    if (!held) return;
+    if (text !== held.text) {
+      this.heldCut = null;
+      return;
+    }
+    const cut = this.start.cut;
+    if (!cut || turn === undefined || turn < this.turnBar) return;
+    this.heldCut = null;
+    this.cutting = true;
+    cut(held.taken, held.question);
+  }
+
   /**
    * Asks whether the words so far are a question, and where one that has ended ends: one call at a time, on the newest words. Only
    * what the judge reads as a question is taken early (last-rules); a message to send waits for the pause.
@@ -407,6 +434,16 @@ export class Turn {
         if (k === null) return;
         const taken = words.slice(0, k);
         const question = taken.join(' ').replace(/[\s,;:-]+$/u, '');
+        // With a speech model that reads whether the speaker is done, a question ending at the last word heard needs that
+        // reading too, since its last words may still be on their way: when more words came meanwhile, the next check reads
+        // them all; when the reading of these same words is under the bar, the question is held until a reading reaches it.
+        if (k === words.length && this.latestTurn !== undefined) {
+          if (this.latest !== text) return;
+          if (this.latestTurn < this.turnBar) {
+            this.heldCut = { text, taken, question };
+            return;
+          }
+        }
         this.cutting = true;
         cut(taken, question);
       })

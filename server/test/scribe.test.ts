@@ -80,6 +80,18 @@ describe('scribe', () => {
     expect(r.got).toEqual(['partial:Tell Mia', 'final:Tell Mia hi.']);
   });
 
+  it('hands over the model\'s reading of whether the speaker has finished, when a partial carries one in range', async () => {
+    const sock = fakeSocket();
+    const turns: (number | undefined)[] = [];
+    await openScribe(OPTS, async () => sock, { partial: (_t, turn) => { turns.push(turn); }, final: () => {}, error: () => {} });
+    sock.message({ message_type: 'partial_transcript', text: 'What did Anna ask me', turn_probability: 0 });
+    sock.message({ message_type: 'partial_transcript', text: 'What did Anna ask me to bring?', turn_probability: 0.53 });
+    sock.message({ message_type: 'partial_transcript', text: 'Tell Mia' });
+    sock.message({ message_type: 'partial_transcript', text: 'Tell Mia hi', turn_probability: 1.4 });
+    sock.message({ message_type: 'partial_transcript', text: 'Tell Mia hi', turn_probability: '0.9' });
+    expect(turns).toEqual([0, 0.53, undefined, undefined, undefined]);
+  });
+
   it('names the error', async () => {
     const cases: [unknown, string][] = [
       [{ message_type: 'auth_error', error: 'bad key' }, 'error:auth'],

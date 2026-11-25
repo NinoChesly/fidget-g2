@@ -5,11 +5,12 @@ import type { Stt } from '../stt/scribe';
 
 export interface EarDeps {
   /** Opens the speech-to-text socket. */
-  open(on: { partial(text: string): void; final(text: string): void; error(): void }): Promise<Stt>;
+  open(on: { partial(text: string, turn?: number): void; final(text: string): void; error(): void }): Promise<Stt>;
   now(): number;
   timer(fn: () => void, ms: number): unknown;
   untimer(h: unknown): void;
-  heard(text: string, final: boolean): void;
+  /** turn: the speech model's reading of whether the speaker has finished, on a partial line, when the model gives one. */
+  heard(text: string, final: boolean, turn?: number): void;
   failed(): void;     // an open failed: the next one waits
   closed(): void;     // the socket closed: the stretch of speech it was hearing has ended
   counted(): void;    // an open is an outbound call
@@ -92,15 +93,15 @@ export class Ear {
     this.worked = false;
     this.openedAt = null;
     this.deps.counted();
-    const hear = (text: string, final: boolean) => {
+    const hear = (text: string, final: boolean, turn?: number) => {
       if (gen !== this.gen) return;
       this.worked = true;
       this.wait = WAIT_FIRST_MS;
       this.saying = !final;
-      this.deps.heard(text, final);
+      this.deps.heard(text, final, turn);
     };
     this.deps.open({
-      partial: (text) => hear(text, false),
+      partial: (text, turn) => hear(text, false, turn),
       final: (text) => hear(text, true),
       error: () => {
         if (gen !== this.gen) return;
