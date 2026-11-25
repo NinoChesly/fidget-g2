@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage } from '../src/inbox/types';
-import { scanQuestions } from '../src/jev/questions';
+import { judgeQuestions, scanQuestions } from '../src/jev/questions';
 
 const JONAS = 'Jonas Berg';
 const message = (id: string, text: string, mine = false): InboxMessage => ({ id, mine, from: mine ? 'You' : JONAS, text, at: '2026-11-24T15:10:00Z' });
@@ -15,5 +15,15 @@ describe('the scan of one chat', () => {
       );
       expect(q.criteria?.false).toBe('This message does not answer the question.');
     }
+  });
+});
+
+describe('what a question is about', () => {
+  it('reads what someone wants or is asking for now as what is new with them, not as one fact', () => {
+    const about = judgeQuestions([]).about;
+    expect(about.type).toBe('choice');
+    const criteria = about.criteria as Record<string, string>;
+    expect(criteria.summary).toBe('The viewer asks what is new with one person, what that person wants or is asking for now, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.');
+    expect(criteria.fact).not.toContain('wants');
   });
 });
