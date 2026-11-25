@@ -346,7 +346,8 @@ export function systemFor(kind: WriteJob['kind']): string {
   return SYSTEM[kind];
 }
 
-function when(at: string, zone: string): string {
+/** A message's time as the wearer reads it: the weekday, the date and the hour in their zone, as every message a writer reads carries it. */
+export function when(at: string, zone: string): string {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return 'at an unknown time';
   try {
