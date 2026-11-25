@@ -287,7 +287,7 @@ What these numbers leave out: the phone's network, the time the lens takes to re
 From the phone page, while he listens to the whole conversation (the default):
 
 - He listens to the conversation you are in, to catch what he can answer.
-- Words go to a speech service and an AI. Fidget's server stores none of them.
+- Words go to a speech service, and to the services that read them and write his answers. Fidget's server stores none of them.
 - The last minute and a half stays in memory so he can follow, then it is gone.
 - For the time, the weather and where you are, he uses your phone's clock, your connection's rough city and MET Norway's forecast, only to answer, and keeps none of it.
 - Only your voice can write a message, and nothing is sent until you tap or tell him to send it.

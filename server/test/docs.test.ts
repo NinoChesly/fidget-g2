@@ -118,6 +118,12 @@ describe('the docs', () => {
     expect(part(doc('bench/README.md'), '### Tuning `same_talk` again')).toContain(`at \`same_talk\` ${sameTalk} with \`follows\` ${follows} where the scores were kept`);
   });
 
+  it('quote the phone page\'s lines on what he hears and keeps with no AI and no Claude in them', () => {
+    const quoted = part(readme, '## What he hears and keeps').split('\n').filter((line) => line.startsWith('- '));
+    expect(quoted).toContain("- Words go to a speech service, and to the services that read them and write his answers. Fidget's server stores none of them.");
+    for (const line of quoted) expect(line, line).not.toMatch(/\bAI\b|Claude|Anthropic/);
+  });
+
   it('reserve the same picture folders in the licence and in the README, and every picture of the app lies in one of them', () => {
     const folders = (text: string) => [...text.matchAll(/glasses\/src\/[\w-]+\//g)].map((m) => m[0]).sort();
     const reserved = folders(doc('LICENSE').split('\n')[0]);
