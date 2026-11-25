@@ -7,7 +7,7 @@ import { screenFor } from '../src/screens';
 import type { Art, TrailEntry } from '../src/types';
 
 // What a person reads on the lens or the phone never names Claude or its maker, never says AI, has no em dash and never says "the first".
-const BANNED = /claude|anthropic|\bA\.?I\b|—|\bthe first\b/i;
+const BANNED = /claude|anthropic|\bA\.?I\b|\u2014|\bthe first\b/i;
 
 const png = () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 const art: Art = { frames: () => 2, pose: png, mark: png, meter: png, blank: png };
