@@ -24,7 +24,28 @@ const CHATS: ServerEvent = { t: 'chats', people: [mia, { ...anna, others: 0 }], 
 const WAITING = 'Mia wants to know if you are still coming at six.';
 
 function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[]; stays?: (card: Card) => boolean; now?: number; free?: () => boolean } = {}) {
-  const clock = fakeClock(opts.now ?? 0);
+  // The fake clock, counting the timers that are set and not yet run or cancelled.
+  const raw = fakeClock(opts.now ?? 0);
+  let live = 0;
+  const clock: typeof raw = {
+    ...raw,
+    after(ms, fn) {
+      let over = false;
+      const end = () => {
+        if (!over) live--;
+        over = true;
+      };
+      live++;
+      const cancel = raw.after(ms, () => {
+        end();
+        fn();
+      });
+      return () => {
+        end();
+        cancel();
+      };
+    },
+  };
   const cards: Card[] = [];
   const written: ClientMessage[] = [];
   const hearing: Hearing[] = [];
@@ -49,6 +70,7 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
     sends: () => written.filter((m) => m.t === 'send'),
     card: () => h.c.card(),
     phone: () => phones.at(-1)!,
+    timers: () => live,
     ears: () => hearing.at(-1)!,
   };
   h.c = createController({
@@ -522,6 +544,16 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.c.event({ t: 'pledging', said: "I'll send you the deck." });
       h.c.event({ t: 'pledge', pledge: { id: 'p1', text: 'Send Leo the deck.', mine: true, name: 'Leo', person: null, due: null, at: '2026-11-24T12:00:00Z', from: 'talk' }, quiet: true });
     })],
+    ['due', (h) => {
+      h.c.event({ t: 'pledge', pledge: { id: 'p2', text: 'Mia sends the photos.', mine: false, name: 'Mia', person: mia, due: '1970-01-01T00:00:00Z', at: '1970-01-01T00:00:00Z', from: 'message' }, quiet: true });
+      h.clock.advance(5000);
+    }],
+    ['due, nudged', (h) => {
+      h.c.event({ t: 'pledge', pledge: { id: 'p2', text: 'Mia sends the photos.', mine: false, name: 'Mia', person: mia, due: '1970-01-01T00:00:00Z', at: '1970-01-01T00:00:00Z', from: 'message' }, quiet: true });
+      h.clock.advance(5000);
+      h.c.input({ t: 'tap' });
+      h.c.event({ t: 'words', text: 'Hey Mia, any chance' });
+    }],
     ['pledge forgotten', after((h) => {
       h.c.event({ t: 'pledging', said: "I'll send you the deck." });
       h.c.input({ t: 'down' });
@@ -557,7 +589,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 3);
     // Every card kind was reached (a draft in each state but the window, which has its own tests).
     expect([...seen].sort()).toEqual(
-      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'pledge', 'sent', 'source', 'today', 'tour', 'whisper'].sort(),
+      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'due', 'offrecord', 'pledge', 'sent', 'source', 'today', 'tour', 'whisper'].sort(),
     );
   });
 
@@ -2974,6 +3006,14 @@ describe('a promise heard', () => {
     }
   });
 
+  it('a whisper takes the place of a caught promise once it is whole, as a newer whisper does', async () => {
+    const h = await ready({ now: NOON });
+    heard(h);
+    h.c.event({ t: 'whisper', asked: 'How far away is the moon?' });
+    expect(h.card()).toMatchObject({ k: 'whisper', state: 'writing' });
+    expect(h.phone().pledges).toEqual([pledge()]);
+  });
+
   it('keeps at most 50: the oldest with no time gives way, else the oldest', async () => {
     const many = Array.from({ length: 50 }, (_, i) => pledge({ id: `o${i}`, due: i % 2 === 0 ? '2026-11-30T09:00:00+02:00' : null }));
     const h = harness({ now: NOON, stored: { 'fidget.pledges': JSON.stringify(many) } });
@@ -3029,6 +3069,207 @@ describe('a promise heard', () => {
     const h = await ready({ now: NOON });
     heard(h);
     h.c.donePledge('p1');
+    expect(h.card().k).toBe('dark');
+  });
+});
+
+const MIN = 60_000;
+const iso = (ms: number): string => new Date(ms).toISOString();
+
+/** Started at noon with these promises stored, the link up and the server ready. */
+async function withPledges(list: Pledge[], opts: Parameters<typeof harness>[0] = {}): Promise<H> {
+  const h = harness({ now: NOON, ...opts, stored: { 'fidget.pledges': JSON.stringify(list), ...opts.stored } });
+  await boot(h);
+  return h;
+}
+
+describe('a promise that is due', () => {
+  it('comes to a dark lens when the clock passes its time, with one timer for the nearest, never one a promise', async () => {
+    const list = Array.from({ length: 50 }, (_, i) => pledge({ id: `p${i}`, due: iso(NOON + (10 + i) * MIN) }));
+    const h = await withPledges(list);
+    expect(h.timers()).toBe(1);
+    h.clock.advance(10 * MIN - 1);
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(1);
+    expect(h.card()).toEqual({ k: 'due', pledge: list[0], asked: false, state: 'up' });
+    expect(h.timers()).toBeLessThanOrEqual(2);   // the card's own time, and the promises' one
+  });
+
+  it('never brings up a promise with no time by itself', async () => {
+    const h = await withPledges([pledge({ due: null })]);
+    expect(h.timers()).toBe(0);
+    h.clock.advance(48 * 60 * MIN);
+    expect(h.card().k).toBe('dark');
+  });
+
+  it('waits for a quiet lens, as a new message does: after the card that is up, two seconds of dark', async () => {
+    const h = await withPledges([pledge({ due: iso(NOON + 10 * MIN) })]);
+    h.clock.advance(9 * MIN + 50_000);
+    waiting(h);
+    h.clock.advance(20_000);
+    expect(state(h)).toBe('draft waiting');
+    h.c.input({ t: 'down' });
+    expect(h.card().k).toBe('gone');
+    h.clock.advance(2300);
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(1999);
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(1);
+    expect(h.card()).toMatchObject({ k: 'due', state: 'up' });
+  });
+
+  it('a tap on done: the line says done for 1.2 s, the lens goes dark, and the promise is gone', async () => {
+    const h = await withPledges([pledge({ due: iso(NOON + MIN) })]);
+    h.clock.advance(MIN);
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toMatchObject({ k: 'due', state: 'done' });
+    expect(h.phone().pledges).toEqual([]);
+    expect(stored(h)).toEqual([]);
+    expect(toldServer(h)).toEqual({ t: 'pledges', open: [] });
+    lasts(h, 1200, 'due');
+    h.clock.advance(24 * 60 * MIN);
+    expect(h.card().k).toBe('dark');
+  });
+
+  it('a swipe puts it off three hours, and it comes again then', async () => {
+    const h = await withPledges([pledge({ due: iso(NOON + 10 * MIN) })]);
+    h.clock.advance(10 * MIN);
+    h.c.input({ t: 'down' });
+    expect(h.card()).toMatchObject({ k: 'due', state: 'later' });
+    expect(h.phone().pledges[0].due).toBe('2026-11-25T15:10:00+02:00');
+    expect(toldServer(h)).toEqual({ t: 'pledges', open: [pledge({ due: '2026-11-25T15:10:00+02:00' })] });
+    lasts(h, 1200, 'due');
+    h.clock.advance(3 * 60 * MIN - 1200 - 1);
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(1);
+    expect(h.card()).toMatchObject({ k: 'due', state: 'up' });
+  });
+
+  it('put off past 21:00, it comes at 09:00 tomorrow', async () => {
+    const evening = Date.parse('2026-11-25T19:00:00+02:00');
+    const h = await withPledges([pledge({ due: iso(evening + MIN) })], { now: evening });
+    h.clock.advance(MIN);
+    h.c.input({ t: 'up' });
+    expect(h.phone().pledges[0].due).toBe('2026-11-26T09:00:00+02:00');
+  });
+
+  it('left alone, it stays its time to read, dims, and is put off as a swipe would', async () => {
+    const h = await withPledges([pledge({ due: iso(NOON + MIN) })]);
+    h.clock.advance(MIN);
+    h.c.shown();
+    h.clock.advance(readMs([LEO_TEXT]) - 2000);
+    expect(h.card()).toMatchObject({ k: 'due', leaving: true });
+    h.clock.advance(2000);
+    expect(h.card().k).toBe('dark');
+    const ended = NOON + MIN + readMs([LEO_TEXT]);
+    expect(Date.parse(h.phone().pledges[0].due ?? '')).toBe(Math.floor((ended + 3 * 60 * MIN) / MIN) * MIN);
+  });
+
+  it('a tap on a leaving one keeps it, and a tap then means done', async () => {
+    const h = await withPledges([pledge({ due: iso(NOON + MIN) })]);
+    h.clock.advance(MIN);
+    h.c.shown();
+    h.clock.advance(readMs([LEO_TEXT]) - 2000);
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'due', pledge: pledge({ due: iso(NOON + MIN) }), asked: false, state: 'up' });
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toMatchObject({ state: 'done' });
+  });
+
+  it('a nudge: the tap writes nudge and the draft to them comes, which only a second tap sends; once sent, it is due at 09:00 tomorrow', async () => {
+    const owed = pledge({ id: 'p7', text: 'Mia sends you the photos tonight.', mine: false, name: 'Mia', person: mia, due: iso(NOON + MIN), from: 'message' });
+    const h = await withPledges([owed]);
+    h.clock.advance(MIN);
+    h.c.input({ t: 'tap' });
+    expect(h.written.filter((m) => m.t === 'nudge')).toEqual([{ t: 'nudge', id: 'p7' }]);
+    expect(h.card()).toEqual({ k: 'catch', kind: 'tell', heard: '', person: mia, step: 'writing' });
+    // it does not come back while its draft is written and waits
+    expect(Date.parse(h.phone().pledges[0].due ?? '')).toBeGreaterThan(NOON + MIN);
+    h.c.event({ t: 'words', text: 'Hey Mia, any chance' });
+    expect(state(h)).toBe('draft writing');
+    h.c.event({ t: 'draft', id: 'd5', person: mia, text: 'Hey Mia, any chance you could send the photos today?' });
+    h.clock.advance(60 * MIN);
+    expect(h.sends()).toEqual([]);
+    const k = await withPledges([owed]);
+    k.clock.advance(MIN);
+    k.c.input({ t: 'tap' });
+    k.c.event({ t: 'draft', id: 'd5', person: mia, text: 'Hey Mia, any chance you could send the photos today?' });
+    k.c.input({ t: 'tap' });
+    k.clock.advance(WINDOW_MS);
+    expect(k.sends()).toEqual([{ t: 'send', draft: 'd5' }]);
+    k.c.event({ t: 'sent', id: 'd5', at: iso(k.clock.now()), sample: true });
+    expect(k.phone().pledges[0].due).toBe('2026-11-26T09:00:00+02:00');
+    expect(toldServer(k)).toEqual({ t: 'pledges', open: [{ ...owed, due: '2026-11-26T09:00:00+02:00' }] });
+  });
+
+  it('offers no nudge for the wearer\'s own promise, or one owed by someone the inbox does not have: a tap is done', async () => {
+    for (const p of [pledge({ person: mia }), pledge({ mine: false, name: 'Alex', person: null })]) {
+      const h = await withPledges([{ ...p, due: iso(NOON + MIN) }]);
+      h.clock.advance(MIN);
+      h.c.input({ t: 'tap' });
+      expect(h.written.some((m) => m.t === 'nudge')).toBe(false);
+      expect(h.card()).toMatchObject({ k: 'due', state: 'done' });
+    }
+  });
+
+  it('the ones that fell due while the app was closed come one at a time, the oldest first, once the lens has been dark five seconds', async () => {
+    const older = pledge({ id: 'a', text: 'Call mum.', due: iso(NOON - 60 * MIN) });
+    const newer = pledge({ id: 'b', due: iso(NOON - 10 * MIN) });
+    const h = await withPledges([newer, older]);
+    h.clock.advance(4999);
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(1);
+    expect(h.card()).toMatchObject({ k: 'due', pledge: { id: 'a' } });
+    h.c.input({ t: 'tap' });
+    h.clock.advance(1200);
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(4999);
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(1);
+    expect(h.card()).toMatchObject({ k: 'due', pledge: { id: 'b' } });
+  });
+
+  it('shows nothing while the tour runs or the lens is not the app\'s, and comes once it is', async () => {
+    let free = false;
+    const h = await withPledges([pledge({ due: iso(NOON + MIN) })], { free: () => free });
+    h.clock.advance(10 * MIN);
+    expect(h.card().k).toBe('dark');
+    free = true;
+    h.c.tour(true);
+    h.clock.advance(10 * MIN);
+    expect(h.card().k).toBe('dark');
+    h.c.tour(false);
+    h.clock.advance(1999);
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(1);
+    expect(h.card().k).toBe('due');
+  });
+
+  it('a promise asked for, with nobody owed, comes as one to remember, after a restart too', async () => {
+    const h = await ready({ now: NOON });
+    const mum = pledge({ id: 'm1', text: 'Call mum.', name: null, due: iso(NOON + 10 * MIN) });
+    heard(h, mum, false, 'Fidget, remind me to call mum.');
+    h.c.shown();
+    h.clock.advance(10 * MIN);
+    expect(h.card()).toMatchObject({ k: 'due', asked: true });
+    const k = harness({ now: NOON + 20 * MIN, stored: Object.fromEntries(h.store) });
+    await boot(k);
+    k.clock.advance(5000);
+    expect(k.card()).toMatchObject({ k: 'due', pledge: { id: 'm1' }, asked: true });
+    k.c.input({ t: 'tap' });
+    expect(JSON.parse(k.store.get('fidget.asked') ?? '[]')).toEqual([]);
+  });
+
+  it('ticked off on the phone while it is up, it leaves the lens', async () => {
+    const h = await withPledges([pledge({ due: iso(NOON + MIN) })]);
+    h.clock.advance(MIN);
+    h.c.donePledge('p1');
+    expect(h.card().k).toBe('dark');
+  });
+
+  it('a script brings up its own promises, never the wearer\'s', async () => {
+    const h = await withPledges([pledge({ due: iso(NOON + MIN) })], { scripted: true });
+    h.clock.advance(10 * MIN);
     expect(h.card().k).toBe('dark');
   });
 });

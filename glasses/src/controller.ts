@@ -10,7 +10,7 @@ import type { Hearing } from './ears';
 import type { PhoneState, PhoneStatus } from './phone';
 import type { Hello, Session } from './session';
 import { MENU, type Card, type Input, type TrailEntry } from './types';
-import { firstName } from './words';
+import { firstName, laterFrom, nineTomorrow } from './words';
 
 export const WINDOW_MS = 2000;
 export const HOLD_END_MS = 350;      // the end of a hold is sent this long after the release, so the last word's audio arrives first
@@ -18,6 +18,8 @@ export const HOLD_END_MS = 350;      // the end of a hold is sent this long afte
 const HUSHED_MS = 1200;              // a hushed whisper's quiet line, before the lens goes dark
 const LAST_LINE_MS = 1200;           // a promise's last line (forgotten, done, later) stands this long before the lens goes dark
 const PLEDGES_MOST = 50;             // the open promises the phone keeps; the oldest with no time gives way
+const DUE_QUIET_MS = 2000;           // a promise that is due comes once the lens has been dark this long
+const START_QUIET_MS = 5000;         // and one that fell due while the app was closed, this long
 const HUSH_MS = 5 * 60_000;          // a hush lasts this long, and a new session is told again while it does
 const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for it
 const CATCH_QUIET_MS = 2500;         // a catch no server event has reached, after it was shown or the hold ended
@@ -126,6 +128,16 @@ function storedPledgesOf(stored: string): Pledge[] {
   }
 }
 
+/** The ids stored as a JSON list of strings; an empty list for anything else. */
+function idsOf(stored: string): string[] {
+  try {
+    const value: unknown = JSON.parse(stored);
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export function createController(deps: ControllerDeps): Controller {
   const { clock, session, store } = deps;
   const keeps = !deps.scripted;   // the wearer's key, picks and trail are read and stored only when no script plays
@@ -165,6 +177,10 @@ export function createController(deps: ControllerDeps): Controller {
   let pledgeFlow: 'up' | 'unseen' | 'forgotten' | null = null;
   let pledgeSaid = '';                  // the line the latest promise was heard in
   let pledgeKept = false;               // the promise card that is up was tapped: it stays for its time to read
+  let asked: string[] = [];             // the open promises he was asked to remember, by id, kept on the phone as fidget.asked
+  let startedAt = 0;                    // a promise due before this fell due while the app was closed
+  let darkAt = 0;                       // when the lens last went dark, or became the app's again
+  let nudge: { id: string; chat: string; draft: string | null } | null = null;   // a nudge written, and the draft it brought
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -197,6 +213,7 @@ export function createController(deps: ControllerDeps): Controller {
   let cancelOffline: (() => void) | null = null;
   let cancelHoldEnd: (() => void) | null = null;
   let cancelNohear: (() => void) | null = null;
+  let cancelDue: (() => void) | null = null;   // the one timer for the promises: the nearest time, or the next look at a quiet lens
 
   let lastHearing = '';
   let lastPhone = '';
@@ -243,10 +260,12 @@ export function createController(deps: ControllerDeps): Controller {
     if (whisperFlow === 'up' && next.k !== 'whisper') whisperFlow = 'gone';
     if (pledgeFlow === 'up' && next.k !== 'pledge') pledgeFlow = 'unseen';   // its promise is still kept, with no card
     if (next.k !== 'answer' || next.text !== keptText) keptText = null;
+    if (next.k === 'dark') darkAt = clock.now();
     card = next;
     shownAt = clock.now();
     deps.set(next);
     schedule();
+    armDue();
   }
 
   function dark(): void {
@@ -280,7 +299,7 @@ export function createController(deps: ControllerDeps): Controller {
   function reading(c: Reading): { at: number; run: () => void } | null {
     if (readAt === null) return null;
     const end = readAt + readMs(c);
-    if (c.leaving === true) return { at: end, run: expire };
+    if (c.leaving === true) return { at: end, run: c.k === 'due' ? () => laterDue(c, false) : expire };
     return { at: end - READ.leaving, run: () => show({ ...c, leaving: true }, true) };
   }
 
@@ -493,6 +512,11 @@ export function createController(deps: ControllerDeps): Controller {
       void store.set(`fidget.sent.${day}`, String(sentCount));
     }
     keepTrail('sent', f.said, f.person, `Sent to ${firstName(f.person.name)}: ${f.text}`);
+    // A nudge that went: the promise comes back at 09:00 tomorrow.
+    if (nudge !== null && nudge.draft === e.id) {
+      moveDue(nudge.id, nineTomorrow(clock.now(), deps.zone));
+      nudge = null;
+    }
     show({ k: 'sent', person: f.person, text: f.text, at: e.at, sample: e.sample, count: sentCount });
   }
 
@@ -573,6 +597,7 @@ export function createController(deps: ControllerDeps): Controller {
       return;
     }
     draftAt = clock.now();
+    if (nudge !== null && nudge.draft === null && e.person.chat === nudge.chat) nudge.draft = e.id;
     show({ k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting' });
   }
 
@@ -716,10 +741,12 @@ export function createController(deps: ControllerDeps): Controller {
     const flow = pledgeFlow;
     pledgeFlow = null;
     if (touring || flow === 'forgotten') return;
+    const c = card;
+    const up = flow === 'up' && c.k === 'pledge' && c.state === 'writing';
+    if ((!quiet || (up && c.asked)) && !asked.includes(p.id)) asked = [...asked, p.id];
     // Every promise caught in the talk goes into today's trail; one from a message has its message there already.
     if (keepPledge(p) && p.from === 'talk') keepTrail('pledge', flow === null ? '' : pledgeSaid, p.person, p.text);
-    const c = card;
-    if (flow === 'up' && c.k === 'pledge' && c.state === 'writing') show({ ...c, id: p.id, text: p.text, due: p.due, asked: c.asked || !quiet, state: 'whole' });
+    if (up) show({ ...c, id: p.id, text: p.text, due: p.due, asked: c.asked || !quiet, state: 'whole' });
   }
 
   /** A promise swiped away: off the list, the phone, the server's memory and today's trail. */
@@ -744,6 +771,92 @@ export function createController(deps: ControllerDeps): Controller {
     if (c.state === 'writing') pledgeFlow = 'forgotten';
     else if (c.id !== null) forget(c.id, c.text);
     show({ ...c, state: 'forgotten' });
+  }
+
+  /** The open promises whose time has come, the oldest first. */
+  function dueNow(): Pledge[] {
+    const now = clock.now();
+    return pledges.filter((p) => p.due !== null && Date.parse(p.due) <= now).sort((a, b) => Date.parse(a.due ?? '') - Date.parse(b.due ?? ''));
+  }
+
+  /** Whether nothing is going on: no finger down, no line, whisper or promise under way, no send out, and the lens the app's. */
+  function lensQuiet(): boolean {
+    return !held && whisperFlow !== 'up' && whisperFlow !== 'kept' && pledgeFlow !== 'up' && !nowOpen && flight === null && !touring && (deps.free?.() ?? true);
+  }
+
+  /** How long the lens is dark before a due promise comes: longer for one that fell due while the app was closed. */
+  function quietFor(p: Pledge): number {
+    return Date.parse(p.due ?? '') <= startedAt ? START_QUIET_MS : DUE_QUIET_MS;
+  }
+
+  /** The one timer for the promises: for the nearest time to come, or, with one due, for when the dark lens has been quiet long enough. */
+  function armDue(): void {
+    cancelDue?.();
+    cancelDue = null;
+    if (touring) return;
+    const now = clock.now();
+    const first = dueNow()[0];
+    let at: number | null = null;
+    if (first !== undefined) {
+      // One is due: it waits for a dark lens, which looks again when it comes.
+      if (card.k !== 'dark') return;
+      at = Math.max(now, darkAt + quietFor(first));
+      if (at <= now && !lensQuiet()) at = now + DUE_QUIET_MS;
+    } else {
+      const times = pledges.flatMap((p) => (p.due === null ? [] : [Date.parse(p.due)])).filter((t) => t > now);
+      if (times.length > 0) at = Math.min(...times);
+    }
+    if (at === null) return;
+    cancelDue = clock.after(at - now, () => {
+      cancelDue = null;
+      lookDue();
+    });
+  }
+
+  /** The time has come: the oldest due promise goes up on a quiet dark lens, or waits. */
+  function lookDue(): void {
+    const first = dueNow()[0];
+    if (first !== undefined && card.k === 'dark' && lensQuiet() && clock.now() >= darkAt + quietFor(first)) {
+      show({ k: 'due', pledge: first, asked: asked.includes(first.id), state: 'up' });
+      return;
+    }
+    armDue();
+  }
+
+  /** A promise comes back at another time. */
+  function moveDue(id: string, due: string): void {
+    if (!pledges.some((p) => p.id === id)) return;
+    pledges = pledges.map((p) => (p.id === id ? { ...p, due } : p));
+    pledgesChanged();
+  }
+
+  /** Put off: three hours on, or 09:00 tomorrow when that is in the night; with its line for 1.2 s, or (its time to read over) straight to dark. */
+  function laterDue(c: Due, said: boolean): void {
+    moveDue(c.pledge.id, laterFrom(clock.now(), deps.zone));
+    if (said) show({ k: 'due', pledge: c.pledge, asked: c.asked, state: 'later' });
+    else expire();
+  }
+
+  /** A tap: a nudge to the person who owes it, when the inbox has them; else it is done. A swipe puts it off. */
+  function pressDue(c: Due, p: Press): void {
+    if (c.state !== 'up') return;
+    if (p !== 'tap') return laterDue(c, true);
+    if (c.leaving === true) return keep(c);
+    const q = c.pledge;
+    if (!q.mine && q.person !== null) return nudgeFor(q, q.person);
+    pledges = pledges.filter((x) => x.id !== q.id);
+    pledgesChanged();
+    show({ k: 'due', pledge: q, asked: c.asked, state: 'done' });
+  }
+
+  /** Writes `nudge`: the server writes them a draft, an ordinary one that only a tap sends. Until then the promise is put off, so it does not come back over its own draft. */
+  function nudgeFor(q: Pledge, person: Person): void {
+    if (!session.send({ t: 'nudge', id: q.id })) return;
+    nudge = { id: q.id, chat: person.chat, draft: null };
+    moveDue(q.id, laterFrom(clock.now(), deps.zone));
+    said = q.text;
+    catchEventAt = clock.now();
+    show({ k: 'catch', kind: 'tell', heard: '', person, step: 'writing' });
   }
 
   /** The recent direct chats for the phone page, and who of them may reach the lens. */
@@ -1064,6 +1177,8 @@ export function createController(deps: ControllerDeps): Controller {
         return pressWhisper(c, p);
       case 'pledge':
         return pressPledge(c, p);
+      case 'due':
+        return pressDue(c, p);
       case 'incoming':
         // What the wearer says next answers it; a tap only keeps it, and a swipe leaves it for later.
         if (p === 'tap') return c.leaving === true ? keep(c) : undefined;
@@ -1163,9 +1278,14 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** The open promises changed: the phone page, the phone's store and the server's memory follow. */
   function pledgesChanged(): void {
+    asked = asked.filter((id) => pledges.some((p) => p.id === id));
     changed();
     session.send({ t: 'pledges', open: pledges });
-    if (keeps) void store.set('fidget.pledges', JSON.stringify(pledges));
+    if (keeps) {
+      void store.set('fidget.pledges', JSON.stringify(pledges));
+      void store.set('fidget.asked', JSON.stringify(asked));
+    }
+    armDue();
   }
 
   function donePledge(id: string): void {
@@ -1173,7 +1293,7 @@ export function createController(deps: ControllerDeps): Controller {
     pledges = pledges.filter((p) => p.id !== id);
     pledgesChanged();
     // Ticked off on the phone while it is on the lens: the card goes too.
-    if (card.k === 'pledge' && card.id === id && card.state === 'whole') dark();
+    if ((card.k === 'pledge' && card.id === id && card.state === 'whole') || (card.k === 'due' && card.pledge.id === id && card.state === 'up')) dark();
   }
 
   async function setKey(next: string | null): Promise<void> {
@@ -1203,8 +1323,8 @@ export function createController(deps: ControllerDeps): Controller {
   async function start(): Promise<void> {
     const read = (k: string): Promise<string> => store.get(k).catch(() => '');
     const day = deps.today();
-    const [storedKey, storedListen, storedCount, storedPicked, storedTrail, marked, storedVoices, storedPledges] = await Promise.all([
-      read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked'), read(`fidget.trail.${day}`), read('fidget.trail'), read('fidget.voices'), read('fidget.pledges'),
+    const [storedKey, storedListen, storedCount, storedPicked, storedTrail, marked, storedVoices, storedPledges, storedAsked] = await Promise.all([
+      read('fidget.key'), read('fidget.listen'), read(`fidget.sent.${day}`), read('fidget.picked'), read(`fidget.trail.${day}`), read('fidget.trail'), read('fidget.voices'), read('fidget.pledges'), read('fidget.asked'),
     ]);
     // A script plays on the sample inbox with nobody picked, whatever the wearer stored, and leaves the wearer's trail alone.
     picked = keeps ? pickedOf(storedPicked) : [];
@@ -1219,10 +1339,15 @@ export function createController(deps: ControllerDeps): Controller {
     voices = keeps && storedVoices === 'mine' ? 'mine' : 'all';
     // A script keeps a list of its own, and leaves the wearer's promises alone.
     pledges = keeps ? storedPledgesOf(storedPledges) : [];
+    asked = keeps ? idsOf(storedAsked).filter((id) => pledges.some((p) => p.id === id)) : [];
+    // Promises due before now fell due while the app was closed: they come one at a time once the lens has been dark a while.
+    startedAt = clock.now();
+    darkAt = startedAt;
     sentDay = day;
     const n = Number.parseInt(storedCount, 10);
     sentCount = Number.isFinite(n) && n > 0 ? n : 0;
     changed();
+    armDue();
     if (!linkUp) armOffline();
   }
 
@@ -1243,6 +1368,9 @@ export function createController(deps: ControllerDeps): Controller {
     if (on === touring) return;
     const was = JSON.stringify(hello());
     touring = on;
+    // Back from the tour, the lens is the app's from now: a promise due waits for it to be quiet a while.
+    darkAt = clock.now();
+    armDue();
     if (JSON.stringify(hello()) !== was) session.reconnect();
   }
 
