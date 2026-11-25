@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CHUNK_BYTES, CHUNK_MS, HOLD_TAIL_MS, createEars, type Hearing } from '../src/ears';
+import { CHUNK_BYTES, CHUNK_MS, HOLD_TAIL_MS, LEVELS_MS, QUIET_UNDER_DB, createEars, type Hearing } from '../src/ears';
 import { fakeClock } from './fake-clock';
 
-const ON: Hearing = { listen: 'always', held: false, record: false, front: true, worn: true, ready: true };
+const ON: Hearing = { listen: 'always', held: false, record: false, front: true, worn: true, ready: true, voices: 'all' };
+const MINE: Hearing = { ...ON, voices: 'mine' };
 
 /** Lets the microphone's promises settle. */
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -11,21 +12,34 @@ function voice(bytes: number, value = 7): Uint8Array {
   return new Uint8Array(bytes).fill(value);
 }
 
+/** Made-up audio: 16-bit samples of one loudness, `db` dBFS (their RMS), as long as `bytes`. */
+function tone(bytes: number, db: number): Uint8Array {
+  const out = new Uint8Array(bytes);
+  const view = new DataView(out.buffer);
+  const amp = Math.round(32768 * 10 ** (db / 20));
+  for (let i = 0; i + 1 < bytes; i += 2) view.setInt16(i, i % 4 === 0 ? amp : -amp, true);
+  return out;
+}
+
 function setup(opts: { refuse?: boolean } = {}) {
   const clock = fakeClock();
   const mic: boolean[] = [];
   const sent: Uint8Array[] = [];
+  const voices: string[] = [];
   const reports: boolean[] = [];
   const ears = createEars({
     mic: async (on) => {
       mic.push(on);
       return on ? !opts.refuse : true;
     },
-    out: (pcm) => sent.push(pcm),
+    out: (pcm, who) => {
+      sent.push(pcm);
+      voices.push(who);
+    },
     clock,
     onMic: (ok) => reports.push(ok),
   });
-  return { clock, mic, sent, reports, ears };
+  return { clock, mic, sent, voices, reports, ears };
 }
 
 describe('the ears: when the microphone is on', () => {
@@ -188,26 +202,46 @@ describe('the ears: the tail after a hold', () => {
   });
 });
 
-describe('the ears: only the wearer leaves the phone', () => {
+describe('the ears: only my voice, and only the wearer leaves the phone', () => {
   it('passes a self frame on as it is', () => {
-    const { ears, sent, clock } = setup();
-    ears.want(ON);
+    const { ears, sent, voices, clock } = setup();
+    ears.want(MINE);
     ears.frame(voice(320, 9), 'self');
     clock.advance(CHUNK_MS);
     expect(sent).toEqual([voice(320, 9)]);
+    expect(voices).toEqual(['self']);
   });
 
-  it('sends an other frame of 320 bytes as 320 zeros', () => {
-    const { ears, sent, clock } = setup();
-    ears.want(ON);
+  it('sends an other frame of 320 bytes as 320 zeros, in the wearer\'s voice', () => {
+    const { ears, sent, voices, clock } = setup();
+    ears.want(MINE);
     ears.frame(voice(320, 9), 'other');
     clock.advance(CHUNK_MS);
     expect(sent).toEqual([new Uint8Array(320)]);
+    expect(voices).toEqual(['self']);
+  });
+
+  it('sends a loud other voice as silence too, whatever the wearer\'s level, in the same chunk as the wearer, as before', () => {
+    const { ears, sent, voices, clock } = setup();
+    ears.want(MINE);
+    for (let i = 0; i < 5; i++) ears.frame(tone(320, -20), 'self');
+    for (let i = 0; i < 5; i++) ears.frame(tone(320, -6), 'other');
+    expect(sent).toHaveLength(1);
+    const expected = new Uint8Array(3200);
+    expected.set(tone(1600, -20), 0);
+    expect(sent[0]).toEqual(expected);
+    ears.frame(tone(320, -60), 'other');
+    ears.frame(tone(320, -20), 'self');
+    clock.advance(CHUNK_MS);
+    const second = new Uint8Array(640);
+    second.set(tone(320, -20), 320);
+    expect(sent[1]).toEqual(second);
+    expect(voices).toEqual(['self', 'self']);
   });
 
   it('passes unknown frames until a tagged frame is seen, and zeroes them after', () => {
     const { ears, sent, clock } = setup();
-    ears.want(ON);
+    ears.want(MINE);
     ears.frame(voice(320, 5), 'unknown');
     clock.advance(CHUNK_MS);
     expect(sent).toEqual([voice(320, 5)]);
@@ -221,7 +255,7 @@ describe('the ears: only the wearer leaves the phone', () => {
 
   it('zeroes unknown frames after an other frame too', () => {
     const { ears, sent, clock } = setup();
-    ears.want(ON);
+    ears.want(MINE);
     ears.frame(voice(320, 4), 'other');
     ears.frame(voice(320, 5), 'unknown');
     clock.advance(CHUNK_MS);
@@ -230,11 +264,95 @@ describe('the ears: only the wearer leaves the phone', () => {
 
   it('does not change the frame it was given', () => {
     const { ears, clock } = setup();
-    ears.want(ON);
+    ears.want(MINE);
     const pcm = voice(320, 3);
     ears.frame(pcm, 'other');
     clock.advance(CHUNK_MS);
     expect(pcm).toEqual(voice(320, 3));
+  });
+});
+
+describe('the ears: the whole conversation', () => {
+  it('sends another voice on as it is, in the voice other, while no level of the wearer\'s is known', () => {
+    const { ears, sent, voices, clock } = setup();
+    ears.want(ON);
+    ears.frame(tone(320, -50), 'other');
+    clock.advance(CHUNK_MS);
+    expect(sent).toEqual([tone(320, -50)]);
+    expect(voices).toEqual(['other']);
+  });
+
+  it('never mixes voices in a chunk: a change of voice sends what is waiting first', () => {
+    const { ears, sent, voices, clock } = setup();
+    ears.want(ON);
+    ears.frame(voice(320, 1), 'self');
+    ears.frame(voice(320, 2), 'self');
+    ears.frame(voice(320, 3), 'other');
+    ears.frame(voice(320, 4), 'other');
+    ears.frame(voice(320, 5), 'self');
+    clock.advance(CHUNK_MS);
+    const both = (a: number, b: number) => {
+      const out = new Uint8Array(640);
+      out.fill(a, 0, 320);
+      out.fill(b, 320);
+      return out;
+    };
+    expect(sent).toEqual([both(1, 2), both(3, 4), voice(320, 5)]);
+    expect(voices).toEqual(['self', 'other', 'self']);
+  });
+
+  it('takes an unknown frame as the wearer\'s until a tagged frame is seen, and as another voice after', () => {
+    const { ears, sent, voices, clock } = setup();
+    ears.want(ON);
+    ears.frame(voice(320, 5), 'unknown');
+    clock.advance(CHUNK_MS);
+    ears.frame(voice(320, 6), 'self');
+    ears.frame(voice(320, 7), 'unknown');
+    clock.advance(CHUNK_MS);
+    expect(sent).toEqual([voice(320, 5), voice(320, 6), voice(320, 7)]);
+    expect(voices).toEqual(['self', 'self', 'other']);
+  });
+
+  it(`sends another voice more than ${QUIET_UNDER_DB} dB under the median of the wearer's voiced chunks as silence of the same length`, () => {
+    const { ears, sent, voices, clock } = setup();
+    ears.want(ON);
+    // The wearer at -20, -20 and -50 dBFS: the last is not voiced, so the median is -20.
+    for (const db of [-20, -20, -50]) {
+      ears.frame(tone(3200, db), 'self');
+      clock.advance(100);
+    }
+    ears.frame(tone(3200, -39), 'other');   // 19 dB under: across the room
+    ears.frame(tone(1600, -37), 'self');
+    ears.frame(tone(3200, -37), 'other');   // 17 dB under: in the conversation
+    clock.advance(CHUNK_MS);
+    expect(voices).toEqual(['self', 'self', 'self', 'other', 'self', 'other']);
+    expect(sent[3]).toEqual(new Uint8Array(3200));
+    expect(sent[5]).toEqual(tone(3200, -37));
+  });
+
+  it('keeps the median of the last 30 seconds only, and of the voiced chunks only', () => {
+    const { ears, sent, clock } = setup();
+    ears.want(ON);
+    for (let i = 0; i < 3; i++) ears.frame(tone(3200, -10), 'self');
+    clock.advance(LEVELS_MS - 1000);
+    ears.frame(tone(3200, -30), 'self');
+    ears.frame(tone(3200, -45), 'other');   // under -10 by 35, under -30 by 15; the median of -10, -10, -10, -30 is -10
+    expect(sent.at(-1)).toEqual(new Uint8Array(3200));
+    clock.advance(1001);
+    ears.frame(tone(3200, -45), 'other');   // the loud chunks are older than 30 s: the median is -30
+    expect(sent.at(-1)).toEqual(tone(3200, -45));
+    clock.advance(LEVELS_MS);
+    for (let i = 0; i < 5; i++) ears.frame(tone(3200, -70), 'self');
+    ears.frame(tone(3200, -80), 'other');   // the wearer's quiet is not his voice: no level is known, so it goes as it is
+    expect(sent.at(-1)).toEqual(tone(3200, -80));
+  });
+
+  it('sends nothing of another voice while the microphone should be off', () => {
+    const { ears, sent, clock } = setup();
+    ears.want({ ...ON, ready: false });
+    ears.frame(tone(320, -20), 'other');
+    clock.advance(1000);
+    expect(sent).toEqual([]);
   });
 });
 

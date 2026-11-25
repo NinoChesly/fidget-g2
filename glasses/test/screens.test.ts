@@ -735,3 +735,53 @@ describe('today', () => {
     expect(motionFor({ k: 'today', entry: null, i: 0, n: 0 })).toEqual({ pose: 'idle', frames: [0], ms: 430, loop: false });
   });
 });
+
+describe('a whisper', () => {
+  const ASKED = 'How far away is the moon, actually?';
+  const SAID = 'About 384,000 km, a little over a light-second.';
+  const whisper = (state: 'writing' | 'whole' | 'hushed', text = SAID): Card => ({ k: 'whisper', asked: ASKED, text, state });
+
+  it('is titled Fidget at level 1, with no mark and no network, and no hint', () => {
+    for (const state of ['writing', 'whole', 'hushed'] as const) {
+      const s = screen(whisper(state));
+      expect([s.title.text, s.title.level, s.title.mark, s.right.text, s.hint]).toEqual(['Fidget', 1, null, '', '']);
+    }
+  });
+
+  it('types its words at level 4, 22 ms a letter, as they come', () => {
+    expect(screen(whisper('writing', 'About 384,000')).words).toEqual({ text: 'About 384,000', full: 'About 384,000', level: 4, pace: 22 });
+    expect(screen(whisper('whole')).words).toEqual({ text: SAID, full: SAID, level: 4, pace: 22 });
+  });
+
+  it('says what was asked under them at level 1, on one line of single spaces, from the first write', () => {
+    expect(screen(whisper('writing', '')).under).toEqual({ text: `└  ${ASKED}`, level: 1 });
+    expect(screen({ k: 'whisper', asked: '  How far\n away  is it? ', text: '', state: 'writing' }).under.text).toBe('└  How far away is it?');
+    expect(screen({ k: 'whisper', asked: '', text: SAID, state: 'whole' }).under).toEqual({ text: '', level: 0 });
+  });
+
+  it('says he is quiet for five minutes at level 2 once hushed, under the same words', () => {
+    const s = screen(whisper('hushed'));
+    expect(s.under).toEqual({ text: '└  quiet for five minutes', level: 2 });
+    expect(s.words.full).toBe(SAID);
+  });
+
+  it('comes up in one step with its line, streams while its words come, and never dims first', () => {
+    expect(screen(whisper('writing')).quiet).toBe(true);
+    expect(screen(whisper('writing')).streaming).toBe(true);
+    expect(screen(whisper('whole')).streaming).toBeUndefined();
+    expect(screen(whisper('hushed')).streaming).toBeUndefined();
+    for (const state of ['writing', 'whole', 'hushed'] as const) expect(screen(whisper(state)).leaving).toBeUndefined();
+  });
+
+  it('Fidget has the idea, frames 0 then 1, once', () => {
+    for (const state of ['writing', 'whole', 'hushed'] as const) {
+      expect(motionFor(whisper(state))).toEqual({ pose: 'idea', frames: [0, 1], ms: 430, loop: false });
+      expect(screen(whisper(state)).fidget).toEqual({ pose: 'idea', frame: 0, dim: 0 });
+    }
+  });
+
+  it('no other card is quiet', () => {
+    expect(screen({ k: 'answer', person: null, text: SAID, source: null, done: true }).quiet).toBeUndefined();
+    expect(screen({ k: 'catch', kind: 'ask', heard: ASKED, person: null, step: 'thinking' }).quiet).toBeUndefined();
+  });
+});

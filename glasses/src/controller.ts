@@ -1,9 +1,10 @@
 // The controller: turns the server's events and the wearer's input into cards, and owns the
 // two seconds before a send. A message is sent only by this sequence: a tap on a waiting draft
 // whose words are all shown, two seconds in which a swipe or any change of card stops it, then
-// one `send`. Nothing else in this file writes `send`.
+// one `send`. Nothing else in this file writes `send`. A whisper (an answer nobody asked for)
+// shows only on a dark lens or over another whisper; over anything else its events change nothing.
 
-import { LIFE_MS, READ, readMs as readFor, type Person, type ServerEvent } from '@fidget/shared';
+import { LIFE_MS, READ, readMs as readFor, whisperMs, type Person, type ServerEvent, type Source } from '@fidget/shared';
 import type { Clock } from './clock';
 import type { Hearing } from './ears';
 import type { PhoneState, PhoneStatus } from './phone';
@@ -14,6 +15,7 @@ import { firstName } from './words';
 export const WINDOW_MS = 2000;
 export const HOLD_END_MS = 350;      // the end of a hold is sent this long after the release, so the last word's audio arrives first
 
+const HUSHED_MS = 1200;              // a hushed whisper's quiet line, before the lens goes dark
 const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for it
 const CATCH_QUIET_MS = 2500;         // a catch no server event has reached, after it was shown or the hold ended
 const WRITING_QUIET_MS = 8000;       // a draft or an answer being written, after its last words
@@ -34,10 +36,14 @@ const TRAIL_KINDS: ReadonlySet<string> = new Set<TrailEntry['kind']>(['sent', 'a
 type Draft = Extract<Card, { k: 'draft' }>;
 type Home = Extract<Card, { k: 'home' }>;
 type Today = Extract<Card, { k: 'today' }>;
+type Whisper = Extract<Card, { k: 'whisper' }>;
 type Reading = Extract<Card, { k: 'answer' | 'source' | 'incoming' }> | Home | Today;
 type Picked = string[] | 'all';
 type Press = 'tap' | 'up' | 'down';
 type Listen = 'always' | 'hold';
+
+/** The events of a line of the wearer's, and a new session: a whisper's own words, answer and dismiss can no longer follow them. */
+const LINE_EVENTS: ReadonlySet<string> = new Set<ServerEvent['t']>(['ready', 'catch', 'heard', 'person', 'step', 'draft', 'notfound', 'wake']);
 
 /** Input that script mode takes only from the script. */
 const SCRIPTED: ReadonlySet<Input['t']> = new Set(['tap', 'double', 'up', 'down', 'hold', 'menu']);
@@ -59,7 +65,8 @@ export interface Controller {
   start(): Promise<void>;                            // reads fidget.key and fidget.listen, then shows the splash (1.5 s, then dark); resolves once the stored values are read
   event(e: ServerEvent): void; link(up: boolean): void; micOk(ok: boolean): void;
   input(i: Input, from?: 'glasses' | 'script'): void;
-  say(text: string): void; setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
+  say(text: string, who?: 'self' | 'other'): void;   // a typed line spoken to him; with who, a line heard in that voice (a script's scene)
+  setKey(key: string | null): Promise<void>; setListen(mode: Listen): Promise<void>; setRecord(off: boolean): void;
   setVoices(mode: 'all' | 'mine'): Promise<void>;    // whose voices Fidget may hear, from the phone page; stored as fidget.voices
   setPicked(picked: Picked): void;                   // whose new messages may come to the lens, from the phone page
   clearTrail(): void;                                // today's trail is emptied, from the phone page
@@ -125,6 +132,10 @@ export function createController(deps: ControllerDeps): Controller {
   let nowCaught = false;                // the `now` line's own catch has come; any catch after it is another line's
   let homeCard: Home | null = null;     // the home card as it was last, to come back to from today's trail
   let arrived = false;                  // the sample inbox has brought a new message: a new socket does not bring its first one again
+  // The whisper whose events are still coming: up on the lens, kept by a tap (an answer being written), or gone
+  // (not shown, hushed, cleared or replaced), whose words, answer and dismiss then change nothing.
+  let whisperFlow: 'up' | 'kept' | 'gone' | null = null;
+  let whisperFrom: { person: Person | null; source: Source | null } = { person: null, source: null };   // what a whole whisper's answer came from
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -176,7 +187,7 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   function changed(): void {
-    const hearing: Hearing = { listen, held, record, front, worn, ready };
+    const hearing: Hearing = { listen, held, record, front, worn, ready, voices };
     const h = JSON.stringify(hearing);
     if (h !== lastHearing) {
       lastHearing = h;
@@ -200,6 +211,7 @@ export function createController(deps: ControllerDeps): Controller {
       ends(next, card);
     }
     if (next.k === 'home') homeCard = next.leaving === true ? { k: 'home', text: next.text, state: next.state } : next;
+    if (whisperFlow === 'up' && next.k !== 'whisper') whisperFlow = 'gone';
     card = next;
     shownAt = clock.now();
     deps.set(next);
@@ -303,6 +315,10 @@ export function createController(deps: ControllerDeps): Controller {
         if (c.state === 'waiting') return { at: wordsAt + NOW_QUIET_MS, run: () => show({ ...c, state: 'none' }) };
         if (c.state === 'writing') return { at: wordsAt + WRITING_QUIET_MS, run: expire };
         return reading(c);
+      case 'whisper':
+        if (c.state === 'writing') return { at: wordsAt + WRITING_QUIET_MS, run: expire };
+        if (c.state === 'hushed') return { at: shownAt + HUSHED_MS, run: dark };
+        return readAt === null ? null : { at: readAt + whisperMs(c.text), run: expire };
       case 'error':
         if (c.kind === 'offline') return null;
         return { at: shownAt + LIFE_MS.error, run: expire };
@@ -531,6 +547,67 @@ export function createController(deps: ControllerDeps): Controller {
       : { k: 'answer', person: e.person, text: e.text, source: null, done: true });
   }
 
+  // ---- whispers
+
+  /** An answer nobody asked for is on its way: up on a dark lens or in place of another whisper, and nowhere else. */
+  function whisperEvent(asked: string): void {
+    const c = card;
+    if (c.k !== 'dark' && c.k !== 'whisper') {
+      whisperFlow = 'gone';
+      return;
+    }
+    whisperFlow = 'up';
+    whisperFrom = { person: null, source: null };
+    wordsAt = clock.now();
+    show({ k: 'whisper', asked, text: '', state: 'writing' });
+  }
+
+  /** A whisper's words: on its card while it is up and still written; a kept one's go on as an answer's. */
+  function whisperWords(text: string): void {
+    const c = card;
+    if (whisperFlow === 'kept') return words(text);
+    if (whisperFlow !== 'up' || c.k !== 'whisper' || c.state !== 'writing') return;
+    wordsAt = clock.now();
+    show({ ...c, text });
+  }
+
+  /** A whisper's answer: it is whole on its card, or a kept one is whole as an answer; either is kept in today's trail. */
+  function whisperAnswer(e: Extract<ServerEvent, { t: 'answer' }>): void {
+    const flow = whisperFlow;
+    whisperFlow = null;
+    const c = card;
+    if (flow === 'kept') return answerEvent(e);
+    if (flow !== 'up' || c.k !== 'whisper' || c.state !== 'writing') return;
+    whisperFrom = { person: e.person, source: e.source };
+    keepTrail('answer', c.asked, e.person, e.text);
+    show({ ...c, text: e.text, state: 'whole' });
+  }
+
+  /** A whisper whose words are out ended with no answer: it leaves the lens, and nothing is kept. */
+  function whisperEnds(): void {
+    const flow = whisperFlow;
+    whisperFlow = null;
+    if ((flow === 'up' && card.k === 'whisper') || (flow === 'kept' && card.k === 'answer' && writing(card))) dark();
+  }
+
+  /** A tap keeps a whisper: the answer card, as if he had been asked. A swipe hushes him for five minutes. */
+  function pressWhisper(c: Whisper, p: Press): void {
+    if (c.state === 'hushed') return;
+    if (p !== 'tap') {
+      session.send({ t: 'hush' });
+      if (c.state === 'writing') whisperFlow = 'gone';
+      show({ ...c, state: 'hushed' });
+      return;
+    }
+    said = c.asked;
+    if (c.state === 'writing') {
+      whisperFlow = 'kept';
+      return show({ k: 'answer', person: null, text: c.text, source: null });
+    }
+    const { person, source } = whisperFrom;
+    show(person !== null && source !== null ? { k: 'answer', person, text: c.text, source } : { k: 'answer', person: null, source: null, done: true, text: c.text });
+  }
+
   /** The recent direct chats for the phone page, and who of them may reach the lens. */
   function chats(e: Extract<ServerEvent, { t: 'chats' }>): void {
     people = e.people.map((p) => ({ chat: p.chat, name: p.name, network: p.network, picked: false }));
@@ -579,6 +656,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   function dismiss(why: Extract<ServerEvent, { t: 'dismiss' }>['why']): void {
     const c = card;
+    if (why === 'not_for_fidget' && whisperFlow !== null) return whisperEnds();
     switch (why) {
       case 'not_for_fidget':
         if (c.k === 'catch') dark();
@@ -660,6 +738,8 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   function event(e: ServerEvent): void {
+    // A line of the wearer's, or a new session, ends a whisper still coming: the words after it are that line's.
+    if (LINE_EVENTS.has(e.t)) whisperFlow = null;
     switch (e.t) {
       case 'ready':
         return readyEvent(e);
@@ -678,11 +758,14 @@ export function createController(deps: ControllerDeps): Controller {
           ...c,
           step: e.step === 'writing' && c.kind === 'ask' && c.person === null && c.step !== 'reading' && c.step !== 'further' ? 'thinking' : e.step,
         }));
+      case 'whisper':
+        return whisperEvent(e.asked);
       case 'words':
-        return words(e.text);
+        return whisperFlow === null ? words(e.text) : whisperWords(e.text);
       case 'draft':
         return draftEvent(e);
       case 'answer':
+        if (e.quiet === true) return whisperAnswer(e);
         return answerEvent(e);
       case 'notfound':
         return show({ k: 'notfound', person: e.person, heard: said });
@@ -733,6 +816,7 @@ export function createController(deps: ControllerDeps): Controller {
       return;
     }
     ready = false;
+    whisperFlow = null;   // the old session's whisper can no longer go on
     const saidText = flight?.said ?? said;
     flight = null;   // the old session's results can no longer arrive
     changed();
@@ -827,6 +911,8 @@ export function createController(deps: ControllerDeps): Controller {
         return pressHome(c, p);
       case 'today':
         return pressToday(c, p);
+      case 'whisper':
+        return pressWhisper(c, p);
       case 'incoming':
         // What the wearer says next answers it; a tap only keeps it, and a swipe leaves it for later.
         if (p === 'tap') return c.leaving === true ? keep(c) : undefined;
@@ -982,8 +1068,8 @@ export function createController(deps: ControllerDeps): Controller {
       changed();
     },
     input,
-    say(text) {
-      session.send({ t: 'say', text });
+    say(text, who) {
+      session.send(who === undefined ? { t: 'say', text } : { t: 'say', text, heard: true, who });
     },
     setKey,
     setListen,
@@ -1007,7 +1093,15 @@ export function createController(deps: ControllerDeps): Controller {
         windowAt = clock.now();
         return schedule();
       }
-      if (readAt !== null || !isRead(card)) return;
+      if (readAt !== null) return;
+      if (card.k === 'whisper') {
+        // A whisper's time on the lens runs from when its words are whole there.
+        if (card.state !== 'whole') return;
+        readAt = clock.now();
+        schedule();
+        return;
+      }
+      if (!isRead(card)) return;
       readAt = clock.now();
       schedule();
     },

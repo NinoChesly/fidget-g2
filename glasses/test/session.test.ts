@@ -125,10 +125,22 @@ describe('openSession', () => {
     expect(u.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC', picked: 'all' });
   });
 
+  it("says in the hello that only the wearer's voice may be heard, and says nothing for the whole conversation", () => {
+    const t = setup({ mode: 'sample', listen: 'always', zone: 'UTC', voices: 'mine' });
+    t.last().open();
+    expect(t.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC', voices: 'mine' });
+    const u = setup({ mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC', picked: ['s_mia'], voices: 'mine' });
+    u.last().open();
+    expect(u.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'UTC', picked: ['s_mia'], voices: 'mine' });
+  });
+
   it('says in the hello that the sample inbox has already brought its new message', () => {
     const t = setup({ mode: 'sample', listen: 'always', zone: 'UTC', arrived: true });
     t.last().open();
     expect(t.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC', arrived: true });
+    const u = setup({ mode: 'sample', listen: 'always', zone: 'UTC', picked: ['s_mia'], voices: 'mine', arrived: true });
+    u.last().open();
+    expect(u.last().messages()[0]).toEqual({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'UTC', picked: ['s_mia'], voices: 'mine', arrived: true });
   });
 
   it('passes events on to onEvent', () => {
@@ -305,6 +317,46 @@ describe('openSession', () => {
     t.session.audio(pcm);
     expect(t.last().written[1]).toEqual(new Uint8Array([1, 2, 3, 4]));
     expect(typeof t.last().written[1]).not.toBe('string');
+  });
+
+  it('names the voice before the first chunk in another voice and before the next in the wearer\'s, and never for the wearer\'s alone', () => {
+    const t = setup();
+    t.last().open();
+    const a = new Uint8Array([1, 1]);
+    const b = new Uint8Array([2, 2]);
+    t.session.audio(a, 'self');
+    t.session.audio(a);
+    t.session.audio(b, 'other');
+    t.session.audio(b, 'other');
+    t.session.audio(a, 'self');
+    expect(t.last().written.slice(1)).toEqual([a, a, JSON.stringify({ t: 'voice', who: 'other' }), b, b, JSON.stringify({ t: 'voice', who: 'self' }), a]);
+  });
+
+  it('starts every new socket in the wearer\'s voice, as the server does, so another voice is named again there', () => {
+    const t = setup();
+    const first = t.last();
+    first.open();
+    first.event(READY);
+    t.session.audio(new Uint8Array([2]), 'other');
+    first.event({ t: 'renew' });
+    const second = t.last();
+    second.open();
+    t.session.audio(new Uint8Array([3]), 'other');
+    expect(second.written.slice(1)).toEqual([JSON.stringify({ t: 'voice', who: 'other' }), new Uint8Array([3])]);
+    second.drop();
+    t.clock.advance(500);
+    const third = t.last();
+    third.open();
+    t.session.audio(new Uint8Array([4]), 'self');
+    t.session.audio(new Uint8Array([5]), 'other');
+    expect(third.written.slice(1)).toEqual([new Uint8Array([4]), JSON.stringify({ t: 'voice', who: 'other' }), new Uint8Array([5])]);
+  });
+
+  it('writes no voice and no audio while no socket is open', () => {
+    const t = setup();
+    t.session.audio(new Uint8Array([2]), 'other');
+    t.last().open();
+    expect(t.last().written).toHaveLength(1);
   });
 
   it('opens a new socket at once with a fresh hello on reconnect()', () => {

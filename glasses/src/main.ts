@@ -26,10 +26,10 @@ function dayIn(zone: string, at: number): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** What is logged for a card: its kind, and a draft's or the home card's state, which exchange of today is up, or a card that is leaving. Never its text. */
+/** What is logged for a card: its kind, and a draft's, a whisper's or the home card's state, which exchange of today is up, or a card that is leaving. Never its text. */
 function cardLine(card: Card): string {
   if ('leaving' in card && card.leaving === true) return `fidget:card ${card.k} leaving`;
-  if (card.k === 'draft' || card.k === 'home') return `fidget:card ${card.k} ${card.state}`;
+  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper') return `fidget:card ${card.k} ${card.state}`;
   if (card.k === 'today') return `fidget:card today ${card.i}`;
   return `fidget:card ${card.k}`;
 }
@@ -143,9 +143,10 @@ async function main(): Promise<void> {
 
   const ears = createEars({
     mic: bridge.mic,
-    out(pcm) {
-      session?.audio(pcm);
-      meter.audio(pcm);
+    out(pcm, who) {
+      session?.audio(pcm, who);
+      // The meter shows the wearer's voice: another voice counts as quiet.
+      meter.audio(who === 'self' ? pcm : new Uint8Array(pcm.length));
     },
     clock,
     onMic: (ok) => ctl.micOk(ok),

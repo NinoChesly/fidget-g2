@@ -24,12 +24,14 @@ function motion(card: Card): Motion | null {
       return { pose: 'done', frames: [1, 2], ms: 330, loop: false };
     case 'dark':
       return null;
+    case 'whisper':
+      return { pose: 'idea', frames: [0, 1], ms: 430, loop: false };
     default:
       return { pose: 'lost', frames: [0, 1], ms: 430, loop: false };
   }
 }
 
-const FRAMES: Partial<Record<PoseName, number>> = { hears: 3, catch: 3, dig: 2, read: 2, done: 3, lost: 2 };
+const FRAMES: Partial<Record<PoseName, number>> = { hears: 3, catch: 3, dig: 2, read: 2, done: 3, lost: 2, idea: 2 };
 const frames = (pose: PoseName): number => FRAMES[pose] ?? 1;
 
 function screen(card: Card): Screen {
@@ -140,6 +142,15 @@ function stand(card: Card): Screen {
         words: { text: card.text, full: card.text, level: 4, pace: 22 },
         hint: 'up: today  ·  tap: close',
         ...(card.state === 'waiting' ? { bars: [1, 1, 1] as Screen['bars'] } : {}),
+      };
+    case 'whisper':
+      return {
+        ...blank,
+        title: { text: 'Fidget', level: 1, mark: null, markLevel: 4 },
+        words: { text: card.text, full: card.text, level: 4, pace: 22 },
+        under: { text: card.state === 'hushed' ? '└  quiet for five minutes' : `└  ${card.asked}`, level: card.state === 'hushed' ? 2 : 1 },
+        quiet: true,
+        ...(card.state === 'writing' ? { streaming: true as const } : {}),
       };
     case 'offrecord':
       return {
@@ -918,5 +929,127 @@ describe('what the stage tells the renderer', () => {
     settle(catchCard('Tell Ada', null));
     stage.set(catchCard('Tell Ada', ada));
     expect(shown[0].s.eye).toEqual(['right']);
+  });
+});
+
+describe('a whisper', () => {
+  const ASKED = 'How far away is the moon?';
+  const whisper = (text: string, state: 'writing' | 'whole' | 'hushed' = 'writing', asked = ASKED): Card => ({ k: 'whisper', asked, text, state });
+  const kept = (text: string): Card => ({ k: 'answer', person: null, text, source: null, done: true });
+
+  it('comes up from dark in one step: his name at 1, the first letter, the line under it and Fidget, all in the first screen', () => {
+    const { shown, stage, clock } = setup();
+    stage.set(whisper('About'));
+    const first = shown[0].s;
+    expect([shown[0].t, first.title.text, first.title.level, first.words.text, first.under.text, first.under.level]).toEqual([0, 'Fidget', 1, 'A', `└  ${ASKED}`, 1]);
+    expect(first.fidget).toEqual({ pose: 'idea', frame: 0, dim: 0 });
+    expect(first.eye).toEqual([]);
+    clock.advance(2000);
+    for (const { s } of shown) {
+      expect([s.title.text, s.title.level, s.under.text]).toEqual(['Fidget', 1, `└  ${ASKED}`]);
+      expect(s.eye).toEqual([]);
+    }
+  });
+
+  it('types its words as they stream, 22 ms a letter, going on from what is shown', () => {
+    const { shown, stage, clock } = setup();
+    stage.set(whisper('Abc'));
+    clock.advance(100);
+    stage.set(whisper('Abcdef'));
+    clock.advance(200);
+    expect(wordsOverTime(shown)).toEqual([[0, 'A'], [22, 'Ab'], [44, 'Abc'], [100, 'Abcd'], [122, 'Abcde'], [144, 'Abcdef']]);
+  });
+
+  it('plays the idea once, frames 0 then 1', () => {
+    const { shown, stage, clock } = setup();
+    stage.set(whisper('1989.', 'whole'));
+    clock.advance(5000);
+    const frames: number[] = [];
+    for (const { s } of shown) if (s.fidget !== null && frames.at(-1) !== s.fidget.frame) frames.push(s.fidget.frame);
+    expect(frames).toEqual([0, 1]);
+  });
+
+  it('is settled once its words are whole and shown, not while they still come, and not later for a hint', () => {
+    const told: number[] = [];
+    const { stage, clock } = setup(undefined, () => told.push(clock.now()));
+    stage.set(whisper('1989.'));
+    clock.advance(3000);
+    expect(told).toEqual([]);
+    expect(stage.settled()).toBe(false);
+    stage.set(whisper('1989.', 'whole'));
+    expect(told).toEqual([3000]);
+    expect(stage.settled()).toBe(true);
+    const fresh = setup(undefined, () => told.push(fresh.clock.now()));
+    told.length = 0;
+    fresh.stage.set(whisper('1989.', 'whole'));
+    fresh.clock.advance(500);
+    expect(told).toEqual([4 * 22]);
+  });
+
+  it('gives its place at once to a newer one: its line at once, and its words typed from the first letter', () => {
+    const { shown, stage, settle } = setup();
+    settle(whisper('1989.', 'whole'));
+    stage.set(whisper('Eight', 'writing', 'How many planets are there?'));
+    expect(shown[0].s.under.text).toBe('└  How many planets are there?');
+    expect(shown[0].s.words.text).toBe('E');
+  });
+
+  it('shows the quiet line at once when hushed, under the same words', () => {
+    const { shown, stage, settle } = setup();
+    settle(whisper('1989.', 'whole'));
+    stage.set(whisper('1989.', 'hushed'));
+    expect(shown).toHaveLength(1);
+    expect([shown[0].s.words.text, shown[0].s.under.text, shown[0].s.under.level]).toEqual(['1989.', '└  quiet for five minutes', 2]);
+  });
+
+  it('goes dark in the usual three steps, without dimming first', () => {
+    const { shown, stage, clock, settle } = setup();
+    settle(whisper('1989.', 'whole'));
+    stage.set({ k: 'dark' });
+    expect([shown[0].s.words.level, shown[0].s.title.level, shown[0].s.under.text, shown[0].s.dark]).toEqual([1, 1, `└  ${ASKED}`, undefined]);
+    clock.advance(159);
+    expect(shown.at(-1)?.s.words.text).toBe('1989.');
+    clock.advance(1);
+    expect([shown.at(-1)?.s.words.text, shown.at(-1)?.s.fidget]).toEqual(['', null]);
+  });
+
+  it('kept with a tap, it becomes the answer card with its words as they are and Fidget as he is', () => {
+    const { shown, stage, clock, settle } = setup();
+    settle(whisper('1989.', 'whole'));
+    stage.set(kept('1989.'));
+    clock.advance(3000);
+    for (const { s } of shown) {
+      expect(s.words.text).toBe('1989.');
+      expect(s.fidget).toEqual({ pose: 'idea', frame: 1, dim: 0 });
+    }
+    expect(shown[0].s.title.text).toBe('      Found it');
+    expect(stage.settled()).toBe(true);
+  });
+
+  it('kept, Fidget stays as he is through the answer\'s time, and only dims when it is leaving', () => {
+    const { shown, stage, clock, settle } = setup();
+    settle(whisper('1989.', 'whole'));
+    stage.set(kept('1989.'));
+    clock.advance(3000);
+    stage.set({ k: 'answer', person: null, text: '1989.', source: null, done: true, leaving: true });
+    clock.advance(3000);
+    const seen = new Set(shown.map(({ s }) => JSON.stringify(s.fidget)));
+    expect([...seen]).toEqual([JSON.stringify({ pose: 'idea', frame: 1, dim: 0 }), JSON.stringify({ pose: 'idea', frame: 1, dim: 1 })]);
+  });
+
+  it('kept while it is still typed, its letters go on where they were and never start again', () => {
+    const told: number[] = [];
+    const { shown, stage, clock } = setup(undefined, () => told.push(clock.now()));
+    stage.set(whisper('About 384,000'));
+    clock.advance(50);
+    stage.set({ k: 'answer', person: null, text: 'About 384,000', source: null });
+    clock.advance(50);
+    stage.set(kept('About 384,000 km.'));
+    clock.advance(2000);
+    const texts = wordsOverTime(shown).map(([, text]) => text);
+    expect(texts.slice(0, 4)).toEqual(['A', 'Ab', 'Abo', 'Abou']);
+    for (let i = 1; i < texts.length; i++) expect(texts[i].startsWith(texts[i - 1])).toBe(true);
+    expect(texts.at(-1)).toBe('About 384,000 km.');
+    expect(told).toHaveLength(1);
   });
 });

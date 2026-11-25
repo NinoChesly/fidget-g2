@@ -1,8 +1,12 @@
-// The ears: they decide when the glasses' microphone is on, and pass on only the wearer's
-// voice. Anyone else's voice is replaced by silence of the same length before it leaves the
-// phone, and frames are gathered into chunks so the socket carries a few writes a second.
+// The ears: they decide when the glasses' microphone is on, and what of what they hear leaves the
+// phone, gathered into chunks so the socket carries a few writes a second. With only the wearer's
+// voice, anyone else's is replaced by silence of the same length. With the whole conversation,
+// another voice leaves the phone as itself, in chunks of its own, unless it is so much quieter than
+// the wearer that it cannot be part of the conversation: then it too leaves as silence.
 
 import type { Clock } from './clock';
+import { dbfs, levelOf } from './meter';
+import type { Voice } from './session';
 
 export interface Hearing {
   listen: 'always' | 'hold';
@@ -11,17 +15,20 @@ export interface Hearing {
   front: boolean;
   worn: boolean;
   ready: boolean;
+  voices: 'all' | 'mine';   // the whole conversation, or only the wearer's voice
 }
 
 export const CHUNK_BYTES = 3200;     // 100 ms
 export const CHUNK_MS = 150;
 export const HOLD_TAIL_MS = 600;
+export const LEVELS_MS = 30_000;     // the wearer's level is the median of their voiced chunks this far back
+export const QUIET_UNDER_DB = 18;    // another voice this far under the wearer's level is not in the conversation
 
 type Role = 'self' | 'other' | 'unknown';
 
 export function createEars(deps: {
   mic: (on: boolean) => Promise<boolean>;
-  out: (pcm: Uint8Array) => void;
+  out: (pcm: Uint8Array, who: Voice) => void;   // a chunk, all in one voice
   clock: Clock;
   onMic: (ok: boolean) => void;
 }): { frame(pcm: Uint8Array, role: Role): void; want(state: Hearing): void } {
@@ -36,7 +43,21 @@ export function createEars(deps: {
 
   let waiting: Uint8Array[] = [];
   let waitingBytes = 0;
+  let waitingWho: Voice = 'self';
   let cancelChunk: (() => void) | null = null;
+
+  // The wearer's voiced chunks of the last 30 seconds: when each was sent, and how loud it was.
+  let levels: { at: number; db: number }[] = [];
+
+  /** The median loudness of the wearer's voiced chunks of the last 30 seconds, or null when there are none. */
+  function wearerLevel(): number | null {
+    const since = deps.clock.now() - LEVELS_MS;
+    levels = levels.filter((l) => l.at >= since);
+    if (levels.length === 0) return null;
+    const dbs = levels.map((l) => l.db).sort((a, b) => a - b);
+    const mid = Math.floor(dbs.length / 2);
+    return dbs.length % 2 === 1 ? dbs[mid] : (dbs[mid - 1] + dbs[mid]) / 2;
+  }
 
   function switchMic(next: boolean): void {
     on = next;
@@ -93,7 +114,15 @@ export function createEars(deps: {
     }
     waiting = [];
     waitingBytes = 0;
-    deps.out(chunk);
+    const db = dbfs(chunk);
+    if (waitingWho === 'self') {
+      // Voiced: loud enough to wake the meter while the wearer holds.
+      if (levelOf(chunk) >= 2) levels.push({ at: deps.clock.now(), db });
+      deps.out(chunk, 'self');
+      return;
+    }
+    const wearer = wearerLevel();
+    deps.out(wearer !== null && db < wearer - QUIET_UNDER_DB ? new Uint8Array(chunk.length) : chunk, 'other');
   }
 
   function drop(): void {
@@ -115,8 +144,12 @@ export function createEars(deps: {
       if (pcm.length === 0) return;
 
       const wearer = role === 'self' || (role === 'unknown' && !tagged);
+      const who: Voice = wearer || last?.voices !== 'all' ? 'self' : 'other';
+      // A chunk never mixes voices: what waits goes first.
+      if (waitingBytes > 0 && who !== waitingWho) send();
+      waitingWho = who;
       // A copy either way: the host may reuse its buffer, and silence keeps the length.
-      waiting.push(wearer ? pcm.slice() : new Uint8Array(pcm.length));
+      waiting.push(wearer || who === 'other' ? pcm.slice() : new Uint8Array(pcm.length));
       waitingBytes += pcm.length;
 
       if (waitingBytes >= CHUNK_BYTES) send();

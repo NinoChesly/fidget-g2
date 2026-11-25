@@ -116,6 +116,7 @@ export function createStage(deps: {
   let typed: string | null = null;          // the last text typed out letter by letter since the lights came on: coming back to it shows it whole
   let motion: Motion | null = null;
   let motionAt = 0;
+  let still = false;                        // a whisper kept as an answer: Fidget stays as he is for as long as it is up
   const seen: Record<Named, string> = { title: '', right: '', under: '', step: '' };
   const flashUntil: Record<Named, number> = { title: 0, right: 0, under: 0, step: 0 };
 
@@ -178,13 +179,14 @@ export function createStage(deps: {
     told = false;
   }
 
-  /** Whether a card lights up in steps: not under a held finger, not the home card, and not a chat-look card, which comes with its own page. */
+  /** Whether a card lights up in steps: not under a held finger, not the home card, not a whisper, and not a chat-look card, which comes with its own page. */
   function stepped(s: Screen): boolean {
-    return !held && s.lead === undefined && s.chat === undefined;
+    return !held && s.lead === undefined && s.chat === undefined && s.quiet !== true;
   }
 
   function lightUp(s: Screen, m: Motion | null, t: number): void {
     phase = 'lit';
+    still = false;
     fadeFrom = null;
     lightFrom = stepped(s) ? t : null;
     cardAt = t;
@@ -208,16 +210,23 @@ export function createStage(deps: {
     return lightFrom !== null && t < lightFrom + LIGHT_TO_WORDS;
   }
 
+  /** When Fidget's frames begin: on a whisper, once its words are whole and shown, so his two frames come after the letters. */
+  function motionFrom(): number {
+    if (base?.quiet !== true) return motionAt;
+    return words.doneAt === null || base.streaming === true ? Infinity : Math.max(motionAt, words.doneAt);
+  }
+
   /** Fidget at time t: as he arrives, the last frame of his arriving pose, written once; then his frames, a loop three times at most. */
   function fidgetAt(b: Screen, t: number): Screen['fidget'] {
     if (b.fidget === null) return null;
     const { dim } = b.fidget;
     if (motion === null) return b.fidget;
-    if (t < motionAt) {
+    const from = motionFrom();
+    if (t < from) {
       if (motion.arrive === undefined) return { pose: motion.pose, frame: motion.frames[0] ?? 0, dim };
       return { pose: motion.arrive, frame: deps.frames(motion.arrive) - 1, dim };
     }
-    const i = Math.floor((t - motionAt) / motion.ms);
+    const i = Math.floor((t - from) / motion.ms);
     const n = motion.frames.length;
     const frame = motion.loop ? (i >= PASSES * n ? motion.frames[0] : motion.frames[i % n]) : motion.frames[Math.min(i, n - 1)];
     return { pose: motion.pose, frame, dim };
@@ -248,7 +257,8 @@ export function createStage(deps: {
     const e = lightFrom === null ? Infinity : t - lightFrom;
     const cap: Level = e < LIGHT_STEP_2 ? 1 : e < LIGHT_STEP_3 ? 2 : 4;
     const ramp = e < LIGHT_STEP_3;
-    const status = card.k === 'catch' ? t >= statusAt : underOn;
+    // A catch's lines come with its steps; a whisper's line with the card; any other card's after its words.
+    const status = card.k === 'catch' ? t >= statusAt : b.quiet === true || underOn;
     const text: Record<Named, string> = {
       title: b.title.text,
       right: e < LIGHT_STEP_2 ? '' : b.right.text,
@@ -307,11 +317,12 @@ export function createStage(deps: {
       due.push(fadeAt + FADE_MS);
     } else if (phase === 'lit') {
       if (lightFrom !== null) due.push(lightFrom + LIGHT_STEP_2, lightFrom + LIGHT_STEP_3);
-      if (motion !== null) {
-        if (t < motionAt) due.push(motionAt);
+      const from = motionFrom();
+      if (motion !== null && from !== Infinity) {
+        if (t < from) due.push(from);
         else if (motion.ms > 0) {
-          const i = Math.floor((t - motionAt) / motion.ms);
-          if (i < lastFrame(motion)) due.push(motionAt + (i + 1) * motion.ms);
+          const i = Math.floor((t - from) / motion.ms);
+          if (i < lastFrame(motion)) due.push(from + (i + 1) * motion.ms);
         }
       }
       if (base?.bars !== undefined) {
@@ -329,8 +340,13 @@ export function createStage(deps: {
 
   /** Whether the lit card shows everything it has, on the glass and not only here: its words, the lines under them and its hint. */
   function settledAt(t: number): boolean {
-    if (phase !== 'lit' || words.doneAt === null || !hintOn) return false;
-    if (!(card.k === 'catch' ? t >= statusAt : underOn)) return false;
+    if (phase !== 'lit' || words.doneAt === null) return false;
+    if (base?.quiet === true) {
+      // A whisper has no hint and its line came with it: it is settled once its words are whole and shown.
+      if (base.streaming === true) return false;
+    } else if (!hintOn || !(card.k === 'catch' ? t >= statusAt : underOn)) {
+      return false;
+    }
     return deps.caughtUp?.() ?? true;
   }
 
@@ -388,8 +404,17 @@ export function createStage(deps: {
           begin(s, from + wordsAfterLight(s), from + wordsAfterLight(s));
           motion = m;
           motionAt = from + LIGHT_TO_WORDS;
+        } else if (card.k === 'whisper' && next.k === 'answer') {
+          // A whisper the wearer kept: its words go on from where they are, and Fidget stays as he is.
+          still = true;
+          cardAt = t;
+          const was = words;
+          begin(s, t, t);
+          words = was;
+          rewrite(s.words, t);
         } else {
           lightFrom = null;
+          still = false;
           cardAt = t;
           if (base !== null && base.words.pace > 0 && words.doneAt !== null) typed = words.full;
           if (s.words.pace === 0) begin(s, t, t, 0);
@@ -409,7 +434,7 @@ export function createStage(deps: {
           hintOn = false;
           told = false;
         }
-        if (!sameMotion(motion, m)) {
+        if (!still && !sameMotion(motion, m)) {
           motion = m;
           motionAt = lighting(t) ? (lightFrom ?? t) + LIGHT_TO_WORDS : t;
         }

@@ -8,7 +8,9 @@ import type { Clock } from './clock';
 import type { Card, Input, TrailEntry } from './types';
 
 export type Step =
-  | { say: string } | { speak: string } | { until: Card['k'] } | { rest: number } | { show: Card }
+  | { say: string; heard?: true; who?: 'self' | 'other' }   // a typed line; heard: as if heard in that voice, the wearer's or another's
+  | { speak: string } | { until: Card['k'] } | { rest: number } | { show: Card }
+  | { dark: number }                                                       // the lens stays dark this long, or the script fails
   | { tap: true } | { swipe: true } | { up: true } | { hold: boolean }   // input as the script; a swipe is a swipe down
   | { menu: number }                                                       // a menu item chosen, by its id
   | { pick: string[] | 'all' };                                            // whose new messages may reach the lens
@@ -17,7 +19,7 @@ export type Step =
 export interface ScriptHost {
   show?(card: Card): void;             // puts a card on the stage directly; only the gallery, which has no controller, can
   pick?(picked: string[] | 'all'): void;   // who may reach the lens, as the phone page picks; only a script with a controller can
-  say(text: string): void;
+  say(text: string, who?: 'self' | 'other'): void;   // with who, a line heard in that voice; without, typed to him
   input(i: Input, from: 'script'): void;
   card(): Card;
   settled(): boolean;
@@ -78,6 +80,39 @@ const anything: Step[] = [
   { say: 'Hey Fidget' }, { until: 'home' }, { rest: 3000 },
 ];
 
+// A scene of two voices, typed: the wearer and a friend at a table, on the sample inbox. Fidget whispers what he knows,
+// whoever asked it, and stays dark for the rest; the friend can never write a message. A tap keeps one whisper, and a
+// swipe hushes him, last, since he then stays quiet for five minutes.
+const me = (say: string): Step => ({ say, heard: true, who: 'self' });
+const friend = (say: string): Step => ({ say, heard: true, who: 'other' });
+const TALK_MS = 3000;   // a line that should light nothing: the lens stays dark this long after it
+const whisperThen = (...then: Step[]): Step[] => [{ until: 'whisper' }, ...then];
+const voices: Step[] = [
+  me('I finally booked the flights for March.'), { dark: TALK_MS },
+  friend('Oh nice, where are you flying into?'), { dark: TALK_MS },
+  // the wearer asks the friend something Fidget knows
+  me('Lisbon, and then the train up to Porto.'), { dark: TALK_MS },
+  me('What currency do they use in Portugal again?'), ...whisperThen({ rest: 1500 }, { until: 'dark' }),
+  // the friend asks one
+  friend("My nephew keeps asking me science questions I can't answer."), { dark: TALK_MS },
+  me('Like what?'), { dark: TALK_MS },
+  friend('Like why is the sky blue?'), ...whisperThen({ rest: 1500 }, { until: 'dark' }),
+  // the friend asks where someone in the inbox said to meet: the whisper comes from that message
+  me('Are you coming to the match with Jonas later?'), { dark: TALK_MS },
+  friend('Yes! Where did Jonas say to meet before the match?'), ...whisperThen({ rest: 1500 }, { until: 'dark' }),
+  // the friend asks to tell someone something: nothing happens
+  friend("Tell Mia I'm running late, would you?"), { dark: 6000 },
+  // small talk: nothing happens
+  me('Sure, in a minute. This coffee is really good.'), { dark: TALK_MS },
+  friend('They roast it here, I think.'), { dark: TALK_MS },
+  // a tap keeps a whisper
+  me('I read that octopuses can open jars.'), { dark: TALK_MS },
+  friend('How many hearts does an octopus have?'), ...whisperThen({ rest: 1500 }, { tap: true }, { until: 'answer' }, { rest: 3000 }, { until: 'dark' }),
+  // a swipe hushes him
+  me("I'm reading a book about the Romans at the moment."), { dark: TALK_MS },
+  friend('When did the Western Roman Empire fall?'), ...whisperThen({ rest: 1500 }, { swipe: true }, { until: 'dark' }),
+];
+
 function voice(): Step[] {
   const tell = LINES.find((line) => line.kind === 'tell');
   const ask = LINES.find((line) => line.kind === 'ask');
@@ -107,6 +142,9 @@ const kept = (minutes: number, kind: TrailEntry['kind'], said: string, text: str
 
 const VENUE_CALLED = 'The venue called back. They can do Saturday after all, but only if we confirm the headcount by noon tomorrow and pay the deposit this week, otherwise it goes to the wedding party that asked after us.';
 const LONG_DRAFT = "Running about twenty minutes late, the train stopped outside the station and nobody knows for how long. Start without me and order me the soup, I'll be there as soon as it moves again, and if it takes longer I will call you from the platform before eight.";
+const SKY = 'Like why is the sky blue?';
+const SKY_SAID = 'Sunlight scatters off the air, and blue scatters most.';
+const MEET_ASKED = 'Where did Jonas say we should all meet before the match tonight, and should we bring anything for after?';
 const WHO_WAITS = 'Mia wants to know if you are still coming at six. Jonas asked where to meet on Saturday, and Sophia needs the plan for the coat room by Friday.';
 
 function gallery(): Step[] {
@@ -252,6 +290,16 @@ function gallery(): Step[] {
     { show: { k: 'catch', kind: 'tell', heard: 'Tell Jonas his band is the worst thing I have ever heard.', person: jonas, step: 'writing' } }, { rest: 2000 },
     { show: { k: 'gone', text: 'Tell Jonas his band is the worst thing I have ever heard.', why: 'declined', person: jonas } }, { rest: 3500 },
     { show: { k: 'dark' } }, { rest: 1500 },
+    // A whisper: typed as its words come, whole, and kept with a tap; then one about a message, whose question is cut to
+    // its line, hushed with a swipe.
+    { show: { k: 'whisper', asked: SKY, text: 'Sunlight scatters', state: 'writing' } }, { rest: 1200 },
+    { show: { k: 'whisper', asked: SKY, text: SKY_SAID, state: 'writing' } }, { rest: 2500 },
+    { show: { k: 'whisper', asked: SKY, text: SKY_SAID, state: 'whole' } }, { rest: 3500 },
+    { show: { k: 'answer', person: null, source: null, done: true, text: SKY_SAID } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'whisper', asked: MEET_ASKED, text: 'By the station clock, at 17:40.', state: 'whole' } }, { rest: 3500 },
+    { show: { k: 'whisper', asked: MEET_ASKED, text: 'By the station clock, at 17:40.', state: 'hushed' } }, { rest: 1500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }
 
@@ -268,6 +316,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   incoming,
   today,
   anything,
+  voices,
   gallery: gallery(),
 };
 
@@ -300,7 +349,13 @@ function counts(k: Card['k'], c: ScriptHost, before: Card): boolean {
   if (card.k === 'draft') return card.state === 'waiting' && c.settled();
   if (card.k === 'answer') return (card.source !== null || card.done === true) && c.settled();
   if (card.k === 'home') return (card.state === 'done' || card.state === 'none') && c.settled();
+  if (card.k === 'whisper') return card.state === 'whole' && c.settled();
   return true;
+}
+
+/** Resolves true when the lens stays dark for `ms`, or false at the first moment it is not. */
+function staysDark(clock: Clock, c: ScriptHost, ms: number): Promise<boolean> {
+  return waitFor(clock, () => c.card().k !== 'dark', ms).then((lit) => !lit);
 }
 
 /** The input a step gives as the script, or null for a step that is not input. */
@@ -331,7 +386,14 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
       c.input(input, 'script');
     } else if ('say' in step) {
       before = c.card();
-      c.say(step.say);
+      if (step.heard === true) {
+        c.say(step.say, step.who ?? 'self');
+        log(named('heard', i + 1, step.who ?? 'self'));
+      } else {
+        c.say(step.say);
+      }
+    } else if ('dark' in step) {
+      ok = await staysDark(clock, c, step.dark);
     } else if ('speak' in step) {
       before = c.card();
       ok = await c.speak(step.speak).then(() => true, () => false);

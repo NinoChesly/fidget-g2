@@ -29,7 +29,7 @@ function fakeHost(clock: FakeClock) {
   let card: Card = { k: 'dark' };
   let settled = false;
   let record = false;
-  const said: { text: string; at: number }[] = [];
+  const said: { text: string; at: number; who?: string }[] = [];
   const inputs: { i: Input; from: string; at: number }[] = [];
   const spoken: string[] = [];
   const shown: { card: Card; at: number }[] = [];
@@ -42,8 +42,8 @@ function fakeHost(clock: FakeClock) {
       shown.push({ card: next, at: clock.now() });
       card = next;
     },
-    say(text) {
-      said.push({ text, at: clock.now() });
+    say(text, who) {
+      said.push({ text, at: clock.now(), ...(who === undefined ? {} : { who }) });
       clock.after(500, () => {
         card = { k: 'catch', kind: 'tell', heard: text, person: MIA, step: null };
       });
@@ -118,6 +118,59 @@ describe('runScript', () => {
     await run(clock, 1100);
     expect(result).toBe(true);
     expect(log).toEqual(['fidget:script start tour draft,sent', 'fidget:script done tour']);
+  });
+
+  it('says a line as heard in a voice when the step says so, and as typed to him otherwise', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    const log: string[] = [];
+    await runScript([
+      { say: 'Like why is the sky blue?', heard: true, who: 'other' },
+      { say: 'Like what?', heard: true, who: 'self' },
+      { say: 'Fidget, how far away is the moon?' },
+    ], fake.host, clock, (l) => log.push(l), 'voices');
+    // a heard line is logged by its step and voice, never its words, so a run can time what follows it
+    expect(log).toEqual(['fidget:script start voices -', 'fidget:script heard voices 1 other', 'fidget:script heard voices 2 self', 'fidget:script done voices']);
+    expect(fake.said.map(({ text, who }) => (who === undefined ? { text } : { text, who }))).toEqual([
+      { text: 'Like why is the sky blue?', who: 'other' },
+      { text: 'Like what?', who: 'self' },
+      { text: 'Fidget, how far away is the moon?' },
+    ]);
+  });
+
+  it('checks that the lens stays dark for a while, and fails at the first card that lights it', async () => {
+    for (const [lit, result] of [[null, true], [3000, false]] as const) {
+      const clock = fakeClock();
+      const fake = fakeHost(clock);
+      const log: string[] = [];
+      let done: boolean | null = null;
+      void runScript([{ rest: 100 }, { dark: 5000 }], fake.host, clock, (l) => log.push(l), 'voices').then((r) => (done = r));
+      if (lit !== null) clock.after(lit, () => fake.set({ k: 'whisper', asked: 'x', text: 'y', state: 'writing' }));
+      await run(clock, 2900, 100);
+      expect(done).toBeNull();
+      await run(clock, 300, 100);
+      // a card that lights the lens fails the step at once
+      expect(done).toBe(result ? null : false);
+      await run(clock, 2100, 100);
+      expect(done).toBe(result);
+      expect(log.at(-1)).toBe(result ? 'fidget:script done voices' : 'fidget:script failed voices 2');
+    }
+  });
+
+  it('counts a whisper once its words are whole and shown', async () => {
+    for (const [card, isSettled, counts] of [
+      [{ k: 'whisper', asked: 'Why is the sky blue?', text: 'Sunlight', state: 'writing' }, true, false],
+      [{ k: 'whisper', asked: 'Why is the sky blue?', text: 'Sunlight scatters.', state: 'whole' }, false, false],
+      [{ k: 'whisper', asked: 'Why is the sky blue?', text: 'Sunlight scatters.', state: 'whole' }, true, true],
+    ] as const) {
+      const clock = fakeClock();
+      const fake = fakeHost(clock);
+      let result: boolean | null = null;
+      void runScript([{ say: 'Like why is the sky blue?', heard: true, who: 'other' }, { until: 'whisper' }], fake.host, clock, () => {}, 'voices').then((r) => (result = r));
+      fake.set(card, isSettled);
+      await run(clock, 31_000, 100);
+      expect(result).toBe(counts);
+    }
   });
 
   it('fails an until that never comes after 30 seconds, with its step number', async () => {
@@ -442,6 +495,65 @@ describe('SCRIPTS', () => {
     expect(steps).toEqual([{ speak: tell.id }, { until: 'draft' }, { speak: ask.id }, { until: 'answer' }]);
   });
 
+  describe('voices', () => {
+    const steps = SCRIPTS.voices;
+    type Said = Extract<Step, { say: string }>;
+    const lines = steps.filter((x): x is Said => 'say' in x);
+    /** What comes after each line, up to the next line. */
+    const after = (line: Said): Step[] => {
+      const i = steps.indexOf(line);
+      const next = steps.findIndex((x, j) => j > i && 'say' in x);
+      return steps.slice(i + 1, next < 0 ? undefined : next);
+    };
+    const whispered = lines.filter((l) => after(l).some((x) => 'until' in x && x.until === 'whisper'));
+
+    it('plays a scene of two voices with typed lines only, each heard in its voice', () => {
+      expect(steps.some((x) => 'speak' in x || 'hold' in x || 'menu' in x || 'pick' in x || 'show' in x)).toBe(false);
+      for (const l of lines) expect(l).toEqual({ say: l.say, heard: true, who: expect.stringMatching(/^(self|other)$/) });
+      expect(new Set(lines.map((l) => l.who))).toEqual(new Set(['self', 'other']));
+    });
+
+    it('opens with the wearer talking, so the friend is in his conversation', () => {
+      expect(lines[0].who).toBe('self');
+    });
+
+    it('whispers to a question the wearer asks a friend, and to two the friend asks, one of them about where someone said to meet', () => {
+      expect(whispered.filter((l) => l.who === 'self').length).toBeGreaterThanOrEqual(1);
+      const friend = whispered.filter((l) => l.who === 'other');
+      expect(friend.length).toBeGreaterThanOrEqual(2);
+      expect(friend.some((l) => /where/i.test(l.say) && /meet/i.test(l.say) && /Jonas/.test(l.say))).toBe(true);
+      expect(lines.findIndex((l) => whispered.includes(l) && l.who === 'self')).toBeLessThan(lines.findIndex((l) => whispered.includes(l) && l.who === 'other'));
+    });
+
+    it('leaves the lens dark when the friend asks to tell someone something, and at small talk', () => {
+      const tell = lines.find((l) => l.who === 'other' && /^tell mia/i.test(l.say));
+      expect(tell).toBeDefined();
+      expect(after(tell!)).toEqual([{ dark: expect.any(Number) }]);
+      for (const l of lines.filter((x) => !whispered.includes(x))) {
+        const rest = after(l);
+        expect(rest[0]).toMatchObject({ dark: expect.any(Number) });
+        expect((rest[0] as { dark: number }).dark).toBeGreaterThanOrEqual(2500);
+        expect(rest.some((x) => 'until' in x)).toBe(false);
+      }
+    });
+
+    it('keeps a whisper with a tap, then hushes him with a swipe last, and sends nothing', () => {
+      const taps = steps.flatMap((x, i) => ('tap' in x ? [i] : []));
+      const swipes = steps.flatMap((x, i) => ('swipe' in x ? [i] : []));
+      expect(taps).toHaveLength(1);
+      expect(swipes).toHaveLength(1);
+      expect(taps[0]).toBeLessThan(swipes[0]);
+      expect(steps.slice(taps[0] + 1, taps[0] + 2)).toEqual([{ until: 'answer' }]);
+      expect(steps.slice(swipes[0] + 1)).toEqual([{ until: 'dark' }]);
+      for (const i of [...taps, ...swipes]) expect(steps.slice(0, i).filter((x) => 'until' in x).at(-1)).toEqual({ until: 'whisper' });
+      expect(steps.some((x) => 'until' in x && (x.until === 'draft' || x.until === 'sent'))).toBe(false);
+    });
+
+    it('waits for the lens to go dark after each whisper before the next line', () => {
+      for (const l of whispered.slice(0, -1)) expect(after(l).at(-1)).toEqual({ until: 'dark' });
+    });
+  });
+
   describe('gallery', () => {
     const steps = SCRIPTS.gallery;
     const cards = steps.flatMap((x) => ('show' in x ? [x.show] : []));
@@ -523,6 +635,23 @@ describe('SCRIPTS', () => {
       });
       expect(cards.some((c) => c.k === 'today' && c.entry !== null && c.entry.said.length >= 70)).toBe(true);
       expect(cards.some((c) => c.k === 'answer' && c.person === null && c.source === null && c.done !== true)).toBe(true);
+    });
+
+    it('shows a whisper typed, whole, kept, and hushed, and one whose question is cut to its line', () => {
+      const whispers = cards.filter((c): c is Extract<Card, { k: 'whisper' }> => c.k === 'whisper');
+      expect(new Set(whispers.map((w) => w.state))).toEqual(new Set(['writing', 'whole', 'hushed']));
+      // typed: the same whisper grows while it is written, then is whole
+      const i = cards.findIndex((c) => c.k === 'whisper' && c.state === 'writing');
+      expect(cards[i + 1]).toMatchObject({ k: 'whisper', state: 'writing' });
+      expect((cards[i + 1] as { text: string }).text.startsWith((cards[i] as { text: string }).text)).toBe(true);
+      // kept: the answer card right after a whole whisper, with the same words
+      const kept = cards.findIndex((c, j) => j > 0 && c.k === 'answer' && cards[j - 1].k === 'whisper');
+      expect(cards[kept - 1]).toMatchObject({ k: 'whisper', state: 'whole' });
+      expect(cards[kept]).toEqual({ k: 'answer', person: null, source: null, done: true, text: (cards[kept - 1] as { text: string }).text });
+      // hushed: over a whole whisper with the same words
+      const hushed = cards.findIndex((c) => c.k === 'whisper' && c.state === 'hushed');
+      expect(cards[hushed - 1]).toMatchObject({ k: 'whisper', state: 'whole', text: (cards[hushed] as { text: string }).text });
+      expect(whispers.some((w) => pretextMeasure.width(`└  ${w.asked}`) > 556)).toBe(true);
     });
 
     it('fits every page of the gallery in eight text boxes', async () => {

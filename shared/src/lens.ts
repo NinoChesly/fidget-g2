@@ -20,3 +20,12 @@ export function readMs(texts: string[]): number {
   const letters = texts.reduce((sum, text) => sum + text.replace(/\s+/g, ' ').trim().length, 0);
   return Math.min(READ.most, Math.max(READ.least, READ.base + READ.letter * letters));
 }
+
+/** A whisper, an answer nobody asked for: 4 s and 50 ms a character of its answer, from 6 to 14 s. It does not dim first. */
+export const WHISPER_READ = { base: 4000, letter: 50, least: 6000, most: 14_000 } as const;
+
+/** How long a whisper stays, counted from when the lens shows its words whole. */
+export function whisperMs(text: string): number {
+  const letters = text.replace(/\s+/g, ' ').trim().length;
+  return Math.min(WHISPER_READ.most, Math.max(WHISPER_READ.least, WHISPER_READ.base + WHISPER_READ.letter * letters));
+}
