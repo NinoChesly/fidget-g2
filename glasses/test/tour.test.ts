@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Person, ServerEvent, Source } from '@fidget/shared';
 import { createController, WINDOW_MS } from '../src/controller';
-import { CORNER, FOR_ME, PROMPT, STAGE } from '../src/tour-copy';
+import { CORNER, FOR_ME, FRIEND, PROMPT, STAGE } from '../src/tour-copy';
 import type { TourView } from '../src/tour-phone';
-import { AWAKE_MS, ASK_WAIT_MS, AWAY_MS, createTour, FADE_IN_MS, FRIEND_WAIT_MS, HELP_ACT_MS, HELP_MS, HELP_RETRY_MS, KEEP_MS, QUIET_MS, REPLY_WAIT_MS, sayBoxes, SENT_ON_MS, SOURCE_MS, type LensCard, type TourLook } from '../src/tour';
+import { AWAKE_MS, ASK_WAIT_MS, AWAY_MS, createTour, FADE_IN_MS, FRIEND_LEAD_MS, FRIEND_WAIT_MS, HELP_ACT_MS, HELP_MS, HELP_RETRY_MS, KEEP_MS, QUIET_MS, REPLY_WAIT_MS, sayBoxes, SENT_ON_MS, SOURCE_MS, type LensCard, type TourLook } from '../src/tour';
 import type { Card, Input } from '../src/types';
 import { SPOT, TOUR_FRAMES } from '../src/yard';
 import { fakeClock } from './fake-clock';
@@ -713,13 +713,18 @@ describe('the glasses part, step by step', () => {
     const w = await at('G12');
     w.clock.advance(ASK_WAIT_MS);
     expect(w.lines()).toEqual(CORNER.friend);
+    // The wearer's remark first, overheard, so the friend's question answers it: said out of nowhere, half a minute
+    // after the wearer last spoke, the judge reads a friend's question as no part of the talk.
     w.clock.advance(HELP_ACT_MS);
+    expect(w.written.at(-1)).toEqual({ t: 'say', text: FRIEND.lead, heard: true, who: 'self' });
+    expect(FRIEND.lead).toBe('Look how bright the moon is tonight.');
+    w.clock.advance(FRIEND_LEAD_MS);
     expect(w.written.at(-1)).toEqual({ t: 'say', text: FOR_ME.G12, heard: true, who: 'other' });
   });
 
   it('G12 goes on to the bye when the friend\'s line brings nothing', async () => {
     const w = await at('G12', { whispers: false });
-    w.clock.advance(ASK_WAIT_MS + HELP_ACT_MS + FRIEND_WAIT_MS - 1);
+    w.clock.advance(ASK_WAIT_MS + HELP_ACT_MS + FRIEND_LEAD_MS + FRIEND_WAIT_MS - 1);
     expect(w.step()).toBe('G12');
     w.clock.advance(1);
     expect(w.step()).toBe('G14');

@@ -6,7 +6,7 @@
 
 import type { ServerEvent } from '@fidget/shared';
 import type { Clock } from './clock';
-import { CORNER, FOR_ME, PROMPT, STAGE } from './tour-copy';
+import { CORNER, FOR_ME, FRIEND, PROMPT, STAGE } from './tour-copy';
 import type { TourView } from './tour-phone';
 import type { Card, Input, Level } from './types';
 import { SPOT, TOUR_FRAMES, type YardFrame } from './yard';
@@ -28,6 +28,7 @@ export const HELP_MS = 15_000;       // a waiting step's help, after this long
 export const QUIET_MS = 5_000;       // and only once nothing has been heard for this long
 export const HELP_ACT_MS = 1_500;    // what he says he will do, then he does it
 export const ASK_WAIT_MS = 12_000;   // G12: how long the tour waits for a question of the wearer's
+export const FRIEND_LEAD_MS = 2_500;  // G12: from the wearer's remark to the friend's question
 export const FRIEND_WAIT_MS = 12_000;  // G12: how long after the friend's line the tour waits for its whisper
 export const REPLY_WAIT_MS = 8_000;  // G7: how long after the send Mia's reply may take
 export const REPLY_AFTER_MS = 4_000; // G7: a message sooner than this after the send is not her reply (she answers 5 s after it)
@@ -385,8 +386,11 @@ export function createTour(host: TourHost): Tour {
             if (quiet < QUIET_MS) return at(QUIET_MS - quiet, fire);
             say(CORNER.friend);
             at(HELP_ACT_MS, () => {
-              host.say(FOR_ME.G12, 'other');
-              at(FRIEND_WAIT_MS, () => go('G14'));
+              host.say(FRIEND.lead, 'self');
+              at(FRIEND_LEAD_MS, () => {
+                host.say(FOR_ME.G12, 'other');
+                at(FRIEND_WAIT_MS, () => go('G14'));
+              });
             });
           };
           at(ASK_WAIT_MS, fire);

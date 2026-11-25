@@ -52,6 +52,10 @@ export const FOR_ME = {
   G12: 'How far away is the moon?',
 } as const;
 
+// G12 with nobody asking: the wearer's remark, overheard, then the friend's question, which answers it. A friend's
+// question out of nowhere, half a minute after the wearer last spoke, is judged no part of the talk and stays dark.
+export const FRIEND = { lead: 'Look how bright the moon is tonight.' } as const;
+
 // The top bar's words.
 export const CHROME = { skip: 'Skip', end: 'End tour', glasses: 'ON YOUR GLASSES' } as const;
 
