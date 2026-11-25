@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClientMessage, ServerEvent } from '@fidget/shared';
 import { createController } from '../src/controller';
 import type { PhoneState } from '../src/phone';
-import { openSession, type Hello, type WebSocketLike } from '../src/session';
+import { openSession, type Hello, type Session, type WebSocketLike } from '../src/session';
 import type { Card } from '../src/types';
 import { fakeClock } from './fake-clock';
 
@@ -312,5 +312,225 @@ describe('what a session is told after a ready', () => {
     h.written.length = 0;
     h.c.event({ ...READY, mode: 'sample' } as ServerEvent);
     expect(h.written).toEqual([{ t: 'record', off: true }, { t: 'pledges', open: [leo] }]);
+  });
+});
+
+const RENEW: ServerEvent = { t: 'renew', carry: 'opaque' };
+
+/** A ready session that asks to be renewed; the renew's new socket opens and writes its hello, and its session is starting. */
+function renewing(t: ReturnType<typeof link>) {
+  const old = t.last();
+  old.open();
+  old.event(READY);
+  old.event(RENEW);
+  const next = t.last();
+  next.open();
+  return { old, next, told: old.messages().length };
+}
+
+describe('a renew whose new session cannot start: the session the link goes back to', () => {
+  it('is told, in order, what was written to the new one before it could start, and then what comes after', () => {
+    const t = link();
+    const { old, next, told } = renewing(t);
+    const meanwhile: ClientMessage[] = [
+      { t: 'record', off: false },
+      { t: 'listen', mode: 'always' },
+      { t: 'hold', on: true },
+      { t: 'say', text: 'When is dinner at Sophia\'s?' },
+      { t: 'pledges', open: [] },
+      { t: 'hush' },
+    ];
+    for (const m of meanwhile) expect(t.session.send(m)).toBe(true);
+    expect(next.messages().slice(1)).toEqual(meanwhile);    // the new session drops them until its hello is done
+    next.event(DOWN);
+    expect(old.messages().slice(told)).toEqual(meanwhile);
+    t.session.send({ t: 'hold', on: false });
+    expect(old.messages().slice(told)).toEqual([...meanwhile, { t: 'hold', on: false }]);
+  });
+
+  it('is never told a send: a send counts only in its two seconds on the lens', () => {
+    const t = link();
+    const { old, next, told } = renewing(t);
+    t.session.send({ t: 'record', off: false });
+    t.session.send({ t: 'send', draft: 'd1' });
+    next.event(DOWN);
+    expect(old.messages().slice(told)).toEqual([{ t: 'record', off: false }]);
+  });
+
+  it('is told only what was written since this renew\'s socket opened, not what an earlier renew\'s ready answered', () => {
+    const t = link();
+    const { next: second } = renewing(t);
+    t.session.send({ t: 'record', off: true });            // to the second session, before its ready
+    second.event(READY);                                     // the renew went well: the first socket goes
+    t.session.send({ t: 'voices', mode: 'mine' });          // the second session takes this itself
+    second.event(RENEW);
+    const third = t.last();
+    third.open();
+    t.session.send({ t: 'record', off: false });
+    const told = second.messages().length;
+    third.event(DOWN);
+    expect(second.messages().slice(told)).toEqual([{ t: 'record', off: false }]);
+  });
+
+  it('keeps the newest messages only, a hundred at most, for a new session that takes far too long to start', () => {
+    const t = link();
+    const { old, next, told } = renewing(t);
+    for (let i = 0; i < 105; i += 1) t.session.send({ t: 'say', text: `Line ${i}` });
+    next.event(DOWN);
+    const back = old.messages().slice(told);
+    expect(back).toHaveLength(100);
+    expect(back[0]).toEqual({ t: 'say', text: 'Line 5' });
+    expect(back.at(-1)).toEqual({ t: 'say', text: 'Line 104' });
+  });
+
+  it('control: when the old socket went meanwhile there is none to go back to, and the error is passed on', () => {
+    const t = link();
+    const { old, next, told } = renewing(t);
+    t.session.send({ t: 'record', off: false });
+    old.drop();
+    next.event(DOWN);
+    expect(old.messages()).toHaveLength(told);
+    expect(t.events).toEqual([READY, DOWN]);
+    expect(nextOpenIn(t)).toBe(2_000);
+  });
+
+  it('control: an old socket already closing is written nothing, and its close then brings a new session', () => {
+    const t = link();
+    const { old, next, told } = renewing(t);
+    t.session.send({ t: 'record', off: false });
+    old.readyState = 2;                                      // the server closes it; the close has not reached the app yet
+    next.event(DOWN);
+    expect(old.messages()).toHaveLength(told);
+    old.drop();
+    expect(t.links).toEqual([true, false]);
+    expect(nextOpenIn(t)).toBe(500);
+  });
+});
+
+/** The app as it runs: the controller wired to the link, on an account, over sockets the test drives; stored: the phone's store. */
+async function app(stored: Record<string, string> = {}) {
+  const clock = fakeClock(1_000);
+  const sockets: FakeSocket[] = [];
+  const phones: PhoneState[] = [];
+  const store = new Map<string, string>([['fidget.key', 'ck_live_0123456789abcdef'], ...Object.entries(stored)]);
+  let session: Session | null = null;
+  const c = createController({
+    set: () => {}, settled: () => true, redraw: () => {}, restyle: () => {}, hold: () => {},
+    session: { send: (m) => session?.send(m) ?? false, reconnect: () => session?.reconnect() },
+    hear: () => {},
+    store: { get: async (k) => store.get(k) ?? '', set: async (k, v) => { store.set(k, v); } },
+    clock, today: () => '2026-11-24', zone: 'Europe/Helsinki', exit: () => {}, phone: (s) => phones.push({ ...s }), scripted: false,
+  });
+  await c.start();
+  session = openSession({
+    url: URL,
+    hello: c.hello,
+    socket: () => {
+      const s = new FakeSocket();
+      sockets.push(s);
+      return s;
+    },
+    clock,
+    onEvent: (e) => c.event(e),
+    onLink: (up) => c.link(up),
+  });
+  const ears: Pick<Session, 'audio'> = session;
+  return { c, sockets, ears, status: () => phones.at(-1)!.status };
+}
+
+/** Of the messages a socket was written, those of one kind. */
+const sentOf = <T extends ClientMessage['t']>(s: FakeSocket, t: T) => s.messages().filter((m): m is Extract<ClientMessage, { t: T }> => m.t === t);
+
+describe('what the wearer changes while a renew\'s new session starts, when it cannot start', () => {
+  it('back on the record: the old session, which he had taken off it, is told, so it hears him again', async () => {
+    const a = await app();
+    const [old] = a.sockets;
+    old.open();
+    old.event(READY);
+    a.c.setRecord(true);                                     // the menu: off the record
+    old.event(RENEW);
+    const next = a.sockets[1];
+    next.open();
+    a.c.setRecord(false);                                    // he taps the Off the record card: back on it
+    next.event(DOWN);
+    expect(a.c.at().record).toBe(false);
+    expect(a.status()).toBe('listening');
+    expect(sentOf(old, 'record')).toEqual([{ t: 'record', off: true }, { t: 'record', off: false }]);
+  });
+
+  it('off the record: the old session is told, so it stops hearing him', async () => {
+    const a = await app();
+    const [old] = a.sockets;
+    old.open();
+    old.event(READY);
+    old.event(RENEW);
+    const next = a.sockets[1];
+    next.open();
+    a.c.setRecord(true);
+    next.event(DOWN);
+    expect(sentOf(old, 'record')).toEqual([{ t: 'record', off: true }]);
+  });
+
+  it('from hold to talk to always listening: the old session is told, so it hears him without a hold', async () => {
+    const a = await app({ 'fidget.listen': 'hold' });
+    const [old] = a.sockets;
+    old.open();
+    old.event({ ...READY, listen: 'hold' });
+    old.event(RENEW);
+    const next = a.sockets[1];
+    next.open();
+    await a.c.setListen('always');
+    next.event(DOWN);
+    expect(a.c.at().listen).toBe('always');
+    expect(sentOf(old, 'listen')).toEqual([{ t: 'listen', mode: 'always' }]);
+  });
+
+  it('a hold begun and still held: the old session is told he holds, then gets the rest of the held line', async () => {
+    const a = await app({ 'fidget.listen': 'hold' });
+    const [old] = a.sockets;
+    old.open();
+    old.event({ ...READY, listen: 'hold' });
+    old.event(RENEW);
+    const next = a.sockets[1];
+    next.open();
+    const before = old.written.length;
+    a.c.input({ t: 'hold', on: true });
+    next.event(DOWN);
+    a.ears.audio(new Uint8Array([7]));
+    expect(old.written.slice(before)).toEqual([
+      JSON.stringify({ t: 'hold', on: true }),
+      JSON.stringify({ t: 'voice', who: 'self' }),
+      new Uint8Array([7]),
+    ]);
+  });
+
+  it('whose voices he hears and whose new messages may come: the old session is told both', async () => {
+    const a = await app();
+    const [old] = a.sockets;
+    old.open();
+    old.event(READY);
+    old.event(RENEW);
+    const next = a.sockets[1];
+    next.open();
+    await a.c.setVoices('mine');
+    a.c.setPicked(['chat_mia']);
+    next.event(DOWN);
+    expect(sentOf(old, 'voices')).toEqual([{ t: 'voices', mode: 'mine' }]);
+    expect(sentOf(old, 'people')).toEqual([{ t: 'people', picked: ['chat_mia'] }]);
+  });
+
+  it('a promise ticked off on the phone: the old session is told the ones still open', async () => {
+    const leo = { id: 'p1', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: null, due: null, at: '2026-11-24T14:05:00+02:00', from: 'talk' as const };
+    const a = await app({ 'fidget.pledges': JSON.stringify([leo]) });
+    const [old] = a.sockets;
+    old.open();
+    old.event(READY);
+    expect(sentOf(old, 'pledges')).toEqual([{ t: 'pledges', open: [leo] }]);
+    old.event(RENEW);
+    const next = a.sockets[1];
+    next.open();
+    a.c.donePledge('p1');
+    next.event(DOWN);
+    expect(sentOf(old, 'pledges')).toEqual([{ t: 'pledges', open: [leo] }, { t: 'pledges', open: [] }]);
   });
 });
