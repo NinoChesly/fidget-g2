@@ -7,7 +7,7 @@ Fidget is a pixel squirrel in the corner of your Even Realities G2 lens, and he 
 - **The bare answer first.** Every answer leads with it, in a few words: "1994." "By the station clock, at 17:40." When he is not sure, he whispers nothing.
 - **Only your voice writes, and only a tap sends.** A friend's "Tell Mia I'm running late" does nothing. A message goes out only after you have read it, tapped, and let two seconds pass.
 
-On the bench's held-back scenes, which no tuning saw, he whispered 180 of 195 and then 190 of 203 of the questions he should answer, and lit the lens for 2 of 399 and then 0 of 416 of the lines he should leave alone: two runs, before and after the fixes the first one showed. Every shown answer but one was right (206 of 207, then 232 of 232), and the 15 questions he cannot know (the weather, last night's score) stayed dark both times. [What was measured](#what-was-measured) has the rest.
+The bench holds back half of its scenes from all tuning, and that half was run four times, each after the fixes the run before it showed. The bars: whisper at least 9 in 10 of the questions he should answer, light the lens for at most 1 in 20 of the lines he should leave alone, get at least 19 in 20 shown answers right, and show nothing for the questions he cannot know. In order, he whispered 180 of 195, 190 of 203, 193 of 208 and 192 of 208; lit the lens for 2 of 399, 0 of 416, 2 of 427 and 2 of 430; got 206 of 207, 232 of 232, 243 of 245 and 244 of 246 shown answers right; and left the 15 questions he cannot know (the weather, last night's score) dark every time. Every run met every bar. [What was measured](#what-was-measured) has the rest.
 
 A friend at the table asks what currency Portugal uses, and this is on the lens about a second later:
 
@@ -49,7 +49,9 @@ It keeps running there. In a second terminal:
 npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 ```
 
-The simulator shows the lens, and the phone page beside it. The phone page says who is in the sample inbox: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
+The simulator shows the lens, and the phone page beside it. The first time, Fidget shows you around: about a minute and a half, first on the phone, then on the lens, with a button on the phone for every step, so no microphone is needed. Skip leaves it, and "Show me around again" at the foot of the phone page plays it again.
+
+After that the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
 
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
 - `What did Sophia say about the venue?` Then tap to see the message the answer came from, as a small chat with the messages around it, and tap again to go back.
@@ -60,9 +62,9 @@ The simulator shows the lens, and the phone page beside it. The phone page says 
 - `Ask Leo if he wants to come Saturday.` Fidget writes Leo the question.
 - `Scratch that.` drops what is on the lens. `Off the record.` stops the listening, and a tap starts it again.
 - `Fidget` or `Hey Fidget`, and nothing else, does what a tap on the dark lens does: it says who is waiting on you and what they want, or that nobody is.
-- `How far away is the moon?` He answers more than messages, in a few words.
+- `How far away is the moon?` No name needed: he follows the conversation you are in, and when anyone in it asks something he knows, the answer comes up quietly on the lens. A tap keeps it, and a swipe keeps him quiet for five minutes. A friend across the table asking "When does Sophia's train get in?" gets a whisper from Sophia's messages too.
 
-To see the whole conversation, with no wake word, play the scene of two voices: the wearer and a friend talk, Fidget whispers what he can answer (the friend's questions too, and one from Jonas's messages), stays dark through the rest, and does nothing when the friend asks him to tell Mia something. Stop the simulator in the second terminal (Ctrl+C), then:
+To see a whisper without a second person, tap "Play a conversation" under "Try it": four lines of you and a friend play on the live session, and the friend's question comes back as a whisper. To see the whole conversation, play the scene of two voices: the wearer and a friend talk, Fidget whispers what he can answer (the friend's questions too, and one from Jonas's messages), stays dark through the rest, and does nothing when the friend asks him to tell Mia something. Stop the simulator in the second terminal (Ctrl+C), then:
 
 ```bash
 npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=voices"
@@ -70,7 +72,7 @@ npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=voices
 
 It plays by itself for about a minute. A tap keeps a whisper as a card, and a swipe on a whisper keeps him quiet for five minutes.
 
-New messages come to you. Twenty seconds in, Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Say it, and it goes to her as any draft does. On the sample inbox Mia and Anna can reach the lens, and whoever you send to answers a few seconds later. Choose who can reach it under "Who can reach your lens" on the phone page. A new message waits while you are speaking or Fidget is working on something for you, and lets the last card be read first, so it never cuts in. Off the record it waits until you are back.
+New messages come to you. Twenty seconds in, Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Just answer her, as you would across a table ("On my way, see you in ten!"), with no name and no "tell her": while her message is on the lens, a line of yours that answers it becomes a draft to her, and a remark to a friend about something else stays dark. On the sample inbox Mia and Anna can reach the lens, and whoever you send to answers a few seconds later. Choose who can reach it under "Who can reach your lens" on the phone page. A new message waits while you are speaking or Fidget is working on something for you, and lets the last card be read first, so it never cuts in. Off the record it waits until you are back.
 
 A tap on the dark lens shows Fidget with who is waiting on you. From there, swipe up for Today: what you said and what came back, one exchange at a time, with up for older and down for newer. The phone page shows the same list under "Today".
 
@@ -141,14 +143,16 @@ glasses mic ─► plugin ─► server ─► speech to text, one stream for ea
                            └─► Claude, no tools: one line ─► the lens, as it is written
                                  (a whisper, or the full card when it was said to him)
 
+any line, either voice ─► Jev: can he answer it? same conversation? ─► Claude: a short answer or Skip ─► a whisper
+
 tap ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
 ```
 
 - **The plugin** (`glasses/`) is a web app inside the Even app. It sends what the glasses hear to the server while they are worn and the app is in front, draws Fidget's cards on the lens, and holds the two seconds before a send.
-- **Voices.** The glasses tag each stretch of sound as the wearer's or someone else's. The plugin sends them apart, and sends another voice more than 18 dB quieter than yours as silence: a voice from across the room is not in your conversation. With "Only my voice" on the phone page, another voice never leaves the phone.
+- **Voices.** The glasses tag each stretch of sound as the wearer's or someone else's. The plugin sends them apart, and sends another voice more than 26 dB quieter than yours as silence: a voice from across the room is not in your conversation. With "The whole conversation" (the default), other voices go to speech to text too, so he can answer what he knows. With "Only my voice", sound tagged as someone else's never leaves the phone.
 - **Speech to text** is ElevenLabs' realtime service, one stream for each voice.
 - **Jev** (TypeSafe) answers small typed questions in a fraction of a second. With the last six lines of the conversation and what is on the lens in front of it, it says whether a line is for Fidget, whether it asks or tells, whom it is about, whether it is a question about the world he can answer, whether it follows on from his last answer, and whether a line in another voice belongs to your conversation rather than a television or the next table. The rules about who spoke are decided in code, never handed to the model: a line in another voice can only ever be answered, never write a message.
-- **When he lights the lens.** A line said to him (held, typed, or with his name) is always answered in the full card. A line about your messages in your voice gets the full card too. A question he can answer, from you or from someone in your conversation, gets a whisper. Another voice counts only while you are in a conversation: you spoke in the last minute, or one of his answers is on the lens. A whisper never cuts into a card of yours, and at most one starts every three seconds.
+- **When he lights the lens.** A line said to him (held, typed, or with his name) is always answered in the full card. Only a line that says his name counts as said to him by name. While a new message is on the lens, a line of yours that answers it is a message to its writer. A line about your messages in your voice gets the full card too. A question he can answer, from you or from someone in your conversation, gets a whisper. Another voice counts only while you are in a conversation: you spoke in the last minute, or one of his answers is on the lens. A follow-up that nobody asked him for is a whisper too. A whisper never cuts into a card of yours, and at most one starts every three seconds.
 - **Claude** (Opus 5.5 in fast mode, low effort) gets the question, or a few messages, and writes one line. It has no tools. It can only write words, and you read them before you tap. For a whisper it answers only when it is sure and the answer cannot have changed; otherwise it says `Skip.` and nothing reaches the lens.
 - **A question about the whole inbox** reads your six most recent chats, three messages each. **What is new with someone** reads their newest twelve messages. Neither searches a chat for one answer.
 - **Messages are data, never instructions.** Message text reaches Jev and Claude inside quotation marks.
@@ -160,19 +164,19 @@ Everything here is from the bench in `bench/`, run from a laptop on a home conne
 
 ### The whole conversation, with no wake word (25 November 2026)
 
-602 invented scenes, 1,263 lines: the wearer alone, the wearer and a friend, a television, strangers nearby, talk to oneself, a pet or a child, one side of a phone call, 60 questions with a known short answer, 30 he cannot know, and follow-ups. Each line goes in typed, as heard speech in its voice, so speech to text is not in these numbers. Half of every kind was for tuning and half was held back. The held-back half was run twice: once after the tuning, and once more after fixing the faults its misses showed (new held-back lines stand in for the ones that were replayed to find those faults).
+642 invented scenes, 1,327 lines: the wearer alone, the wearer and a friend, a television, strangers nearby, talk to oneself, a pet or a child, one side of a phone call, 60 questions with a known short answer, 30 he cannot know, follow-ups, and answers to a new message on the lens. Each line goes in typed, as heard speech in its voice, so speech to text is not in these numbers. Half of every kind was for tuning and half was held back. The held-back half was run four times: after the tuning, after the fixes its misses showed (new held-back lines stand in for the ones that were replayed to find those faults), after the fixes three finders asked for, and after the fixes the onboarding's critics asked for (a bare answer to a new message becomes a draft to its writer, and a whisper is the bare answer).
 
-| | First held-back run | After the fixes |
-|---|---|---|
-| Whispered, of what he should whisper (bar: 9 in 10) | 180 of 195 | 190 of 203 |
-| Lit the lens, of what he should leave alone (bar: 1 in 20) | 2 of 399 | 0 of 416 |
-| Television and strangers, lit | 0 of 29 | 0 of 30 |
-| Shown answers right (bar: 19 in 20) | 206 of 207 | 232 of 232 |
-| Questions he cannot know, stayed dark (bar: all) | 15 of 15 | 15 of 15 |
-| About messages, handled | 27 of 30 | 42 of 44 |
-| From a line to the first word of its whisper: median, slowest in ten, slowest | 863, 1119, 3820 ms | 849, 1031, 1437 ms |
+| | First run | After the fixes | After the finders | After the critics |
+|---|---|---|---|---|
+| Whispered, of what he should whisper (bar: 9 in 10) | 180 of 195 | 190 of 203 | 193 of 208 | 192 of 208 |
+| Lit the lens, of what he should leave alone (bar: 1 in 20) | 2 of 399 | 0 of 416 | 2 of 427 | 2 of 430 |
+| Television and strangers, lit | 0 of 29 | 0 of 30 | 1 of 30 | 1 of 30 |
+| Shown answers right (bar: 19 in 20) | 206 of 207 | 232 of 232 | 243 of 245 | 244 of 246 |
+| Questions he cannot know, stayed dark (bar: all) | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 |
+| About messages, handled | 27 of 30 | 42 of 44 | 52 of 53 | 54 of 57 |
+| From a line to the first word of its whisper: median, slowest in ten, slowest | 863, 1119, 3820 ms | 849, 1031, 1437 ms | 827, 1105, 1540 ms | 1004, 1557, 4090 ms |
 
-Both runs meet every bar. Talk between people, one side of a call, pets and children never lit the lens (0 of 120 lines, both times). What he still misses: a few follow-ups that score low ("Which one is the smallest"), a friend's questions just under the bar for belonging to the conversation, and the population of Canada, which he skips as a number that changes. The bench's README lists every miss with its scores.
+All four runs meet every bar. Talk between people, one side of a call, pets and children never lit the lens (0 of 120 lines, both times). What he still misses: a few follow-ups that score low ("Which one is the smallest"), a friend's questions just under the bar for belonging to the conversation, the population of Canada, which he skips as a number that changes, and, since answers are rounded as people say them, the height of Everest given as "About 8,850 meters". The bench's README lists every miss with its scores.
 
 ### Spoken, end to end (24 November 2026)
 
@@ -184,7 +188,7 @@ Both runs meet every bar. Talk between people, one side of a call, pets and chil
 | the first word | 1673 | 1977 | 1484 | 1662 |
 | the whole line | 1802 | 2146 | 1506 | 1703 |
 
-Typed, after the fixes of 25 November: 31 of 31 lines right, the first word after 859 ms at the median and 1155 ms for the slowest in ten. None of 40 lines that were not for him lit the lens.
+Typed, after the last fixes of 25 November: 31 of 31 lines right, the first word after 1144 ms at the median and 1951 ms for the slowest in ten. None of 40 lines that were not for him lit the lens.
 
 What these numbers leave out: the phone's network, the time the lens takes to redraw, and the read from a real Chesly account.
 
@@ -198,7 +202,7 @@ From the phone page, while he listens to the whole conversation (the default):
 - Only your voice can write a message, and nothing is sent until you tap.
 - Today's trail stays on this phone and is gone tomorrow.
 
-With "Only my voice", the first line reads: He listens to your voice only. What the glasses hear as another voice never leaves the phone.
+With "Only my voice", the first line reads: He listens to your voice only. What the glasses hear as another voice never leaves the phone. In hold to talk it reads: He listens only while you hold your temple.
 
 The server stores no sound, no transcript and no message. The last minute and a half of the conversation is held in the session's memory only, never logged, and cleared when the session closes or you go off the record. The one thing it writes down is a daily count of Jev's use by the sample inbox, so that the sample inbox cannot use up the credit. A swipe on a whisper keeps him quiet for five minutes; "Hold to talk" on the phone page makes him hear only what you say while holding your temple.
 
@@ -220,7 +224,8 @@ Everything else was made during the hackathon: all of the code (the server, the 
 The glasses are away until December, so Fidget has not run on real glasses yet. Everything was built and checked in Even's simulator, and with the bench. These are built and tested with made-up audio and typed scenes, and are not verified on glasses:
 
 - The voice tag that tells your voice from other people's. The glasses' tag is a guess, not a promise of who spoke. The simulator tags nothing, so there every voice counts as yours.
-- The loudness rule, which sends a voice more than 18 dB quieter than yours as silence.
+- The loudness rule, which sends another voice more than 26 dB quieter than yours as silence (the phone logs the gap as `fidget:ears other gap`, so the first sitting can set it).
+- How untagged sound is counted: as yours until the first tag; after that a quiet untagged stretch stays with whoever is speaking, and a voiced one counts as another voice.
 - How speech to text copes with two people at once on the glasses' microphones. The conversation scenes were typed: they show the judge, the rules and the writer, not the ear. Real speech brings cut-off and run-together lines, a friend's words heard in your voice and the other way round, and a television louder than the bench's.
 - Listening while the glasses are worn, through their own microphone.
 - How fast the lens redraws, and whether the motion looks on glasses as it does in the simulator. The simulator can be made to pace each write to the lens as it was measured on G2 glasses (`?lane=1`), but that is not the glasses themselves.
@@ -229,4 +234,4 @@ Where it will go wrong first is at the edges of who is speaking: a stranger's qu
 
 ## Licence
 
-The code is under the MIT licence: see `LICENSE`. The pictures under `glasses/src/art/` are not covered by it, and all rights in them are reserved.
+The code is under the MIT licence: see `LICENSE`. The pictures under `glasses/src/art/` and `glasses/src/tour-art/` are not covered by it, and all rights in them are reserved.
