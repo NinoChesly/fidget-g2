@@ -16,7 +16,8 @@ export interface WriteHooks {
 
 export interface Writer { write(job: WriteJob, onWords: (soFar: string) => void, signal?: AbortSignal, hooks?: WriteHooks): Promise<WriteResult> }
 
-export interface StreamLike extends AsyncIterable<{ type: string; delta?: { type: string; text?: string }; content_block?: { type: string } }> {
+/** A stream's events: a block's start (text, thinking or a tool call), its deltas, and message_delta, whose delta has no type but the stop reason. */
+export interface StreamLike extends AsyncIterable<{ type: string; delta?: { type?: string; text?: string; stop_reason?: string | null }; content_block?: { type: string } }> {
   finalMessage(): Promise<{ stop_reason: string | null; content?: unknown[] }>;
 }
 
@@ -30,8 +31,8 @@ export function anthropicClient(apiKey: string): AnthropicLike {
   return {
     beta: {
       messages: {
-        // The SDK's stream() is generic over its params, and a message_delta event's delta has no `type`,
-        // so the real stream is adapted here; the writer checks `delta?.type` at run time.
+        // The SDK's stream() is generic over its params, so the real stream is adapted here; the writer checks
+        // `delta?.type` at run time.
         stream: (params, options) =>
           client.beta.messages.stream(params as unknown as Parameters<typeof client.beta.messages.stream>[0], options) as unknown as StreamLike,
       },
@@ -158,7 +159,7 @@ type Outcome =
 
 // ---- the lines the lens never sees, and the looks ----
 
-/** The kinds whose answer starts with head lines: a message to send and a reply (answers, uses), an answer about one chat (from). */
+/** The kinds whose answer carries head lines: a message to send and a reply (answers, uses), an answer about one chat (from). */
 const HEADED = new Set<WriteJob['kind']>(['tell', 'reply', 'ask']);
 /** The kinds that may look in another chat. */
 const LOOKING = new Set<WriteJob['kind']>(['tell', 'reply']);
@@ -168,35 +169,74 @@ const HEAD_START = /^[ \t]*(answers|uses|from)[ \t]*:[ \t]*/i;
 /** What a head line holds: numbers (L2 for a look's), or none. */
 const HEAD_VALUE = /^(?:none|L?\d+(?:[ \t]*(?:,|and|&)?[ \t]*L?\d+)*)\.?/i;
 
+/** A writer's text read for its head lines. */
+interface Parsed {
+  heads: [HeadKey, string][];
+  /** The message: what follows the head lines, or, with nothing after them, what came before them. */
+  body: string;
+  /** Every line that is not a head line, with the words a head line runs on into after its value. */
+  lines: string[];
+  /** While the text still comes: a line that may yet be a head line, or words after a head value that may yet be a note. */
+  pending: boolean;
+}
+
+type Piece = { head: [HeadKey, string] } | { text: string; tail?: true };
+
+const textOf = (pieces: Piece[]): string[] => pieces.flatMap((p) => ('text' in p ? [p.text] : []));
+const blank = (lines: string[]): boolean => lines.every((l) => l.trim() === '');
+
 /**
- * The head lines at the start of a text, and the rest, which is what the lens shows. While the text is still coming (done false), a
- * start that may yet be a head line is pending, so nothing of it is shown. A head line that runs on into words on the same line
- * keeps only its numbers; the words after them are the message.
+ * Reads the head lines of a writer's text wherever they sit, one whole line each, and takes them out. A head line that runs on
+ * into words on the same line keeps only its numbers: the words are a note when the message follows on the next line, and the
+ * message when nothing does. The message is what follows the last head line, and text before it is a note; with nothing after
+ * the head lines, it is what came between them, else what came before the first (an answer written before its from: line).
+ * While the text is still coming (done false), its last line may still grow: one that may yet be a head line is pending, and
+ * nothing of it is read; only what follows the head lines is shown.
  */
-export function splitHead(text: string, done: boolean): { heads: [HeadKey, string][]; body: string; pending: boolean } {
+function parse(text: string, done: boolean): Parsed {
+  const all = text.split('\n');
+  const open = done ? null : all.pop()!;
   const heads: [HeadKey, string][] = [];
-  let rest = text.replace(/^\s+/u, '');
-  for (;;) {
-    const start = HEAD_START.exec(rest);
-    if (!start) break;
-    const after = rest.slice(start[0].length);
-    const end = after.indexOf('\n');
-    if (end < 0 && !done) return { heads, body: '', pending: true };
-    const line = end < 0 ? after : after.slice(0, end);
-    const value = HEAD_VALUE.exec(line.trim());
-    const key = start[1].toLowerCase() as HeadKey;
-    if (!value) {
-      heads.push([key, line.trim()]);
-      rest = end < 0 ? '' : after.slice(end + 1).replace(/^\s+/u, '');
+  const pieces: Piece[] = [];
+  for (const line of all) {
+    const start = HEAD_START.exec(line);
+    if (!start) {
+      pieces.push({ text: line });
       continue;
     }
-    heads.push([key, value[0]]);
-    const tail = line.trim().slice(value[0].length).trim();
-    rest = `${tail}${end < 0 ? '' : `${tail ? '\n' : ''}${after.slice(end + 1)}`}`.replace(/^\s+/u, '');
+    const rest = line.slice(start[0].length).trim();
+    const value = HEAD_VALUE.exec(rest);
+    const head: [HeadKey, string] = [start[1].toLowerCase() as HeadKey, value ? value[0] : rest];
+    heads.push(head);
+    pieces.push({ head });
+    const tail = value ? rest.slice(value[0].length).trim() : '';
+    if (tail) pieces.push({ text: tail, tail: true });
   }
-  const lower = rest.toLowerCase();
-  if (!done && !rest.includes('\n') && lower.length > 0 && HEAD_WORDS.some((w) => w.startsWith(lower))) return { heads, body: '', pending: true };
-  return { heads, body: rest, pending: false };
+  let pending = false;
+  if (open !== null) {
+    const lower = open.trimStart().toLowerCase();
+    if (HEAD_START.test(open) || (lower !== '' && HEAD_WORDS.some((w) => w.startsWith(lower)))) pending = true;
+    else pieces.push({ text: open });
+  }
+  const lines = textOf(pieces);
+  const at = pieces.flatMap((p, i) => ('head' in p ? [i] : []));
+  if (at.length === 0) return { heads, body: lines.join('\n'), lines, pending };
+  const first = at[0];
+  const last = at[at.length - 1];
+  const next = pieces[last + 1];
+  const tail = next && 'tail' in next ? next.text : null;
+  const below = textOf(pieces.slice(tail === null ? last + 1 : last + 2));
+  if (!blank(below)) return { heads, body: below.join('\n'), lines, pending };
+  if (tail !== null) return done ? { heads, body: tail, lines, pending } : { heads, body: '', lines, pending: true };
+  if (!done) return { heads, body: '', lines, pending };
+  const between = textOf(pieces.slice(first + 1, last));
+  return { heads, body: (blank(between) ? textOf(pieces.slice(0, first)) : between).join('\n'), lines, pending };
+}
+
+/** The head lines of a text, wherever they sit, and the message, which is what the lens shows; see parse(). */
+export function splitHead(text: string, done: boolean): { heads: [HeadKey, string][]; body: string; pending: boolean } {
+  const { heads, body, pending } = parse(text, done);
+  return { heads, body, pending };
 }
 
 /** The numbers a head line names: 7 and 9 for "answers: 7 9", 2 for "uses: L2"; none for "none" or anything unreadable. */
@@ -351,9 +391,9 @@ export function createWriter(opts: {
           for (; told < list.length; told++) hooks?.head?.(list[told][0], list[told][1]);
         };
         const onText = (text: string) => {
-          const view = headed ? splitHead(text, false) : { heads: [], body: text, pending: false };
+          // What may still be a head line, or a note after a head value, is never in the body.
+          const view = headed ? parse(text, false) : { heads: [], body: text };
           heads(view.heads);
-          if (view.pending) return;
           const now = shownOf(job, view.body);
           // An answer that may still turn out to be "Not found.", "Skip." or "Nothing to send." is held back until it cannot.
           const lower = now.toLowerCase();
@@ -372,7 +412,7 @@ export function createWriter(opts: {
           : { ...base, messages: [...messages] };
         const o = await hedged(params, onText, signal);
         if (signal?.aborted || o.kind !== 'done') return FAILED;
-        const view = headed ? splitHead(o.text, true) : { heads: [], body: o.text, pending: false };
+        const view = headed ? parse(o.text, true) : { heads: [], body: o.text };
         heads(view.heads);
         const calls = o.stop === 'tool_use' && looking ? toolUses(o.content) : [];
         if (calls.length === 0) return read(o, view.body);

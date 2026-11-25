@@ -2,6 +2,7 @@
 // Nothing here touches the network.
 
 import type { WatchLife } from '../src/inbox/types';
+import type { AnthropicLike, StreamLike } from '../src/writer/claude';
 
 export interface StreamConn {
   url: string;
@@ -105,5 +106,108 @@ export function said(o: { id?: string; chat?: string; name?: string; text?: stri
       sent_at: '2026-11-24T16:00:20.000Z', edited: false, deleted: o.deleted ?? false, reply_to: null, delivery: null,
     },
     chat: { id: chat, name: o.name ?? 'Mia Korhonen', network: 'telegram', type: o.type ?? 'dm' },
+  };
+}
+
+// ---- a writer's stream, event by event ----
+
+/** One event of a scripted writer request, at its time in ms from the request's start (right after the one before when left out). */
+export type ClaudeStep =
+  | { start: true; at?: number }                                  // message_start
+  | { thinking: true; at?: number }                               // a block of thinking, begun and ended
+  | { text: string; at?: number }                                 // more words
+  | { tool: { id: string; input: unknown }; at?: number }         // a look is called
+  | { fail: number; at?: number };                                // the request fails with this status
+
+/** A request's events in order; stop: the stop reason message_delta carries (tool_use when it calls a look, else end_turn). */
+export interface ClaudeScript { steps: ClaudeStep[]; stop?: string }
+
+function abortError(): Error {
+  return Object.assign(new Error('aborted'), { name: 'AbortError' });
+}
+
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError());
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+    const onAbort = () => { clearTimeout(timer); reject(abortError()); };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/** A writer request that only writes these words, all at once, with nothing before them. */
+export const wrote = (text: string): ClaudeScript => ({ steps: [{ text }] });
+
+/**
+ * An Anthropic client whose requests follow scripts, with the events a real stream sends: message_start, a thinking block, a text
+ * block with its words, a tool call, then message_delta with the stop reason and message_stop. Scripts are taken one per request
+ * in order (the last repeats), or picked by a function of the request. Waits run on setTimeout, so a test's fake timers drive them.
+ */
+export function claudeStreams(
+  scripts: ClaudeScript[] | ((params: Record<string, unknown>, n: number) => ClaudeScript),
+): AnthropicLike & { calls: Record<string, unknown>[]; aborted: boolean[] } {
+  const calls: Record<string, unknown>[] = [];
+  const aborted: boolean[] = [];
+  return {
+    calls,
+    aborted,
+    beta: {
+      messages: {
+        stream(params, options): StreamLike {
+          const n = calls.length;
+          calls.push(params);
+          aborted.push(false);
+          const signal = options?.signal;
+          signal?.addEventListener('abort', () => { aborted[n] = true; }, { once: true });
+          const script = typeof scripts === 'function' ? scripts(params, n) : scripts[Math.min(n, scripts.length - 1)] ?? { steps: [] };
+          const tools = script.steps.flatMap((s) => ('tool' in s ? [s.tool] : []));
+          const text = script.steps.flatMap((s) => ('text' in s ? [s.text] : [])).join('');
+          const thought = script.steps.some((s) => 'thinking' in s);
+          const stop = script.stop ?? (tools.length > 0 ? 'tool_use' : 'end_turn');
+          async function* events() {
+            let t = 0;
+            let inText = false;
+            for (const step of script.steps) {
+              if (step.at !== undefined && step.at > t) {
+                await pause(step.at - t, signal);
+                t = step.at;
+              }
+              if (signal?.aborted) throw abortError();
+              if ('fail' in step) throw Object.assign(new Error(`status ${step.fail}`), { status: step.fail });
+              if ('start' in step) yield { type: 'message_start' };
+              else if ('thinking' in step) {
+                yield { type: 'content_block_start', content_block: { type: 'thinking' } };
+                yield { type: 'content_block_delta', delta: { type: 'thinking_delta' } };
+                yield { type: 'content_block_stop' };
+              } else if ('text' in step) {
+                if (!inText) yield { type: 'content_block_start', content_block: { type: 'text' } };
+                inText = true;
+                yield { type: 'content_block_delta', delta: { type: 'text_delta', text: step.text } };
+              } else {
+                if (inText) yield { type: 'content_block_stop' };
+                inText = false;
+                yield { type: 'content_block_start', content_block: { type: 'tool_use' } };
+                yield { type: 'content_block_stop' };
+              }
+            }
+            if (inText) yield { type: 'content_block_stop' };
+            yield { type: 'message_delta', delta: { stop_reason: stop } };
+            yield { type: 'message_stop' };
+          }
+          const iterable = events();
+          return {
+            [Symbol.asyncIterator]: () => iterable,
+            finalMessage: async () => ({
+              stop_reason: stop,
+              content: [
+                ...(thought ? [{ type: 'thinking', thinking: '', signature: 'sig' }] : []),
+                ...(text ? [{ type: 'text', text }] : []),
+                ...tools.map((tool) => ({ type: 'tool_use', id: tool.id, name: 'look', input: tool.input })),
+              ],
+            }),
+          };
+        },
+      },
+    },
   };
 }
