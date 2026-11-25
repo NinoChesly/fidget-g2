@@ -109,12 +109,12 @@ describe('a question about one chat whose answer scored just under the bar', () 
 });
 
 describe('what a question is about', () => {
-  it('reads what someone wants or is asking for now as what is new with them, not as one fact', () => {
+  it('reads what someone wants, with nothing in particular named, as what is new with them; what they want brought, done or told as one fact', () => {
     const about = judgeQuestions([]).about;
     expect(about.type).toBe('choice');
     const criteria = about.criteria as Record<string, string>;
-    expect(criteria.summary).toBe('The viewer asks what is new with one person, what that person wants or is asking for now, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.');
-    expect(criteria.fact).not.toContain('wants');
+    expect(criteria.summary).toBe('The viewer asks what is new with one person, what that person wants or is asking for now when the question names nothing in particular, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.');
+    expect(criteria.fact).toBe('The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer, what they want the viewer to bring, do or tell them, or whether they sent or said a particular thing.');
   });
 });
 

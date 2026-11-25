@@ -194,8 +194,8 @@ const VERB_CRITERIA: Record<Verb, string> = {
 };
 
 const ABOUT_CRITERIA: Record<About, string> = {
-  fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer, or whether they sent or said a particular thing.',
-  summary: 'The viewer asks what is new with one person, what that person wants or is asking for now, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.',
+  fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer, what they want the viewer to bring, do or tell them, or whether they sent or said a particular thing.',
+  summary: 'The viewer asks what is new with one person, what that person wants or is asking for now when the question names nothing in particular, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.',
   inbox: 'The viewer asks about the inbox as a whole and means no one person: who wrote, who the viewer last talked to, what they missed or what is new, or what or who is in it. A question about what they missed, with nobody named, is always this, whatever was said before it.',
   world: 'The line is not about the viewer\'s messages or anyone they write to: a question or request about anything else, such as a fact, a word, an idea, a sum or a joke.',
   promises: 'The viewer asks about promises: what they promised someone, what they owe or still have to do for someone, or who owes them something and what.',
