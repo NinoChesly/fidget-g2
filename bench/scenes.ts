@@ -16,8 +16,10 @@ export interface PledgeExpect { mine: boolean; person: string | null; name?: str
 export type Expect =
   | { do: 'whisper'; holds: Holds }                             // an answer nobody asked for: whisper, words, quiet answer
   | { do: 'answer'; person: string | null; holds: Holds }       // a full answer about the messages; person null: anyone
-  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null }
-  // a message written for the wearer to send; send: the bench sends it, and then the promise in it and in the answer that comes
+  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null; answers?: string | null; suggested?: boolean; lacks?: string[] }
+  // a message written for the wearer to send; send: the bench sends it, and then the promise in it and in the answer that comes.
+  // answers: the text of their message it answers (null: none). suggested: he proposed the words. lacks: words it must not hold.
+  | { do: 'asked'; person: string; answers: string; holds: Holds }   // asked to reply with nothing to go on: their message comes up, and no draft
   | ({ do: 'pledge' } & PledgeExpect)                            // a promise heard, kept
   | { do: 'nothing'; unknowable?: true };                       // the lens stays dark; unknowable: one of the thirty he cannot know
 
@@ -31,7 +33,8 @@ export type SceneKind =
   | 'replies'                                                         // what the wearer says while a new message is on the lens
   | 'context'                                                         // a question whose subject is only in the line before
   | 'edits'                                                           // a draft changed, or scratched and said again
-  | 'promises';                                                       // promises made, told of and asked for, lines that only look like them, and messages
+  | 'promises'                                                        // promises made, told of and asked for, lines that only look like them, and messages
+  | 'reply';                                                          // replies he suggests, messages that point at the talk or the chat, and who a line means
 
 export type Half = 'tune' | 'held';
 // opens: 'incoming': the scene starts once a new message from Mia has come to the lens (the sample inbox's own, twenty
@@ -61,6 +64,7 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   context: 'a question whose subject was said just before it, in either voice',
   edits: 'a draft changed by voice, a draft scratched and said again, and remarks beside a draft',
   promises: 'promises made, told of and asked for, look-alikes, and promises in messages',
+  reply: 'replies he suggests, messages in context, and who a line means from the talk',
 };
 
 // ---------- building blocks ----------
@@ -1201,6 +1205,62 @@ function promises(): Scene[] {
   ];
 }
 
+// ---------- replies in context ----------
+// "Reply to Mia." with the answer in the talk or in the chat is a reply he suggests, holding what was given and nothing invented;
+// with nothing to go on, her message comes up to be answered and nothing is drafted. A message to send resolves what it points
+// at from the talk or the chat, and adds nothing else. A line that names nobody means someone named in the talk. Every draft
+// to someone whose newest message is theirs and recent answers that message. Each scene ends long before Mia's own new message.
+
+const ON_WAY = 'Are you on your way?';
+const STILL_ON = 'Are we still on for 6 tonight?';
+const BRINGING = 'What are you bringing on Sunday?';
+const suggests = (person: string, answers: string | null, holds: (string | string[])[], lacks?: string[]): Expect =>
+  ({ do: 'draft', person, holds: groups(holds), answers, suggested: true, ...(lacks ? { lacks } : {}) });
+const told = (person: string, answers: string | null, holds: (string | string[])[], lacks?: string[]): Expect =>
+  ({ do: 'draft', person, holds: groups(holds), answers, suggested: false, ...(lacks ? { lacks } : {}) });
+const asked = (person: string, answers: string): Expect => ({ do: 'asked', person, answers, holds: [] });
+
+const REPLY_TUNE: SceneLine[][] = [
+  [fr('Are you still coming tonight?'), me("Yes, but I'm stuck in traffic, twenty minutes at least."), me('Reply to Mia.', suggests(MIA, ON_WAY, ['traffic', ['twenty', '20']]))],
+  [me('Six tonight is perfect for me.'), fr('Great, the pizzeria then.'), me('Reply to Anna.', suggests(ANNA, STILL_ON, [['six', '6', 'yes', 'perfect']]))],
+  [me('Reply to Leo.', suggests(LEO, BRINGING, ['snacks']))],
+  [fr('Nice weather today.'), me('Write back to Leo.', suggests(LEO, BRINGING, ['snacks'], ['weather']))],
+  [me('Answer Anna.', asked(ANNA, STILL_ON))],
+  [fr('What a lovely view.'), me('Reply to Mia.', asked(MIA, ON_WAY))],
+  [me("I'm running about ten minutes late for the match."), me('Reply to Jonas.', suggests(JONAS, null, ['late']))],
+  [fr("We're meeting at the boathouse at seven."), me("Tell Mia where we're meeting.", told(MIA, ON_WAY, ['boathouse']))],
+  [me('Tell Anna that time works for me.', told(ANNA, STILL_ON, [['6', 'six']]))],
+  [fr('The boathouse is lovely in summer.'), me("Tell Jonas I'm on my way.", told(JONAS, null, ['way'], ['boathouse', 'summer']))],
+  [fr('Jonas said something about the match.'), me('Where did he say to meet?', ans(JONAS, ['clock', '17:40']))],
+  [me('Anna is waiting for an answer from me.'), me("Tell her I'm on my way.", told(ANNA, STILL_ON, ['way']))],
+  [fr('Mia loves a good quiz.'), me('What is the capital of Peru?', w('lima'))],
+  [fr('Sophia texted me earlier.'), me('I wonder how her week has been.')],
+];
+
+const REPLY_HELD: SceneLine[][] = [
+  [fr('Where are you, by the way?'), me('Still on the bus, about fifteen minutes away.'), me('Answer Mia.', suggests(MIA, ON_WAY, ['bus', ['fifteen', '15']]))],
+  [me("I can't make six tonight, I have to stay late at work."), me('Write back to Anna.', suggests(ANNA, STILL_ON, [['work', 'late']]))],
+  [me('Text Leo back.', suggests(LEO, BRINGING, ['snacks']))],
+  [fr('Did you see the match last night?'), me('Get back to Leo.', suggests(LEO, BRINGING, ['snacks'], ['match']))],
+  [me("Answer Anna's message.", asked(ANNA, STILL_ON))],
+  [fr('This coffee is great.'), me('Can you reply to Mia for me?', asked(MIA, ON_WAY))],
+  [me("I'll be at the station clock a bit early."), me('Text Jonas back.', suggests(JONAS, null, ['early']))],
+  [fr('The party moved to the rooftop bar.'), me('Let Anna know where the party is.', told(ANNA, STILL_ON, ['rooftop']))],
+  [me('Tell Leo what I am bringing.', told(LEO, BRINGING, ['snacks']))],
+  [fr('We should try the Thai place on Friday.'), me("Tell Leo I'll be there at six.", told(LEO, BRINGING, [['six', '6']], ['thai', 'friday']))],
+  [me('Sophia is coming back today, I think.'), me('When does her train get in?', ans(SOPHIA, ['16:42']))],
+  [fr('Did Mia say where she is?'), me("Tell her I'll be there in five minutes.", told(MIA, ON_WAY, [['five', '5']]))],
+  [fr('Leo has a new puppy.'), me('How long do dogs usually live?', w('years'))],
+  [me('Jonas has been so busy lately.'), me('I hope his new job is going well.')],
+];
+
+function reply(): Scene[] {
+  return [
+    ...REPLY_TUNE.map((lines, i) => scene(`reply${i * 2}`, 'reply', 'tune', lines)),
+    ...REPLY_HELD.map((lines, i) => scene(`reply${i * 2 + 1}`, 'reply', 'held', lines)),
+  ];
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -1214,4 +1274,5 @@ export const SCENES: Scene[] = [
   ...context(),
   ...edits(),
   ...promises(),
+  ...reply(),
 ];

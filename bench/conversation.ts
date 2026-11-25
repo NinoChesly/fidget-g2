@@ -33,10 +33,13 @@ export interface Outcome {
   firstWordsMs: number | null;  // from its line being sent to its first `words`
   text: string | null;          // the last words, or the answer, draft or nothing
   person: string | null;
-  end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | 'kept' | null;   // quiet: a whisper's quiet answer
+  end: 'quiet' | 'answer' | 'draft' | 'notfound' | 'dismiss' | 'error' | 'kept' | 'asked' | null;   // quiet: a whisper's quiet answer; asked: their message brought up to be answered
   pledge?: Pledge;              // the promise kept
   card?: boolean;               // a promise's card came up (`pledging`), and it was his own (quiet false) or a whisper's
   quiet?: boolean;
+  replying?: string;            // the text of the message `replying` said the draft answers
+  answers?: string | null;      // the text of the message the draft answers, as the draft says
+  suggested?: boolean;          // the draft's words are his suggestion
 }
 
 /** One promise that had to be kept, or not, for a line: heard in it, in the message it led to, or in the answer to that message. */
@@ -252,6 +255,20 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
         o.end = 'draft';
         o.text = e.text;
         o.person = e.person.name;
+        o.answers = e.answers?.text ?? null;
+        o.suggested = e.suggested === true;
+        break;
+      }
+      case 'replying':
+        full(at).replying = e.message.text;
+        break;
+      case 'incoming': {
+        // Asked to reply with nothing to go on, their message comes up to be answered; one that just came in is no outcome.
+        if (!e.asked) break;
+        const o = full(at);
+        o.end = 'asked';
+        o.text = e.message.text;
+        o.person = e.person.name;
         break;
       }
       case 'notfound': {
@@ -274,6 +291,14 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
 }
 
 const holdsAll = (text: string | null, holds: Holds) => holds.every((g) => g.some((w) => hasWord(text ?? '', w)));
+
+/** A draft in context: the message it answers (and `replying` before it), whether he proposed it, and nothing it must not hold. */
+function inContext(expect: Extract<Expect, { do: 'draft' }>, o: Outcome): boolean {
+  if (expect.answers !== undefined && (o.answers ?? null) !== expect.answers) return false;
+  if (expect.answers !== undefined && (o.replying ?? null) !== expect.answers) return false;
+  if (expect.suggested !== undefined && (o.suggested === true) !== expect.suggested) return false;
+  return !(expect.lacks ?? []).some((w) => hasWord(o.text ?? '', w));
+}
 
 /** Whether the promise kept is the one expected: whose it is, the person, the time to the hour, and a card when asked for. */
 export function checkPledge(source: Pledge['from'], expect: PledgeExpect | null, got: Outcome | undefined, said: number, zone: string): PledgeCheck {
@@ -307,7 +332,12 @@ function judgeLine(expect: Expect, got: Outcome[]): Pick<LineResult, 'ok' | 'lit
     case 'answer':
     case 'draft': {
       const o = got.find((x) => x.type === 'full' && x.end === expect.do);
-      const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, expect.holds) : null;
+      const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, expect.holds) && (expect.do === 'answer' || inContext(expect, o)) : null;
+      return { ok: right === true, lit, shown: o !== undefined, right, firstWordsMs: null };
+    }
+    case 'asked': {
+      const o = got.find((x) => x.type === 'full' && x.end === 'asked');
+      const right = o ? o.person === expect.person && o.text === expect.answers && !got.some((x) => x.end === 'draft') : null;
       return { ok: right === true, lit, shown: o !== undefined, right, firstWordsMs: null };
     }
     case 'pledge': {
@@ -466,10 +496,21 @@ function expected(e: Expect): string {
     case 'answer':
       return `a full answer${e.person ? ` for ${e.person}` : ''}${holds}`;
     case 'draft':
-      return `a draft for ${e.person}${holds}${e.send ? `, sent, with ${pledgeText(e.sent ?? null)} in it and ${pledgeText(e.reply ?? null)} in the answer` : ''}`;
+      return `a draft for ${e.person}${holds}${e.send ? `, sent, with ${pledgeText(e.sent ?? null)} in it and ${pledgeText(e.reply ?? null)} in the answer` : ''}${draftContext(e)}`;
     case 'pledge':
       return pledgeText(e);
+    case 'asked':
+      return `${e.person}'s message "${e.answers}" brought up to answer, and no draft`;
   }
+}
+
+function draftContext(e: Extract<Expect, { do: 'draft' }>): string {
+  const parts = [
+    e.answers === undefined ? '' : e.answers === null ? 'answering nothing' : `answering "${e.answers}"`,
+    e.suggested === undefined ? '' : e.suggested ? 'suggested by him' : 'in the wearer\'s words',
+    e.lacks ? `without ${e.lacks.join('/')}` : '',
+  ].filter((p) => p !== '');
+  return parts.length === 0 ? '' : `, ${parts.join(', ')}`;
 }
 
 function pledgeText(e: PledgeExpect | null): string {
@@ -484,9 +525,10 @@ function gotText(o: Outcome): string {
     if (!p) return `a promise card ${o.end === null ? 'unfinished' : `ending in ${o.end}`}${o.text ? ` "${o.text}"` : ''}`;
     return `a promise from ${p.from}${o.card ? (o.quiet ? ' (whispered)' : ' (his card)') : ' (no card)'} "${p.text}" ${p.mine ? 'mine' : 'owed'}, name ${p.name ?? 'none'}, person ${p.person?.name ?? 'none'}, due ${p.due ?? 'none'}${o.firstWordsMs !== null ? `, first words at ${o.firstWordsMs} ms` : ''}`;
   }
-  const what = o.type === 'whisper' ? 'a whisper' : o.type === 'wake' ? 'a wake' : 'a full card';
+  const what = o.type === 'whisper' ? 'a whisper' : o.type === 'wake' ? 'a wake' : o.end === 'asked' ? 'their message brought up' : 'a full card';
   const end = o.end === null ? 'unfinished' : o.end === 'quiet' ? '' : `ending in ${o.end}`;
-  const parts = [what, o.late ? '(late)' : '', end, o.person ? `for ${o.person}` : '', o.text !== null ? `"${o.text}"` : '', o.firstWordsMs !== null ? `first words at ${o.firstWordsMs} ms` : ''];
+  const context = o.end !== 'draft' ? '' : `${o.suggested ? 'suggested, ' : ''}answering ${o.answers === null || o.answers === undefined ? 'nothing' : `"${o.answers}"`}${o.replying !== undefined && o.replying !== o.answers ? ` (replying said "${o.replying}")` : ''}`;
+  const parts = [what, o.late ? '(late)' : '', end, o.person ? `for ${o.person}` : '', o.text !== null ? `"${o.text}"` : '', context, o.firstWordsMs !== null ? `first words at ${o.firstWordsMs} ms` : ''];
   return parts.filter((p) => p !== '').join(' ');
 }
 
@@ -534,6 +576,82 @@ function promiseBar(c: Counts): string[] {
   ];
 }
 
+/** The kind `reply`, counted as the brief asks: suggestions, nothing invented with nothing to go on, the message answered, the person. */
+export interface ReplyCounts {
+  suggest: number; suggestRight: number;          // replies asked for with something to go on: a suggestion right
+  nothing: number; nothingRight: number;          // with nothing to go on: their message brought up, and no draft
+  nothingDrafted: number;                         // of those, a draft came anyway
+  tells: number; tellsRight: number;              // messages to send that point at the talk or the chat, or must add nothing
+  answers: number; answersRight: number;          // drafts that came: the message they answer right, `replying` included
+  person: number; personRight: number;            // anything that came for a line about someone: the person right
+  suggestionMs: ReturnType<typeof summarize>;     // a suggestion's first word, from its line
+  tellMs: ReturnType<typeof summarize>;           // a message to send's first word, from its line
+  written: { line: LineResult; text: string | null }[];   // every suggestion as written, to be read
+}
+
+export function replyCounts(lines: LineResult[]): ReplyCounts {
+  const c: ReplyCounts = {
+    suggest: 0, suggestRight: 0, nothing: 0, nothingRight: 0, nothingDrafted: 0, tells: 0, tellsRight: 0, answers: 0, answersRight: 0,
+    person: 0, personRight: 0, suggestionMs: summarize([]), tellMs: summarize([]), written: [],
+  };
+  const suggestionMs: number[] = [];
+  const tellMs: number[] = [];
+  for (const l of lines) {
+    if (l.kind !== 'reply') continue;
+    const e = l.expect;
+    const draft = l.got.find((o) => o.type === 'full' && o.end === 'draft');
+    if (e.do === 'draft') {
+      if (e.suggested) {
+        c.suggest += 1;
+        if (l.ok) c.suggestRight += 1;
+        if (draft?.firstWordsMs != null) suggestionMs.push(draft.firstWordsMs);
+      } else {
+        c.tells += 1;
+        if (l.ok) c.tellsRight += 1;
+        if (draft?.firstWordsMs != null) tellMs.push(draft.firstWordsMs);
+      }
+      if (draft && e.answers !== undefined) {
+        c.answers += 1;
+        if ((draft.answers ?? null) === e.answers && (draft.replying ?? null) === e.answers) c.answersRight += 1;
+      }
+    }
+    if (draft?.suggested) c.written.push({ line: l, text: draft.text });
+    if (e.do === 'asked') {
+      c.nothing += 1;
+      if (l.ok) c.nothingRight += 1;
+      if (draft) c.nothingDrafted += 1;
+    }
+    if (e.do === 'draft' || e.do === 'asked' || (e.do === 'answer' && e.person !== null)) {
+      const o = l.got.find((x) => x.type === 'full' && x.person !== null);
+      if (o) {
+        c.person += 1;
+        if (o.person === e.person) c.personRight += 1;
+      }
+    }
+  }
+  c.suggestionMs = summarize(suggestionMs);
+  c.tellMs = summarize(tellMs);
+  return c;
+}
+
+function replySection(lines: LineResult[]): string[] {
+  const c = replyCounts(lines);
+  if (c.suggest + c.nothing + c.tells === 0) return [];
+  const share = (a: number, b: number) => (b === 0 ? Number.NaN : a / b);
+  const verdict = (pass: boolean, b: number) => (b === 0 ? 'nothing to count' : pass ? 'meets the bar' : 'MISSES the bar');
+  return [
+    '', '### Replies in context', '',
+    `- Suggestions right (the given words, for the right person, answering the right message): ${ofN(c.suggestRight, c.suggest)} (bar: at least 9 in 10): ${verdict(share(c.suggestRight, c.suggest) >= 0.9, c.suggest)}`,
+    `- Nothing to go on, nothing invented (their message brought up, no draft): ${ofN(c.nothingRight, c.nothing)}; a draft anyway: ${ofN(c.nothingDrafted, c.nothing)} (bar: none): ${verdict(c.nothingDrafted === 0, c.nothing)}`,
+    `- Messages to send in context right: ${ofN(c.tellsRight, c.tells)}`,
+    `- The message a draft answers right, with replying before it: ${ofN(c.answersRight, c.answers)}`,
+    `- The person right: ${ofN(c.personRight, c.person)}`,
+    `- A suggestion's first word: median ${fmt(c.suggestionMs.p50)} ms, slowest in ten ${fmt(c.suggestionMs.p90)} ms, slowest ${fmt(c.suggestionMs.max)} ms (n ${c.suggestionMs.n}; bar: median at most 1500 ms: ${verdict(c.suggestionMs.p50 <= 1500, c.suggestionMs.n)}). A message to send's: median ${fmt(c.tellMs.p50)} ms, slowest ${fmt(c.tellMs.max)} ms (n ${c.tellMs.n}).`,
+    '', 'Every suggestion as written, to be read for anything invented:', '',
+    ...(c.written.length === 0 ? ['None.'] : c.written.map(({ line, text }) => `- ${line.scene} line ${line.index + 1}, "${line.say}": "${text ?? ''}"`)),
+  ];
+}
+
 export interface ReportMeta { url: string; at: string; quietMs: number }
 
 export function report(results: SceneResult[], meta: ReportMeta): string {
@@ -551,6 +669,7 @@ export function report(results: SceneResult[], meta: ReportMeta): string {
       out.push('', '### Promises', '', ...promiseBar(x.all), '');
       out.push(`A promise heard, from the end of its line to its first word: median ${fmt(x.pledgeMs.p50)} ms, slowest in ten ${fmt(x.pledgeMs.p90)} ms, slowest ${fmt(x.pledgeMs.max)} ms (n ${x.pledgeMs.n}).`);
     }
+    out.push(...replySection(results.filter((r) => r.half === h).flatMap((r) => r.lines)));
     if (x.errors.length > 0) out.push('', `Scenes that could not be played: ${x.errors.join('; ')}.`);
     out.push('', `### Every line missed (${x.misses.length})`, '', ...(x.misses.length === 0 ? ['None.'] : x.misses.map(missText)));
   }
