@@ -73,7 +73,7 @@ export class SessionDO extends DurableObject<Env> {
       sampleOff: env.SAMPLE_OFF === '1' || env.SAMPLE_OFF === 'true',
       callBudget: numberVar(env.CALL_BUDGET, 40),
       hedgeMs: numberVar(env.HEDGE_MS, 900),
-      jevAllowed: guardedCap((tokens) => meter.jev(tokens)),
+      jevAllowed: guardedCap((tokens) => meter.jev(address, tokens)),
       audioAllowed: guardedCap((secs) => meter.audio(address, secs)),
       claudeAllowed: guardedCap((tokens) => meter.claude(address, tokens)),
       streamsMax: numberVar(env.CLAUDE_STREAMS_PER_SESSION, 400),

@@ -1,14 +1,38 @@
 // The guard in front of the sample inbox: how often one address may open a session, how many Jev tokens the sample
 // inbox may spend in one UTC day, how many tokens its writer (Claude) may spend in one UTC day, and how many seconds of
-// its audio go to speech to text in one UTC day, from one address and from everyone. A plain class, so it is tested in
-// Node; the Durable Object that wraps it keeps the day's totals.
+// its audio go to speech to text in one UTC day, from one address and from everyone. An IPv6 address counts by its /64.
+// A plain class, so it is tested in Node; the Durable Object that wraps it keeps the day's totals and shares.
 
 import type { StreamLike } from './writer/claude';
 
 const WINDOW_MS = 60_000;
 const SWEEP_ABOVE = 10_000; // addresses held before a full sweep of stale ones
 
-/** One kind of spending in one UTC day: the total, and each address's share of it. A new day starts both at 0. */
+/** What the sample inbox spends in a day: Jev tokens, seconds of audio, and the writer's tokens. */
+export type Spend = 'jev' | 'audio' | 'claude';
+
+/**
+ * The key an address is counted under. An IPv6 address counts by its first 64 bits, the block one connection is commonly
+ * given whole, so moving inside it gains nothing. An IPv4 address counts as itself, also when written inside IPv6
+ * (::ffff:1.2.3.4); anything that is no address, as it is written.
+ */
+export function addressKey(address: string): string {
+  const a = address.trim().toLowerCase().replace(/%.*$/, '');   // a zone index names the machine's own interface
+  if (!a.includes(':')) return a;
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(a);
+  if (mapped) return mapped[1];
+  const halves = a.split('::');
+  if (halves.length > 2) return a;
+  const head = halves[0] === '' ? [] : halves[0].split(':');
+  const tail = halves.length === 2 && halves[1] !== '' ? halves[1].split(':') : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return a;
+  const all = [...head, ...Array.from({ length: halves.length === 2 ? missing : 0 }, () => '0'), ...tail];
+  if (!all.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return a;
+  return `${all.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+}
+
+/** One kind of spending in one UTC day: the total, and each address's share of it, by key. A new day starts both at 0. */
 class Tally {
   private day = '';
   private total = 0;
@@ -22,93 +46,101 @@ class Tally {
     this.by.clear();
   }
 
-  /** Allowed while both the address's share and the day's total stay within their caps. */
-  add(address: string, amount: number, day: string): { allowed: boolean; total: number } {
+  /** One key's share of the day restored, as storage held it; a share of another day is left out. */
+  restoreShare(day: string, key: string, total: number): void {
+    if (day === this.day) this.by.set(key, total);
+  }
+
+  /** Allowed while both the key's share and the day's total stay within their caps. */
+  add(key: string, amount: number, day: string): { allowed: boolean; total: number } {
     if (day !== this.day) this.restore(day, 0);
     const n = Math.max(0, amount);
-    const mine = (this.by.get(address) ?? 0) + n;
-    this.by.set(address, mine);
+    const mine = (this.by.get(key) ?? 0) + n;
+    this.by.set(key, mine);
     this.total += n;
     return { allowed: mine <= this.perAddress && this.total <= this.perDay, total: this.total };
+  }
+
+  share(key: string): number {
+    return this.by.get(key) ?? 0;
   }
 }
 
 export class MeterCore {
   private readonly opensPerMinute: number;
-  private readonly jevPerDay: number;
-  private readonly audioPerAddress: number;
-  private readonly audioPerDay: number;
   private readonly opens = new Map<string, number[]>();
-  private day = '';
-  private total = 0;
-  private audioDay = '';
-  private audioTotal = 0;
-  private readonly audioBy = new Map<string, number>();   // the day's seconds by address, in memory only
-  private readonly claudeTally: Tally;                     // the writer's tokens; the shares by address in memory only
+  private readonly tallies: Record<Spend, Tally>;
 
   /** A cap left out is no cap. */
-  constructor(opts: { opensPerMinute: number; jevPerDay: number; audioPerAddress: number; audioPerDay: number; claudePerDay?: number; claudePerAddress?: number }) {
+  constructor(opts: {
+    opensPerMinute: number; jevPerDay: number; audioPerAddress: number; audioPerDay: number;
+    jevPerAddress?: number; claudePerDay?: number; claudePerAddress?: number;
+  }) {
     this.opensPerMinute = opts.opensPerMinute;
-    this.jevPerDay = opts.jevPerDay;
-    this.audioPerAddress = opts.audioPerAddress;
-    this.audioPerDay = opts.audioPerDay;
-    this.claudeTally = new Tally(opts.claudePerDay ?? Infinity, opts.claudePerAddress ?? Infinity);
+    this.tallies = {
+      jev: new Tally(opts.jevPerDay, opts.jevPerAddress ?? Infinity),
+      audio: new Tally(opts.audioPerDay, opts.audioPerAddress),
+      claude: new Tally(opts.claudePerDay ?? Infinity, opts.claudePerAddress ?? Infinity),
+    };
   }
 
   /** False once an address opened more than opensPerMinute sessions in the last 60 s. A refused open is not counted. */
   open(address: string, nowMs: number): boolean {
     if (this.opens.size > SWEEP_ABOVE) this.sweep(nowMs);
-    const recent = (this.opens.get(address) ?? []).filter((at) => at > nowMs - WINDOW_MS);
+    const key = addressKey(address);
+    const recent = (this.opens.get(key) ?? []).filter((at) => at > nowMs - WINDOW_MS);
     if (recent.length >= this.opensPerMinute) {
-      this.opens.set(address, recent);
+      this.opens.set(key, recent);
       return false;
     }
     recent.push(nowMs);
-    this.opens.set(address, recent);
+    this.opens.set(key, recent);
     return true;
   }
 
-  /** What storage held when the object woke. */
+  /** What storage held of the day's Jev tokens when the object woke. */
   restore(day: string, total: number): void {
-    this.day = day;
-    this.total = total;
+    this.tallies.jev.restore(day, total);
   }
 
-  /** Adds to the day's total; a new day starts at 0. Allowed while the total stays within the cap. */
-  jev(tokens: number, day: string): { allowed: boolean; total: number } {
-    if (day !== this.day) {
-      this.day = day;
-      this.total = 0;
-    }
-    this.total += Math.max(0, tokens);
-    return { allowed: this.total <= this.jevPerDay, total: this.total };
+  /** Adds what an address spent of a kind today; a new day starts at 0. Allowed while both the address's and the day's totals stay within their caps. */
+  add(spend: Spend, address: string, amount: number, day: string): { allowed: boolean; total: number } {
+    return this.tallies[spend].add(addressKey(address), amount, day);
+  }
+
+  /** Adds the sample inbox's Jev tokens for an address. Allowed while both the address's and the day's totals stay within their caps. */
+  jev(address: string, tokens: number, day: string): { allowed: boolean; total: number } {
+    return this.add('jev', address, tokens, day);
   }
 
   /** What storage held of the day's audio when the object woke. */
   restoreAudio(day: string, total: number): void {
-    this.audioDay = day;
-    this.audioTotal = total;
-    this.audioBy.clear();
+    this.tallies.audio.restore(day, total);
   }
 
   /** Adds seconds of the sample inbox's audio from an address; a new day starts at 0. Allowed while both the address's and the day's totals stay within their caps. */
   audio(address: string, secs: number, day: string): { allowed: boolean; total: number } {
-    if (day !== this.audioDay) this.restoreAudio(day, 0);
-    const n = Math.max(0, secs);
-    const mine = (this.audioBy.get(address) ?? 0) + n;
-    this.audioBy.set(address, mine);
-    this.audioTotal += n;
-    return { allowed: mine <= this.audioPerAddress && this.audioTotal <= this.audioPerDay, total: this.audioTotal };
+    return this.add('audio', address, secs, day);
   }
 
   /** What storage held of the day's writer tokens when the object woke. */
   restoreClaude(day: string, total: number): void {
-    this.claudeTally.restore(day, total);
+    this.tallies.claude.restore(day, total);
   }
 
   /** Adds the writer's tokens spent for an address (see `counted`). Allowed while both the address's and the day's totals stay within their caps. */
   claude(address: string, tokens: number, day: string): { allowed: boolean; total: number } {
-    return this.claudeTally.add(address, tokens, day);
+    return this.add('claude', address, tokens, day);
+  }
+
+  /** One address's share of a day's spending, by its key, as storage held it when the object woke: after that day's total. */
+  restoreShare(spend: Spend, day: string, key: string, total: number): void {
+    this.tallies[spend].restoreShare(day, key, total);
+  }
+
+  /** What an address has spent of a kind today, for storage to keep. */
+  share(spend: Spend, address: string): number {
+    return this.tallies[spend].share(addressKey(address));
   }
 
   private sweep(nowMs: number): void {

@@ -1,7 +1,8 @@
-// The meter's caps for the hosted server: the writer's tokens by address and for the day, and what one writer's request spent.
+// The meter's caps for the hosted server: the writer's tokens by address and for the day, and what one writer's request spent;
+// the key an address counts under, and the Jev tokens by address.
 
 import { describe, expect, it } from 'vitest';
-import { MeterCore, OUTPUT_WEIGHT, counted } from '../src/meter';
+import { MeterCore, OUTPUT_WEIGHT, addressKey, counted } from '../src/meter';
 import type { StreamLike } from '../src/writer/claude';
 
 const CAPS = { opensPerMinute: 60, jevPerDay: 1_000, audioPerAddress: 600, audioPerDay: 1_000 };
@@ -88,5 +89,71 @@ describe('what one writer\'s request spent', () => {
     const silent: StreamLike = { async *[Symbol.asyncIterator]() { yield { type: 'content_block_delta', delta: { type: 'text_delta', text: 'x' } }; }, finalMessage: async () => ({ stop_reason: 'end_turn' }) };
     await readAll(counted(silent, (t) => told.push(t)));
     expect(told).toEqual([420 + 5 * 7, 0]);
+  });
+});
+
+describe('the key an address counts under', () => {
+  it('is an IPv6 address\'s first 64 bits, however it is written', () => {
+    const key = '2001:db8:1:2::/64';
+    expect(addressKey('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe(key);
+    expect(addressKey('2001:0DB8:0001:0002::1')).toBe(key);
+    expect(addressKey('2001:db8:1:2::')).toBe(key);
+    expect(addressKey('2001:db8:1:2:0:0:0:9')).toBe(key);
+    expect(addressKey('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(addressKey('fe80::1%en0')).toBe('fe80:0:0:0::/64');
+    expect(addressKey('2001:db8:1:3::1')).not.toBe(key);
+  });
+
+  it('is an IPv4 address itself, also written inside IPv6, and anything else as it is', () => {
+    expect(addressKey('203.0.113.7')).toBe('203.0.113.7');
+    expect(addressKey('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(addressKey('local')).toBe('local');
+    expect(addressKey('2001:db8::1::2')).toBe('2001:db8::1::2');
+    expect(addressKey('1:2:3:4:5:6:7:8:9')).toBe('1:2:3:4:5:6:7:8:9');
+  });
+});
+
+describe('the Jev tokens of the sample inbox', () => {
+  it('give each address its share of the day, and stop at the share or the day\'s total', () => {
+    const m = new MeterCore({ ...CAPS, jevPerDay: 1_000, jevPerAddress: 400 });
+    expect(m.jev('203.0.113.7', 400, '2026-11-26')).toEqual({ allowed: true, total: 400 });
+    expect(m.jev('203.0.113.7', 1, '2026-11-26')).toEqual({ allowed: false, total: 401 });
+    // The address's share is spent; another's is not.
+    expect(m.jev('198.51.100.2', 399, '2026-11-26')).toEqual({ allowed: true, total: 800 });
+    expect(m.jev('192.0.2.9', 200, '2026-11-26')).toEqual({ allowed: true, total: 1_000 });
+    expect(m.jev('192.0.2.10', 1, '2026-11-26')).toEqual({ allowed: false, total: 1_001 });
+    // A new day starts both over.
+    expect(m.jev('203.0.113.7', 400, '2026-11-27')).toEqual({ allowed: true, total: 400 });
+  });
+
+  it('count every address of one IPv6 /64 as one, and another /64 apart', () => {
+    const m = new MeterCore({ ...CAPS, jevPerDay: 10_000, jevPerAddress: 400 });
+    expect(m.jev('2001:db8:1:2::1', 300, '2026-11-26').allowed).toBe(true);
+    expect(m.jev('2001:db8:1:2:ffff::9', 101, '2026-11-26').allowed).toBe(false);
+    expect(m.jev('2001:db8:1:3::1', 400, '2026-11-26').allowed).toBe(true);
+    expect(m.share('jev', '2001:db8:1:2::abcd')).toBe(401);
+  });
+
+  it('keep each address\'s share across the object waking, as storage held it', () => {
+    const before = new MeterCore({ ...CAPS, jevPerDay: 10_000, jevPerAddress: 400 });
+    before.jev('2001:db8:1:2::1', 350, '2026-11-26');
+    const kept = { total: 350, key: addressKey('2001:db8:1:2::1'), share: before.share('jev', '2001:db8:1:2::1') };
+    const after = new MeterCore({ ...CAPS, jevPerDay: 10_000, jevPerAddress: 400 });
+    after.restore('2026-11-26', kept.total);
+    after.restoreShare('jev', '2026-11-26', kept.key, kept.share);
+    after.restoreShare('jev', '2026-11-25', '198.51.100.2', 399);   // another day's share is left out
+    expect(after.jev('2001:db8:1:2::77', 51, '2026-11-26')).toEqual({ allowed: false, total: 401 });
+    expect(after.jev('198.51.100.2', 2, '2026-11-26')).toEqual({ allowed: true, total: 403 });
+  });
+});
+
+describe('the other caps by address', () => {
+  it('count an IPv6 /64 as one address for opening sessions and for audio', () => {
+    const m = new MeterCore({ ...CAPS, opensPerMinute: 3, audioPerAddress: 100, audioPerDay: 10_000 });
+    for (let i = 1; i <= 3; i += 1) expect(m.open(`2001:db8:1:2::${i}`, 1_000 + i)).toBe(true);
+    expect(m.open('2001:db8:1:2::99', 2_000)).toBe(false);
+    expect(m.open('2001:db8:1:3::1', 2_000)).toBe(true);
+    expect(m.audio('2001:db8:1:2::1', 60, '2026-11-26').allowed).toBe(true);
+    expect(m.audio('2001:db8:1:2::2', 41, '2026-11-26').allowed).toBe(false);
   });
 });
