@@ -26,6 +26,8 @@ const SHOT_AFTER_MS = 1200;     // a card is pictured this long after it came up
 const LATER_MS = 3500;          // and again this long after, when it is still up, so its hint is seen too
 const STOP_MS = 5000;
 const NO_SENDS = new Set(['twenty', 'voice', 'today', 'anything', 'voices', 'promises']);
+// Scripts whose every waiting draft must show the message it answers (its card line says `answering`).
+const ANSWERING = new Set(['reply']);
 const FILM_MS = 100;            // with --film, a picture of the lens this often, or as often as the simulator answers
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -186,7 +188,7 @@ async function main() {
   function scriptFor(name) {
     let s = scripts.find((x) => x.name === name && x.result === null);
     if (!s) {
-      s = { name, untils: [], cards: [], result: null, shots: 0 };
+      s = { name, untils: [], cards: [], lines: [], result: null, shots: 0 };
       scripts.push(s);
     }
     return s;
@@ -234,7 +236,10 @@ async function main() {
         const label = words[2] ? `${k}-${words[2]}` : k;
         seq++;
         cards.push({ script: (current ?? between).name, card: label.replace('-', ' ') });
-        if (current) current.cards.push(k);
+        if (current) {
+          current.cards.push(k);
+          current.lines.push(words.slice(1).join(' '));
+        }
         if (k !== 'dark') shoot(current ?? between, label, ts);
         return;
       }
@@ -379,6 +384,7 @@ async function main() {
       if (s.result !== 'done') problems.push(`${name}: ${s.result ?? 'did not end'}`);
       if (!inOrder(s.untils, s.cards)) problems.push(`${name}: cards ${s.cards.join(', ') || 'none'}, expected ${s.untils.join(', ')} in that order`);
       if (NO_SENDS.has(name) && s.cards.includes('sent')) problems.push(`${name}: a message was sent`);
+      if (ANSWERING.has(name) && s.lines.some((l) => l.startsWith('draft waiting') && !l.includes('answering'))) problems.push(`${name}: a draft did not show the message it answers`);
     }
   }
 

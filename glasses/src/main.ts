@@ -34,12 +34,18 @@ function dayIn(zone: string, at: number): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** What is logged for a card: its kind, and the state of a draft, a whisper, a promise or the home card, which exchange of today is up, or a card that is leaving. Never its text. */
+/**
+ * What is logged for a card: its kind, and the state of a draft, a whisper, a promise or the home card, which exchange of
+ * today is up, or a card that is leaving; then `answering` when it shows the message it answers, and `suggested` for a
+ * draft he proposed. Never its text.
+ */
 function cardLine(card: Card): string {
+  const answering = ('answers' in card && card.answers !== undefined) || (card.k === 'catch' && card.reply !== undefined) ? ' answering' : '';
+  const suggested = card.k === 'draft' && card.suggested === true ? ' suggested' : '';
   if ('leaving' in card && card.leaving === true) return `fidget:card ${card.k} leaving`;
-  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper' || card.k === 'pledge' || card.k === 'due') return `fidget:card ${card.k} ${card.state}`;
+  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper' || card.k === 'pledge' || card.k === 'due') return `fidget:card ${card.k} ${card.state}${answering}${suggested}`;
   if (card.k === 'today') return `fidget:card today ${card.i}`;
-  return `fidget:card ${card.k}`;
+  return `fidget:card ${card.k}${answering}`;
 }
 
 /** The scripts named in the address (?script=tour,twenty), or none. */

@@ -771,6 +771,54 @@ describe('SCRIPTS', () => {
     });
   });
 
+  describe('reply', () => {
+    const steps = SCRIPTS.reply;
+    const said = steps.flatMap((x, i) => ('say' in x ? [{ ...x, i }] : []));
+    const after = (line: string) => {
+      const i = said.find((x) => x.say === line)?.i ?? -1;
+      expect(i).toBeGreaterThanOrEqual(0);
+      return steps[i + 1];
+    };
+
+    it('is heard for real: typed lines in both voices, rests and waits, nothing typed to him, and no gesture at all', () => {
+      expect(steps.every((x) => 'say' in x || 'rest' in x || 'until' in x || 'dark' in x)).toBe(true);
+      expect(said.every((x) => x.heard === true && x.who !== undefined)).toBe(true);
+      expect(said.some((x) => x.who === 'other')).toBe(true);
+      expect(said.some((x) => /fidget/i.test(x.say))).toBe(false);
+    });
+
+    it('opens with a friend asking if the wearer is still coming, and the wearer stuck in traffic, twenty minutes at least, both left dark', () => {
+      expect(said[0]).toMatchObject({ who: 'other' });
+      expect(said[0].say).toMatch(/still coming/i);
+      expect(said[1]).toMatchObject({ who: 'self' });
+      expect(said[1].say).toMatch(/traffic/i);
+      expect(said[1].say).toMatch(/twenty minutes at least/i);
+      for (const x of said.slice(0, 2)) expect(steps[x.i + 1]).toMatchObject({ dark: expect.any(Number) });
+    });
+
+    it('asks for a reply to Mia, changes it, sends it by voice, then tells Anna six works and drops it, each waited for', () => {
+      expect(said.slice(2).map((x) => [x.say, x.who])).toEqual([
+        ['Reply to Mia.', 'self'], ['Add that she should order for me.', 'self'], ['Send it.', 'self'], ['Tell Anna six works.', 'self'], ['Drop it.', 'self'],
+      ]);
+      expect(after('Reply to Mia.')).toEqual({ until: 'draft' });
+      expect(after('Add that she should order for me.')).toEqual({ until: 'draft' });
+      expect(after('Send it.')).toEqual({ until: 'sent' });
+      expect(after('Tell Anna six works.')).toEqual({ until: 'draft' });
+      expect(after('Drop it.')).toEqual({ until: 'gone' });
+    });
+
+    it('rests on each draft before the next line, and lets the sent card go dark before Anna', () => {
+      for (const line of ['Reply to Mia.', 'Add that she should order for me.', 'Tell Anna six works.']) {
+        const i = said.find((x) => x.say === line)!.i;
+        expect(steps[i + 2]).toMatchObject({ rest: expect.any(Number) });
+        expect((steps[i + 2] as { rest: number }).rest).toBeGreaterThanOrEqual(2500);
+      }
+      const anna = said.find((x) => x.say === 'Tell Anna six works.')!.i;
+      expect(steps.slice(0, anna).filter((x) => 'until' in x).at(-1)).toEqual({ until: 'dark' });
+      expect(steps.at(-1)).toEqual({ until: 'dark' });
+    });
+  });
+
   describe('gallery', () => {
     const steps = SCRIPTS.gallery;
     const cards = steps.flatMap((x) => ('show' in x ? [x.show] : []));
@@ -891,6 +939,37 @@ describe('SCRIPTS', () => {
       expect(new Set(due.map((c) => c.state))).toEqual(new Set(['up', 'done', 'later']));
       expect(due.some((c) => c.leaving === true)).toBe(true);
       expect(new Set(due.map((c) => c.pledge.from))).toEqual(new Set(['talk', 'sent', 'message']));
+    });
+
+    it('shows a reply: their message from the catch on, a suggestion typed and waiting, the wearer\'s change, its window, sending and sent', async () => {
+      const first = cards.findIndex((c) => c.k === 'catch' && c.reply !== undefined);
+      expect(cards[first - 1]).toMatchObject({ k: 'catch', kind: 'tell', person: { chat: 'gallery-mia' } });
+      expect(cards[first - 1]).not.toHaveProperty('reply');
+      const sent = cards.findIndex((c, i) => i > first && c.k === 'sent');
+      const run = cards.slice(first, sent + 1);
+      const kinds = run.map((c) => (c.k === 'draft' ? `draft ${c.state}${c.suggested === true ? ' suggested' : ''}` : c.k));
+      for (const k of ['catch', 'draft writing', 'draft waiting suggested', 'draft waiting', 'draft window', 'draft sending', 'sent']) expect(kinds).toContain(k);
+      // a suggestion first, then the wearer's own after the catch that changed it
+      expect(kinds.indexOf('draft waiting suggested')).toBeLessThan(kinds.indexOf('draft waiting'));
+      expect(run.every((c) => ('answers' in c && c.answers !== undefined) || (c.k === 'catch' && c.reply !== undefined))).toBe(true);
+      // one page, from the catch that shows her message to the sent card
+      const pages: Page[] = [];
+      const bridge = { page: async (page: Page) => void pages.push(page), text: async () => {}, picture: async () => {} };
+      const renderer = createRenderer(bridge, art, pretextMeasure);
+      for (const card of run) await renderer.show(screenFor(card, at));
+      expect(pages).toHaveLength(1);
+    });
+
+    it('shows a long message of theirs on two lines over a short reply, and on one over a reply as long as the lens takes, which is not cut', async () => {
+      const replies = cards.filter((c): c is Extract<Card, { k: 'draft' }> => c.k === 'draft' && c.state === 'waiting' && c.answers !== undefined && pretextMeasure.width(c.answers.text) > 2 * 442);
+      const laid = await Promise.all(replies.map(async (c) => {
+        const boxes = await texts(c);
+        const lines = (name: string) => boxes.find((b) => b.name === name)?.text.split('\n') ?? [];
+        return { theirs: lines('theirs').length, words: lines('words').length, whole: lines('words').join(' ') === c.text };
+      }));
+      expect(laid).toContainEqual({ theirs: 2, words: 1, whole: true });
+      expect(laid).toContainEqual({ theirs: 1, words: 4, whole: true });
+      expect(cards).toContainEqual(expect.objectContaining({ k: 'gone', why: 'dropped', answers: expect.any(Object) }));
     });
 
     it('fits every page of the gallery in eight text boxes', async () => {

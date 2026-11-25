@@ -152,7 +152,21 @@ const promises: Step[] = [
   { swipe: true }, { until: 'dark' }, { rest: DARK_REST },
 ];
 
-// The gallery: cards put up one after another with no server, to look at the lens. Invented people, as in the sample inbox.
+// Replies in context, heard for real on the sample inbox: a scene of two voices, typed. A friend asks if the wearer is still
+// coming and the wearer says why not yet; "Reply to Mia." brings his suggestion from that, with her "Are you on your way?"
+// above it; the wearer adds to it, and "Send it." sends it on the sample inbox with no tap. Then "Tell Anna six works." shows
+// her "Are we still on for 6 tonight?" above the draft, and "Drop it." drops it.
+const reply: Step[] = [
+  friend('Are you still coming tonight?'), { dark: TALK_MS },
+  me("I'm stuck in traffic, twenty minutes at least."), { dark: TALK_MS },
+  me('Reply to Mia.'), { until: 'draft' }, { rest: 3000 },
+  me('Add that she should order for me.'), { until: 'draft' }, { rest: 3000 },
+  me('Send it.'), { until: 'sent' }, { rest: 2500 }, { until: 'dark' }, { rest: DARK_REST },
+  me('Tell Anna six works.'), { until: 'draft' }, { rest: 3000 },
+  me('Drop it.'), { until: 'gone' }, { rest: 1500 }, { until: 'dark' },
+];
+
+// The gallery: cards put up one after another with no server// The gallery: cards put up one after another with no server, to look at the lens. Invented people, as in the sample inbox.
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'gallery-jonas', others: 0 };
 const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'gallery-mia', others: 0 };
@@ -184,6 +198,12 @@ const DECK = 'Send Leo the deck by Friday.';
 const heard = (text: string, state: 'writing' | 'whole' | 'forgotten', due: string | null, asked = false, said = DECK_SAID): Card =>
   ({ k: 'pledge', id: state === 'writing' ? null : 'gallery-pledge', said, text, due, asked, state });
 const owed = (over: Partial<Pledge>): Pledge => ({ id: 'gallery-due', text: DECK, mine: true, name: 'Leo', person: null, due: ahead(0), at: ago(26 * 60), from: 'talk', ...over });
+// A reply: the message it answers, a suggestion, the wearer's change of it, and a draft as long as the lens takes under a long message.
+const ON_YOUR_WAY = 'Are you on your way?';
+const SUGGESTION = "Stuck in traffic, I'll be there in twenty minutes at least.";
+const CHANGED = "Stuck in traffic, twenty minutes at least. Can you order for me?";
+const HEADCOUNT = "Yes, noon works for me. I'll call the venue first thing in the morning, confirm the headcount and pay the deposit today, so Saturday stays ours. Thursday after lunch is fine for the florist too, see you all there, and I'll bring the cake.";
+const NOON = "Yes, noon works. I'll pay the deposit today.";
 const WHO_WAITS = 'Mia wants to know if you are still coming at six. Jonas asked where to meet on Saturday, and Sophia needs the plan for the coat room by Friday.';
 
 function gallery(): Step[] {
@@ -371,6 +391,46 @@ function gallery(): Step[] {
     { show: { k: 'dark' } }, { rest: 1500 },
     { show: { k: 'due', pledge: owed({ text: 'Call mum.', name: null, at: ago(3 * 24 * 60) }), asked: true, state: 'up' } }, { rest: 3500 },
     { show: { k: 'dark' } }, { rest: 1500 },
+    ...replies(),
+  ];
+}
+
+/**
+ * A draft that answers a message: "Reply to Mia." caught, her message coming above it when the server says which one it
+ * answers (the one page), his suggestion typed under it, waiting, changed by the wearer, in its window, sending and sent;
+ * then a long message of Sophia's under which a short reply leaves her card two lines and one as long as the lens takes
+ * leaves it one; and a reply dropped.
+ */
+function replies(): Step[] {
+  const onWay = theirs('Mia Korhonen', 4, ON_YOUR_WAY);
+  const reply = { chat: mia.chat, message: onWay };
+  const venue = theirs('Sophia Lind', 12, VENUE_CALLED);
+  const draft = (text: string, state: Extract<Card, { k: 'draft' }>['state'], over: Partial<Extract<Card, { k: 'draft' }>> = {}): Card =>
+    ({ k: 'draft', id: state === 'writing' ? null : 'gallery-reply', person: mia, text, state, answers: onWay, ...over });
+  const typed = (text: string) => 22 * text.length + 3000;   // its letters at 22 ms each, its line and its hint
+  return [
+    { show: { k: 'catch', kind: 'tell', heard: 'Reply to Mia.', person: mia, step: null } }, { rest: 1500 },
+    { show: { k: 'catch', kind: 'tell', heard: 'Reply to Mia.', person: mia, step: 'writing', reply } }, { rest: 2500 },
+    { show: draft('Stuck in traffic,', 'writing') }, { rest: 600 },
+    { show: draft(SUGGESTION, 'writing') }, { rest: typed(SUGGESTION) },
+    { show: draft(SUGGESTION, 'waiting', { suggested: true }) }, { rest: 4000 },
+    // "Add that she should order for me.": the catch keeps her message, and the changed draft is the wearer's own
+    { show: { k: 'catch', kind: 'tell', heard: 'Add that she should order for me.', person: mia, step: 'writing', reply } }, { rest: 2000 },
+    { show: draft(CHANGED, 'writing') }, { rest: typed(CHANGED) },
+    { show: draft(CHANGED, 'waiting') }, { rest: 4000 },
+    { show: draft(CHANGED, 'window') }, { rest: 2000 },
+    { show: draft(CHANGED, 'sending') }, { rest: 1500 },
+    { show: { k: 'sent', person: mia, text: CHANGED, at: ago(0), sample: true, count: 0, answers: onWay } }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'catch', kind: 'tell', heard: 'Reply to Sophia.', person: sophia, step: 'writing', reply: { chat: sophia.chat, message: venue } } }, { rest: 2500 },
+    { show: draft(NOON, 'writing', { person: sophia, answers: venue }) }, { rest: typed(NOON) },
+    { show: draft(NOON, 'waiting', { person: sophia, answers: venue, suggested: true }) }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'catch', kind: 'tell', heard: 'Tell her yes to all of it.', person: sophia, step: 'writing', reply: { chat: sophia.chat, message: venue } } }, { rest: 2500 },
+    { show: draft(HEADCOUNT, 'writing', { person: sophia, answers: venue }) }, { rest: typed(HEADCOUNT) },
+    { show: draft(HEADCOUNT, 'waiting', { person: sophia, answers: venue }) }, { rest: 4000 },
+    { show: { k: 'gone', text: HEADCOUNT, why: 'dropped', person: sophia, answers: venue } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
   ];
 }
 
@@ -420,6 +480,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   anything,
   voices,
   promises,
+  reply,
   gallery: gallery(),
 };
 
