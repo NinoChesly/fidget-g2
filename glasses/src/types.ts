@@ -51,7 +51,7 @@ export type Glow = 'title' | 'right' | 'under' | 'step';
 // tall: shown as a new message's card shows it, up to three lines, so a reply under it keeps that card's page.
 export interface Reply { chat: string; message: Bubble; more?: Bubble[]; tall?: true }
 
-export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'dropped' | 'notfound' | 'incoming' | 'pledge' }   // one exchange of today, kept on the phone; pledge: a promise he heard and keeps
+export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'whisper' | 'dropped' | 'notfound' | 'incoming' | 'pledge' }   // one exchange of today, kept on the phone; whisper: an answer nobody asked him for, to a line that may be anyone's; pledge: a promise he heard and keeps
 
 export interface Motion { pose: PoseName; frames: number[]; ms: number; loop: boolean; arrive?: PoseName }   // the frames Fidget shows in order and how long each stays; arrive: the pose he shows while the lights come on
 

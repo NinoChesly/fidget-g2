@@ -216,17 +216,22 @@ function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
   };
 }
 
-/** One exchange of today's trail as chat cards: what the wearer said on the right and dim, what came back on the left and bright. */
+/**
+ * One exchange of today's trail as chat cards: what the wearer said on the right and dim, what came back on the left and
+ * bright. The line a whisper answered, or a promise caught in the talk, may be a friend's: it stands above the card, dim,
+ * in no one's bubble.
+ */
 function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
   const e = card.entry;
   if (e === null) return { title: 'Today', mark: null, words: 'Nothing yet today.', wordsLevel: 2, pace: 0, hint: 'tap: close' };
   const said = plain(e.said);
+  const anyones = e.kind === 'whisper' || e.kind === 'pledge';
   const cards: ChatCard[] = [
-    ...(said === '' ? [] : [{ text: said, mine: true, level: 2 as Level, border: DIM_BORDER, lines: 1, keep: 1 }]),
+    ...(said === '' || anyones ? [] : [{ text: said, mine: true, level: 2 as Level, border: DIM_BORDER, lines: 1, keep: 1 }]),
     { text: plain(e.text), mine: false, level: 4, border: BRIGHT_BORDER, lines: SOURCE_LINES, keep: 2 },
   ];
   return {
-    title: 'Today', mark: null, right: line(`${card.i} of ${card.n}`, 1), words: '', wordsLevel: 0, pace: 0,
+    title: 'Today', mark: null, right: line(`${card.i} of ${card.n}`, 1), words: anyones ? said : '', wordsLevel: anyones ? 2 : 0, pace: 0,
     hint: `up: older${DOT}down: newer${DOT}tap: close`,
     chat: { cards, source: cards.length - 1, time: line(clock(e.at, at.zone), 1) },
   };

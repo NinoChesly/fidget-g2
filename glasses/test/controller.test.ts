@@ -3117,12 +3117,12 @@ describe('a whisper', () => {
     }
   });
 
-  it('keeps an answer in today\'s trail, with what was asked and who it was about', async () => {
+  it('keeps it in today\'s trail as a whisper, with what was asked and who it was about', async () => {
     const h = await ready();
     whispered(h);
-    expect(trailOf(h)).toEqual([{ at: new Date(1500).toISOString(), said: ASKED, who: null, net: null, text: SAID, kind: 'answer' }]);
+    expect(trailOf(h)).toEqual([{ at: new Date(1500).toISOString(), said: ASKED, who: null, net: null, text: SAID, kind: 'whisper' }]);
     whispered(h, ANSWER, mia, source);
-    expect(trailOf(h)[0]).toMatchObject({ said: ASKED, who: 'Mia Korhonen', net: 'telegram', text: ANSWER, kind: 'answer' });
+    expect(trailOf(h)[0]).toMatchObject({ said: ASKED, who: 'Mia Korhonen', net: 'telegram', text: ANSWER, kind: 'whisper' });
   });
 
   it('kept with a tap, becomes the answer card as if he had been asked, with its own time to read, and is kept in the trail once', async () => {
@@ -3201,7 +3201,7 @@ describe('a whisper', () => {
     expect(h.card()).toMatchObject({ k: 'answer', text: SAID });
     h.c.event(quiet());
     expect(h.card()).toEqual({ k: 'answer', person: null, text: SAID, source: null, done: true });
-    expect(trailOf(h)).toEqual([expect.objectContaining({ said: ASKED, text: SAID, kind: 'answer' })]);
+    expect(trailOf(h)).toEqual([expect.objectContaining({ said: ASKED, text: SAID, kind: 'whisper' })]);
   });
 
   for (const swipe of ['down', 'up'] as const) {

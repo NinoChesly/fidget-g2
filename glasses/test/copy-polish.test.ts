@@ -108,10 +108,11 @@ describe('the lens copy, by the lens\'s own measure', () => {
 });
 
 /** The app's controller on fakes, every card it puts up kept, each shown whole at once. */
-function lens() {
+function lens(stored: Record<string, string> = {}) {
   const clock = fakeClock(0);
   const cards: Card[] = [];
   const written: ClientMessage[] = [];
+  const phones: PhoneState[] = [];
   const ctl: ReturnType<typeof createController> = createController({
     set: (card) => {
       cards.push(card);
@@ -119,8 +120,8 @@ function lens() {
     },
     settled: () => true, redraw: () => undefined, restyle: () => undefined, hold: () => undefined,
     session: { send: (m) => (written.push(m), true), reconnect: () => undefined },
-    hear: () => undefined, store: { get: async () => '', set: async () => undefined },
-    clock, today: () => '2026-11-25', zone: 'UTC', exit: () => undefined, phone: () => undefined, scripted: false,
+    hear: () => undefined, store: { get: async (k) => stored[k] ?? '', set: async () => undefined },
+    clock, today: () => '2026-11-25', zone: 'UTC', exit: () => undefined, phone: (s) => void phones.push(s), scripted: false,
   });
   const boot = async () => {
     await ctl.start();
@@ -128,7 +129,7 @@ function lens() {
     ctl.event({ t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' });
     clock.advance(1500);
   };
-  return { clock, cards, written, ctl, boot };
+  return { clock, cards, written, phones, ctl, boot };
 }
 
 const MIA: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
@@ -354,5 +355,74 @@ describe('a dark lens and a burst of cards', () => {
     const first = writes[0].split(' ');
     expect(first[1]).toBe('page');
     expect(first[0]).toBe(`${from + 25}-${from + 190}`);
+  });
+});
+
+describe("Today on the lens, for a line that may be a friend's", () => {
+  const entry = (over: Partial<TrailEntry>): TrailEntry => ({ at: '2026-11-25T14:05:00Z', said: '', who: null, net: null, text: '', kind: 'answer', ...over });
+  const ASKED = 'How many hearts does an octopus have?';
+  const whisper = entry({ said: ASKED, text: 'Three, and blue blood.', kind: 'whisper' });
+  const promise = entry({ said: "I'll pay you back tomorrow.", who: 'Leo Salminen', net: 'discord', text: 'Leo pays you back tomorrow.', kind: 'pledge' });
+
+  it("draws what a whisper answered, and a promise caught in the talk, above the card, dim, in no one's bubble", () => {
+    for (const e of [whisper, promise]) {
+      const s = screenFor({ k: 'today', entry: e, i: 2, n: 3 }, LENS_AT);
+      expect([s.words.text, s.words.level, s.words.pace]).toEqual([e.said, 2, 0]);
+      expect(s.chat?.cards).toEqual([{ text: e.text, mine: false, level: 4, border: 15, lines: 3, keep: 2 }]);
+      expect(s.chat?.source).toBe(0);
+      expect(s.hint).toBe('up: older  ·  down: newer  ·  tap: close');
+    }
+    // and dims with the card when its time is nearly over
+    const leaving = screenFor({ k: 'today', entry: whisper, i: 1, n: 1, leaving: true }, LENS_AT);
+    expect([leaving.words.level, leaving.chat?.cards.map((c) => c.level)]).toEqual([1, [3]]);
+  });
+
+  it("keeps the wearer's own line on the right where it is surely his: what he asked, sent, dropped or could not find", () => {
+    for (const kind of ['answer', 'sent', 'dropped', 'notfound'] as const) {
+      const s = screenFor({ k: 'today', entry: entry({ said: 'What did Sophia say about the venue?', text: 'They loved the hall.', kind }), i: 1, n: 1 }, LENS_AT);
+      expect([kind, s.words.text, s.chat?.cards.map((c) => c.mine)]).toEqual([kind, '', [true, false]]);
+    }
+    // a promise or a whisper with nothing said shows its card alone, as a new message does
+    const bare = screenFor({ k: 'today', entry: { ...promise, said: '' }, i: 1, n: 1 }, LENS_AT);
+    expect([bare.words.text, bare.chat?.cards.map((c) => c.mine)]).toEqual(['', [false]]);
+  });
+
+  it('lays the line above the card on the lens, two rows at most, with the card, its time and the hint clear of each other', async () => {
+    const pages: Page[] = [];
+    const writer = { page: async (p: Page) => void pages.push(p), text: async () => undefined, picture: async () => undefined };
+    const long = entry({ said: 'My nephew keeps asking me science questions I cannot answer, like how many hearts an octopus really has?', text: 'Three. Two pump blood through the gills and one through the rest of the body, and its blood is blue.', kind: 'whisper' });
+    await createRenderer(writer, art, pretextMeasure).show(screenFor({ k: 'today', entry: long, i: 1, n: 1 }, LENS_AT));
+    const boxes = pages[0].texts;
+    const byName = (name: string) => boxes.find((b) => b.name === name)!;
+    const words = byName('words');
+    expect([words.y, words.level]).toEqual([44, 2]);
+    expect(words.text.split('\n')).toHaveLength(2);
+    const card = byName('card1');
+    expect(card.y).toBe(words.y + words.h + 6);
+    expect(card.y + card.h).toBeLessThanOrEqual(212);
+    expect(byName('time').y + 27).toBeLessThanOrEqual(byName('hint').y);
+  });
+
+  it('a whisper the wearer heard is kept in the trail as one, so Today draws its question that way', async () => {
+    const l = lens();
+    await l.boot();
+    l.ctl.event({ t: 'whisper', asked: ASKED });
+    l.ctl.event({ t: 'words', text: 'Three.' });
+    l.ctl.event({ t: 'answer', text: 'Three.', person: null, source: null, quiet: true });
+    expect(l.phones.at(-1)?.trail.map((e) => [e.kind, e.said, e.text])).toEqual([['whisper', ASKED, 'Three.']]);
+    l.clock.advance(20_000);
+    expect(l.ctl.card().k).toBe('dark');
+    l.ctl.input({ t: 'tap' });
+    l.ctl.input({ t: 'up' });
+    const today = l.ctl.card();
+    expect(today).toMatchObject({ k: 'today', i: 1, n: 1 });
+    const s = screenFor(today, LENS_AT);
+    expect([s.words.text, s.chat?.cards.map((c) => [c.text, c.mine])]).toEqual([ASKED, [['Three.', false]]]);
+  });
+
+  it("reads a whisper back from the day's trail kept on the phone", async () => {
+    const l = lens({ 'fidget.trail': '2026-11-25', 'fidget.trail.2026-11-25': JSON.stringify([whisper]) });
+    await l.boot();
+    expect(l.phones.at(-1)?.trail).toEqual([whisper]);
   });
 });
