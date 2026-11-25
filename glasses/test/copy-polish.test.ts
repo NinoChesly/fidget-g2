@@ -6,9 +6,10 @@ import { mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
 import { createRenderer, pretextMeasure, wordsShown } from '../src/renderer';
 import { DARK, motionFor, screenFor } from '../src/screens';
 import { createStage } from '../src/stage';
-import { AWAKE_MS, createTour, SENT_ON_MS, type TourLook } from '../src/tour';
+import { AWAKE_MS, createTour, sayBoxes, SENT_ON_MS, type TourLook } from '../src/tour';
 import { CORNER } from '../src/tour-copy';
 import type { Art, Card, Page, TrailEntry } from '../src/types';
+import { TOUR_FRAMES } from '../src/yard';
 import { fakeClock } from './fake-clock';
 
 // What a person reads on the lens or the phone never names Claude or its maker, never says AI, has no em dash and never says "the first".
@@ -424,5 +425,65 @@ describe("Today on the lens, for a line that may be a friend's", () => {
     const l = lens({ 'fidget.trail': '2026-11-25', 'fidget.trail.2026-11-25': JSON.stringify([whisper]) });
     await l.boot();
     expect(l.phones.at(-1)?.trail).toEqual([whisper]);
+  });
+});
+
+describe("the tour's corner box and the lines under a draft, by the lens's own measure", () => {
+  const boxes = sayBoxes(pretextMeasure);
+  const corner = boxes.corner;
+  const yard = { ready: () => new Uint8Array(), png: async () => new Uint8Array() };
+  const asked = { from: 'Mia Korhonen', mine: false, at: '2026-11-25T14:48:00Z', text: 'Are you on your way?' };
+  const ONE = "I'm ten minutes late.";
+  const TWO = "I'm running about ten minutes late, the tram broke down near the station and we are all waiting here.";
+  const SAMPLE = 'Sample inbox. No real message was sent.';
+  const sentCard = (text: string): Card => ({ k: 'sent', person: MIA, text, at: '2026-11-25T15:00:00Z', sample: true, count: 0, answers: asked });
+
+  /** The page a card makes, in the tour with his box in its corner (G7's line), or outside it. */
+  async function page(card: Card, tour: boolean): Promise<Page['texts']> {
+    const pages: Page[] = [];
+    const writer = { page: async (p: Page) => void pages.push(p), text: async () => undefined, picture: async () => undefined };
+    const r = createRenderer(writer, art, pretextMeasure, { yard, boxes });
+    if (tour) r.tour({ box: { place: 'corner', lines: CORNER.sent, level: 4 }, yard: TOUR_FRAMES.idle[0] });
+    await r.show(screenFor(card, LENS_AT));
+    return pages[0].texts;
+  }
+  const under = (texts: Page['texts']) => {
+    const b = texts.find((t) => t.name === 'under')!;
+    const rows = b.text.split('\n');
+    return { y: b.y + 27 * (rows.length - 1), text: rows.at(-1) ?? '' };
+  };
+
+  it('stands at x 321, y 146 to 210, where the line under a two-row draft answering a message would run 45 px under it', () => {
+    expect(corner).toEqual({ x: 321, y: 146, w: 247, h: 64 });
+    expect(8 + pretextMeasure.width(SAMPLE)).toBe(366);
+  });
+
+  it('under a one-row draft, the line stays whole: its ink ends at y 142, above the box', async () => {
+    const u = under(await page(sentCard(ONE), true));
+    expect(u).toEqual({ y: 120, text: SAMPLE });
+    expect(u.y + 22).toBeLessThan(corner.y);
+  });
+
+  it('under a two-row draft, the line on the box\'s rows is cut by the renderer\'s own fit, 8 px or more before the box', async () => {
+    const texts = await page(sentCard(TWO), true);
+    expect(texts.find((t) => t.name === 'words')?.text.split('\n')).toHaveLength(2);
+    const u = under(texts);
+    expect(u.y).toBe(147);
+    expect(u.text).toBe('Sample inbox. No real message…');
+    expect(8 + pretextMeasure.width(u.text)).toBeLessThanOrEqual(corner.x - 8);
+    // outside the tour, with no box, the same line stays whole
+    expect(under(await page(sentCard(TWO), false))).toEqual({ y: 147, text: SAMPLE });
+  });
+
+  it('cuts a line kept by its end at its start: what a long whisper answered stays its question', async () => {
+    const said = 'About three hundred and eighty four thousand kilometres on average, a little more than one light second, and it drifts away by almost four centimetres a year.';
+    const question = 'So my nephew asked me the other day, out of nowhere, how far away is the moon?';
+    const texts = await page({ k: 'whisper', asked: question, text: said, state: 'whole' }, true);
+    expect(texts.find((t) => t.name === 'words')?.text.split('\n')).toHaveLength(3);
+    const u = under(texts);
+    expect(u.y + 22).toBeGreaterThan(corner.y);
+    expect(u.text.startsWith('└  …')).toBe(true);
+    expect(u.text.endsWith('how far away is the moon?')).toBe(true);
+    expect(8 + pretextMeasure.width(u.text)).toBeLessThanOrEqual(corner.x - 8);
   });
 });
