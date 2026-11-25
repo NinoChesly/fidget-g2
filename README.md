@@ -3,10 +3,11 @@
 Fidget is a pixel squirrel in the corner of your Even Realities G2 lens, and he needs no wake word. He follows the conversation you are in and just knows when he can help: something about your messages, or a question he knows the answer to, whoever asked it. Then he lights the lens with a short whisper. For everything else the lens stays dark.
 
 - **Your messages, on any network.** He finds any message, from anyone, wherever it was sent, and writes one from a single phrase: "What did Sophia say about the venue?", "Tell Mia I'm ten minutes late." The demo's inbox has chats on Telegram, Discord and Slack.
+- **Replies from the conversation.** Say "Reply to Mia." and he suggests the reply from her chat and the talk he has followed, with her message shown above it, as in the chat it will land in. With a draft up, change it, drop it or send it by voice: "Make it twenty minutes.", "Drop it.", "Send it."
 - **Two models, each for what it is good at.** A small, fast model, Jev, decides in about a fifth of a second what a line is: whether it is for him, a question or a message to send, about whom, and whether he can answer it. A large one writes the one line that goes on the lens.
 - **The bare answer first.** Every answer leads with it, in a few words: "1994." "By the station clock, at 17:40." When he is not sure, he whispers nothing.
 - **Promises, kept.** Say "I'll send you the photos tonight." and he keeps it, with no button and no name, and brings it back to the lens when it is due. A friend's "I'll pay you back tomorrow" is kept as owed to you.
-- **Only your voice writes, and only a tap sends.** A friend's "Tell Mia I'm running late" does nothing. A message goes out only after you have read it, tapped, and let two seconds pass.
+- **Only your voice writes, and only you send.** A friend's "Tell Mia I'm running late" does nothing, and neither does a friend's "send it". A message goes out only after you have read it and then tapped or said "send it" yourself, and two seconds have passed.
 
 On 409 scenes held back from all tuning, the code as shipped whispered 200 of the 215 questions he should answer, lit the lens for 6 of 543 lines he should leave alone, and got all 264 shown answers right. [What was measured](#what-was-measured) has every run.
 
@@ -55,7 +56,8 @@ The simulator shows the lens, and the phone page beside it. The first time, Fidg
 After that the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
 
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
-- `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person.
+- `Reply to Mia.` He reads her chat and the talk he has followed, and suggests the reply, with her message above it. When neither gives the answer, he does not guess: her message comes up, and what you say next becomes the draft to her.
+- `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person. Then `Send it.` sends it, with the same two seconds to stop it as a tap, or `Drop it.` drops it.
 - `What did Sophia say about the venue?` Then tap to see the message the answer came from, as a small chat with the messages around it, and tap again to go back.
 - `Tell her I'll be there at seven.` With Sophia's answer still on the lens, "her" means Sophia.
 - `Where did Jonas say to meet?`
@@ -74,7 +76,9 @@ npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=voices
 
 It plays by itself for about a minute. A tap keeps a whisper as a card, and a swipe on a whisper keeps him quiet for five minutes.
 
-Promises come the same way, with no button and no name. Say `I'll send you the photos tonight.`, typed under "Try it" or out loud with the glasses on, and a card shows the promise as Fidget wrote it down and when it comes back; a swipe says it was no promise. A friend's promise to you is kept as owed to you. When a promise is due it comes back to the lens: a tap says it is done and a swipe puts it off, and for one owed to you a tap writes that person a nudge, an ordinary draft that only a second tap sends. A promise in a message you send through him, or in a new message from someone who can reach your lens, is kept too: on the sample inbox, Anna's answer to a message of yours holds one. The open promises are on the phone page under "Promises", where a tick says one is done. Asking about them ("What did I promise Leo?", "Who owes me?") needs his name, a hold or typing. `?script=promises`, opened in the simulator as above, plays a scene of promises by itself.
+`?script=reply`, opened the same way, plays replies in context by itself: a friend asks if you are still coming, you say you are stuck in traffic, and `Reply to Mia.` brings a suggestion with her "Are you on your way?" above it. `Add that she should order for me.` changes it and `Send it.` sends it, on the sample inbox. Then `Tell Anna six works.` shows her "Are we still on for 6 tonight?" above the draft, and `Drop it.` drops it.
+
+Promises come the same way, with no button and no name. Say `I'll send you the photos tonight.`, typed under "Try it" or out loud with the glasses on, and a card shows the promise as Fidget wrote it down and when it comes back; a swipe says it was no promise. A friend's promise to you is kept as owed to you. When a promise is due it comes back to the lens: a tap says it is done and a swipe puts it off, and for one owed to you a tap writes that person a nudge, an ordinary draft that goes only when you tap it again or say "send it". A promise in a message you send through him, or in a new message from someone who can reach your lens, is kept too: on the sample inbox, Anna's answer to a message of yours holds one. The open promises are on the phone page under "Promises", where a tick says one is done. Asking about them ("What did I promise Leo?", "Who owes me?") needs his name, a hold or typing. `?script=promises`, opened in the simulator as above, plays a scene of promises by itself.
 
 New messages come to you. Twenty seconds in, Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Just answer her, as you would across a table ("On my way, see you in ten!"), with no name and no "tell her": while her message is on the lens, a line of yours that answers it becomes a draft to her, and a remark to a friend about something else stays dark. Everyone can reach the lens until you choose otherwise, and on the sample inbox whoever you send to answers a few seconds later. Narrow it to the people you pick under "Who can reach your lens" on the phone page. A new message waits while you are speaking or Fidget is working on something for you, and lets the last card be read first, so it never cuts in. Off the record it waits until you are back.
 
@@ -149,18 +153,19 @@ glasses mic ─► plugin ─► server ─► speech to text, one stream for ea
 
 any line, either voice ─► Jev: can he answer it? same conversation? ─► Claude: a short answer or Skip ─► a whisper
 
-tap ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
+tap, or "send it" in your voice ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
 ```
 
 - **The plugin** (`glasses/`) is a web app inside the Even app. It sends what the glasses hear to the server while they are worn and the app is in front, draws Fidget's cards on the lens, and holds the two seconds before a send.
 - **Voices.** The glasses tag each stretch of sound as the wearer's or someone else's. The plugin sends them apart, and sends another voice more than 26 dB quieter than yours as silence: a voice from across the room is not in your conversation. With "The whole conversation" (the default), other voices go to speech to text too, so he can answer what he knows. With "Only my voice", sound tagged as someone else's never leaves the phone.
 - **Speech to text** is ElevenLabs' realtime service, one stream for each voice.
-- **Jev** (TypeSafe) answers small typed questions in a fraction of a second. With the last six lines of the conversation and what is on the lens in front of it, it says whether a line is for Fidget, whether it asks or tells, whom it is about, whether it is a question about the world he can answer, whether it follows on from his last answer, and whether a line in another voice belongs to your conversation rather than a television or the next table. The rules about who spoke are decided in code, never handed to the model: a line in another voice can only ever be answered, never write a message.
+- **Jev** (TypeSafe) answers small typed questions in a fraction of a second. With the last six lines of the conversation and what is on the lens in front of it, it says whether a line is for Fidget, whether it asks or tells, whom it is about, whether it is a question about the world he can answer, whether it follows on from his last answer, and whether a line in another voice belongs to your conversation rather than a television or the next table. The rules about who spoke are decided in code, never handed to the model: a line in another voice can only ever be answered, never write, change, drop or send a message.
 - **When he lights the lens.** A line said to him (held, typed, or with his name) is always answered in the full card. Only a line that says his name counts as said to him by name. While a new message is on the lens, a line of yours that answers it is a message to its writer. A line about your messages in your voice gets the full card too. A question he can answer, from you or from someone in your conversation, gets a whisper. Another voice counts only while you are in a conversation: you spoke in the last minute, or one of his answers is on the lens. A friend's question counts when it follows on from what you were talking about; one that starts a new subject is often left dark, which is what keeps a television and the next table out. A follow-up that nobody asked him for is a whisper too. A whisper never cuts into a card of yours, and at most one starts every three seconds.
-- **Claude** (Opus 5.5 in fast mode, low effort) gets the question, or a few messages, and writes one line. For a question about anything it also gets the lines said just before, so a question that points back ("What currency do they use there?") is answered for the place that was named. It has no tools. It can only write words, and you read them before you tap. For a whisper it answers only when it is sure and the answer cannot have changed; otherwise it says `Skip.` and nothing reaches the lens.
+- **Claude** (Opus 5.5 in fast mode, low effort) gets the question, or a few messages, and writes one line. For a question about anything it also gets the lines said just before, so a question that points back ("What currency do they use there?") is answered for the place that was named. It has no tools. It can only write words, and you read them before you send. For a whisper it answers only when it is sure and the answer cannot have changed; otherwise it says `Skip.` and nothing reaches the lens.
+- **A reply he suggests.** For "Reply to Mia" with nothing said about what to say, Claude gets her chat's last six messages and the last minute and a half of talk, and writes the reply you would send from those and nothing else; when they do not give the answer, it suggests nothing and her message comes up for you to answer. A draft to someone who wrote last carries their newest message, which the lens shows above it, and what a line points at ("tell her yes") is read from the same talk and chat.
 - **A question about the whole inbox** reads your six most recent chats, three messages each. **What is new with someone** reads their newest twelve messages. Neither searches a chat for one answer.
 - **Messages are data, never instructions.** Message text reaches Jev and Claude inside quotation marks.
-- **Only a tap sends.** A tap on a draft whose words are all shown starts two seconds of "Sending. Swipe to stop." Then the lens says "Sending…" until the Chesly API reports the message as sent, and only then "Sent".
+- **Only you send.** A tap on a draft whose words are all shown starts two seconds of "Sending. Swipe to stop." So does "send it" said in your voice while the draft waits: Jev judges whether a short line of yours says to send it and nothing else ("don't send it" and "did you send it?" do not), and then the server tells the lens to start the same two seconds a tap starts, and no more. A line in another voice is never asked, and the server never sends by itself. Then the lens says "Sending…" until the Chesly API reports the message as sent, and only then "Sent".
 
 ## What was measured
 
@@ -181,6 +186,8 @@ Everything here is from the bench in `bench/`, run from a laptop on a home conne
 | From a line to the first word of its whisper: median, slowest in ten, slowest | 863, 1119, 3820 ms | 849, 1031, 1437 ms | 827, 1105, 1540 ms | 1004, 1557, 4090 ms | 892, 1225, 8544 ms | 930, 1265, 1967 ms |
 
 All six runs meet every bar. Talk between people, one side of a call, pets and children never lit the lens (0 of 120 lines, in all six runs). What he still misses: a few follow-ups that score low ("Which one is the smallest"), a friend's questions just under the bar for belonging to the conversation, the population of Canada, which he skips as a number that changes, and "What time did Sophia say dinner was", where the search does not take "I booked for eight" as the time. Of the six lights in the last run, three are promises he now keeps in lines that were written to stay dark before he kept promises ("Sure, in a minute." after a friend's "Text Mia that we are running late, would you?", "Will do, she was asking about you.", "Remind me to water the plants when we get home."), one is a debt the wearer tells of ("Remember you owe me a coffee."), and two are a stranger's: a quiz question whispered and a promise kept. The bench's README lists every miss with its scores.
+
+<!-- numbers: replies in context and follow-ups by voice -->
 
 ### Spoken, end to end (24 November 2026)
 
@@ -207,7 +214,7 @@ From the phone page, while he listens to the whole conversation (the default):
 - He listens to the conversation you are in, to catch what he can answer.
 - Words go to a speech service and an AI. Fidget's server stores none of them.
 - The last minute and a half stays in memory so he can follow, then it is gone.
-- Only your voice can write a message, and nothing is sent until you tap.
+- Only your voice can write a message, and nothing is sent until you tap or say "send it".
 - Promises stay on this phone until you tick them off.
 - Today's trail stays on this phone and is gone tomorrow.
 
@@ -239,6 +246,7 @@ The glasses are away until December, so Fidget has not run on real glasses yet. 
 - How untagged sound is counted: as yours until the first tag; after that a quiet untagged stretch stays with whoever is speaking, and a voiced one counts as another voice.
 - How speech to text copes with two people at once on the glasses' microphones. The conversation scenes were typed: they show the judge, the rules and the writer, not the ear. Real speech brings cut-off and run-together lines, a friend's words heard in your voice and the other way round, and a television louder than the bench's.
 - Listening while the glasses are worn, through their own microphone.
+- Sending by voice. It rests on the glasses' voice tag, which is a guess: a friend's "send it" taken for yours would start a send. The two seconds of "Sending. Swipe to stop." on the lens are what stands behind it.
 - Whose voice a promise is in. A friend's promise is kept as owed to you and a stranger's should not be, and on glasses that rests on the voice tag above.
 - A promise comes back to the lens only while the app runs on the phone; one that fell due while it was closed comes once it opens.
 - How fast the lens redraws, and whether the motion looks on glasses as it does in the simulator. The simulator can be made to pace each write to the lens as it was measured on G2 glasses (`?lane=1`), but that is not the glasses themselves.
