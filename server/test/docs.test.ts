@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { TALK_KEEP_MS } from '../src/engine/talk';
 import { writerChat } from '../src/engine/turn';
 import type { InboxMessage } from '../src/inbox/types';
+import { BAR } from '../src/jev/questions';
 import { MAX_LOOKS } from '../src/writer/claude';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -35,6 +36,12 @@ function counted(report: string, label: string): string {
 }
 
 interface AudioTotals { runs: number; right: number; firstWords: { p50: number; p90: number } }
+interface SceneRun { results: { id: string; lines: { ok: boolean; scores?: (Record<string, number | null> | null)[] }[] }[] }
+
+/** The lowest and the highest of some scores, as the docs write them: "0.43 to 0.48". */
+function range(scores: number[]): string {
+  return `${Math.min(...scores).toFixed(2)} to ${Math.max(...scores).toFixed(2)}`;
+}
 
 const SPELLED = ['no', 'one', 'two', 'three', 'four', 'five'];
 const DOCS = ['README.md', 'bench/README.md', 'glasses/e2e/README.md', 'LICENSE'];
@@ -97,6 +104,18 @@ describe('the docs', () => {
     const spoken = part(readme, '### Spoken, end to end (24 and 25 November 2026)');
     expect(spoken).toContain(`${before.right} of ${before.runs} right both times`);
     expect(spoken).toContain(`the first word ${before.firstWords.p50} and ${after.firstWords.p50} ms after the end of speech at the median, ${Math.round(before.firstWords.p90)} and ${Math.round(after.firstWords.p90)} ms for the slowest in ten`);
+  });
+
+  it('give the scores of the friend\'s follow-up that the bar for another voice keeps dark as the tuning runs have them', () => {
+    const runs = ['tune6', 'tune7', 'fix-tune-wide', 'short-tune1', 'short-tune2', 'tune-join-regress'];
+    const asked = runs.map((run) => (JSON.parse(doc(`bench/results/2026-11-25-scenes-${run}.json`)) as SceneRun).results.find((s) => s.id === 'followup2')?.lines[1]);
+    for (const line of asked) expect(line?.ok).toBe(false);
+    const judged = asked.map((line) => (line?.scores ?? []).filter((s) => s !== null).at(-1)).filter((s) => typeof s?.same_talk === 'number');
+    expect(judged.length).toBeGreaterThan(0);
+    const sameTalk = range(judged.map((s) => s!.same_talk!));
+    const follows = range(judged.map((s) => s!.follows!));
+    expect(part(readme, '### The whole conversation, with no wake word (25 November 2026)')).toContain(`reads as part of the conversation at only ${sameTalk}, under the ${BAR.same_talk} another voice needs`);
+    expect(part(doc('bench/README.md'), '### Tuning `same_talk` again')).toContain(`at \`same_talk\` ${sameTalk} with \`follows\` ${follows} where the scores were kept`);
   });
 
   it('reserve the same picture folders in the licence and in the README, and every picture of the app lies in one of them', () => {
