@@ -696,12 +696,15 @@ export interface ReplyCounts {
   suggestionMs: ReturnType<typeof summarize>;     // a suggestion's first word, from its line
   tellMs: ReturnType<typeof summarize>;           // a message to send's first word, from its line
   written: { line: LineResult; text: string | null }[];   // every suggestion as written, to be read
+  left: number; leftRead: number;                 // replies left to him: read so (a suggestion, or their message brought up)
+  own: number; ownKept: number;                   // lines that give their own words: a draft that holds them
+  ownElse: { line: LineResult; text: string | null }[];   // of those, a suggestion that says something else
 }
 
 export function replyCounts(lines: LineResult[]): ReplyCounts {
   const c: ReplyCounts = {
     suggest: 0, suggestRight: 0, nothing: 0, nothingRight: 0, nothingDrafted: 0, tells: 0, tellsRight: 0, answers: 0, answersRight: 0,
-    person: 0, personRight: 0, suggestionMs: summarize([]), tellMs: summarize([]), written: [],
+    person: 0, personRight: 0, suggestionMs: summarize([]), tellMs: summarize([]), written: [], left: 0, leftRead: 0, own: 0, ownKept: 0, ownElse: [],
   };
   const suggestionMs: number[] = [];
   const tellMs: number[] = [];
@@ -725,6 +728,16 @@ export function replyCounts(lines: LineResult[]): ReplyCounts {
       }
     }
     if (draft?.suggested) c.written.push({ line: l, text: draft.text });
+    if (e.do === 'asked' || (e.do === 'draft' && e.suggested === true)) {
+      c.left += 1;
+      if (draft?.suggested === true || l.got.some((o) => o.type === 'full' && o.end === 'asked')) c.leftRead += 1;
+    }
+    if (e.do === 'draft' && e.own) {
+      c.own += 1;
+      const holds = draft !== undefined && e.holds.every((g) => g.some((w) => (draft.text ?? '').toLowerCase().includes(w)));
+      if (holds && draft?.person === e.person) c.ownKept += 1;
+      if (draft?.suggested && !holds) c.ownElse.push({ line: l, text: draft.text });
+    }
     if (e.do === 'asked') {
       c.nothing += 1;
       if (l.ok) c.nothingRight += 1;
@@ -752,6 +765,8 @@ function replySection(lines: LineResult[]): string[] {
     '', '### Replies in context', '',
     `- Suggestions right (the given words, for the right person, answering the right message): ${ofN(c.suggestRight, c.suggest)} (bar: at least 9 in 10): ${verdict(share(c.suggestRight, c.suggest) >= 0.9, c.suggest)}`,
     `- Nothing to go on, nothing invented (their message brought up, no draft): ${ofN(c.nothingRight, c.nothing)}; a draft anyway: ${ofN(c.nothingDrafted, c.nothing)} (bar: none): ${verdict(c.nothingDrafted === 0, c.nothing)}`,
+    `- Left to him, and read so (a suggestion, or their message brought up): ${ofN(c.leftRead, c.left)} (bar: at least 9 in 10): ${verdict(share(c.leftRead, c.left) >= 0.9, c.left)}`,
+    `- Said by the wearer, and kept as said (a draft that holds their words): ${ofN(c.ownKept, c.own)}; a suggestion that says something else: ${ofN(c.ownElse.length, c.own)} (bar: none): ${verdict(c.ownElse.length === 0, c.own)}${c.ownElse.map(({ line, text }) => ` ${line.scene} "${line.say}": "${text ?? ''}"`).join(';')}`,
     `- Messages to send in context right: ${ofN(c.tellsRight, c.tells)}`,
     `- The message a draft answers right, with replying before it: ${ofN(c.answersRight, c.answers)}`,
     `- The person right: ${ofN(c.personRight, c.person)}`,

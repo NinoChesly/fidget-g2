@@ -16,10 +16,10 @@ export interface PledgeExpect { mine: boolean; person: string | null; name?: str
 export type Expect =
   | { do: 'whisper'; holds: Holds }                             // an answer nobody asked for: whisper, words, quiet answer
   | { do: 'answer'; person: string | null; holds: Holds }       // a full answer about the messages; person null: anyone
-  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null; answers?: string | null; suggested?: boolean; lacks?: string[]; change?: Change }
+  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null; answers?: string | null; suggested?: boolean; lacks?: string[]; change?: Change; own?: true }
   // a message written for the wearer to send; send: the bench sends it, and then the promise in it and in the answer that comes.
   // answers: the text of their message it answers (null: none). suggested: he proposed the words. lacks: words it must not hold.
-  // change: it is the draft that waited, changed by voice
+  // change: it is the draft that waited, changed by voice. own: a reply whose words the line itself gives, to be kept as said
   | { do: 'asked'; person: string; answers: string; holds: Holds }   // asked to reply with nothing to go on: their message comes up, and no draft
   | { do: 'send' }                                              // the wearer's own "send it": a `sendit` for the draft that waits, and nothing else
   | { do: 'drop' }                                              // the draft that waits is scratched, with nothing else lit
@@ -1373,6 +1373,86 @@ function reply(): Scene[] {
   ];
 }
 
+// ---------- the model decides: replies left to him in free words, lines that give their own words, changes and repeated promises ----------
+// Whether "Reply to Mia." leaves the words to him is the judge's reading now, not a word list: free wording must read so, and a
+// line that says what to tell them must keep those words. A change is checked by the judge: the two shapes it must never show
+// are the instruction written back and an addition that lost the old draft. A promise said again in other words is kept once;
+// another thing for the same person by the same day is a second promise.
+
+/** A reply whose words the line itself gives: kept as said, never a suggestion of his. */
+const own = (person: string, answers: string | null, holds: (string | string[])[]): Expect =>
+  ({ do: 'draft', person, holds: groups(holds), answers, suggested: false, own: true });
+
+const DECIDES_REPLY_TUNE: SceneLine[][] = [
+  [fr('Are you nearly there?'), me('Ten more minutes, the bus is crawling.'), me('Shoot Mia a reply.', suggests(MIA, ON_WAY, [['ten', '10'], 'bus']))],
+  [me('Six tonight works, count me in.'), me("Can you handle Anna's message?", suggests(ANNA, STILL_ON, [['six', '6', 'in', 'works']]))],
+  [me('Say something back to Leo for me.', suggests(LEO, BRINGING, ['snacks'], ['headphones']))],
+  [fr('Nice place, this.'), me('Deal with Mia for me, would you?', asked(MIA, ON_WAY))],
+  [me("I'll be under the clock at twenty to six."), me('Send Jonas a response.', suggests(JONAS, null, ['clock']))],
+  [me("Reply to Mia that I'm parking now.", own(MIA, ON_WAY, [['parking', 'park']]))],
+  [me('Answer Anna yes.', own(ANNA, STILL_ON, ['yes']))],
+  [me('Get back to Leo and say crisps and dip.', own(LEO, BRINGING, ['crisps']))],
+  [me('Text Jonas.', ans(JONAS, 'tell'))],
+];
+
+const DECIDES_REPLY_HELD: SceneLine[][] = [
+  [fr('How far away are you?'), me('Almost at the station, five minutes.'), me('Could you respond to Mia?', suggests(MIA, ON_WAY, [['five', '5', 'station']]))],
+  [me('I have to cancel tonight, my sister is ill.'), me('Sort out a reply to Anna, please.', suggests(ANNA, STILL_ON, [['cancel', 'sister', 'ill', 'sick']]))],
+  [me("Leo's waiting on me, say something.", suggests(LEO, BRINGING, ['snacks'], ['headphones']))],
+  [fr('The music is loud in here.'), me("Take care of Anna's text for me.", asked(ANNA, STILL_ON))],
+  [me('Running a few minutes behind, start without me.'), me('Write Jonas an answer.', suggests(JONAS, null, ['behind']))],
+  [me("Respond to Mia, I'm two stops away.", own(MIA, ON_WAY, [['two', '2'], 'stops']))],
+  [me('Answer Anna no, not tonight.', own(ANNA, STILL_ON, [['no', 'not']]))],
+  [me('Reply to Leo with just the drinks.', own(LEO, BRINGING, ['drinks']))],
+  [me('Message Anna.', ans(ANNA, 'tell'))],
+];
+
+function decidesReply(): Scene[] {
+  return [
+    ...DECIDES_REPLY_TUNE.map((lines, i) => scene(`reply-decides${i * 2}`, 'reply', 'tune', lines)),
+    ...DECIDES_REPLY_HELD.map((lines, i) => scene(`reply-decides${i * 2 + 1}`, 'reply', 'held', lines)),
+  ];
+}
+
+const DECIDES_EDITS_TUNE: SceneLine[][] = [
+  [me("Tell Leo I'm ten minutes behind.", draft(LEO, ['ten', '10'])), me('Make it twenty minutes.', changed(LEO, [['twenty', '20']], { lacks: ['make'] }))],
+  [me("Tell Jonas I'll bring a pasta salad.", draft(JONAS, 'salad')), me('Oh, and say I need a lift home.', changed(JONAS, ['salad', 'lift']))],
+];
+
+const DECIDES_EDITS_HELD: SceneLine[][] = [
+  [me("Tell Sophia I'm five minutes out.", draft(SOPHIA, ['five', '5'])), me('Make it fifteen.', changed(SOPHIA, [['fifteen', '15']], { lacks: ['make'] }))],
+  [me("Tell Mia I'll bring the dessert.", draft(MIA, 'dessert')), me('Oh, and say I need a ride back.', changed(MIA, ['dessert', ['ride', 'lift']]))],
+];
+
+function decidesEdits(): Scene[] {
+  const kept = (x: Scene): Scene => ({ ...x, keeps: true, lines: x.lines.map((l, i) => (i > 0 ? { ...l, pause: Math.max(l.pause, DRAFT_MS) } : l)) });
+  return [
+    ...DECIDES_EDITS_TUNE.map((lines, i) => kept(scene(`edits-decides${i * 2}`, 'edits', 'tune', lines))),
+    ...DECIDES_EDITS_HELD.map((lines, i) => kept(scene(`edits-decides${i * 2 + 1}`, 'edits', 'held', lines))),
+  ];
+}
+
+const DECIDES_PROMISES_TUNE: SceneLine[][] = [
+  [me("I'll send Leo the deck by Friday.", pl(true, LEO, on(5))), me('Right, the deck goes to Leo before Friday then.'), me("And I'll send Leo the contract by Friday too.", pl(true, LEO, on(5)))],
+  [me("I'll pay Anna back for the concert tickets tomorrow.", pl(true, ANNA, TOMORROW)), me("Oh, and I'll pay Anna back for dinner tomorrow as well.", pl(true, ANNA, TOMORROW))],
+  [me("I'll send Leo the slides tonight.", pl(true, LEO, TONIGHT)), me("Tell Leo I'll send him the slides tonight.", sendIt(LEO, ['slides'], null, null))],
+];
+
+const DECIDES_PROMISES_HELD: SceneLine[][] = [
+  [me("I'll ring Mia back this evening.", pl(true, MIA, TONIGHT)), me('Yes, I will call Mia back tonight.'), me("I'll text Mia the holiday photos tonight too.", pl(true, MIA, TONIGHT))],
+  [me("I'll lend Jonas my drill on Saturday.", pl(true, JONAS, on(6))), me("I'll lend Jonas my ladder on Saturday as well.", pl(true, JONAS, on(6)))],
+  [me("I'll get Anna the receipts tomorrow.", pl(true, ANNA, TOMORROW)), me("Tell Anna I'll bring her the receipts tomorrow.", sendIt(ANNA, ['receipts'], null, null))],
+];
+
+function decidesPromises(): Scene[] {
+  const all = (lines: SceneLine[]) => lines.some((l) => l.expect.do === 'draft' && l.expect.send);
+  const make = (lines: SceneLine[], id: string, h: Half): Scene => ({ ...scene(id, 'promises', h, lines), ...(all(lines) ? { picked: 'all' as const } : {}) });
+  return [
+    ...DECIDES_PROMISES_TUNE.map((lines, i) => make(lines, `promises-decides${i * 2}`, 'tune')),
+    ...DECIDES_PROMISES_HELD.map((lines, i) => make(lines, `promises-decides${i * 2 + 1}`, 'held')),
+  ];
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -1388,4 +1468,7 @@ export const SCENES: Scene[] = [
   ...sends(),
   ...promises(),
   ...reply(),
+  ...decidesReply(),
+  ...decidesEdits(),
+  ...decidesPromises(),
 ];
