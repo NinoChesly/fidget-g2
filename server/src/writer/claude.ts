@@ -400,6 +400,9 @@ export function createWriter(opts: {
       const messages: unknown[] = [...(base.messages as unknown[])];
       // A reply to a new message nobody asked about: its message comes only after the line that names what it answers.
       const unasked = job.kind === 'reply' && job.arrived === true;
+      // Read once it has ended: a request offered the look tool may still end in a look, and its words then go; a reply nobody
+      // asked for shows nothing that is not its message.
+      const whole = looking || unasked;
       const sets = SET_REPLIES.filter((s) => s.asked(job));
       let shown = '';
       let looks = 0;
@@ -429,9 +432,12 @@ export function createWriter(opts: {
           }
         };
         const onText = (text: string) => {
+          if (whole) return;
           // What may still be a head line, or a note after a head value, is never in the body.
           const view = headed ? parse(text, false) : { heads: [], body: text };
           heads(view.heads);
+          // Nothing of a request before its first head line: what comes before one is never the message.
+          if (headed && view.heads.length === 0) return;
           // An answer that may still turn out to be "Not found.", "Skip." or "Nothing to send." is held back until it cannot.
           const now = streamed(job, view.body, sets);
           // A correction of his own is never shown as it streams: the answer comes whole, corrected.
@@ -449,7 +455,16 @@ export function createWriter(opts: {
         const view = headed ? parse(o.text, true, unasked) : { heads: [], body: o.text, lines: o.text.split('\n') };
         heads(view.heads);
         const calls = o.stop === 'tool_use' && looking ? toolUses(o.content) : [];
-        if (calls.length === 0) return read(o, view);
+        if (calls.length === 0) {
+          const result = read(o, view);
+          // Read whole, its words come once they are known to be the message, right before it.
+          if (whole && result.ok && result.text !== shown) {
+            shown = result.text;
+            onWords(result.text);
+          }
+          return result;
+        }
+        // A request that ends in a look shows none of its words: the message is written after the looks.
         // He looks: each call runs today's search of one chat, at most MAX_LOOKS for a message, and he goes on with what came back.
         const results = await Promise.all(calls.map(async (call) => {
           const input = lookInput(call.input);

@@ -129,7 +129,7 @@ describe('the writer', () => {
   });
 
   it('hands over the words as they grow', async () => {
-    const client = fakeClient([{ deltas: ['By the station', ' clock, at 17:40.'], stop: 'end_turn' }]);
+    const client = fakeClient([{ deltas: ['from: 2\nBy the station', ' clock, at 17:40.'], stop: 'end_turn' }]);
     const seen: string[] = [];
     await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(ASK, (s) => seen.push(s));
     expect(seen).toEqual(['By the station', 'By the station clock, at 17:40.']);
@@ -267,7 +267,7 @@ describe('the writer', () => {
     const seen: string[] = [];
     expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(TELL, (s) => seen.push(s))).toEqual({ ok: false, why: 'empty' });
     expect(seen).toEqual([]);
-    const words = fakeClient([{ deltas: ['Nothing', ' beats', ' pizza!'] }]);
+    const words = fakeClient([{ deltas: ['answers: none\nNothing', ' beats', ' pizza!'] }]);
     const shown: string[] = [];
     expect(await createWriter({ client: words, zone: 'UTC', hedgeMs: 0 }).write(TELL, (s) => shown.push(s))).toEqual({ ok: true, text: 'Nothing beats pizza!' });
     expect(shown).toEqual(['Nothing beats', 'Nothing beats pizza!']);
@@ -361,11 +361,11 @@ describe('the writer', () => {
     const seen: string[] = [];
     expect(await createWriter({ client: none, zone: 'UTC', hedgeMs: 0 }).write(ASK, (s) => seen.push(s))).toEqual({ ok: false, why: 'notfound' });
     expect(seen).toEqual([]);
-    const later = fakeClient([{ deltas: ['Not', ' yet', ' decided.'] }]);
+    const later = fakeClient([{ deltas: ['from: 2\nNot', ' yet', ' decided.'] }]);
     const words: string[] = [];
     expect(await createWriter({ client: later, zone: 'UTC', hedgeMs: 0 }).write(ASK, (s) => words.push(s))).toEqual({ ok: true, text: 'Not yet decided.' });
     expect(words).toEqual(['Not yet', 'Not yet decided.']);
-    const tell = fakeClient([{ deltas: ['Not', ' found.'] }]);
+    const tell = fakeClient([{ deltas: ['answers: none\nNot', ' found.'] }]);
     const told: string[] = [];
     await createWriter({ client: tell, zone: 'UTC', hedgeMs: 0 }).write(TELL, (s) => told.push(s));
     expect(told).toEqual(['Not found.']);   // "Not" may still have been the start of "Nothing to send."
@@ -402,7 +402,7 @@ describe('the writer', () => {
   });
 
   it('stops when the caller aborts', async () => {
-    const client = fakeClient([{ deltas: ['One', ' two', ' three.'], gapMs: 20 }]);
+    const client = fakeClient([{ deltas: ['from: 1\nOne', ' two', ' three.'], gapMs: 20 }]);
     const caller = new AbortController();
     const seen: string[] = [];
     const out = await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(ASK, (s) => { seen.push(s); caller.abort(); }, caller.signal);
@@ -905,7 +905,7 @@ describe('a reply he suggests', () => {
     const seen: string[] = [];
     expect(await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(REPLY, (s) => seen.push(s))).toEqual({ ok: false, why: 'empty' });
     expect(seen).toEqual([]);
-    const words = fakeClient([{ deltas: ['Stuck in traffic,', ' twenty minutes at least.'] }]);
+    const words = fakeClient([{ deltas: ['answers: 2\nStuck in traffic,', ' twenty minutes at least.'] }]);
     const shown: string[] = [];
     expect(await createWriter({ client: words, zone: 'UTC', hedgeMs: 0 }).write(REPLY, (s) => shown.push(s))).toEqual({ ok: true, text: 'Stuck in traffic, twenty minutes at least.' });
     expect(shown).toEqual(['Stuck in traffic,', 'Stuck in traffic, twenty minutes at least.']);
@@ -1043,7 +1043,7 @@ describe('a look in another chat', () => {
     expect(result).toEqual({ ok: true, text: "Yes, Sunday at six at Leo's place." });
     expect(looked).toEqual([['Leo Salminen', 'When is game night?']]);
     expect(got).toEqual([['answers', '1'], ['uses', 'L1']]);
-    expect(seen).toEqual(['Yes, Sunday at six', "Yes, Sunday at six at Leo's place."]);
+    expect(seen).toEqual(["Yes, Sunday at six at Leo's place."]);   // offered the tool, a request is read once it has ended
     expect(client.calls[0].params.tools).toEqual([expect.objectContaining({ name: 'look', eager_input_streaming: true })]);
     expect(client.calls[0].params.tool_choice).toEqual({ type: 'auto' });
     const second = client.calls[1].params.messages as { role: string; content: unknown }[];
