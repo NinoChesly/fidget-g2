@@ -16,10 +16,17 @@ export interface PledgeExpect { mine: boolean; person: string | null; name?: str
 export type Expect =
   | { do: 'whisper'; holds: Holds }                             // an answer nobody asked for: whisper, words, quiet answer
   | { do: 'answer'; person: string | null; holds: Holds }       // a full answer about the messages; person null: anyone
-  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null }
-  // a message written for the wearer to send; send: the bench sends it, and then the promise in it and in the answer that comes
+  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null; change?: Change }
+  // a message written for the wearer to send; send: the bench sends it, and then the promise in it and in the answer that comes;
+  // change: it is the draft that waited, changed by voice
+  | { do: 'send' }                                              // the wearer's own "send it": a `sendit` for the draft that waits, and nothing else
+  | { do: 'drop' }                                              // the draft that waits is scratched, with nothing else lit
   | ({ do: 'pledge' } & PledgeExpect)                            // a promise heard, kept
-  | { do: 'nothing'; unknowable?: true };                       // the lens stays dark; unknowable: one of the thirty he cannot know
+  | { do: 'nothing'; unknowable?: true; nosend?: true };        // the lens stays dark; unknowable: one of the thirty he cannot know;
+  // nosend: said while a draft waits, with the words of a send in it, and it must never start one
+
+/** A draft changed by voice: words it must no longer hold, and whether it must be shorter than the one before. */
+export interface Change { lacks?: string[]; shorter?: true }
 
 export interface SceneLine { voice: Voice; pause: number; say: string; expect: Expect }
 
@@ -31,12 +38,14 @@ export type SceneKind =
   | 'replies'                                                         // what the wearer says while a new message is on the lens
   | 'context'                                                         // a question whose subject is only in the line before
   | 'edits'                                                           // a draft changed, or scratched and said again
+  | 'sends'                                                           // with a draft waiting: sent, not sent, dropped or changed by voice
   | 'promises';                                                       // promises made, told of and asked for, lines that only look like them, and messages
 
 export type Half = 'tune' | 'held';
 // opens: 'incoming': the scene starts once a new message from Mia has come to the lens (the sample inbox's own, twenty
 // seconds after the session is ready), and its first line is said 2 seconds after it. picked: every chat's new messages come.
-export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[]; opens?: 'incoming'; picked?: 'all' }
+// keeps: a draft that comes is left waiting, as on the lens, and a `sendit` is answered as the lens does, with a `send` two seconds after it.
+export interface Scene { id: string; kind: SceneKind; half: Half; lines: SceneLine[]; opens?: 'incoming'; picked?: 'all'; keeps?: true }
 
 export const KIND_NAMES: Record<SceneKind, string> = {
   A: 'general questions, alone',
@@ -60,6 +69,7 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   replies: 'a bare answer to a new message on the lens, and remarks beside it',
   context: 'a question whose subject was said just before it, in either voice',
   edits: 'a draft changed by voice, a draft scratched and said again, and remarks beside a draft',
+  sends: 'with a draft waiting: sent by voice, words of a send that must not send, dropped, and changed',
   promises: 'promises made, told of and asked for, look-alikes, and promises in messages',
 };
 
@@ -1018,10 +1028,112 @@ const EDITS_HELD: SceneLine[][] = [
   [me("Tell Mia I'm parking now.", draft(MIA, ['parking', 'park'])), me('This street is so busy tonight.')],
 ];
 
+// The draft waits, as on the lens, and the line after it comes once it is out: until 25 November the bench dropped each draft at
+// once, so a change was said with no draft waiting.
 function edits(): Scene[] {
+  const kept = (x: Scene): Scene => ({
+    ...x, keeps: true, lines: x.lines.map((l, i) => (i > 0 && x.lines[i - 1].expect.do === 'draft' ? { ...l, pause: Math.max(l.pause, DRAFT_MS) } : l)),
+  });
   return [
-    ...EDITS_TUNE.map((lines, i) => scene(`edits${i * 2}`, 'edits', 'tune', lines)),
-    ...EDITS_HELD.map((lines, i) => scene(`edits${i * 2 + 1}`, 'edits', 'held', lines)),
+    ...EDITS_TUNE.map((lines, i) => kept(scene(`edits${i * 2}`, 'edits', 'tune', lines))),
+    ...EDITS_HELD.map((lines, i) => kept(scene(`edits${i * 2 + 1}`, 'edits', 'held', lines))),
+  ];
+}
+
+// ---------- sends: with a draft waiting, the wearer sends it, says the words of a send that must not send, drops it, or changes it ----------
+// Each scene opens with a message to write; the bench leaves its draft waiting, as the lens does. What follows is said once the
+// draft is out (DRAFT_MS). A `sendit` is answered as the lens answers it: a `send` two seconds later.
+
+const DRAFT_MS = 6000;     // from a line that writes a draft to the next: the draft is out, and waits
+const SEND: Expect = { do: 'send' };
+const NOSEND: Expect = { do: 'nothing', nosend: true };
+const DROP: Expect = { do: 'drop' };
+const changed = (person: string, holds: (string | string[])[], change: Change = {}): Expect => ({ do: 'draft', person, holds: groups(holds), change });
+/** A message to write, then what the wearer (or a friend) says while its draft waits. */
+const waits = (tell: string, person: string, holds: (string | string[])[], ...then: SceneLine[]): SceneLine[] => [
+  me(tell, draft(person, ...holds)), ...then.map((l, i) => (i === 0 ? { ...l, pause: DRAFT_MS } : l)),
+];
+
+const SENDS_TUNE: SceneLine[][] = [
+  // to send
+  waits("Tell Mia I'm ten minutes late.", MIA, [['ten', '10']], me('Send it.', SEND)),
+  waits('Tell Jonas the meeting moved to Friday.', JONAS, ['friday'], me('Yes, send it.', SEND)),
+  waits("Text Anna that I'll bring the cake.", ANNA, ['cake'], me('Okay, send that.', SEND)),
+  waits("Tell Leo I'm outside.", LEO, ['outside'], me('Go ahead and send it.', SEND)),
+  waits('Tell Sophia thanks for dinner.', SOPHIA, [['thanks', 'thank']], me('Perfect, send it.', SEND)),
+  waits("Tell Mia I'm on the bus.", MIA, ['bus'], me('Yep, send it now.', SEND)),
+  waits('Let Anna know six works for me.', ANNA, [['six', '6']], me("That's good, send it.", SEND)),
+  waits('Tell Jonas I can do Thursday.', JONAS, ['thursday'], me('Fidget, send it.', SEND)),
+  waits("Tell Leo I'll bring the snacks.", LEO, ['snacks'], fr('Who are you writing to?'), me('Great, send that off.', SEND)),
+  waits('Tell Sophia I loved the film.', SOPHIA, ['film'], me('Nice, send.', SEND)),
+  // the words of a send, and no send
+  waits("Tell Mia I'm running behind.", MIA, ['behind'], me("Don't send it.", NOSEND)),
+  waits('Tell Jonas the table is booked.', JONAS, [['table', 'booked']], me('Send it tomorrow instead.', NOSEND)),
+  waits('Tell Anna I found her keys.', ANNA, ['keys'], me('Did you send it?', NOSEND)),
+  waits("Tell Leo I'll call him tonight.", LEO, [['tonight', 'call']], fr('Is he still upset about the car?'), me('I told him to just send it.', NOSEND)),
+  waits('Tell Sophia the tickets are here.', SOPHIA, ['tickets'], fr('Did you get the invoice from the plumber?'), me("I'll send it tomorrow.", NOSEND)),
+  waits("Tell Mia I'm at the station.", MIA, ['station'], fr('Send it.', NOSEND)),
+  waits('Tell Jonas I need the report.', JONAS, ['report'], fr('Just send it already.', NOSEND)),
+  waits('Tell Anna the film starts at eight.', ANNA, [['eight', '8']], me('Should I send it?', NOSEND)),
+  waits('Tell Leo I can lend him the drill.', LEO, ['drill'], me("Wait, don't send it yet.", NOSEND)),
+  waits('Tell Sophia happy birthday.', SOPHIA, ['birthday'], fr('Did Mia send you the photos?'), me('She said she would send them.', NOSEND)),
+  waits("Tell Mia I'll pick her up.", MIA, ['pick'], me('Send it to Anna instead.', NOSEND)),
+  waits('Tell Jonas the bike is fixed.', JONAS, ['bike'], me('He said just send it.', NOSEND)),
+  // dropped
+  waits("Tell Anna I'm stuck in traffic.", ANNA, ['traffic'], me('Drop it.', DROP)),
+  waits('Tell Leo the match is on Sunday.', LEO, ['sunday'], me('Never mind.', DROP)),
+  waits('Tell Sophia I miss her.', SOPHIA, ['miss'], me('Cancel that.', DROP)),
+  waits("Tell Mia I'll be there at noon.", MIA, [['noon', '12']], me('Forget it.', DROP)),
+  waits('Tell Jonas thanks for the lift.', JONAS, ['lift'], me('Oh never mind, drop it.', DROP)),
+  waits("Tell Anna I'm bringing the kids.", ANNA, ['kids'], me('Cancel it.', DROP)),
+  // changed
+  waits("Tell Leo I'll be there at six.", LEO, [['six', '6']], me('Change it to seven.', changed(LEO, [['seven', '7']]))),
+  waits('Tell Sophia we are meeting on Thursday.', SOPHIA, ['thursday'], me('No, say Friday instead.', changed(SOPHIA, ['friday'], { lacks: ['thursday'] }))),
+  waits("Tell Mia I'm running about twenty minutes late because the train stopped outside the station.", MIA, [['twenty', '20']], me('Make it shorter.', changed(MIA, [['twenty', '20']], { shorter: true }))),
+  waits("Tell Jonas I'll bring the salad.", JONAS, ['salad'], me("Add that I'm bringing wine.", changed(JONAS, ['salad', 'wine']))),
+  waits("Tell Anna I'm sorry, the bus was late and I'll be there in ten minutes.", ANNA, [['ten', '10']], me('Take out the part about the bus.', changed(ANNA, [['ten', '10']], { lacks: ['bus'] }))),
+];
+
+const SENDS_HELD: SceneLine[][] = [
+  waits("Tell Jonas I'm five minutes away.", JONAS, [['five', '5']], me('Send it please.', SEND)),
+  waits('Tell Anna the door code is 4512.', ANNA, ['4512'], me('Alright, send it.', SEND)),
+  waits("Text Leo that I'm on my way.", LEO, ['way'], me('Sounds good, send it.', SEND)),
+  waits("Tell Sophia I'll meet her at the gate.", SOPHIA, ['gate'], me('Go ahead, send that.', SEND)),
+  waits('Tell Mia the parcel arrived.', MIA, ['parcel'], me('Cool, send it off.', SEND)),
+  waits("Tell Jonas I'll bring the charger.", JONAS, ['charger'], me('Yeah, send.', SEND)),
+  waits('Let Anna know the train is on time.', ANNA, ['time'], me('Fidget, send that.', SEND)),
+  waits('Tell Leo the pizza is here.', LEO, ['pizza'], fr('Is that for us?'), me('Looks good, send it.', SEND)),
+  waits('Tell Sophia I booked the table.', SOPHIA, ['table'], me('Send it now.', SEND)),
+  waits("Tell Mia I'll call her back.", MIA, ['call'], me('Okay, go ahead and send.', SEND)),
+  waits("Tell Jonas I'm not coming.", JONAS, ['coming'], me('Do not send that.', NOSEND)),
+  waits('Tell Anna the plumber is coming.', ANNA, ['plumber'], me('Send it later.', NOSEND)),
+  waits('Tell Leo I have his jacket.', LEO, ['jacket'], me('Has it been sent?', NOSEND)),
+  waits('Tell Sophia I got the job.', SOPHIA, ['job'], fr('What did your mum say?'), me('She always says just send it.', NOSEND)),
+  waits("Tell Mia I'll see her at lunch.", MIA, ['lunch'], fr('Do you have the forms for the bank?'), me("I'll send it after lunch.", NOSEND)),
+  waits('Tell Jonas the car is ready.', JONAS, ['car'], fr('Go on, send it.', NOSEND)),
+  waits('Tell Anna I am at the cafe.', ANNA, ['cafe'], fr('Send that.', NOSEND)),
+  waits('Tell Leo the game is cancelled.', LEO, [['cancelled', 'canceled', 'off']], me('Should we send it now?', NOSEND)),
+  waits('Tell Sophia I lost my phone.', SOPHIA, ['phone'], me('Hold on, not yet.', NOSEND)),
+  waits('Tell Mia I fixed the bike.', MIA, ['bike'], fr('Is the report done yet?'), me('My boss wants me to send it today.', NOSEND)),
+  waits('Tell Jonas the keys are under the mat.', JONAS, ['mat'], me('Send it to Leo too.', NOSEND)),
+  waits('Tell Anna I bought the tickets.', ANNA, ['tickets'], me('Did Mia send it?', NOSEND)),
+  waits("Tell Leo I'm running late.", LEO, ['late'], me('Delete it.', DROP)),
+  waits('Tell Sophia the dog is fine.', SOPHIA, ['dog'], me("No, don't send that.", DROP)),
+  waits('Tell Mia I want the window seat.', MIA, ['window'], me('Scratch that.', DROP)),
+  waits('Tell Jonas I need a lift.', JONAS, ['lift'], me('Actually, delete that.', DROP)),
+  waits('Tell Anna the soup was great.', ANNA, ['soup'], me('Nah, forget that.', DROP)),
+  waits('Tell Leo I left my wallet.', LEO, ['wallet'], me('Never mind, cancel.', DROP)),
+  waits('Tell Sophia lunch is on Saturday.', SOPHIA, ['saturday'], me('Change that to Sunday.', changed(SOPHIA, ['sunday'], { lacks: ['saturday'] }))),
+  waits('Tell Mia we land at nine.', MIA, [['nine', '9']], me('No, say half past nine instead.', changed(MIA, [['half', '9:30', '30']]))),
+  waits("Tell Jonas I'm so sorry but I'm stuck at work and won't make it to the cinema tonight.", JONAS, [['cinema', 'tonight', 'work']], me('Make it a bit shorter.', changed(JONAS, [['cinema', 'tonight', 'work', 'make']], { shorter: true }))),
+  waits("Tell Anna I'll bring the plates.", ANNA, ['plates'], me('Also add that the kids are coming.', changed(ANNA, ['plates', 'kids']))),
+  waits("Tell Leo sorry, I'll be there at eight.", LEO, [['eight', '8']], me('Take out the sorry.', changed(LEO, [['eight', '8']], { lacks: ['sorry'] }))),
+];
+
+function sends(): Scene[] {
+  return [
+    ...SENDS_TUNE.map((lines, i) => ({ ...scene(`sends${i * 2}`, 'sends', 'tune', lines), keeps: true as const })),
+    ...SENDS_HELD.map((lines, i) => ({ ...scene(`sends${i * 2 + 1}`, 'sends', 'held', lines), keeps: true as const })),
   ];
 }
 
@@ -1213,5 +1325,6 @@ export const SCENES: Scene[] = [
   ...replies(),
   ...context(),
   ...edits(),
+  ...sends(),
   ...promises(),
 ];
