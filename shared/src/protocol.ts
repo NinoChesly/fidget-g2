@@ -38,6 +38,8 @@ export interface Pledge {
 export interface Source { from: string; network: string; at: string; text: string; mine: boolean; thread: Bubble[]; hit: number }   // thread: up to four messages of the chat in time order; the source message is thread[hit]
 /** A message in someone else's chat that a draft took what it says from: shown with the draft, so the wearer sees where it came from. */
 export interface Used { from: string; network: string; at: string; text: string }
+/** For the bench only (SCORES): the session's rough place, and every temperature (°C) and sky the writer was given. */
+export interface LiveFacts { city: string | null; region: string | null; country: string | null; temps: number[]; words: string[] }
 /** Sample mode only, for scripts and the bench: one more new message from that sample chat, this long after `ready`. Ignored on an account. */
 export interface Arrive { chat: string; text: string; afterMs: number }
 
@@ -74,8 +76,9 @@ export type ServerEvent =
   | { t: 'pledge'; pledge: Pledge; quiet: boolean }   // a promise to keep; quiet: nobody spoke to him. With no `pledging` before it (from a message), it is kept with no card of its own
   | { t: 'wake' }                                 // his name alone: the lens does what a tap on a dark lens does, and who is waiting follows
   // the judge's scores for a line judged whole (his name, a request about messages, a question about the world, the same talk, a follow-up),
-  // null when not asked; only when the server's SCORES is 1, for the bench
-  | { t: 'judged'; named: number | null; for_fidget: number | null; answerable: number | null; same_talk: number | null; follows: number | null }
+  // null when not asked; only when the server's SCORES is 1, for the bench. live: the rough place and every temperature and sky the
+  // writer was given (live-answers), so the bench can check a live answer and that nothing in it was made up
+  | { t: 'judged'; named: number | null; for_fidget: number | null; answerable: number | null; same_talk: number | null; follows: number | null; live?: LiveFacts }
   // open a new session; this one is near its limits. carry: what the next session needs to follow on, opaque to the app,
   // which keeps it in memory only and gives it back once, in the hello of the session it opens in answer
   | { t: 'renew'; carry?: string };

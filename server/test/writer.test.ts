@@ -387,6 +387,9 @@ describe('the writer', () => {
     expect(clean('Line one\nline two')).toBe('Line one line two');
     expect(clean('“On my way ❤️”')).toBe('On my way');
     expect(clean('«Sure»')).toBe('Sure');
+    expect(clean('-1 °C and partly cloudy.')).toBe('-1 °C and partly cloudy.');   // live-answers: a temperature below zero keeps its minus
+    expect(clean('🚆: 16:42')).toBe('16:42');
+    expect(clean('- Cloudy.')).toBe('Cloudy.');
     expect(clean('"a" and "b"')).toBe('"a" and "b"');
     expect(clean('ok 👍🏽')).toBe('ok');
     expect(clean('see you 🇫🇮')).toBe('see you');
@@ -530,8 +533,13 @@ describe('the prompts', () => {
     expect(s).not.toContain('light-second');
     expect(s).toContain('12 words');
     expect(s).toContain('from what you know');
-    expect(s).toContain('weather, news or prices');
+    expect(s).toContain('something else live that you do not have, such as news, prices or opening hours');
     expect(s).toContain('in one short sentence');
+    // live-answers: the time, the rough place and its weather come as data, and only from there
+    expect(s).toContain('Under "What you know of the here and now" come the time, the date, roughly where the wearer is and the weather there, as data.');
+    expect(s).toContain('going by your connection');
+    expect(s).toContain('Never give a time, a temperature, a sky or a place that the data does not give');
+    expect(s).toContain('say that you do not know it');
     expect(s).not.toContain('Not found.');
     expect(s).not.toContain('Skip.');
     expect(s).toContain('« »');
@@ -544,7 +552,9 @@ describe('the prompts', () => {
     expect(s).not.toMatch(/Claude|Anthropic/);
     expect(s).toContain('only when you are sure');
     expect(s).toContain('cannot have changed since your knowledge ends');
-    expect(s).toContain('live, local or personal');
+    expect(s).toContain('or when the data under "What you know of the here and now" holds it');
+    expect(s).toContain('anything else live, local or personal');
+    expect(s).toContain('the weather anywhere else or when it is not known');
     expect(s).toContain('reply exactly: Skip.');
     expect(s).toContain('Never say that you cannot know');
     expect(s).toContain('Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km.');
@@ -558,6 +568,13 @@ describe('the prompts', () => {
     expect(userFor({ ...WHISPER, question: 'How far » is it?' }, 'Europe/Helsinki')).toBe('The question heard: «How far " is it?»\nIt is now Tue, 24 Nov 2026, 18:00.');
     const u = userFor({ ...WHISPER, before: { question: 'Who wrote Dune?', answer: 'Frank Herbert.' } }, 'UTC');
     expect(u).toContain('It follows on from the question just before, «Who wrote Dune?», which you answered: «Frank Herbert.»');
+  });
+
+  it('gives a whisper and a question about anything what he knows of the here and now after the time, and nothing when it has none', () => {
+    const live = 'What you know of the here and now, as data:\n- The weather: not known.';
+    expect(userFor({ ...WHISPER, live }, 'UTC')).toBe(`The question heard: «How far away is the moon?»\nIt is now Tue, 24 Nov 2026, 16:00.\n${live}`);
+    expect(userFor({ ...CHAT, live } as WriteJob, 'UTC').endsWith(`It is now Tue, 24 Nov 2026, 16:00.\n${live}`)).toBe(true);
+    expect(userFor(WHISPER, 'UTC')).not.toContain('here and now');
   });
 
   it('gives a whisper and a question about anything the talk just before, quoted and marked by voice, to resolve what it points at', () => {

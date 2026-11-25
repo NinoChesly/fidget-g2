@@ -4,6 +4,8 @@ import type { ServerEvent } from '@fidget/shared';
 import { AUDIO_REPORT_SECS, DRAFT_LIFE_MS, LENS_LIFE_MS, SESSION_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import { FOLLOW_MS } from '../src/engine/world';
 import { InboxError, type Delivery } from '../src/inbox/types';
+import type { Place } from '../src/live/place';
+import { MET_URL } from '../src/live/weather';
 import { keyterms, scribeUrl, type SocketLike } from '../src/stt/scribe';
 import {
   NAMES, NOW, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbox, settle,
@@ -46,6 +48,7 @@ const chunks = (sock: { sent: string[] }) => sock.sent.map((x) => JSON.parse(x) 
 
 type Line = { words: string[]; hold?: boolean };
 type Options = JevScript & InboxScript & {
+  place?: Place; met?: () => Response;   // live-answers: the rough place the session opened on, and the weather service's answer
   words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number; earlyCatch?: boolean; scores?: boolean;
   jevAllowed?: (tokens: number) => Promise<boolean>; audioAllowed?: (secs: number) => Promise<boolean>; hello?: boolean | string;
 } & { voiceSend?: boolean; confirm?: string };   // confirm: what the large model says of a line while a draft waits
@@ -65,7 +68,8 @@ async function sample(given: Options) {
   const script = { ...given };   // tests change the judge mid-way: each session gets its own copy
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
-  const fetch = jevFetch(script);
+  const met = script.met;
+  const fetch = jevFetch(script, met ? (async () => met()) as typeof globalThis.fetch : undefined);
   const anthropic = fakeAnthropic(script.lines ?? [{ words: script.words ?? [] }], () => script.confirm);
   const connect = fakeConnect();
   let inbox: RecordingInbox | null = null;
@@ -77,6 +81,7 @@ async function sample(given: Options) {
     jevAllowed: script.jevAllowed ?? (async () => true),
     ...(script.audioAllowed ? { audioAllowed: script.audioAllowed } : {}),
     ...(script.voiceSend !== undefined ? { voiceSend: script.voiceSend } : {}),
+    ...(script.place ? { place: script.place } : {}),
     makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
     connect, sttKey: 'ek_test', stt: STT,
   };
@@ -1010,6 +1015,39 @@ describe('what he answers, whoever asked', () => {
   const DARK_LINE = { for_fidget: 0.1, verb: 'none' as const, person: 'none' };
   const WORLD = { ...DARK_LINE, answerable: 0.9, same_talk: 0.9 };
   const whispers = (events: ServerEvent[]) => events.filter((e) => e.t === 'whisper' || (e.t === 'answer' && e.quiet));
+
+  // live-answers
+  it('tells the judge and a whisper\'s writer the rough place and the weather there, fetched as one more counted call', async () => {
+    const place: Place = { city: 'Wellington', region: 'Wellington Region', country: 'New Zealand', lat: -41.29, lon: 174.78 };
+    const step = (h: number) => ({
+      time: new Date(NOW.getTime() + h * 3_600_000).toISOString(),
+      data: { instant: { details: { air_temperature: 12, wind_speed: 3 } }, next_1_hours: { summary: { symbol_code: 'fog' }, details: { precipitation_amount: 0 } } },
+    });
+    const met = () => new Response(JSON.stringify({ properties: { timeseries: Array.from({ length: 40 }, (_, h) => step(h)) } }), { status: 200 });
+    const s = await sample({ judge: WORLD, words: ['12 °C and foggy.'], place, met, scores: true, callBudget: 3 });
+    await s.session.onText(heardSay('What is it like out there?', 'self'));
+    const judged = judgeCalls(s.fetch).at(-1)!;
+    expect(judged.state.live).toContain('the viewer is roughly in Wellington, Wellington Region, New Zealand, going by their connection');
+    expect(judged.state.live).toContain('12 °C and fog now');
+    const writer = s.anthropic.calls.at(-1) as { system: string; messages: { content: string }[] };
+    expect(writer.system).toBe(systemFor('whisper'));
+    expect(writer.messages[0].content).toContain('- Where they are, roughly, going by their connection: Wellington, Wellington Region, New Zealand. A city, not a street.');
+    expect(writer.messages[0].content).toContain('Now (18:00): 12 °C, fog, wind 3 m/s, dry this hour.');
+    expect(whispers(s.events).at(-1)).toMatchObject({ t: 'answer', text: '12 °C and foggy.', quiet: true });
+    expect(s.events.find((e) => e.t === 'judged')).toMatchObject({ live: { city: 'Wellington', country: 'New Zealand', temps: [12], words: ['fog', 'dry'] } });
+    // the weather was one counted call: with a budget of three (the weather, the judge, the writer), the session asks to renew,
+    // and what it hands over holds the talk and the answer shown, never the place or the forecast
+    const renew = s.events.at(-1)!;
+    expect(renew).toMatchObject({ t: 'renew' });
+    expect(JSON.stringify(renew)).not.toMatch(/Wellington|Zealand|174\.78|-41\.29|fog,/);
+  });
+
+  it('fetches no weather without a place, and the judge reads that he knows only the time', async () => {
+    const s = await sample({ judge: WORLD, words: ['Skip.'] });
+    await s.session.onText(heardSay('Is it cold outside?', 'self'));
+    expect(judgeCalls(s.fetch).at(-1)!.state.live).toBe('What the assistant knows of the here and now: only the time and date above. It does not know where the viewer is, nor the weather.');
+    expect(String(MET_URL)).toContain('api.met.no');
+  });
 
   it('another voice can do nothing but, at most, lead to an answer: no tell, no scratch that, no off the record, no wake, no reply', async () => {
     const s = await sample({ ...MIA_TELL, judge: DARK_LINE, hello: HELLO.replace('"picked":[]', '"picked":["s_mia"]') });

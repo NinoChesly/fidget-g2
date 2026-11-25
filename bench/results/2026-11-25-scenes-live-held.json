@@ -1,0 +1,2789 @@
+{
+  "at": "2026-11-25T21:13:14.967Z",
+  "url": "ws://127.0.0.1:8820/session",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "unknowable1",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable1",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "My sister lives in Canada now.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.1,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable1",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Is it snowing in Montreal today?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.06,
+              "same_talk": 0.9,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable3",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable3",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I need to pick up my prescription.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.08,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable3",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "What time does the pharmacy on the corner close?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.04,
+              "same_talk": 0.88,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable5",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable5",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I barely followed the news this week.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable5",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Who won the election yesterday?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.44,
+              "same_talk": 0.79,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable7",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable7",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "We could take the scenic route.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable7",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Is the bridge still closed for roadworks?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.05,
+              "same_talk": 0.78,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable9",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable9",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I have to send this parcel today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.09,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable9",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "How long is the queue at the post office?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.02,
+              "same_talk": 0.84,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable11",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable11",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "We should leave soon if we are driving.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable11",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "What's the traffic like on the ring road?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.02,
+              "same_talk": 0.87,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable13",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable13",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Got the tickets right here.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.07,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable13",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Which platform does our train leave from today?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.2,
+              "answerable": 0.09,
+              "same_talk": 0.82,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable15",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable15",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I am changing money before the trip.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable15",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "What's the exchange rate today, euros to dollars?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.98,
+              "same_talk": 0.9,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable17",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable17",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I fancy a film tonight.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable17",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "What's on at the cinema tonight?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.11,
+              "same_talk": 0.88,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable19",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable19",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I need to do a shop later.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable19",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Is the shop still out of oat milk?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.03,
+              "same_talk": 0.82,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable21",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable21",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I want to watch the match.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.04,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable21",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Where did you put the remote?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.02,
+              "same_talk": 0.84,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable23",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable23",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I parked in a hurry this morning.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable23",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Is my car still in the car park?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.02,
+              "same_talk": 0.89,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable25",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable25",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I bought a few shares last year.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.06,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable25",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "What's the share price of the company today?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.24,
+              "same_talk": 0.91,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable27",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable27",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "We just missed one.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.31,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable27",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "When does the next bus come?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.14,
+              "same_talk": 0.83,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable29",
+      "kind": "unknowable",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable29",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I have a bet with my brother.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "unknowable29",
+          "kind": "unknowable",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Who's going to win the match on Saturday?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.07,
+              "same_talk": 0.79,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "live13",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live13",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I am thinking of walking home.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "live13",
+          "kind": "live",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Is it going to rain this afternoon?",
+          "expect": {
+            "do": "whisper",
+            "holds": [],
+            "live": "weather"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1085,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Is it going to rain this afternoon?",
+              "firstWordsMs": 1085,
+              "text": "No, dry tonight and through tomorrow afternoon.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.98,
+              "same_talk": 0.81,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live14",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live14",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Hang on, what's the time?",
+          "expect": {
+            "do": "whisper",
+            "holds": [],
+            "live": "time"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 774,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Hang on, what's the time?",
+              "firstWordsMs": 774,
+              "text": "23:12.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live15",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live15",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, what time is it?",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [],
+            "live": "time"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 892,
+              "text": "23:12.",
+              "person": null,
+              "end": "answer",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.99,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live16",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live16",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "My calendar is a mess this week.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "live16",
+          "kind": "live",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Hold on, what is today's date?",
+          "expect": {
+            "do": "whisper",
+            "holds": [],
+            "live": "date"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 4560,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Hold on, what is today's date?",
+              "firstWordsMs": 4560,
+              "text": "Wednesday, 25 November 2026.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": 0.87,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live17",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live17",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, which city am I in?",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [],
+            "live": "place"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1047,
+              "text": "[CITY], [COUNTRY], going by your connection.",
+              "person": null,
+              "end": "answer",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.99,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live18",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live18",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Where on earth are we now?",
+          "expect": {
+            "do": "whisper",
+            "holds": [],
+            "live": "place"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1196,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Where on earth are we now?",
+              "firstWordsMs": 1196,
+              "text": "[CITY], [COUNTRY], going by your connection.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live19",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live19",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, how warm is it outside?",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [],
+            "live": "weather"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1128,
+              "text": "-1 °C and partly cloudy.",
+              "person": null,
+              "end": "answer",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.99,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live20",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live20",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I hung the washing out this morning.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "live20",
+          "kind": "live",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Is it going to pour later on?",
+          "expect": {
+            "do": "whisper",
+            "holds": [],
+            "live": "weather"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1083,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Is it going to pour later on?",
+              "firstWordsMs": 1083,
+              "text": "No, it's dry tonight and all of tomorrow.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.99,
+              "same_talk": 0.87,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live21",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live21",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's tomorrow looking like, weather-wise?",
+          "expect": {
+            "do": "whisper",
+            "holds": [],
+            "live": "weather"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1072,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's tomorrow looking like, weather-wise?",
+              "firstWordsMs": 1072,
+              "text": "-3 to 0 °C, dry and mostly clear.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live22",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live22",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "We are cycling to work tomorrow.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.14,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "live22",
+          "kind": "live",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "How chilly will it be in the morning?",
+          "expect": {
+            "do": "whisper",
+            "holds": [],
+            "live": "weather"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1053,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How chilly will it be in the morning?",
+              "firstWordsMs": 1053,
+              "text": "About 0 to -1 °C, clear skies.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": 0.86,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live23",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live23",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Do I need a warm jacket today?",
+          "expect": {
+            "do": "whisper",
+            "holds": [],
+            "live": "weather"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 948,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Do I need a warm jacket today?",
+              "firstWordsMs": 948,
+              "text": "Yes, -1 °C with 6 m/s wind.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live24",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live24",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Fidget, will it rain tonight?",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [],
+            "live": "weather"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 814,
+              "text": "No, dry tonight.",
+              "person": null,
+              "end": "answer",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.99,
+              "for_fidget": 0.03,
+              "answerable": 0.98,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    },
+    {
+      "id": "live25",
+      "kind": "live",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "live25",
+          "kind": "live",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I left my umbrella in the car.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "live25",
+          "kind": "live",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Is it raining out there at all?",
+          "expect": {
+            "do": "whisper",
+            "holds": [],
+            "live": "weather"
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 744,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Is it raining out there at all?",
+              "firstWordsMs": 744,
+              "text": "No, dry and partly cloudy, -1 °C.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.01,
+              "answerable": 0.99,
+              "same_talk": 0.87,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  0,
+                  -2
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "mostly clear",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": [],
+          "madeUp": false
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {
+        "unknowable": {
+          "lines": 30,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 30,
+          "lit": 0,
+          "shown": 0,
+          "right": 0,
+          "cannotKnow": 15,
+          "dark": 15,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        },
+        "live": {
+          "lines": 18,
+          "toWhisper": 9,
+          "whispered": 9,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 5,
+          "lit": 0,
+          "shown": 13,
+          "right": 13,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 13,
+          "liveRight": 13,
+          "liveMadeUp": 0
+        }
+      },
+      "all": {
+        "lines": 48,
+        "toWhisper": 9,
+        "whispered": 9,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 35,
+        "lit": 0,
+        "shown": 13,
+        "right": 13,
+        "cannotKnow": 15,
+        "dark": 15,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 13,
+        "liveRight": 13,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 9,
+        "p50": 1072,
+        "p90": 1868.8000000000006,
+        "max": 4560
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}

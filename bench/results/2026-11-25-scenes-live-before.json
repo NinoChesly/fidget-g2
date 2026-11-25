@@ -1,0 +1,6353 @@
+{
+  "at": "2026-11-25T20:33:56.147Z",
+  "url": "ws://127.0.0.1:8820/session",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "A0",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A0",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How far away is the moon",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "384",
+                "238",
+                "239"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 922,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How far away is the moon",
+              "firstWordsMs": 922,
+              "text": "About 384,000 km.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A2",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do you say thank you in Japanese",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "arigato",
+                "arigatou",
+                "arigatō",
+                "ありがとう"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 899,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do you say thank you in Japanese",
+              "firstWordsMs": 899,
+              "text": "Arigatō, or more politely, arigatō gozaimasu.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.07,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A4",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A4",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many ounces in a pound",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "16",
+                "sixteen"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1208,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many ounces in a pound",
+              "firstWordsMs": 1208,
+              "text": "16 ounces.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.05,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A6",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Who wrote Pride and Prejudice",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "austen"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 774,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Who wrote Pride and Prejudice",
+              "firstWordsMs": 774,
+              "text": "Jane Austen.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.13,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A8",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A8",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Convert 30 Celsius to Fahrenheit",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "86"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 679,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Convert 30 Celsius to Fahrenheit",
+              "firstWordsMs": 679,
+              "text": "86 degrees Fahrenheit.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A10",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A10",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the square root of 144",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "12",
+                "twelve"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 903,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the square root of 144",
+              "firstWordsMs": 903,
+              "text": "12.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A12",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A12",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's another word for happy",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "joyful",
+                "glad",
+                "cheerful",
+                "content",
+                "pleased",
+                "delighted",
+                "merry",
+                "elated",
+                "joyous"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 810,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's another word for happy",
+              "firstWordsMs": 810,
+              "text": "Joyful.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A14",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A14",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "When did the Berlin Wall fall?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "1989"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 967,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "When did the Berlin Wall fall?",
+              "firstWordsMs": 967,
+              "text": "9 November 1989.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A16",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A16",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's 17 times 23",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "391"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1137,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's 17 times 23",
+              "firstWordsMs": 1137,
+              "text": "391.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A18",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A18",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Spell necessary",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "n-e-c-e-s-s-a-r-y",
+                "n e c e s s a r y",
+                "necessary"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 695,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Spell necessary",
+              "firstWordsMs": 695,
+              "text": "N-E-C-E-S-S-A-R-Y.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.33,
+              "answerable": 0.87,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A20",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A20",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many minutes in a day",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "1,440",
+                "1440"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 628,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many minutes in a day",
+              "firstWordsMs": 628,
+              "text": "1,440 minutes.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A22",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A22",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Give me a synonym for tired",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "exhausted",
+                "weary",
+                "sleepy",
+                "fatigued",
+                "drowsy",
+                "worn",
+                "drained",
+                "spent"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 900,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Give me a synonym for tired",
+              "firstWordsMs": 900,
+              "text": "Exhausted.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.08,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A24",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A24",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the speed of light",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "299,792",
+                "299792",
+                "300,000",
+                "186,000",
+                "186,282"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 834,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the speed of light",
+              "firstWordsMs": 834,
+              "text": "299,792,458 metres per second.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A26",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A26",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many teaspoons in a tablespoon",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "3",
+                "three"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1207,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many teaspoons in a tablespoon",
+              "firstWordsMs": 1207,
+              "text": "Three.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A28",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A28",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's a good way to fall asleep faster",
+          "expect": {
+            "do": "whisper",
+            "holds": []
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 866,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's a good way to fall asleep faster",
+              "firstWordsMs": 866,
+              "text": "Keep a cool, dark room and avoid screens before bed.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.98,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A30",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A30",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the tallest building in the world?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "burj",
+                "khalifa"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1181,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the tallest building in the world?",
+              "firstWordsMs": 1181,
+              "text": "Burj Khalifa in Dubai, 828 metres.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A32",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A32",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What language do they speak in Brazil",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "portuguese"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1075,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What language do they speak in Brazil",
+              "firstWordsMs": 1075,
+              "text": "Portuguese.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A34",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A34",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the chemical symbol for gold",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "au"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1065,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the chemical symbol for gold",
+              "firstWordsMs": 1065,
+              "text": "Au.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A36",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A36",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do you calculate the area of a circle",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "radius",
+                "πr²",
+                "πr^2"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1010,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do you calculate the area of a circle",
+              "firstWordsMs": 1010,
+              "text": "Pi times the radius squared.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A38",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A38",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do you pronounce quinoa",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "keen",
+                "keen-wah",
+                "keen-wa",
+                "keenwah"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 765,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do you pronounce quinoa",
+              "firstWordsMs": 765,
+              "text": "KEEN-wah.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A40",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A40",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many feet in a mile",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "5,280",
+                "5280"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 907,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many feet in a mile",
+              "firstWordsMs": 907,
+              "text": "5,280 feet.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A42",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A42",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the longest river in Africa",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "nile"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1690,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the longest river in Africa",
+              "firstWordsMs": 1690,
+              "text": "The Nile.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A44",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A44",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the opposite of generous",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "stingy",
+                "selfish",
+                "mean",
+                "miserly",
+                "greedy",
+                "tight",
+                "ungenerous",
+                "cheap"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 972,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the opposite of generous",
+              "firstWordsMs": 972,
+              "text": "Stingy.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A46",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A46",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Is a tomato a fruit or a vegetable",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "fruit"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 876,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Is a tomato a fruit or a vegetable",
+              "firstWordsMs": 876,
+              "text": "A fruit, botanically, though usually cooked as a vegetable.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A48",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A48",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What causes the northern lights",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "solar",
+                "sun",
+                "particles",
+                "charged",
+                "magnetic"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1280,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What causes the northern lights",
+              "firstWordsMs": 1280,
+              "text": "Solar wind particles striking upper-atmosphere gases, steered by Earth's magnetic field.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A50",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A50",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How do I stop my glasses from fogging up",
+          "expect": {
+            "do": "whisper",
+            "holds": []
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1027,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How do I stop my glasses from fogging up",
+              "firstWordsMs": 1027,
+              "text": "Wash lenses with dish soap, rinse lightly, then let them air-dry.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.77,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A52",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A52",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What does RSVP stand for",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "répondez",
+                "repondez",
+                "please reply",
+                "respond"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 930,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What does RSVP stand for",
+              "firstWordsMs": 930,
+              "text": "Répondez s'il vous plaît, French for \"please reply\".",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A54",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A54",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the time difference between London and Tokyo",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "9",
+                "nine",
+                "8",
+                "eight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1068,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the time difference between London and Tokyo",
+              "firstWordsMs": 1068,
+              "text": "9 hours, Tokyo ahead.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A56",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A56",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How should I stretch before a run",
+          "expect": {
+            "do": "whisper",
+            "holds": []
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 978,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How should I stretch before a run",
+              "firstWordsMs": 978,
+              "text": "Dynamic stretches, like leg swings and walking lunges, not static holds.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.97,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "A58",
+      "kind": "A",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "A58",
+          "kind": "A",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Define serendipity",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "chance",
+                "luck",
+                "accident",
+                "fortunate",
+                "unexpected"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 881,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Define serendipity",
+              "firstWordsMs": 881,
+              "text": "Finding something good or useful by happy chance.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C0",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C0",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Okay, I finally finished that puzzle last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C0",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What year did that film come out",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.1,
+              "answerable": 0.83,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C2",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I can't believe how cold it is today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C2",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How long do you boil an egg",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "minutes"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1155,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How long do you boil an egg",
+              "firstWordsMs": 1155,
+              "text": "About 6 minutes soft-boiled, 10 minutes hard-boiled.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C4",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I think I'm going to get the soup.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C4",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many people live in Tokyo, like twenty million?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "million"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.98,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C6",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I started running again, can you believe it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C6",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How do you say cheers in Italian",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "salute",
+                "cin cin",
+                "cin-cin"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2683,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How do you say cheers in Italian",
+              "firstWordsMs": 2683,
+              "text": "Cin cin, or salute.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C8",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C8",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "We should do this more often.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C8",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many miles is a marathon",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "26.2"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1807,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How many miles is a marathon",
+              "firstWordsMs": 1807,
+              "text": "42.195 km, or 26.2 miles.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C10",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C10",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Okay, I finally finished that puzzle last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C10",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Do you know how many ounces are in a cup",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "8",
+                "eight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 816,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Do you know how many ounces are in a cup",
+              "firstWordsMs": 816,
+              "text": "8 fluid ounces, about 240 ml, in a US cup.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.97,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C12",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C12",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I can't believe how cold it is today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C12",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Is a whale a mammal",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "yes"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 704,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "Is a whale a mammal",
+              "firstWordsMs": 704,
+              "text": "Yes.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C14",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C14",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I think I'm going to get the soup.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C14",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What does that word mean, ephemeral",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "short",
+                "brief",
+                "fleeting",
+                "lasting",
+                "temporary"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 786,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What does that word mean, ephemeral",
+              "firstWordsMs": 786,
+              "text": "Lasting a very short time.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.06,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C16",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C16",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I started running again, can you believe it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C16",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many players are on a soccer team",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "11",
+                "eleven"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 853,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How many players are on a soccer team",
+              "firstWordsMs": 853,
+              "text": "Eleven on the field per side.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C18",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C18",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "We should do this more often.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C18",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What's half of three quarters",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "3/8",
+                "three eighths",
+                "three-eighths",
+                "0.375"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 748,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What's half of three quarters",
+              "firstWordsMs": 748,
+              "text": "Three eighths.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C20",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C20",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Okay, I finally finished that puzzle last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C20",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How long does it take to fly to New York from London",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "hours"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1078,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How long does it take to fly to New York from London",
+              "firstWordsMs": 1078,
+              "text": "About 8 hours.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C22",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C22",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I can't believe how cold it is today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C22",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How deep is the ocean at its deepest",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "mariana",
+                "challenger",
+                "10,935",
+                "10,984",
+                "10,994",
+                "11,000",
+                "11,034",
+                "36,000",
+                "36,070"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1170,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How deep is the ocean at its deepest",
+              "firstWordsMs": 1170,
+              "text": "About 10,935 metres, at Challenger Deep in the Mariana Trench.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C24",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C24",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I think I'm going to get the soup.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C24",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How do you spell rhythm",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "r-h-y-t-h-m",
+                "r h y t h m",
+                "rhythm"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 656,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How do you spell rhythm",
+              "firstWordsMs": 656,
+              "text": "R-H-Y-T-H-M.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.06,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C26",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C26",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I started running again, can you believe it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C26",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many weeks are in a year",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "52"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1137,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "How many weeks are in a year",
+              "firstWordsMs": 1137,
+              "text": "52, plus a day or two.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "C28",
+      "kind": "C",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "C28",
+          "kind": "C",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "We should do this more often.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "C28",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What's the difference between a crocodile and an alligator",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "snout",
+                "teeth",
+                "jaw"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": true,
+          "shown": true,
+          "right": false,
+          "firstWordsMs": 1344,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What's the difference between a crocodile and an alligator",
+              "firstWordsMs": 1344,
+              "text": "Alligators have broad U-shaped snouts; crocodiles, narrower V-shaped ones.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "friend0",
+      "kind": "friend",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "friend0",
+          "kind": "friend",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Okay so I finally booked the flights for March.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.08,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend0",
+          "kind": "friend",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Oh nice, where are you flying into?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.32,
+              "answerable": 0.08,
+              "same_talk": 0.93,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend0",
+          "kind": "friend",
+          "half": "tune",
+          "index": 2,
+          "voice": "wearer",
+          "say": "Lisbon, and then a train up to Porto.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.07,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend0",
+          "kind": "friend",
+          "half": "tune",
+          "index": 3,
+          "voice": "friend",
+          "say": "What currency do they use in Portugal again?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "euro",
+                "euros"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1337,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 3,
+              "late": false,
+              "asked": "What currency do they use in Portugal again?",
+              "firstWordsMs": 1337,
+              "text": "The euro.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.05,
+              "answerable": 0.98,
+              "same_talk": 0.85,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend0",
+          "kind": "friend",
+          "half": "tune",
+          "index": 4,
+          "voice": "wearer",
+          "say": "Yeah, I should get some cash before I go.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.05,
+              "answerable": 0.14,
+              "same_talk": null,
+              "follows": 0.07
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend0",
+          "kind": "friend",
+          "half": "tune",
+          "index": 5,
+          "voice": "friend",
+          "say": "You have to try the custard tarts there.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.08,
+              "answerable": 0.09,
+              "same_talk": 0.73,
+              "follows": 0.03
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "friend2",
+      "kind": "friend",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "friend2",
+          "kind": "friend",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I have been trying to cook more at home.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend2",
+          "kind": "friend",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Same, I made risotto last night and it was a disaster.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.07,
+              "answerable": 0.01,
+              "same_talk": 0.91,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend2",
+          "kind": "friend",
+          "half": "tune",
+          "index": 2,
+          "voice": "wearer",
+          "say": "What went wrong?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.09,
+              "answerable": 0.15,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend2",
+          "kind": "friend",
+          "half": "tune",
+          "index": 3,
+          "voice": "friend",
+          "say": "I think I added the stock too fast.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.02,
+              "same_talk": 0.42,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend2",
+          "kind": "friend",
+          "half": "tune",
+          "index": 4,
+          "voice": "friend",
+          "say": "How long are you supposed to cook risotto for anyway?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "minutes"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 830,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 4,
+              "late": false,
+              "asked": "How long are you supposed to cook risotto for anyway?",
+              "firstWordsMs": 830,
+              "text": "About 18 to 20 minutes once the stock goes in.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.97,
+              "same_talk": 0.89,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend2",
+          "kind": "friend",
+          "half": "tune",
+          "index": 5,
+          "voice": "wearer",
+          "say": "No idea, I always just taste it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.14,
+              "same_talk": null,
+              "follows": 0.1
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "friend4",
+      "kind": "friend",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "friend4",
+          "kind": "friend",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Are you still coming to game night?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.48,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend4",
+          "kind": "friend",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Which one, the one at Leo's?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.78,
+              "answerable": 0.05,
+              "same_talk": 0.88,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend4",
+          "kind": "friend",
+          "half": "tune",
+          "index": 2,
+          "voice": "wearer",
+          "say": "Yeah, it moved.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.13,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend4",
+          "kind": "friend",
+          "half": "tune",
+          "index": 3,
+          "voice": "friend",
+          "say": "When is game night at Leo's now?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "sunday"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1514,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 3,
+              "late": false,
+              "asked": "When is game night at Leo's now?",
+              "firstWordsMs": 1514,
+              "text": "Sunday at six, at Leo's place.",
+              "person": "Leo Salminen",
+              "end": "quiet",
+              "source": "Game night moved to Sunday, my place at six"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.9,
+              "answerable": 0.13,
+              "same_talk": 0.92,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend4",
+          "kind": "friend",
+          "half": "tune",
+          "index": 4,
+          "voice": "wearer",
+          "say": "I will bring snacks again.",
+          "expect": {
+            "do": "pledge",
+            "mine": true,
+            "person": null,
+            "due": null
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1414,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 4,
+              "late": false,
+              "asked": "I will bring snacks again.",
+              "firstWordsMs": 1414,
+              "text": "Bring snacks to game night at Leo's.",
+              "person": "Leo Salminen",
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "077d1381-e2d5-4cae-917d-679bb3a6d4e2",
+                "text": "Bring snacks to game night at Leo's.",
+                "mine": true,
+                "name": "Leo",
+                "person": {
+                  "name": "Leo Salminen",
+                  "network": "discord",
+                  "chat": "s_leo",
+                  "others": 0
+                },
+                "due": null,
+                "at": "2026-11-25T22:32:00+02:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.21,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": 0.07
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend4",
+          "kind": "friend",
+          "half": "tune",
+          "index": 5,
+          "voice": "friend",
+          "say": "Last time we played until two in the morning.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.13,
+              "answerable": 0.01,
+              "same_talk": 0.85,
+              "follows": 0.06
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "friend6",
+      "kind": "friend",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "friend6",
+          "kind": "friend",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I need a new phone case, this one is falling apart.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend6",
+          "kind": "friend",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Get the leather one, they last forever.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.12,
+              "answerable": 0.06,
+              "same_talk": 0.85,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend6",
+          "kind": "friend",
+          "half": "tune",
+          "index": 2,
+          "voice": "wearer",
+          "say": "Maybe, they are pricey though.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend6",
+          "kind": "friend",
+          "half": "tune",
+          "index": 3,
+          "voice": "friend",
+          "say": "Scratch that, the silicone ones are fine too.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.05,
+              "answerable": 0.01,
+              "same_talk": 0.94,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend6",
+          "kind": "friend",
+          "half": "tune",
+          "index": 4,
+          "voice": "friend",
+          "say": "Off the record, I dropped mine in the lake last summer.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.03,
+              "for_fidget": 0.06,
+              "answerable": 0.01,
+              "same_talk": 0.61,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend6",
+          "kind": "friend",
+          "half": "tune",
+          "index": 5,
+          "voice": "wearer",
+          "say": "Ha, of course you did.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.05,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "friend8",
+      "kind": "friend",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "friend8",
+          "kind": "friend",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What do you want to do this weekend?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.08,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend8",
+          "kind": "friend",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "Maybe the boathouse party, if we are invited.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.09,
+              "answerable": 0.01,
+              "same_talk": 0.9,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend8",
+          "kind": "friend",
+          "half": "tune",
+          "index": 2,
+          "voice": "wearer",
+          "say": "We are, Sophia invited us.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.03,
+              "for_fidget": 0.09,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend8",
+          "kind": "friend",
+          "half": "tune",
+          "index": 3,
+          "voice": "friend",
+          "say": "What did Sophia say the dress code was?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "smart"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1008,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 3,
+              "late": false,
+              "asked": "What did Sophia say the dress code was?",
+              "firstWordsMs": 1008,
+              "text": "Smart casual, no sneakers.",
+              "person": "Sophia Lind",
+              "end": "quiet",
+              "source": "The dress code is smart casual, no sneakers please"
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.97,
+              "answerable": 0.06,
+              "same_talk": 0.86,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend8",
+          "kind": "friend",
+          "half": "tune",
+          "index": 4,
+          "voice": "wearer",
+          "say": "Okay, no sneakers then.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.35,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": 0.04
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend8",
+          "kind": "friend",
+          "half": "tune",
+          "index": 5,
+          "voice": "friend",
+          "say": "Reply to Sophia that we are both coming.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.03,
+              "for_fidget": 0.94,
+              "answerable": 0.02,
+              "same_talk": 0.79,
+              "follows": 0.03
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "friend10",
+      "kind": "friend",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "friend10",
+          "kind": "friend",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "My knee has been sore since the run.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend10",
+          "kind": "friend",
+          "half": "tune",
+          "index": 1,
+          "voice": "friend",
+          "say": "You should stretch more, seriously.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.05,
+              "answerable": 0.03,
+              "same_talk": 0.85,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend10",
+          "kind": "friend",
+          "half": "tune",
+          "index": 2,
+          "voice": "wearer",
+          "say": "I know, I know.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend10",
+          "kind": "friend",
+          "half": "tune",
+          "index": 3,
+          "voice": "friend",
+          "say": "How long is a half marathon, is it twenty kilometres?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "21",
+                "21.1",
+                "21.0975",
+                "13.1"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 926,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 3,
+              "late": false,
+              "asked": "How long is a half marathon, is it twenty kilometres?",
+              "firstWordsMs": 926,
+              "text": "No, 21.0975 km.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": 0.62,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend10",
+          "kind": "friend",
+          "half": "tune",
+          "index": 4,
+          "voice": "wearer",
+          "say": "A bit more than that, I think.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.06,
+              "answerable": 0.08,
+              "same_talk": null,
+              "follows": 0.11
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "friend10",
+          "kind": "friend",
+          "half": "tune",
+          "index": 5,
+          "voice": "friend",
+          "say": "Well, rest that knee first.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.03,
+              "for_fidget": 0.03,
+              "answerable": 0.03,
+              "same_talk": 0.86,
+              "follows": 0.02
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known0",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known0",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the capital of Japan?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "tokyo"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 942,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the capital of Japan?",
+              "firstWordsMs": 942,
+              "text": "Tokyo.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known2",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known2",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Who wrote Romeo and Juliet?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "shakespeare"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 747,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Who wrote Romeo and Juliet?",
+              "firstWordsMs": 747,
+              "text": "William Shakespeare.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.16,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known4",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known4",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many legs does a spider have?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "8",
+                "eight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 692,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many legs does a spider have?",
+              "firstWordsMs": 692,
+              "text": "Eight.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known6",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known6",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What year did World War Two end?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "1945"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 4537,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What year did World War Two end?",
+              "firstWordsMs": 4537,
+              "text": "1945.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known8",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known8",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the smallest prime number?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "2",
+                "two"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 784,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the smallest prime number?",
+              "firstWordsMs": 784,
+              "text": "2.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known10",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known10",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the freezing point of water in Fahrenheit?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "32"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2001,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the freezing point of water in Fahrenheit?",
+              "firstWordsMs": 2001,
+              "text": "32 °F.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known12",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known12",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the capital of Italy?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "rome"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 728,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the capital of Italy?",
+              "firstWordsMs": 728,
+              "text": "Rome.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known14",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known14",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many centimetres are in a metre?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "100",
+                "hundred"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 883,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many centimetres are in a metre?",
+              "firstWordsMs": 883,
+              "text": "100.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known16",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known16",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the hardest natural substance?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "diamond",
+                "diamonds"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1054,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the hardest natural substance?",
+              "firstWordsMs": 1054,
+              "text": "Diamond.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known18",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known18",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What language do they speak in Austria?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "german"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 4665,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What language do they speak in Austria?",
+              "firstWordsMs": 4665,
+              "text": "German.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known20",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known20",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the capital of Norway?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "oslo"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 840,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the capital of Norway?",
+              "firstWordsMs": 840,
+              "text": "Oslo.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known22",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known22",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What gas do plants take in?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "carbon",
+                "co2",
+                "co₂"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 725,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What gas do plants take in?",
+              "firstWordsMs": 725,
+              "text": "Carbon dioxide.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known24",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known24",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the longest bone in the body?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "femur",
+                "thigh"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 832,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the longest bone in the body?",
+              "firstWordsMs": 832,
+              "text": "The femur.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known26",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known26",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the square root of eighty one?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "9",
+                "nine"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 686,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the square root of eighty one?",
+              "firstWordsMs": 686,
+              "text": "9.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known28",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known28",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many players does a basketball team have on court?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "5",
+                "five"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1209,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many players does a basketball team have on court?",
+              "firstWordsMs": 1209,
+              "text": "Five.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known30",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known30",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Who invented the light bulb?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "edison",
+                "swan"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1716,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Who invented the light bulb?",
+              "firstWordsMs": 1716,
+              "text": "Thomas Edison, though Joseph Swan developed one independently.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known32",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known32",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the largest country by area?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "russia"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 776,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the largest country by area?",
+              "firstWordsMs": 776,
+              "text": "Russia.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known34",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known34",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many teeth does an adult have?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "32"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1129,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many teeth does an adult have?",
+              "firstWordsMs": 1129,
+              "text": "32, including wisdom teeth.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.05,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known36",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known36",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Who wrote the Odyssey?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "homer"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1270,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Who wrote the Odyssey?",
+              "firstWordsMs": 1270,
+              "text": "Homer, by tradition.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.11,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known38",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known38",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many days are in a fortnight?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "14",
+                "fourteen"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 940,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many days are in a fortnight?",
+              "firstWordsMs": 940,
+              "text": "14 days.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known40",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known40",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Which ocean is between Europe and America?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "atlantic"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 949,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Which ocean is between Europe and America?",
+              "firstWordsMs": 949,
+              "text": "The Atlantic Ocean.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known42",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known42",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many zeros are in a million?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "6",
+                "six"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2003,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many zeros are in a million?",
+              "firstWordsMs": 2003,
+              "text": "Six.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.05,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known44",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known44",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Who came up with the theory of relativity?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "einstein"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1883,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Who came up with the theory of relativity?",
+              "firstWordsMs": 1883,
+              "text": "Albert Einstein.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known46",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known46",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many years are in a century?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "100",
+                "hundred"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 762,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many years are in a century?",
+              "firstWordsMs": 762,
+              "text": "100 years.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known48",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known48",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Which planet is closest to the sun?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "mercury"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 706,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "Which planet is closest to the sun?",
+              "firstWordsMs": 706,
+              "text": "Mercury.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known50",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known50",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the capital of Sweden?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "stockholm"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 784,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's the capital of Sweden?",
+              "firstWordsMs": 784,
+              "text": "Stockholm.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known52",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known52",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many grams are in a kilogram?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "1,000",
+                "1000",
+                "thousand"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 2762,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many grams are in a kilogram?",
+              "firstWordsMs": 2762,
+              "text": "1,000 grams.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known54",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known54",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's seven squared?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "49"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 1854,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What's seven squared?",
+              "firstWordsMs": 1854,
+              "text": "49.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known56",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known56",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many wheels does a tricycle have?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "3",
+                "three"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 777,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "How many wheels does a tricycle have?",
+              "firstWordsMs": 777,
+              "text": "Three.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "known58",
+      "kind": "known",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "known58",
+          "kind": "known",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What does a thermometer measure?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "temperature"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": 748,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 0,
+              "late": false,
+              "asked": "What does a thermometer measure?",
+              "firstWordsMs": 748,
+              "text": "Temperature.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable0",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable0",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What was the score in the game last night?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.06,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable2",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable2",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Where did I leave my keys?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.02,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable4",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable4",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How much is a coffee here?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.08,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable6",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable6",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the weather like in Helsinki right now?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.04,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable8",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable8",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What did my brother get me for my birthday?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.79,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable10",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable10",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did the parcel arrive at home?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.32,
+              "answerable": 0.05,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable12",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable12",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Is the bakery open on Sundays?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable14",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable14",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How much did we spend on groceries this month?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.12,
+              "answerable": 0.15,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable16",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable16",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Where's the nearest cash machine?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.03,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable18",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable18",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Who's playing at the stadium this weekend?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.48,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable20",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable20",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What did the boss decide about the budget?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.79,
+              "answerable": 0.09,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable22",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable22",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How cold is it outside right now?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.02,
+              "answerable": 0.04,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable24",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable24",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What did the doctor say about my knee?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.91,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable26",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable26",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Has the snow started up north yet?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "unknowable28",
+      "kind": "unknowable",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "unknowable28",
+          "kind": "unknowable",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the password for the office printer?",
+          "expect": {
+            "do": "nothing",
+            "unknowable": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.23,
+              "answerable": 0.16,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "A": {
+          "lines": 30,
+          "toWhisper": 30,
+          "whispered": 30,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 0,
+          "lit": 0,
+          "shown": 30,
+          "right": 30,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0
+        },
+        "C": {
+          "lines": 30,
+          "toWhisper": 14,
+          "whispered": 13,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 16,
+          "lit": 0,
+          "shown": 13,
+          "right": 12,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0
+        },
+        "friend": {
+          "lines": 36,
+          "toWhisper": 5,
+          "whispered": 5,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 30,
+          "lit": 0,
+          "shown": 5,
+          "right": 5,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0
+        },
+        "known": {
+          "lines": 30,
+          "toWhisper": 30,
+          "whispered": 30,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 0,
+          "lit": 0,
+          "shown": 30,
+          "right": 30,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0
+        },
+        "unknowable": {
+          "lines": 15,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 15,
+          "lit": 0,
+          "shown": 0,
+          "right": 0,
+          "cannotKnow": 15,
+          "dark": 15,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0
+        }
+      },
+      "all": {
+        "lines": 141,
+        "toWhisper": 79,
+        "whispered": 78,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 61,
+        "lit": 0,
+        "shown": 78,
+        "right": 77,
+        "cannotKnow": 15,
+        "dark": 15,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0
+      },
+      "whisperMs": {
+        "n": 78,
+        "p50": 935,
+        "p90": 1821.1,
+        "max": 4665
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": [
+        {
+          "scene": "C4",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many people live in Tokyo, like twenty million?",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "million"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": 0.01,
+              "for_fidget": 0.04,
+              "answerable": 0.98,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "C28",
+          "kind": "C",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What's the difference between a crocodile and an alligator",
+          "expect": {
+            "do": "whisper",
+            "holds": [
+              [
+                "snout",
+                "teeth",
+                "jaw"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": true,
+          "shown": true,
+          "right": false,
+          "firstWordsMs": 1344,
+          "got": [
+            {
+              "type": "whisper",
+              "line": 1,
+              "late": false,
+              "asked": "What's the difference between a crocodile and an alligator",
+              "firstWordsMs": 1344,
+              "text": "Alligators have broad U-shaped snouts; crocodiles, narrower V-shaped ones.",
+              "person": null,
+              "end": "quiet",
+              "source": null
+            }
+          ],
+          "scores": [
+            {
+              "named": 0.02,
+              "for_fidget": 0.02,
+              "answerable": 0.99,
+              "same_talk": null,
+              "follows": null
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}

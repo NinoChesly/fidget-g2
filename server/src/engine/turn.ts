@@ -16,6 +16,7 @@ import type { TalkLine, Voice } from './talk';
 import { againOf, makePledge, wirePerson } from './keep';
 import { dueLine } from './pledges';
 import { decide, near, type Signals } from './world';
+import type { LiveNow } from '../live/live';
 
 /** A message in someone else's chat that a draft took what it says from (the wire's `Used`). */
 
@@ -27,6 +28,7 @@ export interface TurnDeps {
   judged?: (scores: Scores) => void;   // the judge's scores, for each line judged whole
   pledges?: () => Pledge[];            // the open promises: for no doubles, the answers about them and the home card
   after?: (ms: number, fn: () => void) => () => void;   // a timer: fn runs after ms unless what it returns is called first
+  live?: () => Promise<LiveNow>;       // live-answers: what he knows of the here and now (the rough place, its weather), for the judge and the writer
 }
 
 /**
@@ -249,6 +251,7 @@ export class Turn {
   private suggesting = false;                              // he proposes the words: the wearer did not say them
   private openReply = 0;                                   // the judge's reading that the line asks him to reply and leaves the words to him
   private unasked = false;                                 // his reply to a new message that just came: nobody asked, so only its draft goes out
+  private liveNow: LiveNow | null = null;                  // live-answers: what he knew of the here and now when the line was judged
 
   readonly voice: Voice;                                   // whose voice the line is in
 
@@ -473,7 +476,9 @@ export class Turn {
       }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
     };
-    const state = lineState(line, this.deps.now(), this.deps.zone, lens, around);
+    this.liveNow = (await this.deps.live?.()) ?? null;   // live-answers: waits only for a session's first weather, at most 1.5 s
+    this.check();
+    const state = lineState(line, this.deps.now(), this.deps.zone, lens, around, this.liveNow?.judge);
     // A judge call can fail (seen twice in about a thousand lines). The wearer's line is asked once more; another voice's ends dark.
     const judging = this.deps.jev.ask(state, questions).catch((err: unknown) => {
       if (this.voice !== 'self' || this.cancelled || !(err instanceof JevError)) throw err;
@@ -490,6 +495,7 @@ export class Turn {
     this.deps.judged?.({
       named: noul(answers.named), for_fidget: noul(answers.for_fidget), answerable: noul(answers.answerable),
       same_talk: noul(answers.same_talk), follows: noul(answers.follows),
+      ...(this.liveNow?.bench ? { live: this.liveNow.bench } : {}),   // live-answers: for the bench only (SCORES)
     });
     if (after && (noul(answers.continues) ?? 0) >= BAR.judge) {
       // The line carries on the question taken just before it: the whole stretch is asked again.
@@ -787,9 +793,10 @@ export class Turn {
     this.emitCatch('ask');
     this.emit({ t: 'step', step: 'writing' });
     const kind = this.whispering ? 'whisper' : 'chat';
+    const live = this.liveNow ? { live: this.liveNow.writer } : {};   // live-answers: the time, the rough place and its weather, as data
     const result = await this.write(kind === 'whisper'
-      ? { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.talkJob() }
-      : { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(), ...this.talkJob() });
+      ? { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.talkJob(), ...live }
+      : { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(), ...this.talkJob(), ...live });
     if (!result.ok) return this.failed(result.why, null);
     this.answer(result.text, null, null, 'world', null);
     return { kind: 'answer', person: null };

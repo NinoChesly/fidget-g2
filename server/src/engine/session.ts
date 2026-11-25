@@ -16,6 +16,8 @@ import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
 import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type TurnEnd } from './turn';
 import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
+import { Live } from '../live/live';
+import type { Place } from '../live/place';
 
 export interface SessionDeps {
   anthropic: AnthropicLike; jevKey: string; fetch: typeof fetch;
@@ -37,6 +39,8 @@ export interface SessionDeps {
   voiceSend?: boolean;
   /** Whether a new message on the lens comes with the reply he suggests, when the chat or the talk holds one (false when left out; the server's SUGGEST_ON_ARRIVAL, "1" by default). */
   suggestOnArrival?: boolean;
+  /** live-answers: the wearer's rough place, from the connection the session opened on; the weather there is fetched for it. In memory only. */
+  place?: Place | null;
 }
 
 export const DRAFT_LIFE_MS = 60_000;
@@ -129,6 +133,9 @@ export class Session {
   private restTimer: unknown = null;
   private suggests = true;                           // the hello did not say suggest: false (the tour)
   private suggestion: Suggesting | null = null;      // the reply he suggests for the new message on the lens
+
+  // live-answers: the rough place and its weather, in memory only, for this session; never stored, logged or carried over
+  private live: Live | null = null;
 
   // speech to text: one stream per voice
   private voice: Voice = 'self';                     // whose voice the audio frames that come are in
@@ -240,6 +247,7 @@ export class Session {
   close(): void {
     if (this.closed) return;
     this.life.abort();
+    this.live?.close();   // live-answers
     this.arrivals.clear();
     this.closeEars();
     this.talk.clear();
@@ -292,6 +300,9 @@ export class Session {
     this.opening = true;
     try {
       const fetch = this.countedFetch();
+      // live-answers: the weather for the rough place is fetched beside the inbox's names, and every 30 minutes after.
+      const live = this.live ??= new Live({ place: this.deps.place ?? null, fetch, now: this.deps.now, set: (fn, ms) => this.timer(fn, ms), clear: (h) => this.untimer(h), signal: this.life.signal });
+      live.start();
       // What the session before handed over at its renewal: context only, read as data that is not trusted.
       const carried = m.carry === undefined ? null : readCarry(m.carry, this.deps.now().getTime());
       const kept = m.mode === 'sample' ? carried?.sample ?? null : null;
@@ -309,6 +320,7 @@ export class Session {
       this.turnDeps = {
         inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId, pledges: () => this.open,
         after: (ms, fn) => { const h = this.timer(fn, ms); return () => this.untimer(h); },
+        live: () => live.now(m.zone),   // live-answers
       };
       this.inbox = inbox;
       this.mode = m.mode;
@@ -1143,6 +1155,7 @@ export class Session {
     if (this.stopped || this.closed) return;
     this.stopped = true;
     this.life.abort();
+    this.live?.close();   // live-answers
     this.arrivals.clear();
     this.closeEars();
     this.clearWaits();

@@ -75,10 +75,21 @@ describe('the questions Fidget asks Jev', () => {
     expect(Object.keys(qs.person.criteria ?? {})).toEqual(['s_sophia', 'chat_sofia_1', 'none']);
   });
 
-  it('asks whether a line is a question about the world in general', () => {
+  it('asks whether a line is a question he can answer: about the world in general, or the part of the here and now the state says he knows', () => {
     const q = judgeQuestions(PEOPLE).answerable;
     expect(q.type).toBe('noul');
-    expect(q.instructions).toBe('Is the line a question or a request about the world in general, rather than about the speaker, the people around them or the here and now?');
+    expect(q.instructions).toBe('Is the line a question or a request the assistant can answer: about the world in general, or about the part of the here and now that the state says the assistant knows, rather than about the speaker, the people around them or the rest of the here and now?');
+    expect(q.criteria?.true).toContain('the time or the date, roughly where the viewer is, or the weather where they are');
+    expect(q.criteria?.false).toContain('the here and now that the state does not say the assistant knows, such as opening hours, scores, traffic, prices');
+    expect(q.criteria?.false).toContain('the weather somewhere else');
+  });
+
+  it('puts what he knows of the here and now in the line\'s state, right after the time, as given', () => {
+    const live = 'What the assistant knows of the here and now: only the time and date above.';
+    const state = lineState('What time is it?', new Date('2026-11-24T16:00:00Z'), 'UTC', null, undefined, live);
+    expect(Object.keys(state).slice(0, 4)).toEqual(['task', 'line', 'now', 'live']);
+    expect(state.live).toBe(live);
+    expect(lineState('What time is it?', new Date('2026-11-24T16:00:00Z'), 'UTC', null)).not.toHaveProperty('live');
   });
 
   it('asks whether a line belongs to the wearer\'s conversation only for another voice', () => {
