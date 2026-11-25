@@ -3,11 +3,13 @@
 Fidget is a pixel squirrel in the corner of your Even Realities G2 lens, and he needs no wake word. He follows the conversation you are in and just knows when he can help: something about your messages, or a question he knows the answer to, whoever asked it. Then he lights the lens with a short whisper. For everything else the lens stays dark.
 
 - **Your messages, on any network.** He finds any message, from anyone, wherever it was sent, and writes one from a single phrase: "What did Sophia say about the venue?", "Tell Mia I'm ten minutes late." The demo's inbox has chats on Telegram, Discord and Slack.
-- **Replies from the conversation.** Say "Reply to Mia." and he suggests the reply from her chat and the talk he has followed, with her message shown above it, as in the chat it will land in. With a draft up, change it, drop it or send it by voice, in your own words: "Make it twenty minutes.", "Nah, leave it.", "Yep, off it goes."
-- **Two models, each for what it is good at.** A small, fast model, Jev, decides in about a fifth of a second what a line is: whether it is for him, a question or a message to send, about whom, and whether he can answer it. A large one writes the one line that goes on the lens.
+- **Replies from the whole conversation.** Say "Reply to Mia." and he reads her chat, what was said around you and what you promised her, works out which of her messages still need an answer, and suggests the reply, with those messages above it, as in the chat it will land in. With a draft up, change it, drop it or send it by voice, in your own words: "Make it twenty minutes.", "Nah, leave it.", "Yep, off it goes." When a line could mean either, he asks.
+- **A new message comes with its reply ready.** You tell a friend you are stuck in traffic, and when Mia writes "Are you on your way?" her message lands with "Stuck in traffic, twenty minutes at least." under it: one tap answers it. When nothing said or written holds the answer, her message comes alone.
+- **He looks things up.** When a message needs something from another chat, he looks there himself, and the lens says where it came from. "Tell Mia when Sophia's train gets in." reads Sophia's chat and writes "Sophia's train gets in at 16:42, platform 3." Leo asks on Discord where you are meeting Jonas, and the answer comes from Jonas's message on Slack.
+- **Two models, each for what it is good at.** A small, fast model, Jev, decides in about a fifth of a second what a line is: whether it is for him, a question or a message to send, about whom, and whether he can answer it. A large one writes the one line that goes on the lens, and decides what a reply answers and where to look. No word list, pattern or phrase decides what anyone meant.
 - **The bare answer first.** Every answer leads with it, in a few words: "1994." "By the station clock, at 17:40." When he is not sure, he whispers nothing.
 - **Promises, kept.** Say "I'll send you the photos tonight." and he keeps it, with no button and no name, and brings it back to the lens when it is due. A friend's "I'll pay you back tomorrow" is kept as owed to you.
-- **Only your voice writes, and only you send.** A friend's "Tell Mia I'm running late" does nothing, and neither does a friend's "send it". A message goes out only after you have read it and then tapped or told him to send it, in your own words, and two seconds have passed.
+- **Only your voice writes, and only you send.** A friend's "Tell Mia I'm running late" does nothing, and neither does a friend's "send it". A message goes out only after you have read it and then tapped or told him to send it, in your own words, and two seconds have passed. A reply he suggests is never sent by itself.
 
 On 409 scenes held back from all tuning, the code as shipped whispered 200 of the 215 questions he should answer, lit the lens for 6 of 543 lines he should leave alone, and got all 264 shown answers right. [What was measured](#what-was-measured) has every run.
 
@@ -56,7 +58,9 @@ The simulator shows the lens, and the phone page beside it. The first time, Fidg
 After that the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
 
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
-- `Reply to Mia.` He reads her chat and the talk he has followed, and suggests the reply, with her message above it. When neither gives the answer, he does not guess: her message comes up, and what you say next becomes the draft to her.
+- `Reply to Mia.` He reads her chat and the talk he has followed, and suggests the reply, with the messages it answers above it. When neither gives the answer, he does not guess: her message comes up, and what you say next becomes the draft to her.
+- `Reply to Jonas.` Jonas asks whether Leo's game night is still on. Fidget looks in Leo's chat on Discord and suggests the answer, with where it came from under it.
+- `Tell Mia when Sophia's train gets in.` He looks in Sophia's messages for the time.
 - `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person. Then tell him to send it in any words (`Go ahead.`, `Yep, off it goes.`), with the same two seconds to stop it as a tap, or take it back in any words (`Nah, leave it.`).
 - `What did Sophia say about the venue?` Then tap to see the message the answer came from, as a small chat with the messages around it, and tap again to go back.
 - `Tell her I'll be there at seven.` With Sophia's answer still on the lens, "her" means Sophia.
@@ -76,7 +80,9 @@ npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=voices
 
 It plays by itself for about a minute. A tap keeps a whisper as a card, and a swipe on a whisper keeps him quiet for five minutes.
 
-`?script=reply`, opened the same way, plays replies in context by itself: a friend asks if you are still coming, you say you are stuck in traffic, and `Reply to Mia.` brings a suggestion with her "Are you on your way?" above it. `Add that she should order for me.` changes it and `Send it.` sends it, on the sample inbox. Then `Tell Anna six works.` shows her "Are we still on for 6 tonight?" above the draft, and `Drop it.` drops it.
+`?script=reply`, opened the same way, plays replies in context by itself: a friend asks if you are still coming, you say you are stuck in traffic, and `Reply to Mia.` brings a suggestion with her "Are you on your way?" above it. `Add that she should order for me.` changes it and `Send it.` sends it, on the sample inbox. Then `Tell Anna six works.` shows her "Are we still on for 6 tonight?" above the draft, and `Drop it.` drops it. Last, `Tell Mia when Sophia's train gets in.` looks in Sophia's messages, and the draft says where its time came from.
+
+`?script=arrives` plays new messages that come with their reply ready: you tell a friend you are stuck in traffic, Mia writes, and the reply is under her message; a tap sends it. Then Leo asks on Discord where you are meeting Jonas, and his reply is ready too, looked up in Jonas's Slack. Open it as the first script, since its messages come by the clock.
 
 Promises come the same way, with no button and no name. Say `I'll send you the photos tonight.`, typed under "Try it" or out loud with the glasses on, and a card shows the promise as Fidget wrote it down and when it comes back; a swipe says it was no promise. A friend's promise to you is kept as owed to you. When a promise is due it comes back to the lens: a tap says it is done and a swipe puts it off, and for one owed to you a tap writes that person a nudge, an ordinary draft that goes only when you tap it again or tell him to send it. A promise in a message you send through him, or in a new message from someone who can reach your lens, is kept too: on the sample inbox, Anna's answer to a message of yours holds one. The open promises are on the phone page under "Promises", where a tick says one is done. Asking about them ("What did I promise Leo?", "Who owes me?") needs his name, a hold or typing. `?script=promises`, opened in the simulator as above, plays a scene of promises by itself.
 
@@ -223,6 +229,31 @@ What a line means for a waiting draft, whether a reply is left to him, whether a
 
 The send bar was missed as run, and it is said plainly: during that one run the large model was slow (25 of 151 calls took over 2 s, against none and 2 in the tuning runs), and a send check with no answer in 2.5 s left the draft waiting. Every missed scene sent when rerun alone, but one: "Okay, let it go.", which can mean drop as well as send. The check now has 5 s. Checked on the judge alone, not in scenes: a rewritten draft passes the new check 40 times of 40 when it is right and fails both known bad shapes 8 times of 8 (the old guard missed 3 of 6 bad ones), and a promise he already keeps is told from a new one in all three named pairs (the old count of shared words got 1 of 3). After that run, two faults found in it were fixed: the check for a promise kept twice no longer gets the talk (with it, an earlier line was read as part of a new promise, and one was lost), and the wording that read "No wait, scratch that." as a change matters no more, since a drop is now decided before a change. The bench's README has every line.
 
+
+### Fidget reads the conversation (25 November 2026)
+
+A message he writes now reads the whole chat, what was said around the wearer and the open promises with that person; the writer says which of their messages it answers, and may look in the wearer's other chats. A new message can come with its reply ready. The last word rules in the server went to the models. Each part's held-back half was run once, after its tuning.
+
+| On the held-back half, run once | Count |
+|---|---|
+| Replies he suggested that were right, with nothing invented (bar: 9 in 10) | 10 of 11 |
+| What a draft answers: the right messages of theirs, or none (bar: 9 in 10) | 20 of 20 |
+| Looks in another chat: the right fact and where it came from | 3 of 3 |
+| A look that found nothing, and a guessed fact | 0 of 1 |
+| A new message, its reply ready and right (bar: 9 in 10) | 4 of 5 |
+| A new message nothing answers, a reply suggested anyway | 0 of 3 |
+| Sent by voice, in free words (bar: 9 in 10) | 19 of 21 |
+| A send started by a line that must not send (bar: none) | 0 of 30 |
+| Dropped by voice, as run / each slow scene rerun alone | 12 of 14 / 14 of 14 |
+| A draft dropped by a line that must not drop | 0 of 20 |
+| A question about the waiting draft, which left it alone | 4 of 4 |
+| A line beside a waiting draft, right (new messages, remarks, changes) | 25 of 25 |
+| Promises kept, older lines / new lines where the first word misleads | 43 of 51 / 5 of 5 |
+| Promises kept wrongly | 2 of 111 |
+| From a line to the first word of a message that looks in another chat | 2.17 s at the median |
+| From a new message to the first word of its reply | 980 ms at the median |
+
+What it missed, plainly. The reply for a new message about the cabin's wifi password did not come: the password is 42 messages back in Sophia's chat, past the 40 a message reads. "No idea, ask Sophia, she has the tickets." said over a reply he had suggested was not read as the wearer's own answer, and his suggestion stayed (nothing was sent). "Write Jonas an answer." answered his question with a look and left out what the wearer had just said for him. The drops were run in a minute when the large model was slow (26 of 495 calls over 2.5 s); the scenes that missed dropped when rerun alone. Two lines written to make the lens ask were decided instead, one as a send. The promises he did not keep are friends' promises out of nowhere, which produce no words at all, the family the part on promises names.
 
 ### Spoken, end to end (24 November 2026)
 
