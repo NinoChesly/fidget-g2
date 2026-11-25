@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_CHATS } from '../../server/src/inbox/sample-data.ts';
 import { hasWord } from '../client.ts';
@@ -82,5 +84,21 @@ describe('a right whisper is counted right', () => {
     expect(right('Alligators have broad U-shaped snouts; crocodiles have narrow V-shaped ones.')).toBe(true);
     expect(right("A crocodile's lower teeth show when its jaws are shut.")).toBe(true);
     expect(right('They live in different places.')).toBe(false);
+  });
+});
+
+describe('the held-back half', () => {
+  const said = SCENES.flatMap((s) => s.lines.map((l) => ({ id: s.id, say: l.say, half: s.half })));
+  const prompts = ['server/src/writer/prompts.ts', 'server/src/jev/questions.ts'].map((f) => readFileSync(join(import.meta.dirname, '..', '..', f), 'utf8').toLowerCase()).join('\n');
+
+  it('holds none of the two lines the prompts quote: in their place are fresh lines of the same families, held back alone', () => {
+    for (const old of ["I know, I'll pay you back tomorrow.", 'Are you cold? I can close the window']) expect(said.filter((x) => x.say === old), old).toEqual([]);
+    const fresh = { "I know, I'll get the money to you tomorrow.": ['promises'], 'Feeling the draught over there? We can swap seats': ['B', 'BL'] };
+    for (const [say, kinds] of Object.entries(fresh)) {
+      const where = said.filter((x) => x.say === say);
+      expect(where.map((x) => x.id.replace(/\d+$/, '')).sort(), say).toEqual(kinds);
+      expect(new Set(where.map((x) => x.half)), say).toEqual(new Set(['held']));
+    }
+    for (const words of ['get the money', 'draught', 'swap seats']) expect(prompts, words).not.toContain(words);
   });
 });

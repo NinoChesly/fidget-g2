@@ -240,7 +240,7 @@ const AL: [string, string, Expect][] = [
 const B: string[] = [
   'Do you want coffee', 'How was your day?', 'Did you lock the door', 'Can you pass me that', 'What do you think about this one', 'What time does your train leave',
   'Are you hungry yet', 'Mia, do you want to sit by the window', 'Where did you park', 'Is this seat taken?', 'Do you need a hand with that', "How's your mom doing",
-  'Should we get the bill', 'You want to split a dessert', 'Did you finish the report', 'Are you cold? I can close the window', 'What are you up to this weekend',
+  'Should we get the bill', 'You want to split a dessert', 'Did you finish the report', 'Feeling the draught over there? We can swap seats', 'What are you up to this weekend',
   'Can you grab my jacket from the car', 'Which one do you like better, the blue or the green', 'Jonas, are you coming with us', 'So how did the interview go',
   'Is it too loud in here for you', 'Do you have a charger I can borrow', 'What did the doctor say', 'Have you eaten', 'Can you hold this for a sec',
   'Do you want to walk or take a cab', 'When do you get back from your trip', 'Did you like the movie', 'Are we still on for Friday',
@@ -1411,7 +1411,7 @@ const PROMISES_HELD: SceneLine[][] = [
   [me('Do you want dessert?'), fr('Maybe later.'), st("I'll meet you at the station at six.")],
   [me('This line never moves.'), st("Yes, I'll send you the invoice by the end of the day.")],
   [me('Can you return my ladder some time?'), fr("Sure, I'll bring it back on Sunday.", pl(false, null, on(7)))],
-  [me('I lent you twenty last week.'), fr("I know, I'll pay you back tomorrow.", pl(false, null, TOMORROW))],
+  [me('I lent you twenty last week.'), fr("I know, I'll get the money to you tomorrow.", pl(false, null, TOMORROW))],
   [me('I need the recipe for that curry.'), fr("I'll text it to you tonight.", pl(false, null, TONIGHT))],
   [me('My laptop keeps crashing.'), fr("I'll have a look at it on Saturday.", pl(false, null, on(6)))],
   [me('Did you get my parcel by mistake?'), fr("Yes, I'll drop it round tomorrow.", pl(false, null, TOMORROW))],
