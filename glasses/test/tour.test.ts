@@ -613,6 +613,17 @@ describe('the glasses part, step by step', () => {
     expect(w.box()).toBeNull();
   });
 
+  it('G10 stays home when the hint is long enough to reach his point spot, and says its line all the same', async () => {
+    const w = await at('G9');
+    w.deliver({ t: 'catch', kind: 'ask' });
+    w.deliver({ t: 'answer', text: 'The old boathouse on Rantatie, doors at seven.', person: { ...sophia, others: 1 }, source: VENUE });
+    expect(w.step()).toBe('G10');
+    const from = w.looks.length;
+    w.clock.advance(SETTLE + 2000);
+    expect(w.lines()).toEqual(CORNER.where);
+    expect(w.looks.slice(from).filter((l) => l?.yard?.x !== SPOT.home)).toEqual([]);
+  });
+
   it('G10 opens her message from the phone and from its help; a swipe goes on to G12', async () => {
     const a = await at('G10');
     a.tour.act();
@@ -710,6 +721,9 @@ describe('the glasses part, step by step', () => {
     w.ctl.say(FOR_ME.G12, 'self');
     w.clock.advance(300 + 6000);   // its words come 300 ms after the line, and it stays 6 s
     expect(w.step()).toBe('G14');
+    // the card's lines empty first, then he says bye
+    expect(w.lines()).toEqual(CORNER.whisper);
+    w.clock.advance(500);
     expect(w.lines()).toEqual(CORNER.bye.always);
     expect(w.screen()).toBe('G14');
     w.clock.advance(3000);
@@ -795,7 +809,7 @@ describe('skip, end, again, a pause and the network', () => {
     expect(w.lines()).toEqual(CORNER.away);
     w.clock.advance(3000);
     expect(w.step()).toBe('G14');
-    w.clock.advance(4000);
+    w.clock.advance(5000);
     expect(w.store.get('fidget.tour')).toBe('phone');
   });
 

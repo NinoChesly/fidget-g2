@@ -338,6 +338,7 @@ describe('the tour frames', () => {
       { who: 'bound', frame: 2, dim: 0, x: 440, feet: 282, faces: 'text' },
     ]);
     expect(TOUR_FRAMES.hopOut.map((f) => f && f.x)).toEqual([536, 488, 441, 441, 393, 346]);
+    expect(TOUR_FRAMES.hopOut.map((f) => f && f.feet)).toEqual([282, 285, 282, 282, 285, 282]);
     expect(TOUR_FRAMES.hopHome.map((f) => f && f.x)).toEqual([346, 393, 441, 441, 488, 536]);
     // he leaves in two bounds; a third, wholly past the edge, would only repeat the empty yard
     expect(TOUR_FRAMES.leave).toEqual([
@@ -346,6 +347,17 @@ describe('the tour frames', () => {
       null,
     ]);
     expect(TOUR_FRAMES.peek).toEqual([{ who: 'stand', frame: 0, dim: 1, x: 566, feet: 282, faces: 'text' }]);
+  });
+
+  it('keep his ink below the speech box in its corner (y 146 to 210, from x 315) in every frame shown under it', async () => {
+    const under = [...TOUR_FRAMES.hopOut, ...TOUR_FRAMES.point, ...TOUR_FRAMES.hopHome, ...TOUR_FRAMES.idle, ...TOUR_FRAMES.hears,
+      ...TOUR_FRAMES.read, ...TOUR_FRAMES.sent, ...TOUR_FRAMES.idea, ...TOUR_FRAMES.bye, ...TOUR_FRAMES.woke];
+    for (const f of under) {
+      const pixels = await composeYard(art, f);
+      for (let y = YARD.y; y <= 210; y++) {
+        for (let x = 315; x < YARD.x + YARD.w; x++) expect(at(pixels, x, y), `${JSON.stringify(f)} at ${x}, ${y}`).toBe(0);
+      }
+    }
   });
 
   it('are all made by prewarm: each encodes, reads back to the same pixels, and is kept', async () => {

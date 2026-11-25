@@ -51,7 +51,7 @@ const SETTLE_POLL_MS = 100;
 const HELLO = { bound: 300, first: 1200, second: 3600, end: 6000 };
 // G3: the line, his bounds off, the box going out, the dark lens, its hint and his peek.
 const SIGHT = { leave: 2200, fade: 2900, step: 80, hint: 1500, peek: 6000 };
-const BYE = { fade: 3000, step: 150 };
+const BYE = { lines: 500, fade: 3500, step: 150 };   // the card's lines empty first, then he says bye
 
 const F = TOUR_FRAMES;
 const twice = <T>(list: readonly T[], n = PASSES): T[] => Array.from({ length: n }, () => list).flat();
@@ -289,16 +289,16 @@ export function createTour(host: TourHost): Tour {
         stand(null);
         frames(F.helloIn, BOUND_MS, HELLO.bound);
         at(HELLO.first, () => say(STAGE.hello, 'stage'));
-        passes(F.helloTalk, TALK_MS, HELLO.first, F.helloStand[0]);
+        passes(F.helloTalk, TALK_MS, HELLO.first, F.helloTalk[0]);
         at(HELLO.second, () => say(STAGE.talk, 'stage'));
-        passes(F.helloTalk, TALK_MS, HELLO.second, F.helloStand[0]);
+        passes(F.helloTalk, TALK_MS, HELLO.second, F.helloTalk[0]);
         at(HELLO.end, () => go('G3'));
         return;
       case 'G3': {
         host.put(blank());
         box = { place: 'stage', lines: STAGE.sight, level: 4 };
         stand(F.helloTalk[0]);
-        passes(F.helloTalk, TALK_MS, 0, F.helloStand[0]);
+        passes(F.helloTalk, TALK_MS, 0, F.helloTalk[0]);
         frames(F.leave, BOUND_MS, SIGHT.leave);
         at(SIGHT.fade, () => level(2));
         at(SIGHT.fade + SIGHT.step, () => level(0));
@@ -351,7 +351,9 @@ export function createTour(host: TourHost): Tour {
         stand(F.read[0]);
         whenSettled((c) => c.k === 'answer' && c.source !== null, () => {
           say(CORNER.where);
-          point();
+          // With another chat to swipe up to, the hint runs on under his point spot: he would stand on its words, so he stays home.
+          const c = host.card();
+          if (c.k === 'answer' && (c.person?.others ?? 0) === 0) point();
         });
         help(CORNER.shyTap, tap);
         return;
@@ -384,9 +386,8 @@ export function createTour(host: TourHost): Tour {
       case 'G14': {
         const c = host.card();
         if (c.k !== 'dark') host.put({ k: 'dark' });
-        say(CORNER.bye[host.listen()]);
-        stand(F.bye[0]);
-        passes(F.bye, WAVE_MS, 0, F.bye[0]);
+        at(BYE.lines, () => say(CORNER.bye[host.listen()]));
+        passes(F.bye, WAVE_MS, BYE.lines, F.bye[0]);
         at(BYE.fade, () => level(1));
         at(BYE.fade + BYE.step, () => level(0));
         frames(F.byeFade, BYE.step, BYE.fade + 2 * BYE.step);
