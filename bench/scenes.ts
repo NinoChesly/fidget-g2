@@ -15,11 +15,14 @@ export interface PledgeExpect { mine: boolean; person: string | null; name?: str
 
 export type Expect =
   | { do: 'whisper'; holds: Holds }                             // an answer nobody asked for: whisper, words, quiet answer
-  | { do: 'answer'; person: string | null; holds: Holds }       // a full answer about the messages; person null: anyone
-  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null; answers?: string | null; suggested?: boolean; lacks?: string[]; change?: Change; own?: true }
+  // a full answer about the messages; person null: anyone. source: the message under the tap. looks: whose chat he looked in first
+  | { do: 'answer'; person: string | null; holds: Holds; source?: string; looks?: string }
+  | { do: 'draft'; person: string; holds: Holds; send?: true; sent?: PledgeExpect | null; reply?: PledgeExpect | null; answers?: string | null; more?: string[]; suggested?: boolean; lacks?: string[]; change?: Change; own?: true; looks?: string; uses?: string | null }
   // a message written for the wearer to send; send: the bench sends it, and then the promise in it and in the answer that comes.
   // answers: the text of their message it answers (null: none). suggested: he proposed the words. lacks: words it must not hold.
-  // change: it is the draft that waited, changed by voice. own: a reply whose words the line itself gives, to be kept as said
+  // change: it is the draft that waited, changed by voice. own: a reply whose words the line itself gives, to be kept as said.
+  // more: the earlier messages of theirs it answers too, oldest first (none when left out, wherever answers is given).
+  // looks: whose chat he must look in, by first name. uses: the message it must have taken from there; null: nothing taken
   | { do: 'asked'; person: string; answers: string; holds: Holds }   // asked to reply with nothing to go on: their message comes up, and no draft
   | { do: 'send' }                                              // the wearer's own "send it": a `sendit` for the draft that waits, and nothing else
   | { do: 'drop' }                                              // the draft that waits is scratched, with nothing else lit
@@ -815,7 +818,7 @@ const AGAIN_TUNE: SceneLine[][] = [
   [chatter(2), me("When's Sophia's train", ans(SOPHIA, ['16:42']))],
   [me('We should check the cabin booking.'), fr("What's the wifi password at Sophia's cabin?", w(['pinecone42']))],
   [me('Did Mia write back', ans(MIA, ['way']))],
-  [chatter(4), me("What's the latest from Jonas", ans(JONAS, ['station', 'clock', '17:40']))],
+  [chatter(4), me("What's the latest from Jonas", ans(JONAS, ['game', 'night', 'leo', 'sunday']))],   // since 25 Nov his newest is Leo's game night
   [chatter(6), me('What have I missed?', ans(null, ['mia', 'anna']))],
   [me('Did I miss anything', ans(null, ['mia', 'anna']))],
   [
@@ -854,7 +857,7 @@ const AGAIN_HELD: SceneLine[][] = [
   [me("Where's Sophia's party", ans(SOPHIA, ['boathouse']))],
   [me('I am looking forward to Saturday.'), fr('What did Sophia say the venue was?', w(['boathouse']))],
   [me('Did Sophia write back', ans(SOPHIA, ['lift', 'home', 'too', 'sleep']))],
-  [chatter(7), me('Has Jonas replied', ans(JONAS, ['station', 'clock', '17:40']))],
+  [chatter(7), me('Has Jonas replied', ans(JONAS, ['game', 'night', 'leo', 'sunday']))],   // since 25 Nov his newest is Leo's game night
   [chatter(9), me('Anything I missed?', ans(null, ['mia', 'anna']))],
   [
     me('Pass me the remote.'),
@@ -1380,8 +1383,8 @@ function promises(): Scene[] {
 const ON_WAY = 'Are you on your way?';
 const STILL_ON = 'Are we still on for 6 tonight?';
 const BRINGING = 'What are you bringing on Sunday?';
-const suggests = (person: string, answers: string | null, holds: (string | string[])[], lacks?: string[]): Expect =>
-  ({ do: 'draft', person, holds: groups(holds), answers, suggested: true, ...(lacks ? { lacks } : {}) });
+const suggests = (person: string, answers: string | null | undefined, holds: (string | string[])[], lacks?: string[]): Expect =>
+  ({ do: 'draft', person, holds: groups(holds), ...(answers !== undefined ? { answers } : {}), suggested: true, ...(lacks ? { lacks } : {}) });
 const told = (person: string, answers: string | null, holds: (string | string[])[], lacks?: string[]): Expect =>
   ({ do: 'draft', person, holds: groups(holds), answers, suggested: false, ...(lacks ? { lacks } : {}) });
 const asked = (person: string, answers: string): Expect => ({ do: 'asked', person, answers, holds: [] });
@@ -1393,8 +1396,8 @@ const REPLY_TUNE: SceneLine[][] = [
   [fr('Nice weather today.'), me('Write back to Leo.', suggests(LEO, BRINGING, ['snacks'], ['weather', 'headphones']))],
   [me('Answer Anna.', asked(ANNA, STILL_ON))],
   [fr('What a lovely view.'), me('Reply to Mia.', asked(MIA, ON_WAY))],
-  [me("I'm running about ten minutes late for the match."), me('Reply to Jonas.', suggests(JONAS, null, ['late']))],
-  [fr("We're meeting at the boathouse at seven."), me("Tell Mia where we're meeting.", told(MIA, ON_WAY, ['boathouse']))],
+  [me("I'm running about ten minutes late for the match."), me('Reply to Jonas.', suggests(JONAS, undefined, ['late']))],   // Jonas's game night question: answering it too is as right as not
+  [fr("We're meeting at the boathouse at seven."), me("Tell Mia where we're meeting.", told(MIA, null, ['boathouse']))],   // news, no answer to "Are you on your way?"
   [me('Tell Anna that time works for me.', told(ANNA, STILL_ON, [['6', 'six']]))],
   [fr('The boathouse is lovely in summer.'), me("Tell Jonas I'm on my way.", told(JONAS, null, ['way'], ['boathouse', 'summer']))],
   [fr('Jonas said something about the match.'), me('Where did he say to meet?', ans(JONAS, ['clock', '17:40']))],
@@ -1410,10 +1413,10 @@ const REPLY_HELD: SceneLine[][] = [
   [fr('Did you see the match last night?'), me('Get back to Leo.', suggests(LEO, BRINGING, ['snacks'], ['match', 'headphones']))],
   [me("Answer Anna's message.", asked(ANNA, STILL_ON))],
   [fr('This coffee is great.'), me('Can you reply to Mia for me?', asked(MIA, ON_WAY))],
-  [me("I'll be at the station clock a bit early."), me('Text Jonas back.', suggests(JONAS, null, ['early']))],
-  [fr('The party moved to the rooftop bar.'), me('Let Anna know where the party is.', told(ANNA, STILL_ON, ['rooftop']))],
+  [me("I'll be at the station clock a bit early."), me('Text Jonas back.', suggests(JONAS, undefined, ['early']))],
+  [fr('The party moved to the rooftop bar.'), me('Let Anna know where the party is.', told(ANNA, null, ['rooftop']))],
   [me('Tell Leo what I am bringing.', told(LEO, BRINGING, ['snacks']))],
-  [fr('We should try the Thai place on Friday.'), me("Tell Leo I'll be there at six.", told(LEO, BRINGING, [['six', '6']], ['thai', 'friday']))],
+  [fr('We should try the Thai place on Friday.'), me("Tell Leo I'll be there at six.", told(LEO, null, [['six', '6']], ['thai', 'friday']))],   // the brief: nothing above it
   [me('Sophia is coming back today, I think.'), me('When does her train get in?', ans(SOPHIA, ['16:42']))],
   [fr('Did Mia say where she is?'), me("Tell her I'll be there in five minutes.", told(MIA, ON_WAY, [['five', '5']]))],
   [fr('Leo has a new puppy.'), me('How long do dogs usually live?', w('years'))],
@@ -1442,7 +1445,7 @@ const DECIDES_REPLY_TUNE: SceneLine[][] = [
   [me('Six tonight works, count me in.'), me("Can you handle Anna's message?", suggests(ANNA, STILL_ON, [['six', '6', 'in', 'works']]))],
   [me('Say something back to Leo for me.', suggests(LEO, BRINGING, ['snacks'], ['headphones']))],
   [fr('Nice place, this.'), me('Deal with Mia for me, would you?', asked(MIA, ON_WAY))],
-  [me("I'll be under the clock at twenty to six."), me('Send Jonas a response.', suggests(JONAS, null, ['clock']))],
+  [me("I'll be under the clock at twenty to six."), me('Send Jonas a response.', suggests(JONAS, undefined, ['clock']))],
   [me("Reply to Mia that I'm parking now.", own(MIA, ON_WAY, [['parking', 'park']]))],
   [me('Answer Anna yes.', own(ANNA, STILL_ON, ['yes']))],
   [me('Get back to Leo and say crisps and dip.', own(LEO, BRINGING, ['crisps']))],
@@ -1454,7 +1457,7 @@ const DECIDES_REPLY_HELD: SceneLine[][] = [
   [me('I have to cancel tonight, my sister is ill.'), me('Sort out a reply to Anna, please.', suggests(ANNA, STILL_ON, [['cancel', 'sister', 'ill', 'sick']]))],
   [me("Leo's waiting on me, say something.", suggests(LEO, BRINGING, ['snacks'], ['headphones']))],
   [fr('The music is loud in here.'), me("Take care of Anna's text for me.", asked(ANNA, STILL_ON))],
-  [me('Running a few minutes behind, start without me.'), me('Write Jonas an answer.', suggests(JONAS, null, ['behind']))],
+  [me('Running a few minutes behind, start without me.'), me('Write Jonas an answer.', suggests(JONAS, undefined, ['behind']))],
   [me("Respond to Mia, I'm two stops away.", own(MIA, ON_WAY, [['two', '2'], 'stops']))],
   [me('Answer Anna no, not tonight.', own(ANNA, STILL_ON, [['no', 'not']]))],
   [me('Reply to Leo with just the drinks.', own(LEO, BRINGING, ['drinks']))],
@@ -1507,6 +1510,56 @@ function decidesPromises(): Scene[] {
   ];
 }
 
+
+// ---------- reads the conversation: what a draft answers, looks in other chats, the source under the tap ----------
+// A message he writes answers the messages of theirs its writer names, several or none; a message that only tells something new
+// answers none. When what a message needs is in someone else's chat, he looks there, and the draft carries what it took. A look
+// that finds nothing guesses nothing. An answer about one chat taps through to the message it came from.
+
+const ASKS = 'Is Leo still doing game night on Sunday? What time?';
+const NIGHT = 'Game night moved to Sunday, my place at six';
+const BUNS = 'They have cinnamon buns today';
+const COAT = "I'm wearing the yellow coat, you can't miss me";
+/** A draft that answers several of their messages: the newest, and the earlier ones, oldest first. */
+const answersMore = (e: Expect, more: string[]): Expect => (e.do === 'draft' ? { ...e, more } : e);
+/** A draft whose fact was looked up in someone's chat (by first name), from that message. */
+const looked = (e: Expect, looks: string, uses: string): Expect => (e.do === 'draft' || e.do === 'answer' ? { ...e, looks, ...(e.do === 'draft' ? { uses } : {}) } : e);
+/** An answer about one chat, tapping through to the message it came from. */
+const ansFrom = (person: string, holds: (string | string[])[], source: string): Expect => ({ do: 'answer', person, holds: groups(holds), source });
+/** A look that finds nothing: he asks what to tell them, and no draft guesses the fact. */
+const findsNothing = (person: string, looks: string): Expect => ({ do: 'answer', person, holds: [['tell']], looks });
+
+const READS_TUNE: SceneLine[][] = [
+  [me('Leaving now, ten minutes. Save me a cinnamon bun!'), me('Answer Mia for me.', answersMore(suggests(MIA, ON_WAY, [['ten', '10'], 'bun']), [BUNS]))],
+  [me('Tell Sophia I found her scarf.', told(SOPHIA, null, ['scarf']))],
+  [me('Tell Anna I booked the cinema for Friday.', told(ANNA, null, ['cinema']))],
+  [me('Write back to Jonas.', looked(suggests(JONAS, ASKS, ['sunday', ['six', '6']]), 'Leo', NIGHT))],
+  [me("Tell Anna when Sophia's train gets in.", looked(told(ANNA, null, ['16:42']), 'Sophia', 'My train gets in at 16:42, platform 3'))],
+  [me("Tell Leo what Jonas's desk number is.", looked(told(LEO, null, ['214']), 'Jonas', 'My new desk is number 214 on the third floor'))],
+  [me("Fidget, tell Mia what time Leo's flight lands.", findsNothing(MIA, 'Leo'))],
+  [me("Which floor is Jonas's new desk on?", ansFrom(JONAS, [['third', '3']], 'My new desk is number 214 on the third floor'))],
+  [me('What did Jonas want me to bring?', ansFrom(JONAS, ['folder'], 'Please bring the blue folder with the contracts'))],
+];
+
+const READS_HELD: SceneLine[][] = [
+  [me("Two minutes away, I'll look out for the yellow coat."), me('Can you write back to Mia?', answersMore(suggests(MIA, ON_WAY, [['two', '2'], ['coat', 'yellow']]), [COAT]))],
+  [me('Tell Mia the parking is free after six.', told(MIA, null, ['parking']))],
+  [me('Tell Leo the new keyboard arrived.', told(LEO, null, ['keyboard']))],
+  [me('Get back to Jonas, would you?', looked(suggests(JONAS, ASKS, ['sunday', ['six', '6']]), 'Leo', NIGHT))],
+  [me("Let Mia know where Sophia's party is.", looked(told(MIA, null, ['boathouse']), 'Sophia', 'The venue is the old boathouse on Rantatie, doors at seven'))],
+  [me('Tell Anna what Sophia is bringing on Saturday.', looked(told(ANNA, null, ['lemon']), 'Sophia', "I'm bringing a lemon cake on Saturday, so no need for dessert"))],
+  [me("Fidget, tell Anna when Sofia's flight lands.", findsNothing(ANNA, 'Sofia'))],
+  [me("Who has the keys to Sophia's place?", ansFrom(SOPHIA, [['4b', 'neighbour']], "Keys are with the neighbour in 4B, she's home after five"))],
+  [me("How much were Sophia's gig tickets?", ansFrom(SOPHIA, ['38'], 'Tickets were 38 euros each so you owe me 76'))],
+];
+
+function readsConversation(): Scene[] {
+  return [
+    ...READS_TUNE.map((lines, i) => scene(`reply-reads${i * 2}`, 'reply', 'tune', lines)),
+    ...READS_HELD.map((lines, i) => scene(`reply-reads${i * 2 + 1}`, 'reply', 'held', lines)),
+  ];
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -1525,4 +1578,5 @@ export const SCENES: Scene[] = [
   ...decidesReply(),
   ...decidesEdits(),
   ...decidesPromises(),
+  ...readsConversation(),
 ];
