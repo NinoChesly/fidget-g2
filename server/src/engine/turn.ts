@@ -12,7 +12,7 @@ import {
 import type { WriteResult, Writer } from '../writer/claude';
 import type { PromptMessage, WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
-import { decide } from './world';
+import { decide, type Signals } from './world';
 
 /** The judge's scores for a line judged whole, for the bench. */
 export type Scores = Omit<Extract<ServerEvent, { t: 'judged' }>, 't'>;
@@ -295,10 +295,11 @@ export class Turn {
     const line = text.trim();
     const count = wordsOf(line).length;
     if (count === 0 || (count < 2 && !this.start.held && !onlyName(line))) return this.notForFidget();
-    if (this.voice === 'other' && onlyName(line)) return NOTHING;   // another voice never wakes him by name
     if (this.picking) await this.picking;
     this.check();
+    const around = this.start.around?.() ?? ALONE;
     if (onlyName(line)) {
+      if (decide(this.signals({}, around, false, true)).act !== 'wake') return NOTHING;
       this.emit({ t: 'wake' });
       return this.whoIsWaiting();
     }
@@ -328,7 +329,6 @@ export class Turn {
     const options = this.matched.length === 0 && lens ? [lens] : this.matched;
 
     const after = this.after;
-    const around = this.start.around?.() ?? ALONE;
     const questions = {
       ...judgeQuestions(options, { other: this.voice === 'other', before: around.before }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
@@ -352,16 +352,12 @@ export class Turn {
     }
 
     const chosen = this.choose(options, answers.person);
-    const act = decide({
-      answers, voice: this.voice, held: this.start.held, person: chosen !== null || this.matched.length > 0,
-      shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy, whisperAgoMs: around.whisperAgoMs,
-      follow: around.before ? (around.before.quiet ? 'whisper' : 'card') : null,
-    });
+    const act = decide(this.signals(answers, around, chosen !== null || this.matched.length > 0));
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
       return NOTHING;
     }
-    if (act.act === 'dark') return this.notForFidget();
+    if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
     if (act.act === 'command') return { kind: 'command', command: act.command };
     // A catch already on the lens keeps the line in the card.
     if (act.act !== 'tell' && act.quiet && !this.caught) {
@@ -383,6 +379,15 @@ export class Turn {
     }
     this.verb = verb;
     return this.deliver(person, verb);
+  }
+
+  /** The judge's answers and what the code knows, as the rule takes them. */
+  private signals(answers: Record<string, unknown>, around: Around, person: boolean, nameAlone = false): Signals {
+    return {
+      answers, voice: this.voice, held: this.start.held, nameAlone, person,
+      shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy, whisperAgoMs: around.whisperAgoMs,
+      follow: around.before ? (around.before.quiet ? 'whisper' : 'card') : null,
+    };
   }
 
   /** A line that follows on from the answer before it: asked of the same chat, the inbox, or what Fidget knows, with that question and answer. */

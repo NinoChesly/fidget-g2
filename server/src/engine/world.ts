@@ -16,6 +16,7 @@ export interface Signals {
   answers: Record<string, unknown>;
   voice: Voice;
   held: boolean;                       // held or typed
+  nameAlone: boolean;                  // the line is only his name, and the judge is not asked
   person: boolean;                     // the line names someone the inbox has, or the judge picked one
   shows: Shows;                        // what is on the lens; a whisper is an answer
   spokeAgoMs: number | null;           // since the wearer last said something; null when nothing of theirs is in the talk
@@ -28,6 +29,7 @@ export interface Signals {
 /** What a line becomes. quiet: a whisper. overheard: nobody spoke to him, so a line with no person to look in ends dark. */
 export type Act =
   | { act: 'dark' }
+  | { act: 'wake' }
   | { act: 'command'; command: 'scratch' | 'off_record' }
   | { act: 'tell'; overheard: boolean }
   | { act: 'messages'; about: 'fact' | 'summary' | 'inbox'; quiet: boolean; overheard: boolean }
@@ -57,6 +59,9 @@ export function decide(s: Signals): Act {
   const whisper = (act: Act): Act => (s.hushed || s.busy || (s.whisperAgoMs !== null && s.whisperAgoMs < WHISPER_GAP_MS) ? DARK : act);
   // 5: in the style of the answer before it.
   const followUp = (): Act => (s.follow === 'whisper' ? whisper({ act: 'follow', quiet: true }) : { act: 'follow', quiet: false });
+
+  // His name alone wakes him, as a tap on a dark lens does: in the wearer's voice only.
+  if (s.nameAlone) return s.voice === 'self' ? { act: 'wake' } : DARK;
 
   if (s.voice === 'self') {
     // 1: spoken to him, held, typed or by name: everything as today, in the full card.

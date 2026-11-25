@@ -24,7 +24,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
 /** A line overheard in the wearer's voice, with a dark lens and nothing going on. */
 function self(s: Scores = {}, over: Partial<Signals> = {}): Signals {
   return {
-    answers: answers(s), voice: 'self', held: false, person: false, shows: 'nothing', spokeAgoMs: null,
+    answers: answers(s), voice: 'self', held: false, nameAlone: false, person: false, shows: 'nothing', spokeAgoMs: null,
     hushed: false, busy: false, whisperAgoMs: null, follow: null, ...over,
   };
 }
@@ -58,6 +58,13 @@ describe('1. spoken to him: held, typed or by name, in the wearer\'s voice', () 
       expect(decide(s({ verb: 'tell', about: 'world' }, { person: true }))).toEqual({ act: 'tell', overheard: false });
       expect(decide(s({ verb: 'none' }))).toEqual(DARK);
     }
+  });
+
+  it('his name alone wakes him, in the wearer\'s voice only, whatever else is going on', () => {
+    expect(decide(self({}, { nameAlone: true }))).toEqual({ act: 'wake' });
+    expect(decide(self({}, { nameAlone: true, hushed: true, busy: true }))).toEqual({ act: 'wake' });
+    expect(decide(other({ named: 0.99 }, { nameAlone: true }))).toEqual(DARK);
+    expect(decide(other({ named: 0.99 }, { nameAlone: true, held: true, shows: 'answer' }))).toEqual(DARK);
   });
 
   it('is not hushed, rate limited or kept out of the way', () => {
@@ -202,7 +209,7 @@ describe('what another voice may do', () => {
     for (const verb of verbs) {
       for (const about of abouts) {
         for (const high of [0.1, 0.99]) {
-          for (const over of [{}, { held: true }, { person: true }, { follow: 'card' as const }, { follow: 'whisper' as const }, { shows: 'draft' as const }]) {
+          for (const over of [{}, { held: true }, { nameAlone: true }, { person: true }, { follow: 'card' as const }, { follow: 'whisper' as const }, { shows: 'draft' as const }]) {
             const act = decide(other({ verb, about, for_fidget: high, named: high, answerable: high, follows: high }, over));
             expect(['dark', 'world', 'messages', 'follow']).toContain(act.act);
             if (act.act === 'messages') expect(act).toMatchObject({ quiet: true, overheard: true });
