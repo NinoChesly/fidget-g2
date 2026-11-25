@@ -1,5 +1,5 @@
-// A session's life: how it opens when the wearer's inbox is down for a moment, and a card the wearer keeps. Fakes only:
-// nothing here touches the network.
+// A session's life: how it opens when the wearer's inbox is down for a moment, a card the wearer keeps, and the menu's Off
+// the record. Fakes only: nothing here touches the network.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
@@ -12,6 +12,8 @@ import { NOW, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbo
 
 const STT = { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 } as const;
 const say = (text: string) => JSON.stringify({ t: 'say', text });
+const heard = (text: string, who: 'self' | 'other' = 'self') => JSON.stringify({ t: 'say', text, heard: true, who });
+const RECORD_OFF = JSON.stringify({ t: 'record', off: true });
 const CHATS = { chats: [
   { id: 'chat_mia', network: 'telegram', name: 'Mia Korhonen', type: 'dm', last_message_at: '2026-11-24T15:00:00Z', is_archived: false, is_message_request: false },
   { id: 'chat_leo', network: 'discord', name: 'Leo Salminen', type: 'dm', last_message_at: '2026-11-23T10:00:00Z', is_archived: false, is_message_request: false },
@@ -244,5 +246,83 @@ describe('a card the wearer keeps', () => {
     await s.session.onText(say(ASKED));
     await flush();
     expect(await leoAt(s, t0)).toBe(8_000);
+  });
+});
+
+describe('the menu\'s Off the record', () => {
+  /** The events after the session said it went off the record. */
+  const afterOff = (events: ServerEvent[]) => events.slice(events.findIndex((e) => e.t === 'offrecord') + 1);
+
+  it('stops a whisper overheard just before: no whisper and no answer light the lens after it', async () => {
+    const s = await sampleSession({
+      judge: { for_fidget: 0.2, verb: 'none', person: 'none', answerable: 0.9 },
+      lines: { whisper: [{ words: ['1989.'], hold: true }] },
+    });
+    void s.session.onText(heard('What year did the Berlin wall fall?'));
+    await flush();
+    expect(s.calls('whisper')).toHaveLength(1);
+    await s.session.onText(RECORD_OFF);
+    s.anthropic.release();
+    await s.clock.advance(10_000);
+    expect(of(s.events, 'offrecord')).toEqual([{ t: 'offrecord', off: true }]);
+    expect(afterOff(s.events).filter((e) => e.t === 'whisper' || e.t === 'words' || e.t === 'answer')).toEqual([]);
+  });
+
+  it('stops an overheard question about someone\'s messages that is being written: no card answer after it', async () => {
+    const s = await sampleSession({
+      judge: { for_fidget: 0.9, verb: 'ask', person: 's_sophia' },
+      scan: { 'The wifi password at the cabin is pinecone42': 0.9 },
+      lines: { ask: [{ words: ['from: 2\nThe wifi password is pinecone42.'], hold: true }] },
+    });
+    void s.session.onText(heard('What did Sophia say the cabin wifi password is?'));
+    await flush();
+    expect(s.calls('ask')).toHaveLength(1);
+    await s.session.onText(RECORD_OFF);
+    s.anthropic.release();
+    await s.clock.advance(10_000);
+    expect(of(afterOff(s.events), 'answer')).toEqual([]);
+    expect(of(afterOff(s.events), 'words')).toEqual([]);
+  });
+
+  it('stops a typed question being answered too, as the spoken command does', async () => {
+    const s = await sampleSession({
+      judge: { for_fidget: 0.9, verb: 'ask', person: 's_sophia' },
+      scan: { 'The wifi password at the cabin is pinecone42': 0.9 },
+      lines: { ask: [{ words: ['from: 2\nThe wifi password is pinecone42.'], hold: true }] },
+    });
+    void s.session.onText(say('What did Sophia say the cabin wifi password is?'));
+    await flush();
+    await s.session.onText(RECORD_OFF);
+    s.anthropic.release();
+    await s.clock.advance(10_000);
+    expect(of(afterOff(s.events), 'answer')).toEqual([]);
+  });
+
+  it('control: a promise overheard the same way is dropped, as before', async () => {
+    const s = await sampleSession({
+      judge: { for_fidget: 0.2, verb: 'none', person: 'none', pledge: 0.9 },
+      lines: { pledge: [{ words: ['Send Leo the deck.\nwho: Leo\ndue: none\nowed: them'], hold: true }] },
+    });
+    void s.session.onText(heard('I will send Leo the deck tonight.'));
+    await flush();
+    await s.session.onText(RECORD_OFF);
+    s.anthropic.release();
+    await s.clock.advance(10_000);
+    expect(afterOff(s.events).filter((e) => e.t === 'pledging' || e.t === 'pledge')).toEqual([]);
+  });
+
+  it('stops nothing when it comes again off the record, as the app says it after every ready: a typed question is still answered', async () => {
+    const s = await sampleSession({
+      judge: { for_fidget: 0.9, verb: 'ask', person: 's_sophia' },
+      scan: { 'The wifi password at the cabin is pinecone42': 0.9 },
+      lines: { ask: [{ words: ['from: 2\nThe wifi password is pinecone42.'], hold: true }] },
+    });
+    await s.session.onText(RECORD_OFF);
+    void s.session.onText(say('What did Sophia say the cabin wifi password is?'));
+    await flush();
+    await s.session.onText(RECORD_OFF);
+    s.anthropic.release();
+    await flush();
+    expect(of(s.events, 'answer')).toEqual([expect.objectContaining({ text: 'The wifi password is pinecone42.' })]);
   });
 });

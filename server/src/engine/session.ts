@@ -183,6 +183,8 @@ export class Session {
       case 'other':
         return this.other();
       case 'record':
+        // Going off the record from the menu stops what is being worked on, as the spoken command does; said again, it stops nothing.
+        if (m.off && !this.offRecord) this.cancelAll();
         this.setOffRecord(m.off);
         return;
       case 'listen':
@@ -533,9 +535,13 @@ export class Session {
             return;
           }
         } else if (turn.quiet) {
-          // A whisper takes nothing over, and is dropped when something of the wearer's began while it was written.
-          // At its first event it stops an older whisper still being written: a newer one that ends in Skip. leaves the older be.
+          // A whisper takes nothing over, and is dropped when something of the wearer's began while it was written, and off the
+          // record. At its first event it stops an older whisper still being written: a newer one that ends in Skip. leaves the older be.
           // Another voice's whisper is dropped too while one of the wearer's is still being written.
+          if (this.offRecord) {
+            this.kill(turn);
+            return;
+          }
           if (e.t === 'whisper' && (this.inTheWay() || (turn.voice === 'other' && this.wearerWhispering(turn)))) {
             this.kill(turn);
             return;
