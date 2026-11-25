@@ -53,6 +53,8 @@ const CUTS_MAX = 3;                 // questions caught early in one stretch of 
 // Another voice gets no early catch and no check that a line carries on, so a pause inside its question must not end it.
 const OTHER_SILENCE_SECS = 0.7;
 const OPEN_MAX = 50;                 // the open promises held, as the phone keeps them
+// A whisper cannot show over a new message or his own card: when that card leaves within this long, the whisper waits for it.
+const COVER_WAIT_MS = 6_000;
 export const AUDIO_REPORT_SECS = 60;  // the sample inbox's audio is told to the meter in pieces this long
 const AUDIO_REPORT_BYTES = AUDIO_REPORT_SECS * 32_000;   // 16 kHz, 16-bit mono
 // However quiet, a session asks for a new one after this long, as it does when its calls run out.
@@ -417,27 +419,42 @@ export class Session {
   /**
    * Whether a whisper may start: not hushed, nothing in the way, and the lens dark or showing a whisper (the glasses ignore
    * one over anything else). At most one that counts for this voice starts in 3 seconds: the newest line inside them waits
-   * for their end, and a line that waited is dropped when a newer one comes.
+   * for their end, and a line that waited is dropped when a newer one comes. Over a card that leaves within COVER_WAIT_MS
+   * (a new message that came in a pause of the talk), the newest line waits for it to leave in the same way.
    */
   private async startWhisper(turn: Turn, who: Voice): Promise<boolean> {
     for (;;) {
       const ago = this.whisperAgo(who, this.deps.now().getTime());
       if (ago === null || ago >= WHISPER_GAP_MS) break;
-      this.gapLine?.wake();                            // an older line waiting is dropped at once
-      await new Promise<void>((resolve) => {
-        const timer = this.timer(resolve, WHISPER_GAP_MS - ago);
-        this.gapLine = { turn, wake: () => { this.untimer(timer); resolve(); } };
-      });
-      if (this.gapLine?.turn !== turn || this.dead.has(turn) || this.closed) return false;
-      this.gapLine = null;
+      if (!(await this.waitNewest(turn, WHISPER_GAP_MS - ago))) return false;
     }
+    const left = this.coveredFor();
+    if (left > 0 && left <= COVER_WAIT_MS && !(await this.waitNewest(turn, left))) return false;
     const now = this.deps.now().getTime();
-    const shows = this.shows();
-    const covered = shows === 'incoming' || (shows === 'answer' && this.shown?.kind !== 'whisper');
-    if (now < this.hushedUntil || this.inTheWay() || covered) return false;
+    if (now < this.hushedUntil || this.inTheWay() || this.coveredFor() > 0) return false;
     if (who === 'other' && this.wearerWhispering(null)) return false;
     this.whisperAt[who] = now;
     return true;
+  }
+
+  /** Waits this long as the newest line to be whispered: false when a newer one took its place, or it was stopped meanwhile. */
+  private async waitNewest(turn: Turn, ms: number): Promise<boolean> {
+    this.gapLine?.wake();                            // an older line waiting is dropped at once
+    await new Promise<void>((resolve) => {
+      const timer = this.timer(resolve, ms);
+      this.gapLine = { turn, wake: () => { this.untimer(timer); resolve(); } };
+    });
+    if (this.gapLine?.turn !== turn || this.dead.has(turn) || this.closed) return false;
+    this.gapLine = null;
+    return true;
+  }
+
+  /** How long until the card that keeps a whisper off the lens leaves (a new message, or his own answer); 0 when there is none. */
+  private coveredFor(): number {
+    const shows = this.shows();
+    const s = this.shown;
+    if (!s || !(shows === 'incoming' || (shows === 'answer' && s.kind !== 'whisper'))) return 0;
+    return s.at + s.ms - this.deps.now().getTime() + 1;
   }
 
   /** A whisper of the wearer's still being written, which another voice's never stops. */

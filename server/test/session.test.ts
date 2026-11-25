@@ -1445,10 +1445,10 @@ describe('after the finders', () => {
     const s = await sample({ judge: { ...DARK_LINE, about: 'world' }, lines: [{ words: ['Ridley Scott.'] }, { words: ['Eight.'] }] });
     await s.session.onText(say('Who directed Alien?'));
     s.script.judge = WORLD;
-    await s.clock.advance(8_999);                        // 8 s to read, and a second for the lens
+    await s.clock.advance(2_998);                        // 8 s to read, and a second for the lens: over 6 s of it left
     await s.session.heard('How many legs does a spider have?', true);
     expect(whispers(s.events)).toEqual([]);
-    await s.clock.advance(2);
+    await s.clock.advance(6_003);
     await s.session.heard('How many legs does a spider have?', true);
     expect(whispers(s.events)).toHaveLength(2);
   });
@@ -1636,5 +1636,57 @@ describe('a draft dropped by voice', () => {
     expect(s.events.slice(mark)).toEqual([]);
     await s.session.onText(send(d.id));
     expect(s.inboxSends).toHaveLength(1);
+  });
+});
+
+describe('a whisper beside a card that is leaving', () => {
+  const heardSay = (text: string, who: 'self' | 'other') => JSON.stringify({ t: 'say', text, heard: true, who });
+  const WORLD: JevScript['judge'] = { for_fidget: 0.1, verb: 'none', person: 'none', answerable: 0.95, same_talk: 0.9 };
+  const whispered = (events: ServerEvent[]) => events.filter((e) => e.t === 'whisper' || e.t === 'words' || (e.t === 'answer' && e.quiet));
+  // Seen in the scene of two voices: the sample's own new message came up in a pause of the talk, and the friend's "Like why is
+  // the sky blue?" said while its card was still up was dropped, since a whisper cannot show over it. Its card stands 9 s.
+  async function cardUp() {
+    const s = await sample({ judge: { for_fidget: 0.1, verb: 'none', person: 'none' }, words: ['Air scatters blue light most.'], hello: HELLO.replace('"picked":[]', '"picked":["s_mia"]') });
+    await s.clock.advance(20_000);
+    expect(s.events.at(-1)).toMatchObject({ t: 'incoming', person: { chat: 's_mia' } });
+    await s.session.onText(heardSay('Like what?', 'self'));
+    s.script.judge = WORLD;
+    return s;
+  }
+
+  it('waits for the card to leave when it leaves within 6 seconds, then whispers', async () => {
+    const s = await cardUp();
+    await s.clock.advance(4_000);   // 5 s of the card's 9 left
+    const mark = s.events.length;
+    const line = s.session.onText(heardSay('Like why is the sky blue?', 'other'));
+    await s.clock.advance(4_000);
+    expect(whispered(s.events.slice(mark))).toEqual([]);
+    await s.clock.advance(1_100);
+    await line;
+    expect(s.events.slice(mark)).toEqual([
+      { t: 'whisper', asked: 'Like why is the sky blue?' },
+      { t: 'words', text: 'Air scatters blue light most.' },
+      { t: 'answer', text: 'Air scatters blue light most.', person: null, source: null, quiet: true },
+    ]);
+  });
+
+  it('stays dark beside a card with longer to stand, as before', async () => {
+    const s = await cardUp();
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Like why is the sky blue?', 'other'));
+    await s.clock.advance(15_000);
+    expect(whispered(s.events.slice(mark))).toEqual([]);
+  });
+
+  it('a newer line to whisper takes the place of one that waits', async () => {
+    const s = await cardUp();
+    await s.clock.advance(4_000);
+    const mark = s.events.length;
+    const first = s.session.onText(heardSay('Like why is the sky blue?', 'other'));
+    await s.clock.advance(1_000);
+    const second = s.session.onText(heardSay('And why is grass green?', 'other'));
+    await s.clock.advance(6_000);
+    await Promise.all([first, second]);
+    expect(s.events.slice(mark).filter((e) => e.t === 'whisper')).toEqual([{ t: 'whisper', asked: 'And why is grass green?' }]);
   });
 });
