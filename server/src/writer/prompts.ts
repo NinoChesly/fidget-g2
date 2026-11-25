@@ -163,10 +163,13 @@ const PLEDGE_SYSTEM = [
 
 // Another voice's line is kept only as a promise owed to the wearer, and only when it is said to them: whether it is, the
 // writer reads from the line and the talk before it (the judge's same_talk only says it may be in the wearer's conversation).
+// A friend's "Tell Leo I will bring the snacks on Sunday." is said to the wearer and tied to the talk, but owed to Leo.
 const OTHER_VOICE = [
   'Keep this line only when it is said to the wearer, as a promise to the wearer or to the people with them.',
   'Reply exactly Skip. when it is said to somebody else: one side of a phone call (calling or ringing back, a goodbye, "love you", a name or a "Mum" for someone who is not there),',
   'a television, a radio, an advert or an announcement, strangers nearby talking among themselves, or the speaker\'s own plan or a promise to somebody who is not there, as in "I\'ll call my mum tonight" or "I promised my boss I\'d finish it".',
+  'A line that asks the wearer to tell, ask or remind somebody else something is a message for that person, passed through the wearer, as in "Tell Anna I\'ll drop the keys off tomorrow" or "Ask your mum if I can come on Sunday":',
+  'whatever it promises is owed to that person, not to the wearer, even when it is tied to the talk: reply exactly Skip.',
   'A promise to pass something on for the wearer, as in "I\'ll tell Sam you said hi", is to the wearer. When nothing shows that it is said to somebody else, it is said to the wearer.',
 ].join(' ');
 

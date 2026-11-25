@@ -676,6 +676,19 @@ describe('a promise in another voice: the writer says whether it was said to the
     expect(userFor({ ...HEARD, tie: true, from: 'message', to: 'Anna Virtanen', talk: [] }, 'UTC')).not.toContain(TIE);
   });
 
+  it('never keeps a line that asks the wearer to tell, ask or remind somebody else something, tied to the talk or not', () => {
+    // "Tell Leo I will bring the snacks on Sunday." is the friend's promise to Leo, passed through the wearer: nothing is owed to the wearer.
+    const RELAY = 'A line that asks the wearer to tell, ask or remind somebody else something is a message for that person, passed through the wearer';
+    for (const job of [HEARD, { ...HEARD, tie: true as const }]) {
+      const u = userFor(job, 'UTC');
+      expect(u).toContain(RELAY);
+      expect(u).toContain('whatever it promises is owed to that person, not to the wearer, even when it is tied to the talk: reply exactly Skip.');
+      expect(u).toContain("I'll tell Sam you said hi");
+      expect(u).not.toMatch(/\bAI\b|—/);
+    }
+    expect(userFor({ ...HEARD, voice: 'wearer' }, 'UTC')).not.toContain(RELAY);
+  });
+
   it('is not asked of the wearer\'s own line, nor of a message that came in', () => {
     expect(userFor({ ...HEARD, voice: 'wearer' }, 'UTC')).not.toContain(RULE);
     expect(userFor({ ...HEARD, from: 'message', to: 'Anna Virtanen', talk: [] }, 'UTC')).not.toContain(RULE);
