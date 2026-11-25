@@ -318,6 +318,56 @@ describe('runScript', () => {
   });
 });
 
+describe('the tour\'s steps', () => {
+  it('waits for the tour to reach a step, on the lens or on the phone, and presses the phone\'s buttons', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    let lens = 'G0';
+    let phone: string | null = 'P0';
+    const pressed: string[] = [];
+    fake.host.tour = () => ({ lens, phone });
+    fake.host.press = (b) => {
+      pressed.push(`${b} at ${clock.now()}`);
+      if (phone === 'P0') phone = 'P1';
+    };
+    const log: string[] = [];
+    let result: boolean | null = null;
+    void runScript([{ step: 'P0' }, { phone: 'act' }, { step: 'P1' }, { step: 'G1' }, { phone: 'second' }], fake.host, clock, (l) => log.push(l), 'tour').then((r) => (result = r));
+    await run(clock, 200);
+    expect(pressed).toHaveLength(1);
+    expect(result).toBeNull();
+    lens = 'G1';
+    await run(clock, 200);
+    expect(pressed.map((p) => p.split(' ')[0])).toEqual(['act', 'second']);
+    expect(Number(pressed[1].split(' ').at(-1))).toBeGreaterThanOrEqual(200);
+    expect(result).toBe(true);
+  });
+
+  it('fails a step the tour does not reach in 30 s, and a phone button with no phone', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    fake.host.tour = () => ({ lens: 'G5', phone: null });
+    const log: string[] = [];
+    void runScript([{ step: 'G6' }], fake.host, clock, (l) => log.push(l), 'tour');
+    await run(clock, 30_100, 100);
+    expect(log.at(-1)).toBe('fidget:script failed tour 1');
+    const bare = fakeHost(clock);
+    const log2: string[] = [];
+    await runScript([{ phone: 'act' }], bare.host, clock, (l) => log2.push(l), 'x');
+    expect(log2.at(-1)).toBe('fidget:script failed x 1');
+  });
+
+  it('begins a script while the tour\'s own card is up, as on a dark lens', async () => {
+    const clock = fakeClock();
+    const fake = fakeHost(clock);
+    fake.set({ k: 'tour', title: '', titleLevel: 2, words: '', wordsLevel: 2, hint: 'tap: start here' });
+    const log: string[] = [];
+    void playScripts(['one'], fake.host, clock, (l) => log.push(l), { one: [{ rest: 10 }] });
+    await run(clock, 2200, 50);
+    expect(log).toContain('fidget:script done one');
+  });
+});
+
 describe('playScripts', () => {
   it('waits for the server, plays the scripts in turn with the lens dark for 2 seconds before each, then says it is over', async () => {
     const clock = fakeClock();
@@ -373,9 +423,9 @@ describe('playScripts', () => {
     const fake = fakeHost(clock);
     fake.host.ready = () => false;
     const log: string[] = [];
-    void playScripts(['tour', 'voice'], fake.host, clock, (l) => log.push(l));
+    void playScripts(['shots', 'voice'], fake.host, clock, (l) => log.push(l));
     await run(clock, 30_200, 100);
-    expect(log).toEqual(['fidget:script failed tour 0', 'fidget:script failed voice 0', 'fidget:scripts over']);
+    expect(log).toEqual(['fidget:script failed shots 0', 'fidget:script failed voice 0', 'fidget:scripts over']);
   });
 });
 
@@ -428,13 +478,39 @@ describe('SCRIPTS', () => {
   const says = (steps: Step[]) => steps.flatMap((s) => ('say' in s ? [s.say] : []));
   const untils = (steps: Step[]) => steps.flatMap((s) => ('until' in s ? [s.until] : []));
 
-  it('tour is the shot list', () => {
-    expect(SCRIPTS.tour).toEqual([
+  it('shots is the shot list', () => {
+    expect(SCRIPTS.shots).toEqual([
       { say: "Tell Mia I'm ten minutes late." }, { until: 'draft' }, { rest: 2500 }, { tap: true }, { until: 'sent' }, { rest: 3500 },
       { say: 'What did Sophia say about the venue?' }, { until: 'answer' }, { rest: 3000 },
       { say: "Tell her I'll be there at seven." }, { until: 'draft' }, { rest: 2000 }, { swipe: true }, { until: 'gone' }, { rest: 3000 },
       { say: 'Where did Jonas say to meet?' }, { until: 'answer' }, { rest: 2500 }, { tap: true }, { until: 'source' }, { rest: 3000 },
     ]);
+  });
+
+  const steps = (steps: Step[]) => steps.flatMap((s) => ('step' in s ? [s.step] : []));
+  const GLASSES = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12', 'G14', 'off'];
+
+  it('tour walks the phone with its buttons, then every glasses step by gesture and typed line', () => {
+    const t = SCRIPTS.tour;
+    expect(steps(t)).toEqual(['P0', 'P1', 'P2', 'P3', 'P4', 'P5', ...GLASSES]);
+    expect(t.filter((s) => 'phone' in s)).toHaveLength(5);
+    expect(says(t)).toEqual(["Tell Mia I'm ten minutes late.", "Tell her I'm on my way, see you in ten!", 'What did Sophia say about the venue?', 'How far away is the moon?']);
+    expect(t.find((s) => 'say' in s && s.say === 'How far away is the moon?')).toEqual({ say: 'How far away is the moon?', heard: true, who: 'self' });
+    expect(t.filter((s) => 'tap' in s)).toHaveLength(6);
+  });
+
+  it('tour-phone walks it all with the phone\'s buttons and nothing else', () => {
+    const t = SCRIPTS['tour-phone'];
+    expect(t.some((s) => 'say' in s || 'tap' in s || 'swipe' in s || 'up' in s || 'hold' in s)).toBe(false);
+    expect(steps(t)).toEqual(['P0', 'P1', 'P2', 'P3', 'P4', 'P5', ...GLASSES]);
+    expect(t.filter((s) => 'phone' in s).length).toBeGreaterThanOrEqual(14);
+  });
+
+  it('tour-idle starts the glasses part from the phone and then does nothing at all: the help carries it to the end', () => {
+    const t = SCRIPTS['tour-idle'];
+    expect(t.some((s) => 'say' in s || 'tap' in s || 'swipe' in s || 'up' in s || 'hold' in s)).toBe(false);
+    expect(t.filter((s) => 'phone' in s)).toHaveLength(6);
+    expect(steps(t).slice(-GLASSES.length + 1)).toEqual(GLASSES.slice(1));
   });
 
   it('twenty says every bench line, then scratches a draft and goes off the record, and never taps', () => {

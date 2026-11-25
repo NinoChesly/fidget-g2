@@ -14,6 +14,7 @@ export interface PhoneActions {
   say(text: string, who?: 'self' | 'other'): void;   // with who: a line heard in that voice, as in a conversation
   setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void; setRecord(off: boolean): void;
   setPicked(picked: string[] | 'all'): void; clearTrail(): void;
+  again(): void;   // Fidget shows the app again, from the glasses part
 }
 
 const STATUS: Record<PhoneStatus, string> = {
@@ -330,9 +331,14 @@ export function mountPhone(
     el('ul', { class: 'fp-keeps' }, hears, ...KEEPS.map((line) => el('li', {}, line))),
   );
 
+  // The tour, once more: a quiet line at the very foot, for whoever wants to see it again.
+  const againButton = el('button', { class: 'fp-text-button fp-again', type: 'button' }, 'Show me around again');
+  againButton.addEventListener('click', () => actions.again());
+  const foot = el('footer', { class: 'fp-foot' }, againButton);
+
   // What he does comes first; what is set once sits lower, together; what he hears and keeps closes the page.
   const settings = el('div', { class: 'fp-settings' }, messages, listening, reach);
-  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, settings, keeps));
+  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, settings, keeps, foot));
   // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
   root.addEventListener('touchstart', () => undefined, { passive: true });
 

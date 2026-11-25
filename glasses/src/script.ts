@@ -5,6 +5,7 @@
 import type { Bubble, Person, Source } from '@fidget/shared';
 import { LINES, type Line } from '../../bench/lines';
 import type { Clock } from './clock';
+import { FOR_ME } from './tour-copy';
 import type { Card, Input, TrailEntry } from './types';
 
 export type Step =
@@ -13,7 +14,9 @@ export type Step =
   | { dark: number }                                                       // the lens stays dark this long, or the script fails
   | { tap: true } | { swipe: true } | { up: true } | { hold: boolean }   // input as the script; a swipe is a swipe down
   | { menu: number }                                                       // a menu item chosen, by its id
-  | { pick: string[] | 'all' };                                            // whose new messages may reach the lens
+  | { pick: string[] | 'all' }                                             // whose new messages may reach the lens
+  | { step: string }                                                       // the tour has reached this step, on the lens (G1 to G14, off) or on the phone (P0 to P5)
+  | { phone: 'act' | 'second' | 'end' };                                   // a button of the tour's phone screens: the yellow one, the text one under it, Skip or End tour
 
 /** What a script drives: the controller, the stage's settled() and the ears. */
 export interface ScriptHost {
@@ -24,6 +27,8 @@ export interface ScriptHost {
   card(): Card;
   settled(): boolean;
   speak(id: string): Promise<void>;   // a fixture from bench/fixtures, played to the ears as the wearer's voice
+  tour?(): { lens: string; phone: string | null };   // where the tour is; only a script with a tour can wait for its steps
+  press?(button: 'act' | 'second' | 'end'): void;   // a button of the tour's phone screens, pressed
 }
 
 /** What a run of several scripts also needs: whether the server is ready, and the record. */
@@ -303,9 +308,39 @@ function gallery(): Step[] {
   ];
 }
 
+// The tour, from the first phone screen to the dark lens. The phone part can only be walked with the phone's buttons;
+// on the glasses `tour` does every step as a wearer would, by gesture and typed line (the last one overheard, so it is
+// whispered), `tour-phone` only with the phone's buttons, and `tour-idle` does nothing at all once the glasses part has
+// begun, so the help of each step carries it to the end.
+const at = (step: string): Step => ({ step });
+const press = (button: 'act' | 'second' | 'end' = 'act'): Step => ({ phone: button });
+const READ_MS = 1800;   // a phone screen, read before its button
+const phonePart: Step[] = ['P0', 'P1', 'P2', 'P3', 'P4'].flatMap((p): Step[] => [at(p), { rest: READ_MS }, press()]);
+const tourWalk: Step[] = [
+  ...phonePart, at('P5'), { rest: READ_MS },
+  at('G1'), { rest: 1500 }, { tap: true }, at('G2'), at('G3'), { rest: 5000 }, { tap: true }, at('G4'), at('G5'), { rest: 2500 },
+  { say: "Tell Mia I'm ten minutes late." }, at('G6'), { until: 'draft' }, { rest: 2500 }, { tap: true }, { until: 'sent' }, at('G7'),
+  at('G8'), { rest: 3000 }, { say: FOR_ME.G8 }, at('G8b'), { until: 'draft' }, { rest: 2000 }, { tap: true }, { until: 'sent' },
+  at('G9'), { rest: 2500 }, { say: 'What did Sophia say about the venue?' }, at('G10'), { rest: 3000 }, { tap: true }, at('G11'), { rest: 3000 }, { tap: true },
+  at('G12'), { rest: 2500 }, { say: 'How far away is the moon?', heard: true, who: 'self' }, { until: 'whisper' }, at('G14'), at('off'),
+];
+const tourPhone: Step[] = [
+  ...phonePart, at('P5'), at('G1'), { rest: READ_MS }, press(),
+  at('G2'), at('G3'), { rest: 5000 }, press(), at('G4'), at('G5'), { rest: 2500 }, press(), at('G6'), { rest: 3000 }, press(), at('G7'),
+  at('G8'), { rest: 3000 }, press(), at('G8b'), { rest: 3000 }, press(), at('G9'), { rest: 2500 }, press(), at('G10'), { rest: 3000 }, press(),
+  at('G11'), at('G12'), { rest: 2500 }, press(), at('G14'), at('off'), { rest: 1500 }, press(),
+];
+const tourIdle: Step[] = [
+  ...phonePart, at('P5'), at('G1'), { rest: READ_MS }, press(),
+  ...['G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12', 'G14', 'off'].map(at),
+];
+
 export const SCRIPTS: Record<string, Step[]> = {
+  tour: tourWalk,
+  'tour-phone': tourPhone,
+  'tour-idle': tourIdle,
   // The sample inbox, and the owner's shot list.
-  tour: [
+  shots: [
     { say: "Tell Mia I'm ten minutes late." }, { until: 'draft' }, { rest: 2500 }, { tap: true }, { until: 'sent' }, { rest: 3500 },
     { say: 'What did Sophia say about the venue?' }, { until: 'answer' }, { rest: 3000 },
     { say: "Tell her I'll be there at seven." }, { until: 'draft' }, { rest: 2000 }, { swipe: true }, { until: 'gone' }, { rest: 3000 },
@@ -406,6 +441,16 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
     } else if ('pick' in step) {
       if (c.pick === undefined) ok = false;
       else c.pick(step.pick);
+    } else if ('step' in step) {
+      const where = c.tour;
+      if (where === undefined) ok = false;
+      else ok = await waitFor(clock, () => {
+        const t = where();
+        return t.lens === step.step || t.phone === step.step;
+      }, UNTIL_MS);
+    } else if ('phone' in step) {
+      if (c.press === undefined) ok = false;
+      else c.press(step.phone);
     } else if ('rest' in step) {
       await pause(clock, step.rest);
     }
@@ -428,7 +473,8 @@ export async function playScripts(names: string[], c: ScriptsHost, clock: Clock,
       continue;
     }
     if (c.record()) c.setRecord(false);
-    await waitFor(clock, () => c.card().k === 'dark', DARK_MS);
+    // The tour's own card is the tour waiting: the lens is free for a script, as when it is dark.
+    await waitFor(clock, () => c.card().k === 'dark' || c.card().k === 'tour', DARK_MS);
     await pause(clock, GAP_MS);
     await runScript(steps, c, clock, log, name);
   }

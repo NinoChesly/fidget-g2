@@ -1,23 +1,30 @@
 // The app put together. The phone page comes first, so it shows even where no glasses ever
-// answer (a plain browser); everything else waits for the Even bridge. With ?gallery=1 the lens
-// plays the gallery of cards instead, with no server, no phone page and no microphone. With
-// ?lane=1 every write to the lens takes as long as it would on glasses, and is logged.
+// answer (a plain browser); everything else waits for the Even bridge. Every start plays the
+// splash; the tour then shows the app the first time, and whenever it is asked to. With ?gallery=1
+// the lens plays the gallery of cards instead, with no server, no phone page and no microphone.
+// With ?lane=1 every write to the lens takes as long as it would on glasses, and is logged.
 
 import { art } from './art';
 import { realBridge } from './bridge';
 import { createClock, type Clock } from './clock';
 import { SERVER_URL } from './config';
-import { createController, type Controller } from './controller';
+import { createController, SCRIPTED, type Controller } from './controller';
 import { createEars } from './ears';
 import { createLane, type LaneNotes, type Writer } from './lane';
 import { createMeter } from './meter';
+import { createMirror, mirroring } from './mirror';
 import { mountPhone } from './phone';
 import { chatOnLens, createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
 import { pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
+import { playSplash } from './splash';
 import { createStage } from './stage';
+import { createTour, sayBoxes, type Tour } from './tour';
+import { createLensCard } from './tour-lens';
+import { mountTourPhone } from './tour-phone';
 import { MENU, type Bridge, type Card } from './types';
+import { createYard, TOUR_FRAMES } from './yard';
 
 /** 'YYYY-MM-DD' for a moment, in the given time zone. */
 function dayIn(zone: string, at: number): string {
@@ -40,17 +47,19 @@ function scriptNames(): string[] {
   return asked.split(',').map((name) => name.trim()).filter((name) => name !== '');
 }
 
+type Tours = Pick<NonNullable<Parameters<typeof createRenderer>[3]>, 'yard' | 'boxes'>;
+
 /**
- * The renderer, writing straight to the bridge, or through the lane when the address asks for it (?lane=1).
- * The stage's letters' clock stops while the lane carries another write, and the stage looks again each time a write
- * has landed, so a card counts as shown only once the glass shows it.
+ * The renderer, writing straight to the bridge, or through the lane when the address asks for it (?lane=1), and what it
+ * writes through, which the splash writes through too. The stage's letters' clock stops while the lane carries another
+ * write, and the stage looks again each time a write has landed, so a card counts as shown only once the glass shows it.
  */
-function lensFor(bridge: Bridge, clock: Clock, stage: () => ReturnType<typeof createStage>): ReturnType<typeof createRenderer> {
+function lensFor(bridge: Bridge, clock: Clock, stage: () => ReturnType<typeof createStage>, tours: Tours = {}): { renderer: ReturnType<typeof createRenderer>; writer: Writer } {
   const freeze = (on: boolean) => stage().freeze(on);
   const landed = () => stage().landed();
-  if (new URLSearchParams(location.search).get('lane') !== '1') return createRenderer(bridge, art, pretextMeasure, { now: clock.now, freeze, landed });
+  if (new URLSearchParams(location.search).get('lane') !== '1') return { renderer: createRenderer(bridge, art, pretextMeasure, { now: clock.now, freeze, landed, ...tours }), writer: bridge };
   const lane: Writer & LaneNotes = createLane(bridge, clock, (line) => console.log(line));
-  return createRenderer(lane, art, pretextMeasure, { notes: lane, now: clock.now, freeze, landed });
+  return { renderer: createRenderer(lane, art, pretextMeasure, { notes: lane, now: clock.now, freeze, landed, ...tours }), writer: lane };
 }
 
 /** The gallery: only the bridge, the renderer and the stage, playing the cards of the `gallery` script. */
@@ -58,7 +67,7 @@ async function gallery(): Promise<void> {
   const bridge = await realBridge();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const clock = createClock();
-  const renderer = lensFor(bridge, clock, () => stage);
+  const { renderer } = lensFor(bridge, clock, () => stage);
   let listen: 'always' | 'hold' = 'always';
   let record = false;   // off the record
   const stage = createStage({
@@ -109,17 +118,33 @@ async function main(): Promise<void> {
     setRecord: (off: boolean) => controller?.setRecord(off),
     setPicked: (picked: string[] | 'all') => controller?.setPicked(picked),
     clearTrail: () => controller?.clearTrail(),
+    again: () => tour?.again(),
   };
   const phone = mountPhone(document.getElementById('app') ?? document.body, actions, art);
 
-  const bridge = await realBridge();
+  // The phone's copy of the lens is fed every write the glasses are sent, in the order it is sent.
+  const live = createMirror(pretextMeasure);
+  const bridge = mirroring(await realBridge(), live);
 
   const names = scriptNames();
   const scripted = names.length > 0;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const clock = createClock();
-  const renderer = lensFor(bridge, clock, () => stage);
+  const yard = createYard(art);
+  const { renderer, writer } = lensFor(bridge, clock, () => stage, { yard, boxes: sayBoxes(pretextMeasure) });
   const meter = createMeter((frame) => renderer.meter(frame));
+  let tour: Tour | null = null;
+  let voices: 'all' | 'mine' = 'all';
+  const darkMenu = () => screenFor({ k: 'dark' }, { now: new Date(clock.now()), zone, ...(controller?.at() ?? { listen: 'always', record: false }) }).menu;
+  // The tour's phone screens over the page, their black card holding the lens: its live copy, or a screen's sample card.
+  const lensCard = createLensCard({ live, sample: createMirror(pretextMeasure), art, measure: pretextMeasure, now: clock.now, zone, menu: darkMenu });
+  const tourPhone = mountTourPhone(document.body, lensCard.el, {
+    act: () => tour?.act(),
+    second: () => tour?.second(),
+    end: () => tour?.end(),
+    setListen: (mode) => tour?.setListen(mode),
+    setVoices: (mode) => tour?.setVoices(mode),
+  });
 
   const stage = createStage({
     show(screen) {
@@ -161,6 +186,7 @@ async function main(): Promise<void> {
         logged = line;
         console.log(line);
       }
+      tour?.seen(card);
     },
     settled: stage.settled,
     redraw() {
@@ -183,8 +209,12 @@ async function main(): Promise<void> {
     today: () => dayIn(zone, clock.now()),
     zone,
     exit: () => void bridge.exit(),
-    phone: phone.update,
+    phone(state) {
+      voices = state.voices;
+      phone.update(state);
+    },
     scripted,
+    stays: (card) => tour?.stays(card) ?? false,
     fits: (text) => wordsShown(pretextMeasure, text) === text.length,
     onLens(card) {
       const { chat } = screenFor(card, { now: new Date(clock.now()), zone, ...ctl.at() });
@@ -193,10 +223,42 @@ async function main(): Promise<void> {
   });
   controller = ctl;
 
-  // A stalled page's timers catch up on anything that arrives from the glasses.
+  const touring = createTour({
+    clock,
+    store: { get: bridge.get, set: bridge.set },
+    keeps: !scripted,
+    look: (look) => renderer.tour(look),
+    async splash() {
+      // His frames for the tour are made while the splash plays, so none is made on the lane.
+      void yard.prewarm(Object.values(TOUR_FRAMES).flat());
+      await playSplash(writer, clock, darkMenu());
+      renderer.reset();
+    },
+    put: ctl.put,
+    card: ctl.card,
+    settled: stage.settled,
+    input: (i) => ctl.input(i, 'tour'),
+    say: (text, who) => ctl.say(text, who),
+    pass: (e) => ctl.event(e),
+    drop: () => void session?.send({ t: 'drop' }),
+    touring: ctl.tour,
+    reschedule: ctl.reschedule,
+    listen: () => ctl.at().listen,
+    voices: () => voices,
+    setListen: (mode) => void ctl.setListen(mode),
+    setVoices: (mode) => void ctl.setVoices(mode),
+    phone: (view) => (view === null ? tourPhone.hide() : tourPhone.show(view)),
+    lensCard: (what) => lensCard.show(what, ctl.at().listen),
+    reached: (where) => console.log(`fidget:tour ${where}`),
+  });
+  tour = touring;
+
+  // A stalled page's timers catch up on anything that arrives from the glasses. The tour takes what it uses first; while
+  // a script plays, gestures come from the script alone.
   bridge.onInput((input) => {
     clock.poke();
-    ctl.input(input);
+    if (scripted && SCRIPTED.has(input.t)) return;
+    if (!touring.input(input)) ctl.input(input);
   });
   bridge.onAudio((pcm, role) => {
     clock.poke();
@@ -213,7 +275,7 @@ async function main(): Promise<void> {
     onEvent(e) {
       clock.poke();
       if (e.t === 'ready') ready = true;
-      ctl.event(e);
+      if (!touring.event(e)) ctl.event(e);
     },
     onLink(up) {
       if (!up) ready = false;
@@ -221,10 +283,21 @@ async function main(): Promise<void> {
     },
   });
 
+  // The splash on every start, then the tour as fidget.tour says; a script plays the tour from its first screen when it
+  // is a tour's, and only the splash otherwise. With no tour the lens is then the app's, dark.
+  const how = !scripted ? 'stored' : names.some((name) => name.startsWith('tour')) ? 'fresh' : 'none';
+  void touring.start(how).then(() => {
+    if (touring.step() === 'off') stage.redraw();
+  });
+
   if (!scripted) return;
   const host: ScriptsHost = {
     say: ctl.say,
-    input: ctl.input,
+    input(i) {
+      if (!touring.input(i)) ctl.input(i, 'script');
+    },
+    tour: () => ({ lens: touring.step(), phone: touring.phoneStep() }),
+    press: (button) => (button === 'act' ? touring.act() : button === 'second' ? touring.second() : touring.end()),
     card: ctl.card,
     settled: stage.settled,
     async speak(id) {

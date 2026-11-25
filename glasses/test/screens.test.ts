@@ -45,8 +45,10 @@ function screen(card: Card): Screen {
 
 describe('the copy, one case per row', () => {
   const cases: [string, Card, Row][] = [
-    ['splash', { k: 'splash' },
-      row({ title: ['Fidget', 4], mark: null, words: ["Say it. I'll handle it.", 2], pose: 'wave' })],
+    ['the tour\'s prompt', { k: 'tour', title: 'Say it', titleLevel: 2, words: "Tell Mia I'm ten minutes late.", wordsLevel: 2, hint: 'no mic? your phone can say it' },
+      row({ title: ['Say it', 2], mark: null, markLevel: 4, words: ["Tell Mia I'm ten minutes late.", 2], hint: 'no mic? your phone can say it', pose: 'idle' })],
+    ['the tour\'s hint alone', { k: 'tour', title: '', titleLevel: 2, words: '', wordsLevel: 2, hint: 'tap your temple' },
+      row({ title: ['', 2], mark: null, markLevel: 4, words: ['', 0], hint: 'tap your temple', pose: 'idle' })],
     ['catch, tell', { k: 'catch', kind: 'tell', heard: "Tell Mia I'm ten minutes late.", person: mia, step: null },
       row({ title: [`${M}Message`, 4], mark: 'bubble', right: ['Telegram', 1], words: ["Tell Mia I'm ten minutes late.", 4], under: ['└  Mia, on Telegram', 1], pose: 'catch' })],
     ['catch, ask', { k: 'catch', kind: 'ask', heard: 'What did Sophia say about the venue?', person: sophia, step: null },
@@ -365,7 +367,7 @@ describe('errors', () => {
 describe('how Fidget moves', () => {
   const sent: Card = { k: 'sent', person: mia, text: 'x', at: '2026-11-24T14:32:00Z', sample: false, count: 1 };
   const cases: [string, Card, Motion][] = [
-    ['splash', { k: 'splash' }, { pose: 'wave', frames: [0, 1], ms: 330, loop: true }],
+    ['the tour\'s card, where the tour moves him itself', { k: 'tour', title: '', titleLevel: 2, words: '', wordsLevel: 2, hint: '' }, { pose: 'idle', frames: [0], ms: 430, loop: false }],
     ['catch with no step', { k: 'catch', kind: null, heard: '', person: null, step: null }, { pose: 'catch', frames: [0, 1, 2], ms: 190, loop: false, arrive: 'hears' }],
     ['catch at finding', { k: 'catch', kind: null, heard: '', person: null, step: 'finding' }, { pose: 'dig', frames: [0, 1], ms: 250, loop: true, arrive: 'hears' }],
     ['catch at reading', { k: 'catch', kind: 'tell', heard: '', person: mia, step: 'reading' }, { pose: 'dig', frames: [0, 1], ms: 250, loop: true, arrive: 'hears' }],
@@ -395,7 +397,7 @@ describe('how Fidget moves', () => {
   });
 
   it('a motion with no arrive pose has no arrive field', () => {
-    expect('arrive' in (motionFor({ k: 'splash' }) as Motion)).toBe(false);
+    expect('arrive' in (motionFor({ k: 'sent', person: mia, text: 'x', at: '2026-11-24T14:32:00Z', sample: true, count: 0 }) as Motion)).toBe(false);
   });
 
   it('is null on a dark lens', () => {
@@ -412,7 +414,7 @@ describe('how Fidget moves', () => {
 describe('pace, flash and the mark level', () => {
   const p = mia;
   const cards: [Card, number][] = [
-    [{ k: 'splash' }, 0],
+    [{ k: 'tour', title: 'Fidget', titleLevel: 4, words: 'x', wordsLevel: 2, hint: '' }, 0],
     [{ k: 'catch', kind: 'tell', heard: 'x', person: p, step: null }, 0],
     [{ k: 'draft', id: null, person: p, text: 'x', state: 'writing' }, 22],
     [{ k: 'draft', id: 'd1', person: p, text: 'x', state: 'waiting' }, 22],
@@ -483,7 +485,7 @@ describe('the menu and the dark lens', () => {
     const at = { ...AT, listen, record };
     const expected = [[MENU.record, first], [MENU.listen, second]];
     expect(names(screenFor({ k: 'dark' }, at))).toEqual(expected);
-    expect(names(screenFor({ k: 'splash' }, at))).toEqual(expected);
+    expect(names(screenFor({ k: 'tour', title: '', titleLevel: 2, words: '', wordsLevel: 2, hint: '' }, at))).toEqual(expected);
     expect(names(screenFor({ k: 'draft', id: 'd1', person: mia, text: 'x', state: 'waiting' }, at))).toEqual(expected);
   });
 

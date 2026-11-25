@@ -23,7 +23,7 @@ const INCOMING: ServerEvent = { t: 'incoming', person: mia, message: TABLE, gist
 const CHATS: ServerEvent = { t: 'chats', people: [mia, { ...anna, others: 0 }], picked: ['c-mia'] };
 const WAITING = 'Mia wants to know if you are still coming at six.';
 
-function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[] } = {}) {
+function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fits?: (text: string) => boolean; onLens?: (card: Extract<Card, { k: 'source' }>) => string[]; stays?: (card: Card) => boolean } = {}) {
   const clock = fakeClock(0);
   const cards: Card[] = [];
   const written: ClientMessage[] = [];
@@ -85,19 +85,20 @@ function harness(opts: { scripted?: boolean; stored?: Record<string, string>; fi
     scripted: opts.scripted ?? false,
     ...(opts.fits ? { fits: opts.fits } : {}),
     ...(opts.onLens ? { onLens: opts.onLens } : {}),
+    ...(opts.stays ? { stays: opts.stays } : {}),
   });
   return h;
 }
 type H = ReturnType<typeof harness>;
 
-/** Started, the splash still up, the link up and the server ready. */
+/** Started, the link up and the server ready, the lens dark (the splash is the tour's). */
 async function boot(h: H): Promise<void> {
   await h.c.start();
   h.c.link(true);
   h.c.event(READY);
 }
 
-/** Started, ready, and the splash gone: a dark lens. */
+/** Started, ready, and a moment later: a dark lens. */
 async function ready(opts: Parameters<typeof harness>[0] = {}): Promise<H> {
   const h = harness(opts);
   await boot(h);
@@ -260,7 +261,7 @@ describe('the two seconds before a send', () => {
 
 describe('only a tap on a settled waiting draft sends', () => {
   const ev = (e: unknown) => (h: H) => h.c.event(e as ServerEvent);
-  const inp = (i: Input, from?: 'glasses' | 'script') => (h: H) => h.c.input(i, from);
+  const inp = (i: Input, from?: 'glasses' | 'script' | 'tour') => (h: H) => h.c.input(i, from);
 
   const EVENTS: [string, (h: H) => void][] = [
     ['ready', ev(READY)],
@@ -343,6 +344,12 @@ describe('only a tap on a settled waiting draft sends', () => {
     ['menu listen', inp({ t: 'menu', id: MENU.listen })],
     ['menu unknown', inp({ t: 'menu', id: 99 })],
     ['tap from the script', inp({ t: 'tap' }, 'script')],
+    ['tap from the tour', inp({ t: 'tap' }, 'tour')],
+    ['the tour begins', (h) => h.c.tour(true)],
+    ['the tour ends', (h) => {
+      h.c.tour(true);
+      h.c.tour(false);
+    }],
     ['link down', (h) => h.c.link(false)],
     ['link down and up', (h) => {
       h.c.link(false);
@@ -367,7 +374,6 @@ describe('only a tap on a settled waiting draft sends', () => {
     fn(h);
   };
   const CARDS: [string, (h: H) => void][] = [
-    ['splash', () => {}],
     ['dark', after(() => {})],
     ['dark off the record', after((h) => {
       h.c.event({ t: 'offrecord', off: true });
@@ -504,6 +510,7 @@ describe('only a tap on a settled waiting draft sends', () => {
       h.c.link(false);
       h.clock.advance(3000);
     })],
+    ['tour', after((h) => h.c.put({ k: 'tour', title: 'Say it', titleLevel: 2, words: 'How far away is the moon?', wordsLevel: 2, hint: 'no mic? your phone can say it', whispers: true }))],
   ];
 
   it('writes no send for any event or input on any card, except a tap on a settled waiting draft', async () => {
@@ -512,7 +519,7 @@ describe('only a tap on a settled waiting draft sends', () => {
     let cases = 0;
     for (const [cardName, reach] of CARDS) {
       for (const [actionName, act] of [...EVENTS, ...INPUTS]) {
-        const tapsSettled = cardName === 'draft waiting, settled' && (actionName === 'tap' || actionName === 'tap from the script');
+        const tapsSettled = cardName === 'draft waiting, settled' && (actionName === 'tap' || actionName === 'tap from the script' || actionName === 'tap from the tour');
         if (tapsSettled) continue;
         const h = harness();
         await boot(h);
@@ -526,10 +533,10 @@ describe('only a tap on a settled waiting draft sends', () => {
       }
     }
     expect(extra).toEqual([]);
-    expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 2);
+    expect(cases).toBe(CARDS.length * (EVENTS.length + INPUTS.length) - 3);
     // Every card kind was reached (a draft in each state but the window, which has its own tests).
     expect([...seen].sort()).toEqual(
-      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'sent', 'source', 'splash', 'today', 'whisper'].sort(),
+      ['answer', 'catch', 'dark', 'draft sending', 'draft stopped', 'draft waiting', 'draft writing', 'error', 'failed', 'gone', 'home', 'incoming', 'notfound', 'offrecord', 'sent', 'source', 'today', 'tour', 'whisper'].sort(),
     );
   });
 
@@ -755,11 +762,11 @@ describe('the link', () => {
   it('says offline when the server never answers after the start', async () => {
     const h = harness();
     await h.c.start();
-    expect(h.card().k).toBe('splash');
-    expect(h.phone().status).toBe('starting');
-    h.clock.advance(1500);
     expect(h.card().k).toBe('dark');
-    h.clock.advance(1500);
+    expect(h.phone().status).toBe('starting');
+    h.clock.advance(2999);
+    expect(h.card().k).toBe('dark');
+    h.clock.advance(1);
     expect(h.card()).toEqual({ k: 'error', kind: 'offline' });
     expect(h.phone().status).toBe('offline');
   });
@@ -1135,12 +1142,9 @@ describe('input on each card', () => {
     expect(g.c.at().record).toBe(false);
   });
 
-  it('does nothing at a press on the splash, or at a swipe on a dark lens', async () => {
+  it('does nothing at a swipe on a dark lens', async () => {
     const h = harness();
     await boot(h);
-    for (const t of ['tap', 'up', 'down'] as const) h.c.input({ t });
-    expect(h.card().k).toBe('splash');
-    h.clock.advance(1500);
     for (const t of ['up', 'down'] as const) h.c.input({ t });
     expect(h.card().k).toBe('dark');
     expect(h.written).toEqual([]);
@@ -1243,13 +1247,6 @@ describe('an error from the speech service', () => {
 });
 
 describe('how long a card stays', () => {
-  it('splash 1.5 s', async () => {
-    const h = harness();
-    await boot(h);
-    expect(h.card().k).toBe('splash');
-    lasts(h, 1500, 'splash');
-  });
-
   it('sent 2.5 s', async () => {
     const h = await ready();
     sending(h);
@@ -1556,10 +1553,10 @@ describe('the app and the glasses', () => {
 });
 
 describe('settings', () => {
-  it('reads the stored key and listening mode at the start, and shows the splash', async () => {
+  it('reads the stored key and listening mode at the start, and puts no card up', async () => {
     const h = harness({ stored: { 'fidget.key': 'ck_live_0123456789abcdef', 'fidget.listen': 'hold' } });
     await h.c.start();
-    expect(h.cards).toEqual([{ k: 'splash' }]);
+    expect(h.cards).toEqual([]);
     expect(h.c.hello()).toEqual({ mode: 'account', cheslyKey: 'ck_live_0123456789abcdef', listen: 'hold', zone: 'Europe/Helsinki' });
     expect(h.c.at()).toEqual({ listen: 'hold', record: false });
     expect(h.phone()).toMatchObject({ status: 'starting', listen: 'hold', mode: 'account' });
@@ -2675,5 +2672,114 @@ describe('a whisper', () => {
     h.c.input({ t: 'tap' });
     h.clock.advance(WINDOW_MS);
     expect(h.sends()).toEqual([{ t: 'send', draft: 'd9' }]);
+  });
+});
+
+describe('the tour', () => {
+  const KEY = 'ck_live_0123456789abcdef';
+  const PROMPT: Card = { k: 'tour', title: 'Say it', titleLevel: 2, words: "Tell Mia I'm ten minutes late.", wordsLevel: 2, hint: 'no mic? your phone can say it' };
+  const OPEN: Card = { ...PROMPT, words: 'How far away is the moon?', whispers: true };
+  const WHISPER: ServerEvent = { t: 'whisper', asked: 'How far away is the moon?' };
+
+  it('puts its own card up, and keeps it there until it puts up another', async () => {
+    const h = await ready();
+    h.c.put(PROMPT);
+    expect(h.card()).toEqual(PROMPT);
+    h.clock.advance(120_000);
+    expect(h.card()).toEqual(PROMPT);
+    for (const t of ['tap', 'up', 'down'] as const) h.c.input({ t });
+    expect(h.card()).toEqual(PROMPT);
+    h.c.put({ k: 'dark' });
+    expect(h.card().k).toBe('dark');
+  });
+
+  it('runs on the sample inbox, hearing the whole conversation with its own picks, and comes back with the wearer\'s key and choices', async () => {
+    const h = harness({ stored: { 'fidget.key': KEY, 'fidget.voices': 'mine', 'fidget.picked': '["c-real"]' } });
+    await h.c.start();
+    const own = { mode: 'account', cheslyKey: KEY, listen: 'always', zone: 'Europe/Helsinki', voices: 'mine', picked: ['c-real'] };
+    expect(h.c.hello()).toEqual(own);
+    h.c.tour(true);
+    // Mia's first new message does not come in the tour, so it never stands in the way of her reply
+    expect(h.c.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', arrived: true });
+    expect(h.reconnects).toBe(1);
+    h.c.tour(true);
+    expect(h.reconnects).toBe(1);
+    h.c.tour(false);
+    expect(h.c.hello()).toEqual(own);
+    expect(h.reconnects).toBe(2);
+  });
+
+  it('does not reconnect when the wearer is already on the sample inbox, its first new message come, with the whole conversation and nobody picked', async () => {
+    const h = await ready();
+    h.c.event({ t: 'incoming', person: mia, message: TABLE, gist: null });
+    h.c.tour(true);
+    h.c.tour(false);
+    expect(h.reconnects).toBe(0);
+  });
+
+  it('keeps no exchange of the tour in today\'s trail and counts no send of it', async () => {
+    const h = await ready();
+    h.c.tour(true);
+    h.c.link(true);
+    sending(h);
+    h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T14:30:00Z', sample: true });
+    answer(h);
+    h.c.event({ t: 'notfound', person: mia });
+    expect(h.phone().trail).toEqual([]);
+    expect([...h.store.keys()].filter((k) => k.startsWith('fidget.trail') || k.startsWith('fidget.sent'))).toEqual([]);
+  });
+
+  it('lets a whisper take the place of its card that allows one, and of no other', async () => {
+    const h = await ready();
+    h.c.tour(true);
+    h.c.put(PROMPT);
+    h.c.event(WHISPER);
+    h.c.event({ t: 'words', text: 'About' });
+    expect(h.card()).toEqual(PROMPT);
+    h.c.put(OPEN);
+    h.c.event(WHISPER);
+    expect(h.card()).toEqual({ k: 'whisper', asked: 'How far away is the moon?', text: '', state: 'writing' });
+  });
+
+  it('never sends hush during the tour: a swipe on a whisper only shows that he is quiet', async () => {
+    const h = await ready();
+    h.c.tour(true);
+    h.c.put(OPEN);
+    h.c.event(WHISPER);
+    h.c.input({ t: 'down' });
+    expect(h.card()).toMatchObject({ k: 'whisper', state: 'hushed' });
+    expect(h.written.filter((m) => m.t === 'hush')).toEqual([]);
+    h.c.tour(false);
+    h.c.event(WHISPER);
+    h.c.input({ t: 'down' });
+    expect(h.written.filter((m) => m.t === 'hush')).toEqual([{ t: 'hush' }]);
+  });
+
+  it('keeps a card the tour still wants past its time, and lets it go when told', async () => {
+    let wanted = true;
+    const h = await ready({ stays: (c) => wanted && c.k === 'sent' });
+    sending(h);
+    h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T14:30:00Z', sample: true });
+    h.clock.advance(60_000);
+    expect(h.card().k).toBe('sent');
+    wanted = false;
+    h.c.reschedule();
+    lasts(h, 2500, 'sent');
+  });
+
+  it('keeps its card at a "scratch that" with nothing to scratch', async () => {
+    const h = await ready();
+    h.c.put(PROMPT);
+    h.c.event({ t: 'dismiss', why: 'scratched' });
+    expect(h.card()).toEqual(PROMPT);
+  });
+
+  it('takes a gesture the tour makes even while a script plays', async () => {
+    const h = await ready({ scripted: true });
+    waiting(h);
+    h.c.input({ t: 'tap' }, 'glasses');
+    expect(state(h)).toBe('draft waiting');
+    h.c.input({ t: 'tap' }, 'tour');
+    expect(state(h)).toBe('draft window');
   });
 });

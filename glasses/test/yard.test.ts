@@ -156,7 +156,7 @@ describe('the PNG codec', () => {
 
 describe('where Fidget stands in the yard', () => {
   it('is the bottom right quarter of the lens', () => {
-    expect(YARD).toEqual({ id: 22, name: 'yard', x: 288, y: 144, w: 288, h: 144 });
+    expect(YARD).toEqual({ id: 23, name: 'yard', x: 288, y: 144, w: 288, h: 144 });   // 22 is the meter's
   });
 
   it('puts one of the app poses where the app puts it, whatever x and feet say', async () => {
@@ -334,13 +334,30 @@ describe('the tour frames', () => {
       { who: 'bound', frame: 1, dim: 0, x: 600, feet: 262, faces: 'text' },
       { who: 'bound', frame: 2, dim: 0, x: 540, feet: 282, faces: 'text' },
       { who: 'bound', frame: 0, dim: 0, x: 540, feet: 282, faces: 'text' },
-      { who: 'bound', frame: 1, dim: 0, x: 490, feet: 262, faces: 'text' },
+      { who: 'bound', frame: 1, dim: 0, x: 500, feet: 262, faces: 'text' },
       { who: 'bound', frame: 2, dim: 0, x: 440, feet: 282, faces: 'text' },
     ]);
     expect(TOUR_FRAMES.hopOut.map((f) => f && f.x)).toEqual([536, 488, 441, 441, 393, 346]);
+    expect(TOUR_FRAMES.hopOut.map((f) => f && f.feet)).toEqual([282, 285, 282, 282, 285, 282]);
     expect(TOUR_FRAMES.hopHome.map((f) => f && f.x)).toEqual([346, 393, 441, 441, 488, 536]);
-    expect(TOUR_FRAMES.leave.at(-1)).toBeNull();
+    // he leaves in two bounds; a third, wholly past the edge, would only repeat the empty yard
+    expect(TOUR_FRAMES.leave).toEqual([
+      { who: 'bound', frame: 0, dim: 0, x: 440, feet: 282, faces: 'away' },
+      { who: 'bound', frame: 1, dim: 0, x: 540, feet: 262, faces: 'away' },
+      null,
+    ]);
     expect(TOUR_FRAMES.peek).toEqual([{ who: 'stand', frame: 0, dim: 1, x: 566, feet: 282, faces: 'text' }]);
+  });
+
+  it('keep his ink below the speech box in its corner (y 146 to 210, from x 315) in every frame shown under it', async () => {
+    const under = [...TOUR_FRAMES.hopOut, ...TOUR_FRAMES.point, ...TOUR_FRAMES.hopHome, ...TOUR_FRAMES.idle, ...TOUR_FRAMES.hears,
+      ...TOUR_FRAMES.read, ...TOUR_FRAMES.sent, ...TOUR_FRAMES.idea, ...TOUR_FRAMES.bye, ...TOUR_FRAMES.woke];
+    for (const f of under) {
+      const pixels = await composeYard(art, f);
+      for (let y = YARD.y; y <= 210; y++) {
+        for (let x = 315; x < YARD.x + YARD.w; x++) expect(at(pixels, x, y), `${JSON.stringify(f)} at ${x}, ${y}`).toBe(0);
+      }
+    }
   });
 
   it('are all made by prewarm: each encodes, reads back to the same pixels, and is kept', async () => {

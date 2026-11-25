@@ -36,16 +36,76 @@ export const P4_CHOICES = { always: 'Always listen', hold: 'Hold to talk', all: 
 
 // A screen's line in hold to talk, where the design gives one: it replaces PHONE's line.
 export const HOLD_LINE: Partial<Record<Exclude<TourScreen, 'watch'>, string>> = {
+  G5: 'Hold your temple and say it.',
+  G8: 'Mia wrote back. Hold your temple and answer her.',
   G12: 'Hold your temple and ask anything.',
 };
 
-// What a "for me" button says as the wearer would: the field's sentence, and G8's answer to Mia.
+// What a "for me" button says as the wearer would, out loud (overheard in his voice; typed in hold to talk): the field's
+// sentence, and G8's answer to Mia. G8's names its errand:
+// the server makes a bare "On my way, see you in ten!" no draft to Mia (typed it is taken for a question, overheard it stays dark).
 export const FOR_ME = {
   G5: "Tell Mia I'm ten minutes late.",
-  G8: 'On my way, see you in ten!',
+  G8: "Tell her I'm on my way, see you in ten!",
   G9: 'What did Sophia say about the venue?',
   G12: 'How far away is the moon?',
 } as const;
 
 // The top bar's words.
 export const CHROME = { skip: 'Skip', end: 'End tour', glasses: 'ON YOUR GLASSES' } as const;
+
+// What Fidget says on the lens, in his speech box: always two lines. Where a line follows the listening choice, the
+// always-listening words come first and hold to talk's second.
+type Two = readonly [string, string];
+const two = (a: string, b: string): Two => [a, b];
+const by = (always: Two, hold: Two) => ({ always, hold });
+
+/** The two lines he says above the middle of the yard (G2, G3). */
+export const STAGE = {
+  hi: two('Hi!', ''),
+  hello: two("Hi! I'm Fidget.", 'I do your messages.'),
+  talk: two('You just talk. I read,', 'write and send.'),
+  sight: two('I stay out of sight', 'till you need me.'),
+} as const;
+
+/** The two lines he says above his corner, every other step. */
+export const CORNER = {
+  waiting: two('Hi! Start on your phone.', "I'll wait right here."),
+  ready: two('Ready when you are.', 'Tap your temple.'),
+  shyTap: two("Shy? I'll tap for you", 'this time.'),
+  awake: by(two('A tap wakes me.', 'So does my name.'), two('A tap wakes me,', 'any time, anywhere.')),
+  tell: by(two('Say it out loud.', "I'll write it for Mia."), two('Hold your temple and', 'say it out loud.')),
+  shySay: two("Shy? This time I'll", 'say it for you.'),
+  question: two("Oops, that's a question.", 'Now the line on top.'),
+  away: two('That one got away.', "Let's go on."),
+  promise: two('Only your voice writes,', 'and only a tap sends.'),
+  again: two('Dropped. Nothing went.', 'Say it again?'),
+  dropped: two('Dropped. Nothing went.', "Let's go on."),
+  sent: two("Sent. Mia's quick.", 'Watch.'),
+  quiet: two("Mia's quiet today.", "Let's go on."),
+  incoming: by(two('Mia wrote back. Just', 'answer her out loud.'), two('Mia wrote back. Hold', 'and answer her.')),
+  shyAnswer: two("Shy? This time I'll", 'answer for you.'),
+  later: two('Later, then.', "Let's go on."),
+  same: two('Same as before:', 'tap, and it goes.'),
+  ask: two('Now ask me about', 'a message.'),
+  message: two("That's a message.", 'Swipe it, then ask.'),
+  notFound: two('Hm. Try the line', 'on top.'),
+  where: two('Tap to see where', 'she said it.'),
+  anything: by(two('Ask anything out loud.', 'No name needed.'), two('Hold your temple and', 'ask me anything.')),
+  whisper: two('I whisper what I know,', 'whoever asks. Else, quiet.'),
+  friend: two('Like when a friend', 'asks it. Watch.'),
+  bye: by(two("That's it. Talk to me", "any time. I'm listening."), two("That's it. Hold your", 'temple any time.')),
+} as const;
+
+/** The tour's own cards on the lens: the prompt where the wearer's words will land, the hints and the home card's look. */
+export const PROMPT = {
+  title: 'Say it',
+  holdTitle: 'Hold and say it',
+  hint: 'no mic? your phone can say it',
+  waiting: 'tap: start here',
+  temple: 'tap your temple',
+  home: 'Fidget',
+  homeHint: 'up: today  ·  tap: close',
+  listening: 'Listening.',
+  holding: 'Hold to talk.',
+} as const;

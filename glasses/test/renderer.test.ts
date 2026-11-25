@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { chatOnLens, createRenderer, fit, pretextMeasure, wordsShown, type Measure } from '../src/renderer';
-import type { Writer } from '../src/lane';
+import type { LaneNotes, Writer } from '../src/lane';
 import type { Art, Card, Chat, ChatCard, Dim, Level, Page, PoseName, Screen, TextBox } from '../src/types';
 import { createStage } from '../src/stage';
-import { motionFor, screenFor } from '../src/screens';
+import { DARK, motionFor, screenFor } from '../src/screens';
 import { fakeClock } from './fake-clock';
 import type { ClientMessage } from '@fidget/shared';
 import { createController } from '../src/controller';
+import type { TourLook } from '../src/tour';
+import { TOUR_FRAMES, type YardFrame } from '../src/yard';
 
 // 8 px a character, wrapping at spaces; a word wider than the line takes as many lines as it needs
 const measure: Measure = {
@@ -1513,5 +1515,120 @@ describe('the controller, the stage and the renderer over a slow lane', () => {
     expect(after.some((l) => l.name === 'under' && l.text.includes('Not sent yet.'))).toBe(true);
     expect(after.some((l) => l.name === 'hint' && l.text.startsWith('tap: send'))).toBe(true);
     expect(r.written.filter((m) => m.t === 'send')).toEqual([]);
+  });
+});
+
+describe('the tour on the lens', () => {
+  const yard = {
+    ready: (f: YardFrame | null) => bytes(`yard ${f === null ? 'empty' : `${f.who} ${f.frame} ${f.x}`}`),
+    png: async (f: YardFrame | null) => bytes(`yard ${f === null ? 'empty' : `${f.who} ${f.frame} ${f.x}`}`),
+  };
+  const boxes = { stage: { x: 228, y: 110, w: 204, h: 64 }, corner: { x: 315, y: 146, w: 253, h: 64 } };
+  const TELL = ['Say it out loud.', "I'll write it for Mia."] as const;
+  const look = (over: Partial<TourLook> = {}): TourLook => ({ box: { place: 'corner', lines: TELL, level: 4 }, yard: TOUR_FRAMES.hears[0], ...over });
+  const make = (r: ReturnType<typeof recorder>, notes?: LaneNotes) => createRenderer(r.bridge, art, measure, { yard, boxes, ...(notes ? { notes } : {}) });
+  const prompt = (over: Partial<Screen> = {}) => screen({
+    title: { text: 'Say it', level: 2, mark: null, markLevel: 4 }, right: { text: '', level: 0 },
+    words: { text: "Tell Mia I'm ten minutes late.", full: "Tell Mia I'm ten minutes late.", level: 2, pace: 0 }, hint: 'no mic? your phone can say it', ...over,
+  });
+  const order = (r: ReturnType<typeof recorder>) => r.calls.map((c) => (c.c === 'page' ? 'page' : c.name));
+  const YARD_BOX = { id: 23, name: 'yard', x: 288, y: 144, w: 288, h: 144, z: 0 };
+  const SAY = { id: 12, name: 'say', x: 315, y: 146, w: 253, h: 64, text: "  Say it out loud.\n  I'll write it for Mia.", level: 4, border: { width: 1, color: 6, radius: 6, padding: 4 } };
+
+  it('lays the shared page with the yard in place of Fidget and the box on top of every text, then writes his frame', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look());
+    await lens.show(prompt());
+    const page = r.pages()[0];
+    expect(page.pictures).toEqual([YARD_BOX, { id: 21, name: 'mark', x: 8, y: 9, w: 20, h: 20, z: 1 }, { id: 22, name: 'meter', x: 528, y: 9, w: 40, h: 20, z: 2 }]);
+    expect(page.texts).toHaveLength(8);
+    expect(page.texts.at(-1)).toEqual({ ...SAY, z: 10 });
+    expect(r.calls.slice(1)).toEqual([{ c: 'picture', id: 23, name: 'yard', png: 'yard hears 0 536' }]);
+  });
+
+  it('moves him with one picture write, says a new line with one text write, and his words go first', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look());
+    await lens.show(prompt());
+    r.clear();
+    lens.tour(look({ yard: TOUR_FRAMES.hears[1] }));
+    lens.tour(look({ box: { place: 'corner', lines: ['Shy? This time I\'ll', 'say it for you.'], level: 4 }, yard: TOUR_FRAMES.hears[1] }));
+    await lens.show(prompt());
+    expect(order(r)).toEqual(['say', 'yard']);
+    expect(r.calls[0]).toEqual({ c: 'text', id: 12, name: 'say', text: "  Shy? This time I'll\n  say it for you.", level: 4 });
+  });
+
+  it('dims the box with a text write of its level alone', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look());
+    await lens.show(prompt());
+    r.clear();
+    lens.tour(look({ box: { place: 'corner', lines: TELL, level: 2 } }));
+    await lens.show(prompt());
+    expect(r.calls).toEqual([{ c: 'text', id: 12, name: 'say', text: SAY.text, level: 2 }]);
+  });
+
+  it('keeps the box and the yard on a dark card: the lines empty with text writes, and no page', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look());
+    await lens.show(prompt());
+    r.clear();
+    await lens.show(DARK);
+    expect(r.pages()).toEqual([]);
+    expect(order(r).sort()).toEqual(['hint', 'title', 'words']);
+  });
+
+  it('puts the box in its other place with a page, which waits for the release of a held finger', async () => {
+    const r = recorder();
+    const held: number[] = [];
+    const lens = make(r, { drop: () => undefined, heldRedraw: () => held.push(1) });
+    lens.tour(look());
+    await lens.show(prompt());
+    r.clear();
+    lens.hold(true);
+    lens.tour(look({ box: { place: 'stage', lines: ['Hi!', ''], level: 4 } }));
+    await lens.show(prompt());
+    expect(r.pages()).toEqual([]);
+    lens.hold(false);
+    await lens.show(prompt());
+    expect(r.pages()[0].texts.at(-1)).toMatchObject({ id: 12, x: 228, y: 110, w: 204, h: 64, text: '  Hi!\n  ' });
+    expect(held).toEqual([]);
+  });
+
+  it('has no box when it has nothing to say, and no box costs a page of its own', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look({ box: null }));
+    await lens.show(DARK);
+    expect(r.pages()[0].texts.map((t) => t.id)).not.toContain(12);
+    expect(r.pages()[0].pictures[0]).toEqual(YARD_BOX);
+  });
+
+  it('lays the box over a chat-look card, beside its cards', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look({ yard: TOUR_FRAMES.idle[0] }));
+    const chat: Chat = { cards: [{ text: 'Okay, see you soon!', mine: false, level: 4, border: 15, lines: 3, keep: 1 }], source: 0, time: { text: '17:40', level: 1 } };
+    await lens.show(screen({ title: { text: '      Mia', level: 4, mark: 'bubble', markLevel: 4 }, words: { text: '', full: '', level: 0, pace: 0 }, hint: 'say your answer  ·  swipe: later', chat }));
+    const page = r.pages()[0];
+    expect(page.texts.map((t) => t.name)).toEqual(['title', 'right', 'card1', 'time', 'hint', 'say']);
+    expect(page.pictures[0]).toEqual(YARD_BOX);
+  });
+
+  it('gives the lens back to the app with a page that has Fidget\'s own picture again', async () => {
+    const r = recorder();
+    const lens = make(r);
+    lens.tour(look());
+    await lens.show(prompt());
+    r.clear();
+    lens.tour(null);
+    await lens.show(DARK);
+    expect(r.pages()).toHaveLength(1);
+    expect(r.pages()[0].pictures[0]).toMatchObject({ id: 20, name: 'fidget' });
+    expect(r.pages()[0].texts.map((t) => t.id)).not.toContain(12);
   });
 });

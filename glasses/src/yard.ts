@@ -4,8 +4,10 @@ import type { Art, Dim, PoseName } from './types';
 // The yard: during the tour one picture, the bottom right quarter of the lens, in place of the app's
 // 192 x 64 Fidget. He is drawn into it wherever he stands, so moving him is one picture write.
 
-export const YARD = { id: 22, name: 'yard', x: 288, y: 144, w: 288, h: 144 } as const;   // the bottom right quarter of the lens; its place and size are these constants and nothing else
-export const SPOT = { home: 536, hello: 440, point: 346, off: 600, feet: 282, hop: 262 } as const;   // lens x of the middle of his body; feet: lens y of his feet on the ground; hop: of his feet at the top of a bound
+export const YARD = { id: 23, name: 'yard', x: 288, y: 144, w: 288, h: 144 } as const;   // the bottom right quarter of the lens; its place and size are these constants and nothing else
+// lens x of the middle of his body; feet: lens y of his feet on the ground; hop: of his feet at the top of a bound; low: of a
+// bound under the speech box in its corner, whose mid-air sprite then keeps its ink below the box (from y 211)
+export const SPOT = { home: 536, hello: 440, point: 346, off: 600, feet: 282, hop: 262, low: 285 } as const;
 export type Sprite = 'stand' | 'bound' | 'point' | 'talk';
 export interface YardFrame { who: PoseName | Sprite; frame: number; dim: Dim; x: number; feet: number; faces: 'text' | 'away' }
 export interface Yard {
@@ -326,6 +328,7 @@ const s = (who: Sprite, frame: number, x: number, more: { feet?: number; faces?:
 const p = (who: PoseName, frame: number, dim: Dim = 0): YardFrame => ({ who, frame, dim, x: SPOT.home, feet: SPOT.feet, faces: 'text' });
 const away = { faces: 'away' } as const;
 const up = { feet: SPOT.hop } as const;
+const low = { feet: SPOT.low } as const;
 
 /** Every frame of the tour's steps, in the order each step shows them. */
 export const TOUR_FRAMES = {
@@ -334,13 +337,12 @@ export const TOUR_FRAMES = {
   /** G1's 300 ms fade before G2. */
   idleFade: [p('idle', 0, 2)],
   /** G2: he bounds in from the right edge to the hello spot, 170 ms a frame. */
-  helloIn: [s('bound', 1, SPOT.off, up), s('bound', 2, 540), s('bound', 0, 540), s('bound', 1, 490, up), s('bound', 2, SPOT.hello)],
-  /** G2 and G3: talking at the hello spot, alternate them (six frames, 260 ms each). */
+  helloIn: [s('bound', 1, SPOT.off, up), s('bound', 2, 540), s('bound', 0, 540), s('bound', 1, 500, up), s('bound', 2, SPOT.hello)],
+  /** G2 and G3: talking at the hello spot, alternate them (six frames, 260 ms each); between lines he rests on the first,
+   * which is the same picture as standing there (talk-0 and stand-0 are one file). */
   helloTalk: [s('talk', 0, SPOT.hello), s('talk', 1, SPOT.hello)],
-  /** G2 and G3: standing at the hello spot between lines. */
-  helloStand: [s('stand', 0, SPOT.hello)],
-  /** G3: he bounds off to the right; the last is the empty yard. */
-  leave: [s('bound', 0, SPOT.hello, away), s('bound', 1, 540, { ...away, ...up }), s('bound', 1, 620, { ...away, ...up }), null],
+  /** G3: he bounds off to the right; the last is the empty yard (a bound wholly past the edge would only repeat it). */
+  leave: [s('bound', 0, SPOT.hello, away), s('bound', 1, 540, { ...away, ...up }), null],
   /** G3, at 6 s on the dark lens: he peeks in at the right edge. */
   peek: [s('stand', 0, 566, { dim: 1 })],
   /** G4: he lands home with a nut. */
@@ -350,11 +352,11 @@ export const TOUR_FRAMES = {
   /** G6, G8b (while the draft is typed) and G11: he reads. */
   read: [p('read', 0), p('read', 1)],
   /** G6, G8b and G10: from home to the point spot, about 1 s. */
-  hopOut: [s('bound', 0, 536), s('bound', 1, 488, up), s('bound', 2, 441), s('bound', 0, 441), s('bound', 1, 393, up), s('bound', 2, SPOT.point)],
+  hopOut: [s('bound', 0, 536), s('bound', 1, 488, low), s('bound', 2, 441), s('bound', 0, 441), s('bound', 1, 393, low), s('bound', 2, SPOT.point)],
   /** G6, G8b and G10: he points at the hint line (three passes, then point-0 held). */
   point: [s('point', 0, SPOT.point), s('point', 1, SPOT.point)],
   /** G6 and G8b (during the window) and G11: back home, facing away until he lands. */
-  hopHome: [s('bound', 0, SPOT.point, away), s('bound', 1, 393, { ...away, ...up }), s('bound', 2, 441, away), s('bound', 0, 441, away), s('bound', 1, 488, { ...away, ...up }), s('bound', 2, 536, away)],
+  hopHome: [s('bound', 0, SPOT.point, away), s('bound', 1, 393, { ...away, ...low }), s('bound', 2, 441, away), s('bound', 0, 441, away), s('bound', 1, 488, { ...away, ...low }), s('bound', 2, 536, away)],
   /** G7: the message went. */
   sent: [p('done', 1), p('done', 2)],
   /** G12: the whisper, frames 0 then 1, once. */
