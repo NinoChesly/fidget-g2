@@ -187,7 +187,24 @@ Everything here is from the bench in `bench/`, run from a laptop on a home conne
 
 All six runs meet every bar. Talk between people, one side of a call, pets and children never lit the lens (0 of 120 lines, in all six runs). What he still misses: a few follow-ups that score low ("Which one is the smallest"), a friend's questions just under the bar for belonging to the conversation, the population of Canada, which he skips as a number that changes, and "What time did Sophia say dinner was", where the search does not take "I booked for eight" as the time. Of the six lights in the last run, three are promises he now keeps in lines that were written to stay dark before he kept promises ("Sure, in a minute." after a friend's "Text Mia that we are running late, would you?", "Will do, she was asking about you.", "Remind me to water the plants when we get home."), one is a debt the wearer tells of ("Remember you owe me a coffee."), and two are a stranger's: a quiz question whispered and a promise kept. The bench's README lists every miss with its scores.
 
-<!-- numbers: replies in context and follow-ups by voice -->
+### Replies in context and follow-ups by voice (25 November 2026)
+
+94 more scenes, 193 lines, half of them held back (47 scenes, 96 lines) and run once, after the tuning. With them the bench holds 912 scenes and 1,866 lines.
+
+| On the held-back half | Count |
+|---|---|
+| Replies he suggested that were right, with nothing invented (bar: 9 in 10) | 5 of 5 |
+| Asked to reply with nothing to go on: their message came up, and no draft | 2 of 2 |
+| Messages written from what the line points at, in the talk or in the chat | 4 of 4 |
+| The message a draft answers, shown with it | 9 of 9 |
+| Sent by voice, of the wearer's own words to send it (bar: 9 in 10) | 10 of 10 |
+| A send started by a line that must not send (bar: none) | 0 of 12 |
+| Dropped by voice (bar: 9 in 10) | 6 of 6 |
+| Changed by voice, right (bar: 9 in 10) | 5 of 5 |
+| From "Reply to Mia." to the first word of the suggestion | 1014 ms at the median |
+
+The halves are small: five suggestions each. The lines that must not send are a friend's "Go on, send it." in another voice, "Do not send that.", "Send it later.", "I'll send it after lunch.", "She always says just send it." and others like them. What went wrong: with a draft waiting, "Has it been sent?" and "Did Mia send it?" were read as questions about messages, and the card that said nothing was found took the draft's place. A one-word "Send." is not heard as a line.
+
 
 ### Spoken, end to end (24 November 2026)
 
