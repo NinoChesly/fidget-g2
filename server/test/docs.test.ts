@@ -1,7 +1,7 @@
 // The docs say what the code does: what they state of the writer, of the runs and of the licence is checked here against the
 // code and the result files, and the part on what existed before 23 November stays as it was written.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -97,5 +97,17 @@ describe('the docs', () => {
     const spoken = part(readme, '### Spoken, end to end (24 and 25 November 2026)');
     expect(spoken).toContain(`${before.right} of ${before.runs} right both times`);
     expect(spoken).toContain(`the first word ${before.firstWords.p50} and ${after.firstWords.p50} ms after the end of speech at the median, ${Math.round(before.firstWords.p90)} and ${Math.round(after.firstWords.p90)} ms for the slowest in ten`);
+  });
+
+  it('reserve the same picture folders in the licence and in the README, and every picture of the app lies in one of them', () => {
+    const folders = (text: string) => [...text.matchAll(/glasses\/src\/[\w-]+\//g)].map((m) => m[0]).sort();
+    const reserved = folders(doc('LICENSE').split('\n')[0]);
+    expect(reserved).toEqual(['glasses/src/art/', 'glasses/src/tour-art/']);
+    expect(folders(part(readme, '## Licence'))).toEqual(reserved);
+    const pictures = readdirSync(join(ROOT, 'glasses', 'src'), { recursive: true, encoding: 'utf8' })
+      .map((path) => `glasses/src/${path.split('\\').join('/')}`)
+      .filter((path) => /\.(png|jpe?g|gif|webp|svg|bmp|ico)$/i.test(path));
+    expect(pictures.length).toBeGreaterThan(0);
+    for (const path of pictures) expect(reserved.some((folder) => path.startsWith(folder)), path).toBe(true);
   });
 });
