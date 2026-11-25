@@ -44,7 +44,10 @@ export type ServerEvent =
   | { t: 'person'; person: Person }
   | { t: 'step'; step: 'finding' | 'reading' | 'further' | 'writing' }
   | { t: 'words'; text: string }                  // the line so far, cumulative
-  | { t: 'draft'; id: string; person: Person; text: string }
+  // answers: the message of theirs it answers. suggested: he proposed the words, the wearer did not say them.
+  | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; suggested?: true }
+  | { t: 'replying'; person: Person; message: Bubble }   // the draft being written answers this message of theirs: after `person`, before the draft's first `words`
+  | { t: 'sendit'; id: string }                            // the wearer said to send the draft that waits: the lens starts its send window, as after a tap
   | { t: 'whisper'; asked: string }               // an answer nobody asked him for is on its way: its `words` follow, then `answer` with quiet
   | { t: 'answer'; text: string; person: Person | null; source: Source | null; quiet?: boolean }   // both null when the answer is not about one chat; quiet: a whisper
   | { t: 'notfound'; person: Person | null; name?: string }   // null: no person could be told from the line; name: the one it named, whom the inbox does not have
@@ -54,7 +57,8 @@ export type ServerEvent =
   | { t: 'dismiss'; why: 'not_for_fidget' | 'scratched' | 'dropped' | 'declined' }
   | { t: 'offrecord'; off: boolean }
   | { t: 'error'; kind: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off'; retryIn?: number }
-  | { t: 'incoming'; person: Person; message: Bubble; gist: string | null }       // a new message from someone picked; gist: one line, when the message is long
+  // a new message from someone picked; gist: one line, when the message is long; asked: the wearer asked to answer it, it did not just arrive
+  | { t: 'incoming'; person: Person; message: Bubble; gist: string | null; asked?: true }
   | { t: 'chats'; people: Person[]; picked: string[] | 'all' }                    // the recent direct chats and who is picked, for the phone page
   | { t: 'pledging'; said: string }               // a promise was heard and is being written down: its `words` follow, then `pledge`
   | { t: 'pledge'; pledge: Pledge; quiet: boolean }   // a promise to keep; quiet: nobody spoke to him. With no `pledging` before it (from a message), it is kept with no card of its own
