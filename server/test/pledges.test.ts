@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Pledge } from '@fidget/shared';
-import { dueLine, dueOf, owedForm, readPledge, sameAs, zoneIso } from '../src/engine/pledges';
+import { dueLine, dueOf, owedForm, readPledge, sameSides, zoneIso } from '../src/engine/pledges';
 
 const ZONE = 'Europe/Helsinki';
 // Wednesday 25 November 2026, 14:05 in Helsinki (UTC+2).
@@ -107,21 +107,19 @@ describe('whose promise it is, from how the writer put it', () => {
 
 const base: Pledge = { id: 'p1', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: null, due: null, at: '2026-11-25T14:00:00+02:00', from: 'talk' };
 
-describe('no doubles', () => {
-  it('knows a promise that says what an open one already says', () => {
-    expect(sameAs({ ...base, id: 'p2', text: 'Send Leo the deck by Friday' }, base)).toBe(true);
-    expect(sameAs({ ...base, id: 'p2', text: 'Send Leo the deck on Friday.' }, base)).toBe(true);
-    expect(sameAs({ ...base, id: 'p2', text: 'Send the deck to Leo by Friday.' }, base)).toBe(true);
-    expect(sameAs({ ...base, id: 'p2', name: 'leo' }, base)).toBe(true);
+describe('no doubles: the same sides', () => {
+  // Whether a promise says what an open one says is the judge's reading (keep.ts); code only holds whose way round it is and with whom.
+  it('the same way round and the same person', () => {
+    expect(sameSides({ ...base, id: 'p2', text: 'Send Leo the contract by Friday.' }, base)).toBe(true);
+    expect(sameSides({ ...base, id: 'p2', name: 'leo' }, base)).toBe(true);
     const leo = { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 };
-    expect(sameAs({ ...base, id: 'p2', person: leo, name: 'Leo Salminen' }, { ...base, person: leo })).toBe(true);
+    expect(sameSides({ ...base, id: 'p2', person: leo, name: 'Leo Salminen' }, { ...base, person: leo })).toBe(true);
   });
 
-  it('keeps another thing, another person, or the other way round', () => {
-    expect(sameAs({ ...base, id: 'p2', text: 'Call Leo back tonight.' }, base)).toBe(false);
-    expect(sameAs({ ...base, id: 'p2', name: 'Mia', text: 'Send Mia the deck by Friday.' }, base)).toBe(false);
-    expect(sameAs({ ...base, id: 'p2', mine: false, text: 'Leo sends you the deck by Friday.' }, base)).toBe(false);
-    expect(sameAs({ ...base, id: 'p2', name: null }, base)).toBe(false);
+  it('another person, or the other way round, never', () => {
+    expect(sameSides({ ...base, id: 'p2', name: 'Mia', text: 'Send Mia the deck by Friday.' }, base)).toBe(false);
+    expect(sameSides({ ...base, id: 'p2', mine: false, text: 'Leo sends you the deck by Friday.' }, base)).toBe(false);
+    expect(sameSides({ ...base, id: 'p2', name: null }, base)).toBe(false);
   });
 });
 

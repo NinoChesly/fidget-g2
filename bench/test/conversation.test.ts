@@ -210,6 +210,24 @@ describe('playing a scene', () => {
     expect(text).not.toContain(EM_DASH);
   });
 
+  it('counts replies left to him read so, and lines that give their own words kept as said or turned into something else', () => {
+    const line = (expect: LineResult['expect'], got: Partial<Outcome>[]): LineResult => ({
+      scene: 'reply-decides0', kind: 'reply', half: 'tune', index: 0, voice: 'wearer', say: 'x', expect, ok: false, lit: true, shown: true, right: false,
+      got: got.map((o) => ({ type: 'full', line: 0, late: false, asked: null, firstWordsMs: 100, text: null, person: 'Mia Korhonen', end: 'draft', ...o }) as Outcome),
+    } as LineResult);
+    const left = { do: 'draft' as const, person: 'Mia Korhonen', holds: [['late']], suggested: true };
+    const own = { do: 'draft' as const, person: 'Mia Korhonen', holds: [['parking']], suggested: false, own: true as const };
+    const c = replyCounts([
+      line(left, [{ suggested: true, text: 'Late, sorry.' }]),
+      line({ do: 'asked', person: 'Mia Korhonen', answers: 'x', holds: [] }, [{ end: 'asked' }]),
+      line(left, [{ suggested: false, text: 'What should I tell Mia?', end: 'answer' }]),
+      line(own, [{ suggested: false, text: "I'm parking now." }]),
+      line(own, [{ suggested: true, text: 'On my way!' }]),
+    ]);
+    expect(c).toMatchObject({ left: 3, leftRead: 2, own: 2, ownKept: 1 });
+    expect(c.ownElse.map((x) => x.text)).toEqual(['On my way!']);
+  });
+
   it('in a scene that keeps the draft, leaves it waiting and answers a send by voice as the lens does, two seconds later', async () => {
     const tell = { voice: 'wearer' as const, pause: 0, say: "Tell Mia I'm late", expect: { do: 'draft' as const, person: 'Mia Korhonen', holds: [['late']] } };
     const r = await play({ id: 'sends0', kind: 'sends', half: 'tune', keeps: true, lines: [tell, { voice: 'wearer', pause: 300, say: 'Send it.', expect: { do: 'send' } }] });

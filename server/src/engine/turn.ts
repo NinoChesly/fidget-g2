@@ -5,14 +5,14 @@ import type { Bubble, Person, Pledge, ServerEvent, Source } from '@fidget/shared
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  BAR, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
-  talkKey, topHits, withoutName,
+  BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
+  rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
 import type { WriteResult, Writer } from '../writer/claude';
 import type { PromptHeard, PromptMessage, PromptTalk, WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
-import { makePledge, wirePerson } from './keep';
+import { againOf, makePledge, wirePerson } from './keep';
 import { dueLine } from './pledges';
 import { decide, near, type Signals } from './world';
 
@@ -91,6 +91,7 @@ const REPLY_CHAT = 6;                // the chat's last messages a suggested rep
 const READ_WAIT_MS = 400;            // the longest a message to send waits for its chat to be read
 const DAY_MS = 86_400_000;
 const ANSWERS_DAYS = 7;              // their newest message is what a draft answers while it is this new
+const AGAIN_WAIT_MS = 400;           // the longest a promise heard waits, once written, for the judge's reading of whether it is an open one again
 const ASKED_DAYS = 30;               // with nothing to suggest, their newest message is brought up while it is this new
 const SUMMARY_READ = 12;
 const INBOX_CHATS = 6;
@@ -105,35 +106,6 @@ class Cancelled extends Error {}
 
 function wordsOf(text: string): string[] {
   return text.trim().split(/\s+/).filter(Boolean);
-}
-
-// What starts a spoken change to a draft. A new draft is the change itself when a sentence of it starts with one that the
-// heard line holds too: "Make it twenty minutes." written back as the message. "I can't make it until eight." is a message.
-const CHANGES = ['make (?:it|that)', 'change (?:it|that|this)', 'add that', 'say\\b.*\\binstead', 'take out', 'remove'];
-const LEAD = /^(?:(?:actually|oh|and|also|no|okay|ok|wait|so)\b[,\s]*)*/iu;
-
-/** Whether a draft rewritten from a spoken change is that change itself, or still carries it, rather than the message. */
-export function carriesChange(draft: string, said: string): boolean {
-  const flat = (t: string) => wordsOf(t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ')).join(' ');
-  if (flat(draft) === flat(said)) return true;
-  return draft.split(/(?<=[.!?])\s+/u).some((sentence) => {
-    const head = sentence.trim().replace(LEAD, '');
-    return CHANGES.some((c) => new RegExp(`^${c}\\b`, 'iu').test(head) && new RegExp(`\\b${c}\\b`, 'iu').test(said));
-  });
-}
-
-/** A spoken addition to a draft: "Oh, and say ...", "Add that ...", "Also ...", "... too". */
-function adds(said: string): boolean {
-  const line = said.toLowerCase().trim();
-  return /^(?:(?:oh|actually|okay|ok|wait|so)\b[,\s]*)*(?:and|also|add|plus)\b/u.test(line) || /\b(?:also|too|as well)\b[.!?]*$/u.test(line);
-}
-
-/** Whether a new draft lost what the old one said: it keeps under half of the old draft's telling words (by their first four letters). */
-export function lostOld(draft: string, old: string): boolean {
-  const stem = (w: string) => w.slice(0, 4);
-  const now = new Set([...telling(draft)].map(stem));
-  const before = [...telling(old)];
-  return before.length > 0 && before.filter((w) => now.has(stem(w))).length * 2 < before.length;
 }
 
 /** Words that open a question or hold one: only then may a question about the world be caught before a person is known. */
@@ -237,27 +209,6 @@ export function answersOf(read: InboxMessage[], now: Date): Bubble | null {
   return m && !m.mine && now.getTime() - Date.parse(m.at) <= ANSWERS_DAYS * DAY_MS ? bubble(m) : null;
 }
 
-// A reply asked for with nothing said about what to say: once the person, the words of asking and the polite words around them
-// are taken out, only one of these is left. "Reply to Mia." and "Text Mia back." are; "Text Mia." and "Reply to Mia that I'm late." are not.
-const REPLY_ASKS = new Set([
-  'reply', 'reply to', 'reply back', 'reply back to', 'respond', 'respond to', 'answer', 'answer back', 'write back', 'write back to',
-  'text back', 'message back', 'get back to',
-]);
-const POLITE = new Set(['can', 'could', 'would', 'will', 'you', 'please', 'for', 'me', 'just', 'quickly', 'go', 'ahead', 'and', 'ok', 'okay', 'hey', 'oh', 'so', 'now']);
-const OBJECTS = new Set(['the', 'a', 'her', 'him', 'them', 'their', 'his', 'message', 'messages', 'text', 'texts', 'last', 'latest', 'new', 'one', 'from', 'chat']);
-
-/** Whether a line asks to reply to this person and says nothing about what to say. */
-export function asksReply(line: string, person: InboxPerson): boolean {
-  const words = withoutName(line).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’']s\b/gu, '').split(/[^\p{L}]+/u).filter(Boolean);
-  const left: string[] = [];
-  for (const w of words) {
-    if (POLITE.has(w) || candidateNames(w, [person.name]).length > 0) continue;
-    if (left.length > 0 && OBJECTS.has(w)) continue;
-    left.push(w);
-  }
-  return REPLY_ASKS.has(left.join(' '));
-}
-
 /** Keeps a promise from being reported as unhandled while nobody awaits it yet. */
 function kept<T>(p: Promise<T>): Promise<T> {
   p.catch(() => {});
@@ -305,6 +256,7 @@ export class Turn {
   private answering: Bubble | null = null;                 // the message of theirs the draft answers
   private replied = false;                                 // `replying` has gone out
   private suggesting = false;                              // he proposes the words: the wearer did not say them
+  private openReply = 0;                                   // the judge's reading that the line asks him to reply and leaves the words to him
 
   readonly voice: Voice;                                   // whose voice the line is in
 
@@ -507,6 +459,7 @@ export class Turn {
     }
     const { answers } = await judging;
     this.check();
+    this.openReply = noul(answers.open_reply) ?? 0;
     this.deps.judged?.({
       named: noul(answers.named), for_fidget: noul(answers.for_fidget), answerable: noul(answers.answerable),
       same_talk: noul(answers.same_talk), follows: noul(answers.follows),
@@ -676,6 +629,9 @@ export class Turn {
    */
   private async pledge(quiet: boolean, around: Around, tie: boolean): Promise<TurnEnd> {
     this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
+    // Whether it is an open promise again is asked of the judge while the card types, and waited for at most AGAIN_WAIT_MS after.
+    const open = this.deps.pledges?.() ?? [];
+    const again = againOf(this.deps, open, { from: 'talk', wearer: this.voice === 'self', said: this.asked, talk: around.talk });
     const result = await this.write({
       kind: 'pledge', said: this.asked, voice: this.voice === 'self' ? 'wearer' : 'other', from: 'talk', to: null,
       talk: around.talk.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text })), now: this.deps.now().toISOString(), names: this.deps.names,
@@ -684,7 +640,10 @@ export class Turn {
     this.check();
     if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);
     const pledge = result.ok
-      ? await makePledge({ ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() })
+      ? await makePledge(
+        { ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() },
+        this.inTime(again, AGAIN_WAIT_MS),
+      )
       : null;
     this.check();
     if (!pledge) return this.notForFidget();
@@ -827,7 +786,8 @@ export class Turn {
     this.suggesting = false;
     this.emit({ t: 'step', step: 'writing' });
     const reading = kept(this.reads.get(person.chat) ?? this.deps.inbox.messages(person.chat, TELL_READ));
-    if (this.changing === null && asksReply(this.asked, person)) return this.suggest(person, await reading);
+    // The judge read whether the line asks him to reply and leaves what to say to him ("Reply to Mia.", "Get back to Sophia.").
+    if (this.changing === null && this.openReply >= READS.open_reply) return this.suggest(person, await reading);
     // The chat is read beside the writer: a read later than READ_WAIT_MS leaves the message without it, and without what it answers.
     const read = await this.inTime(reading, READ_WAIT_MS);
     this.check();
@@ -896,19 +856,31 @@ export class Turn {
   }
 
   /**
-   * The draft that waits, written again with the wearer's change. It is written whole before any of it is shown, since it may
-   * come back as the change itself ("Make it twenty minutes."), or as an addition that lost what the old draft said ("I need
-   * a lift home." for "I'll bring a salad." and "Oh, and say I need a lift home."): then the writer is asked once more, and failing that the old
-   * draft stays as it was. Overheard, nothing of the turn went out, so it is still on the lens; held, its card took the lens,
-   * so the old draft comes back to it.
+   * The draft that waits, written again with the wearer's change. It is written whole before any of it is shown, and the judge
+   * reads whether it is the old draft with that change made, nothing else lost, and a message rather than the change itself
+   * ("Make it twenty minutes." written back, or "I need a lift home." for "I'll bring a salad." and "Oh, and say I need a lift
+   * home."). Under its bar, or when the judge fails, the writer is asked once more, and failing that the old draft stays as it
+   * was. Overheard, nothing of the turn went out, so it is still on the lens; held, its card took the lens, so the old draft
+   * comes back to it.
    */
   private async change(person: InboxPerson, job: Extract<WriteJob, { kind: 'tell' }>, old: string): Promise<TurnEnd> {
     for (let tries = 0; tries < 2; tries++) {
       const result = await this.deps.writer.write(job, () => {}, this.ctrl.signal);
       this.check();
-      if (result.ok && !carriesChange(result.text, this.asked) && !(adds(this.asked) && lostOld(result.text, old))) return this.showDraft(person, result.text, true);
+      if (result.ok && (await this.rewritten(person, old, result.text))) return this.showDraft(person, result.text, true);
     }
     return this.holding ? NOTHING : this.showDraft(person, old, false);
+  }
+
+  /** The judge's reading of a draft written again: the change made, nothing else lost, and a message. A failed call is a no. */
+  private async rewritten(person: InboxPerson, old: string, written: string): Promise<boolean> {
+    const { state, questions } = rewriteCheck(person.name, old, this.asked, written, this.deps.now(), this.deps.zone);
+    const read = await this.deps.jev.ask(state, questions).then(({ answers }) => noul(answers.rewritten), (err: unknown) => {
+      if (!(err instanceof JevError)) throw err;
+      return null;
+    });
+    this.check();
+    return (read ?? 0) >= READS.rewritten;
   }
 
   private showDraft(person: InboxPerson, text: string, worded: boolean): TurnEnd {

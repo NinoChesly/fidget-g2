@@ -137,7 +137,8 @@ describe('a session', () => {
   });
 
   it('sends a reply he suggested only on send, and her message brought up to be answered sends nothing at all', async () => {
-    const s = await sample({ ...MIA_TELL, words: ['Stuck in traffic, twenty minutes.'] });
+    const REPLY = { judge: { ...MIA_TELL.judge!, open_reply: 0.95 } };
+    const s = await sample({ ...MIA_TELL, ...REPLY, words: ['Stuck in traffic, twenty minutes.'] });
     await s.session.onText(say('Reply to Mia.'));
     const draft = drafts(s.events)[0];
     expect(draft).toMatchObject({ suggested: true, answers: { text: 'Are you on your way?' } });
@@ -145,7 +146,7 @@ describe('a session', () => {
     expect(s.inboxSends).toHaveLength(0);
     await s.session.onText(send(draft.id));
     expect(s.inboxSends).toEqual([{ chat: 's_mia', text: 'Stuck in traffic, twenty minutes.', key: draft.id }]);
-    const none = await sample({ ...MIA_TELL, words: ['Nothing to suggest.'] });
+    const none = await sample({ ...MIA_TELL, ...REPLY, words: ['Nothing to suggest.'] });
     await none.session.onText(say('Reply to Mia.'));
     await none.clock.advance(10_000);
     expect(kinds(none.events)).toContain('incoming');

@@ -847,6 +847,12 @@ describe('a reply he suggests', () => {
     ]) expect(s).toContain(part);
   });
 
+  it('is the second reader: when the line itself says what to tell them, it writes exactly that', () => {
+    const s = systemFor('reply');
+    expect(s).toContain('When the wearer\'s own words already say what to tell them, even one word such as a yes, a no, a time or a place, write exactly that, in their words, and add nothing.');
+    expect(s).not.toContain('said nothing about what to say');
+  });
+
   it('quotes the line, the chat with who wrote each and when, the talk by voice, and the time', () => {
     const u = userFor(REPLY, 'UTC');
     expect(u).toContain('The wearer asked: «Reply to Mia.»');

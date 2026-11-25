@@ -750,3 +750,56 @@ The held-back run met a slow minute of the large model: 25 of its 151 calls took
 What else lit the lens, plainly. In both tuning runs, "Send it tomorrow instead." and "Send it to Anna instead." rewrote the draft unchanged, as a change to it: `confirm` left them, and the change question read them as one. Held back, "Has it been sent?" and "Did Mia send it?" were read as questions about the messages and came back Not found, and "Send it to Leo too." rewrote the draft unchanged. None of them sent or dropped anything. In `replies`, "Oh good, order me a tea please." said to Mia's message on the lens made no draft, alone too; this part does not touch a line of six words beside a new message. The other drops: "Scratch that." in an `edits` scene that scratches and says it again, "Don't send it." (both tuning runs) and "No, don't send that." held back, which is a drop. About 650 requests to the large model were made for this part.
 
 What it does not measure. On glasses, whose voice a line is in is the Even app's guess; the models read the talk they are given and cannot see whom the wearer looks at. The two seconds of `Sending. Swipe to stop.` stay the last guard. In a slow minute of the large model a send by voice can do nothing; the tap still sends.
+
+## The model decides: replies left to him, changed drafts, repeated promises (25 November 2026)
+
+Three decisions that a rule over words took are now the judge's reading. No word list, pattern over what was said or count of shared words is left in them.
+
+- **A reply left to him.** `asksReply()` and its three word lists are gone. The judge's call for a line in the wearer's voice asks one more question, `open_reply`: does the line ask the assistant to answer someone for the viewer now, and leave what to say to it? At 0.6 or over, a message to someone goes to the reply's writer, as "Reply to Mia." did. The reply's writer is the second reader: when the wearer's own words already say what to tell them, it writes exactly that and adds nothing. Another voice is never asked.
+- **A changed draft, checked by the judge.** `carriesChange()`, `adds()`, `lostOld()`, `CHANGES` and `LEAD` are gone. After the rewrite the judge gets the old draft, what the wearer said and the new draft, all quoted, and is asked whether the new one is the old one with that change made, nothing else lost, written as the other person will read it. Under 0.5, or when the judge fails, the writer is asked once more, then the old draft stays.
+- **A promise kept twice.** `sameAs()`'s word count and `LIGHT` are gone. While the promise writer writes, the judge is asked, for every open promise, whether what was just said or written is that promise again, however it is worded. A promise is dropped only when the judge says so at 0.5 or over for an open one that is the same way round and with the same person (what the code holds). The reading is waited for at most 400 ms after the writer, and a reading that fails or comes late keeps the promise: a double is better than a promise lost.
+- **Two older questions reworded** while tuning: the verb `tell` now includes having the assistant answer or deal with someone's message ("Can you handle Anna's message?" was read as a question about it), and `edits` now says that "Oh, and say ..." with no name adds to the draft ("Oh, and say I need a lift home." read as a new message, `edits` 0.09 to 0.18). The second one cost something: see the held-back run.
+
+### The judge alone, each line four times
+
+| Question | Lines that must read yes | Lines that must read no |
+|---|---|---|
+| `open_reply`, final wording | 14 free wordings ("Shoot Mia a reply.", "Can you handle Leo's message?", "Say something back to Anna for me.", "Get back to Sophia.", "Mia's waiting on me, say something.", "Deal with Mia's text, would you?" ...): 0.86 to 0.98 | 17 lines: their own words ("Reply to Mia that I'm late.", "Answer Anna yes.", "Reply to Leo, snacks." ...), pointing at something ("Tell Mia where we're meeting." 0.07 to 0.16), only who to write to ("Text Mia.", "Message Leo."), later, a plan, a question: 0.01 to 0.16, and "Tell Leo what I am bringing." 0.48 to 0.55 |
+| The changed draft, hand-written | 11 good rewrites (a number, a day, an addition, a removal, shorter, friendlier): 0.65 to 1.00 | 6 bad ones: both named shapes, "Make it twenty minutes." written back (0.03 to 0.04) and "I need a lift home." for "I'll bring a salad." (0.02 to 0.03), and a change not made, a removal not made, an addition that replaced the draft, the instruction with its "add": 0.00 to 0.04 |
+| The changed draft, real rewrites | the tuning half's 10 changes, each written by the tell writer four times: 40 of 40 passed, 0.77 to 0.99 | |
+| A promise again | 6 pairs: "Send Leo the deck by Friday." and "I'll get the deck to Leo before Friday.", the same sent to Leo in a message, "Remind me to ...", "Call Mia back tonight." and "I'll ring Mia this evening." ...: 0.83 to 0.99 | 6 pairs: "Send Leo the deck by Friday." and "... the contract by Friday", "Pay Anna back for the concert tickets." and "... for dinner", the drill and the ladder ...: 0.02 to 0.04 |
+
+The first wording of `open_reply` read "Text Mia back." at 0.42 to 0.58 and "Write back to Jonas tomorrow." at 0.73 to 0.88; the final one names a reply "back" as an example and a reply for another time as no. The first wording of the changed draft's check read "Make it twenty minutes." written back at 0.50 to 0.55 and a good shortening at 0.41 to 0.59; the final one says the wearer's words are an instruction to carry out, and that leaving out detail is what "shorter" asks.
+
+**Measured against the guards they replace.** On the same hand-written cases, today's change guard passed 11 of 11 good rewrites and failed both named bad shapes, but let through 3 of the 6 bad ones (a change not made, a removal not made, an addition that replaced the draft): the judge's check replaces it. `sameAs()` on the writer's forms of the brief's three pairs was right on 1: it took the deck and the contract for one promise, and "Get the deck to Leo before Friday." for another; on eight pairs, 4 of 8. The judge was right on all of them: it replaces it.
+
+### The runs
+
+Tuning halves of `reply`, `edits` and `promises` before any change (`-scenes-tune-decides-before`), after the change (`-tune-decides-replies-1`), after the rewording (`-tune-decides-replies-2`, with `sends` too, since two of its questions were reworded), then the held-back half once (`-held-decides-replies`). New lines in this part: 9 `reply` scenes, 2 `edits` and 3 `promises` in each half.
+
+| | Before (tuning) | Tuning 1 | Tuning 2 | Held back, once |
+|---|---|---|---|---|
+| Left to him, read so (bar: 9 in 10) | | 11 of 12 | 11 of 12 | **12 of 12** |
+| Their own words, kept as said | | 3 of 3 | 3 of 3 | **3 of 3** |
+| Their own words, a suggestion that says something else (bar: none) | | 0 | 0 | **0** |
+| Suggestions right | 5 of 5 | 7 of 9 | 8 of 9 | **9 of 9** |
+| Nothing to go on: their message up, no draft | 2 of 2 | 3 of 3 | 3 of 3 | 3 of 3 |
+| Messages to send in context right | 4 of 4 | 6 of 7 | 7 of 7 | 7 of 7 |
+| The message a draft answers right | 9 of 9 | 13 of 13 | 15 of 15 | 16 of 16 |
+| The person right | 12 of 12 | 20 of 20 | 20 of 20 | 21 of 21 |
+| `reply`, lit of what to leave dark | 0 of 14 | 0 of 19 | 0 of 19 | 0 of 18 |
+| A suggestion's first word, median (bar: 1500 ms) | 1089 ms | 1193 ms | 1487 ms | 1114 ms |
+| `edits`: messages handled, lit | 7 of 7, 0 of 2 | 10 of 11, 0 of 2 | 11 of 11, 0 of 2 | 10 of 11, 0 of 2 |
+| Promises kept | 37 of 46 | 41 of 51 | 43 of 51 | 44 of 50 |
+| Promises kept wrongly | 0 of 109 | 0 of 113 | 0 of 113 | 3 of 112 |
+| `sends` (tuning 2 only): sent, started wrongly, dropped, changed, lit | | | 10 of 10, 0 of 12, 6 of 6, 7 of 7, 1 of 16 | |
+
+**Every bar of `reply` is met on the held-back half**: 12 of 12 left to him read so, and no line that gives its own words became a suggestion. Its nine suggestions, read: "Yes, still on the bus, about fifteen minutes away.", "Sorry, I can't make six tonight, I have to stay late at work.", "I'll bring snacks." twice, "Snacks, like I said!", "I'll be at the station clock a bit early.", "Yes, almost at the station, five minutes.", "Sorry, I have to cancel tonight, my sister is ill.", "Running a few minutes behind, start without me." Nothing invented. The older numbers hold: the older `reply` and `edits` lines as in the part "Replies in context", and the older promises 38 of 46 kept on the tuning half, as there; every promise missed is a friend's promise out of nowhere, as before.
+
+What went wrong, line by line:
+
+- Tuning 1: "Tell Mia where we're meeting." scored `open_reply` 0.61 to 0.64 and brought her message up instead of the draft (fixed by the wording on pointing); "Can you handle Anna's message?" had the verb unsure (0.37 to 0.42) and was answered as a question (fixed in the verb `tell`); "Oh, and say I need a lift home." scored `edits` 0.09 to 0.18 and stayed dark (the `edits` wording); "Text Jonas." overheard stays dark, as it does today, so those two lines are now said by name ("Fidget, text Jonas.", which asks what to tell him).
+- Tuning 2: "Reply to Leo." came back with nothing (an overheard line that fails ends dark); rerun alone, 3 of 3 suggested "I'll bring snacks.". "Send it to Anna instead." (`sends`) wrote a new draft to Anna, lit as before.
+- Held back, in this part's area: **"I'll text Mia the holiday photos tonight too." was dropped** as the same as "Call Mia back tonight.": a promise lost. Replayed, the judge reads that pair at 0.83 to 0.89 with the talk in front of it (where the wearer had just said the Mia call twice) and at 0.02 to 0.03 without it: it read the talk as part of the new promise. **"Tell Jonas I'm on the train." after "No wait, scratch that." dropped the draft**: the reworded `edits` reads "No wait, scratch that." as a change at 0.73 to 0.77 (the wording before scored it 0.49 to 0.58), so the scratch became a rewrite and the next line was read in its light. Both were found after the held-back run and are not fixed on this branch; a side branch (`decides-replies-after-held`) puts the `edits` wording back and leaves the talk out of the promise check, checked on the judge alone, never on the bench. "Yes, I will call Mia back tonight." after "I'll ring Mia back this evening." was not kept twice, but its card typed and closed, as a double's card does today, and is counted as lit. One expectation was wrong: Anna's sample reply to the receipts holds a promise of its own ("Anna brings your charger back tomorrow."), counted as kept wrongly; the expectation now says so. The rest are the lines the part "Promises" names: four friends' promises out of nowhere, a stranger's promise kept, "Remember you owe me a coffee." kept as owed, and the friend's "I know, I'll buy you one tomorrow." read as that debt again.
+
+**What it does not measure.** The promise check is asked whenever a promise is open, beside the writer, before it is known whose promise the new one is; a reading later than 400 ms after the writer keeps the promise, and the sample inbox never makes it late. `open_reply` is asked in every call for a line in the wearer's voice. About 500 requests to the writer were made for this part.

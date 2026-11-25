@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
-import { Turn, asksReply, type Around, type Before, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { Turn, type Around, type Before, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { InboxError, type InboxPerson } from '../src/inbox/types';
 import { JevError } from '../src/jev/client';
+import { quoted } from '../src/quote';
 import {
   NAMES, NOW, ZONE, fakeClock, flush, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter, settle,
   type InboxScript, type JevScript, type WriteScript,
@@ -407,86 +408,82 @@ describe('a turn', () => {
     });
   });
 
-  describe('a changed draft that is the instruction itself is never shown', () => {
+  describe('a changed draft is checked by the judge before it is shown', () => {
     const OLD = "I'm ten minutes late.";
-    const edit = async (writes: WriteScript[], held = false, said = 'Make it twenty minutes.') => {
+    const edit = async (writes: WriteScript[], held = false, said = 'Make it twenty minutes.', rewritten: Record<string, number> = {}, throws = false) => {
       const mia = await samplePerson('s_mia');
       const around = (): Around => ({ talk: [], shows: 'draft', spokeAgoMs: 1_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: mia, text: OLD } });
-      const r = rig({ judge: { for_fidget: 0.88, verb: 'tell', person: 's_mia', edits: 0.92 }, writes });
+      const r = rig({ judge: { for_fidget: 0.88, verb: 'tell', person: 's_mia', edits: 0.92 }, writes, rewritten });
+      if (throws) {
+        const ask = r.deps.jev.ask.bind(r.deps.jev);
+        r.deps.jev = { ask: async (state, questions, ms) => { if ('rewritten' in questions) throw new JevError('down'); return ask(state, questions, ms); } };
+      }
       const end = await new Turn(r.deps, start({ around, held, lens: mia })).final(said);
       return { ...r, end };
     };
     const texts = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'words' || e.t === 'draft' ? [e.text] : []));
+    const checks = (jev: ReturnType<typeof scriptedJev>) => jev.calls.filter((c) => 'rewritten' in c.questions);
 
-    it('asks the writer once more when the new draft is the heard line, and shows only the right one', async () => {
-      const { end, events, writer } = await edit([{ words: ['Make it', 'Make it twenty minutes.'] }, { words: ["I'm twenty", "I'm twenty minutes late."] }]);
+    it('asks the judge once, with the old draft, what the wearer said and the new draft, all quoted', async () => {
+      const { end, jev, writer } = await edit([{ words: ["I'm twenty minutes late."] }]);
+      expect(writer.jobs).toHaveLength(1);
+      expect(checks(jev)).toHaveLength(1);
+      const { state } = checks(jev)[0];
+      expect(state.old).toContain(quoted(OLD));
+      expect(state.said).toContain(quoted('Make it twenty minutes.'));
+      expect(state.new).toContain(quoted("I'm twenty minutes late."));
+      expect(end).toMatchObject({ kind: 'draft', text: "I'm twenty minutes late." });
+    });
+
+    it('under its bar, asks the writer once more, and shows only the right one', async () => {
+      const { end, events, writer, jev } = await edit(
+        [{ words: ['Make it', 'Make it twenty minutes.'] }, { words: ["I'm twenty", "I'm twenty minutes late."] }], false, 'Make it twenty minutes.', { 'Make it twenty minutes.': 0.03 },
+      );
       expect(writer.jobs).toHaveLength(2);
       expect(writer.jobs[1]).toMatchObject({ kind: 'tell', said: 'Make it twenty minutes.', draft: OLD });
+      expect(checks(jev)).toHaveLength(2);
       expect(end).toMatchObject({ kind: 'draft', text: "I'm twenty minutes late.", person: { chat: 's_mia' } });
       expect(texts(events)).toEqual(["I'm twenty minutes late.", "I'm twenty minutes late."]);
       expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'replying', 'words', 'draft']);
     });
 
-    it('asks once more when the new draft still carries the instruction', async () => {
-      for (const [said, bad] of [
-        ['Make it twenty minutes.', "I'm ten minutes late. Make it twenty minutes."],
-        ["Actually, add that I'm bringing cheese too.", "Add that I'm bringing cheese too!"],
-        ['Change that to six.', "Change it to six, I'll call you then."],
-        ['Say nine instead.', 'Say nine instead of eight.'],
-      ]) {
-        const { end, writer } = await edit([{ words: [bad] }, { words: ["I'm ten minutes late. Fine now."] }], false, said);
-        expect(writer.jobs).toHaveLength(2);
-        expect(end).toMatchObject({ kind: 'draft', text: "I'm ten minutes late. Fine now." });
-      }
-    });
-
-    it('keeps a new draft that only uses the same words in a sentence of its own', async () => {
-      const { end, writer } = await edit([{ words: ["Sorry, I can't make it until eight."] }], false, 'Make it eight instead.');
+    it('the bar is the judge\'s: a draft that shares the line\'s words is shown when the judge reads it right', async () => {
+      const { end, writer } = await edit([{ words: ["Sorry, I can't make it until eight."] }], false, 'Make it eight instead.', { "Sorry, I can't make it until eight.": 0.5 });
       expect(writer.jobs).toHaveLength(1);
       expect(end).toMatchObject({ kind: 'draft', text: "Sorry, I can't make it until eight." });
     });
 
-    it('asks once more when an addition lost what the old draft said, and keeps the old draft when it is lost again', async () => {
+    it('an addition that lost the old draft is asked for once more, and the old draft stays when it is lost again', async () => {
       const add = 'Oh, and say I need a lift home.';
-      const lost = await edit([{ words: ['I need a lift home.'] }, { words: ["I'm ten minutes late, and I need a lift home."] }], false, add);
+      const low = { 'I need a lift home.': 0.03 };
+      const lost = await edit([{ words: ['I need a lift home.'] }, { words: ["I'm ten minutes late, and I need a lift home."] }], false, add, low);
       expect(lost.writer.jobs).toHaveLength(2);
       expect(lost.end).toMatchObject({ kind: 'draft', text: "I'm ten minutes late, and I need a lift home." });
       expect(texts(lost.events)).not.toContain('I need a lift home.');
-      const twice = await edit([{ words: ['I need a lift home.'] }], false, add);
+      const twice = await edit([{ words: ['I need a lift home.'] }], false, add, low);
       expect(twice.writer.jobs).toHaveLength(2);
       expect(twice).toMatchObject({ end: { kind: 'nothing' }, events: [] });
-      // An addition that keeps the old draft, in words of its own, is shown at once.
-      const kept = await edit([{ words: ["Running ten minutes late, and I need a lift home."] }], false, add);
-      expect(kept.writer.jobs).toHaveLength(1);
-      expect(kept.end).toMatchObject({ kind: 'draft', text: 'Running ten minutes late, and I need a lift home.' });
     });
 
-    it('does not hold a change or a "say ... instead" to the old draft\'s words', async () => {
-      for (const said of ['Make it twenty minutes.', 'Say I am stuck in traffic instead.']) {
-        const { end, writer } = await edit([{ words: ['Stuck in traffic, twenty minutes.'] }], false, said);
-        expect(writer.jobs).toHaveLength(1);
-        expect(end).toMatchObject({ kind: 'draft', text: 'Stuck in traffic, twenty minutes.' });
-      }
-    });
-
-    it('overheard, leaves the old draft as it was, with nothing shown, when the second try fails too', async () => {
-      const { end, events, writer } = await edit([{ words: ['Make it twenty minutes.'] }, { words: ['Make it twenty minutes, please.'] }]);
+    it('a judge that fails counts as under its bar: the old draft stays', async () => {
+      const { end, events, writer } = await edit([{ words: ["I'm twenty minutes late."] }], false, 'Make it twenty minutes.', {}, true);
       expect(writer.jobs).toHaveLength(2);
       expect(end).toEqual({ kind: 'nothing' });
       expect(events).toEqual([]);
     });
 
     it('held, puts the old draft back as it was when the second try fails too', async () => {
-      const { end, events } = await edit([{ words: ['Make it twenty minutes.'] }], true);
+      const { end, events } = await edit([{ words: ['Make it twenty minutes.'] }], true, 'Make it twenty minutes.', { 'Make it twenty minutes.': 0.03 });
       expect(end).toMatchObject({ kind: 'draft', text: OLD, person: { chat: 's_mia' } });
       expect(events.at(-1)).toMatchObject({ t: 'draft', text: OLD, person: { chat: 's_mia' } });
       expect(texts(events).filter((t) => t !== OLD)).toEqual([]);
     });
 
-    it('a failed write leaves the old draft too', async () => {
-      const { end, events } = await edit([{ result: { ok: false, why: 'failed' } }], true);
+    it('a failed write leaves the old draft too, and the judge is not asked', async () => {
+      const { end, events, jev } = await edit([{ result: { ok: false, why: 'failed' } }], true);
       expect(end).toMatchObject({ kind: 'draft', text: OLD });
       expect(events.some((e) => e.t === 'error')).toBe(false);
+      expect(checks(jev)).toHaveLength(0);
     });
   });
 
@@ -1463,7 +1460,7 @@ describe('a promise', () => {
 
   it('a promise an open one already says is not kept again', async () => {
     const open = [{ id: 'p0', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 }, due: null, at: '2026-11-24T17:00:00+02:00', from: 'talk' as const }];
-    const { deps, events } = keepRig({ open, judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [write('Send Leo the deck on Friday.', 'Leo', '2026-11-27T09:00')] });
+    const { deps, events } = keepRig({ open, judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, again: { 'Send Leo the deck by Friday.': 0.9 }, writes: [write('Send Leo the deck on Friday.', 'Leo', '2026-11-27T09:00')] });
     await new Turn(deps, start()).final("I'll get the deck to Leo on Friday.");
     expect(kinds(events)).not.toContain('pledge');
     expect(events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
@@ -1568,7 +1565,7 @@ describe('replies in context', () => {
   const MIA_P = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
   const ON_YOUR_WAY = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T15:48:00.000Z', text: 'Are you on your way?' };
   const TELL_MIA: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' } };
-  const REPLY_MIA: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' } };
+  const REPLY_MIA: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia', open_reply: 0.95 } };
   const talk = (...lines: [Around['talk'][number]['who'], string][]) => lines.map(([who, text], i) => ({ who, text, at: NOW.getTime() - (lines.length - i) * 5_000 }));
   const near = (t: Around['talk']): (() => Around) => () => ({ talk: t, talk90: t, shows: 'nothing', spokeAgoMs: 2_000, hushed: false, busy: false, before: null, incoming: null });
 
@@ -1676,17 +1673,36 @@ describe('replies in context', () => {
   });
 
   describe('asked to reply with nothing to say', () => {
-    it('tells such a line from a message with content', async () => {
+    it('is the judge\'s reading of the line, open_reply, at its bar: no word list decides it', async () => {
+      // Free wording the old word lists never knew is a reply left to him when the judge reads it so.
+      for (const line of ['Shoot Mia a reply.', "Can you handle Mia's message?", 'Reply to Mia.']) {
+        const { deps, writer } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia', open_reply: 0.6 }, words: ['On my way!'] });
+        await new Turn(deps, start()).final(line);
+        expect([line, writer.jobs[0]?.kind]).toEqual([line, 'reply']);
+      }
+      // Under the bar it is a message to send, whatever its words.
+      for (const line of ['Reply to Mia.', "Reply to Mia that I'm late."]) {
+        const { deps, writer } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia', open_reply: 0.59 }, words: ["I'm late."] });
+        await new Turn(deps, start()).final(line);
+        expect([line, writer.jobs[0]?.kind]).toEqual([line, 'tell']);
+      }
+    });
+
+    it('asks open_reply in the same call as the judge\'s other questions, for the wearer\'s voice only', async () => {
+      const mine = rig(REPLY_MIA);
+      await new Turn(mine.deps, start()).final('Reply to Mia.');
+      expect(mine.jev.calls.filter((c) => 'verb' in c.questions).map((c) => 'open_reply' in c.questions)).toEqual([true]);
+      const theirs = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia', same_talk: 0.9 } });
+      await new Turn(theirs.deps, start({ voice: 'other', around: near(talk(['self', 'So, shall we go?'])), whisper: async () => true })).final('Reply to Mia.');
+      expect(theirs.jev.calls.filter((c) => 'verb' in c.questions).map((c) => 'open_reply' in c.questions)).toEqual([false]);
+    });
+
+    it('is never asked of a change to the draft that waits', async () => {
       const mia = await samplePerson('s_mia');
-      for (const line of [
-        'Reply to Mia.', 'Answer Mia.', 'Write back to Mia.', 'Text Mia back.', 'Get back to Mia.', 'reply to mia', 'Respond to Mia.',
-        'Can you reply to Mia for me?', 'Could you answer Mia, please?', "Reply to Mia's message.", 'Answer the message from Mia.', 'Reply to her.',
-        'Message Mia back.', 'Write Mia back.', 'Reply back to Mia.', 'Please get back to Mia.',
-      ]) expect([line, asksReply(line, mia)]).toEqual([line, true]);
-      for (const line of [
-        "Reply to Mia that I'm late.", "Tell Mia I'm late.", 'Text Mia.', 'Message Mia.', 'Can you text Mia for me?', 'I should reply to Mia later.',
-        'Reply to Anna.', 'Did Mia reply?', 'Answer Mia yes.', 'Reply to Mia, on my way.', 'Get back to Mia tomorrow.',
-      ]) expect([line, asksReply(line, mia)]).toEqual([line, false]);
+      const around = (): Around => ({ talk: [], shows: 'draft', spokeAgoMs: 1_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: mia, text: "I'm late." } });
+      const { deps, writer } = rig({ judge: { for_fidget: 0.9, verb: 'tell', person: 's_mia', edits: 0.92, open_reply: 0.95 }, words: ["I'm very late."] });
+      await new Turn(deps, start({ around })).final('Say very late instead.');
+      expect(writer.jobs.map((j) => j.kind)).toEqual(['tell']);
     });
 
     it('he suggests the reply from the chat and the talk: replying, its words, then a draft with suggested and answers', async () => {
@@ -1713,7 +1729,7 @@ describe('replies in context', () => {
     });
 
     it('a suggestion to someone who wrote nothing newer than the wearer still has no answers', async () => {
-      const { deps, events } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas' }, words: ['Running ten minutes late.'] });
+      const { deps, events } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas', open_reply: 0.95 }, words: ['Running ten minutes late.'] });
       await new Turn(deps, start()).final('Reply to Jonas.');
       expect(kinds(events)).not.toContain('replying');
       expect(events.at(-1)).toEqual(expect.objectContaining({ t: 'draft', suggested: true }));
@@ -1735,7 +1751,7 @@ describe('replies in context', () => {
     });
 
     it('their newest message of the last 30 days, even when the wearer wrote after it', async () => {
-      const { deps, events } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas' }, words: ['Nothing to suggest.'] });
+      const { deps, events } = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas', open_reply: 0.95 }, words: ['Nothing to suggest.'] });
       await new Turn(deps, start()).final('Reply to Jonas.');
       expect(events).toEqual([expect.objectContaining({ t: 'incoming', asked: true, message: expect.objectContaining({ text: 'Meet by the station clock at 17:40' }) })]);
     });

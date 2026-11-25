@@ -60,7 +60,11 @@ export interface JevScript {
   partial?: { for_fidget: number; person: string };
   // about: 'fact', and named, answerable, same_talk, follows, replies, edits and pledge 0.1, when left out
   judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number; replies?: number; edits?: number; pledge?: number }
-    & { sends?: number; drops?: number };   // sends and drops: 0.1 when left out
+    & { sends?: number; drops?: number }   // sends and drops: 0.1 when left out
+    & { open_reply?: number };   // a reply left to him: 0.1 when left out
+  rewritten?: Record<string, number>;   // a draft written again, by its new text: whether it is right (0.9 when left out)
+  again?: Record<string, number>;       // a new promise, by an open promise's text: whether it is that one again (0.1 when left out)
+  failAgain?: boolean;                   // jevFetch only: the call that asks whether a promise is an open one again fails
   scan?: Record<string, number>;
   cut?: { at: string; p: number };   // words still coming in: the question that ends at these words, picked with p
   continues?: number;                // a line after a question taken early: whether it carries that question on (default 0.1)
@@ -83,7 +87,7 @@ function personAnswer(question: JevQuestion | undefined, chat: string | undefine
 }
 
 /** What a scripted Jev answers to one call, read from the keys of the questions it is asked. */
-export function jevAnswers(script: JevScript, questions: Record<string, JevQuestion>): Record<string, unknown> {
+export function jevAnswers(script: JevScript, questions: Record<string, JevQuestion>, state: Record<string, unknown> = {}): Record<string, unknown> {
   if ('cut' in questions) {
     const q = questions.cut;
     const c = script.cut;
@@ -99,6 +103,15 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     }
     return out;
   }
+  if ('rewritten' in questions) {
+    const written = Object.entries(script.rewritten ?? {}).find(([text]) => String(state.new ?? '').endsWith(quoted(text)));
+    return { rewritten: { noul: written ? written[1] : 0.9 } };
+  }
+  if (Object.keys(questions).some((k) => k.startsWith('again_'))) {
+    const out: Record<string, unknown> = {};
+    for (const [key, q] of Object.entries(questions)) out[key] = { noul: Object.entries(script.again ?? {}).find(([text]) => q.instructions.includes(quoted(text)))?.[1] ?? 0.1 };
+    return out;
+  }
   if ('verb' in questions) {
     const j: NonNullable<JevScript['judge']> = script.judge ?? { for_fidget: 0.1, verb: 'none', person: 'none' };
     const out: Record<string, unknown> = {
@@ -108,6 +121,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     for (const key of ['answerable', 'same_talk', 'follows', 'replies', 'edits', 'pledge'] as const) if (key in questions) out[key] = { noul: j[key] ?? 0.1 };
     if ('sends' in questions) out.sends = { noul: j.sends ?? 0.1 };
     if ('drops' in questions) out.drops = { noul: j.drops ?? 0.1 };
+    if ('open_reply' in questions) out.open_reply = { noul: j.open_reply ?? 0.1 };
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
@@ -127,7 +141,7 @@ export function scriptedJev(script: JevScript): Jev & { calls: JevCall[]; releas
       calls.push({ state, questions });
       if (script.throws) throw script.throws;
       if (script.holdJudge && 'verb' in questions) await gate;
-      return { answers: jevAnswers(script, questions), tokens: script.tokens ?? 100 };
+      return { answers: jevAnswers(script, questions, state), tokens: script.tokens ?? 100 };
     },
   };
 }
@@ -145,10 +159,11 @@ export function jevFetch(script: JevScript, other?: typeof fetch): typeof fetch 
     const body = JSON.parse(String(init?.body)) as JevCall;
     jevCalls.push({ state: body.state, questions: body.questions });
     if (script.throws) return new Response(null, { status: 503 });
+    if (script.failAgain && Object.keys(body.questions).some((k) => k.startsWith('again_'))) return new Response(null, { status: 503 });
     if (script.holdLine && 'verb' in body.questions && String(body.state.line).includes(script.holdLine)) {
       await new Promise<void>((resolve) => waiting.push(resolve));
     }
-    const json = { model: 'jev-latest', answers: jevAnswers(script, body.questions), usage: { input_tokens: script.tokens ?? 100 } };
+    const json = { model: 'jev-latest', answers: jevAnswers(script, body.questions, body.state), usage: { input_tokens: script.tokens ?? 100 } };
     return new Response(JSON.stringify(json), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   const release = () => { const w = waiting; waiting = []; w.forEach((go) => go()); };
