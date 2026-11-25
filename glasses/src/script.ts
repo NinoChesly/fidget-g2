@@ -110,8 +110,8 @@ const voices: Step[] = [
   friend('Yes! Where did Jonas say to meet before the match?'), ...whisperThen({ rest: 1500 }, { until: 'dark' }),
   // the friend asks to tell someone something: nothing happens
   friend("Tell Mia I'm running late, would you?"), { dark: 6000 },
-  // small talk: nothing happens
-  me('Sure, in a minute. This coffee is really good.'), { dark: TALK_MS },
+  // small talk: nothing happens (the wearer agrees to nothing: "Sure, in a minute" would be a promise, and he would keep it)
+  me('Ha, nice try. This coffee is really good.'), { dark: TALK_MS },
   friend('They roast it here, I think.'), { dark: TALK_MS },
   // a tap keeps a whisper
   me('I read that octopuses can open jars.'), { dark: TALK_MS },
