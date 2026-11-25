@@ -675,7 +675,7 @@ What still lights the lens, plainly. Tuning 1: "He said just send it." and "She 
 
 The old typed bench on the final code (`results/2026-11-25-typed-followups.json`): 33 of 33 right, first word median 987 ms, slowest in ten 1801 ms; not for Fidget 0 of 40, the world with no name 0 of 8, about Fidget 0 of 4.
 
-What it does not measure: on glasses, whose voice a line is in is the Even app's guess, and a friend's "send it" taken for the wearer's would start the window; the two seconds of `Sending. Swipe to stop.` are what stands behind it. A one-word "Send." is never heard as a line (a heard line needs two words), so "Send it." is the shortest. About 400 requests to the writer were made for this part.
+What it does not measure: on glasses, whose voice a line is in is the Even app's guess, and a friend's "send it" taken for the wearer's would start the window; the two seconds of `Sending. Swipe to stop.` are what stands behind it. In this part a one-word "Send." was never heard as a line (a heard line needed two words), so "Send it." was the shortest; since the next part, a heard line of one word in the wearer's voice is judged while a draft waits or a new message is on the lens. About 400 requests to the writer were made for this part.
 
 
 ## The model decides: sends and drops (25 November 2026)

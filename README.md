@@ -160,13 +160,14 @@ glasses mic ─► plugin ─► server ─► speech to text, one stream for ea
 
 any line, either voice ─► Jev: can he answer it? same conversation? ─► Claude: a short answer or Skip ─► a whisper
 
-a tap, or your words to send it ─► Jev screens, Claude decides ─► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
+a tap on the draft ───────────────────────────────────► two seconds ─► Chesly: send ─► "Sent" once Chesly says so
+your words to send it ─► Jev screens, Claude decides ─► the same two seconds
 ```
 
 - **The plugin** (`glasses/`) is a web app inside the Even app. It sends what the glasses hear to the server while they are worn and the app is in front, draws Fidget's cards on the lens, and holds the two seconds before a send.
 - **Voices.** The glasses tag each stretch of sound as the wearer's or someone else's. The plugin sends them apart, and sends another voice more than 26 dB quieter than yours as silence: a voice from across the room is not in your conversation. With "The whole conversation" (the default), other voices go to speech to text too, so he can answer what he knows. With "Only my voice", sound tagged as someone else's never leaves the phone.
 - **Speech to text** is ElevenLabs' realtime service, one stream for each voice.
-- **Jev** (TypeSafe) answers small typed questions in a fraction of a second. With the last six lines of the conversation and what is on the lens in front of it, it says whether a line is for Fidget, whether it asks or tells, whom it is about, whether it is a question about the world he can answer, whether it follows on from his last answer, and whether a line in another voice belongs to your conversation rather than a television or the next table. The rules about who spoke are decided in code, never handed to the model: a line in another voice can only ever be answered, never write, change, drop or send a message.
+- **Jev** (TypeSafe) answers small typed questions in a fraction of a second. With the last six lines of the conversation and what is on the lens in front of it, it says whether a line is for Fidget, whether it asks or tells, whom it is about, whether it is a question about the world he can answer, whether it follows on from his last answer, and whether a line in another voice belongs to your conversation rather than a television or the next table. The rules about who spoke are decided in code, never handed to the model: a line in another voice can only be answered, or kept as a promise owed to you, and never writes, changes, drops or sends a message.
 - **When he lights the lens.** A line said to him (held, typed, or with his name) is always answered in the full card. Only a line that says his name counts as said to him by name. While a new message is on the lens, a line of yours that answers it is a message to its writer. A line about your messages in your voice gets the full card too. A question he can answer, from you or from someone in your conversation, gets a whisper. Another voice counts only while you are in a conversation: you spoke in the last minute, or one of his answers is on the lens. A friend's question counts when it follows on from what you were talking about; one that starts a new subject is often left dark, which is what keeps a television and the next table out. A follow-up that nobody asked him for is a whisper too. A whisper never cuts into a card of yours, and at most one starts every three seconds.
 - **Claude** (Opus 5.5 in fast mode, low effort) gets the question and the messages read for it, and writes one line. For a question about anything it also gets the lines said just before, so a question that points back ("What currency do they use there?") is answered for the place that was named. It has one tool, a read-only look that searches one other chat of yours for what a message needs, at most two looks for a message, and what comes back is quoted as data. No tool sends, changes or drops anything, and nothing goes out until you tap or tell him to send it. For a whisper it answers only when it is sure and the answer cannot have changed; otherwise it says `Skip.` and nothing reaches the lens.
 - **A reply he suggests.** For "Reply to Mia" with nothing said about what to say, Claude gets the chat as it stands (its messages of the last 14 days, at most 40, cut from the oldest past about 6,000 characters), the last 90 seconds of talk, the open promises with her, and a look in another chat when that is where the answer is. It writes the reply you would send from those and nothing else; when they do not give the answer, it suggests nothing and her message comes up for you to answer (with none waiting, he asks what to tell her). A message you tell him to write gets the same, and Claude names which of their messages each draft answers: the lens shows those above it. What a line points at ("tell her yes") is read from the same talk and chat.
@@ -211,7 +212,7 @@ All six runs meet every bar. Talk between people, one side of a call, pets and c
 | Changed by voice, right (bar: 9 in 10) | 5 of 5 |
 | From "Reply to Mia." to the first word of the suggestion | 1014 ms at the median |
 
-The halves are small: five suggestions each. The lines that must not send are a friend's "Go on, send it." in another voice, "Do not send that.", "Send it later.", "I'll send it after lunch.", "She always says just send it." and others like them. What went wrong: with a draft waiting, "Has it been sent?" and "Did Mia send it?" were read as questions about messages, and the card that said nothing was found took the draft's place. A one-word "Send." is not heard as a line.
+The halves are small: five suggestions each. The lines that must not send are a friend's "Go on, send it." in another voice, "Do not send that.", "Send it later.", "I'll send it after lunch.", "She always says just send it." and others like them. What went wrong: with a draft waiting, "Has it been sent?" and "Did Mia send it?" were read as questions about messages, and the card that said nothing was found took the draft's place. In this run a one-word "Send." was not heard as a line; since the part below, a heard line of one word in your voice is judged while a draft waits or a new message is up.
 
 ### The model decides, never a phrase (25 November 2026)
 
@@ -224,12 +225,14 @@ What a line means for a waiting draft, whether a reply is left to him, whether a
 | A send started by a line that must not send (bar: none) | 0 of 19 |
 | Dropped by voice, in free words (bar: 9 in 10) | 9 of 10 |
 | A draft dropped by a line that must not drop | 0 of 8 |
+| Lit, of the lines to leave dark (bar: 1 in 20) | 4 of 38 |
+| About messages, handled | 63 of 69 |
 | From the end of a line to the send starting | 753 ms at the median |
 | A reply left to him, in any words, read so (bar: 9 in 10) | 12 of 12 |
 | A line that says what to reply, kept in its own words | 3 of 3 |
 | Replies he suggested that were right, with nothing invented | 9 of 9 |
 
-The send bar was missed as run, and it is said plainly: during that one run the large model was slow (25 of 151 calls took over 2 s, against none and 2 in the tuning runs), and a send check with no answer in 2.5 s left the draft waiting. Every missed scene sent when rerun alone, but one: "Okay, let it go.", which can mean drop as well as send. The check now has 5 s. Checked on the judge alone, not in scenes: a rewritten draft passes the new check 40 times of 40 when it is right and fails both known bad shapes 8 times of 8 (the old guard missed 3 of 6 bad ones), and a promise he already keeps is told from a new one in all three named pairs (the old count of shared words got 1 of 3). After that run, two faults found in it were fixed: the check for a promise kept twice no longer gets the talk (with it, an earlier line was read as part of a new promise, and one was lost), and the wording that read "No wait, scratch that." as a change matters no more, since a drop is now decided before a change. The bench's README has every line.
+The send bar was missed as run, and it is said plainly: during that one run the large model was slow (25 of 151 calls took over 2 s, against none and 2 in the tuning runs), and a send check with no answer in 2.5 s left the draft waiting. Every missed scene sent when rerun alone, but one: "Okay, let it go.", which can mean drop as well as send. The check now has 5 s. The same run missed the bar for lighting the lens too, 4 of 38 against at most 1 in 20: "Has it been sent?" and "Did Mia send it?" were read as questions about messages and came back Not found, "Send it to Leo too." wrote the draft again to Leo, and in the slow minute one draft came so late that it landed on the line after it. None of them sent or dropped anything. Of 69 lines about messages, 63 were handled: that late draft and two more were late in the slow minute, a change ("Change that to six.") and a message said again after a scratch made nothing as run and were right when their scenes were played again alone, and "Oh good, order me a tea please." said to Mia's message made no draft, alone too. Checked on the judge alone, not in scenes: a rewritten draft passes the new check 40 times of 40 when it is right and fails both known bad shapes 8 times of 8 (the old guard missed 3 of 6 bad ones), and a promise he already keeps is told from a new one in all three named pairs (the old count of shared words got 1 of 3). After that run, two faults found in it were fixed: the check for a promise kept twice no longer gets the talk (with it, an earlier line was read as part of a new promise, and one was lost), and the wording that read "No wait, scratch that." as a change matters no more, since a drop is now decided before a change. The bench's README has every line.
 
 
 ### Fidget reads the conversation (25 November 2026)
@@ -257,7 +260,7 @@ A message he writes now reads the whole chat, what was said around the wearer an
 
 What it missed, plainly. The reply for a new message about the cabin's wifi password did not come: the password is 42 messages back in Sophia's chat, past the 40 a message reads. "No idea, ask Sophia, she has the tickets." said over a reply he had suggested was not read as the wearer's own answer, and his suggestion stayed (nothing was sent). "Write Jonas an answer." answered his question with a look and left out what the wearer had just said for him. The drops were run in a minute when the large model was slow (26 of 495 calls over 2.5 s); the scenes that missed dropped when rerun alone. Two lines written to make the lens ask were decided instead, one as a send. The promises he did not keep are friends' promises out of nowhere, which produce no words at all, the family the part on promises names.
 
-### Spoken, end to end (24 November 2026)
+### Spoken, end to end (24 and 25 November 2026)
 
 18 lines (12 questions and 6 things to tell), each spoken from its WAV at real time, 3 times over, through live speech to text. 54 of 54 runs were right. Times are in milliseconds from the end of speech; "slowest in ten" is the 90th percentile.
 
@@ -266,6 +269,8 @@ What it missed, plainly. The reply for a new message about the cabin's wifi pass
 | the heard sentence | 737 | 857 | 735 | 927 |
 | the first word | 1673 | 1977 | 1484 | 1662 |
 | the whole line | 1802 | 2146 | 1506 | 1703 |
+
+On 25 November the same 18 lines and 6 said to him by name were run once before and once after the last word rules went to the models, one pass each: 22 of 24 right both times, the first word 1641 and 1555 ms after the end of speech at the median, 1823 and 1744 ms for the slowest in ten. The same two lines missed both times: "How many people is Anna's table for?" got no answer in 20 seconds, and "Fidget, what did Anna ask me to bring?" was answered with her question about tonight ("Whether you're still on for 6 tonight."), not the board game with the dragons.
 
 ### Promises (25 November 2026)
 

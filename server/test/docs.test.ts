@@ -27,6 +27,15 @@ function part(text: string, heading: string): string {
   return lines.slice(start, end < 0 ? undefined : end).join('\n');
 }
 
+/** A count a scenes report gives, as in "Lit the lens: 4 of 38 he should leave alone". */
+function counted(report: string, label: string): string {
+  const found = new RegExp(`${label}: (\\d+ of \\d+)`).exec(report);
+  if (!found) throw new Error(`no count: ${label}`);
+  return found[1];
+}
+
+interface AudioTotals { runs: number; right: number; firstWords: { p50: number; p90: number } }
+
 const SPELLED = ['no', 'one', 'two', 'three', 'four', 'five'];
 const DOCS = ['README.md', 'bench/README.md', 'glasses/e2e/README.md', 'LICENSE'];
 
@@ -71,5 +80,22 @@ describe('the docs', () => {
     expect(reply).toContain(`the last ${TALK_KEEP_MS / 1_000} seconds of talk, the open promises with her, and a look in another chat`);
     expect(reply).toContain('Claude names which of their messages each draft answers: the lens shows those above it.');
     expect(reply).not.toMatch(/last six messages|their newest message/);
+  });
+
+  it('give the counts of the runs they quote as the result files have them', () => {
+    const decides = part(doc('bench/results/2026-11-25-scenes-held-decides.md'), '## Held back');
+    const lit = counted(decides, 'Lit the lens');
+    const handled = counted(decides, 'About messages, handled');
+    const model = part(readme, '### The model decides, never a phrase (25 November 2026)');
+    expect(model).toContain(`| Lit, of the lines to leave dark (bar: 1 in 20) | ${lit} |`);
+    expect(model).toContain(`| About messages, handled | ${handled} |`);
+    expect(model).toContain(`The same run missed the bar for lighting the lens too, ${lit} against at most 1 in 20`);
+    expect(model).toContain(`Of ${handled.split(' of ')[1]} lines about messages, ${handled.split(' of ')[0]} were handled`);
+
+    const [before, after] = ['before', 'after'].map((when) => (JSON.parse(doc(`bench/results/2026-11-25-audio-${when}-rules.json`)) as { totals: AudioTotals }).totals);
+    expect(after.right).toBe(before.right);
+    const spoken = part(readme, '### Spoken, end to end (24 and 25 November 2026)');
+    expect(spoken).toContain(`${before.right} of ${before.runs} right both times`);
+    expect(spoken).toContain(`the first word ${before.firstWords.p50} and ${after.firstWords.p50} ms after the end of speech at the median, ${Math.round(before.firstWords.p90)} and ${Math.round(after.firstWords.p90)} ms for the slowest in ten`);
   });
 });
