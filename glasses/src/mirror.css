@@ -1,0 +1,31 @@
+/* The lens copy: one green on black, in the lens's own 576 x 288 pixels, at any width. */
+
+.fm {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  background: #000;
+  overflow: hidden;
+}
+
+.fm > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The phone's nearest face to the lens's thin, narrow grotesk: the system face, light. Its size gives the lens's own
+   x-height (11 lens pixels; its capitals then stand 14.5 of the lens's 16), where a word needs the least squeezing to
+   the width the lens gives it. Every word is set to that width, so the face only has to look right, never to fit. */
+.fm text {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 20.5px;
+  font-weight: 300;
+  font-kerning: none;
+  white-space: pre;
+}
+
+.fm image {
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
