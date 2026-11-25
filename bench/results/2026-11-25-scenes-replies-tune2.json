@@ -1,0 +1,822 @@
+{
+  "at": "2026-11-25T06:57:42.061Z",
+  "url": "ws://127.0.0.1:8791/session",
+  "quietMs": 5000,
+  "parallel": 6,
+  "results": [
+    {
+      "id": "replies0",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies0",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "On my way, see you in ten!",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "way"
+              ],
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1100,
+              "text": "On my way, see you in ten!",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies2",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies2",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Yes, ten minutes.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1155,
+              "text": "Yes, ten minutes.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies4",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies4",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Sounds good, see you there.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "see"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 897,
+              "text": "Sounds good, see you there.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies6",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies6",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I finally booked the flights for March.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies8",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies8",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you see that?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies10",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies10",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Is that Mia writing?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": []
+        },
+        {
+          "scene": "replies10",
+          "kind": "replies",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Amazing, thank you!",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "thank",
+                "thanks"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1191,
+              "text": "Amazing, thank you!",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies0",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies0",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "On my way, see you in ten!",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "way"
+              ],
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 3887,
+              "text": "On my way, see you in ten!",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies2",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies2",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Yes, ten minutes.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 3625,
+              "text": "Yes, ten minutes.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies4",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies4",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Sounds good, see you there.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "see"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 3899,
+              "text": "Sounds good, see you there.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies6",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies6",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I finally booked the flights for March.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies8",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies8",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you see that?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies10",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies10",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Is that Mia writing?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": []
+        },
+        {
+          "scene": "replies10",
+          "kind": "replies",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Amazing, thank you!",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "thank",
+                "thanks"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 877,
+              "text": "Amazing, thank you!",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies0",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies0",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "On my way, see you in ten!",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "way"
+              ],
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1202,
+              "text": "On my way, see you in ten!",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies2",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies2",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Yes, ten minutes.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1260,
+              "text": "Yes, ten minutes.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies4",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies4",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Sounds good, see you there.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "see"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 724,
+              "text": "Sounds good, see you there.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies6",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies6",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I finally booked the flights for March.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies8",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies8",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you see that?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": []
+        }
+      ]
+    },
+    {
+      "id": "replies10",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies10",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Is that Mia writing?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": []
+        },
+        {
+          "scene": "replies10",
+          "kind": "replies",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Amazing, thank you!",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "thank",
+                "thanks"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 826,
+              "text": "Amazing, thank you!",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "replies": {
+          "lines": 21,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 12,
+          "handled": 12,
+          "toLeave": 9,
+          "lit": 0,
+          "shown": 12,
+          "right": 12,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0
+        }
+      },
+      "all": {
+        "lines": 21,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 12,
+        "handled": 12,
+        "toLeave": 9,
+        "lit": 0,
+        "shown": 12,
+        "right": 12,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}
