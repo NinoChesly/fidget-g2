@@ -2,7 +2,7 @@
 // Nothing here touches the network.
 
 import type { ServerEvent } from '@fidget/shared';
-import type { Added, Delivery, Inbox, InboxMessage, InboxPerson } from '../src/inbox/types';
+import type { Added, Arrive, Delivery, Inbox, InboxMessage, InboxPerson } from '../src/inbox/types';
 import { createSampleInbox } from '../src/inbox/sample';
 import { SAMPLE_CHATS } from '../src/inbox/sample-data';
 import type { Jev, JevQuestion } from '../src/jev/client';
@@ -62,7 +62,9 @@ export interface JevScript {
   judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number; replies?: number; edits?: number; pledge?: number }
     & { sends?: number; drops?: number }   // sends and drops: 0.1 when left out
     & { open_reply?: number }   // a reply left to him: 0.1 when left out
-    & { new_message?: number };   // last-rules: beside a waiting draft, one more message (0.9 when left out: a line that writes one)
+    & { new_message?: number }   // last-rules: beside a waiting draft, one more message (0.9 when left out: a line that writes one)
+    & { own_reply?: number }   // the wearer's own answer to a new message his suggestion waits under: 0.1 when left out
+    & { about_draft?: number };   // a question about the draft that waits itself: 0.1 when left out
   rewritten?: Record<string, number>;   // a draft written again, by its new text: whether it is right (0.9 when left out)
   again?: Record<string, number>;       // a new promise, by an open promise's text: whether it is that one again (0.1 when left out)
   failAgain?: boolean;                   // jevFetch only: the call that asks whether a promise is an open one again fails
@@ -124,6 +126,8 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     if ('drops' in questions) out.drops = { noul: j.drops ?? 0.1 };
     if ('open_reply' in questions) out.open_reply = { noul: j.open_reply ?? 0.1 };
     if ('new_message' in questions) out.new_message = { noul: j.new_message ?? 0.9 };
+    if ('own_reply' in questions) out.own_reply = { noul: j.own_reply ?? 0.1 };
+    if ('about_draft' in questions) out.about_draft = { noul: j.about_draft ?? 0.1 };
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
@@ -264,7 +268,7 @@ export interface RecordingInbox extends Inbox {
 }
 
 /** The sample inbox, recording what is asked of it, with an optional planted message and scripted failures. */
-export function recordingInbox(now: () => Date, script: InboxScript = {}, opts: { arrived?: boolean; added?: Added[] } = {}): RecordingInbox {
+export function recordingInbox(now: () => Date, script: InboxScript = {}, opts: { arrived?: boolean; added?: Added[]; arrive?: Arrive } = {}): RecordingInbox {
   const base = createSampleInbox(now, opts);
   const reads: RecordingInbox['reads'] = [];
   const queries: string[] = [];

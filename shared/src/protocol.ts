@@ -90,6 +90,7 @@ export const CARRY_MAX = 16_384;
 
 const PLEDGES_MAX = 50;
 const PLEDGE_TEXT_MAX = 200;
+const ARRIVE_MAX_MS = 600_000;   // the latest a sample arrival asked for on hello may come after `ready`
 
 type Fields = Record<string, unknown>;
 
@@ -164,6 +165,17 @@ function utf8Bytes(x: string): number {
   return n;
 }
 
+/** One more new message for the sample inbox: a chat id, a text of 1 to 300 characters and 0 to 10 minutes. Anything else is null. */
+function arriveOf(x: unknown): Arrive | null {
+  if (typeof x !== 'object' || x === null || Array.isArray(x)) return null;
+  const a = x as Fields;
+  const chat = stringOf(a.chat, 1, CHAT_ID_MAX);
+  const text = typeof a.text === 'string' && a.text.trim() !== '' ? stringOf(a.text, 1, SAY_MAX) : null;
+  const ms = a.afterMs;
+  if (chat === null || text === null || typeof ms !== 'number' || !Number.isInteger(ms) || ms < 0 || ms > ARRIVE_MAX_MS) return null;
+  return { chat, text, afterMs: ms };
+}
+
 function hello(m: Fields): ClientMessage | null {
   if (m.v !== PROTOCOL_VERSION) return null;
   if (m.mode !== 'sample' && m.mode !== 'account') return null;
@@ -179,13 +191,16 @@ function hello(m: Fields): ClientMessage | null {
     ...(m.voices === undefined ? {} : { voices: m.voices }),
     ...(m.arrived === true ? { arrived: true as const } : {}),
     ...(carry === null ? {} : { carry }),
+    ...(m.suggest === false ? { suggest: false as const } : {}),
   };
   const key = typeof m.cheslyKey === 'string' && CHESLY_KEY.test(m.cheslyKey) ? m.cheslyKey : null;
   if (m.mode === 'account') {
     if (key === null) return null;
     return { t: 'hello', v: 1, mode: 'account', cheslyKey: key, listen: m.listen, zone, ...pick };
   }
-  return { t: 'hello', v: 1, mode: 'sample', listen: m.listen, zone, ...pick };
+  // A bad arrival is none, and only the sample inbox takes one: the hello is still good.
+  const arrive = arriveOf(m.arrive);
+  return { t: 'hello', v: 1, mode: 'sample', listen: m.listen, zone, ...pick, ...(arrive === null ? {} : { arrive }) };
 }
 
 /** Reads one text frame from the client. Anything malformed or unknown is null; unknown fields are dropped. */

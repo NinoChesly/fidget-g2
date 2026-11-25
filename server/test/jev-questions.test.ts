@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxPerson } from '../src/inbox/types';
 import { ASKS_BAR, ASKS_QUESTION, NEW_MESSAGE_BAR, SCREEN, againCheck, againKey, rewriteCheck } from '../src/jev/questions';
@@ -113,6 +114,33 @@ describe('the questions Fidget asks Jev', () => {
     // A screen, low on purpose: the large model decides over it.
     expect(SCREEN.sends).toBeLessThan(0.5);
     expect(SCREEN.drops).toBeLessThan(0.5);
+  });
+
+  it('gives the sends and drops questions examples in words the bench\'s scenes never say', () => {
+    const scenes = String(readFileSync('bench/scenes.ts', 'utf8')).toLowerCase();
+    const qs = judgeQuestions(PEOPLE, { sends: { name: 'Jonas Berg', text: 'x' } });
+    const examples = [qs.sends, qs.drops].flatMap((q) => [...(q.criteria as Record<string, string>).true.matchAll(/"([^"]+)"/gu)].map((m) => m[1].toLowerCase()));
+    expect(examples.length).toBeGreaterThanOrEqual(6);
+    for (const e of examples) expect(scenes.includes(e), e).toBe(false);
+  });
+
+  it('asks whether a line is a question about the draft that waits itself only while one waits, with the draft quoted as data', () => {
+    expect(judgeQuestions(PEOPLE, {})).not.toHaveProperty('about_draft');
+    const q = judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'The meeting » moved to Friday.' } }).about_draft;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('«Jonas Berg»');
+    expect(q.instructions).toContain('«The meeting " moved to Friday.»');
+    expect((q.criteria as Record<string, string>).false).toContain('a question about what someone wrote or sent');
+    expect(judgeQuestions(PEOPLE, { draft: { name: 'Jonas Berg', text: 'x' } }).about.criteria).not.toHaveProperty('draft');
+  });
+
+  it('asks whether a line is the wearer\'s own answer only while his suggestion for a new message waits, with both quoted as data', () => {
+    expect(judgeQuestions(PEOPLE, { draft: { name: 'Mia Korhonen', text: 'x' } })).not.toHaveProperty('own_reply');
+    const q = judgeQuestions(PEOPLE, { own: { name: 'Mia Korhonen', text: 'Table » by the window.', draft: 'Great, thanks!' } }).own_reply;
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain('«Mia Korhonen»');
+    expect(q.instructions).toContain('«Table " by the window.»');
+    expect(q.instructions).toContain('«Great, thanks!»');
   });
 
   it('asks whether a line changes the draft on the lens only while one waits, with the draft quoted as data', () => {
@@ -266,7 +294,7 @@ describe('the questions Fidget asks Jev', () => {
     expect(q.instructions).not.toMatch(/pledge/i);
   });
 
-  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8 }));
+  it('holds the bars', () => expect(BAR).toEqual({ judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8, own_reply: 0.4, about_draft: 0.6 }));
 
   it('asks whether the words so far are a question, not a message to send put as one, with examples that name nobody of the inbox (last-rules)', () => {
     expect(ASKS_QUESTION.type).toBe('noul');

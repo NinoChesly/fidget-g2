@@ -11,8 +11,9 @@ export { quoted } from '../quote';
 // answerable, same_talk and follows were tuned on the conversation bench's tuning half (bench/README.md); pledge, and pledge_talk
 // (how sure the judge must be that another voice's promise may be in the wearer's conversation: under same_talk's own bar, since
 // the writer then reads whether it was said to the wearer), and pledge_tied (under it, the writer keeps another voice's promise
-// only when it is tied to the talk), on the promises bench's.
-export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8 } as const;
+// only when it is tied to the talk), on the promises bench's. own_reply and about_draft were found by probing the judge alone,
+// each line four times (bench/README.md, "A new message with its reply ready, and follow-ups that know what they do not know").
+export const BAR = { judge: 0.6, early: 0.8, scan: 0.55, pick: 0.6, ended: 0.9, followed: 0.8, answerable: 0.6, same_talk: 0.6, follows: 0.5, replies: 0.6, edits: 0.6, pledge: 0.7, pledge_talk: 0.5, pledge_tied: 0.8, own_reply: 0.4, about_draft: 0.6 } as const;
 
 export type Verb = 'ask' | 'tell' | 'scratch' | 'off_record' | 'none';
 /** What a question asks for: one fact from a person, what is new with one person, the inbox as a whole, none of the viewer's messages, or their promises. */
@@ -206,6 +207,22 @@ export function aboutOf(answer: unknown): About {
   return c && c.p >= BAR.pick && Object.hasOwn(ABOUT_CRITERIA, c.choice) ? (c.choice as About) : 'fact';
 }
 
+/**
+ * While a draft waits, whether the line asks a question about that message itself ("Has it been sent?", "Who is that going to?"),
+ * rather than about anything anyone wrote, or telling the assistant what to do with it. A question of its own, not a choice of
+ * `about`: a choice has no "none", and a line that sends, drops or changes the draft was read as about it too.
+ */
+function aboutDraftQuestion(draft: { name: string; text: string }): JevQuestion {
+  return {
+    type: 'noul',
+    instructions: `A message to ${quoted(draft.name)} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. Does the line ask a question about that waiting message itself?`,
+    criteria: {
+      true: 'A question about the waiting message itself, in any words: whether it went out, who gets it, what it says, or when it goes.',
+      false: 'Anything else: telling the assistant to send it, drop it or change it, a new message, a question about what someone wrote or sent, a question or a remark to someone nearby, or a line that asks nothing.',
+    },
+  };
+}
+
 // The earlier measurement's wording 2, widened on the bench to requests such as "Spell necessary" or "Convert 30 Celsius to Fahrenheit".
 const ANSWERABLE_QUESTION: JevQuestion = {
   type: 'noul',
@@ -320,7 +337,9 @@ function newMessageQuestion(draft: { name: string; text: string }): JevQuestion 
  * over, the writer's `confirm` decides with the talk in front of it. Low on purpose, found by measuring (bench/README.md, "The
  * model decides: sends and drops"): a send or a drop in free words must pass, and the second model leaves what is not one.
  */
-export const SCREEN = { sends: 0.3, drops: 0.3 } as const;
+// sends 0.15 (was 0.3): a line plainly about the draft that may mean send as well as drop ("Okay, I'm done with that one.") scores
+// sends 0.20 to 0.24 and drops 0.03 to 0.05, and must reach confirm for the lens to ask (decides-more, bench/README.md).
+export const SCREEN = { sends: 0.15, drops: 0.3 } as const;
 
 // ---- what a model decides that a word rule decided before: a reply left to him, a changed draft, a promise kept twice ----
 
@@ -410,7 +429,7 @@ function sendsQuestion(draft: { name: string; text: string }): JevQuestion {
     type: 'noul',
     instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. In whatever words, is the viewer telling the assistant to send that message now, as it is?`,
     criteria: {
-      true: 'The viewer lets the waiting message go: any go-ahead, approval or yes that means it can go now, however short, as in "Ship it", "Yep, that works, off you go", "Go for it" or "Fine, let it fly". A word of approval or the assistant\'s name before it is part of it.',
+      true: 'The viewer lets the waiting message go: any go-ahead, approval or yes that means it can go now, however short, as in "Let it rip", "Good to go, out the door with it" or "All set, on its way". A word of approval or the assistant\'s name before it is part of it.',
       false: 'Anything else: a yes or a go-ahead that answers someone nearby, not to send it, later, to someone else or changed, a question, what someone said, a promise to send something later, taking the message back, a new message, or a remark.',
     },
   };
@@ -426,8 +445,24 @@ function dropsQuestion(draft: { name: string; text: string }): JevQuestion {
     type: 'noul',
     instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. In whatever words, is the viewer taking that message back, so that it is not sent?`,
     criteria: {
-      true: 'The viewer calls the waiting message off, as in "Scrap that", "No, leave him be", "On second thought, don\'t" or "Let\'s not".',
+      true: 'The viewer calls the waiting message off, as in "Bin it", "Kill that one" or "On reflection, shelve it".',
       false: 'Anything else: sending it, changing it, a new message, a question, or words said to someone nearby about something else, even ones that sound like calling something off.',
+    },
+  };
+}
+
+/**
+ * While the reply he suggested for a new message waits under it: whether the line is the wearer's own answer to that message,
+ * their words in place of his, rather than an instruction about the suggestion. Everything people wrote reaches the judge quoted.
+ */
+function ownReplyQuestion(own: { name: string; text: string; draft: string }): JevQuestion {
+  const who = quoted(own.name);
+  return {
+    type: 'noul',
+    instructions: `A new message from ${who} is on the viewer's lens: ${quoted(own.text)}. Under it waits a reply the assistant suggested on its own, not sent: ${quoted(own.draft)}. Does the line give the viewer's own answer to ${who}, to go in place of the suggestion: the reply itself, spoken as ${who} will read it, or what to tell ${who}?`,
+    criteria: {
+      true: `The line is the viewer's own answer to ${who}, whatever it says and even when it differs from the suggestion: the reply in their own words, as in "Running late, grab us a table!" or "Ha, not this time, I'm swamped", or what to tell ${who}, as in "Tell her I'm nearly at the harbour".`,
+      false: 'The line tells the assistant what to do with the suggested reply: send it, drop it, or change it (make it shorter or warmer, add something to it, take something out, change a time or a word); or it is a question, a remark or a question to someone nearby, thinking aloud, or anything else.',
     },
   };
 }
@@ -450,6 +485,7 @@ export function judgeQuestions(
     draft?: { name: string; text: string } | null;
     talk?: string[];   // the people named in the talk, offered in place of `people` for a line that names nobody
     sends?: { name: string; text: string } | null;   // the draft that waits, when the line may send it or drop it by voice
+    own?: { name: string; text: string; draft: string } | null;   // the new message his suggestion that waits answers, and the suggestion
   } = {},
 ): Record<string, JevQuestion> {
   return {
@@ -463,9 +499,10 @@ export function judgeQuestions(
     ...(more.other ? { same_talk: SAME_TALK_QUESTION } : {}),
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
     ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
-    ...(more.draft ? { edits: editsQuestion(more.draft) } : {}),
+    ...(more.draft ? { edits: editsQuestion(more.draft), about_draft: aboutDraftQuestion(more.draft) } : {}),
     ...(more.draft ? { new_message: newMessageQuestion(more.draft) } : {}),   // last-rules
     ...(more.sends ? { sends: sendsQuestion(more.sends), drops: dropsQuestion(more.sends) } : {}),
+    ...(more.own ? { own_reply: ownReplyQuestion(more.own) } : {}),
     ...(more.other ? {} : { open_reply: OPEN_REPLY_QUESTION }),
   };
 }

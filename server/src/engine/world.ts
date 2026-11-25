@@ -31,7 +31,8 @@ export interface Signals {
   // that draft (the judge screened it, and confirm decided when the screen passed). false: it may be dropped but not sent (sending
   // by voice is off); left out: it was not read so
   sendable?: boolean;
-  followup?: 'send' | 'drop' | 'leave';   // what confirm said of the line, when it was asked
+  followup?: 'send' | 'drop' | 'ask' | 'leave';   // what confirm said of the line, when it was asked; ask: it may mean either
+  arrival?: boolean;                   // the draft that waits is his suggestion for a new message: the judge was asked whether the line is the wearer's own answer to it
 }
 
 /**
@@ -43,6 +44,7 @@ export type Act =
   | { act: 'wake' }
   | { act: 'command'; command: 'scratch' | 'off_record' }
   | { act: 'sendit' }                  // the wearer said to send the draft that waits: the lens starts its window, as after a tap
+  | { act: 'unsure' }                  // the wearer said something about the draft that waits that may mean send or drop: the lens asks
   | { act: 'tell'; overheard: boolean; reply?: true; edit?: true }   // reply: the answer to the new message on the lens, for its writer; edit: a change to the draft that waits
   | { act: 'messages'; about: 'fact' | 'summary' | 'inbox' | 'promises'; quiet: boolean; overheard: boolean }
   | { act: 'world'; quiet: boolean }
@@ -107,6 +109,14 @@ export function decide(s: Signals): Act {
   // The two models decided it (the judge screened, confirm read the line with the talk). Only the wearer's voice is ever asked.
   const sendit = screened && s.sendable === true && s.followup === 'send';
   const dropit = screened && s.followup === 'drop';
+  // confirm could not tell a send from a drop in a line plainly about the draft: the lens asks, and nothing else happens.
+  const unsure = screened && s.followup === 'ask';
+  // While a draft waits, a question about that message itself ("Has it been sent?") leaves it be and lights nothing: the judge
+  // read it as about the draft, not about anyone's messages. A change to it is never this.
+  const aboutDraft = s.voice === 'self' && s.drafting && at(a.about_draft, BAR.about_draft) && !at(a.edits, BAR.edits);
+  // While his suggestion for a new message waits, the wearer's own answer to the message replaces it with their words, as an
+  // answer to a new message does: never a change that keeps his words. Only the wearer's voice is ever asked.
+  const own = s.voice === 'self' && s.arrival === true && at(a.own_reply, BAR.own_reply);
   // 7 and 8: a whisper is dropped while he is hushed and while something of the wearer's is going on. The three seconds
   // between whispers are kept by the session, which holds the newest line inside them back until they are up.
   const whisper = (act: Act): Act => (s.hushed || s.busy ? DARK : act);
@@ -127,6 +137,9 @@ export function decide(s: Signals): Act {
     // It comes before a change, a new message or a scratch, spoken to him or overheard: the judge reads "Send it." as a tell too.
     if (sendit) return { act: 'sendit' };
     if (dropit) return { act: 'command', command: 'scratch' };
+    if (unsure) return { act: 'unsure' };
+    if (aboutDraft) return DARK;
+    if (own) return { act: 'tell', overheard: !spoken, reply: true };
     // 1: spoken to him, held, typed or by name: everything as today, in the full card.
     if (spoken) {
       if (edit) return { act: 'tell', overheard: false, edit: true };

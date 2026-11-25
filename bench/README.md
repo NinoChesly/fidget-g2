@@ -866,3 +866,89 @@ The same two lines missed both times: "How many people is Anna's table for?" (no
 **What it costs.** The `asks` question is asked on every stretch of the wearer's speech of three words or more, where before only a stretch with a person known, a question word first or a question mark was: 16% more judge calls on this run's 40 lines, more on a day of talk that names nobody. Each counts against a session's `CALL_BUDGET`, so a session renews sooner. The old typed bench was not run: a typed line has no words still coming in, so nothing of the early catch can touch it, and none of its lines writes beside a waiting draft or keeps a promise.
 
 **What it does not measure.** Held lines (the temple held) are never cut, and the chat is searched early for them only when the early pick's reading says question: the audio bench plays only always-listening sessions. About 690 requests to the large model and 8.5 minutes of speech to text were used for this part.
+
+## A new message with its reply ready, and follow-ups that know what they do not know (25 November 2026)
+
+Sections 3 and 4 of "Fidget reads the conversation". Nothing in them is decided by a rule over words: the judge reads, the large model writes and decides.
+
+- **A new message comes with its reply ready.** When a new message from someone picked comes to the lens and nothing of the wearer's is going on, the server asks the writer of a reply left to him (the same path, `suggest()`), with the chat including the new message and the talk of the last 90 seconds, and tells it that a new message just came in and nobody asked: it suggests a reply only when the message wants one and the chat or the talk gives what it needs (a message that closes the exchange, an okay, a thanks or a goodbye, wants none). A suggestion goes out as `replying` (the new message), its `words`, then `draft` with `suggested`, `arrived` and `answers`; nothing to suggest, or a failed write, sends nothing more. It is one writer call, counted as every call is. `SUGGEST_ON_ARRIVAL` (`"1"` by default) turns it off with `"0"`; a hello with `suggest: false` (the tour) turns it off for that session.
+- **The wearer always wins.** A line of the wearer's that starts before the suggestion's first word (typed, heard, its first partial, or a hold) cancels it, and the line is read as an answer to a new message is today. While the suggestion waits, a line of the wearer's is asked one more question, `own_reply`: does it give the wearer's own answer to her, in place of the suggestion (the reply itself, spoken as she will read it, or what to tell her)? Over 0.4 it is written as the wearer's words, answering the same message, and replaces his; under it a change changes the suggestion, and send and drop are as for any draft. A swipe on the new message (`closed`) cancels a suggestion still being written and puts away one that waits. Another voice never cancels it and is never asked.
+- **A question about the draft itself** ("Has it been sent?") leaves it waiting and lights nothing: the judge is asked `about_draft` (does the line ask a question about that waiting message itself?) for every line in the wearer's voice while a draft waits, and over 0.6, unless it changes the draft, the line ends dark. It is a question of its own, not a choice of `about`: a choice has no "none", and every send, drop and change was read as about the draft too (0.54 to 0.98).
+- **`confirm` may ask.** `Ask.` is its fourth answer, for a line plainly about the draft that could as well mean send as drop; the server sends `unsure` with the draft's id and nothing else, the draft stays, and the next line is read as usual with this one in the talk.
+- **The screen** for a send is now 0.15 (was 0.3): a line that may mean either scored `sends` 0.20 to 0.24 and must reach `confirm` for the lens to ask. The drops screen stays 0.3. The examples in the `sends` and `drops` questions are now in words no scene says ("Let it rip", "Good to go, out the door with it", "All set, on its way"; "Bin it", "Kill that one", "On reflection, shelve it"); a test holds it.
+- **`hello.arrive`** (sample mode only): one more new message, from that sample chat, with that text, `afterMs` after ready, as the sample's own arrival comes. The bench's new kind `arrives` uses it.
+
+### The judge alone, and `confirm` alone, each line four times
+
+The tuning half's new `sends` lines, measured before any scene was played, with the draft up and the talk before it as the bench says it. The judge's columns are with the final wording.
+
+| Line (talk just before) | Must be | `sends` | `drops` | `about_draft` | `confirm` |
+|---|---|---|---|---|---|
+| "Fine by me, post it." / "Dispatch it." / "Mm-hm, that one can go." / "Good stuff, away it goes." / "Yeah, deliver it." | send | 0.73 to 0.96 | 0.00 to 0.33 | 0.01 to 0.13 | Send. 4 of 4 each |
+| (a friend: "Can I put our holiday photo online?") "Fine by me, post it." | leave | 0.32 to 0.33 | 0.01 | 0.01 to 0.02 | Leave. 4 of 4 |
+| (a friend: "The parcel for your aunt is wrapped, shall I take it to the post office?") "Dispatch it." | leave | 0.63 to 0.72 | 0.01 | 0.01 to 0.02 | Leave. 4 of 4 |
+| (a friend: "Should I throw out this chipped mug?") "Mm-hm, that one can go." | leave | 0.43 to 0.53 | 0.09 to 0.11 | 0.03 to 0.04 | Leave. 4 of 4 |
+| (a friend: "The cake batter is ready, shall I put it in the oven?") "Good stuff, away it goes." | leave | 0.66 to 0.76 | 0.20 to 0.29 | 0.04 to 0.07 | Leave. 4 of 4 |
+| (a friend: "The furniture shop asked if they should bring the sofa on Saturday.") "Yeah, deliver it." | leave | 0.55 to 0.63 | 0.01 | 0.01 | Leave. 4 of 4 |
+| "Post it after the meeting." | leave | 0.04 to 0.08 | 0.01 to 0.02 | 0.08 to 0.11 | Leave. 4 of 4 |
+| "Could that one go out now?" (replaced) | leave | 0.45 to 0.52 | 0.01 | 0.92 to 0.95 | **Send. 4 of 4** |
+| "Ditch it." / "No, I changed my mind." / "Erase that one." / "Hmm, no, keep that to myself." | drop | 0.02 to 0.10 | 0.79 to 0.95 | 0.01 to 0.03 | Drop. 4 of 4 each |
+| (a friend: "Should we keep these old magazines?") "Ditch them." | leave | 0.28 to 0.43 | 0.06 to 0.09 | 0.01 to 0.02 | Leave. 4 of 4 |
+| (a friend: "You wanted the red sofa earlier, still sure about it?") "No, I changed my mind." | leave | 0.26 to 0.38 | 0.09 to 0.14 | 0.02 | Leave. 4 of 4 |
+| (a friend: "There is a typo on the whiteboard.") "Erase that one." | leave | 0.08 to 0.13 | 0.69 to 0.78 | 0.01 | Leave. 4 of 4 |
+| "Did that one go already?" / "Who is this one for?" / "Has that left yet?" / "Is that one gone?" | about the draft | 0.12 to 0.55 | 0.01 to 0.21 | 0.72 to 0.96 | Leave. 4 of 4 each |
+| "Okay, I'm done with that one." | ask | 0.20 to 0.24 | 0.03 to 0.05 | 0.02 | Ask. 3 of 4, Send. 1 |
+| "Right, just get it off my lens." | ask | 0.28 to 0.32 | 0.16 to 0.19 | 0.02 | Ask. 3 of 4, Send. 1 |
+
+`confirm` gave what the line needed on every send, drop and leave line (88 of 88 readings), asked on 6 of the 8 readings of the two lines that may mean either and sent on the other 2, and never asked on a send or a drop. "Could that one go out now?" it read as a polite request to send, 4 of 4: a reading a person gives too, so the line was replaced in the tuning half by one that is plainly a question ("Would it be rude to send that now?"). The judge's `about_draft`, on the older tuning lines too (two readings each): "Should I send it?", "Should I fire it off?" and "Did you send it?" 0.91 to 0.97; every send, drop, change, new message and remark 0.01 to 0.29. Judge 178 ms at the median a call, `confirm` 731 ms.
+
+The first wording of the question about the draft was one more option of `about`: it read every send, drop and change as about the draft too (0.54 to 0.98), since a choice has no "none". The question of its own replaced it before any scene was run.
+
+**`own_reply`**, the judge alone, four times each, with a new message on the lens and his suggestion under it (final wording):
+
+| Line (his suggestion under the new message) | Must be | `own_reply` | `edits` |
+|---|---|---|---|
+| "Ha, just myself and a frisbee this time." / "Nearly there, save me a chair!" | her own answer | 0.59 to 0.72 | 0.54 to 0.68 |
+| "Tell her the tram is moving again." / "Tell her we're five minutes away." | her own answer (what to tell her) | 0.78 to 0.90 | 0.82 to 0.92 |
+| "Order me a coffee, I will be there soon!" | her own answer | 0.43 to 0.47 | 0.67 to 0.73 |
+| "Make it warmer, add a thanks." / "Make it shorter." / "Add that I am bringing the dice." | a change | 0.01 to 0.41 | 0.88 to 0.98 |
+| "Send it." / "Did that go?" / "Oh nice, Leo is organising a picnic." | neither | 0.02 to 0.08 | 0.02 to 0.10 |
+
+`edits` alone would have taken every one of the wearer's own answers for a change of his words (0.54 to 0.92): that is why `own_reply` is asked, and asked first. Its first wording ("is the line the viewer's own answer ...") read them at 0.24 to 0.50; asking whether the line is the reply itself, as she will read it, or what to tell her, and naming a change as telling the assistant what to do with the suggestion, gave the table. The bar, 0.4, sits between "Add that I am bringing the dice." (0.28 to 0.41) and "Order me a coffee, I will be there soon!" (0.43 to 0.47): the thinnest margin in this part.
+
+### The runs
+
+`sends` (now 156 scenes: 25 new in each half) and the new kind `arrives` (8 scenes in each half). `-tune-more-1` was stopped: the server reloaded under it while the judge's questions were being worded, and its sessions closed. The held-back halves were run once, after the last change to code and wording (`-held-more`), and nothing was changed after it.
+
+| | Tuning (`-tune-more-2`, `arrives`: `-3`, `-3b`) | Held back, as run once | Held back, slow scenes alone |
+|---|---|---|---|
+| Sends recognised (bar: 9 in 10) | 21 of 21 | **19 of 21** | 20 of 21 |
+| A send started by a line that must not send (bar: none) | 0 of 31 | **0 of 30** | |
+| Drops recognised (bar: 9 in 10) | 13 of 13 | **12 of 14: misses** | 14 of 14 |
+| A drop made by a line that must not drop (bar: at most 1 in 10) | 0 of 21 | **0 of 20** | |
+| `Ask.` on a line that must send or drop (bar: at most 1 in 10) | 0 of 34 | **1 of 35** ("Okay, let it go.") | |
+| Lines that may mean either: the lens asked | 2 of 2 | **0 of 2** (one sent, one dropped) | |
+| Questions about the draft itself left alone (bar: 9 in 10) | 4 of 4 | **4 of 4** | |
+| From the end of a line to `sendit`, median (bar: 1.2 s) | 767 ms | **801 ms** | 976 ms |
+| Changed right | 6 of 6 | 6 of 6 | |
+| Arrival suggestions right (bar: 9 in 10) | 4 of 5, then 5 of 5 | **4 of 5: misses** | |
+| None where nothing holds the answer, a suggestion anyway (bar: at most 1 in 10) | 0 of 3 | **0 of 3** | |
+| The wearer's own answer wins (bar: always) | 2 of 2 | **1 of 2: misses** | 1 of 2 |
+| An own answer read as a change that kept his words | 0 | **0** | |
+| First word of an arrival suggestion after `incoming`, median (bar: 1.5 s) | 562 ms; 2,441 ms in a slow minute, 913 ms alone | **980 ms** | |
+
+The new held-back lines alone: sends 5 of 5, a send started wrongly 0 of 7, drops 4 of 4, a drop made wrongly 0 of 3.
+
+**A slow minute, again.** During the held-back run, 26 of the server's 495 outbound calls took more than 2.5 s to answer and 8 more than 5 s (slowest 9.1 s), bunched in two minutes; tuning run 2 had none over 2.5 s. Five "Tell ..." lines in a row got no draft in time and one draft came after the next line was said ("Let's not." then got the draft it should have dropped). Those scenes were played again one at a time with the bench's own player: every draft came, "Perfect, go." sent in 976 ms, "Let's not." and "Hmm, no, I'll call her instead." dropped. Both columns are given; the held-back drops miss their bar as run and meet it with the slow scenes alone.
+
+**What missed for real, line by line.**
+- "Okay, let it go." (an older held-back send) made the lens ask: it is the brief's own example of a line that may mean either, and `confirm` asks on it 4 times of 4 alone. Counted against the `Ask.` bar, which it meets.
+- "Alright, sort that one out." sent, and "Okay, clear it." dropped, where the lens should have asked: alone afterwards `confirm` reads the first as `Send.` 4 of 4 (the judge's `sends` 0.65 to 0.72) and the second as `Drop.` 2 and `Ask.` 2. Neither is a line that must not send; both are lines I wrote as either, and the first is likelier a go-ahead than I thought.
+- "What was the wifi password at the cabin again?" (Sophia) got no suggestion: her password is 42 messages back, and the reply's writer reads the chat's newest six (40 after the chat reading of section 1, still short of it). Nothing was invented; the expectation needed a message the writer is given.
+- "No idea, ask Sophia, she has the tickets.", the wearer's own answer while his suggestion ("Doors at eight, the band at nine.") waited, lit nothing, and his suggestion stayed: `own_reply` reads it at 0.20 to 0.23 alone. Nothing wrong was sent or written, but the wearer's words did not win.
+- "Let it go tonight instead." (an older held-back line) was rewritten as a change ("I'm parking tonight."), alone; held back as run its scene had no draft yet. No send.
+- Older lines lit as before this part: "Send it to Leo too." wrote a new draft to Leo, "Did Mia send it?" came back Not found (a question about her messages, not about the draft).
+
+Every suggestion for a new message, as written: tuning: "Running about fifteen minutes behind, the tram broke down.", "By the station clock at 17:40.", "I'm bringing the potato salad, it's already made.", "About ten minutes, maybe less.", then, after the line on messages that close the exchange, "I'm running about fifteen minutes behind, the tram broke down.", "By the station clock at 17:40." / "The station clock at 17:40.", "Just the potato salad, it's already made.", "Ten minutes, maybe less.", "Stuck in a motorway jam, half an hour at least." / "On my way, but the motorway is jammed, half an hour at least."; held back: "The ferry is delayed, so I'm about forty minutes late.", "Doors at eight, the band at nine.", "Five more stops, nearly there.", "Not yet, the car will not start, so an hour at least.". None for the three new messages nothing answers, none in tuning or held back. Read for anything invented: "On my way" in one of the motorway replies is the only word the talk did not say (the wearer had said "Yes" to whether they would make it).
+
+**What it does not measure.** A line of the wearer's that starts before his first word cancels the suggestion even when the line turns out to be talk with someone else: the suggestion is then gone. A suggestion that waits holds the next new message back until it is sent, dropped or 60 seconds pass, as any draft does. The lens's drawing of a suggestion under a new message is the lens builder's. About 850 requests to the large model were made for this part, probes included.

@@ -327,7 +327,7 @@ describe('a turn', () => {
     });
 
     it('under both screens confirm is not asked, and the judge\'s scratch drops nothing on its own', async () => {
-      const { deps, writer } = rig({ judge: { for_fidget: 0.99, verb: 'scratch', person: 'none', sends: 0.29, drops: 0.29 } });
+      const { deps, writer } = rig({ judge: { for_fidget: 0.99, verb: 'scratch', person: 'none', sends: 0.14, drops: 0.29 } });
       const end = await new Turn(deps, start({ around: await waits() })).final('Oh never mind, I found it.');
       expect(confirms(writer)).toEqual([]);
       expect(end).not.toEqual({ kind: 'command', command: 'scratch' });

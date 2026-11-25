@@ -87,6 +87,40 @@ describe('the sample inbox, alive', () => {
     expect(came).toHaveLength(1);
   });
 
+  it('has one more new message come when asked, from that chat, that long after it starts watching, beside Mia\'s own', async () => {
+    let clock = new Date('2026-11-24T16:00:00Z');
+    const inbox = createSampleInbox(() => clock, { arrive: { chat: 's_leo', text: 'Where are you meeting Jonas before the match?', afterMs: 25_000 } });
+    const w = fakeLife();
+    const came: Arrival[] = [];
+    inbox.watch((a) => came.push(a), w.life);
+    clock = new Date('2026-11-24T16:00:20Z');
+    await w.advance(20_000);
+    expect(came.map((a) => a.person.chat)).toEqual(['s_mia']);
+    clock = new Date('2026-11-24T16:00:25Z');
+    await w.advance(5_000);
+    expect(came.map((a) => a.person.chat)).toEqual(['s_mia', 's_leo']);
+    expect(came[1].message).toMatchObject({ mine: false, from: 'Leo Salminen', text: 'Where are you meeting Jonas before the match?', at: '2026-11-24T16:00:25.000Z' });
+    expect((await inbox.messages('s_leo', 1))[0]).toEqual(came[1].message);
+    await w.advance(600_000);
+    expect(came).toHaveLength(2);
+  });
+
+  it('has a new message asked for come even when Mia\'s has come already, and none from a chat it does not have', async () => {
+    const one = createSampleInbox(() => new Date('2026-11-24T16:00:00Z'), { arrived: true, arrive: { chat: 's_anna', text: 'Still on?', afterMs: 0 } });
+    const w1 = fakeLife();
+    const came: Arrival[] = [];
+    one.watch((a) => came.push(a), w1.life);
+    await w1.advance(600_000);
+    expect(came.map((a) => a.message.text)).toEqual(['Still on?']);
+    expect(one.handover!().arrived).toBe(true);
+    const two = createSampleInbox(() => new Date('2026-11-24T16:00:00Z'), { arrived: true, arrive: { chat: 's_nobody', text: 'Hi', afterMs: 0 } });
+    const w2 = fakeLife();
+    const none: Arrival[] = [];
+    two.watch((a) => none.push(a), w2.life);
+    await w2.advance(600_000);
+    expect(none).toEqual([]);
+  });
+
   it('does not have Mia write when her message has already come to this lens, and still answers a send', async () => {
     const inbox = createSampleInbox(() => new Date('2026-11-24T16:00:00Z'), { arrived: true });
     const w = fakeLife();
