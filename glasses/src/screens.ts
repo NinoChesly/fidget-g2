@@ -257,7 +257,7 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       };
     case 'notfound':
       return card.person === null
-        ? { title: 'Not found', mark: null, words: card.heard, wordsLevel: 2, pace: 0, under: line("I didn't catch who.", 4) }
+        ? { title: 'Not found', mark: null, words: card.heard, wordsLevel: 2, pace: 0, under: line(card.name === undefined ? "I didn't catch who." : `No ${card.name} in your chats.`, 4) }
         : {
           title: 'Not found', mark: 'bulb', right: net(card.person), words: card.heard, wordsLevel: 2, pace: 0,
           under: line(`Nothing about that from ${firstName(card.person.name)}.`, 4),

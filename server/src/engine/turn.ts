@@ -378,7 +378,8 @@ export class Turn {
     }
 
     const chosen = this.choose(options, answers.person);
-    const act = decide(this.signals(answers, around, chosen !== null || this.matched.length > 0));
+    const stranger = named && this.matched.length === 0 && chosen === null;
+    const act = decide(this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger));
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
       return NOTHING;
@@ -410,7 +411,7 @@ export class Turn {
     if (!person) {
       if (act.overheard) return this.notForFidget();   // nobody to look in, and nobody spoke to him: dark, with no word
       this.emitCatch(verb);
-      this.emit({ t: 'notfound', person: null });
+      this.emit(stranger ? { t: 'notfound', person: null, name: queries[0] } : { t: 'notfound', person: null });
       return NOTHING;
     }
     this.verb = verb;
@@ -418,9 +419,9 @@ export class Turn {
   }
 
   /** The judge's answers and what the code knows, as the rule takes them. */
-  private signals(answers: Record<string, unknown>, around: Around, person: boolean, nameAlone = false): Signals {
+  private signals(answers: Record<string, unknown>, around: Around, person: boolean, nameAlone = false, stranger = false): Signals {
     return {
-      answers, voice: this.voice, held: this.start.held, nameAlone, saysName: saysName(this.line), person,
+      answers, voice: this.voice, held: this.start.held, nameAlone, saysName: saysName(this.line), person, stranger,
       shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy,
       follow: around.before ? (around.before.quiet ? 'whisper' : 'card') : null,
     };

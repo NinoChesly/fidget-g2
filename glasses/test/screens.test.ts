@@ -85,6 +85,8 @@ describe('the copy, one case per row', () => {
       row({ title: [`${M}Not found`, 4], mark: 'bulb', right: ['Slack', 1], words: ['What did Sophia say about the boat?', 2], under: ['Nothing about that from Sophia.', 4], pose: 'lost' })],
     ['notfound, no person', { k: 'notfound', person: null, heard: 'What did they say about the boat?' },
       row({ title: ['Not found', 4], mark: null, words: ['What did they say about the boat?', 2], under: ["I didn't catch who.", 4], pose: 'lost' })],
+    ['notfound, a name not in the chats', { k: 'notfound', person: null, name: 'Bob', heard: 'What did Bob say about dinner?' },
+      row({ title: ['Not found', 4], mark: null, words: ['What did Bob say about dinner?', 2], under: ['No Bob in your chats.', 4], pose: 'lost' })],
     ['gone scratched', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'scratched', person: mia },
       row({ title: [`${M}Scratched`, 4], mark: 'bubble', markLevel: 1, right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['Gone. Nothing was sent.', 4], pose: 'toss' })],
     ['gone scratched, no person', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'scratched', person: null },

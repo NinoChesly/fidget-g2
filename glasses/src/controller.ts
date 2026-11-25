@@ -377,7 +377,8 @@ export function createController(deps: ControllerDeps): Controller {
         return keepTrail('dropped', said, p, 'Scratched. Nothing was sent.');
       }
       case 'notfound':
-        return keepTrail('notfound', said, next.person, next.person === null ? "I didn't catch who." : `Nothing about that from ${firstName(next.person.name)}.`);
+        return keepTrail('notfound', said, next.person, next.person !== null ? `Nothing about that from ${firstName(next.person.name)}.`
+          : next.name === undefined ? "I didn't catch who." : `No ${next.name} in your chats.`);
       case 'incoming':
         return keepTrail('incoming', '', next.person, `${firstName(next.person.name)}: ${next.message.text}`);
       default:
@@ -781,7 +782,7 @@ export function createController(deps: ControllerDeps): Controller {
         if (e.quiet === true) return whisperAnswer(e);
         return answerEvent(e);
       case 'notfound':
-        return show({ k: 'notfound', person: e.person, heard: said });
+        return show(e.name === undefined ? { k: 'notfound', person: e.person, heard: said } : { k: 'notfound', person: e.person, name: e.name, heard: said });
       case 'sending':
         return;
       case 'sent':

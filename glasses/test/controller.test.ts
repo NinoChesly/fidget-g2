@@ -2332,6 +2332,17 @@ describe('today on the lens', () => {
   });
 });
 
+describe('a name not in the chats', () => {
+  it('says whom it could not find, on the lens and in today\'s trail', async () => {
+    const h = await ready();
+    h.c.event({ t: 'catch', kind: 'ask' });
+    h.c.event({ t: 'heard', text: 'What did Bob say about dinner?', final: true });
+    h.c.event({ t: 'notfound', person: null, name: 'Bob' });
+    expect(h.card()).toEqual({ k: 'notfound', person: null, name: 'Bob', heard: 'What did Bob say about dinner?' });
+    expect(h.phone().trail[0]).toMatchObject({ kind: 'notfound', text: 'No Bob in your chats.' });
+  });
+});
+
 describe('a whisper', () => {
   const ASKED = 'How far away is the moon?';
   const SAID = 'About 384,000 km, a little over a light-second.';

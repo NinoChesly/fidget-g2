@@ -33,7 +33,7 @@ export type ServerEvent =
   | { t: 'draft'; id: string; person: Person; text: string }
   | { t: 'whisper'; asked: string }               // an answer nobody asked him for is on its way: its `words` follow, then `answer` with quiet
   | { t: 'answer'; text: string; person: Person | null; source: Source | null; quiet?: boolean }   // both null when the answer is not about one chat; quiet: a whisper
-  | { t: 'notfound'; person: Person | null }       // null: no person could be told from the line
+  | { t: 'notfound'; person: Person | null; name?: string }   // null: no person could be told from the line; name: the one it named, whom the inbox does not have
   | { t: 'sending'; id: string }
   | { t: 'sent'; id: string; at: string; sample: boolean }
   | { t: 'failed'; id: string; certain: boolean }

@@ -25,7 +25,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
 /** A line overheard in the wearer's voice, with a dark lens and nothing going on. */
 function self(s: Scores = {}, over: Partial<Signals> = {}): Signals {
   return {
-    answers: answers(s), voice: 'self', held: false, nameAlone: false, saysName: true, person: false, shows: 'nothing', spokeAgoMs: null,
+    answers: answers(s), voice: 'self', held: false, nameAlone: false, saysName: true, person: false, stranger: false, shows: 'nothing', spokeAgoMs: null,
     hushed: false, busy: false, follow: null, ...over,
   };
 }
@@ -73,6 +73,12 @@ describe('1. spoken to him: held, typed or by name, in the wearer\'s voice', () 
     expect(decide(self({ named: 0.97 }, { saysName: false }))).toEqual(DARK);
     expect(decide(self({ named: 0.97, about: 'world' }, { saysName: false }))).toEqual(DARK);
     expect(decide(self({ named: 0.97, about: 'world' }))).toEqual({ act: 'world', quiet: false });
+  });
+
+  it('held or typed, a line that names someone the inbox does not have reaches the card that says so, with no verb it is sure of', () => {
+    expect(decide(self({}, { held: true, stranger: true }))).toEqual({ act: 'messages', about: 'fact', quiet: false, overheard: false });
+    expect(decide(self({}, { held: true }))).toEqual(DARK);
+    expect(decide(self({}, { stranger: true }))).toEqual(DARK);
   });
 
   it('is not hushed, rate limited or kept out of the way', () => {

@@ -19,6 +19,7 @@ export interface Signals {
   nameAlone: boolean;                  // the line is only his name, and the judge is not asked
   saysName: boolean;                   // the line says his name: only then can it be spoken to him by name
   person: boolean;                     // the line names someone the inbox has, or the judge picked one
+  stranger: boolean;                   // the line names someone, as a name, whom the inbox does not have
   shows: Shows;                        // what is on the lens; a whisper is an answer
   spokeAgoMs: number | null;           // since the wearer last said something; null when nothing of theirs is in the talk
   hushed: boolean;
@@ -99,6 +100,8 @@ export function decide(s: Signals): Act {
       if (follows) return { act: 'follow', quiet: false, overheard: false };
       if (about === 'world') return { act: 'world', quiet: false };
       if (verb === 'ask') return { act: 'messages', about, quiet: false, overheard: false };
+      // Held or typed, a line that names someone the inbox does not have is answered with the card that says so.
+      if (s.held && s.stranger) return { act: 'messages', about, quiet: false, overheard: false };
       return DARK;
     }
     // 2: about the wearer's messages, overheard: as today, in the full card.

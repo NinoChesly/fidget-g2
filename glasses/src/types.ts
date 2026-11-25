@@ -53,7 +53,7 @@ export type Card =
   // An answer nobody asked him for, shown quietly. writing: its words are still coming; whole: its answer has come and its time on the
   // lens runs; hushed: the wearer swiped it away, and it says he is quiet.
   | { k: 'whisper'; asked: string; text: string; state: 'writing' | 'whole' | 'hushed' }
-  | { k: 'notfound'; person: Person | null; heard: string }
+  | { k: 'notfound'; person: Person | null; heard: string; name?: string }   // name: whom it named, whom the chats do not have
   | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null }   // person: whose draft or request it was, when known
   | { k: 'offrecord' }
   | { k: 'error'; kind: ErrorKind; retryIn?: number };

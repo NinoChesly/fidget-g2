@@ -122,7 +122,7 @@ describe('a turn', () => {
     const sophia = await samplePerson('s_sophia');
     const { deps, events, writer, jev } = rig({ judge: { for_fidget: 0.95, verb: 'tell', person: 'none' }, words: ["I'm late."] });
     expect(await new Turn(deps, start({ lens: sophia, held: true })).final("Tell Mikko I'm late.")).toEqual({ kind: 'nothing' });
-    expect(events.slice(-2)).toEqual([{ t: 'catch', kind: 'tell' }, { t: 'notfound', person: null }]);
+    expect(events.slice(-2)).toEqual([{ t: 'catch', kind: 'tell' }, { t: 'notfound', person: null, name: 'Mikko' }]);
     expect(writer.jobs).toHaveLength(0);
     // the judge was offered the lens person, and said the line does not mean her
     expect(Object.keys(jev.calls[0].questions.person.criteria ?? {})).toEqual(['s_sophia', 'none']);
@@ -155,6 +155,14 @@ describe('a turn', () => {
     const end = await new Turn(deps, start()).final('Fidget, tell them I am on my way');
     expect(end).toEqual({ kind: 'nothing' });
     expect(events).toEqual([{ t: 'catch', kind: 'tell' }, { t: 'heard', text: 'Fidget, tell them I am on my way', final: true }, { t: 'notfound', person: null }]);
+  });
+
+  it('says whom it could not find, for a line spoken to him that names someone the inbox does not have, even with no verb it is sure of', async () => {
+    for (const [line, verb] of [['What did Bob say about dinner?', 'none'], ['Tell Bob I am on my way.', 'tell']] as const) {
+      const { deps, events } = rig({ judge: { for_fidget: 0.4, verb, person: 'none' }, words: ['x'] });
+      expect(await new Turn(deps, start({ held: true })).final(line)).toEqual({ kind: 'nothing' });
+      expect(events.at(-1), line).toEqual({ t: 'notfound', person: null, name: 'Bob' });
+    }
   });
 
   it('ends dark, with no word, when no person can be told from an overheard line', async () => {
