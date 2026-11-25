@@ -33,9 +33,14 @@ export interface SessionDeps {
   earlyCatch?: boolean;
   /** Whether each judged line's scores go out as a `judged` event, for the bench (false when left out). */
   scores?: boolean;
+  /** Whether the wearer's own "Send it." may start the send of the draft that waits (true when left out). */
+  voiceSend?: boolean;
 }
 
 export const DRAFT_LIFE_MS = 60_000;
+// After a send by voice, the lens's window (2 s) and a little more: the same draft is not sent by voice again meanwhile. Once it
+// is over and no `send` came, the window was stopped and the draft waits again.
+export const SENDIT_HOLD_MS = 3_000;
 export const LENS_LIFE_MS = 30_000;
 const POLL_MS = 500;
 const POLL_FOR_MS = 5_000;
@@ -84,6 +89,8 @@ export class Session {
   private readonly tookOver = new WeakSet<Turn>();
   private draft: Waiting | null = null;
   private sending = 0;
+  private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
+  private readonly sendsDraft = new WeakMap<Turn, string>();        // the draft a line was judged for sending
   private lens: { person: InboxPerson; at: number } | null = null;
   // What is on the lens, besides a draft: until its own time is up (a whisper's, or an answer's or a message's time to read).
   private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number; ms: number; texts: string[] } | null = null;
@@ -372,7 +379,22 @@ export class Session {
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
       incoming: this.shows() === 'incoming' ? this.came : null,
       draft: this.draft && { person: this.draft.person, text: this.draft.text },
+      sendable: this.sendable(turn),
     };
+  }
+
+  /**
+   * Whether the draft that waits may be sent by voice for this line: sending by voice is on, the draft is written whole and
+   * nothing is writing or rewriting a message, no send is out, and it was not just sent by voice. Remembers which draft it was.
+   */
+  private sendable(turn: Turn): boolean {
+    const d = this.draft;
+    const now = this.deps.now().getTime();
+    const held = this.sentByVoice !== null && this.sentByVoice.id === d?.id && now - this.sentByVoice.at < SENDIT_HOLD_MS;
+    const writing = [...this.running].some((t) => t !== turn && t.writing && !this.dead.has(t));
+    if (this.deps.voiceSend === false || !d || this.sending > 0 || this.offRecord || held || writing) return false;
+    this.sendsDraft.set(turn, d.id);
+    return true;
   }
 
   /** A line of the wearer's being worked on, a draft that waits or a send that is out: a whisper is never in the way of these. */
@@ -629,6 +651,15 @@ export class Session {
         } else {
           this.cancelAll();
           this.setOffRecord(true);
+        }
+        break;
+      }
+      case 'sendit': {
+        // Only for the draft it was judged for, and only while it may still be sent: one `sendit` for one line, and nothing else.
+        const id = this.sendsDraft.get(turn);
+        if (id !== undefined && this.draft?.id === id && this.sendable(turn)) {
+          this.sentByVoice = { id, at: this.deps.now().getTime() };
+          this.emit({ t: 'sendit', id });
         }
         break;
       }

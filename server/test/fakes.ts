@@ -59,7 +59,8 @@ export function recorder(): { events: ServerEvent[]; emit: (e: ServerEvent) => v
 export interface JevScript {
   partial?: { for_fidget: number; person: string };
   // about: 'fact', and named, answerable, same_talk, follows, replies, edits and pledge 0.1, when left out
-  judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number; replies?: number; edits?: number; pledge?: number };
+  judge?: { for_fidget: number; verb: Verb; person: string; about?: About; named?: number; answerable?: number; same_talk?: number; follows?: number; replies?: number; edits?: number; pledge?: number }
+    & { sends?: number };   // sends: 0.1 when left out
   scan?: Record<string, number>;
   cut?: { at: string; p: number };   // words still coming in: the question that ends at these words, picked with p
   continues?: number;                // a line after a question taken early: whether it carries that question on (default 0.1)
@@ -102,6 +103,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     };
     if ('continues' in questions) out.continues = { noul: script.continues ?? 0.1 };
     for (const key of ['answerable', 'same_talk', 'follows', 'replies', 'edits', 'pledge'] as const) if (key in questions) out[key] = { noul: j[key] ?? 0.1 };
+    if ('sends' in questions) out.sends = { noul: j.sends ?? 0.1 };
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };

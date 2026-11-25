@@ -47,7 +47,7 @@ type Line = { words: string[]; hold?: boolean };
 type Options = JevScript & InboxScript & {
   words?: string[]; lines?: Line[]; sampleOff?: boolean; callBudget?: number; earlyCatch?: boolean; scores?: boolean;
   jevAllowed?: (tokens: number) => Promise<boolean>; audioAllowed?: (secs: number) => Promise<boolean>; hello?: boolean | string;
-};
+} & { voiceSend?: boolean };
 
 // Nobody picked: the sample inbox's own new messages stay off the lens in these tests (see incoming.test.ts).
 const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki","picked":[]}';
@@ -72,6 +72,7 @@ async function sample(given: Options) {
     sampleOff: script.sampleOff ?? false, callBudget: script.callBudget ?? 100, hedgeMs: 60_000, earlyCatch: script.earlyCatch ?? true, scores: script.scores ?? false,
     jevAllowed: script.jevAllowed ?? (async () => true),
     ...(script.audioAllowed ? { audioAllowed: script.audioAllowed } : {}),
+    ...(script.voiceSend !== undefined ? { voiceSend: script.voiceSend } : {}),
     makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
     connect, sttKey: 'ek_test', stt: STT,
   };
@@ -1494,5 +1495,119 @@ describe('after the finders', () => {
     await s.session.onText(say('That I am running late.'));
     expect(judgeCalls(s.fetch).at(-1)?.questions.follows?.instructions).toContain('Is the line what the viewer wants the message to say');
     expect(drafts(s.events)).toEqual([expect.objectContaining({ text: 'Running late!', person: expect.objectContaining({ chat: 's_mia' }) })]);
+  });
+});
+
+describe('a draft sent by voice', () => {
+  const heardSay = (text: string, who: 'self' | 'other') => JSON.stringify({ t: 'say', text, heard: true, who });
+  const SEND_IT: JevScript['judge'] = { for_fidget: 0.2, verb: 'none', person: 'none', sends: 0.95 };
+  const asked = (f: ReturnType<typeof jevFetch>) => judgeCalls(f).at(-1)!.questions;
+  /** A session with a draft to Mia waiting, written from a typed line. */
+  async function waiting(over: Options = {}) {
+    const s = await sample({ ...MIA_TELL, ...over });
+    await s.session.onText(say('Tell Mia I am ten minutes late.'));
+    const d = drafts(s.events)[0];
+    s.script.judge = SEND_IT;
+    return { ...s, d };
+  }
+
+  it('the wearer\'s own "Send it." starts the send of the draft that waits: sendit with its id and nothing else, and only the lens\'s send sends', async () => {
+    const s = await waiting();
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Send it.', 'self'));
+    expect(asked(s.fetch)).toHaveProperty('sends');
+    expect(s.events.slice(mark)).toEqual([{ t: 'sendit', id: s.d.id }]);
+    await s.clock.advance(10_000);
+    expect(s.events.slice(mark)).toEqual([{ t: 'sendit', id: s.d.id }]);
+    expect(s.inboxSends).toEqual([]);
+    await s.session.onText(send(s.d.id));
+    expect(kinds(s.events.slice(mark))).toEqual(['sendit', 'sending', 'sent']);
+    expect(s.inboxSends).toEqual([{ chat: 's_mia', text: 'Running ten minutes late, sorry!', key: s.d.id }]);
+  });
+
+  it('typed, it is the same: no catch, only sendit', async () => {
+    const s = await waiting();
+    const mark = s.events.length;
+    await s.session.onText(say('Send it.'));
+    expect(s.events.slice(mark)).toEqual([{ t: 'sendit', id: s.d.id }]);
+  });
+
+  it('another voice is never asked, and can never cause a send', async () => {
+    const s = await waiting();
+    await s.session.heard('Who are you writing to?', true, 'other');
+    s.script.judge = { ...SEND_IT, sends: 0.99, for_fidget: 0.97, verb: 'tell', named: 0.99, same_talk: 0.99 };
+    const mark = s.events.length;
+    for (const line of ['Send it.', 'Fidget, send it.', 'Go on, send that.']) {
+      await s.session.onText(heardSay(line, 'other'));
+      expect(asked(s.fetch), line).not.toHaveProperty('sends');
+    }
+    await flush();
+    expect(s.events.slice(mark)).toEqual([]);
+    expect(s.inboxSends).toEqual([]);
+  });
+
+  it('with no draft waiting, nothing is asked and nothing is sent', async () => {
+    const s = await sample({ judge: SEND_IT });
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Send it.', 'self'));
+    expect(asked(s.fetch)).not.toHaveProperty('sends');
+    expect(s.events.slice(mark)).toEqual([]);
+  });
+
+  it('no sendit while a new draft is being written, or the draft that waits is being rewritten', async () => {
+    for (const judge of [{ for_fidget: 0.97, verb: 'tell' as const, person: 's_mia' }, { for_fidget: 0.9, verb: 'none' as const, person: 'none', edits: 0.92 }]) {
+      const s = await sample({ ...MIA_TELL, lines: [{ words: ['Running ten minutes late, sorry!'] }, { words: ['Running twenty minutes late, sorry!'], hold: true }] });
+      await s.session.onText(say('Tell Mia I am ten minutes late.'));
+      s.script.judge = judge;
+      const writing = s.session.onText(heardSay('Make it twenty minutes.', 'self'));
+      await flush();
+      s.script.judge = SEND_IT;
+      const mark = s.events.length;
+      await s.session.onText(heardSay('Send it.', 'self'));
+      expect(asked(s.fetch)).not.toHaveProperty('sends');
+      expect(s.events.slice(mark).filter((e) => e.t === 'sendit')).toEqual([]);
+      s.anthropic.release();
+      await writing;
+      await flush();
+      expect(s.events.filter((e) => e.t === 'sendit')).toEqual([]);
+    }
+  });
+
+  it('no sendit while a send is out', async () => {
+    const queued: Delivery = { status: 'queued', certain: true };
+    const s = await waiting({ deliveries: [queued, queued, { status: 'sent', certain: true }] });
+    const sending = s.session.onText(send(s.d.id));
+    await flush();
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Send it.', 'self'));
+    expect(s.events.slice(mark).filter((e) => e.t === 'sendit')).toEqual([]);
+    await s.clock.advance(2_000);
+    await sending;
+    expect(s.inboxSends).toHaveLength(1);
+  });
+
+  it('one sendit for one line: said again while the window may still be open, nothing; once it is over, again', async () => {
+    const s = await waiting();
+    await s.session.onText(heardSay('Send it.', 'self'));
+    await s.session.onText(heardSay('Send it.', 'self'));
+    expect(s.events.filter((e) => e.t === 'sendit')).toHaveLength(1);
+    await s.clock.advance(3_000);   // the lens's window was stopped: the draft waits again
+    await s.session.onText(heardSay('Yes, send it.', 'self'));
+    expect(s.events.filter((e) => e.t === 'sendit')).toEqual([{ t: 'sendit', id: s.d.id }, { t: 'sendit', id: s.d.id }]);
+  });
+
+  it('turns off with VOICE_SEND at 0: the judge is not asked, and the line goes on as any other', async () => {
+    const s = await waiting({ voiceSend: false });
+    const mark = s.events.length;
+    await s.session.onText(heardSay('Send it.', 'self'));
+    expect(asked(s.fetch)).not.toHaveProperty('sends');
+    expect(s.events.slice(mark)).toEqual([]);
+  });
+
+  it('a line of more than six words is not asked', async () => {
+    const s = await waiting();
+    await s.session.onText(heardSay('Okay so go ahead and send it now.', 'self'));
+    expect(asked(s.fetch)).not.toHaveProperty('sends');
+    expect(s.events.filter((e) => e.t === 'sendit')).toEqual([]);
   });
 });

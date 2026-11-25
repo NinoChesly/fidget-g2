@@ -265,6 +265,25 @@ function editsQuestion(draft: { name: string; text: string }): JevQuestion {
   };
 }
 
+/** The send by voice: the judge's bar, and the most words a line that sends may have (bench/README.md, "Follow-ups by voice"). */
+export const SENDS = { bar: 0.8, words: 6 } as const;
+
+/**
+ * While a message the wearer has not sent yet waits on the lens: whether the line tells the assistant to send it, as it is,
+ * and nothing else. The draft is in front of the judge, quoted as data.
+ */
+function sendsQuestion(draft: { name: string; text: string }): JevQuestion {
+  const who = quoted(draft.name);
+  return {
+    type: 'noul',
+    instructions: `A message to ${who} that the viewer has not sent yet waits on the viewer's lens: ${quoted(draft.text)}. Is the line the viewer telling the assistant to send that message now, as it is?`,
+    criteria: {
+      true: 'The line is a command to send the waiting message now, as in "Send it", "Okay, send that" or "Go ahead and send it". A word of approval or the assistant\'s name before it, as in "Perfect, send it" or "Fidget, send it", is part of the command.',
+      false: 'Anything else: not to send it, to send it later, to someone else or changed, a question about sending, what someone said or told someone, as in "He said just send it", a promise to send something later, dropping or changing the message, a new message, or talk to someone nearby.',
+    },
+  };
+}
+
 /** For a half-said line: who it means, and whether it is for Fidget. */
 export function partialQuestions(people: InboxPerson[]): Record<string, JevQuestion> {
   return { person: personQuestion(people), for_fidget: forFidgetQuestion(true) };
@@ -281,6 +300,7 @@ export function judgeQuestions(
   more: {
     other?: boolean; before?: { question: string; answer: string; tell?: boolean } | null; incoming?: { name: string; text: string } | null;
     draft?: { name: string; text: string } | null;
+    sends?: { name: string; text: string } | null;   // the draft that waits, when the line may send it by voice
   } = {},
 ): Record<string, JevQuestion> {
   return {
@@ -295,6 +315,7 @@ export function judgeQuestions(
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
     ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
     ...(more.draft ? { edits: editsQuestion(more.draft) } : {}),
+    ...(more.sends ? { sends: sendsQuestion(more.sends) } : {}),
   };
 }
 

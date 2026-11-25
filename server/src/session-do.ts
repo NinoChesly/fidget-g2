@@ -79,6 +79,7 @@ export class SessionDO extends DurableObject<Env> {
       stt: sttFrom(env),
       earlyCatch: env.EARLY_CATCH !== '0',
       scores: env.SCORES === '1',
+      voiceSend: env.VOICE_SEND !== '0',
     });
 
     // Never awaited one after another: a `send` or `drop` must not wait behind a running turn.

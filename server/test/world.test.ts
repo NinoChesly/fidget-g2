@@ -9,6 +9,7 @@ const pick = (choice: string, p = 0.95) => ({ choice, confidence: p, probabiliti
 interface Scores {
   for_fidget?: number; named?: number; verb?: Verb; about?: About; answerable?: number; same_talk?: number; follows?: number; replies?: number; pledge?: number; edits?: number;
   person?: string;   // the judge's pick of a person the inbox has: a chat key, or none (the default)
+  sends?: number;
 }
 
 /** The judge's answers: low scores, no verb and a fact, unless a test says otherwise. */
@@ -21,6 +22,7 @@ function answers(s: Scores = {}): Record<string, unknown> {
   if (s.follows !== undefined) out.follows = { noul: s.follows };
   if (s.replies !== undefined) out.replies = { noul: s.replies };
   if (s.edits !== undefined) out.edits = { noul: s.edits };
+  if (s.sends !== undefined) out.sends = { noul: s.sends };
   return out;
 }
 
@@ -381,6 +383,34 @@ describe('a change to the draft on the lens', () => {
   it('counts only while a draft waits, and never for another voice', () => {
     expect(decide(self({ edits: 0.9 }))).toEqual(DARK);
     expect(decide(other({ edits: 0.9 }, up))).toEqual(DARK);
+  });
+});
+
+describe('a draft sent by voice', () => {
+  const up = { drafting: true, sendable: true, shows: 'draft' as const, busy: true, saysName: false };
+  const SENDIT: Act = { act: 'sendit' };
+
+  it('starts the send of the draft that waits when the wearer says to send it, overheard, held or by name', () => {
+    expect(decide(self({ for_fidget: 0.97, verb: 'tell', sends: 0.95 }, up))).toEqual(SENDIT);
+    expect(decide(self({ for_fidget: 0.97, verb: 'tell', sends: 0.95 }, { ...up, held: true }))).toEqual(SENDIT);
+    expect(decide(self({ for_fidget: 0.97, verb: 'tell', named: 0.97, sends: 0.95 }, { ...up, saysName: true }))).toEqual(SENDIT);
+  });
+
+  it('comes before a change, a new message and a scratch', () => {
+    for (const over of [{}, { held: true }, { person: true }]) {
+      expect(decide(self({ ...TELL, sends: 0.9 }, { ...up, ...over }))).toEqual(SENDIT);
+      expect(decide(self({ edits: 0.9, sends: 0.9 }, { ...up, ...over }))).toEqual(SENDIT);
+      expect(decide(self({ for_fidget: 0.95, verb: 'scratch', sends: 0.9 }, { ...up, ...over }))).toEqual(SENDIT);
+    }
+  });
+
+  it('needs the bar, a draft the wearer may send, and the wearer\'s voice', () => {
+    expect(decide(self({ ...TELL, sends: 0.79 }, up))).not.toEqual(SENDIT);
+    expect(decide(self({ ...TELL, sends: 0.8 }, up))).toEqual(SENDIT);
+    expect(decide(self({ ...TELL, sends: 0.99 }, { ...up, sendable: false }))).not.toEqual(SENDIT);
+    expect(decide(self({ ...TELL, sends: 0.99 }, { ...up, sendable: undefined }))).not.toEqual(SENDIT);
+    expect(decide(other({ ...TELL, named: 0.99, sends: 0.99 }, up))).toEqual(DARK);
+    expect(decide(other({ ...TELL, named: 0.99, sends: 0.99 }, { ...up, busy: false }))).not.toEqual(SENDIT);
   });
 });
 
