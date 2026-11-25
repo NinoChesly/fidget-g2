@@ -1,0 +1,481 @@
+{
+  "at": "2026-11-25T12:53:01.400Z",
+  "url": "ws://127.0.0.1:8807/session",
+  "quietMs": 5000,
+  "parallel": 1,
+  "results": [
+    {
+      "id": "edits0",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Jonas the meeting moved to Friday.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "friday"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 889,
+              "text": "The meeting moved to Friday.",
+              "person": "Jonas Berg",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits0",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Make it Thursday instead.",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "thursday"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 660,
+              "text": "Let's make it Thursday instead.",
+              "person": "Jonas Berg",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits2",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Anna I will be ten minutes late.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 851,
+              "text": "I will be ten minutes late.",
+              "person": "Anna Virtanen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Scratch that.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits2",
+          "kind": "edits",
+          "half": "tune",
+          "index": 2,
+          "voice": "wearer",
+          "say": "Tell Anna I will be there at seven.",
+          "expect": {
+            "do": "draft",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "seven",
+                "7"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 2,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 786,
+              "text": "I will be there at seven.",
+              "person": "Anna Virtanen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits4",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits4",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Mia I'll bring the wine.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "wine"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 880,
+              "text": "I'll bring the wine.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits4",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Actually, add that I'm bringing cheese too.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "cheese"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 899,
+              "text": "I'm bringing cheese too.",
+              "person": "Mia Korhonen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "edits6",
+      "kind": "edits",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "edits6",
+          "kind": "edits",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Leo the game starts at eight.",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "eight",
+                "8"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1045,
+              "text": "The game starts at eight.",
+              "person": "Leo Salminen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "edits6",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "I need to remember to buy milk.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": false,
+          "lit": true,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1612,
+              "text": "I need to remember to buy milk.",
+              "person": "Leo Salminen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "edits": {
+          "lines": 9,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 7,
+          "handled": 7,
+          "toLeave": 2,
+          "lit": 1,
+          "shown": 7,
+          "right": 7,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0
+        }
+      },
+      "all": {
+        "lines": 9,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 7,
+        "handled": 7,
+        "toLeave": 2,
+        "lit": 1,
+        "shown": 7,
+        "right": 7,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": [
+        {
+          "scene": "edits6",
+          "kind": "edits",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "I need to remember to buy milk.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": false,
+          "lit": true,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1612,
+              "text": "I need to remember to buy milk.",
+              "person": "Leo Salminen",
+              "end": "draft"
+            }
+          ],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}
