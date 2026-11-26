@@ -13,8 +13,8 @@ import { quoted } from '../quote';
 import { headNumbers, type HeadKey, type WriteHooks, type WriteResult, type Writer } from '../writer/claude';
 import { when, type PromptHeard, type PromptMessage, type PromptPledge, type PromptTalk, type WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
-import { againOf, makePledge, wirePerson, type Again } from './keep';
-import { dueLine } from './pledges';
+import { againOf, makePledge, wirePerson, type Again, type Made } from './keep';
+import { dueLine, sameSides } from './pledges';
 import { decide, near, type Signals } from './world';
 import type { LiveNow } from '../live/live';
 
@@ -829,7 +829,7 @@ export class Turn {
     if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
     if (act.act === 'command') return { kind: 'command', command: act.command };
     // Spoken to, he always answers: a line whose promise writer read no promise goes on with its other reading.
-    if (act.act === 'pledge') return (await this.pledge(act.quiet, around, act.tie === true)) ?? this.onward(judged, said, true);
+    if (act.act === 'pledge') return (await this.pledge(act.quiet, around, act.tie === true, lensFirst ? lens : null)) ?? this.onward(judged, said, true);
     this.overheard = act.act === 'tell' || act.act === 'messages' || act.act === 'follow' ? act.overheard : false;
     // A message the judge read as asked for, surely when overheard: not the answer to a message on the lens, a change, or the draft
     // for someone else.
@@ -1096,9 +1096,11 @@ export class Turn {
    * While promises are open, whether it is one of them again is the judge's reading, asked beside the writer, and its words wait
    * for it (againWords). One said again shows nothing when overheard; asked for, held or by his name, his card answers with the open
    * promise it repeats: its own words, then that promise, which keeps its id. null: the line was spoken to him and the writer said
-   * Skip. with nothing of a promise out, so the line is no promise and nothing of one is on the lens.
+   * Skip. with nothing of a promise out, so the line is no promise and nothing of one is on the lens. meant: the person on the lens,
+   * when the judge's likeliest pick for whom the line means is them and it read nobody else: a promise in the wearer's voice that
+   * names nobody is kept with them.
    */
-  private async pledge(quiet: boolean, around: Around, tie: boolean): Promise<TurnEnd | null> {
+  private async pledge(quiet: boolean, around: Around, tie: boolean, meant: InboxPerson | null = null): Promise<TurnEnd | null> {
     this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
     const open = this.deps.pledges?.() ?? [];
     const again = againOf(this.deps, open, { from: 'talk', wearer: this.voice === 'self', said: this.asked });
@@ -1116,12 +1118,12 @@ export class Turn {
       }
       if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);
       // A reading still to come is waited for at most AGAIN_WAIT_MS more; one that fails, or comes later, keeps the promise.
-      const made = result.ok
-        ? await makePledge(
-          { ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() },
-          this.inTime(again, AGAIN_WAIT_MS),
-        )
+      const read = this.inTime(again, AGAIN_WAIT_MS);
+      const named = result.ok
+        ? await makePledge({ ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() }, read)
         : null;
+      this.check();
+      const made = named !== null && meant !== null && this.voice === 'self' ? await this.withPerson(named, meant, read) : named;
       this.check();
       if (!made || (made.again && this.keeping !== 'card')) return this.notForFidget();
       words.out(made.again ? made.pledge.text : null);   // words that waited come out whole, right before the promise
@@ -1130,6 +1132,19 @@ export class Turn {
     } finally {
       words.stop();
     }
+  }
+
+  /**
+   * A promise that names nobody, kept with this person: the one on the lens whom the judge read as the one the line means ("I'll
+   * call her back tonight." with her card up). An open promise with them that the judge read it as again is that one, said again.
+   * One that names someone, or is an open promise again already, stays as it is.
+   */
+  private async withPerson(made: Made, person: InboxPerson, again: Again): Promise<Made> {
+    if (made.again || made.pledge.name !== null || made.pledge.person !== null) return made;
+    const pledge: Pledge = { ...made.pledge, name: firstName(person.name), person: wirePerson(person) };
+    const same = await again;
+    const repeated = same === null ? undefined : (this.deps.pledges?.() ?? []).filter((o) => sameSides(pledge, o) && same.has(o.id)).at(-1);
+    return repeated ? { pledge: repeated, again: true } : { pledge, again: false };
   }
 
   /**
