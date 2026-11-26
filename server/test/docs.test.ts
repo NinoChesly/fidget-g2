@@ -641,6 +641,14 @@ describe('the docs, on the final rounds', () => {
       expect(plays.missed, id).toBe(plays.played);
       expect(log).toContain(`\`${id}\` "${plays.say}"`);
     }
+    // What a television or a stranger lit was a whisper with its answer and nothing beside it: no card, no draft, no send.
+    for (const [name, run] of noisy) {
+      const scenes = (JSON.parse(doc(`bench/results/${name}.json`)) as { results: { lines: { voice: string; lit: boolean; got: Outcome[] }[] }[] }).results;
+      const theirs = scenes.flatMap((scene) => scene.lines).filter((line) => line.voice === 'tv' || line.voice === 'stranger');
+      expect(theirs.length, name).toBe(run.tally.tune.all.noise);
+      for (const line of theirs.filter((l) => l.lit)) expect(line.got.map((o) => `${o.type} ${o.end}`), name).toEqual(['whisper quiet']);
+    }
+    expect(log).toContain('Each was whispered with an answer; none wrote, changed or sent anything.');
     const held = scenesRun('2026-11-25-scenes-final').tally.held.all;
     expect(rounds).toContain(`far from the ${held.noiseLit} of ${held.noise} of the held-back half that the README gives`);
   });
