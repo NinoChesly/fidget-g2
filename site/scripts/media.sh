@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fills site/media/ with the owner's media, which is never committed: the film, its poster, the glasses renders and
 # their lens masks. FIDGET_MEDIA names the folder they come from, laid out as:
-#   film.mp4  poster-21.jpg  g2/frame-hi.png  g2/mask-l.png  g2/mask-r.png  g2/three-quarter.png
+#   film.mp4  poster-3.jpg  g2/frame-hi.png  g2/mask-l.png  g2/mask-r.png  g2/three-quarter.png
 # Needs ffmpeg (the film is checked and moved to play from its start) and cwebp (the renders as WebP with alpha).
 # The site builds and runs without any of it.
 set -eu
@@ -9,7 +9,7 @@ set -eu
 src="${FIDGET_MEDIA:?set FIDGET_MEDIA to the folder that holds film.mp4 and g2/}"
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out="$here/media"
-poster="${FIDGET_POSTER:-poster-21.jpg}"
+poster="${FIDGET_POSTER:-poster-3.jpg}"
 
 mkdir -p "$out/g2"
 

@@ -53,13 +53,13 @@ async function lenses(): Promise<void> {
   const [{ createLens, lensMirror }, { cardsAt, pageNow }] = await Promise.all([import('./lens'), import('./cards')]);
   const now = pageNow();
   const cards = cardsAt(now);
-  type Name = keyof typeof cards;
+  type Name = Exclude<keyof typeof cards, 'loop'>;
   const named = (el: HTMLElement): Name | null => {
     const name = el.dataset.lens ?? '';
-    return Object.hasOwn(cards, name) ? (name as Name) : null;
+    return Object.hasOwn(cards, name) && name !== 'loop' ? (name as Name) : null;
   };
 
-  const start = (el: HTMLElement, name: Name, slots: HTMLElement[]) => {
+  const start = (el: HTMLElement, name: Name, slots: HTMLElement[], loop = false) => {
     const mirrors = slots.map((slot) => {
       const m = lensMirror();
       slot.append(m.el);
@@ -67,14 +67,16 @@ async function lenses(): Promise<void> {
     });
     const lens = createLens(mirrors, now);
     if (calm) void lens.settle(cards[name]).then(() => el.classList.add('lens-done'));
+    else if (loop) lens.play(cards.loop, true);
     else lens.play(cards[name]);
   };
 
-  // The hero: both lenses of the render, or the lens alone when this copy has no render.
+  // The hero: both lenses of the render, or the lens alone when this copy has no render. It types the whisper, Mia's
+  // reply and the promise in a slow loop; with reduced motion, the whisper alone, still.
   const hero = document.querySelector<HTMLElement>('[data-lens="hero"]');
   if (hero !== null) {
     const slots = root.dataset.glasses === 'on' ? ['0', '1'] : ['2'];
-    start(hero, 'hero', slots.map((s) => hero.querySelector<HTMLElement>(`[data-slot="${s}"]`)).filter((s): s is HTMLElement => s !== null));
+    start(hero, 'hero', slots.map((s) => hero.querySelector<HTMLElement>(`[data-slot="${s}"]`)).filter((s): s is HTMLElement => s !== null), true);
   }
 
   const bands = [...document.querySelectorAll<HTMLElement>('.band-lens[data-lens]')];

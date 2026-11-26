@@ -70,7 +70,8 @@ function media(): Plugin {
       if (!on.poster) drop('film-poster');
       if (!on.side) drop('sheet-glasses');
       // the social picture is made from the hero by scripts/og.mjs; without it the page names none
-      const site = (process.env.SITE_URL ?? '').replace(/\/$/, '');
+      // where the site is served, so the social picture's address is whole: the hosted Worker unless SITE_URL names another
+      const site = (process.env.SITE_URL ?? 'https://fidget-g2.fidget-server.workers.dev').replace(/\/$/, '');
       out = on.og
         ? out.replace('<!--og-image-->', `<meta property="og:image" content="${site}/media/og.png" />\n    <meta property="og:image:width" content="1200" />\n    <meta property="og:image:height" content="630" />\n    <meta name="twitter:image" content="${site}/media/og.png" />`)
         : out.replace('<!--og-image-->', '');

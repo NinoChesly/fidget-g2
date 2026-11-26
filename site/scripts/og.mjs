@@ -31,6 +31,9 @@ const server = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 
+// an old picture is removed first, so only a fresh one counts
+rmSync(out, { force: true });
+
 server.listen(0, '127.0.0.1', () => {
   const { port } = server.address();
   const profile = mkdtempSync(join(tmpdir(), 'fidget-og-'));
@@ -45,7 +48,8 @@ server.listen(0, '127.0.0.1', () => {
   shot.on('exit', (code) => {
     rmSync(profile, { recursive: true, force: true });
     server.close();
-    if (code !== 0 || !existsSync(out)) throw new Error(`og: Chrome made no picture (${code}): ${said.slice(-400)}`);
+    // Chrome can exit non-zero while tearing down after it has written the picture: the picture is what counts
+    if (!existsSync(out)) throw new Error(`og: Chrome made no picture (${code}): ${said.slice(-400)}`);
     console.log(`og: ${out}`);
   });
 });

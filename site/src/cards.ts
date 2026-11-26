@@ -13,14 +13,15 @@ export function pageNow(today = new Date()): Date {
 }
 
 const MIN = 60_000;
+const REST = 4200;   // a whole card stays this long in the hero's loop
+const DARK = 1400;   // and the lens is dark this long before the next
 
-export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 'promise' | 'send', Beat[]> {
+export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 'promise' | 'send', Beat[]> & { loop: Beat[] } {
   const ago = (minutes: number) => new Date(now.getTime() - minutes * MIN).toISOString();
   const theirs = (from: string, minutes: number, text: string): Bubble => ({ from, mine: false, at: ago(minutes), text });
-  const mine = (minutes: number, text: string): Bubble => ({ from: '', mine: true, at: ago(minutes), text });
 
   const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'site-mia', others: 0 };
-  const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'site-jonas', others: 0 };
+  const jonas: Person = { name: 'Jonas Berg', network: 'telegram', chat: 'site-jonas', others: 0 };
 
   // A friend's question, answered quietly in the corner.
   const MOON_ASKED = 'How far away is the moon, actually?';
@@ -33,7 +34,7 @@ export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 
 
   // Mia writes, and the reply he has ready turns her card into the reply, under her message.
   const table = theirs('Mia Korhonen', 0, 'I got us the table by the window.');
-  const READY = 'Stuck in traffic, twenty minutes at least. Order for me?';
+  const READY = 'Stuck in traffic, twenty minutes at least.';
   const arrived = { answers: table, tall: true as const, suggested: true as const, arrived: true as const };
   const draft = (text: string, state: 'writing' | 'waiting'): Card => ({ k: 'draft', id: state === 'writing' ? null : 'site-ready', person: mia, text, state, ...arrived });
   const ready: Beat[] = [
@@ -43,17 +44,23 @@ export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 
     { card: draft(READY, 'waiting'), ms: 0 },
   ];
 
-  // A question about a chat: he reads Jonas's chat and answers from the message that says it.
+  // A question about a chat: he reads Jonas's chat on Telegram and answers from the message that says it, as the sample
+  // inbox has it (settled the evening before).
+  const yesterday = (h: number, m: number): string => {
+    const at = new Date(now);
+    at.setDate(at.getDate() - 1);
+    at.setHours(h, m, 0, 0);
+    return at.toISOString();
+  };
   const thread: Bubble[] = [
-    theirs('Jonas Berg', 52, 'Are we still on for Saturday?'),
-    mine(50, 'Yes! Where should we meet?'),
-    theirs('Jonas Berg', 47, 'By the north gate of the park at ten. Bring a warm coat, it gets cold by the lake.'),
-    theirs('Jonas Berg', 46, 'I will bring the tea.'),
+    { from: '', mine: true, at: yesterday(20, 50), text: 'Where should we meet before the match?' },
+    { from: 'Jonas Berg', mine: false, at: yesterday(21, 14), text: 'Meet by the station clock at 17:40' },
+    { from: '', mine: true, at: yesterday(21, 15), text: 'See you there' },
   ];
-  const source: Source = { from: 'Jonas Berg', network: 'discord', at: thread[2].at, text: thread[2].text, mine: false, thread, hit: 2 };
+  const source: Source = { from: 'Jonas Berg', network: 'telegram', at: thread[1].at, text: thread[1].text, mine: false, thread, hit: 1 };
   const find: Beat[] = [
     { card: { k: 'catch', kind: 'ask', heard: 'Where did Jonas say to meet?', person: jonas, step: 'reading' }, ms: 2000 },
-    { card: { k: 'answer', person: jonas, text: 'At the north gate of the park, at ten. Bring a warm coat.', source }, ms: 0 },
+    { card: { k: 'answer', person: jonas, text: 'By the station clock, at 17:40.', source }, ms: 0 },
   ];
 
   // A promise heard in the talk, written down, and when it comes back.
@@ -75,5 +82,9 @@ export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 
     { card: { k: 'draft', id: 'site-late', person: mia, text: LATE, state: 'window' }, ms: 0 },
   ];
 
-  return { hero: moon, moon, ready, find, promise, send };
+  // The hero's slow loop: each card typed as the lens types it, read for about four seconds, then the lens goes dark.
+  const rest = (beats: Beat[]): Beat[] => [...beats.slice(0, -1), { ...beats[beats.length - 1], ms: REST }, { card: { k: 'dark' }, ms: DARK }];
+  const loop = [...rest(moon), ...rest(ready), ...rest(promise)];
+
+  return { hero: moon, loop, moon, ready, find, promise, send };
 }

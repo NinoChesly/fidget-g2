@@ -90,6 +90,12 @@ describe('the built site', () => {
     for (const href of outside) expect(href, href).toMatch(allowed);
   });
 
+  it('names the social picture by a whole address, when this copy has one', () => {
+    const image = doc.querySelector('meta[property="og:image"]')?.getAttribute('content');
+    if (image === null || image === undefined) return;
+    expect(image).toMatch(/^https:\/\/[^/]+\/media\/og\.png$/);
+  });
+
   it('loads one stylesheet and one script before the lens, which comes later', () => {
     expect(doc.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(1);
     expect(doc.querySelectorAll('script[type="module"]')).toHaveLength(1);

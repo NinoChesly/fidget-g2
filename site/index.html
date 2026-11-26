@@ -36,6 +36,7 @@
           <span>Fidget</span>
         </a>
         <nav class="bar-links" aria-label="Sections">
+          <a href="#film">The film</a>
           <a href="#does">What he does</a>
           <a href="#safety">Safety</a>
           <a href="https://github.com/NinoChesly/fidget-g2">GitHub</a>
@@ -48,7 +49,7 @@
       <!-- The hero: the owner's glasses render with the real lens inside it, then the line -->
       <section class="hero" aria-labelledby="hero-title">
         <div class="glasses" data-lens="hero">
-          <img class="glasses-frame" src="/media/g2/frame.webp" alt="Even Realities G2 glasses, seen from the front, with Fidget's answer glowing on both lenses" width="2017" height="642" fetchpriority="high" />
+          <img class="glasses-frame" src="/media/g2/frame.webp" alt="Even Realities G2 glasses, seen from the front, with Fidget's cards glowing on both lenses" width="2017" height="642" fetchpriority="high" />
           <div class="lens lens-l lens-shade" aria-hidden="true"><div class="lens-display"></div></div>
           <div class="lens lens-r lens-shade" aria-hidden="true"><div class="lens-display"></div></div>
           <div class="lens lens-l lens-light"><div class="lens-display" data-slot="0"></div></div>
@@ -79,7 +80,7 @@
             <img class="film-poster" src="/media/poster.jpg" alt="" width="1600" height="900" loading="lazy" />
             <button class="film-play" type="button">
               <span class="film-play-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></svg></span>
-              <span>Play the film</span>
+              <span class="film-play-label">Play the film</span>
               <span class="film-play-time"><span class="hidden">, </span>2:42</span>
             </button>
             <p class="film-missing">The film is not in this copy. Run <code>site/scripts/media.sh</code> with <code>FIDGET_MEDIA</code> set to the folder that holds <code>film.mp4</code>, then build again.</p>
@@ -103,7 +104,7 @@
           <div class="band-copy rise">
             <p class="say"><strong>A new message comes with the reply ready.</strong> You told a friend you are stuck in traffic. When Mia writes, the answer is already under her message. One tap sends it.</p>
           </div>
-          <div class="band-lens rise" data-lens="ready" role="img" aria-label="The lens: Mia's message, I got us the table by the window, with a reply ready under it: Stuck in traffic, twenty minutes at least. Order for me?"></div>
+          <div class="band-lens rise" data-lens="ready" role="img" aria-label="The lens: Mia's message, I got us the table by the window, with a reply ready under it: Stuck in traffic, twenty minutes at least."></div>
         </article>
 
         <article class="band">
@@ -111,7 +112,7 @@
             <p class="say"><strong>Any message, on any network.</strong> “Where did Jonas say to meet?” He finds it, wherever it was sent.</p>
             <p class="foot">Telegram, WhatsApp, Signal, Instagram, Messenger, Slack, Discord, LinkedIn, X and more: 17 networks and email, through the Chesly API.</p>
           </div>
-          <div class="band-lens rise" data-lens="find" role="img" aria-label="The lens: Jonas, At the north gate of the park, at ten. Bring a warm coat."></div>
+          <div class="band-lens rise" data-lens="find" role="img" aria-label="The lens: Found it, from Jonas on Telegram: By the station clock, at 17:40."></div>
         </article>
 
         <article class="band">
@@ -137,12 +138,15 @@
           <div class="actions">
             <a class="pill" href="/app/">Open the live demo</a>
           </div>
+          <ul class="tries" aria-label="Lines to try in the live demo">
+            <li><a class="chip" href="/app/?say=Tell%20Mia%20I'm%20ten%20minutes%20late.">“Tell Mia I’m ten minutes late.”</a></li>
+            <li><a class="chip" href="/app/?say=Where%20did%20Jonas%20say%20to%20meet%3F">“Where did Jonas say to meet?”</a></li>
+            <li><a class="chip" href="/app/?say=Do%20I%20need%20a%20jacket%3F">“Do I need a jacket?”</a></li>
+          </ul>
         </div>
-        <ul class="tries rise" aria-label="Lines to try in the live demo">
-          <li><a class="chip" href="/app/?say=Tell%20Mia%20I'm%20ten%20minutes%20late.">“Tell Mia I’m ten minutes late.”</a></li>
-          <li><a class="chip" href="/app/?say=Where%20did%20Jonas%20say%20to%20meet%3F">“Where did Jonas say to meet?”</a></li>
-          <li><a class="chip" href="/app/?say=Do%20I%20need%20a%20jacket%3F">“Do I need a jacket?”</a></li>
-        </ul>
+        <a class="try-shot rise" href="/app/" aria-label="Open the live demo">
+          <img src="/demo.webp" alt="The live demo in a browser: the lens with a draft to Mia, I'm ten minutes late, not sent yet, and the phone page beside it with lines to try" width="1440" height="900" loading="lazy" />
+        </a>
       </section>
 
       <!-- How it works -->
@@ -150,10 +154,10 @@
         <h2 id="how-title" class="hidden">How it works</h2>
         <p class="say rise"><strong>Two models, each doing what it is best at.</strong> Jev reads every line in a few tenths of a second and decides whether it is for him. Claude writes the few words on the lens. No word lists, no fixed phrases.</p>
         <ol class="flow rise" aria-label="The path of a line, in order">
-          <li class="stop"><span>Glasses microphone</span></li>
-          <li class="stop"><span>Jev</span></li>
-          <li class="stop stop-writer"><span>Claude</span><span class="aside">Chesly API</span></li>
-          <li class="stop stop-lens"><span>The lens</span></li>
+          <li class="stop"><span>Glasses microphone</span><span class="fact">one stream per voice</span></li>
+          <li class="stop"><span>Jev</span><span class="fact">every line, 0.2 to 0.4 s</span></li>
+          <li class="stop stop-writer"><span>Claude</span><span class="fact">the few words on the lens</span><span class="aside">Chesly API</span></li>
+          <li class="stop stop-lens"><span>The lens</span><span class="fact">first word in about a second</span></li>
         </ol>
       </section>
 

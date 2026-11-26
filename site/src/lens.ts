@@ -29,8 +29,8 @@ export function mirrorWriter(mirrors: Mirror[]): Writer {
 }
 
 export interface Lens {
-  /** Plays the beats in order on the lens's own clock. */
-  play(beats: Beat[]): void;
+  /** Plays the beats in order on the lens's own clock; with loop, from the first again after the last one's time. */
+  play(beats: Beat[], loop?: boolean): void;
   /** Shows where the beats end, at once: every letter typed, every line under them, Fidget at rest. */
   settle(beats: Beat[]): Promise<void>;
 }
@@ -60,13 +60,14 @@ export function createLens(mirrors: Mirror[], now: Date): Lens {
   const on = stage;
 
   return {
-    play(beats) {
+    play(beats, loop = false) {
       let i = 0;
       const next = (): void => {
+        if (i >= beats.length && loop) i = 0;
         const beat = beats[i++];
         if (beat === undefined) return;
         on.set(beat.card);
-        if (i < beats.length) clock.after(beat.ms, next);
+        if (loop || i < beats.length) clock.after(beat.ms, next);
       };
       next();
     },

@@ -341,15 +341,19 @@ code {
 /* ---------- The hero ---------- */
 
 .hero {
-  padding-top: clamp(16px, 3vw, 40px);
+  padding-top: clamp(8px, 1.4vw, 24px);
+  overflow-x: clip;
 }
 
 /* The owner's render with the real lens composited into it, as the film does: each lens lit inside its rim (its
    mask), the display in its upper part, added to the glass as light. */
+/* Large enough that the lens reads: the temples run off both edges, the lenses stay whole; on a short screen a little
+   smaller, so the line still shows under it. */
 .glasses {
+  --gw: clamp(min(100vw, 1720px), (100svh - 330px) * 3.14, min(1720px, 120vw));
   position: relative;
-  width: min(1180px, 100% - 2 * var(--gutter));
-  margin-inline: auto;
+  width: var(--gw);
+  margin-inline: calc((100% - var(--gw)) / 2);
   aspect-ratio: 2017 / 642;
 }
 
@@ -413,7 +417,7 @@ code {
 
 /* With no render in this copy: the lens alone, on black. */
 html[data-glasses='off'] .glasses {
-  width: min(720px, 100% - 2 * var(--gutter));
+  --gw: min(720px, 100vw - 2 * var(--gutter));
   aspect-ratio: 2 / 1;
 }
 
@@ -431,7 +435,7 @@ html[data-glasses='off'] .lens-alone {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 32px clamp(32px, 6vw, 96px);
   align-items: end;
-  margin-top: clamp(40px, 5vw, 72px);
+  margin-top: clamp(24px, 3vw, 48px);
 }
 
 .hero-title .line {
@@ -469,15 +473,14 @@ html[data-glasses='off'] .lens-alone {
   }
 }
 
-/* On a phone the render is shown close, on its left lens, so the lens can be read. */
+/* On a phone the render is shown close, its left lens's display filling the width, so the lens can be read. */
 @media (max-width: 640px) {
-  html[data-glasses='on'] .hero {
-    overflow: hidden;
-  }
-
   html[data-glasses='on'] .glasses {
-    width: 250%;
-    margin-left: -8%;
+    --gw: 370vw;
+    margin-left: -46.5vw;
+    margin-right: 0;
+    margin-bottom: -26vw;
+    clip-path: inset(0 0 22% 0);
   }
 }
 
@@ -565,6 +568,24 @@ html[data-glasses='off'] .lens-alone {
   background: #fff;
 }
 
+/* On a phone the pill is the button and the length, so the poster's words stay clear. */
+@media (max-width: 520px) {
+  .film-play {
+    gap: 8px;
+    height: 44px;
+    padding: 0 16px 0 6px;
+  }
+
+  .film-play-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 .film-play:active {
   transform: scale(0.98);
 }
@@ -646,10 +667,15 @@ html[data-film='off'] .film-missing {
 
 .try {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 48px clamp(40px, 6vw, 96px);
-  align-items: end;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+  gap: 56px clamp(40px, 5vw, 80px);
+  align-items: center;
   margin-top: var(--gap);
+}
+
+.try .display {
+  font-size: clamp(2.75rem, 1.4rem + 4.4vw, 5.25rem);
+  white-space: nowrap;
 }
 
 .try .lead {
@@ -661,19 +687,47 @@ html[data-film='off'] .film-missing {
 }
 
 .tries {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 40px;
+}
+
+/* The demo itself, as it looks in a browser, in a thin frame: one more way in. */
+.try-shot {
+  display: block;
+  overflow: hidden;
+  border-radius: clamp(12px, 1.2vw, 18px);
+  box-shadow: 0 0 0 1px var(--line-2);
+  transition: box-shadow 250ms var(--ease);
+}
+
+.try-shot img {
+  width: 100%;
+  height: auto;
+  transition: transform 600ms var(--ease);
+}
+
+.try-shot:hover {
+  box-shadow: 0 0 0 1px var(--text-3);
+}
+
+.try-shot:hover img {
+  transform: scale(1.01);
+}
+
+.try-shot:focus-visible {
+  border-radius: clamp(12px, 1.2vw, 18px);
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  min-height: 52px;
-  padding: 0 22px;
+  min-height: 46px;
+  padding: 0 18px;
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px var(--line-2);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
   color: var(--text-2);
   transition: color 200ms var(--ease), box-shadow 200ms var(--ease);
 }
@@ -743,10 +797,22 @@ html[data-film='off'] .film-missing {
   box-shadow: 0 0 12px rgba(62, 224, 111, 0.6);
 }
 
+.fact {
+  margin-top: -12px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+.stop-lens .fact {
+  color: var(--text-3);
+}
+
 /* Beside the writer, where it reads the chats from. */
 .aside {
   position: relative;
-  margin-top: 2px;
+  margin-top: 4px;
   padding-left: 14px;
   font-size: 15px;
   font-weight: 450;
@@ -786,7 +852,8 @@ html[data-film='off'] .film-missing {
     row-gap: 6px;
   }
 
-  .aside {
+  .aside,
+  .fact {
     grid-column: 2;
     margin-top: 0;
   }
@@ -1093,7 +1160,7 @@ html.og .hero {
 }
 
 html.og .glasses {
-  width: 1040px;
+  --gw: 1300px;
 }
 
 html.og .hero-copy {
