@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { LIFE_MS, readMs, type ServerEvent } from '@fidget/shared';
 import { DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
-import { EDIT_SCREEN, Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { ASK_WORDS_BAR, EDIT_SCREEN, Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { decide, type Signals } from '../src/engine/world';
 import { BAR } from '../src/jev/questions';
 import type { AnthropicLike, Writer } from '../src/writer/claude';
@@ -327,6 +327,16 @@ describe('"Text Sophia.": he asks what to tell her, overheard too', () => {
     expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_sophia' }, text: "I'll bring the music on Saturday." });
     expect(next.writer.jobs.map((j) => j.kind)).toEqual(['tell']);
     expect(kinds(next.events)).not.toContain('pledge');
+  });
+
+  it(`overheard, he asks only when the judge is sure the line is for him (${ASK_WORDS_BAR}): a plan it reads as a tell stays dark; spoken to him, he asks`, async () => {
+    const PLAN: JevScript['judge'] = { for_fidget: 0.74, verb: 'tell', person: 's_jonas' };
+    const heardIt = turnRig({ judge: PLAN, writes: [{ words: ['Nothing to send.'] }] });
+    expect(await new Turn(heardIt.deps, start()).final('I need to tell Jonas about the folder.')).toEqual({ kind: 'nothing' });
+    expect(heardIt.events).toEqual([]);
+    const typed = turnRig({ judge: PLAN, writes: [{ words: ['Nothing to send.'] }] });
+    expect(await new Turn(typed.deps, start({ held: true })).final('I need to tell Jonas about the folder.')).toMatchObject({ kind: 'answer', person: { chat: 's_jonas' } });
+    expect(typed.events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Jonas?' });
   });
 
   it('a plan to write later is no request in the judge\'s reading: nothing is written and nothing lights', async () => {

@@ -121,6 +121,10 @@ export const CONFIRM_MS = 5_000;     // confirm's answer later than this is Leav
 // send or a drop does, and confirm may say Change.: "Make it twenty." just after the line that wrote the draft reads 0.30 to 0.40
 // in a session, under the change's own bar and often under the send's screen too.
 export const EDIT_SCREEN = 0.2;
+// Overheard, a request to write with no words for it is asked about only when the judge is this sure it is for him: "Text Sophia."
+// reads 0.97 to 0.98, "Write to Anna." 0.99, and a plan said aloud, "I need to tell Jonas about the folder.", 0.74, read as a tell
+// as surely as "Message Leo." (0.76), which then stays dark too.
+export const ASK_WORDS_BAR = 0.9;
 
 /** A turn was cancelled: unwinds the work without an event. */
 class Cancelled extends Error {}
@@ -622,8 +626,10 @@ export class Turn {
     if (act.act === 'command') return { kind: 'command', command: act.command };
     if (act.act === 'pledge') return this.pledge(act.quiet, around, act.tie === true);
     this.overheard = act.act === 'tell' || act.act === 'messages' || act.act === 'follow' ? act.overheard : false;
-    // A message the judge read as asked for: not the answer to a message on the lens, a change, or the draft for someone else.
-    this.requested = act.act === 'tell' && act.reply !== true && act.edit !== true && act.redirect !== true;
+    // A message the judge read as asked for, surely when overheard: not the answer to a message on the lens, a change, or the draft
+    // for someone else.
+    this.requested = act.act === 'tell' && act.reply !== true && act.edit !== true && act.redirect !== true
+      && (!act.overheard || (noul(answers.for_fidget) ?? 0) >= ASK_WORDS_BAR);
     // Just after an answer, the judge reads a remark of the wearer's in its light ("I finally booked the flights for March."
     // after "Fidget, what did I miss?"): an overheard question about his messages may then be no question at all.
     const lately = around.before !== null;
@@ -1280,7 +1286,7 @@ export class Turn {
   }
 
   /**
-   * The wearer gave no words to send. Spoken to him, or overheard when the judge read the line as a request to write ("Text
+   * The wearer gave no words to send. Spoken to him, or overheard when the judge was sure the line asks him to write ("Text
    * Sophia."), he asks for them, in a card that cannot be sent, and the wearer's next words become the message. Otherwise overheard,
    * nothing at all.
    */
