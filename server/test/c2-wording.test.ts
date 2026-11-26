@@ -145,7 +145,7 @@ describe('tonight and this morning, as parts of today', () => {
 });
 
 describe('a question about two people, and what the writer may say of a chat it was not given', () => {
-  const ONLY_GIVEN = 'You are given only the chats below, and in them only the messages found for the question. Say that someone wrote nothing about it only of a chat given here; of anyone else the question names, say nothing at all, since their chat was not read.';
+  const ONLY_GIVEN = 'Say that someone wrote nothing about it only of a chat given below; of anyone else the question names, whose chat is not given, say nothing at all, since it was not read.';
 
   it('says someone wrote nothing only of a chat it was given, and nothing at all of a person whose chat it was not given', () => {
     const s = systemFor('ask');
@@ -153,7 +153,11 @@ describe('a question about two people, and what the writer may say of a chat it 
     // after when to say Not found, before the from line
     expect(s.indexOf(ONLY_GIVEN)).toBeGreaterThan(s.indexOf('reply exactly: Not found.'));
     expect(s.indexOf(ONLY_GIVEN)).toBeLessThan(s.indexOf('Start with one line that names the message your answer is taken from'));
-    for (const kind of KINDS) if (kind !== 'ask') expect(systemFor(kind)).not.toContain('since their chat was not read');
+    for (const kind of KINDS) if (kind !== 'ask') expect(systemFor(kind)).not.toContain('whose chat is not given');
+  });
+
+  it('never calls the messages it is given the ones found for the question, which would read as their answering it', () => {
+    expect(systemFor('ask')).not.toContain('found for the question');
   });
 
   it('"What did Jonas and Leo say about Sunday?" with a hit in Leo\'s chat alone: the writer is given his chat only, none of Jonas\'s messages', async () => {
