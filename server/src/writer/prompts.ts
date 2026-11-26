@@ -87,7 +87,7 @@ const ASK_SYSTEM = [
   'Keep a time or a place that the same message gives with the thing asked for. Add nothing from other messages.',
   MESSAGE_DAYS,
   'Use only the quoted messages. Do not guess and do not add anything they do not say.',
-  'When the messages do not answer the question, reply exactly: Not found.',
+  'When the messages do not answer the question, reply exactly: Not found. That holds also when they speak of the thing asked about without giving what is asked, and when another message gives the like of it for something else: never answer with that in its place, and never with a hedge such as Unclear.',
   FROM_LINE,
   NO_OFFERS,
   QUOTE_RULE,

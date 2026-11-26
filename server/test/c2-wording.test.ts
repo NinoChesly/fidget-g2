@@ -1,5 +1,5 @@
 // The writers' wording: what a message to send writes out and what it leaves as the wearer said it; what of the talk a reply
-// passes on.
+// passes on; an answer about one chat that its messages do not give.
 
 import { describe, expect, it } from 'vitest';
 import { Turn, type Around, type TurnDeps } from '../src/engine/turn';
@@ -85,5 +85,37 @@ describe('a reply, and what the wearer said in the talk', () => {
     expect(asked).not.toContain(ASKED_THERE);
     expect(asked).not.toContain(FOR_THEM);
     expect(userFor({ ...job, said: '', arrived: true }, ZONE)).toContain(ASKED_THERE);
+  });
+});
+
+describe('a question about one chat that its messages do not answer', () => {
+  const NOT_FOUND = 'When the messages do not answer the question, reply exactly: Not found. That holds also when they speak of the thing asked about without giving what is asked, and when another message gives the like of it for something else: never answer with that in its place, and never with a hedge such as Unclear.';
+  const BOOKED = "Dinner on Friday is at the little Thai place by the market, I booked a table for eight o'clock";
+  const TICKETS = 'Tickets were 38 euros each so you owe me 76';
+
+  it('says Not found, even beside a message about something else that gives the like of it, and never hedges', () => {
+    const s = systemFor('ask');
+    expect(s).toContain(`Use only the quoted messages. Do not guess and do not add anything they do not say.\n${NOT_FOUND}\n`);
+    // A message still answers when it shows the answer without saying it in so many words.
+    expect(s).toContain('A message answers the question also when it shows the answer without saying it in so many words.');
+  });
+
+  it('is the answer writer\'s alone', () => {
+    for (const kind of KINDS) if (kind !== 'ask') expect(systemFor(kind)).not.toContain('the like of it for something else');
+  });
+
+  it('"How many people did Sophia book for?": the writer reads her booking and the tickets, and its Not found shows as not found, with no answer', async () => {
+    const { events, emit } = recorder();
+    const writer = scriptedWriter({ words: ['Not found.'], steps: [{ head: ['from', 'none'] }] });
+    const deps: TurnDeps = {
+      inbox: recordingInbox(() => NOW), jev: scriptedJev({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_sophia' }, scan: { [BOOKED]: 0.9, [TICKETS]: 0.8 } }),
+      writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => 'd1',
+    };
+    await new Turn(deps, { held: true, lens: null }).final('How many people did Sophia book for?');
+    const job = writer.jobs[0];
+    if (job?.kind !== 'ask') throw new Error('no answer was asked for');
+    expect(job.messages.map((m) => m.text)).toEqual(expect.arrayContaining([BOOKED, TICKETS]));
+    expect(events).toContainEqual(expect.objectContaining({ t: 'notfound', person: expect.objectContaining({ name: 'Sophia Lind' }) }));
+    expect(events.filter((e) => e.t === 'answer')).toEqual([]);
   });
 });
