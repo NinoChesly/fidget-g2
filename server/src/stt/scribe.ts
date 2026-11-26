@@ -69,7 +69,9 @@ function chunk(audio: string, commit: boolean): string {
 export async function openScribe(
   o: SttOptions,
   connect: Connect,
-  on: { partial(text: string): void; final(text: string): void; error(kind: 'auth' | 'quota' | 'down'): void },
+  // turn: the model's own reading of whether the speaker has finished, from 0 to 1, on each partial line of the models that
+  // predict turns (scribe_v3_live); undefined for the others.
+  on: { partial(text: string, turn?: number): void; final(text: string): void; error(kind: 'auth' | 'quota' | 'down'): void },
 ): Promise<Stt> {
   const { key, ...rest } = o;
   const sock = await connect(scribeUrl(rest), { 'xi-api-key': key });
@@ -86,11 +88,13 @@ export async function openScribe(
     let msg: unknown;
     try { msg = JSON.parse(e.data); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
-    const m = msg as { message_type?: unknown; text?: unknown; error?: unknown };
+    const m = msg as { message_type?: unknown; text?: unknown; error?: unknown; turn_probability?: unknown };
     switch (m.message_type) {
-      case 'partial_transcript':
-        if (typeof m.text === 'string') on.partial(m.text);
+      case 'partial_transcript': {
+        const turn = typeof m.turn_probability === 'number' && m.turn_probability >= 0 && m.turn_probability <= 1 ? m.turn_probability : undefined;
+        if (typeof m.text === 'string') on.partial(m.text, turn);
         return;
+      }
       case 'committed_transcript':
         if (typeof m.text === 'string' && m.text.trim() !== '') on.final(m.text);
         return;

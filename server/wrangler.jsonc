@@ -63,6 +63,9 @@
     "HEDGE_MS": "900",
     // "0" turns off catching a question while the wearer keeps talking (the bench compares the two).
     "EARLY_CATCH": "1",
+    // With a speech model that reads whether the speaker has finished (scribe_v3_live), a question caught at the last word
+    // heard waits until that reading reaches this bar. Models that give no reading are not held.
+    "TURN_BAR": "0.4",
     // "1" sends the judge's score for his name with each judged line, so the bench can keep it.
     "SCORES": "0",
     // "0" turns off sending by voice: with a draft waiting, the wearer's own "Send it." no longer starts the lens's send window.

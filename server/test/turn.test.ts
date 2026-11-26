@@ -966,6 +966,45 @@ describe('a question caught while the wearer keeps talking', () => {
     expect(b.cuts.map((c) => c.question)).toEqual(['What did Sophia say about the venue?']);
   });
 
+  it('with a speech model that reads whether the speaker is done, waits at the last word for that reading to reach the bar', async () => {
+    // The words of a partial can trail the voice: "What did Anna ask me" reads as a whole question while "to bring?" is still
+    // being said. The judge reads the question as ended; the speech model's reading of the same words says the speaker is not done.
+    const { deps, jev } = rig({ ...sophia, cut: { at: 'What did Sophia say about the venue?', p: 0.92 } });
+    const { cuts, cut } = cutter();
+    const turn = new Turn(deps, start({ cut, turnBar: 0.4 }));
+    turn.partial('What did Sophia say about the venue?', 0.05);
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cutCalls(jev)).toHaveLength(1);
+    expect(cuts).toEqual([]);
+    turn.partial('What did Sophia say about the venue?', 0.39);
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cuts).toEqual([]);
+    turn.partial('What did Sophia say about the venue?', 0.6);   // the same words, now read as done: taken without asking again
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cutCalls(jev)).toHaveLength(1);
+    expect(cuts.map((c) => c.question)).toEqual(['What did Sophia say about the venue?']);
+  });
+
+  it('with that reading, lets a held question go when more words come, and still takes a question other talk follows', async () => {
+    const { deps, jev } = rig({ ...sophia, cut: { at: 'What did Sophia say about the venue?', p: 0.92 } });
+    const { cuts, cut } = cutter();
+    const turn = new Turn(deps, start({ cut, turnBar: 0.4 }));
+    turn.partial('What did Sophia say about the venue?', 0.6);
+    turn.partial('What did Sophia say about the venue? Anyway', 0.0);   // more words before the judge answered
+    for (let i = 0; i < 8; i += 1) await settle();
+    // The first answer is not taken (more words came); the next check reads them all, and the question other talk follows is taken.
+    expect(cutCalls(jev)).toHaveLength(2);
+    expect(cuts.map((c) => c.question)).toEqual(['What did Sophia say about the venue?']);
+  });
+
+  it('with a speech model that gives no reading, takes the question at the last word as before', async () => {
+    const { deps } = rig({ ...sophia, cut: { at: 'What did Sophia say about the venue?', p: 0.92 } });
+    const { cuts, cut } = cutter();
+    new Turn(deps, start({ cut, turnBar: 0.4 })).partial('What did Sophia say about the venue?');
+    for (let i = 0; i < 5; i += 1) await settle();
+    expect(cuts.map((c) => c.question)).toEqual(['What did Sophia say about the venue?']);
+  });
+
   it('asks again only about newer words, and never once the line has ended', async () => {
     const { deps, jev } = rig({ ...sophia });
     const { cut } = cutter();

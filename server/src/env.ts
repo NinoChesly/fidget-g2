@@ -24,6 +24,7 @@ export interface Env {
   STT_SILENCE_SECS: string;
   HEDGE_MS: string;
   EARLY_CATCH: string;
+  TURN_BAR: string;
   SCORES: string;
   VOICE_SEND: string;
   SUGGEST_ON_ARRIVAL: string;

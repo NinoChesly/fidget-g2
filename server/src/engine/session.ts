@@ -43,6 +43,12 @@ export interface SessionDeps {
   makeInbox?: (hello: { mode: 'sample' | 'account'; cheslyKey?: string; arrived?: true; added?: Added[]; arrive?: Arrive }, counted: typeof fetch) => Inbox;
   /** Whether a question is caught while the wearer keeps talking (true when left out). */
   earlyCatch?: boolean;
+  /**
+   * With a speech model that reads whether the speaker has finished (scribe_v3_live), a question caught at the last word heard
+   * waits until that reading of the words reaches this bar: its words can trail the voice, so a question can look complete while
+   * the wearer is still saying it. Models that give no reading are not held (0.4 when left out).
+   */
+  turnBar?: number;
   /** Whether each judged line's scores go out as a `judged` event, for the bench (false when left out). */
   scores?: boolean;
   /** Whether the wearer's own "Send it." may start the send of the draft that waits (true when left out). */
@@ -282,7 +288,7 @@ export class Session {
   }
 
   /** Speech to text calls this with the words so far, and with the whole line once it ends, in the voice they were heard in. */
-  async heard(text: string, final: boolean, who: Voice = 'self'): Promise<void> {
+  async heard(text: string, final: boolean, who: Voice = 'self', reading?: number): Promise<void> {
     if (this.closed || !this.inbox || this.stopped || this.offRecord || !this.hears(who)) return;
     const mine = who === 'self';
     const held = mine && (this.holding || this.holdTail !== null);
@@ -302,7 +308,7 @@ export class Session {
         if (mine) this.dropSuggestion(false);   // a line of the wearer's begins: it wins over a suggestion not begun
         stretch.pending = this.newTurn(held, said.after, who);
       }
-      stretch.pending.partial(said.text);
+      stretch.pending.partial(said.text, reading);
       return;
     }
     const turn = stretch.pending ?? this.newTurn(held, said.after, who);
@@ -583,6 +589,7 @@ export class Session {
     }, {
       held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(turn, who),
       cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
+      turnBar: this.deps.turnBar ?? 0.4,
     });
     return turn;
   }
@@ -887,7 +894,7 @@ export class Session {
       now: () => this.deps.now().getTime(),
       timer: (fn, ms) => this.timer(fn, ms),
       untimer: (h) => this.untimer(h),
-      heard: (text, final) => { this.heard(text, final, who).catch(() => {}); },
+      heard: (text, final, reading) => { this.heard(text, final, who, reading).catch(() => {}); },
       failed: () => { if (who === 'self') this.emit({ t: 'error', kind: 'speech' }); },
       closed: () => this.earClosed(who),
       counted: () => { this.calls += 1; },             // the speech-to-text connect is an outbound call too
