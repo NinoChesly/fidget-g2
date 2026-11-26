@@ -106,7 +106,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
       ['d5 19:30', 'them', 'The wifi password at the cabin is pinecone42'],
       ['d5 19:32', 'me', 'Saved it, thanks'],
       ['d5 21:00', 'them', 'That venue last year had terrible sound, I hope this one is better'],
-      ['d4 10:10', 'them', 'Dinner on Friday is at the little Thai place by the market, I booked for eight'],
+      ['d4 10:10', 'them', "Dinner on Friday is at the little Thai place by the market, I booked a table for eight o'clock"],
       ['d4 10:12', 'me', 'Perfect'],
       ['d4 10:15', 'them', 'Tell me if anyone else wants to join'],
       ['d4 17:45', 'me', 'Maybe my brother will come'],

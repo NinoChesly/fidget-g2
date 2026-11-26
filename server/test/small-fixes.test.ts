@@ -1,11 +1,13 @@
 // The writer requests one session may start: the bound the hosted server is configured with, and a session on the wearer's
-// own key that passes it, which is renewed and never told that the sample inbox is resting.
+// own key that passes it, which is renewed and never told that the sample inbox is resting. And the sample's words: Sophia's
+// dinner booking gives its hour as a time of day, never a number that could be the people at the table.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from '../src/engine/session';
+import { createSampleInbox } from '../src/inbox/sample';
 import type { AnthropicLike, StreamLike } from '../src/writer/claude';
 import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type JevScript } from './fakes';
 
@@ -92,5 +94,16 @@ describe('the writer requests one session may start', () => {
     expect(anthropic.calls).toBe(bound);
     expect(kinds(events, 'answer')).toHaveLength(bound);
     expect(kinds(events, 'error')).toEqual([{ t: 'error', kind: 'off' }]);
+  });
+});
+
+describe("Sophia's dinner", () => {
+  it("is booked as a table for eight o'clock: the hour reads as the time, and no message says booked for eight alone", async () => {
+    const inbox = createSampleInbox(() => NOW, { zone: 'Europe/Helsinki' });
+    const sophia = (await inbox.recent(10)).find((p) => p.chat === 's_sophia');
+    const texts = (await inbox.messages('s_sophia', 100)).map((m) => m.text);
+    expect(sophia?.name).toBe('Sophia Lind');
+    expect(texts).toContain("Dinner on Friday is at the little Thai place by the market, I booked a table for eight o'clock");
+    expect(texts.filter((t) => /booked for eight/i.test(t))).toEqual([]);
   });
 });

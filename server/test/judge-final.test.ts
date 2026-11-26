@@ -24,7 +24,7 @@ const start = (over: Partial<TurnStart> = {}): TurnStart => ({ held: false, lens
 const texts = (job: WriteJob | undefined) => (job?.kind === 'ask' ? job.messages.map((m) => m.text) : []);
 const words = (events: ServerEvent[]) => events.filter((e) => e.t === 'words');
 
-const DINNER = 'Dinner on Friday is at the little Thai place by the market, I booked for eight';
+const DINNER = "Dinner on Friday is at the little Thai place by the market, I booked a table for eight o'clock";
 const BOATHOUSE = 'The venue is the old boathouse on Rantatie, doors at seven';
 const ASKED = { judge: { for_fidget: 0.98, verb: 'ask', person: 's_sophia' } } as const;
 
