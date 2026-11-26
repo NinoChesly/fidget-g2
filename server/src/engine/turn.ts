@@ -5,7 +5,7 @@ import type { Bubble, Person, Pledge, ServerEvent, Source, Used } from '@fidget/
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, personQuestion, saysName, scanQuestions, scanState,
+  ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, alsoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, personQuestion, saysName, scanQuestions, scanState,
   nearHits, rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -93,7 +93,8 @@ function bestHit(chats: (Searched | null)[]): Searched | null {
 const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null };
 
 export type TurnEnd =
-  | { kind: 'draft'; id: string; person: InboxPerson; text: string }
+  // also: whom else the line has the same words go to, once the judge has read it; offered after this draft is sent
+  | { kind: 'draft'; id: string; person: InboxPerson; text: string; also?: Promise<InboxPerson | null> }
   | { kind: 'answer'; person: InboxPerson | null }   // null: the answer is not about one chat
   | { kind: 'command'; command: 'scratch' | 'off_record' }
   | { kind: 'sendit' }                               // the wearer said to send the draft that waits
@@ -946,7 +947,24 @@ export class Turn {
     if (!result.ok) return this.failed(result.why, person);
     const id = this.deps.newId();
     this.emit(this.draftEvent(id, person, result.text));
-    return { kind: 'draft', id, person, text: result.text };
+    const also = this.alsoFor(person);
+    return { kind: 'draft', id, person, text: result.text, ...(also ? { also } : {}) };
+  }
+
+  /**
+   * A message written from the wearer's words, when the line names others besides its person and their namesakes: whom else the
+   * judge reads the line as sending the same words to ("Tell Jonas and Leo I'm running late."), asked on its own while the draft
+   * waits; nobody under ALSO_BAR, or when the judge fails.
+   */
+  private alsoFor(person: InboxPerson): Promise<InboxPerson | null> | null {
+    const ring = new Set(this.namesakes(person).map((p) => p.chat));
+    const others = this.matched.filter((p) => !ring.has(p.chat));
+    if (others.length === 0) return null;
+    const state = lineState(this.line, this.deps.now(), this.deps.zone, null);
+    return kept(this.deps.jev.ask(state, { also: alsoQuestion(person.name, others) }).then(({ answers }) => {
+      const c = choice(answers.also);
+      return c && c.p >= ALSO_BAR ? others.find((p) => personKey(p) === c.choice) ?? null : null;
+    }, () => null));
   }
 
   /**

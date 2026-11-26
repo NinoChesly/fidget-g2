@@ -130,6 +130,28 @@ export function personQuestion(people: InboxPerson[]): JevQuestion {
   };
 }
 
+/**
+ * alsoQuestion's bar, found by probing the judge alone, each line three times: four messages meant for two people picked the second
+ * at 0.98 to 0.99, eight lines that only speak of someone read none at 0.98 to 1.00, and "Tell Mia I'll see her and Anna at six."
+ * picked Anna at 0.24 to 0.65.
+ */
+export const ALSO_BAR = 0.8;
+
+/**
+ * For a message written to one person when the line names others too: which of them the line has the same message go to as well,
+ * as in "Text Ben and Kim that the gate code changed" (Kim), not someone it speaks of, as in "Tell Ben when Kim lands" (nobody).
+ */
+export function alsoQuestion(to: string, people: InboxPerson[]): JevQuestion {
+  const criteria: Record<string, string> = {};
+  for (const p of people) criteria[personKey(p)] = `The line has the same message go to ${quoted(p.name)}, on ${p.network}, too, or to a name that sounds like it.`;
+  criteria.none = 'The line has it go to nobody else in this list: it only speaks of them, or it is not clear.';
+  return {
+    type: 'choice',
+    instructions: `The assistant wrote the message the line asks for, to ${quoted(to)}. Does the line have the same message go to someone in this list as well, as in "Text Ben and Kim that the gate code changed", which has it go to Kim too? Someone the message only speaks of, as in "Tell Ben when Kim lands", gets nothing. Speech to text may have misspelled the name, so judge by sound.`,
+    criteria,
+  };
+}
+
 /** A stable option key for a name said in the talk: the name with non-word characters as _. */
 export function talkKey(name: string): string {
   return `talk_${name.replace(/\W/g, '_')}`;

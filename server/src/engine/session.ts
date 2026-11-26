@@ -116,6 +116,9 @@ export class Session {
   private readonly dead = new WeakSet<Turn>();
   private readonly tookOver = new WeakSet<Turn>();
   private draft: Waiting | null = null;
+  // Whom else the line of a draft has its words go to, by the draft's id; after its send, those words, offered to them as a new draft.
+  private also: { id: string; who: Promise<InboxPerson | null> } | null = null;
+  private offering: { person: InboxPerson; text: string; at: number } | null = null;
   private sending = 0;
   private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
   private readonly sendsDraft = new WeakMap<Turn, string>();        // the draft a line was judged for sending
@@ -627,6 +630,7 @@ export class Session {
 
   private takeOver(turn: Turn): void {
     this.tookOver.add(turn);
+    this.offering = null;   // a line that takes the lens wins over the words offered after a send
     for (const stretch of Object.values(this.stretches)) {
       if (stretch.pending && stretch.pending !== turn) {
         this.kill(stretch.pending);
@@ -777,6 +781,7 @@ export class Session {
       case 'draft':
         this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime());
         this.drafted = this.heardBy.get(turn) ?? null;
+        this.also = end.also ? { id: end.id, who: end.also } : null;
         this.see(end.person);
         break;
       case 'answer': {
@@ -996,9 +1001,38 @@ export class Session {
       this.shown = null;
       this.emit({ t: 'sent', id: d.id, at: this.deps.now().toISOString(), sample: inbox.sample });
       this.readForPledge('sent', d.person, d.text, this.deps.now());
+      this.offerAfter(d);
     } else {
       this.emit({ t: 'failed', id: d.id, certain: status.status === 'failed' ? status.certain : false });
     }
+  }
+
+  /**
+   * After a send, the same words for whom else the wearer's line had them go to, when the judge read someone: a new draft for a
+   * tap, once the sent card has stood. Only a tap or the wearer's own words send it.
+   */
+  private offerAfter(d: Waiting): void {
+    const also = this.also;
+    if (also?.id !== d.id) return;
+    this.also = null;
+    const at = this.deps.now().getTime();
+    void also.who.then((person) => {
+      if (!person || this.closed || this.stopped) return;
+      this.offering = { person, text: d.text, at };
+      this.calm();
+    }, () => {});
+  }
+
+  /** The words offered after a send, once nothing else goes on and the sent card has stood: let go when that takes longer than LENS_LIFE_MS. */
+  private offerNext(): void {
+    const o = this.offering;
+    if (o === null || this.closed || this.stopped || this.busy() || this.resting()) return;
+    this.offering = null;
+    if (this.deps.now().getTime() - o.at > LENS_LIFE_MS) return;
+    const id = this.deps.newId();
+    this.see(o.person);
+    this.emit({ t: 'draft', id, person: toPerson(o.person, 0), text: o.text });
+    this.keepDraft(id, o.person, o.text, this.deps.now().getTime());
   }
 
   // ---- new messages ----
@@ -1233,8 +1267,9 @@ export class Session {
     };
   }
 
-  /** Something has ended: a new message that waits may come now, and the session may ask to be renewed. */
+  /** Something has ended: the words offered after a send, or a new message that waits, may come now, and the session may ask to be renewed. */
   private calm(): void {
+    this.offerNext();
     void this.nextArrival();
     this.maybeRenew();
   }

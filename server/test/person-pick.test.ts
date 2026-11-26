@@ -116,11 +116,27 @@ describe('namesakes: only the people found for the same name heard count as anot
 const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki","picked":[]}';
 const say = (text: string) => JSON.stringify({ t: 'say', text });
 
-async function session(script: JevScript & InboxScript & { lines: { words: string[]; hold?: boolean }[]; wrap?: (inbox: Inbox) => Inbox }) {
+/** A Jev endpoint that answers whom else a line sends its words to with `pick`, and everything else as jevFetch does. */
+function alsoFetch(inner: typeof fetch, pick: string | undefined, asked: string[]): typeof fetch {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { line?: string }; questions?: Record<string, { criteria: Record<string, string> }> };
+    const q = body.questions?.also;
+    if (!q) return inner(input, init);
+    asked.push(String(body.state?.line ?? ''));
+    const key = pick !== undefined && pick in q.criteria ? pick : 'none';
+    const answers = { also: { choice: key, confidence: 0.98, probabilities: { [key]: 0.98 } } };
+    return new Response(JSON.stringify({ model: 'jev-latest', answers, usage: { input_tokens: 100 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+}
+
+type SessionScript = JevScript & InboxScript & { lines: { words: string[]; hold?: boolean }[]; wrap?: (inbox: Inbox) => Inbox; also?: string; confirm?: string };
+
+async function session(script: SessionScript) {
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
-  const fetch = jevFetch(script);
-  const anthropic = fakeAnthropic(script.lines);
+  const alsoAsked: string[] = [];
+  const fetch = alsoFetch(jevFetch(script), script.also, alsoAsked);
+  const anthropic = fakeAnthropic(script.lines, () => script.confirm);
   let inbox: RecordingInbox | null = null;
   let n = 0;
   const deps: SessionDeps = {
@@ -132,7 +148,7 @@ async function session(script: JevScript & InboxScript & { lines: { words: strin
   };
   const s = new Session(deps);
   await s.onText(HELLO);
-  return { s, events, clock, fetch, anthropic, get sends() { return inbox?.sends ?? []; } };
+  return { s, events, clock, fetch, anthropic, alsoAsked, get sends() { return inbox?.sends ?? []; } };
 }
 
 describe('namesakes on the lens', () => {
@@ -425,5 +441,81 @@ describe('a question about one chat, when the line may mean more than one', () =
     expect(scannedChats(jev)).toEqual(['Jonas Berg']);
     expect(steps(events)).toEqual(['reading', 'further']);
     expect(events.at(-1)).toMatchObject({ t: 'notfound', person: { chat: 's_jonas' } });
+  });
+});
+
+describe('a message meant for two people: after the send, the same words for the second, for a tap', () => {
+  const LATE = "I'm running late.";
+  const TWO: SessionScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas' }, also: 's_leo', lines: [{ words: [`answers: none\n${LATE}`] }] };
+  const sendDraft = (id: string) => JSON.stringify({ t: 'send', draft: id });
+
+  it('the draft to Leo comes once the sent card has stood, with the same words, and is sent only by its own tap', async () => {
+    const t = await session(TWO);
+    await t.s.onText(say("Tell Jonas and Leo I'm running late."));
+    const [jonas] = drafts(t.events);
+    expect(jonas).toMatchObject({ person: { chat: 's_jonas', others: 0 }, text: LATE });
+    expect(t.alsoAsked).toEqual([quoted("Tell Jonas and Leo I'm running late.")]);
+    await t.s.onText(sendDraft(jonas.id));
+    expect(t.events.at(-1)).toMatchObject({ t: 'sent', id: jonas.id });
+    await t.clock.advance(2_499);
+    expect(drafts(t.events)).toHaveLength(1);
+    await t.clock.advance(1);
+    const leo = drafts(t.events)[1];
+    expect(leo).toEqual({ t: 'draft', id: expect.not.stringMatching(jonas.id), person: { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 }, text: LATE });
+    expect(t.sends.map((x) => x.chat)).toEqual(['s_jonas']);
+    await t.s.onText(sendDraft(leo.id));
+    expect(t.sends).toEqual([{ chat: 's_jonas', text: LATE, key: jonas.id }, { chat: 's_leo', text: LATE, key: leo.id }]);
+  });
+
+  it('the offered draft never goes by itself: untouched, it waits its minute and goes', async () => {
+    const t = await session(TWO);
+    await t.s.onText(say("Tell Jonas and Leo I'm running late."));
+    await t.s.onText(sendDraft(drafts(t.events)[0].id));
+    await t.clock.advance(2_500);
+    const leo = drafts(t.events)[1];
+    await t.clock.advance(61_000);
+    await t.s.onText(sendDraft(leo.id));
+    expect(t.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    expect(t.sends.map((x) => x.chat)).toEqual(['s_jonas']);
+  });
+
+  it('the wearer\'s own words send the offered draft, as any draft that waits', async () => {
+    const t = await session({ ...TWO, judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas', sends: 0.9 }, confirm: 'Send.' });
+    await t.s.onText(say("Tell Jonas and Leo I'm running late."));
+    await t.s.onText(sendDraft(drafts(t.events)[0].id));
+    await t.clock.advance(2_500);
+    const leo = drafts(t.events)[1];
+    await t.s.onText(JSON.stringify({ t: 'say', text: 'Send it.', heard: true }));
+    expect(t.events.at(-1)).toEqual({ t: 'sendit', id: leo.id });
+  });
+
+  it('a dropped draft, or a line that takes the lens during the sent card, brings no offer', async () => {
+    const dropped = await session(TWO);
+    await dropped.s.onText(say("Tell Jonas and Leo I'm running late."));
+    await dropped.s.onText('{"t":"drop"}');
+    await dropped.clock.advance(10_000);
+    expect(drafts(dropped.events)).toHaveLength(1);
+    const script: SessionScript = { ...TWO, lines: [{ words: [`answers: none\n${LATE}`] }, { words: ['from: 4\nAt eight.'] }] };
+    const moved = await session(script);
+    await moved.s.onText(say("Tell Jonas and Leo I'm running late."));
+    await moved.s.onText(sendDraft(drafts(moved.events)[0].id));
+    script.judge = { for_fidget: 0.97, verb: 'ask', person: 's_sophia' };
+    script.scan = { 'Dinner on Friday is at the little Thai place by the market, I booked for eight': 0.95 };
+    await moved.clock.advance(1_000);
+    await moved.s.onText(say('What time is dinner with Sophia?'));
+    await moved.clock.advance(10_000);
+    expect(drafts(moved.events)).toHaveLength(1);
+  });
+
+  it('a line naming one person and their namesakes asks nobody else, and one that only speaks of someone gets no offer', async () => {
+    const one = await session({ ...TWO, judge: { for_fidget: 0.97, verb: 'tell', person: 's_sophia' } });
+    await one.s.onText(say("Tell Sophia I'm running late."));
+    expect(one.alsoAsked).toEqual([]);
+    const about = await session({ ...TWO, judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, also: undefined });
+    await about.s.onText(say("Tell Mia when Sophia's train gets in."));
+    expect(about.alsoAsked).toHaveLength(1);
+    await about.s.onText(sendDraft(drafts(about.events)[0].id));
+    await about.clock.advance(10_000);
+    expect(drafts(about.events)).toHaveLength(1);
   });
 });
