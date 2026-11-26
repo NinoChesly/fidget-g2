@@ -48,8 +48,8 @@ function closeness(known: string, written: string[]): number {
  * be it: the most closely written first, then `own`, then the most recent chat. So a sound-alike earlier in `names` never comes before
  * the name as written: "Sofia" finds Sofia Marin, and a Sophia only when the writer wrote one. The known names are the recent chats
  * only: when none is written as closely as the name can be (whole, or by its first name when it is one word), the inbox is searched
- * for the name as written, and a person found there written more closely than every known name comes first (with no known name
- * written so or sounding like it, one found that sounds like it does).
+ * for the name as written, and a person found there whose name holds every word written, written more closely than every known name,
+ * comes first (with no known name written so or sounding like it, one found whose words sound like it does).
  */
 export async function personFor(inbox: Inbox, names: string[], name: string, own: InboxPerson | null = null): Promise<InboxPerson | null> {
   const written = wordsOf(name);
@@ -74,9 +74,19 @@ export async function personFor(inbox: Inbox, names: string[], name: string, own
 }
 
 /**
- * The person the inbox finds for the first word of a name as written, ranked as the known names are (written so, or sounding like
- * it), when written more closely than the closest known name `best`, or when no known name is either (-1): the most closely written,
- * the inbox's own order among equals. A search that fails finds nobody.
+ * Whether a name holds every word written: each is one of its words, or a word of three letters or more that sounds like one, as a
+ * tell matches a name ("Sofi" in Sofia Marin). A name that shares only the first word written ("Aunt Mary" for "Aunt Sofia", "Dr Jones"
+ * for "Dr Smith") does not.
+ */
+function holdsAll(full: string, written: string[]): boolean {
+  const words = wordsOf(full);
+  return written.every((w) => words.includes(w) || candidateNames(w, [full]).length > 0);
+}
+
+/**
+ * The person the inbox finds for the first word of a name as written whose name holds every word written, ranked as the known names
+ * are, when written more closely than the closest known name `best`, or when no known name is written so or sounds like it (-1): the
+ * most closely written, the inbox's own order among equals. A search that fails finds nobody.
  */
 async function writtenCloser(inbox: Inbox, name: string, written: string[], best: number): Promise<InboxPerson | null> {
   let found: InboxPerson[];
@@ -85,10 +95,9 @@ async function writtenCloser(inbox: Inbox, name: string, written: string[], best
   } catch {
     return null;
   }
-  const alike = new Set(candidateNames(name, found.map((p) => p.name)));
   const closer = found
     .map((p) => ({ p, close: closeness(p.name, written) }))
-    .filter((c) => (c.close > 0 || alike.has(c.p.name)) && (c.close > best || best < 0));
+    .filter((c) => holdsAll(c.p.name, written) && (c.close > best || best < 0));
   closer.sort((a, b) => b.close - a.close);
   return closer[0]?.p ?? null;
 }

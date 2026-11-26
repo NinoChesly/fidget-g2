@@ -408,3 +408,46 @@ describe('a heard message to the person on the lens that also reads as a promise
     expect(writer.jobs.map((j) => j.kind)).toEqual(['pledge']);
   });
 });
+
+describe('a promise\'s who: line whose first word is not the name, beyond the names the session holds', () => {
+  const person = (name: string, chat: string): InboxPerson => ({ name, network: 'telegram', chat, lastAt: null, unread: 0 });
+  const SOFIA = person('Sofia Marin', 'c_sofia');
+  const SOPHIA = person('Sophia Lind', 'c_sophia');
+  /** An account's inbox: `all` its people, searched by the start of any word of their names. */
+  function account(all: InboxPerson[]) {
+    const asked: string[] = [];
+    const inbox = {
+      async people(q: string) {
+        asked.push(q);
+        return all.filter((p) => p.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q.toLowerCase())));
+      },
+    } as unknown as Inbox;
+    return { inbox, asked };
+  }
+
+  it('"Aunt Sofia", with Sofia Marin a recent chat and Aunt Mary an older one, is Sofia Marin, also from a message sent to her', async () => {
+    const AUNT_MARY = person('Aunt Mary', 'c_aunt_mary');
+    const a = account([SOFIA, SOPHIA, AUNT_MARY]);
+    expect(await personFor(a.inbox, [SOFIA.name, SOPHIA.name], 'Aunt Sofia')).toBe(SOFIA);
+    expect(await personFor(a.inbox, [SOFIA.name, SOPHIA.name], 'Aunt Sofia', SOFIA)).toBe(SOFIA);
+  });
+
+  it('"The garage", with an older chat "The Landlord", has no person', async () => {
+    const a = account([SOFIA, SOPHIA, person('The Landlord', 'c_landlord')]);
+    expect(await personFor(a.inbox, [SOFIA.name, SOPHIA.name], 'The garage')).toBeNull();
+  });
+
+  it('"Dr Smith", with Leo Smith a recent chat and Dr Jones an older one, is Leo Smith; an older "Dr Smith" itself is found', async () => {
+    const LEO = person('Leo Smith', 'c_leo');
+    const a = account([LEO, person('Dr Jones', 'c_dr_jones')]);
+    expect(await personFor(a.inbox, [LEO.name], 'Dr Smith')).toBe(LEO);
+    const DR_SMITH = person('Dr Smith', 'c_dr_smith');
+    const b = account([LEO, person('Dr Jones', 'c_dr_jones'), DR_SMITH]);
+    expect(await personFor(b.inbox, [LEO.name], 'Dr Smith')).toBe(DR_SMITH);
+  });
+
+  it('a person found must hold every word written: "Jo Li" is not "Jo Smith"', async () => {
+    const a = account([person('Jo Smith', 'c_jo')]);
+    expect(await personFor(a.inbox, [], 'Jo Li')).toBeNull();
+  });
+});
