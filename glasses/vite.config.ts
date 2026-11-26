@@ -3,7 +3,7 @@ import { defineConfig, type Plugin } from 'vite';
 
 // The bench's spoken sentences, for the script mode's `speak` steps. Served by the dev server
 // only: a build never holds them.
-function fixtures(): Plugin {
+export function fixtures(): Plugin {
   const folder = new URL('../bench/fixtures/', import.meta.url);
   return {
     name: 'fidget-fixtures',

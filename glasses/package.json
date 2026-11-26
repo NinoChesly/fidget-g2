@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5317 --strictPort",
+    "dev:web": "vite --config vite.web.config.ts --host 127.0.0.1 --port 5341 --strictPort",
     "build": "vite build",
+    "build:web": "vite build --config vite.web.config.ts",
     "pack": "vite build && npx -y @evenrealities/evenhub-cli@0.2.0 pack app.json dist --sdk-ver 0.0.16 -o ../fidget.ehpk",
     "e2e": "node e2e/run.mjs"
   },
