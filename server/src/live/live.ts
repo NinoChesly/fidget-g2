@@ -9,7 +9,8 @@ import { fetchForecast, weatherFacts, type DayPart, type Forecast, type Slot, ty
 
 export const REFRESH_MS = 30 * 60_000;
 export const RETRY_MS = 5 * 60_000;      // after a failed fetch
-export const LIVE_WAIT_MS = 1_500;       // the longest a line's judge waits for the session's first fetch while it is out
+export const LIVE_WAIT_MS = 1_500;       // the longest a line's judge waits for the session's first fetch while it is out, once a session
+export const FETCH_MAX_MS = 3_000;       // a forecast fetch that has not answered by then has failed
 
 /** For the bench only (SCORES): the place and every temperature and sky the writer was given, to check an answer against. */
 export type LiveBench = LiveFacts;
@@ -30,6 +31,7 @@ export class Live {
   private forecast: Forecast | null = null;
   private first: Promise<void> | null = null;
   private loaded = false;           // the first fetch came back, with the weather or without
+  private waited = false;           // a line has waited for the first fetch: no line waits again
   private timer: unknown = null;
   private closed = false;
 
@@ -41,9 +43,10 @@ export class Live {
     this.first = this.load(this.deps.place).finally(() => { this.loaded = true; });
   }
 
-  /** What he knows now. While the session's first fetch is out, waits for it, at most `waitMs`. */
+  /** What he knows now. While the session's first fetch is out, the first line to ask waits for it, at most `waitMs`. */
   async now(zone: string, waitMs = LIVE_WAIT_MS): Promise<LiveNow> {
-    if (this.first && !this.loaded) {
+    if (this.first && !this.loaded && !this.waited && waitMs > 0) {
+      this.waited = true;
       let h: unknown = null;
       await Promise.race([this.first, new Promise<void>((resolve) => { h = this.deps.set(resolve, waitMs); })]);
       this.deps.clear(h);
@@ -58,8 +61,30 @@ export class Live {
     this.timer = null;
   }
 
+  /** One fetch of the forecast, given up after FETCH_MAX_MS on the session's clock, or when the session ends. */
+  private async fetchOnce(place: Place): Promise<Forecast | null> {
+    const ctrl = new AbortController();
+    const outer = this.deps.signal;
+    const end = () => ctrl.abort();
+    outer?.addEventListener('abort', end, { once: true });
+    if (outer?.aborted) ctrl.abort();
+    let h: unknown = null;
+    const late = new Promise<null>((resolve) => {
+      h = this.deps.set(() => {
+        ctrl.abort();
+        resolve(null);
+      }, FETCH_MAX_MS);
+    });
+    try {
+      return await Promise.race([fetchForecast(this.deps.fetch, place, this.forecast, ctrl.signal), late]);
+    } finally {
+      this.deps.clear(h);
+      outer?.removeEventListener('abort', end);
+    }
+  }
+
   private async load(place: Place): Promise<void> {
-    const got = await fetchForecast(this.deps.fetch, place, this.forecast, this.deps.signal);
+    const got = await this.fetchOnce(place);
     if (this.closed) return;
     if (got) this.forecast = got;
     const left = got?.expires == null ? 0 : got.expires - this.deps.now().getTime();
