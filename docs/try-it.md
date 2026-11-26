@@ -1,6 +1,6 @@
 # Trying Fidget
 
-The whole guide: the sample inbox, the scripts, talking instead of typing, your own messages and your own server. The short version is in the [README](../README.md).
+The whole guide: the sample inbox, the scripts, talking instead of typing, your own messages and your own server. The short version is in the [README](../README.md); the site is at https://fidget-g2.fidget-server.workers.dev.
 
 ## In your browser
 
@@ -8,13 +8,14 @@ https://fidget-g2.fidget-server.workers.dev/app/ is the same app as on the glass
 
 - A click on the lens is a tap. The buttons under it tap, swipe up, swipe down, and hold to talk for as long as you press it.
 - On the keyboard, space or enter taps, and the up and down arrows swipe, except while you are typing in a field.
-- Type a line under "Try it" and press "Say it", as in the simulator below.
+- Type a line under "Try it" and press "Say it". Every example under [The sample inbox](#the-sample-inbox) works here as in the simulator.
 - "Talk to him" asks for the browser's microphone, and he listens until you click it again ("Stop listening"). Nothing is heard before that click, and typing works without it. While the page is hidden behind another tab, he does not listen.
 - What the app keeps on the phone stays in the browser's own storage.
+- A scene plays by itself with `?script=` and its name, as in the simulator: https://fidget-g2.fidget-server.workers.dev/app/?script=arrives. The two whose lines are spoken from recordings (`voice` and `anything`) play only from `npm run dev:web -w @fidget/glasses`.
 
-## Try it
+## In Even's simulator
 
-The second way, in Even's simulator. You need Node 22.18 or later, and no keys: the app talks to Fidget's hosted server, `wss://fidget-g2.fidget-server.workers.dev/session`, and starts on an invented sample inbox, so there is nothing to sign in to.
+The second way. You need Node 22.18 or later, and no keys: the app talks to Fidget's hosted server, `wss://fidget-g2.fidget-server.workers.dev/session`, and starts on an invented sample inbox, so there is nothing to sign in to.
 
 In a first terminal, from the repository's root:
 
@@ -31,7 +32,9 @@ npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 
 The simulator shows the lens, and the phone page beside it. The first time, Fidget shows you around: about a minute and a half, first on the phone, then on the lens, with a button on the phone for every step, so no microphone is needed. Skip leaves it, and "Show me around again" at the foot of the phone page plays it again.
 
-After that the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
+## The sample inbox
+
+The same in the browser and in the simulator. After the tour the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
 
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
 - `Reply to Mia.` He reads her chat and the talk he has followed, and suggests the reply, with the messages it answers above it. When neither gives the answer, he does not guess: her message comes up, and what you say next becomes the draft to her.
@@ -57,9 +60,9 @@ To see a whisper without a second person, tap "Play a conversation" under "Try i
 npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=voices"
 ```
 
-It plays by itself for about a minute, tapping and swiping for itself: your clicks do nothing while it plays. Outside a script, a tap keeps a whisper as a card, and a swipe on a whisper keeps him quiet for five minutes.
+In the browser, open https://fidget-g2.fidget-server.workers.dev/app/?script=voices instead. It plays by itself for about a minute, tapping and swiping for itself: your clicks do nothing while it plays. Outside a script, a tap keeps a whisper as a card, and a swipe on a whisper keeps him quiet for five minutes.
 
-`?script=reply`, opened the same way, plays replies in context by itself: a friend asks if you are still coming, you say you are stuck in traffic, and `Reply to Mia.` brings a suggestion with her "Are you on your way?" above it. `Add that she should order for me.` changes it and `Send it.` sends it, on the sample inbox. Then `Tell Anna six works.` shows her "Are we still on for 6 tonight?" above the draft, and `Drop it.` drops it. Last, `Tell Mia when Sophia's train gets in.` looks in Sophia's messages, and the draft says where its time came from.
+`?script=reply`, opened the same way in either, plays replies in context by itself: a friend asks if you are still coming, you say you are stuck in traffic, and `Reply to Mia.` brings a suggestion with her "Are you on your way?" above it. `Add that she should order for me.` changes it and `Send it.` sends it, on the sample inbox. Then `Tell Anna six works.` shows her "Are we still on for 6 tonight?" above the draft, and `Drop it.` drops it. Last, `Tell Mia when Sophia's train gets in.` looks in Sophia's messages, and the draft says where its time came from.
 
 `?script=arrives` plays new messages that come with their reply ready: you tell a friend you are stuck in traffic, Mia writes, and the reply is under her message; a tap sends it. Then Leo asks on Discord where you are meeting Jonas, and his reply is ready too, looked up in Jonas's Telegram. Open it as the first script, since its messages come by the clock.
 
@@ -73,7 +76,9 @@ A tap on the dark lens shows Fidget with who is waiting on you. From there, swip
 
 An answer, a message you opened from it, or a new message stays long enough to read: from 8 to 25 seconds, by its length. Near the end it dims and says "tap: keep it". A tap keeps it up for that time again. A whisper stays from 6 to 14 seconds and goes without dimming.
 
-In the simulator a click is a tap, and up and down are the two swipes. A send on the sample inbox goes nowhere.
+In the simulator a click is a tap, and up and down are the two swipes; in the browser, see [In your browser](#in-your-browser). A send on the sample inbox goes nowhere.
+
+Every script, and what each plays, is in [`glasses/e2e/README.md`](../glasses/e2e/README.md#the-scripts): `tour`, `tour-phone` and `tour-idle` (the tour), `shots`, `twenty`, `voice`, `incoming`, `today`, `anything`, `voices`, `promises`, `reply`, `arrives`, `away` and `gallery`.
 
 To talk instead of type, the simulator passes your computer's microphone to the app. Said aloud while he listens all the time, a question he can answer comes back as a whisper, and a line about your messages as the full card. `--list-audio-input-devices` lists the microphones it can use, and `--aid <device>` picks one:
 
@@ -121,7 +126,7 @@ This is the second way, for changing the server. It is a Cloudflare Worker. Runn
 
 The server's Worker also serves static files: the app in a plain browser at `/app/`, and the site at `/` once it has been built. `/session` and `/health` always reach the Worker itself, and a path with no file is a plain 404. `npm run assets -w server` builds the app for the browser (`npm run build:web -w @fidget/glasses`, into `glasses/dist-web/`) and the site when there is one, and assembles both in `server/assets/`, which git ignores; `npm run dev -w server` and `npm run deploy -w server` run it first.
 
-What the page does is in [In your browser](#in-your-browser). `?script=` and `?gallery=` work as in the simulator (a script's spoken sentences only from `npm run dev:web -w @fidget/glasses`, which serves the app alone on port 5341: start it with `VITE_FIDGET_URL=ws://127.0.0.1:8787/session`), and `?say=` puts a line in the "Try it" field, ready to send.
+What the page does, `?script=` included, is in [In your browser](#in-your-browser). `?gallery=` works as in the simulator, and `?say=` puts a line in the "Try it" field, ready to send. To serve the app alone with your own server, start `npm run dev:web -w @fidget/glasses` with `VITE_FIDGET_URL=ws://127.0.0.1:8787/session`.
 
 The settings (the speech-to-text mode, the call budget per session, the sample inbox's limits) are the `vars` in `server/wrangler.jsonc`. Change one for a single run with `npx wrangler dev --var NAME:value` from `server/`.
 
@@ -131,7 +136,26 @@ The unit tests never call the network:
 
 ```bash
 npm test            # every workspace
-npm run typecheck   # shared, server, bench and glasses
+npm run typecheck   # shared, server, bench, glasses and site
 ```
+
+Every command, by workspace:
+
+| Command | What it does |
+|---|---|
+| `npm run dev -w glasses` | the app for the simulator, on 5317 |
+| `npm run dev:web -w @fidget/glasses` | the app for a browser alone, on 5341, with the recordings scripts speak |
+| `npm run build -w glasses`, `npm run build:web -w @fidget/glasses` | the app for the glasses (`glasses/dist/`) and for a browser (`glasses/dist-web/`) |
+| `npm run pack -w glasses` | `fidget.ehpk` for real glasses |
+| `npm run e2e -w glasses` | a scripted run in the simulator ([`glasses/e2e/README.md`](../glasses/e2e/README.md)) |
+| `npm run dev -w server` | the server on 8787, with the site at `/` and the app at `/app/` |
+| `npm run assets -w server` | builds the app for a browser and the site, into `server/assets/` |
+| `npm run deploy -w server` | the same, then deploys the Worker |
+| `npm run dev -w site`, `npm run build -w site`, `npm run preview -w site` | the site alone on 5342, built into `site/dist/`, and the built site |
+| `npm run media -w site` | fills `site/media/` (git ignores it) from the folder `FIDGET_MEDIA` names: the film, its poster and the glasses pictures |
+| `npm run og -w site` | the social picture, from the built site's first screen |
+| `npm run bench -w bench`, `npm run fixtures -w bench` | the bench, and its recorded lines ([`bench/README.md`](../bench/README.md)) |
+| `node scripts/smoke.mjs` | one message to Mia, end to end, on a server |
+| `node scripts/lens-art.mjs` | the lens pictures drawn by code, into `glasses/src/art/` |
 
 [`glasses/e2e/README.md`](../glasses/e2e/README.md) explains the scripted runs in the simulator, which keep a picture of every card.

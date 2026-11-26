@@ -4,7 +4,7 @@ Fidget is a squirrel in the corner of the G2 lens with no wake word. He follows 
 
 ## 0:00 Start
 
-**In your browser:** https://fidget-g2.fidget-server.workers.dev/app/ (no install: type a line or click Talk to him).
+**In your browser:** https://fidget-g2.fidget-server.workers.dev/app/ (no install; "Talk to him" turns on the microphone, and typing works without it). The site around it is at https://fidget-g2.fidget-server.workers.dev.
 
 **In Even's simulator**, the second way. You need Node 22.18 or later:
 
@@ -15,7 +15,7 @@ and in a second terminal:
 
     npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 
-The lens opens beside the phone page. The first time, a tour of about a minute and a half plays; Skip leaves it, and "Show me around again" at the foot of the phone page plays it later.
+Either way, the lens opens beside the phone page. The first time, a tour of about a minute and a half plays; Skip leaves it, and "Show me around again" at the foot of the phone page plays it later.
 
 ## 0:30 Read and write in one tap
 
@@ -37,7 +37,7 @@ About twenty seconds after the tour (or a Skip), Mia writes "I got us the table 
 
 ## 3:30 No wake word
 
-Click "Play a conversation" on the phone page: you and a friend talk on the live session. Watch: the friend's questions come back as quiet whispers, the small talk stays dark, and your "I'll send you the photos tonight." is caught as a promise and shown under "Promises". For the whole scene, stop the simulator (Ctrl+C) and open "http://127.0.0.1:5317/?script=voices" in it (about a minute): the friend's "Tell Mia I'm running late, would you?" lights nothing, since only your voice writes. `?script=arrives` plays a new message that comes with its reply ready.
+Click "Play a conversation" on the phone page: you and a friend talk on the live session. Watch: the friend's questions come back as quiet whispers, the small talk stays dark, and your "I'll send you the photos tonight." is caught as a promise and shown under "Promises". For the whole scene (about a minute), open https://fidget-g2.fidget-server.workers.dev/app/?script=voices, or in the simulator stop it (Ctrl+C) and open "http://127.0.0.1:5317/?script=voices": the friend's "Tell Mia I'm running late, would you?" lights nothing, since only your voice writes. `?script=arrives` plays a new message that comes with its reply ready, and [glasses/e2e/README.md](glasses/e2e/README.md#the-scripts) lists every script.
 
 ## 4:30 What to look for
 
@@ -47,6 +47,6 @@ Click "Play a conversation" on the phone page: you and a friend talk on the live
 - The tests: `npm test` and `npm run typecheck` (no test calls the network).
 - Your real messages: Fidget reads and sends through the [Chesly API](https://agents.chesly.app), hosted, on 17 networks and email; paste a Chesly key on the phone page.
 - Known limits, said plainly:
-  - Fidget has run only in Even's simulator; our G2 is away for repair. The simulator tags no voice, so there every voice counts as yours.
+  - Fidget has run only in Even's simulator and in a browser; our G2 is away for repair. Neither tags a voice, so there every voice counts as yours.
   - A quiz question on the television can still get whispered.
   - In a slow minute of the model, a spoken "Send it." can end in the lens asking instead; a click always sends.

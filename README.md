@@ -2,6 +2,8 @@
 
 **No wake word. You just talk. One tap sends.**
 
+The site and the live demo: https://fidget-g2.fidget-server.workers.dev
+
 Fidget is a pixel squirrel in the corner of your Even Realities G2 lens. He follows the conversation you are in, and the moment he can help, he lights the lens with a few words: a message found, a reply ready, the answer to what someone just asked. The rest of the time, the lens stays dark. Your messages come through the [Chesly API](https://agents.chesly.app), on 17 networks and email, with nothing to set up.
 
 Every shipping assistant we found still starts with a wake word, a button or a session. Fidget just listens along, and two models decide, line by line, whether a line is for him and what it means. Apart from his own name, no word list, pattern or fixed phrase decides what anyone meant.
@@ -39,9 +41,9 @@ There is no inbox on the lens. A tap wakes it and shows who is waiting on you.
 
 ## Try it in two minutes
 
-**In your browser:** https://fidget-g2.fidget-server.workers.dev/app/ (no install: type a line or click Talk to him).
-
 No keys and no sign-in. Speech to text (ElevenLabs), Jev (TypeSafe) and Claude (Anthropic) all run on Fidget's hosted server, on its own keys, and the app starts on an invented sample inbox with Mia, Anna, Sophia, Jonas, Leo and Sofia.
+
+**In your browser:** https://fidget-g2.fidget-server.workers.dev/app/ (no install). A click on the lens is a tap, and the buttons under it swipe; "Talk to him" turns on the browser's microphone.
 
 **In Even's simulator**, the second way. You need Node 22.18 or later.
 
@@ -56,7 +58,9 @@ Leave it running, and in a second terminal:
 npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 ```
 
-The first time, Fidget shows you around: about a minute and a half, no microphone needed. In the simulator a click is a tap, and up and down are the two swipes. Then type a line under "Try it" on the phone page and press "Say it", or tap one of the examples under it:
+There a click is a tap, and up and down are the two swipes.
+
+The first time, Fidget shows you around: about a minute and a half, no microphone needed. Then type a line under "Try it" on the phone page and press "Say it", or tap one of the examples under it:
 
 - `Tell Mia I'm ten minutes late.`, then `Make it twenty minutes.`, then `Go ahead.` (or tap to send, swipe to drop).
 - `Reply to Jonas.` He finds the answer in Leo's chat on Discord.
@@ -66,13 +70,13 @@ The first time, Fidget shows you around: about a minute and a half, no microphon
 
 About twenty seconds after the tour (or a Skip), Mia writes. Answer her as you would out loud, with no name and no "tell her", and your answer becomes the draft to her.
 
-To watch a scene play by itself, stop the simulator (Ctrl+C) and start it on a script:
+To watch a scene play by itself, add `?script=` and its name to the address: https://fidget-g2.fidget-server.workers.dev/app/?script=arrives in the browser, or in the simulator (stop it with Ctrl+C first):
 
 ```bash
 npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=arrives"
 ```
 
-`arrives` plays new messages with their replies ready. `reply`, `voices`, `promises` and `away` play replies in context, a conversation with a friend, promises, and drafts put aside that come back. While a script plays, it taps and swipes for itself. The full guide, from talking instead of typing to your own messages and your own server: [docs/try-it.md](docs/try-it.md).
+`arrives` plays new messages with their replies ready. `reply`, `voices`, `promises` and `away` play replies in context, a conversation with a friend, promises, and drafts put aside that come back. While a script plays, it taps and swipes for itself. Every script, from the tour to the shot list, is in [glasses/e2e/README.md](glasses/e2e/README.md#the-scripts). The full guide, from talking instead of typing to your own messages and your own server: [docs/try-it.md](docs/try-it.md).
 
 ## Your real messages, through the Chesly API
 
@@ -123,12 +127,12 @@ Every run up to 25 November, every miss, and how to run the bench yourself: [doc
 Only for changing the server: nobody using Fidget needs this, or any of these keys. The server is a Cloudflare Worker with a Durable Object for each session. On your own computer it needs no Cloudflare account, only three keys (Anthropic, TypeSafe for Jev, ElevenLabs): copy `server/.dev.vars.example` to `server/.dev.vars` and fill them in. Then:
 
 ```bash
-npm run dev -w server                                                # serves http://127.0.0.1:8787
+npm run dev -w server                                                # http://127.0.0.1:8787: the site, /app/ and the socket
 VITE_FIDGET_URL=ws://127.0.0.1:8787/session npm run dev -w glasses   # the app, pointed at it
 npm test && npm run typecheck                                        # no test calls the network
 ```
 
-`npm run pack -w glasses` builds `fidget.ehpk` for real glasses. More in [docs/try-it.md](docs/try-it.md#run-your-own-server).
+`npm run pack -w glasses` builds `fidget.ehpk` for real glasses. Every command, the site's among them: [docs/try-it.md](docs/try-it.md#run-your-own-server).
 
 ## What existed before 23 November
 
@@ -139,7 +143,7 @@ Everything else was made during the hackathon: all of the code (the server, the 
 
 ## Not verified on glasses yet
 
-Our glasses are away for repair until December, so Fidget has run only in Even's simulator and on the bench. Not verified on glasses yet: the glasses' tag that tells your voice from other people's (the simulator tags none, so there every voice counts as yours), how speech to text copes with two people at once on the glasses' microphones, sending by voice (it rests on that tag, and the two seconds to swipe stand behind it), and how fast the lens redraws. The full list is in [docs/how-it-works.md](docs/how-it-works.md#what-is-not-verified-on-glasses).
+Our glasses are away for repair until December, so Fidget has run only in Even's simulator, in a browser and on the bench. Not verified on glasses yet: the glasses' tag that tells your voice from other people's (the simulator tags none, so there every voice counts as yours), how speech to text copes with two people at once on the glasses' microphones, sending by voice (it rests on that tag, and the two seconds to swipe stand behind it), and how fast the lens redraws. The full list is in [docs/how-it-works.md](docs/how-it-works.md#what-is-not-verified-on-glasses).
 
 ## Licence
 
