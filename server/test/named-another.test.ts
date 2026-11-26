@@ -152,6 +152,19 @@ describe('what leaves a line with the person the inbox matched', () => {
     expect(alone(sure.calls)).toEqual([]);
   });
 
+  it('a judge that reads the line as meaning one of the people matched, split between them under the bar each: not asked at all', async () => {
+    const between = (inner: Jev): Jev => ({
+      async ask(state, questions, t) {
+        const out = await inner.ask(state, questions, t);
+        if (!('verb' in questions)) return out;
+        return { ...out, answers: { ...out.answers, person: { choice: 's_jonas', confidence: 0.5, probabilities: { s_jonas: 0.5, s_leo: 0.45, none: 0.05 } } } };
+      },
+    });
+    const r = rig({ judge: { ...TO_ANOTHER, verb: 'ask' }, jev: between, scan: { 'Game night moved to Sunday, my place at six': 0.9 }, writes: [{ words: ['Leo moved it to Sunday at six.'], steps: [{ head: ['from', '1'] }] }] });
+    expect(await new Turn(r.deps, start()).final('What did Leo and Jonas say about Sunday?')).toMatchObject({ kind: 'answer' });
+    expect(alone(r.calls)).toEqual([]);
+  });
+
   it('a judge that cannot be read on its own: the line goes to the person matched', async () => {
     const down = (inner: Jev): Jev => ({
       ask: (state, questions, t) => (Object.keys(questions).join() === 'unlisted' ? Promise.reject(new JevError('down')) : inner.ask(state, questions, t)),

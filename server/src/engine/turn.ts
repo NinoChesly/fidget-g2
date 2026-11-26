@@ -866,11 +866,13 @@ export class Turn {
     if (redirect) this.redirecting = around.draft?.text ?? null;
     const elsewhere = chosen !== null && chosen.chat !== around.draft?.person.chat ? chosen : null;
     const forOne = act.act === 'tell' || this.about === 'fact' || this.about === 'summary';
-    // A message, or a question about one chat, for which the inbox matched someone in the line and the judge picked none of them:
-    // the match may have come by sound alone ("lend" for Lind), or be someone the line only speaks of ("Tell Kim that Mia is
-    // coming."). Whether the line names someone else as the one it means is the judge's reading, asked on its own (namesAnother):
-    // read so, nobody the inbox matched is the person.
-    const unpicked = forOne && !redirect && reply === null && chosen === null && this.matched.length > 0;
+    // A message, or a question about one chat, for which the inbox matched someone in the line and the judge read none of them as
+    // the one it means, not even all of them together at its bar: the match may have come by sound alone ("lend" for Lind), or be
+    // someone the line only speaks of ("Tell Kim that Mia is coming."). Whether the line names someone else as the one it means is
+    // the judge's reading, asked on its own (namesAnother): read so, nobody the inbox matched is the person.
+    const split = shares(answers.person);
+    const together = this.matched.reduce((sum, p) => sum + (split.get(personKey(p)) ?? 0), 0);
+    const unpicked = forOne && !redirect && reply === null && chosen === null && this.matched.length > 0 && together < BAR.pick;
     const another = unlisted || (unpicked && (await this.namesAnother(judged)));
     const known = reply ?? chosen ?? (another ? null : this.picked ?? newestFirst(this.matched)[0] ?? null);
     // A message, or a question about one chat, that the judge read as naming someone none of those offered is: the judge picks from
@@ -918,8 +920,9 @@ export class Turn {
   }
 
   /**
-   * For a line in which the inbox matched someone and the judge picked none of them: whether it calls the person it means by a name
-   * none of them has, asked of the judge on its own with what it was shown with the rest. No when the judge cannot be read.
+   * For a line in which the inbox matched someone and the judge read none of them as the one it means: whether it calls the person
+   * it means by a name none of them has, asked of the judge on its own with what it was shown with the rest. No when the judge
+   * cannot be read.
    */
   private async namesAnother(judged: Judged): Promise<boolean> {
     const question = unlistedQuestion(judged.options.map((p) => p.name));
