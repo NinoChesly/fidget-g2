@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { LOOK_TOOL, clean, systemFor, userFor, type WriteJob } from './prompts';
+import { LOOK_TOOL, WAITING_WORDS, clean, systemFor, userFor, type WriteJob } from './prompts';
 
 /**
  * skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no
@@ -97,9 +97,19 @@ function wordCount(text: string): number {
 const CAPPED: Partial<Record<WriteJob['kind'], number>> = { summary: 16, inbox: 16, promises: 16 };
 const CLAUSE_MIN = 4;   // the fewest words a cut answer keeps
 
+/** Whether a job answers the lens's own question, who is waiting on the wearer. */
+function whoIsWaiting(job: WriteJob): boolean {
+  return job.kind === 'inbox' && job.waiting === true;
+}
+
+/** The most words of a job's answer on the lens: its kind's, and for who is waiting, two rows of the home card; none for a kind with no cap. */
+function capOf(job: WriteJob): number | undefined {
+  return whoIsWaiting(job) ? WAITING_WORDS : CAPPED[job.kind];
+}
+
 /** An answer over its cap, cut after the last clause that ends within it; as written when none does. */
 function capped(job: WriteJob, text: string): string {
-  const cap = CAPPED[job.kind];
+  const cap = capOf(job);
   const words = text.split(/\s+/).filter(Boolean);
   if (cap === undefined || words.length <= cap) return text;
   for (let i = cap - 1; i >= CLAUSE_MIN - 1; i--) {
@@ -113,7 +123,7 @@ function capped(job: WriteJob, text: string): string {
  * the answer is never shorter than what the lens typed. whole: whether its last word is whole (more text came after it).
  */
 function clauses(job: WriteJob, text: string, whole: boolean): string {
-  const cap = CAPPED[job.kind];
+  const cap = capOf(job);
   if (cap === undefined) return text;
   const words = text.split(/\s+/).filter(Boolean);
   for (let i = Math.min(cap, whole ? words.length : words.length - 1) - 1; i >= 0; i--) {
@@ -162,7 +172,7 @@ function paramsFor(job: WriteJob, zone: string): Record<string, unknown> {
     max_tokens: 1024,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    system: systemFor(job.kind),
+    system: systemFor(job.kind, whoIsWaiting(job)),
     messages: [{ role: 'user', content: userFor(job, zone) }],
   };
 }
@@ -467,7 +477,7 @@ export function createWriter(opts: {
           const result = read(o, view);
           // Its words, once they are known to be the message, right before it: for a request read whole, and for a capped
           // answer, whose last clause is shown only once it has ended.
-          if ((whole || CAPPED[job.kind] !== undefined) && result.ok && result.text !== shown) {
+          if ((whole || capOf(job) !== undefined) && result.ok && result.text !== shown) {
             shown = result.text;
             onWords(result.text);
           }

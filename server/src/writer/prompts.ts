@@ -35,7 +35,8 @@ export type WriteJob =
   // arrived: their new message just came in and nobody asked (decides-more): `said` is then empty, and the reply only when it is wanted.
   | { kind: 'reply'; said: string; to: string; network: string; chat: PromptMessage[]; talk: PromptTalk[]; now: string; promises?: PromptPledge[]; others?: string[]; arrived?: true }
   | { kind: 'summary'; question: string; who: string; network: string; now: string; messages: PromptMessage[]; overheard?: boolean }   // oldest first
-  | { kind: 'inbox'; question: string; now: string; chats: PromptChat[]; before?: PromptBefore; overheard?: boolean }   // the most recent chat first
+  // waiting: the question is the lens's own, who is waiting on the wearer, asked by a tap on a dark lens or by his name alone
+  | { kind: 'inbox'; question: string; now: string; chats: PromptChat[]; before?: PromptBefore; overheard?: boolean; waiting?: true }   // the most recent chat first
   | { kind: 'gist'; who: string; network: string; text: string }                                  // a long new message, for the line above it
   // talk: the heard lines just before the question, oldest first, so a question that points at them can be resolved
   // live-answers: live, what he knows of the here and now (the rough place, its weather), as a block of data
@@ -198,9 +199,10 @@ const SUMMARY_SYSTEM = [
 // sees. Asked for after the answer: asked for first, it led the writer to answer about that one chat alone.
 const FROM_CHAT = 'After the answer, write one more line that names, by its number, the chat of the person the answer names first, as in: from: 2, or from: none when it names nobody. That line is never shown.';
 
-const INBOX_SYSTEM = [
+/** What an answer about the inbox as a whole is told, with what it leads with and how long it may be. */
+const inboxSystem = (lead: string[]): string => [
   'You answer a question the wearer of smart glasses asked about their inbox as a whole. Your answer is shown on a small lens.',
-  'Lead with the one that matters most, in at most 16 words in all.',
+  ...lead,
   FULL_SENTENCES,
   OLDER_PLANS,
   'The chats come numbered, with the most recent first. Unread is how many of the other person\'s messages the wearer has not read or answered yet.',
@@ -212,6 +214,25 @@ const INBOX_SYSTEM = [
   QUOTE_RULE,
   'Reply with the answer and then the from line, only.',
 ].join('\n');
+
+const INBOX_SYSTEM = inboxSystem(['Lead with the one that matters most, in at most 16 words in all.']);
+
+/**
+ * The most words of the answer to who is waiting: two rows of the home card. Its words have four rows of 556 px, about 62
+ * characters of the lens font each, and the sentence on what is due today, which follows the answer there, may take two of
+ * them; an answer about the inbox runs to about five characters a word, its space included.
+ */
+export const WAITING_WORDS = 22;
+
+// Who is waiting, asked by a tap on a dark lens or by his name alone, is the first thing the wearer reads. With four people
+// waiting, what each of them wants in one line of 16 words came out as "Anna checks 6 tonight": what at most two of them want
+// is said whole, and the others are only named.
+const WAITING_SYSTEM = inboxSystem([
+  'The wearer woke the lens to see who is waiting on them, and this answer is the first thing they read. Lead with the one that matters most.',
+  'Say what at most two people want: the two whose messages most need the wearer now, each in a whole clause, as a friend would put it. Anyone else who is waiting for an answer is only named, in a short sentence of their own.',
+  'As in: Kim asks if the rehearsal has moved to Thursday, and Ben wants the guest list. Ola and Pia wrote too.',
+  `At most ${WAITING_WORDS} words in all: the answer has two rows of the lens.`,
+]);
 
 const GIST_SYSTEM = [
   'Someone just wrote a long message to the wearer of smart glasses. You write the line shown above it on a small lens.',
@@ -379,8 +400,9 @@ const SYSTEM: Record<WriteJob['kind'], string> = {
   pledge: PLEDGE_SYSTEM, promises: PROMISES_SYSTEM, nudge: NUDGE_SYSTEM, confirm: CONFIRM_SYSTEM,
 };
 
-export function systemFor(kind: WriteJob['kind']): string {
-  return SYSTEM[kind];
+/** What a writer is told before its job, by the job's kind; waiting: for the inbox, the question is the lens's own, who is waiting. */
+export function systemFor(kind: WriteJob['kind'], waiting = false): string {
+  return waiting && kind === 'inbox' ? WAITING_SYSTEM : SYSTEM[kind];
 }
 
 /** A message's time as the wearer reads it: the weekday, the date and the hour in their zone, as every message a writer reads carries it. */

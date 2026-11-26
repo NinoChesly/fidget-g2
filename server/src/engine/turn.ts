@@ -1191,6 +1191,7 @@ export class Turn {
       chats: chats.map(({ person, read }) => ({
         name: person.name, network: person.network, lastAt: person.lastAt, unread: person.unread, messages: [...read].reverse().map(prompt),
       })),
+      ...(this.waiting ? { waiting: true as const } : {}),
       ...this.beforeJob(),
       ...this.skipJob(),
     }, this.fromHooks());
