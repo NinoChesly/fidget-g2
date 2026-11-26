@@ -32,7 +32,7 @@ export function copyFor(view: TourView): TourCopy {
   return copy;
 }
 
-const STEPS = ['P1', 'P2', 'P3', 'P3b', 'P4', 'P5'] as const;
+const STEPS = ['P1', 'P1b', 'P2', 'P3', 'P3b', 'P4', 'P5'] as const;
 const GUARD_MS = 400;     // a button takes no second press this soon after one
 const FADE_MS = 180;      // the words fade in on a change of screen
 

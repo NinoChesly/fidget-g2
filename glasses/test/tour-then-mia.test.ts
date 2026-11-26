@@ -124,7 +124,7 @@ describe('a judge on the sample inbox, right after the tour', () => {
     await w.boot();
     // the first session's hello: no arrived, so Mia writes 20 s after ready
     expect(w.ctl.hello()).toEqual({ mode: 'sample', listen: 'always', zone: 'UTC' });
-    for (let i = 0; i < 7; i++) w.tour.act();   // P0 to P5, then Start on the glasses
+    for (let i = 0; i < 8; i++) w.tour.act();   // P0 to P5, then Start on the glasses
     w.clock.advance(FADE_IN_MS + 6000);
     w.tour.act(); w.clock.advance(AWAKE_MS);                       // G3, then G4
     w.tour.act(); w.clock.advance(400 + SETTLE);                   // G5: "Tell Mia I'm ten minutes late."
@@ -149,7 +149,7 @@ describe('a judge on the sample inbox, right after the tour', () => {
     w.clock.advance(20_000);
     w.deliver({ t: 'incoming', person: mia, message: TABLE, gist: null });   // the sample's first new message, 20 s after ready
     expect(w.card().k).toBe('tour');
-    w.tour.act(); w.tour.act();   // P2, P3
+    w.tour.act(); w.tour.act();   // P1b, P2
     w.tour.end();                 // Skip
     expect(w.step()).toBe('off');
     expect(w.card().k).toBe('incoming');

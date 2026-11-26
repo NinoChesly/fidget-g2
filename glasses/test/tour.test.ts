@@ -167,7 +167,7 @@ const prompt = (words: string, more: Partial<Extract<Card, { k: 'tour' }>> = {})
 async function glasses(opts: Parameters<typeof world>[0] = {}): Promise<W> {
   const w = world(opts);
   await w.boot();
-  for (let i = 0; i < 7; i++) w.tour.act();
+  for (let i = 0; i < 8; i++) w.tour.act();
   w.clock.advance(FADE_IN_MS);
   expect(w.step()).toBe('G2');
   return w;
@@ -249,12 +249,12 @@ describe('how the tour starts', () => {
     const w = world();
     await w.boot();
     const screens: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       w.tour.act();
       screens.push(w.screen()!);
     }
-    expect(screens).toEqual(['P1', 'P2', 'P3', 'P3b', 'P4', 'P5']);
-    expect(w.cards.slice(-6)).toEqual(['P1', 'P2', 'P3', 'P3b', 'P4', 'live']);
+    expect(screens).toEqual(['P1', 'P1b', 'P2', 'P3', 'P3b', 'P4', 'P5']);
+    expect(w.cards.slice(-7)).toEqual(['P1', 'P1b', 'P2', 'P3', 'P3b', 'P4', 'live']);
     expect(w.store.get('fidget.tour')).toBe('phone');
     expect(w.lines()).toEqual(CORNER.ready);
     expect(w.card()).toEqual(tourCard({}));
@@ -263,7 +263,7 @@ describe('how the tour starts', () => {
   it('starts the glasses part from P5\'s button: a 300 ms fade, then G2, on the sample inbox, stored as skipped until its end', async () => {
     const w = world({ stored: { 'fidget.key': KEY } });
     await w.boot();
-    for (let i = 0; i < 7; i++) w.tour.act();
+    for (let i = 0; i < 8; i++) w.tour.act();
     expect(w.box()?.level).toBe(1);
     expect(w.yard()).toEqual(TOUR_FRAMES.idleFade[0]);
     w.clock.advance(FADE_IN_MS - 1);
@@ -851,7 +851,7 @@ describe('a second tour in the same page', () => {
     await w.tour.start('fresh');
     expect(w.tour.phoneStep()).toBe('P0');
     expect(w.step()).toBe('G1');
-    for (let i = 0; i < 7; i++) w.tour.act();
+    for (let i = 0; i < 8; i++) w.tour.act();
     w.clock.advance(FADE_IN_MS + 6000);
     w.tap();
     w.clock.advance(AWAKE_MS);
@@ -1039,7 +1039,7 @@ describe('nothing real is sent', () => {
       w.tour.second();
       w.clock.advance(500);
     }
-    expect([...seen].filter((s) => s.startsWith('P'))).toEqual(['P0', 'P1', 'P2', 'P3', 'P3b', 'P4', 'P5']);
+    expect([...seen].filter((s) => s.startsWith('P'))).toEqual(['P0', 'P1', 'P1b', 'P2', 'P3', 'P3b', 'P4', 'P5']);
     expect(w.sends().length).toBeLessThanOrEqual(2);
     expect(w.sends().every((m) => m.t === 'send' && (m.draft === 'd1' || m.draft === 'd2'))).toBe(true);
   });

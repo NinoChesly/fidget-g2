@@ -31,6 +31,33 @@ export function calledBy(person: Person): string {
   return person.others > 0 ? person.name.replace(/\s+/g, ' ').trim() : firstName(person.name);
 }
 
+/** How many letters must change, come or go to turn one word into the other. */
+function lettersApart(a: string[], b: string[]): number {
+  let row = b.map((_, j) => j + 1);
+  for (let i = 0; i < a.length; i++) {
+    let left = i + 1;        // the cell to the left in this row
+    let corner = i;          // the cell up and to the left
+    row = row.map((up, j) => {
+      const here = Math.min(up + 1, left + 1, corner + (a[i] === b[j] ? 0 : 1));
+      corner = up;
+      left = here;
+      return here;
+    });
+  }
+  return row.at(-1) ?? a.length;
+}
+
+/**
+ * Whether two first names read alike, so that side by side one could be taken for the other or for a slip of the pen:
+ * the same name, or names a third of their letters apart at most, whatever their case and accents ('Sophia' and
+ * 'Sofia', 'Jon' and 'John').
+ */
+export function alike(a: string, b: string): boolean {
+  const letters = (name: string): string[] => [...name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()];
+  const [x, y] = [letters(a), letters(b)];
+  return lettersApart(x, y) * 3 <= Math.max(x.length, y.length);
+}
+
 /** A network id as the wearer knows it: 'telegram' → 'Telegram', 'twitter' → 'X'. */
 export function networkName(id: string): string {
   return NETWORKS[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
