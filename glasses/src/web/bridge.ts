@@ -1,7 +1,8 @@
 // A stand-in for Even's bridge in a plain browser. What the glasses would be sent is drawn on a copy of the lens on the
 // page; what the app keeps on the phone goes to the browser's localStorage; gestures and the microphone's frames come from
-// the page. As in Even's simulator, nothing reports wearing or the foreground (the app counts the glasses as worn and in
-// front), frames carry no voice tag, and the microphone is always granted: the browser's own is the visitor's to turn on.
+// the page, and so does the foreground (the page shown or hidden). As in Even's simulator, nothing reports wearing (the app
+// counts the glasses as worn), frames carry no voice tag, and the microphone is always granted: the browser's own is the
+// visitor's to turn on.
 
 import type { Mirror } from '../mirror';
 import type { Bridge, Input } from '../types';

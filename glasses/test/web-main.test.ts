@@ -6,6 +6,27 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const sockets: { url: string; sent: string[] }[] = [];
 
+// The tour's pictures are made in the background once the splash starts; the file waits for them before it ends, so
+// none is still being made when the page goes away.
+const warming: Promise<void>[] = [];
+vi.mock('../src/yard', async (actual) => {
+  const yard = await actual<typeof import('../src/yard')>();
+  return {
+    ...yard,
+    createYard: (...args: Parameters<typeof yard.createYard>) => {
+      const made = yard.createYard(...args);
+      return {
+        ...made,
+        prewarm: (frames: Parameters<typeof made.prewarm>[0]) => {
+          const job = made.prewarm(frames);
+          warming.push(job);
+          return job;
+        },
+      };
+    },
+  };
+});
+
 class FakeSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -42,9 +63,11 @@ beforeAll(async () => {
   for (let i = 0; i < 50 && sockets.length === 0; i++) await new Promise((r) => setTimeout(r, 20));
 }, 60_000);
 
-afterAll(() => {
+afterAll(async () => {
+  expect(warming.length).toBeGreaterThan(0);
+  await Promise.all(warming);
   vi.unstubAllGlobals();
-});
+}, 60_000);
 
 describe('the app in a browser', () => {
   it('opens its session on the page\'s own server', () => {

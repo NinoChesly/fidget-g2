@@ -1,6 +1,8 @@
 // The page's gestures, as the glasses' touchpad would give them: a click on the lens or on Tap is a tap, Swipe up and
 // Swipe down are the swipes, and Hold to talk holds for as long as it is pressed. On the keyboard, space or enter taps and
-// the up and down arrows swipe, except while a field or a control has the focus, which keeps its own keys.
+// the up and down arrows swipe, except while a field or a control has the focus, which keeps its own keys; on the page's
+// own gestures the arrows still swipe. The page hidden takes the app out of front, as the glasses do when their app
+// leaves the foreground, and the page shown brings it back.
 
 import type { Input } from '../types';
 
@@ -19,9 +21,11 @@ function keepsKeys(target: EventTarget | null): boolean {
   return target.closest('input, textarea, select, button, a[href], [contenteditable=""], [contenteditable="true"]') !== null;
 }
 
+const ARROWS = new Set(['ArrowUp', 'ArrowDown']);
+
 const KEYS: Record<string, Input> = { ' ': { t: 'tap' }, Enter: { t: 'tap' }, ArrowUp: { t: 'up' }, ArrowDown: { t: 'down' } };
 
-export function wireInput(controls: Controls, keys: Pick<Document, 'addEventListener'>, send: (input: Input) => void): void {
+export function wireInput(controls: Controls, page: Pick<Document, 'addEventListener' | 'visibilityState'>, send: (input: Input) => void): void {
   controls.lens.addEventListener('click', () => send({ t: 'tap' }));
   controls.tap.addEventListener('click', () => send({ t: 'tap' }));
   controls.up.addEventListener('click', () => send({ t: 'up' }));
@@ -59,13 +63,18 @@ export function wireInput(controls: Controls, keys: Pick<Document, 'addEventList
     }
   });
 
-  keys.addEventListener('keydown', (e) => {
+  // A gesture button keeps space and enter, which press it; it has no use for the arrows.
+  const gestures: EventTarget[] = [controls.lens, controls.tap, controls.up, controls.down, controls.hold];
+  page.addEventListener('keydown', (e) => {
     const key = e as KeyboardEvent;
     const input = Object.hasOwn(KEYS, key.key) ? KEYS[key.key] : undefined;
     if (input === undefined || key.repeat || key.isComposing || key.defaultPrevented) return;
     if (key.altKey || key.ctrlKey || key.metaKey || key.shiftKey) return;
-    if (keepsKeys(key.target)) return;
+    const own = ARROWS.has(key.key) && key.target !== null && gestures.includes(key.target);
+    if (!own && keepsKeys(key.target)) return;
     key.preventDefault();
     send({ ...input });
   });
+
+  page.addEventListener('visibilitychange', () => send({ t: 'front', on: page.visibilityState === 'visible' }));
 }
