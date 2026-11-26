@@ -159,6 +159,12 @@ export const CONFIRM_MS = 4_000;     // confirm's answer later than this is no a
 // send or a drop does, and confirm may say Change.: "Make it twenty." just after the line that wrote the draft reads 0.30 to 0.40
 // in a session, under the change's own bar and often under the send's screen too.
 export const EDIT_SCREEN = 0.2;
+// When confirm gives no answer, a line the judge read as one more message is that message. Read, at this or over, as taking back the
+// draft that waits too ("Scrap that and text Leo that I found his scarf."), it lets that draft go for good as its own message takes
+// the lens. The judge decides this alone, so the bar is over the drop's screen: said to him beside a draft, a drop in free words
+// read 0.56 to 0.97 and a line that is none 0.01 to 0.40, but for one that can mean a send as well ("Okay, let it go.", 0.64 to
+// 0.71) (bench/README.md, "The model decides: sends and drops").
+export const DROP_BAR = 0.6;
 // Overheard, a request to write with no words for it is asked about only when the judge is this sure it is for him: "Text Sophia."
 // reads 0.97 to 0.98, "Write to Anna." 0.99, and a plan said aloud, "I need to tell Jonas about the folder.", 0.74, read as a tell
 // as surely as "Message Leo." (0.76), which then stays dark too. Advice to a friend reads as surely ("Just text Anna." after "Who
@@ -349,6 +355,8 @@ export class Turn {
   private lastAnswer: Before | null = null;
   private changing: string | null = null;                  // the draft that waits, which this line changes
   private redirecting: string | null = null;               // the draft that waits, which this line has written to someone else instead
+  // confirm gave no answer for this line, which is one more message, and the judge read it at DROP_BAR as taking back the draft that waits
+  private scrapping = false;
   private confirming = false;                              // confirm is deciding what this line does with the draft that waits
   private taken = false;                                   // the line has taken what it does (its act), once confirm's answer was in
   private writes = false;                                  // the line was taken as a message to write or rewrite
@@ -431,6 +439,14 @@ export class Turn {
   /** The line has the draft that waited go to someone else instead: its draft takes that one's place. */
   get redirects(): boolean {
     return this.redirecting !== null;
+  }
+
+  /**
+   * The line takes back the draft that waited as well as being one more message, by the judge's reading when confirm gave no answer:
+   * that draft does not come back once the line's own has gone.
+   */
+  get takesBack(): boolean {
+    return this.scrapping;
   }
 
   /** The line became a whisper. */
@@ -753,6 +769,7 @@ export class Turn {
       // No answer from confirm. A held or typed line was not asked with the rest whether it asks for one more message beside the
       // draft (it is spoken to him): the judge is asked that on its own, and a line it reads so is that message.
       if (!this.start.held || !(await this.asksOneMore(judged))) return this.onward(judged, unanswered(answers));
+      this.scrapping = (noul(answers.drops) ?? 0) >= DROP_BAR;
       const mark = this.outs;
       return this.oneMore(judged, this.onward(judged, 'leave'), mark);
     }
@@ -766,6 +783,7 @@ export class Turn {
     this.check();
     if (answered === null) {
       // No answer from confirm: what the work held back goes out, and the rest as it comes.
+      this.scrapping = (noul(answers.drops) ?? 0) >= DROP_BAR;
       const mark = this.outs;
       this.ungate();
       return this.oneMore(judged, work, mark);
