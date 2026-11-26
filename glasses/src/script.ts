@@ -197,7 +197,7 @@ export const ARRIVALS: Record<string, Arrive> = {
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'gallery-jonas', others: 0 };
 const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'gallery-mia', others: 0 };
-const sophia: Person = { name: 'Sophia Lind', network: 'slack', chat: 'gallery-sophia', others: 0 };
+const sophia: Person = { name: 'Sophia Lind', network: 'telegram', chat: 'gallery-sophia', others: 0 };
 // One invented person on each network the gallery has not shown yet, to look at the right label.
 const NETWORKS: Person[] = [
   ['Leo Virtanen', 'whatsapp'], ['Anna Berg', 'linkedin'], ['Sofia Ek', 'instagram'], ['Noah Laine', 'signal'],
@@ -246,13 +246,13 @@ function gallery(): Step[] {
   const venue = sourceOf([
     mine(130, 'How did the venue visit go?'),
     theirs('Sophia Lind', 121, 'Long story. They loved the hall but want the stage moved to the east wall, the chairs in rows of ten, and a written plan for the coat room by Friday. The caterer can do the late slot if we confirm by noon tomorrow, and the florist wants to see the room first, so I said we would all go over on Thursday after lunch.'),
-  ], 1, 'slack');
+  ], 1, 'telegram');
   const busy = sourceOf([
     mine(140, 'How did the venue visit go?'),
     theirs('Sophia Lind', 131, 'Long story. They loved the hall but want the stage moved to the east wall, the chairs in rows of ten, and a written plan for the coat room by Friday.'),
     theirs('Sophia Lind', 130, 'The caterer can do the late slot.'),
     mine(128, 'Great, I will call them.'),
-  ], 1, 'slack');
+  ], 1, 'telegram');
   const four = sourceOf([
     theirs('Jonas Berg', 52, 'Are we still on?'),
     mine(50, 'Yes! Where?'),
@@ -478,7 +478,7 @@ function reads(): Step[] {
   const leoAsks = theirs('Leo Salminen', 0, 'Where are you meeting Jonas before the match?');
   const harbour = theirs('Mia Korhonen', 0, 'I got us the table by the window, the one that looks out over the harbour, and they are holding it for us until seven.');
   const train: Used = { from: 'Sophia Lind', network: 'telegram', at: ago(26 * 60), text: 'My train gets in at 16:42, platform 3' };
-  const clock: Used = { from: 'Jonas Berg', network: 'slack', at: ago(18 * 60), text: 'Meet by the station clock at 17:40' };
+  const clock: Used = { from: 'Jonas Berg', network: 'telegram', at: ago(18 * 60), text: 'Meet by the station clock at 17:40' };
   const game: Used = { from: 'Leo Salminen', network: 'discord', at: ago(4 * 24 * 60), text: 'Game night moved to Sunday, my place at six' };
   const typed = (text: string) => 22 * text.length + 3000;
   const draft = (person: Person, text: string, state: Extract<Card, { k: 'draft' }>['state'], over: Partial<Extract<Card, { k: 'draft' }>> = {}): Card =>

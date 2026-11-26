@@ -15,7 +15,7 @@ import type { Art, Card, Screen } from './types';
 
 // The sample inbox's people, as the design draws them on its sample cards.
 const MIA: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
-const SOPHIA: Person = { name: 'Sophia Lind', network: 'slack', chat: 's_sophia', others: 0 };
+const SOPHIA: Person = { name: 'Sophia Lind', network: 'telegram', chat: 's_sophia', others: 0 };
 const HOUR_MS = 3_600_000;
 const VENUE = 'They loved the hall! But they want the stage on the east wall, and a plan for the coat room by Friday.';
 

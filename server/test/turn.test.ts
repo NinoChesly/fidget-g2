@@ -46,7 +46,7 @@ describe('a turn', () => {
     const { deps, events, writer } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 's_jonas' }, scan: { 'Meet by the station clock at 17:40': 0.95 }, words: ['By the station clock, at 17:40.'] });
     await new Turn(deps, start()).final('Where did Jonas say to meet?');
     expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'step', 'step', 'words', 'answer']);
-    expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'By the station clock, at 17:40.', source: { from: 'Jonas Berg', network: 'slack', text: 'Meet by the station clock at 17:40' } });
+    expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'By the station clock, at 17:40.', source: { from: 'Jonas Berg', network: 'telegram', text: 'Meet by the station clock at 17:40' } });
     const job = writer.jobs[0];
     expect(job.kind === 'ask' && job.messages.some((m) => m.text === 'Meet by the station clock at 17:40')).toBe(true);
   });
@@ -531,7 +531,7 @@ describe('a turn', () => {
     const mark = events.length;
     const second = await turn.other();
     expect(second).toMatchObject({ kind: 'draft', id: 'd2', person: { chat: 's_sofia' }, text: 'Late, sorry!' });
-    expect(persons(events.slice(mark))).toEqual([{ name: 'Sofia Marin', network: 'slack', chat: 's_sofia', others: 1 }]);
+    expect(persons(events.slice(mark))).toEqual([{ name: 'Sofia Marin', network: 'telegram', chat: 's_sofia', others: 1 }]);
     expect(events.at(-1)).toMatchObject({ t: 'draft', id: 'd2' });
     expect(writer.jobs[1]).toMatchObject({ kind: 'tell', to: 'Sofia Marin' });
     expect(await turn.other()).toMatchObject({ person: { chat: 's_sophia' } });   // wraps around
@@ -1784,7 +1784,7 @@ describe('replies in context', () => {
 
   describe('he looks things up', () => {
     const REPLY_JONAS: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas', open_reply: 0.95 } };
-    const JONAS_P = { name: 'Jonas Berg', network: 'slack', chat: 's_jonas', others: 0 };
+    const JONAS_P = { name: 'Jonas Berg', network: 'telegram', chat: 's_jonas', others: 0 };
     const NIGHT = 'Game night moved to Sunday, my place at six';
     const ASKS = 'Is Leo still doing game night on Sunday? What time?';
 
