@@ -4,16 +4,35 @@ import type { ServerEvent } from '@fidget/shared';
 import { Session, type SessionDeps } from '../src/engine/session';
 import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { InboxError, type Inbox, type InboxPerson } from '../src/inbox/types';
+import type { Jev } from '../src/jev/client';
+import { quoted } from '../src/quote';
 import {
   NAMES, NOW, ZONE, fakeAnthropic, fakeClock, jevFetch, recorder, recordingInbox, scriptedJev, scriptedWriter,
-  type InboxScript, type JevScript, type RecordingInbox, type WriteScript,
+  type InboxScript, type JevCall, type JevScript, type RecordingInbox, type WriteScript,
 } from './fakes';
 
-type RigOptions = JevScript & InboxScript & { words?: string[]; writes?: WriteScript[]; names?: string[]; wrap?: (inbox: Inbox) => Inbox };
+// recent: whom the judge picks when it is asked on its own which of the recent chats a line means (none when left out).
+type RigOptions = JevScript & InboxScript & { words?: string[]; writes?: WriteScript[]; names?: string[]; wrap?: (inbox: Inbox) => Inbox; recent?: string };
+
+/** The scripted judge, answering a person question asked on its own (the recent chats) with the rig's `recent` pick. */
+function judge(opts: RigOptions) {
+  const inner = scriptedJev(opts);
+  const alone: JevCall[] = [];
+  const jev: Jev = {
+    async ask(state, questions) {
+      const q = questions.person;
+      if (Object.keys(questions).length !== 1 || q?.type !== 'choice') return inner.ask(state, questions);
+      alone.push({ state, questions });
+      const key = opts.recent !== undefined && opts.recent in q.criteria ? opts.recent : 'none';
+      return { answers: { person: { choice: key, confidence: 0.9, probabilities: { [key]: 0.9 } } }, tokens: 100 };
+    },
+  };
+  return Object.assign(jev, { calls: inner.calls, alone, release: inner.release });
+}
 
 function rig(opts: RigOptions) {
   const { events, emit } = recorder();
-  const jev = scriptedJev(opts);
+  const jev = judge(opts);
   const writer = scriptedWriter(opts.writes ?? { words: opts.words });
   const recording = recordingInbox(() => NOW, opts);
   const inbox = opts.wrap ? opts.wrap(recording) : recording;
@@ -25,7 +44,7 @@ function rig(opts: RigOptions) {
 const start = (over: Partial<TurnStart> = {}): TurnStart => ({ held: false, lens: null, ...over });
 const persons = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'person' ? [e.person] : []));
 const drafts = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'draft' ? [e] : []));
-const personOptions = (jev: ReturnType<typeof scriptedJev>) => {
+const personOptions = (jev: ReturnType<typeof judge>) => {
   const q = jev.calls.find((c) => 'verb' in c.questions)?.questions.person;
   return q?.type === 'choice' ? Object.keys(q.criteria) : [];
 };
@@ -239,5 +258,81 @@ describe('a lookup that failed while the line came in', () => {
     await t.clock.advance(0);
     expect(t.events.filter((e) => e.t === 'notfound')).toEqual([]);
     expect(drafts(t.events)).toEqual([expect.objectContaining({ text: "I'm running late.", person: expect.objectContaining({ chat: 's_mia' }) })]);
+  });
+});
+
+describe('a name nobody in the inbox is spelled close to', () => {
+  const offered = (jev: ReturnType<typeof judge>) => jev.alone.map((c) => { const q = c.questions.person; return q.type === 'choice' ? Object.keys(q.criteria) : []; });
+
+  it('"Tell Ana I\'m on my way." is a draft to Anna, the judge picking her from the recent chats', async () => {
+    const { deps, events, jev, inbox } = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none' }, recent: 's_anna', words: ["I'm on my way."] });
+    const end = await new Turn(deps, start()).final("Tell Ana I'm on my way.");
+    expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_anna' }, text: "I'm on my way." });
+    expect(persons(events)).toEqual([{ name: 'Anna Virtanen', network: 'telegram', chat: 's_anna', others: 0 }]);
+    // The main judge call is as it was: nobody was spelled close, so it was offered nobody. The pick is a call of its own,
+    // over the recent chats as the phone lists them, with the same line.
+    expect(personOptions(jev)).toEqual(['none']);
+    expect(offered(jev)).toEqual([['s_mia', 's_anna', 's_jonas', 's_sophia', 's_leo', 's_sofia', 'none']]);
+    expect(jev.alone[0].state.line).toBe(quoted("Tell Ana I'm on my way."));
+    expect(inbox.recents).toEqual([8]);
+  });
+
+  it('a question naming "Yonas" is answered from Jonas\'s chat', async () => {
+    const { deps, events } = rig({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, recent: 's_jonas',
+      scan: { 'The client call moved to Thursday at 10': 0.95 }, words: ['Thursday at 10.'],
+    });
+    await new Turn(deps, start()).final('What did Yonas say about the client call?');
+    expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'Thursday at 10.', person: { chat: 's_jonas' }, source: { text: 'The client call moved to Thursday at 10' } });
+  });
+
+  it('a Finnish "Mialle" is a draft to Mia', async () => {
+    const { deps } = rig({ judge: { for_fidget: 0.8, verb: 'tell', person: 'none' }, recent: 's_mia', words: ['Olen myöhässä.'] });
+    expect(await new Turn(deps, start()).final('Sano Mialle että olen myöhässä.')).toMatchObject({ kind: 'draft', person: { chat: 's_mia' } });
+  });
+
+  it('a friend\'s "Tell Ana I said hi" stays dark, and nobody is picked for it', async () => {
+    const { deps, events, jev, writer } = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none', same_talk: 0.9 }, recent: 's_anna', words: ['Hi from me!'] });
+    const around = { talk: [{ who: 'self' as const, text: 'Say hi to everyone at home.', at: NOW.getTime() - 3000 }], shows: 'nothing' as const, spokeAgoMs: 3000, hushed: false, busy: false, before: null, incoming: null };
+    expect(await new Turn(deps, start({ voice: 'other', around: () => around })).final('Tell Ana I said hi')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+    expect(jev.alone).toHaveLength(0);
+    expect(writer.jobs).toHaveLength(0);
+  });
+
+  it('a name the recent chats do not hold ends as before: dark overheard, a card saying so when held', async () => {
+    const heard = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none' }, words: ['x'] });
+    expect(await new Turn(heard.deps, start()).final("Tell Bob I'm on my way.")).toEqual({ kind: 'nothing' });
+    expect(heard.events).toEqual([]);
+    expect(heard.jev.alone).toHaveLength(1);
+    const held = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none' }, words: ['x'] });
+    await new Turn(held.deps, start({ held: true })).final("Tell Bob I'm on my way.");
+    expect(held.events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Bob' });
+  });
+
+  it('nothing is picked for a question about the world, a name spelled close, or a line naming nobody', async () => {
+    const world = rig({ judge: { for_fidget: 0.1, verb: 'ask', person: 'none', about: 'world', answerable: 0.95 }, recent: 's_leo', words: ['On 15 April 1452.'] });
+    await new Turn(world.deps, start({ held: true })).final('When was Leonardo da Vinci born?');
+    expect(world.jev.alone).toHaveLength(0);
+    const close = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, recent: 's_anna', words: ['On my way.'] });
+    expect(await new Turn(close.deps, start()).final("Tell Mia I'm on my way.")).toMatchObject({ person: { chat: 's_mia' } });
+    expect(close.jev.alone).toHaveLength(0);
+    const nobody = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none' }, recent: 's_anna', words: ['On my way.'] });
+    expect(await new Turn(nobody.deps, start()).final("tell them I'm on my way")).toEqual({ kind: 'nothing' });
+    expect(nobody.jev.alone).toHaveLength(0);
+  });
+
+  it('a question about the whole inbox picks nobody', async () => {
+    const { deps, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none', about: 'inbox' }, recent: 's_anna', words: ['Mia wrote last.'] });
+    await new Turn(deps, start({ held: true })).final('Fidget, what did I miss in Paris?');
+    expect(jev.alone).toHaveLength(0);
+  });
+
+  it('when the recent chats cannot be read, nobody is picked', async () => {
+    const wrap = (inner: Inbox): Inbox => ({ ...inner, recent: async () => { throw new InboxError('down'); } });
+    const { deps, events, jev } = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none' }, recent: 's_anna', words: ['x'], wrap });
+    await new Turn(deps, start({ held: true })).final("Tell Ana I'm on my way.");
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Ana' });
+    expect(jev.alone).toHaveLength(0);
   });
 });

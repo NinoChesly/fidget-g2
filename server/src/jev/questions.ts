@@ -118,7 +118,8 @@ export function personKey(p: InboxPerson): string {
   return p.chat.replace(/\W/g, '_');
 }
 
-function personQuestion(people: InboxPerson[]): JevQuestion {
+/** Which of these people the line means, judged by sound. */
+export function personQuestion(people: InboxPerson[]): JevQuestion {
   const criteria: Record<string, string> = {};
   for (const p of people) criteria[personKey(p)] = `The line means ${quoted(p.name)}, on ${p.network}, or a name that sounds like it.`;
   criteria.none = 'The line names nobody in this list, or it is not clear who it means.';

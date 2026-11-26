@@ -5,7 +5,7 @@ import type { Bubble, Person, Pledge, ServerEvent, Source, Used } from '@fidget/
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
+  ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, personQuestion, saysName, scanQuestions, scanState,
   nearHits, rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -110,6 +110,7 @@ const DAY_MS = 86_400_000;
 const READ_WAIT_MS = 400;            // the longest a message to send waits for its chat to be read
 const AGAIN_WAIT_MS = 400;           // the longest a promise heard waits, once written, for the judge's reading of whether it is an open one again
 const SUMMARY_READ = 12;
+const RECENT_OFFERED = 8;            // the recent chats offered for a name nobody is spelled close to: as many as the phone lists
 const INBOX_CHATS = 6;
 const INBOX_READ = 3;
 const THREAD_BEFORE = 2;
@@ -614,7 +615,11 @@ export class Turn {
     const reply = act.act === 'tell' && act.reply === true ? around.incoming?.person ?? around.arrival?.person ?? null
       : act.act === 'tell' && act.edit === true ? around.draft?.person ?? null : null;
     if (act.act === 'tell' && act.edit === true) this.changing = around.draft?.text ?? null;
-    const person = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
+    const known = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? null;
+    // A message, or a question about one chat, naming someone nobody in the inbox is spelled close to: the judge picks from the
+    // recent chats, by sound or by the name's form in another language ("Ana", "Yonas", Finnish "Mialle"); none, and it names a stranger.
+    const forOne = act.act === 'tell' || this.about === 'fact' || this.about === 'summary';
+    const person = known ?? (!named ? lens : forOne ? await this.fromRecent(state) : null);
     // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox.
     if (this.about === 'summary' && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
     if (this.about === 'inbox') return this.inbox();
@@ -641,6 +646,22 @@ export class Turn {
     if (name === undefined) return null;
     const found = await people;
     return found.find((p) => p.name === name) ?? found.find((p) => firstName(p.name) === firstName(name)) ?? null;
+  }
+
+  /**
+   * Whom a line means among the recent chats, asked of the judge on its own once the line is read as a message or a question about
+   * one chat: nobody when it picks none, or when the chats or the judge cannot be read.
+   */
+  private async fromRecent(state: Record<string, string>): Promise<InboxPerson | null> {
+    const recent = await this.deps.inbox.recent(RECENT_OFFERED).catch((): InboxPerson[] => []);
+    this.check();
+    if (recent.length === 0) return null;
+    const answer = await this.deps.jev.ask(state, { person: personQuestion(recent) }).then(({ answers }) => answers.person, (err: unknown) => {
+      if (!(err instanceof JevError)) throw err;
+      return null;
+    });
+    this.check();
+    return this.choose(recent, answer);
   }
 
   /** The new message on the lens, for the judge: only for a line in the wearer's voice, since no other voice may answer it. */
