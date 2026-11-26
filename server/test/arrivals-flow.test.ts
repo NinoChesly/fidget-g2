@@ -2,7 +2,7 @@
 // leaves the reply be, and a held or typed line, or a line of his that takes over, still wins over it.
 
 import { describe, expect, it } from 'vitest';
-import type { ServerEvent } from '@fidget/shared';
+import { parseClientMessage, type ServerEvent } from '@fidget/shared';
 import type { Inbox } from '../src/inbox/types';
 import { Session, type SessionDeps } from '../src/engine/session';
 import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type InboxScript, type JevScript } from './fakes';
@@ -302,5 +302,79 @@ describe('a reply he suggests that comes to nothing leaves nothing on the lens',
     await flush();
     expect(of(s.events, 'dismiss')).toEqual([]);
     expect(of(s.events, 'draft').map((d) => d.text)).toEqual([own]);
+  });
+});
+
+describe('a reply he suggests that the lens never showed is let go', () => {
+  const QUESTION = 'What year did the Berlin wall fall?';
+  const KNOWS = { for_fidget: 0.2, verb: 'none' as const, person: 'none', answerable: 0.9 };
+  const LEO = { chat: 's_leo', text: 'Are you still up for squash at five?', afterMs: 34_000 };
+
+  it('one whose first word comes after her card has had its time goes with no word: a question is whispered and the next new message comes', async () => {
+    const s = await rig({ hello: { arrive: LEO }, lines: { reply: [{ words: [WRITTEN], hold: true }], whisper: [{ words: ['1989.'] }] }, judge: KNOWS });
+    await s.clock.advance(20_000);
+    expect(of(s.events, 'incoming')).toHaveLength(1);
+    await s.clock.advance(12_000);   // a slow writer: her card's time to read (about 9 s) is over, the lens is dark
+    s.anthropic.release();
+    await flush();
+    expect(kinds(s.after())).toEqual([]);   // no replying, no words, no draft
+    await s.session.onText(heard(QUESTION));
+    await flush();
+    await s.clock.advance(4_000);
+    expect(of(s.events, 'whisper')).toHaveLength(1);
+    await s.clock.advance(6_000);
+    expect(of(s.events, 'incoming').map((e) => e.person.name)).toEqual(['Mia Korhonen', 'Leo Salminen']);
+  });
+
+  it('one the lens says it never showed goes, and only it: a question is whispered, the next new message comes, and its send is refused', async () => {
+    const s = await rig({ hello: { arrive: LEO }, lines: { reply: [{ words: [WRITTEN] }], whisper: [{ words: ['1989.'] }] }, judge: KNOWS });
+    await s.clock.advance(20_000);
+    expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ id: 'd1', arrived: true })]);
+    await s.clock.advance(12_000);
+    await s.session.onText(JSON.stringify({ t: 'unseen', draft: 'd1' }));
+    await s.session.onText(heard(QUESTION));
+    await flush();
+    await s.clock.advance(4_000);
+    expect(of(s.events, 'whisper')).toHaveLength(1);
+    await s.clock.advance(6_000);
+    expect(of(s.events, 'incoming').map((e) => e.person.name)).toEqual(['Mia Korhonen', 'Leo Salminen']);
+    await s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+    expect(of(s.events, 'sending')).toEqual([]);
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+  });
+
+  it('without that word, the same reply keeps the lens busy: the question is not whispered (the control)', async () => {
+    const s = await rig({ hello: { arrive: LEO }, lines: { reply: [{ words: [WRITTEN] }], whisper: [{ words: ['1989.'] }] }, judge: KNOWS });
+    await s.clock.advance(32_000);
+    await s.session.onText(heard(QUESTION));
+    await flush();
+    await s.clock.advance(4_000);
+    expect(of(s.events, 'whisper')).toEqual([]);
+  });
+
+  it('unseen for another draft changes nothing, and it leaves who is on the lens: an answer said to her still goes to her', async () => {
+    const own = 'On my way, see you in ten!';
+    const s = await rig({ lines: { reply: [{ words: [WRITTEN] }], tell: [{ words: [`answers: 11\n${own}`] }] }, judge: { for_fidget: 0.1, verb: 'none', person: 'none', replies: 0.9 } });
+    await s.clock.advance(20_000);
+    await s.session.onText(JSON.stringify({ t: 'unseen', draft: 'd9' }));
+    await s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+    expect(of(s.events, 'sending')).toEqual([{ t: 'sending', id: 'd1' }]);
+
+    const t = await rig({ lines: { reply: [{ words: [WRITTEN] }], tell: [{ words: [`answers: 11\n${own}`] }] }, judge: { for_fidget: 0.1, verb: 'none', person: 'none', replies: 0.9 } });
+    await t.clock.advance(20_000);
+    await t.session.onText(JSON.stringify({ t: 'unseen', draft: 'd1' }));
+    await t.session.onText(heard(own));
+    await flush();
+    expect(of(t.events, 'draft').at(-1)).toMatchObject({ id: 'd2', text: own, person: expect.objectContaining({ chat: 's_mia' }), answers: { text: ARRIVAL } });
+  });
+});
+
+describe('the lens\'s word that it never showed a reply, on the wire', () => {
+  it('is a draft id of 1 to 64 characters; anything else is dropped', () => {
+    expect(parseClientMessage('{"t":"unseen","draft":"d1"}')).toEqual({ t: 'unseen', draft: 'd1' });
+    expect(parseClientMessage('{"t":"unseen","draft":"d1","extra":true}')).toEqual({ t: 'unseen', draft: 'd1' });
+    for (const bad of ['{"t":"unseen"}', '{"t":"unseen","draft":""}', '{"t":"unseen","draft":7}', `{"t":"unseen","draft":"${'x'.repeat(65)}"}`]) {
+      expect(parseClientMessage(bad)).toBeNull();
+    }
   });
 });

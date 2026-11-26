@@ -237,6 +237,14 @@ export class Session {
         this.dropSuggestion(true);
         this.calm();
         return;
+      case 'unseen':
+        // The reply he suggested came when the lens no longer showed her message, so it was never shown: it goes, and only it.
+        // What is on the lens and who it is about stay.
+        if (this.suggestion !== null && this.suggestion.id === m.draft) {
+          this.dropSuggestion(true);
+          this.calm();
+        }
+        return;
       case 'pledges':
         this.open = m.open;
         return;
@@ -578,6 +586,14 @@ export class Session {
           if (e.t === 'whisper') this.stopWhispers(turn);
         } else if (this.suggestion?.turn === turn) {
           // His suggestion for the new message stops nothing: the message is on the lens already, and the wearer's line wins over it.
+          // One whose first event comes after her message's card has had its time goes with no word: the lens shows it no more.
+          if (!this.suggestion.began && !this.cardUp()) {
+            this.kill(turn);
+            this.running.delete(turn);
+            this.suggestion = null;
+            this.calm();
+            return;
+          }
           this.suggestion.began = true;
           this.tookOver.add(turn);
         } else if (!this.tookOver.has(turn)) {
@@ -1190,6 +1206,12 @@ export class Session {
     const s = this.shown;
     if (!s || this.deps.now().getTime() - s.at > s.ms) return 'nothing';
     return s.kind === 'whisper' ? 'answer' : s.kind;
+  }
+
+  /** Whether the new message's card is still up, within its time on the lens. */
+  private cardUp(): boolean {
+    const s = this.shown;
+    return s !== null && s.kind === 'incoming' && this.deps.now().getTime() - s.at <= s.ms;
   }
 
   private lensPerson(): InboxPerson | null {

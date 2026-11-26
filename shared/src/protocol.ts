@@ -20,6 +20,7 @@ export type ClientMessage =
   | { t: 'hush'; forMs?: number }
   | { t: 'keep' }                                  // the wearer kept the card that is up: whoever it is about stays on the lens
   | { t: 'closed' }                                // the wearer swiped away the new message on the lens: it is no longer up
+  | { t: 'unseen'; draft: string }                 // the reply he suggested for a new message came when the lens no longer showed that message: it was never shown
   | { t: 'pledges'; open: Pledge[] }               // the open promises the phone keeps, after every ready and on every change; the server holds them in memory only
   | { t: 'nudge'; id: string };                    // write the person a message about the promise they made
 
@@ -266,6 +267,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return { t: 'keep' };
     case 'closed':
       return { t: 'closed' };
+    case 'unseen': {
+      const draft = stringOf(f.draft, 1, 64);
+      return draft === null ? null : { t: 'unseen', draft };
+    }
     case 'pledges': {
       const open = pledgesOf(f.open);
       return open === null ? null : { t: 'pledges', open };

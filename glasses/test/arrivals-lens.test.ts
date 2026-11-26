@@ -209,3 +209,51 @@ describe('a reply he suggests that comes to nothing', () => {
     expect(p.card().k).toBe('dark');
   });
 });
+
+const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'c-leo', others: 0 };
+const LEO_MSG: Bubble = { from: 'Leo Salminen', mine: false, at: '2026-11-24T14:25:00Z', text: 'Where are you meeting Jonas before the match?' };
+const ARRIVED: ServerEvent = { t: 'draft', id: 'd1', person: mia, text: SUGGESTION, answers: TABLE, suggested: true, arrived: true };
+
+describe('a reply he suggests that the lens never shows', () => {
+  it('tells the server so, with its id, and shows nothing: over a dark lens, another chat\'s card, or the wearer\'s own catch', async () => {
+    const dark = await ready();
+    dark.c.event(INCOMING);
+    dark.c.shown();
+    dark.clock.advance(9_000);   // her card has had its time
+    expect(dark.card().k).toBe('dark');
+    dark.c.event(ARRIVED);
+    expect(dark.card().k).toBe('dark');
+    const other = await ready();
+    other.c.event({ t: 'incoming', person: leo, message: LEO_MSG, gist: null });
+    other.c.event(ARRIVED);
+    expect(other.card()).toMatchObject({ k: 'incoming', person: leo });
+    const line = await ready();
+    line.c.event(INCOMING);
+    line.c.input({ t: 'hold', on: true });
+    line.c.event(ARRIVED);
+    expect(line.card().k).toBe('catch');
+    for (const h of [dark, other, line]) {
+      expect(h.written.filter((m) => m.t === 'unseen')).toEqual([{ t: 'unseen', draft: 'd1' }]);
+      h.clock.advance(70_000);
+      expect(h.sends()).toEqual([]);
+    }
+  });
+
+  it('over her card, or its own reply look, it shows, and nothing is said of it', async () => {
+    for (const replying of [false, true]) {
+      const h = await ready();
+      h.c.event(INCOMING);
+      if (replying) h.c.event({ t: 'replying', person: mia, message: TABLE });
+      h.c.event(ARRIVED);
+      expect(h.card()).toMatchObject({ k: 'draft', id: 'd1', state: 'waiting', arrived: true });
+      expect(h.written.filter((m) => m.t === 'unseen')).toEqual([]);
+    }
+  });
+
+  it('a draft the wearer asked for is never sent back as unseen, wherever it lands', async () => {
+    const h = await ready();
+    h.c.event({ t: 'incoming', person: leo, message: LEO_MSG, gist: null });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: SUGGESTION });
+    expect(h.written.filter((m) => m.t === 'unseen')).toEqual([]);
+  });
+});

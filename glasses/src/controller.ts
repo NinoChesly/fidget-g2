@@ -669,9 +669,12 @@ export function createController(deps: ControllerDeps): Controller {
   function draftEvent(e: Extract<ServerEvent, { t: 'draft' }>): void {
     const c = card;
     // A reply he suggests for a new message shows only over that message, or over its own reply look: swiped away, gone, or
-    // under a line of the wearer's, it is not shown. The server lets it go, or a newer draft takes its place.
+    // under a line of the wearer's, it is not shown, and the server is told so: it lets that reply go.
     const over = (c.k === 'incoming' && c.asked !== true) || c.k === 'draft' ? c.person.chat === e.person.chat : false;
-    if (e.arrived === true && !over) return;
+    if (e.arrived === true && !over) {
+      session.send({ t: 'unseen', draft: e.id });
+      return;
+    }
     if (deps.fits && !deps.fits(e.text)) {
       session.send({ t: 'drop' });
       if (e.arrived === true) dark();
