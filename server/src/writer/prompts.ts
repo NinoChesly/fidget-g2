@@ -231,6 +231,13 @@ const INBOX_SYSTEM = inboxSystem(['Lead with the one that matters most, in at mo
  */
 export const WAITING_WORDS = 22;
 
+/**
+ * The most characters of the answer to who is waiting: in the lens font every run of words of this many characters takes at most
+ * the home card's two rows, while long words could carry 22 of them onto a third, which pushes the sentence on what is due today
+ * past the card's end.
+ */
+export const WAITING_CHARS = 110;
+
 // Who is waiting, asked by a tap on a dark lens or by his name alone, is the first thing the wearer reads. With four people
 // waiting, what each of them wants in one line of 16 words came out as "Anna checks 6 tonight": what at most two of them want
 // is said whole, and the others are only named.

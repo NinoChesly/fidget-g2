@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { LOOK_TOOL, WAITING_WORDS, clean, systemFor, userFor, type WriteJob } from './prompts';
+import { LOOK_TOOL, WAITING_CHARS, WAITING_WORDS, clean, systemFor, userFor, type WriteJob } from './prompts';
 
 /**
  * skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no
@@ -107,27 +107,46 @@ function capOf(job: WriteJob): number | undefined {
   return whoIsWaiting(job) ? WAITING_WORDS : CAPPED[job.kind];
 }
 
-/** An answer over its cap, cut after the last clause that ends within it; as written when none does. */
-function capped(job: WriteJob, text: string): string {
+/** The most characters of a job's answer on the lens: for who is waiting, two rows of the home card; none for any other. */
+function charsOf(job: WriteJob): number | undefined {
+  return whoIsWaiting(job) ? WAITING_CHARS : undefined;
+}
+
+/** Whether the first n words of a text are within a job's caps, in words and in characters. */
+function within(job: WriteJob, words: string[], n: number): boolean {
   const cap = capOf(job);
+  const chars = charsOf(job);
+  return (cap === undefined || n <= cap) && (chars === undefined || words.slice(0, n).join(' ').length <= chars);
+}
+
+/**
+ * An answer over its caps, cut after the last clause that ends within them; one over its characters with no such clause, after
+ * the last comma within them, which becomes a full stop; as written otherwise.
+ */
+function capped(job: WriteJob, text: string): string {
   const words = text.split(/\s+/).filter(Boolean);
-  if (cap === undefined || words.length <= cap) return text;
-  for (let i = cap - 1; i >= CLAUSE_MIN - 1; i--) {
-    if (/[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ').replace(/[;:]$/u, '.');
+  if (within(job, words, words.length)) return text;
+  for (let i = words.length - 1; i >= CLAUSE_MIN - 1; i--) {
+    if (within(job, words, i + 1) && /[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ').replace(/[;:]$/u, '.');
+  }
+  const chars = charsOf(job);
+  if (chars !== undefined && words.join(' ').length > chars) {
+    for (let i = words.length - 1; i >= CLAUSE_MIN - 1; i--) {
+      if (within(job, words, i + 1) && /,$/u.test(words[i])) return words.slice(0, i + 1).join(' ').replace(/,$/u, '.');
+    }
   }
   return text;
 }
 
 /**
- * For a capped kind, a text still being written up to its last clause end within the cap: all that capped() could keep of it, so
- * the answer is never shorter than what the lens typed. whole: whether its last word is whole (more text came after it).
+ * For a capped kind, a text still being written up to its last clause end within the caps: all that capped() could keep of it,
+ * so the answer is never shorter than what the lens typed. whole: whether its last word is whole (more text came after it).
  */
 function clauses(job: WriteJob, text: string, whole: boolean): string {
-  const cap = capOf(job);
-  if (cap === undefined) return text;
+  if (capOf(job) === undefined) return text;
   const words = text.split(/\s+/).filter(Boolean);
-  for (let i = Math.min(cap, whole ? words.length : words.length - 1) - 1; i >= 0; i--) {
-    if (/[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ');
+  for (let i = (whole ? words.length : words.length - 1) - 1; i >= 0; i--) {
+    if (within(job, words, i + 1) && /[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ');
   }
   return '';
 }
