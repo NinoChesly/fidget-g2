@@ -211,6 +211,32 @@ export function unlistedQuestion(listed: string[]): JevQuestion {
   };
 }
 
+/**
+ * someoneElseQuestion's bar, found by probing the judge alone, each line twice. Lines that mean someone other than the person on the
+ * lens, by a name ("Tell Kim I'm running late.") or by who they are ("Text my mom that I'll be home for Christmas.", "Ask my boss if I
+ * can leave early on Friday.", "Tell my dad I'll call him later."), read 0.82 to 0.99. Lines that mean the person on the lens as he or
+ * she, or call nobody anything ("Tell her I'll be there on Friday.", "Reply yes.", "When is it again?"), read 0.04 to 0.11, and lines
+ * that only speak of someone else ("Tell her the doctor said it's fine.", "Tell him the landlord called about the rent.") 0.06 to 0.41.
+ */
+export const SOMEONE_ELSE_BAR = 0.6;
+
+/**
+ * For a line in which the inbox matched nobody, with a card on the lens: whether the person it means is someone other than the
+ * person on the lens, called by another name or by who they are to the viewer. Asked beside the person question, which it leaves as it
+ * is.
+ */
+export function someoneElseQuestion(lens: string): JevQuestion {
+  const who = quoted(lens);
+  return {
+    type: 'noul',
+    instructions: `A card about ${who} is on the lens. Does the line mean someone other than ${who}? The person a line means is the one a message goes to, or whose messages it asks about. A line that calls them only he, she, him, her or them, or calls them nothing, may well mean ${who}. A line that calls them by another name, or by who they are to the viewer, as in "my brother", "the doctor" or "the landlord", means someone else, unless the line or the talk shows that is ${who}. The assistant is called Fidget: its name in the line never means a person.`,
+    criteria: {
+      true: `The person the line means is someone other than ${who}: called by another name, as in "Tell Kim I'm late", or by who they are, as in "Text my mom that I'm home" or "What did the plumber say?".`,
+      false: `The line may mean ${who}: it calls the person only he, she, him, her or them, or calls them nothing, as in "Tell her I'm on my way.", "Reply yes." or "When is it again?".`,
+    },
+  };
+}
+
 /** A stable option key for a name said in the talk: the name with non-word characters as _. */
 export function talkKey(name: string): string {
   return `talk_${name.replace(/\W/g, '_')}`;
@@ -562,7 +588,8 @@ export function partialQuestions(people: InboxPerson[]): Record<string, JevQuest
  * For a whole line: whether it is for Fidget, whether it speaks to him by name, what it asks for, what a question is about,
  * who it means, whether it is a question about the world, and whether it makes or tells of a promise. For another voice, whether it belongs to the wearer's conversation;
  * just after an answer, whether it follows on from it; while a new message is on the lens, whether it answers that message;
- * while a draft waits, whether the line changes it; when the inbox matched nobody in it, whether it names someone else.
+ * while a draft waits, whether the line changes it; when the inbox matched nobody in it, whether it names someone else, and with a
+ * card on the lens, whether it means someone other than that card's person.
  */
 export function judgeQuestions(
   people: InboxPerson[],
@@ -571,6 +598,7 @@ export function judgeQuestions(
     draft?: { name: string; text: string } | null;
     talk?: string[];   // the people named in the talk, offered in place of `people` when no one else is
     unlisted?: string[];   // the inbox matched nobody in the line: whether it names someone none of these (the people offered) is
+    someoneElse?: string;   // the inbox matched nobody in the line, and this person's card is on the lens: whether it means someone else
     sends?: { name: string; text: string } | null;   // the draft that waits, when the line may send it or drop it by voice
     own?: { name: string; text: string; draft: string } | null;   // the new message his suggestion that waits answers, and the suggestion
     // false: whether the line speaks to him by name is not asked (it is read only for the wearer's voice, not held, saying his name)
@@ -595,6 +623,7 @@ export function judgeQuestions(
     ...(more.own ? { own_reply: ownReplyQuestion(more.own) } : {}),
     ...(more.other ? {} : { open_reply: OPEN_REPLY_QUESTION }),
     ...(more.unlisted !== undefined ? { unlisted: unlistedQuestion(more.unlisted) } : {}),
+    ...(more.someoneElse !== undefined ? { someone_else: someoneElseQuestion(more.someoneElse) } : {}),
   };
 }
 

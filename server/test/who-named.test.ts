@@ -7,7 +7,7 @@ import { personFor } from '../src/engine/keep';
 import { Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { InboxError, type Inbox, type InboxPerson } from '../src/inbox/types';
 import type { Jev } from '../src/jev/client';
-import { UNLISTED_BAR, unlistedQuestion } from '../src/jev/questions';
+import { SOMEONE_ELSE_BAR, UNLISTED_BAR, someoneElseQuestion, unlistedQuestion } from '../src/jev/questions';
 import { quoted } from '../src/quote';
 import { NAMES, NOW, ZONE, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter, type InboxScript, type JevScript, type WriteScript } from './fakes';
 
@@ -274,3 +274,84 @@ describe('the question whether the line names someone else', () => {
     expect(UNLISTED_BAR).toBe(0.6);
   });
 });
+
+describe('a line that means someone other than the person on the lens, by a name or by who they are', () => {
+  it('typed "Text my mom that I\'ll be home for Christmas." with Mia\'s card up is no draft to Mia: a card that could not tell who', async () => {
+    const mia = await samplePerson('s_mia');
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none', someone_else: 0.97 }, words: ["I'll be home for Christmas."] });
+    expect(await new Turn(deps, start({ held: true, lens: mia })).final("Text my mom that I'll be home for Christmas.")).toEqual({ kind: 'nothing' });
+    expect(writer.jobs).toEqual([]);
+    expect(drafts(events)).toEqual([]);
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: null });   // no word of the line is shown as a name
+  });
+
+  it('typed "Ask the doctor if Friday works for the checkup." with Anna\'s card up is no draft to Anna', async () => {
+    const anna = await samplePerson('s_anna');
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.9, verb: 'tell', person: 'none', someone_else: 0.96 }, words: ['Does Friday work for the checkup?'] });
+    await new Turn(deps, start({ held: true, lens: anna })).final('Ask the doctor if Friday works for the checkup.');
+    expect(writer.jobs).toEqual([]);
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: null });
+  });
+
+  it('heard, "Tell the Airbnb host we\'ll arrive on Saturday." with Sophia\'s card up stays dark, and the recent chats are not asked whose name it sounds like', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const { deps, events, writer, calls } = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none', someone_else: 0.9 }, words: ["We'll arrive on Saturday."] });
+    expect(await new Turn(deps, start({ lens: sophia, around: around('answer') })).final("Tell the Airbnb host we'll arrive on Saturday.")).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+    expect(writer.jobs).toEqual([]);
+    expect(recentAsked(calls)).toBe(0);
+  });
+
+  it('a question about someone else with Leo\'s card up is asked of the whole inbox, not of his chat', async () => {
+    const leo = await samplePerson('s_leo');
+    const { deps, writer, events } = rig({
+      judge: { for_fidget: 0.94, verb: 'ask', person: 'none', about: 'fact', someone_else: 0.96 },
+      writes: [{ words: ['No plumber in your recent chats.'], steps: [{ head: ['from', '1'] }] }],
+    });
+    await new Turn(deps, start({ held: true, lens: leo })).final('What did the plumber say about Thursday?');
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['inbox']);
+    expect(notfound(events)).toEqual([]);
+  });
+
+  it('a line the judge reads as meaning the person on the lens, he or she, still goes to them', async () => {
+    const mia = await samplePerson('s_mia');
+    const { deps } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none', someone_else: SOMEONE_ELSE_BAR - 0.01 }, words: ["I'm on my way."] });
+    expect(await new Turn(deps, start({ held: true, lens: mia })).final("Tell her I'm on my way.")).toMatchObject({ kind: 'draft', person: { chat: 's_mia' } });
+  });
+
+  it('with no reading of it, the line goes to the person on the lens', async () => {
+    const mia = await samplePerson('s_mia');
+    const drop = (inner: Jev): Jev => ({
+      async ask(state, questions, t) {
+        const out = await inner.ask(state, questions, t);
+        const { someone_else: _, ...answers } = out.answers;
+        return { ...out, answers };
+      },
+    });
+    const { deps } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none', someone_else: 0.95 }, words: ["I'm on my way."], jev: drop });
+    expect(await new Turn(deps, start({ held: true, lens: mia })).final("Tell her I'm on my way.")).toMatchObject({ kind: 'draft', person: { chat: 's_mia' } });
+  });
+
+  it('is asked only with a card on the lens and nobody the inbox matched, about the person on the lens', async () => {
+    const mia = await samplePerson('s_mia');
+    const lens = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none' }, words: ["I'm on my way."] });
+    await new Turn(lens.deps, start({ lens: mia })).final("Tell her I'm on my way.");
+    expect(main(lens.calls).questions.someone_else).toEqual(someoneElseQuestion('Mia Korhonen'));
+    const alone = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 'none' } });
+    await new Turn(alone.deps, start({ held: true })).final('Who asked me about Sunday?');
+    expect(main(alone.calls).questions).not.toHaveProperty('someone_else');
+    const known = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 's_mia' }, words: ["I'm late."] });
+    await new Turn(known.deps, start({ lens: mia })).final("Tell Mia I'm late.");
+    expect(main(known.calls).questions).not.toHaveProperty('someone_else');
+  });
+
+  it('names the person on the lens, quoted, says someone called by who they are is someone else, and that his own name means nobody', () => {
+    const q = someoneElseQuestion('Mia Korhonen');
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain(`A card about ${quoted('Mia Korhonen')} is on the lens.`);
+    expect(q.instructions).toContain('"my brother", "the doctor" or "the landlord"');
+    expect(q.instructions).toContain('The assistant is called Fidget: its name in the line never means a person.');
+    expect(SOMEONE_ELSE_BAR).toBe(0.6);
+  });
+});
+

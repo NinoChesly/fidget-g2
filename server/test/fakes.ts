@@ -65,7 +65,8 @@ export interface JevScript {
     & { new_message?: number }   // last-rules: beside a waiting draft, one more message (0.9 when left out: a line that writes one)
     & { own_reply?: number }   // the wearer's own answer to a new message his suggestion waits under: 0.1 when left out
     & { about_draft?: number }   // a question about the draft that waits itself: 0.1 when left out
-    & { unlisted?: number };   // with nobody the inbox matched, the line names someone none of those offered is: 0.1 when left out
+    & { unlisted?: number }   // with nobody the inbox matched, the line names someone none of those offered is: 0.1 when left out
+    & { someone_else?: number };   // with a card on the lens and nobody the inbox matched, the line means someone else: 0.1 when left out
   rewritten?: Record<string, number>;   // a draft written again, by its new text: whether it is right (0.9 when left out)
   again?: Record<string, number>;       // a new promise, by an open promise's text: whether it is that one again (0.1 when left out)
   failAgain?: boolean;                   // jevFetch only: the call that asks whether a promise is an open one again fails
@@ -130,6 +131,7 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     if ('own_reply' in questions) out.own_reply = { noul: j.own_reply ?? 0.1 };
     if ('about_draft' in questions) out.about_draft = { noul: j.about_draft ?? 0.1 };
     if ('unlisted' in questions) out.unlisted = { noul: j.unlisted ?? 0.1 };
+    if ('someone_else' in questions) out.someone_else = { noul: j.someone_else ?? 0.1 };
     return out;
   }
   const p = script.partial ?? { for_fidget: 0.1, person: 'none' };
