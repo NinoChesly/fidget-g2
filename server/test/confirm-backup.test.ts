@@ -1,5 +1,5 @@
 // confirm's second request goes at standard speed: when fast mode is slow to answer at all, the same request sent again is slow
-// beside it, and a one-word answer gains nothing from fast output. Every other kind sends the same request again, fast.
+// beside it, and a one-word answer gains nothing from fast output.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Session, type SessionDeps } from '../src/engine/session';
@@ -13,12 +13,6 @@ const CONFIRM: WriteJob = {
   kind: 'confirm', said: 'Send it.', to: 'Mia Korhonen', network: 'telegram', draft: "I'm ten minutes late.",
   talk: [{ who: 'wearer', text: 'Send it.', secs: 0 }], now: '2026-11-25T15:00:00Z',
 };
-const JONAS_CHAT = [{ from: 'Jonas Berg', text: 'Is Leo still doing game night on Sunday? What time?', at: '2026-11-25T14:54:00Z', mine: false }];
-const OTHERS: WriteJob[] = [
-  { kind: 'tell', said: 'Tell Jonas yes, Sunday at six.', to: 'Jonas Berg', network: 'telegram', chat: JONAS_CHAT },
-  { kind: 'ask', question: 'Where did Jonas say to meet?', who: 'Jonas Berg', network: 'telegram', messages: [{ from: 'Jonas Berg', text: 'Meet by the station clock at 17:40', at: '2026-11-24T21:14:00Z', mine: false }] },
-  { kind: 'whisper', question: 'How far away is the moon?', now: '2026-11-25T15:00:00Z' },
-];
 
 /** A request that answers `word` with its first event `at` ms after it is sent. */
 const answersAt = (word: string, at: number): ClaudeScript => ({ steps: [{ start: true, at }, { text: word, at }] });
@@ -84,19 +78,6 @@ describe('confirm\'s second request', () => {
     expect(await w.pending).toEqual({ ok: true, text: 'Send.' });
     expect(w.client.calls).toHaveLength(2);
     expect(w.client.calls[1]).not.toHaveProperty('speed');
-  });
-
-  it('every other kind sends the same request again, at fast speed', async () => {
-    for (const job of OTHERS) {
-      vi.useRealTimers();
-      const words = job.kind === 'tell' ? 'answers: 1\nYes, Sunday at six.' : job.kind === 'ask' ? 'from: 1\nBy the station clock.' : 'About 384,400 km.';
-      const w = writing(job, (p, n) => (n === 0 ? answersAt(words, 6_000) : answersAt(words, 500)));
-      await vi.advanceTimersByTimeAsync(2_000);
-      expect((await w.pending).ok, job.kind).toBe(true);
-      expect(w.client.calls, job.kind).toHaveLength(2);
-      expect(w.client.calls[1], job.kind).toEqual(w.client.calls[0]);
-      expect(w.client.calls[1].speed, job.kind).toBe('fast');
-    }
   });
 });
 

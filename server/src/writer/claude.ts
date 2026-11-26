@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { LOOK_TOOL, clean, systemFor, userFor, type WriteJob } from './prompts';
+import { LOOK_TOOL, WAITING_CHARS, WAITING_WORDS, clean, systemFor, userFor, type WriteJob } from './prompts';
 
 /**
  * skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no
@@ -97,27 +97,56 @@ function wordCount(text: string): number {
 const CAPPED: Partial<Record<WriteJob['kind'], number>> = { summary: 16, inbox: 16, promises: 16 };
 const CLAUSE_MIN = 4;   // the fewest words a cut answer keeps
 
-/** An answer over its cap, cut after the last clause that ends within it; as written when none does. */
+/** Whether a job answers the lens's own question, who is waiting on the wearer. */
+function whoIsWaiting(job: WriteJob): boolean {
+  return job.kind === 'inbox' && job.waiting === true;
+}
+
+/** The most words of a job's answer on the lens: its kind's, and for who is waiting, two rows of the home card; none for a kind with no cap. */
+function capOf(job: WriteJob): number | undefined {
+  return whoIsWaiting(job) ? WAITING_WORDS : CAPPED[job.kind];
+}
+
+/** The most characters of a job's answer on the lens: for who is waiting, two rows of the home card; none for any other. */
+function charsOf(job: WriteJob): number | undefined {
+  return whoIsWaiting(job) ? WAITING_CHARS : undefined;
+}
+
+/** Whether the first n words of a text are within a job's caps, in words and in characters. */
+function within(job: WriteJob, words: string[], n: number): boolean {
+  const cap = capOf(job);
+  const chars = charsOf(job);
+  return (cap === undefined || n <= cap) && (chars === undefined || words.slice(0, n).join(' ').length <= chars);
+}
+
+/**
+ * An answer over its caps, cut after the last clause that ends within them; one over its characters with no such clause, after
+ * the last comma within them, which becomes a full stop; as written otherwise.
+ */
 function capped(job: WriteJob, text: string): string {
-  const cap = CAPPED[job.kind];
   const words = text.split(/\s+/).filter(Boolean);
-  if (cap === undefined || words.length <= cap) return text;
-  for (let i = cap - 1; i >= CLAUSE_MIN - 1; i--) {
-    if (/[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ').replace(/[;:]$/u, '.');
+  if (within(job, words, words.length)) return text;
+  for (let i = words.length - 1; i >= CLAUSE_MIN - 1; i--) {
+    if (within(job, words, i + 1) && /[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ').replace(/[;:]$/u, '.');
+  }
+  const chars = charsOf(job);
+  if (chars !== undefined && words.join(' ').length > chars) {
+    for (let i = words.length - 1; i >= CLAUSE_MIN - 1; i--) {
+      if (within(job, words, i + 1) && /,$/u.test(words[i])) return words.slice(0, i + 1).join(' ').replace(/,$/u, '.');
+    }
   }
   return text;
 }
 
 /**
- * For a capped kind, a text still being written up to its last clause end within the cap: all that capped() could keep of it, so
- * the answer is never shorter than what the lens typed. whole: whether its last word is whole (more text came after it).
+ * For a capped kind, a text still being written up to its last clause end within the caps: all that capped() could keep of it,
+ * so the answer is never shorter than what the lens typed. whole: whether its last word is whole (more text came after it).
  */
 function clauses(job: WriteJob, text: string, whole: boolean): string {
-  const cap = CAPPED[job.kind];
-  if (cap === undefined) return text;
+  if (capOf(job) === undefined) return text;
   const words = text.split(/\s+/).filter(Boolean);
-  for (let i = Math.min(cap, whole ? words.length : words.length - 1) - 1; i >= 0; i--) {
-    if (/[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ');
+  for (let i = (whole ? words.length : words.length - 1) - 1; i >= 0; i--) {
+    if (within(job, words, i + 1) && /[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ');
   }
   return '';
 }
@@ -162,18 +191,16 @@ function paramsFor(job: WriteJob, zone: string): Record<string, unknown> {
     max_tokens: 1024,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    system: systemFor(job.kind),
+    system: systemFor(job.kind, whoIsWaiting(job)),
     messages: [{ role: 'user', content: userFor(job, zone) }],
   };
 }
 
 /**
- * The kinds whose second request goes at standard speed: a one-word answer gains nothing from fast output, and when fast mode was
- * slow to answer at all, the same request sent again was slow beside it, while one at standard speed answered in its own time.
+ * A request's params at standard speed, as its second request goes: every answer the writer gives is one word, one line or a few
+ * short ones, which gain little from fast output, and when fast mode was slow to answer at all, the same request sent again was
+ * slow beside it, while one at standard speed answered in its own time.
  */
-const STANDARD_BACKUP = new Set<WriteJob['kind']>(['confirm']);
-
-/** A request's params at standard speed. */
 function atStandardSpeed(params: Record<string, unknown>): Record<string, unknown> {
   const { speed: _speed, ...standard } = params;
   return standard;
@@ -302,14 +329,12 @@ export function createWriter(opts: {
 
   /**
    * One request, hedged: a second one starts after hedgeMs in which the first sent no event at all, or at once when the first
-   * fails before it writes (a rate limit aside, which it retries itself), and whichever writes first is read. onText gets the
-   * winner's text as it grows. A request that only calls a tool (a look) wins at its call. backup: the second request, when it is
-   * not the first one sent again.
+   * fails before it writes (a rate limit aside, which it retries itself), and whichever writes first is read. The second is the
+   * first at standard speed. onText gets the winner's text as it grows. A request that only calls a tool (a look) wins at its call.
    */
-  const hedged = (first: Record<string, unknown>, onText: (text: string) => void, signal?: AbortSignal, backup?: Record<string, unknown>): Promise<Outcome> => new Promise<Outcome>((resolve) => {
+  const hedged = (first: Record<string, unknown>, onText: (text: string) => void, signal?: AbortSignal): Promise<Outcome> => new Promise<Outcome>((resolve) => {
     const controllers: AbortController[] = [];
     const hedge = new AbortController();   // the wait before the second request
-    let params = first;
     let winner: number | null = null;
     let running = 0;
     let second = false;   // the second request has started
@@ -344,11 +369,12 @@ export function createWriter(opts: {
       const ctrl = new AbortController();
       controllers[i] = ctrl;
       if (finished) ctrl.abort();
+      let params = i === 0 ? first : atStandardSpeed(first);
       let retried = false;
       for (;;) {
         let text = '';
         try {
-          const stream = opts.client.beta.messages.stream(i === 1 && backup ? backup : params, { signal: ctrl.signal });
+          const stream = opts.client.beta.messages.stream(params, { signal: ctrl.signal });
           for await (const ev of stream) {
             if (ctrl.signal.aborted || finished) return { kind: 'lost' };
             hedge.abort();   // any event, its start or a block of thinking, shows the request is alive: no second one after the wait
@@ -367,8 +393,7 @@ export function createWriter(opts: {
           if (ctrl.signal.aborted || finished) return { kind: 'lost' };
           if (i === 0 && !retried && text === '' && winner === null && isRateLimit(e)) {
             retried = true;
-            const { speed: _speed, ...standard } = params;
-            params = standard;
+            params = atStandardSpeed(first);
             continue;
           }
           return i === 0 && !retried && winner === null ? { kind: 'error', early: true } : { kind: 'error' };
@@ -462,7 +487,7 @@ export function createWriter(opts: {
         const params = looking
           ? { ...base, messages: [...messages], tools: [LOOK_TOOL], tool_choice: { type: looks >= MAX_LOOKS ? 'none' : 'auto' } }
           : { ...base, messages: [...messages] };
-        const o = await hedged(params, onText, signal, STANDARD_BACKUP.has(job.kind) ? atStandardSpeed(params) : undefined);
+        const o = await hedged(params, onText, signal);
         if (signal?.aborted || o.kind !== 'done') return FAILED;
         const view = headed ? parse(o.text, true, unasked) : { heads: [], body: o.text, lines: o.text.split('\n') };
         heads(view.heads);
@@ -471,7 +496,7 @@ export function createWriter(opts: {
           const result = read(o, view);
           // Its words, once they are known to be the message, right before it: for a request read whole, and for a capped
           // answer, whose last clause is shown only once it has ended.
-          if ((whole || CAPPED[job.kind] !== undefined) && result.ok && result.text !== shown) {
+          if ((whole || capOf(job) !== undefined) && result.ok && result.text !== shown) {
             shown = result.text;
             onWords(result.text);
           }

@@ -1276,6 +1276,7 @@ export class Turn {
       chats: chats.map(({ person, read }) => ({
         name: person.name, network: person.network, lastAt: person.lastAt, unread: person.unread, messages: [...read].reverse().map(prompt),
       })),
+      ...(this.waiting ? { waiting: true as const } : {}),
       ...this.beforeJob(),
       ...this.skipJob(),
     }, this.fromHooks());
@@ -1703,7 +1704,7 @@ export class Turn {
     if (!result.ok && result.why === 'notfound' && nearest >= 0) {
       this.check();
       parts = found.map((c, i) => this.withBefore([...c.hits, ...under[i]], c.read));
-      result = await this.askWriter(found, parts);
+      result = await this.askWriter(found, parts, true);
       best = { m: under[nearest][0], c: found[nearest] };   // the hits held no answer, so the best message under the bar is the likeliest source
     }
     if (!result.ok) return this.failed(result.why, from);
@@ -1735,16 +1736,17 @@ export class Turn {
 
   /**
    * The ask writer, on the messages of each chat oldest first, the chat with the strongest hit first: it names the one its answer
-   * came from by its number, counted on across the chats.
+   * came from by its number, counted on across the chats. reread: it found no answer in the hits, and reads them once more beside
+   * the scan's best messages under the bar.
    */
-  private askWriter(chats: Searched[], parts: InboxMessage[][]): Promise<WriteResult> {
+  private askWriter(chats: Searched[], parts: InboxMessage[][], reread = false): Promise<WriteResult> {
     this.from = null;
     const [{ person }, ...rest] = chats;
     const more = rest.map((c, i) => ({ who: c.person.name, network: c.person.network, messages: parts[i + 1].map(prompt) }));
     return this.write(
       {
         kind: 'ask', question: this.asked, who: person.name, network: person.network, messages: parts[0].map(prompt), ...(more.length > 0 ? { more } : {}),
-        now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(),
+        now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(), ...(reread ? { reread: true as const } : {}),
       },
       { head: (key, value) => this.head(key, value) },
     );

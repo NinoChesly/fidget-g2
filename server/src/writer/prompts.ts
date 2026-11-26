@@ -23,7 +23,8 @@ export interface PromptAskChat { who: string; network: string; messages: PromptM
 export type WriteJob =
   // messages: oldest first, numbered from 1; now: the time now, so a time a message gives is said as it stands; the answer starts with
   // a line the lens never sees, `from: 4`, the message it came from. more: other chats the question may be about, numbered on.
-  | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; now?: string; before?: PromptBefore; overheard?: boolean; more?: PromptAskChat[] }
+  // reread: no answer was found in the scan's hits, and they are read once more beside its best messages under the bar.
+  | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; now?: string; before?: PromptBefore; overheard?: boolean; more?: PromptAskChat[]; reread?: true }
   // A message the wearer dictates, or the draft that waits changed. chat: the chat as it stands, oldest first, numbered from 1; draft: the
   // message that waits, which the wearer changes; talk: the talk of the last 90 seconds, oldest first; promises: the open promises with
   // that person; others: the wearer's other chats it may look in; answering: the number in the chat of their new message on the lens,
@@ -35,7 +36,8 @@ export type WriteJob =
   // arrived: their new message just came in and nobody asked (decides-more): `said` is then empty, and the reply only when it is wanted.
   | { kind: 'reply'; said: string; to: string; network: string; chat: PromptMessage[]; talk: PromptTalk[]; now: string; promises?: PromptPledge[]; others?: string[]; arrived?: true }
   | { kind: 'summary'; question: string; who: string; network: string; now: string; messages: PromptMessage[]; overheard?: boolean }   // oldest first
-  | { kind: 'inbox'; question: string; now: string; chats: PromptChat[]; before?: PromptBefore; overheard?: boolean }   // the most recent chat first
+  // waiting: the question is the lens's own, who is waiting on the wearer, asked by a tap on a dark lens or by his name alone
+  | { kind: 'inbox'; question: string; now: string; chats: PromptChat[]; before?: PromptBefore; overheard?: boolean; waiting?: true }   // the most recent chat first
   | { kind: 'gist'; who: string; network: string; text: string }                                  // a long new message, for the line above it
   // talk: the heard lines just before the question, oldest first, so a question that points at them can be resolved
   // live-answers: live, what he knows of the here and now (the rough place, its weather), as a block of data
@@ -165,10 +167,16 @@ const REPLY_SYSTEM = [
 ].join('\n');
 
 // "Oh, and say I need a lift home." to "I'll bring a salad." came back as "I need a lift home." in 2 of 5: "say" read as the whole message.
+// Told only to keep everything else it says, a message asked to be shorter lost one word or none, and an addition was put after
+// it as it was said ("I'll bring the salad, and I'm bringing wine."): a change to the whole message is made plainly, with its
+// facts kept, and an addition joins its sentence.
 const CHANGE_RULE = [
-  'The wearer\'s words are a change to it, not the message: write the whole message again with the change made, and keep everything else it says.',
-  'An addition, as in "and say", "add that", "also" or "oh, and", is added to it, and all it said stays.',
-  'A change to one thing (a number, a time, a word) changes only that. A removal takes out only that.',
+  'The wearer\'s words are a change to it, not the message: write the whole message again with the change made.',
+  'A change to one thing (a number, a time, a word) changes only that, and a removal takes out only that: the rest stays as it is.',
+  'An addition, as in "and say", "add that", "also" or "oh, and", joins the message as a person would write it, in the same sentence where it fits, and all it said stays, as in: I\'ve got the banner. with "add that I\'ve got the balloons" becomes: I\'ve got the banner and the balloons.',
+  'A change to the whole message, as in shorter, warmer or more formal, is the one change that touches all of it: write it anew that way, so that the difference is plain at a glance, and so that it still tells them what it told them.',
+  'Shorter is the shortest way a person in a hurry would still type it, about half the words, unless they ask for less: each thing it tells in fewer words, with no filler, a reason cut down to its gist and a detail they can do without left out, and every time, number and name kept, and a sorry or a thanks kept in a word, as in: I\'m going to be about an hour late because I had a puncture just outside town and had to wait for the tow truck. becomes: An hour late, I had a puncture. A message that only loses a word or two is not what they asked for.',
+  'Warmer or more formal changes how it sounds, in a few words of that kind, and adds no fact.',
   'Only "say ... instead", or a whole new message, replaces it.',
 ].join(' ');
 
@@ -198,9 +206,10 @@ const SUMMARY_SYSTEM = [
 // sees. Asked for after the answer: asked for first, it led the writer to answer about that one chat alone.
 const FROM_CHAT = 'After the answer, write one more line that names, by its number, the chat of the person the answer names first, as in: from: 2, or from: none when it names nobody. That line is never shown.';
 
-const INBOX_SYSTEM = [
+/** What an answer about the inbox as a whole is told, with what it leads with and how long it may be. */
+const inboxSystem = (lead: string[]): string => [
   'You answer a question the wearer of smart glasses asked about their inbox as a whole. Your answer is shown on a small lens.',
-  'Lead with the one that matters most, in at most 16 words in all.',
+  ...lead,
   FULL_SENTENCES,
   OLDER_PLANS,
   'The chats come numbered, with the most recent first. Unread is how many of the other person\'s messages the wearer has not read or answered yet.',
@@ -212,6 +221,32 @@ const INBOX_SYSTEM = [
   QUOTE_RULE,
   'Reply with the answer and then the from line, only.',
 ].join('\n');
+
+const INBOX_SYSTEM = inboxSystem(['Lead with the one that matters most, in at most 16 words in all.']);
+
+/**
+ * The most words of the answer to who is waiting: two rows of the home card. Its words have four rows of 556 px, about 62
+ * characters of the lens font each, and the sentence on what is due today, which follows the answer there, may take two of
+ * them; an answer about the inbox runs to about five characters a word, its space included.
+ */
+export const WAITING_WORDS = 22;
+
+/**
+ * The most characters of the answer to who is waiting: in the lens font every run of words of this many characters takes at most
+ * the home card's two rows, while long words could carry 22 of them onto a third, which pushes the sentence on what is due today
+ * past the card's end.
+ */
+export const WAITING_CHARS = 110;
+
+// Who is waiting, asked by a tap on a dark lens or by his name alone, is the first thing the wearer reads. With four people
+// waiting, what each of them wants in one line of 16 words came out as "Anna checks 6 tonight": what at most two of them want
+// is said whole, and the others are only named.
+const WAITING_SYSTEM = inboxSystem([
+  'The wearer woke the lens to see who is waiting on them, and this answer is the first thing they read. Lead with the one that matters most.',
+  'Say what at most two people want: the two whose messages most need the wearer now, each in a whole clause, as a friend would put it. Anyone else who is waiting for an answer is only named, in a short sentence of their own.',
+  'As in: Kim asks if the rehearsal has moved to Thursday, and Ben wants the guest list. Ola and Pia wrote too.',
+  `At most ${WAITING_WORDS} words in all: the answer has two rows of the lens.`,
+]);
 
 const GIST_SYSTEM = [
   'Someone just wrote a long message to the wearer of smart glasses. You write the line shown above it on a small lens.',
@@ -282,7 +317,7 @@ const PLEDGE_SYSTEM = [
   'It is a promise when someone commits to do a particular thing later for someone: the wearer\'s own, as in "I\'ll send you the deck by Friday" or "Let me check and get back to you tomorrow"; someone else\'s to the wearer, as in "I\'ll pay you back tomorrow" said by someone with the wearer; one made to the wearer that the wearer tells of, as in "Alex will pay me back tomorrow" or "Leo said he\'d send the contract Monday"; or the wearer asking to be reminded, as in "remind me to call mum tomorrow".',
   'It is not a promise when it is done right now, as in "I\'ll get the door" or "I\'ll have the soup"; a plan nobody is owed, as in "I\'ll go for a run tomorrow"; a wish, a maybe, a refusal or a question; a promise between other people, as in "she\'ll call him"; a promise kept or taken back in the same breath; or anything else. Then reply exactly: Skip.',
   'Otherwise reply with exactly four lines:',
-  'The promise, as one short line of at most 10 words with a full stop. The wearer\'s own promise, or a reminder they asked for, is an instruction to them: Send Leo the deck by Friday. Someone else\'s starts with their name, or with They when no name is known, and calls the wearer you: Alex pays you back tomorrow.',
+  'The promise, as one short line of at most 10 words with a full stop. The wearer\'s own promise, or a reminder they asked for, is an instruction to them: Send Leo the deck by Friday. Someone else\'s calls the wearer you and starts with their name: Alex pays you back tomorrow. With no name said, it starts with who they are, when the line says that: Your coach sends you the plan on Monday. Otherwise it starts with They.',
   'Put in it only what was said or written: never a place, a reason or a thing nobody gave, as "Drop the keys at Kim\'s office tomorrow." for "I\'ll drop the keys off tomorrow." with nothing to say where.',
   'who: the other person, by the name said (who the wearer promised, or who promised the wearer), or who: none when nobody is named.',
   'due: when to bring it up again, as a date and time on the wearer\'s clock in the form 2026-11-27T09:00, or due: none when no time was said.',
@@ -379,8 +414,9 @@ const SYSTEM: Record<WriteJob['kind'], string> = {
   pledge: PLEDGE_SYSTEM, promises: PROMISES_SYSTEM, nudge: NUDGE_SYSTEM, confirm: CONFIRM_SYSTEM,
 };
 
-export function systemFor(kind: WriteJob['kind']): string {
-  return SYSTEM[kind];
+/** What a writer is told before its job, by the job's kind; waiting: for the inbox, the question is the lens's own, who is waiting. */
+export function systemFor(kind: WriteJob['kind'], waiting = false): string {
+  return waiting && kind === 'inbox' ? WAITING_SYSTEM : SYSTEM[kind];
 }
 
 /** A message's time as the wearer reads it: the weekday, the date and the hour in their zone, as every message a writer reads carries it. */
@@ -476,6 +512,15 @@ function numbered(messages: PromptMessage[], zone: string, from = 1): string {
 // A question the judge could not tell whose chat it is about ("What did Leo and Jonas say about Sunday?") is answered from each chat
 // with a hit: the writer answers from those the question is about and names whose message each part is, since the lens shows one.
 const SEVERAL_CHATS = 'These messages come from more than one chat. Answer from each chat the question is about, and name whose message each part of your answer comes from: only the message your from line names is shown under it.';
+
+// Read a second time beside the messages that only come near the question, the writer answered "How many people did Sophia book
+// for?" from her message on what two tickets cost: on that reading it answers only from a message about the thing asked.
+const REREAD = [
+  'These messages were read for this question once already, and no answer was found in those that match it best: the ones that only come near it are here too.',
+  'Answer only when a message is about the very thing the question asks and gives what is asked.',
+  'Never work an answer out from a message about something else, such as its price, its count or its time.',
+  'Otherwise reply exactly: Not found.',
+].join(' ');
 
 /** An ask job's chats: its own, then the others, each under its own heading, numbered on across them. */
 function askChats(job: Extract<WriteJob, { kind: 'ask' }>, zone: string): string[] {
@@ -635,6 +680,7 @@ export function userFor(job: WriteJob, zone: string): string {
       ...overheardLine(job),
       ...(job.now === undefined ? [] : [`It is now ${today(job.now, zone)}.`]),
       ...((job.more ?? []).length > 0 ? [SEVERAL_CHATS] : []),
+      ...(job.reread === true ? [REREAD] : []),
       '',
       ...askChats(job, zone),
     ].join('\n');
@@ -662,10 +708,11 @@ const EMOJI = /(?:[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indica
 
 const WRAPS: [string, string][] = [['"', '"'], ['“', '”'], ['«', '»']];
 
-/** One line, no wrapping quotes, no emoji. */
+/** One line, no wrapping quotes, no emoji, and the minus of a number written with a hyphen, as the weather data writes it: -2 °C. */
 export function clean(text: string): string {
   let out = text
     .replace(EMOJI, '')
+    .replace(/\u2212(?=\d)/gu, '-')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^(?:[:;,–]|-(?!\d))+\s*/u, '');   // what an emoji at the start leaves behind, as in "🚆: 16:42"; never a minus, as in "-1 °C"
