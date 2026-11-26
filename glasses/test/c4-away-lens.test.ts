@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { LIFE_MS, type ClientMessage, type Person, type ServerEvent } from '@fidget/shared';
 import { createController, WINDOW_MS } from '../src/controller';
 import type { PhoneState } from '../src/phone';
-import { pretextMeasure, wordsShown } from '../src/renderer';
+import type { Writer } from '../src/lane';
+import { createRenderer, pretextMeasure, wordsShown } from '../src/renderer';
 import { motionFor, screenFor } from '../src/screens';
-import type { Card } from '../src/types';
+import { SCRIPTS } from '../src/script';
+import type { Art, Card } from '../src/types';
 import { fakeClock } from './fake-clock';
 
 const anna: Person = { name: 'Anna Virtanen', network: 'whatsapp', chat: 'c-anna', others: 0 };
@@ -158,6 +160,12 @@ describe('a draft put away whose time ran out before it could come back', () => 
       ['a draft', (l) => dictated(l, CAT_SAID, mia, MIA)],
       ['a held finger', (l) => l.c.input({ t: 'hold', on: true })],
       ['the home card', (l) => l.c.input({ t: 'tap' })],
+      ['a message view he opened', (l) => {
+        l.c.event({ t: 'catch', kind: 'ask' });
+        l.c.event({ t: 'answer', text: 'By the station clock.', person: anna, source: { from: 'Anna Virtanen', network: 'whatsapp', at: '2026-11-24T15:00:00Z', text: 'By the station clock', mine: false, thread: [], hit: 0 } });
+        l.c.input({ t: 'tap' });
+        expect(l.c.card()).toMatchObject({ k: 'source' });
+      }],
       ['an answer still written', (l) => { l.c.event({ t: 'catch', kind: 'ask' }); l.c.event({ t: 'words', text: 'By the station' }); }],
     ];
     for (const [name, put] of over) {
@@ -170,6 +178,18 @@ describe('a draft put away whose time ran out before it could come back', () => 
     }
   });
 
+  it('over an answer, the lens\'s own renderer writes it into the same page: no page of its own', async () => {
+    let pages = 0;
+    const writer: Writer = { page: async () => { pages++; }, text: async () => {}, picture: async () => {} };
+    const png = () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const art: Art = { frames: () => 2, pose: png, mark: png, meter: png, blank: png };
+    const renderer = createRenderer(writer, art, pretextMeasure);
+    await renderer.show(screenFor({ k: 'answer', person: null, text: 'By the station clock, today at 17:40.', source: null, done: true }, AT));
+    expect(pages).toBe(1);
+    await renderer.show(screenFor({ k: 'gone', text: PHARMACY, why: 'lapsed', person: anna }, AT));
+    expect(pages).toBe(1);
+  });
+
   it('its line fits one row of the words by the lens\'s own measure, for every person of the sample inbox', () => {
     for (const name of ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin']) {
       const screen = screenFor({ k: 'gone', text: PHARMACY, why: 'lapsed', person: { ...anna, name } }, AT);
@@ -178,6 +198,16 @@ describe('a draft put away whose time ran out before it could come back', () => 
       expect(wordsShown(pretextMeasure, words), name).toBe(words.length);
       expect(pretextMeasure.width(words), name).toBeLessThanOrEqual(556);
     }
+  });
+});
+
+describe('the script for the pictures of drafts put away', () => {
+  it('sends twice with a tap, Anna\'s draft back between, then waits most of a draft\'s minute for the one line that says it was not sent', () => {
+    const steps = SCRIPTS.away;
+    expect(steps.filter((s) => 'tap' in s)).toHaveLength(2);
+    expect(steps.flatMap((s) => ('until' in s ? [s.until] : []))).toEqual(['draft', 'draft', 'sent', 'draft', 'sent', 'dark', 'draft', 'answer', 'gone', 'dark']);
+    expect(steps.find((s) => 'rest' in s && s.rest >= 40_000)).toBeDefined();
+    expect(steps.every((s) => !('say' in s) || (s.heard === true && s.who === 'self'))).toBe(true);
   });
 });
 

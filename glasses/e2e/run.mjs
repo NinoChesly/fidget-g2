@@ -29,7 +29,7 @@ const LATER_MS = 3500;          // and again this long after, when it is still u
 const STOP_MS = 5000;
 const NO_SENDS = new Set(['twenty', 'voice', 'today', 'anything', 'voices', 'promises']);
 // The most `sent` cards a script that sends may show: each of its sends is a tap or the wearer's own words, written into it.
-const SENDS_MOST = { shots: 1, incoming: 1, reply: 1, arrives: 2 };
+const SENDS_MOST = { shots: 1, incoming: 1, reply: 1, arrives: 2, away: 2 };
 // What a script's waiting drafts must show, in this order among its `draft waiting` card lines: each a set of the line's
 // words (answering: the message it answers above it; suggested, arrived: his, for a new message; from: where it came from).
 const DRAFTS = {

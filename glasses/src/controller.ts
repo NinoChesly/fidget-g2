@@ -875,7 +875,8 @@ export function createController(deps: ControllerDeps): Controller {
 
   /**
    * Whether the card that is up gives way to a word the server says on its own: not while a finger is held or the lens is not the
-   * app's, nor over a line, a draft, anything still being written, or a card the wearer opened himself (home, today, a promise due).
+   * app's, nor over a line, a draft, anything still being written, or a card the wearer opened himself (home, today, a message
+   * view, a promise due).
    */
   function yields(c: Card): boolean {
     if (held || !(deps.free?.() ?? true)) return false;
@@ -884,6 +885,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'draft':
       case 'home':
       case 'today':
+      case 'source':
       case 'due':
       case 'tour':
       case 'offrecord':

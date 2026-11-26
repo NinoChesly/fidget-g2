@@ -188,6 +188,20 @@ const arrives: Step[] = [
   { until: 'incoming' }, { rest: 2500 }, { swipe: true }, { until: 'dark' }, { pick: [] },
 ];
 
+// Drafts put away, heard for real on the sample inbox. Anna's draft waits, and "Ask Mia if she can feed the cat tonight." puts
+// Mia's in its place; a tap sends Mia's, and once its sent card has stood, Anna's comes back as it was, for the rest of its
+// minute: a tap sends it too. Then a draft to Leo waits most of its minute and a question takes its place: once the answer has
+// had its time, Leo's draft could come back for only a moment, so the lens says in one line that it was not sent. Two sends,
+// both on the sample inbox.
+const away: Step[] = [
+  me("Tell Anna I'm at the pharmacy."), { until: 'draft' }, { rest: 3000 },
+  me('Ask Mia if she can feed the cat tonight.'), { until: 'draft' }, { rest: 3000 },
+  { tap: true }, { until: 'sent' }, { until: 'draft' }, { rest: 3000 },
+  { tap: true }, { until: 'sent' }, { rest: 2500 }, { until: 'dark' }, { rest: DARK_REST },
+  me('Tell Leo I found his scarf.'), { until: 'draft' }, { rest: 45_000 },
+  me('What time did Jonas say to meet?'), { until: 'answer' }, { until: 'gone' }, { rest: 1500 }, { until: 'dark' },
+];
+
 /** The one more new message a script's scene needs on the sample inbox, asked for in its hello. */
 export const ARRIVALS: Record<string, Arrive> = {
   arrives: { chat: 's_leo', text: ARRIVES_LEO, afterMs: 60_000 },
@@ -605,6 +619,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   promises,
   reply,
   arrives,
+  away,
   gallery: gallery(),
 };
 
