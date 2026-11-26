@@ -9,8 +9,10 @@
  * - `mN`: N minutes before now.
  * Within one chat no two lines share a time, so paging back with `before` never skips one.
  *
- * The day's plans, Anna's evening at six and Jonas's meeting at 17:40, are always still ahead: they fall today while the
- * wearer's clock is before PLANS_TURN_HOUR, and tomorrow from then on. A line that names them is a PlannedLine.
+ * The day's plans, Anna's evening at six and Jonas's meeting at 17:40, are still ahead when the sample is made: they fall
+ * today while the wearer's clock then is before PLANS_TURN_HOUR, and tomorrow from then on. A line that names them is a
+ * PlannedLine. A renewal makes the same sample again, up to a day after it was first made, so the plans keep their day and
+ * their words while the lens is in use; once their time has come, they are past, as in a real inbox.
  */
 export type SampleLine = readonly [when: string, who: 'me' | 'them', text: string];
 
@@ -28,7 +30,10 @@ export interface SampleChat {
   readonly reply: string;   // what this person writes back, five seconds after each message the wearer sends them
 }
 
-/** The hour on the wearer's clock from which the day's plans are tomorrow's: before it, today's are at least an hour ahead. */
+/**
+ * The hour on the wearer's clock from which a sample made then has the day's plans tomorrow. Made at 16:59, his meeting
+ * at 17:40 is 41 minutes ahead and her evening at six 61.
+ */
 export const PLANS_TURN_HOUR = 17;
 
 /** The name the sample inbox gives the wearer's own messages. */

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { ServerEvent } from '@fidget/shared';
+import { readCarry, writeCarry, type Handover } from '../src/engine/carry';
 import { Session, type SessionDeps } from '../src/engine/session';
 import { createSampleInbox } from '../src/inbox/sample';
 import type { Inbox, InboxMessage } from '../src/inbox/types';
-import { NOW, fakeAnthropic, fakeClock, flush, jevFetch, recorder } from './fakes';
+import { NOW, fakeAnthropic, fakeClock, flush, jevFetch, recorder, type JevScript } from './fakes';
 
 const CHATS = ['s_mia', 's_anna', 's_sophia', 's_jonas', 's_leo', 's_sofia'];
 
@@ -80,7 +82,7 @@ const JONAS_TODAY = ['Morning, quick sync today?', 'Sure, after lunch', 'The cli
   'Please bring the blue folder with the contracts', 'Will do', 'My new desk is number 214 on the third floor', 'Nice, near the window?', 'Right by it',
   'Where should we meet before the match?', 'Meet by the station clock at 17:40', 'See you there', 'Is Leo still doing game night on Sunday? What time?'];
 
-describe('the day\'s plans, always still ahead', () => {
+describe('the day\'s plans, still ahead when the sample is made', () => {
   it('are today\'s, in their very words, at a mid-afternoon hour in any zone', async () => {
     for (const [zone, now] of [['UTC', '2026-11-24T15:00:00Z'], ['America/New_York', '2026-11-24T20:30:00Z'], ['Asia/Tokyo', '2026-11-24T05:59:00Z'], ['Etc/GMT+7', '2026-11-25T23:10:00Z']] as const) {
       const all = await chats(createSampleInbox(() => new Date(now), { zone }));
@@ -91,7 +93,7 @@ describe('the day\'s plans, always still ahead', () => {
     }
   });
 
-  it('are tomorrow\'s from 17:00 on the wearer\'s clock: her evening at six and his meeting at 17:40 are never already past', async () => {
+  it('are tomorrow\'s in a sample made from 17:00 on the wearer\'s clock: her evening at six and his meeting at 17:40 are never past when it is made', async () => {
     const at1659 = await chats(createSampleInbox(() => new Date('2026-11-24T14:59:00Z'), { zone: 'Europe/Helsinki' }));
     const at1700 = await chats(createSampleInbox(() => new Date('2026-11-24T15:00:00Z'), { zone: 'Europe/Helsinki' }));
     expect(at1659.s_anna.at(-1)?.text).toBe('Are we still on for 6 tonight?');
@@ -224,5 +226,108 @@ describe('a session\'s sample inbox', () => {
     const asked = await tapIn('Asia/Dhaka');   // six hours ahead of UTC
     expect(asked).toContain('«Are we still on for 6 tomorrow?»');
     expect(asked).not.toContain('6 tonight');
+  });
+});
+
+describe('a renewal, which makes the sample again as it was', () => {
+  const ZONE = 'Europe/Helsinki';
+  const MADE = Date.parse('2026-11-24T14:50:00Z');   // 16:50 in Helsinki: the day's plans are today's
+  const REPLY = "Yes, we're still on for 6 tonight.";
+
+  /** A sample made at 16:50 in Helsinki, all it holds then, and what it hands over once the wearer has answered Anna at 16:52. */
+  async function answered() {
+    let t = MADE;
+    const inbox = createSampleInbox(() => new Date(t), { zone: ZONE });
+    const before = await chats(inbox);
+    t += 2 * 60_000;
+    await inbox.send('s_anna', REPLY, 'k1');
+    return { before, carried: inbox.handover!() };
+  }
+
+  it('hands over when and in which zone it was made', async () => {
+    expect((await answered()).carried.made).toEqual({ at: MADE, zone: ZONE });
+    expect(createSampleInbox(() => NOW).handover!().made).toEqual({ at: NOW.getTime(), zone: 'UTC' });
+    expect(createSampleInbox(() => NOW, { zone: 'Mars/Olympus_Mons' }).handover!().made).toEqual({ at: NOW.getTime(), zone: 'UTC' });
+  });
+
+  it('keeps every message, its words and its time, under what the session before gained, at any hour the renewal comes', async () => {
+    const { before, carried } = await answered();
+    // 17:02 (past the hour from which a new sample's plans are tomorrow's), 18:50 (past both plans), 00:30 and 16:49 the next day
+    for (const later of ['2026-11-24T15:02:00Z', '2026-11-24T16:50:00Z', '2026-11-24T22:30:00Z', '2026-11-25T14:49:00Z']) {
+      const renewed = await chats(createSampleInbox(() => new Date(later), { zone: ZONE, arrived: true, added: carried.added, ...(carried.made ? { made: carried.made } : {}) }));
+      for (const chat of CHATS) expect(renewed[chat].slice(0, before[chat].length), `${later} ${chat}`).toEqual(before[chat]);
+      expect(texts(renewed.s_anna).slice(-2), later).toEqual(['Are we still on for 6 tonight?', REPLY]);
+      expect(renewed.s_anna).toHaveLength(before.s_anna.length + 1);
+      expect(texts(renewed.s_jonas), later).toEqual(JONAS_TODAY);
+    }
+  });
+
+  it('is made in the zone it was first made in, whatever zone the renewal\'s hello gives', async () => {
+    const { before, carried } = await answered();
+    const renewed = createSampleInbox(() => new Date('2026-11-24T15:02:00Z'), { zone: 'America/New_York', ...(carried.made ? { made: carried.made } : {}) });
+    expect(await chats(renewed)).toEqual(before);
+    expect(renewed.handover!().made).toEqual({ at: MADE, zone: ZONE });
+  });
+
+  it('is never made after now, whatever it is told', async () => {
+    const now = () => new Date('2026-11-24T15:02:00Z');
+    const fresh = await chats(createSampleInbox(now, { zone: ZONE }));
+    expect(await chats(createSampleInbox(now, { zone: ZONE, made: { at: now().getTime() + 3_600_000, zone: ZONE } }))).toEqual(fresh);
+    expect(await chats(createSampleInbox(now, { zone: ZONE, made: { at: Number.NaN, zone: ZONE } }))).toEqual(fresh);
+  });
+
+  it('goes through the carry on the clock of the session that reads it, always, and one that cannot be trusted is left out', () => {
+    const T = MADE + 125_000;   // the renew, once her reply to the answer has come
+    const made = { at: MADE, zone: ZONE };
+    const only: Handover = { talk: [], before: null, lens: null, shown: null, came: null, sample: { added: [], arrived: false, made } };
+    const raw = writeCarry(only, T);
+    expect(raw).not.toBeNull();                                                              // nothing else to carry, and still this
+    expect(readCarry(raw!, T + 600_000).sample).toEqual({ added: [], arrived: false, made });   // ten minutes on the way
+    const w = JSON.parse(raw!) as { sample: Record<string, unknown> };
+    const bad = [{ ago: -1, zone: ZONE }, { ago: 1.5, zone: ZONE }, { ago: '60', zone: ZONE }, { ago: 86_400_001, zone: ZONE }, { ago: 60, zone: '' },
+      { ago: 60, zone: 'x'.repeat(65) }, { ago: 60, zone: 42 }, { ago: 60 }, 'yesterday', null];
+    for (const b of bad) expect(readCarry(JSON.stringify({ ...w, sample: { ...w.sample, made: b } }), T).sample, JSON.stringify(b)).toEqual({ added: [], arrived: false });
+  });
+
+  it('reaches the next session through the app: after a renewal at 17:02, the writer reads in Anna\'s chat what it read before, and the answer under it', async () => {
+    const clock = fakeClock(new Date(MADE));
+    const script: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' } };
+    const fetch = jevFetch(script);
+    const anthropic = fakeAnthropic([{ words: [REPLY] }, { words: ['She asks if you are still on for six tonight.'] }]);
+    let n = 0;
+    function open(callBudget: number): { session: Session; events: ServerEvent[] } {
+      const { events, emit } = recorder();
+      const deps: SessionDeps = {
+        anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear, newId: () => `d${++n}`,
+        sampleOff: false, callBudget, hedgeMs: 60_000, jevAllowed: async () => true,
+        connect: async () => { throw new Error('no speech in this test'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+      };
+      return { session: new Session(deps), events };
+    }
+    const hello = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: ZONE, picked: [] };
+    const one = open(1);
+    await one.session.onText(JSON.stringify(hello));
+    await clock.advance(2 * 60_000);                                                    // 16:52
+    await one.session.onText(JSON.stringify({ t: 'say', text: 'Tell Anna yes.' }));
+    const draft = one.events.find((e): e is Extract<ServerEvent, { t: 'draft' }> => e.t === 'draft');
+    expect(draft).toMatchObject({ text: REPLY, person: { chat: 's_anna' } });
+    await one.session.onText(JSON.stringify({ t: 'send', draft: draft!.id }));
+    await clock.advance(5_000);                                                         // her answer comes: the session asks for a new one
+    const renew = one.events.find((e): e is Extract<ServerEvent, { t: 'renew' }> => e.t === 'renew');
+    expect(renew?.carry).toEqual(expect.any(String));
+    one.session.close();
+    await clock.advance(10 * 60_000 - 5_000);                                            // 17:02
+    const two = open(1_000);
+    await two.session.onText(JSON.stringify({ ...hello, carry: renew!.carry }));
+    script.judge = { for_fidget: 0.97, verb: 'ask', person: 's_anna' };
+    script.scan = { [REPLY]: 0.9 };                                                     // the writer gets the answer and the message before it
+    const calls = anthropic.calls.length;
+    await two.session.onText(JSON.stringify({ t: 'say', text: 'What did Anna say?' }));
+    await flush();
+    expect(anthropic.calls).toHaveLength(calls + 1);
+    const asked = JSON.stringify(anthropic.calls.at(-1));
+    expect(asked).toContain('«Anna Virtanen», Tue, 24 Nov 2026, 16:25: «Are we still on for 6 tonight?»');
+    expect(asked).toContain(`The wearer, Tue, 24 Nov 2026, 16:52: «${REPLY}»`);
+    expect(asked).not.toContain('6 tomorrow');
   });
 });

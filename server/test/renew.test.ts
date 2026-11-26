@@ -198,8 +198,9 @@ describe('a renewal the wearer never sees', () => {
     await r.first.session.onText(JSON.stringify({ t: 'record', off: true }));
     expect(of(r.first.events, 'renew')).toEqual([]);
     await r.first.session.onText(say('What time is it in Tokyo?'));
-    expect(r.carry()).toBeUndefined();
-    expect(r.first.events.at(-1)).toEqual({ t: 'renew' });
+    // what goes on is only the sample inbox's own: when and in which zone it was made
+    expect(JSON.parse(r.carry()!)).toMatchObject({ talk: [], before: null, lens: null, card: null, sample: { added: [], arrived: false, made: { zone: 'UTC' } } });
+    expect(r.first.events.at(-1)).toMatchObject({ t: 'renew' });
   });
 
   it('drops carried lines in another voice when the new session hears only the wearer', async () => {

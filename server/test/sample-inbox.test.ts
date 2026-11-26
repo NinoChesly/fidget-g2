@@ -175,7 +175,8 @@ describe('the sample inbox, alive', () => {
 
   it('hands over the messages it gained, whether Mia\'s first new one has come, and whether a reply is still owed', async () => {
     const inbox = createSampleInbox(now);
-    expect(inbox.handover!()).toEqual({ added: [], arrived: false });
+    const made = { at: now().getTime(), zone: 'UTC' };   // when and in which zone it was made, so a renewal makes it the same
+    expect(inbox.handover!()).toEqual({ added: [], arrived: false, made });
     const w = fakeLife();
     inbox.watch(() => {}, w.life);
     await inbox.send('s_anna', 'See you at six', 'k1');
@@ -188,6 +189,7 @@ describe('the sample inbox, alive', () => {
         { chat: 's_anna', mine: false, text: "Perfect, see you at six. I'll bring your charger back tomorrow.", at: now().getTime() + 1 },
       ],
       arrived: false,
+      made,
     });
     await w.advance(15_000);
     expect(inbox.handover!().arrived).toBe(true);

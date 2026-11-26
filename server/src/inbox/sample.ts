@@ -1,5 +1,5 @@
 import { ME, PLANS_TURN_HOUR, SAMPLE_ARRIVAL, SAMPLE_CHATS, type PlannedLine, type SampleLine } from './sample-data';
-import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxMessage, type InboxPerson, type WatchLife } from './types';
+import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxMessage, type InboxPerson, type Made, type WatchLife } from './types';
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -124,10 +124,14 @@ interface Chat { person: Omit<InboxPerson, 'lastAt' | 'unread'>; messages: Inbox
  * `added`: the messages a session before gained, handed over at its renewal: they are the newest of their chats, answered by nobody.
  * `arrive`: one more new message, asked for on hello by a script or the bench: from that chat, that long after the watch starts.
  * `zone`: the wearer's zone, from the hello: a line's day and clock time are the wearer's (UTC when left out or not a zone).
+ * `made`: when, and in which zone, the sample of the session before was made, handed over at its renewal. This one is made
+ *   at that instant in that zone, never after now, so it holds the very same messages: a renewal changes neither the words
+ *   nor the time of any of them, whatever the hour by then.
  */
-export function createSampleInbox(now: () => Date, opts: { arrived?: boolean; added?: Added[]; arrive?: Arrive; zone?: string } = {}): Inbox {
-  const made = now();
-  const zone = knownZone(opts.zone);
+export function createSampleInbox(now: () => Date, opts: { arrived?: boolean; added?: Added[]; arrive?: Arrive; zone?: string; made?: Made } = {}): Inbox {
+  const fresh = now().getTime();
+  const made = new Date(opts.made && Number.isFinite(opts.made.at) ? Math.min(opts.made.at, fresh) : fresh);
+  const zone = knownZone(opts.made?.zone ?? opts.zone);
   const chats = new Map<string, Chat>();
   for (const c of SAMPLE_CHATS) {
     const lines = c.lines.map((entry) => lineOf(entry, made, zone));
@@ -264,7 +268,7 @@ export function createSampleInbox(now: () => Date, opts: { arrived?: boolean; ad
     },
 
     handover() {
-      return { added: gained.map((m) => ({ ...m })), arrived };
+      return { added: gained.map((m) => ({ ...m })), arrived, made: { at: made.getTime(), zone } };
     },
 
     owes() {
