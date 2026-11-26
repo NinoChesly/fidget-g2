@@ -25,10 +25,40 @@ function firstWord(name: string): string {
   return name.trim().split(/\s+/)[0] ?? '';
 }
 
-/** The inbox's person a name means, matched as a tell matches one: the known names it sounds like, the most recent chat first. */
-export async function personFor(inbox: Inbox, names: string[], name: string): Promise<InboxPerson | null> {
-  for (const full of candidateNames(name, names)) {
-    const found = (await inbox.people(firstWord(full))).find((p) => p.name === full);
+/** A name's words as two names are compared: accents dropped, in lower case. */
+function wordsOf(name: string): string[] {
+  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+}
+
+/**
+ * How closely a known name is the one written: 3 when it is written whole, 2 when the first word written is its first name, 1 when
+ * another word written, of three letters or more, is one of its words, 0 when it only sounds like it.
+ */
+function closeness(known: string, written: string[]): number {
+  const words = wordsOf(known);
+  if (words.join(' ') === written.join(' ')) return 3;
+  if (words[0] === written[0]) return 2;
+  return written.some((w) => w.length >= 3 && words.includes(w)) ? 1 : 0;
+}
+
+/**
+ * The inbox's person a name the promise writer wrote is, among the known names: those of `names` and the message's own person `own`.
+ * A known name written so (whole, by its first name or by another of its words) or that sounds like it, as a tell matches a name, may
+ * be it: the most closely written first, then `own`, then the most recent chat. So a sound-alike earlier in `names` never comes before
+ * the name as written: "Sofia" finds Sofia Marin, and a Sophia only when the writer wrote one.
+ */
+export async function personFor(inbox: Inbox, names: string[], name: string, own: InboxPerson | null = null): Promise<InboxPerson | null> {
+  const written = wordsOf(name);
+  if (written.length === 0) return null;
+  const known = own && !names.includes(own.name) ? [own.name, ...names] : names;
+  const alike = new Set(candidateNames(name, known));
+  const ranked = known
+    .map((full, i) => ({ full, i, close: closeness(full, written), isOwn: own !== null && full === own.name }))
+    .filter((c) => c.close > 0 || alike.has(c.full))
+    .sort((a, b) => b.close - a.close || Number(b.isOwn) - Number(a.isOwn) || a.i - b.i);
+  for (const c of ranked) {
+    if (c.isOwn && own) return own;
+    const found = (await inbox.people(firstWord(c.full))).find((p) => p.name === c.full);
     if (found) return found;
   }
   return null;
@@ -64,10 +94,10 @@ export async function makePledge(d: KeepDeps, raw: string, src: Source, again: A
   if (!r) return null;
   const owed = r.owed === 'wearer';   // the writer's own line, never the first word of the promise (last-rules)
   if (!src.wearer && !owed) return null;
-  // Whether a promise in a message is with that message's person is the writer's own reading too: its who: line says them. Anyone
-  // else it names is looked up by that name.
+  // Whether a promise in a message is with that message's person is the writer's own reading too: its who: line says them, or
+  // gives their name. Any name it gives is looked up as it is written, the message's person among the known names.
   const sameChat = src.other !== null && r.who !== null && /^them$/i.test(r.who);
-  const person = sameChat ? src.other : r.who === null ? null : await personFor(d.inbox, d.names, r.who);
+  const person = sameChat ? src.other : r.who === null ? null : await personFor(d.inbox, d.names, r.who, src.other);
   const name = sameChat && src.other ? firstWord(src.other.name) : r.who;
   const pledge: Pledge = {
     id: d.newId(), text: r.text, mine: src.wearer && !owed, name, person: person ? wirePerson(person) : null, due: r.due,

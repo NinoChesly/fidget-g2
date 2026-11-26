@@ -1,10 +1,12 @@
-// Sources and routing by the models' reading: the message under the tap is the one the writer names on its from: line, and
-// where a question goes is the judge's reading. No match of a name in anyone's words, the writer's own included, decides either.
+// The message under the tap is the one the writer names on its from: line, where a question goes is the judge's reading, and the
+// person a promise is with is the promise writer's own who: line. No match of a name in anyone's words, the writer's own included,
+// decides any of them; a name the promise writer wrote is only looked up.
 
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent, Source } from '@fidget/shared';
-import { makePledge } from '../src/engine/keep';
+import { makePledge, personFor } from '../src/engine/keep';
 import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import type { Inbox, InboxPerson } from '../src/inbox/types';
 import { createWriter, type HeadKey } from '../src/writer/claude';
 import { systemFor, userFor, type WriteJob } from '../src/writer/prompts';
 import { claudeStreams, wrote, type ClaudeScript } from './fake-stream';
@@ -205,6 +207,98 @@ describe('whether a promise in a message is with that message\'s person is the p
     expect(userFor(job('sent'), 'UTC')).toContain(line);
     expect(userFor(job('message'), 'UTC')).toContain(line);
     expect(userFor(job('talk'), 'UTC')).not.toContain('who: them');
+  });
+});
+
+// ---- the person a name on the who: line is ----
+
+describe('the person a promise\'s who: line names is the known name written so, before any that only sounds like it', () => {
+  const at = new Date('2026-11-24T16:00:00Z');
+  /** The sample's names with Sofia Marin before Sophia Lind: a lookup must not depend on which of the two comes first. */
+  const SOFIA_FIRST = ['Mia Korhonen', 'Anna Virtanen', 'Sofia Marin', 'Jonas Berg', 'Leo Salminen', 'Sophia Lind'];
+  const ORDERS = [NAMES, SOFIA_FIRST];
+  async function kept(raw: string, from: 'sent' | 'message' | 'talk', chat: string | null, names: string[] = NAMES) {
+    const r = rig({});
+    const other = chat === null ? null : (await r.deps.inbox.recent(6)).find((p) => p.chat === chat)!;
+    let n = 0;
+    const deps = { ...r.deps, names, newId: () => `p${++n}`, open: () => [] };
+    return makePledge(deps, raw, { from, wearer: from !== 'message', other, at }, Promise.resolve(new Set<string>()));
+  }
+
+  it('keeps a promise that names Sofia on her chat in Sophia\'s chat, and the other way round, whichever comes first in the names', async () => {
+    for (const names of ORDERS) {
+      const order = names.join(', ');
+      expect(await kept('Send Sofia the slides tomorrow.\nwho: Sofia Marin\ndue: none\nowed: them', 'sent', 's_sophia', names), order)
+        .toMatchObject({ name: 'Sofia Marin', person: { chat: 's_sofia' } });
+      expect(await kept('Sofia sends you the report on Monday.\nwho: Sofia\ndue: none\nowed: wearer', 'message', 's_sophia', names), order)
+        .toMatchObject({ name: 'Sofia', person: { chat: 's_sofia' } });
+      expect(await kept('Send Sophia the photos tomorrow.\nwho: Sophia\ndue: none\nowed: them', 'sent', 's_sofia', names), order)
+        .toMatchObject({ name: 'Sophia', person: { chat: 's_sophia' } });
+      expect(await kept('Sophia brings the cake on Saturday.\nwho: Sophia Lind\ndue: none\nowed: wearer', 'message', 's_sofia', names), order)
+        .toMatchObject({ name: 'Sophia Lind', person: { chat: 's_sophia' } });
+    }
+  });
+
+  it('keeps a promise with the message\'s own person on their chat when the writer writes their name instead of them', async () => {
+    for (const names of ORDERS) {
+      const order = names.join(', ');
+      expect(await kept('Send Sofia the report on Monday.\nwho: Sofia Marin\ndue: none\nowed: them', 'sent', 's_sofia', names), order)
+        .toMatchObject({ name: 'Sofia Marin', person: { chat: 's_sofia' } });
+      expect(await kept('Sofia sends you the slides tomorrow.\nwho: Sofia\ndue: none\nowed: wearer', 'message', 's_sofia', names), order)
+        .toMatchObject({ person: { chat: 's_sofia' } });
+      expect(await kept('Sophia sends you the photos tomorrow.\nwho: Sophia Lind\ndue: none\nowed: wearer', 'message', 's_sophia', names), order)
+        .toMatchObject({ person: { chat: 's_sophia' } });
+    }
+    expect(await kept('Send Mia the photos tomorrow.\nwho: Mia Korhonen\ndue: none\nowed: them', 'sent', 's_mia')).toMatchObject({ person: { chat: 's_mia' } });
+  });
+
+  it('keeps the message\'s own person written by name on their chat even when the names the session holds leave them out', async () => {
+    const withoutSofia = NAMES.filter((n) => n !== 'Sofia Marin');
+    expect(await kept('Send Sofia the report on Monday.\nwho: Sofia Marin\ndue: none\nowed: them', 'sent', 's_sofia', withoutSofia))
+      .toMatchObject({ person: { chat: 's_sofia' } });
+    expect(await kept('Leo drops off your drill on Friday.\nwho: Leo Salminen\ndue: none\nowed: wearer', 'message', 's_leo', ['Mia Korhonen', 'Anna Virtanen']))
+      .toMatchObject({ person: { chat: 's_leo' } });
+  });
+
+  it('takes the message\'s own person first among names written as closely, as a misspelling of either namesake', async () => {
+    for (const names of ORDERS) {
+      const order = names.join(', ');
+      expect(await kept('Sofia sends you the slides tomorrow.\nwho: Sofhia\ndue: none\nowed: wearer', 'message', 's_sofia', names), order)
+        .toMatchObject({ person: { chat: 's_sofia' } });
+      expect(await kept('Sophia sends you the photos tomorrow.\nwho: Sofhia\ndue: none\nowed: wearer', 'message', 's_sophia', names), order)
+        .toMatchObject({ person: { chat: 's_sophia' } });
+    }
+  });
+
+  it('keeps a promise heard in the talk on the chat of the namesake it names, whichever comes first in the names', async () => {
+    for (const names of ORDERS) {
+      const order = names.join(', ');
+      expect(await kept('Send Sofia the slides tomorrow.\nwho: Sofia\ndue: none\nowed: them', 'talk', null, names), order)
+        .toMatchObject({ name: 'Sofia', person: { chat: 's_sofia' } });
+      expect(await kept('Text Sophia the address in an hour.\nwho: Sophia\ndue: none\nowed: them', 'talk', null, names), order)
+        .toMatchObject({ name: 'Sophia', person: { chat: 's_sophia' } });
+      expect(await kept('Bring Sophia the folder on Thursday.\nwho: Sophia Lind\ndue: none\nowed: them', 'talk', null, names), order)
+        .toMatchObject({ person: { chat: 's_sophia' } });
+      expect(await kept('Aunt Sofia sends you the recipe tomorrow.\nwho: Aunt Sofia\ndue: none\nowed: wearer', 'talk', null, names), order)
+        .toMatchObject({ person: { chat: 's_sofia' } });
+      expect(await kept('Aunt Sophia sends you the recipe tomorrow.\nwho: Aunt Sophia\ndue: none\nowed: wearer', 'talk', null, names), order)
+        .toMatchObject({ person: { chat: 's_sophia' } });
+    }
+  });
+
+  it('still finds a name written as it sounds when no known name is written so, and keeps one the inbox does not have with no person', async () => {
+    expect(await kept('Send Sofi the slides tomorrow.\nwho: Sofi\ndue: none\nowed: them', 'talk', null)).toMatchObject({ person: { chat: 's_sofia' } });
+    expect(await kept('Text Sophie the address.\nwho: Sophie\ndue: none\nowed: them', 'talk', null)).toMatchObject({ person: { chat: 's_sophia' } });
+    expect(await kept('Pay Leo back on Friday.\nwho: leo\ndue: none\nowed: them', 'talk', null)).toMatchObject({ person: { chat: 's_leo' } });
+    expect(await kept('Alex pays you back tomorrow.\nwho: Alex\ndue: none\nowed: wearer', 'talk', null)).toMatchObject({ name: 'Alex', person: null });
+  });
+
+  it('never takes a known name for a word of under three letters it shares with the name written', async () => {
+    const mia: InboxPerson = { name: 'Mia Li', network: 'telegram', chat: 'c_mia', lastAt: null, unread: 0 };
+    const inbox = { people: async (q: string) => (mia.name.toLowerCase().startsWith(q.toLowerCase()) ? [mia] : []) } as unknown as Inbox;
+    expect(await personFor(inbox, [mia.name], 'Jo Li')).toBeNull();
+    expect(await personFor(inbox, [mia.name], 'Mia')).toBe(mia);
+    expect(await personFor(inbox, [mia.name], 'Mia Li')).toBe(mia);
   });
 });
 
