@@ -252,7 +252,7 @@ describe('one more message the judge read, when confirm gives no answer: its wor
       expect(r.events, line).toEqual([]);
       await r.clock.advance(1);
       expect(kinds(r.events), line).toEqual(at5);
-      await r.clock.advance(1_500);
+      await r.clock.advance(6_500 - CONFIRM_MS);   // the slow writer's first words come at 6 s
       expect(kinds(r.events), line).toEqual(at6);
       expect(end, line).toBeNull();
       await r.clock.advance(3_000);

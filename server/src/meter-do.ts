@@ -16,12 +16,12 @@ export class MeterDO extends DurableObject<Env> {
     this.core = new MeterCore({
       opensPerMinute: numberVar(env.OPENS_PER_MINUTE, 60),
       sessionsPerAddress: numberVar(env.OPEN_SESSIONS_PER_ADDRESS, 6),
-      jevPerDay: numberVar(env.JEV_SAMPLE_TOKENS_PER_DAY, 25_000_000),
-      jevPerAddress: numberVar(env.JEV_SAMPLE_TOKENS_PER_ADDRESS, 5_000_000),
-      audioPerAddress: numberVar(env.SAMPLE_AUDIO_SECS_PER_ADDRESS, 10_800),
-      audioPerDay: numberVar(env.SAMPLE_AUDIO_SECS_PER_DAY, 360_000),
-      claudePerDay: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_DAY, 25_000_000),
-      claudePerAddress: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS, 5_000_000),
+      jevPerDay: numberVar(env.JEV_SAMPLE_TOKENS_PER_DAY, 1_000_000_000_000),
+      jevPerAddress: numberVar(env.JEV_SAMPLE_TOKENS_PER_ADDRESS, 1_000_000_000_000),
+      audioPerAddress: numberVar(env.SAMPLE_AUDIO_SECS_PER_ADDRESS, 1_000_000_000_000),
+      audioPerDay: numberVar(env.SAMPLE_AUDIO_SECS_PER_DAY, 1_000_000_000_000),
+      claudePerDay: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_DAY, 1_000_000_000_000),
+      claudePerAddress: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS, 1_000_000_000_000),
     });
     const sql = ctx.storage.sql;
     for (const spend of SPENDS) sql.exec(`CREATE TABLE IF NOT EXISTS ${spend} (day TEXT PRIMARY KEY, total INTEGER NOT NULL)`);

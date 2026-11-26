@@ -28,19 +28,14 @@
     // The most sessions one address may hold open at once, in either mode: a lens holds one, and two for a moment while it
     // renews; the bench's --parallel 4 fits too, though under wrangler dev every session comes from one address.
     "OPEN_SESSIONS_PER_ADDRESS": "6",
-    // The Jev tokens the sample inbox may spend in one UTC day: from one address (5 million, about 1,800 judged lines), and
-    // from everyone together (25 million). Past either, the session ends as the sample inbox resting. An IPv6 address counts
-    // by its /64 here and in every cap by address. Under wrangler dev every session comes from 127.0.0.1, this machine: it
-    // takes no share of a day (nor of the writer's or of audio), so a dev server keeps the day's totals alone.
-    "JEV_SAMPLE_TOKENS_PER_ADDRESS": "5000000",
-    "JEV_SAMPLE_TOKENS_PER_DAY": "25000000",
-    // The tokens the sample inbox's writer (Claude) may spend in one UTC day, an output token counted as five as it is priced:
-    // from one address (5 million), and from everyone together (25 million), as for Jev. On the bench a judged line cost the
-    // writer 0.8 to 1.6 thousand of these and the judge 2.7 to 2.9 thousand, so in real use Jev's caps come first. Each
-    // request is told to the meter once it is over, never waited for. Past either cap, the session ends as the sample inbox
-    // resting.
-    "CLAUDE_SAMPLE_TOKENS_PER_DAY": "25000000",
-    "CLAUDE_SAMPLE_TOKENS_PER_ADDRESS": "5000000",
+    // The sample inbox's daily caps, by address (an IPv6 address by its /64) and for everyone together: Jev's tokens, the
+    // writer's tokens (an output token counted as five, as it is priced) and the seconds of sound sent to speech to text.
+    // The hosted app runs with no cap: each is set far above any use, and the meter only counts. A server that wants one sets
+    // a number here; past it, the session ends as the sample inbox resting.
+    "JEV_SAMPLE_TOKENS_PER_ADDRESS": "1000000000000",
+    "JEV_SAMPLE_TOKENS_PER_DAY": "1000000000000",
+    "CLAUDE_SAMPLE_TOKENS_PER_DAY": "1000000000000",
+    "CLAUDE_SAMPLE_TOKENS_PER_ADDRESS": "1000000000000",
     // The most writer requests one session may start, hedges included, in either mode: far above what a sample session uses
     // (the bench's most was 11). Past it, a sample session ends as the sample inbox resting. On the wearer's own key each new
     // message from a picked chat starts two or three requests, so a busy inbox can reach it: past it, that session asks to be
@@ -53,10 +48,8 @@
     // and lets the old one go. Nothing is refused meanwhile. Past it the server closes the socket, so a client that never
     // renews keeps no session for ever.
     "RENEW_GRACE_SECS": "45",
-    // Seconds of the sample inbox's audio that go to speech to text in one UTC day: from one address (3 hours),
-    // and from everyone together (100 hours). Past either, the session ends as the sample inbox resting.
-    "SAMPLE_AUDIO_SECS_PER_ADDRESS": "10800",
-    "SAMPLE_AUDIO_SECS_PER_DAY": "360000",
+    "SAMPLE_AUDIO_SECS_PER_ADDRESS": "1000000000000",
+    "SAMPLE_AUDIO_SECS_PER_DAY": "1000000000000",
     "STT_STRATEGY": "vad",
     "STT_MODEL": "scribe_v2_realtime",
     "STT_SILENCE_SECS": "0.3",
