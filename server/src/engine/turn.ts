@@ -249,6 +249,7 @@ export class Turn {
   private holding = false;                                 // nothing goes out until the writer has begun: then the card comes whole
   private lastAnswer: Before | null = null;
   private changing: string | null = null;                  // the draft that waits, which this line changes
+  private redirecting: string | null = null;               // the draft that waits, which this line has written to someone else instead
   private confirming = false;                              // confirm is deciding what this line does with the draft that waits
   private talkJust: TalkLine[] = [];                       // the heard lines just before this one, for a question that points at them
   private keeping: 'quiet' | 'card' | 'silent' | null = null;   // the line is a promise: overheard, asked for, or kept with no card
@@ -606,7 +607,11 @@ export class Turn {
     const reply = act.act === 'tell' && act.reply === true ? around.incoming?.person ?? around.arrival?.person ?? null
       : act.act === 'tell' && act.edit === true ? around.draft?.person ?? null : null;
     if (act.act === 'tell' && act.edit === true) this.changing = around.draft?.text ?? null;
-    const person = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
+    // The same message for someone else: the person the judge picked, when it is not the one the draft is written to.
+    const redirect = act.act === 'tell' && act.redirect === true;
+    if (redirect) this.redirecting = around.draft?.text ?? null;
+    const elsewhere = chosen !== null && chosen.chat !== around.draft?.person.chat ? chosen : null;
+    const person = redirect ? elsewhere : reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
     // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox.
     if (this.about === 'summary' && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
     if (this.about === 'inbox') return this.inbox();
@@ -661,8 +666,8 @@ export class Turn {
 
   /**
    * What the wearer's line does with the draft that waits, read by the large model with the draft, the talk of the last 90
-   * seconds by voice and the time: send it, drop it, ask (it may mean either), change what it says, or leave it. A failed answer,
-   * or one later than CONFIRM_MS, leaves it.
+   * seconds by voice and the time: send it, drop it, ask (it may mean either), change what it says, have it go to someone else
+   * instead, or leave it. A failed answer, or one later than CONFIRM_MS, leaves it.
    */
   private async confirm(around: Around): Promise<NonNullable<Signals['followup']>> {
     const draft = around.draft;
@@ -687,7 +692,7 @@ export class Turn {
       ]);
       if (!result || !result.ok) return 'leave';
       const word = result.text.trim().toLowerCase().replace(/[^\p{L}]/gu, '');
-      return word === 'send' || word === 'drop' || word === 'ask' || word === 'change' ? word : 'leave';
+      return word === 'send' || word === 'drop' || word === 'ask' || word === 'change' || word === 'redirect' ? word : 'leave';
     } finally {
       this.confirming = false;
       cancel();
@@ -887,14 +892,15 @@ export class Turn {
     this.emit({ t: 'step', step: 'writing' });
     const reading = kept(this.reads.get(person.chat) ?? this.deps.inbox.messages(person.chat, WRITER_READ));
     // The judge read whether the line asks him to reply and leaves what to say to him ("Reply to Mia.", "Get back to Sophia.").
-    if (this.changing === null && this.openReply >= READS.open_reply) return this.suggest(person, await reading);
+    if (this.changing === null && this.redirecting === null && this.openReply >= READS.open_reply) return this.suggest(person, await reading);
     // The chat is read beside the writer: a read later than READ_WAIT_MS leaves the message without it, and so answering nothing.
     const read = await this.inTime(reading, READ_WAIT_MS);
     this.check();
     this.shownChat = read ? writerChat(read, this.deps.now()) : [];
     const talk = this.talkHeard.length === 0 ? {} : { talk: this.promptTalk(this.talkHeard) };
+    // A message for someone else instead is the draft that waited, written to them: its words are what the wearer said.
     const job: Extract<WriteJob, { kind: 'tell' }> = {
-      kind: 'tell', said: this.asked, to: person.name, network: person.network, chat: this.shownChat.map(prompt), ...talk, ...this.around(person),
+      kind: 'tell', said: this.redirecting ?? this.asked, to: person.name, network: person.network, chat: this.shownChat.map(prompt), ...talk, ...this.around(person),
     };
     if (this.changing !== null) return this.change(person, { ...job, draft: this.changing }, this.changing);
     const result = await this.write(job, this.hooks());

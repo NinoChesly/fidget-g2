@@ -41,7 +41,7 @@ export type WriteJob =
   | { kind: 'pledge'; said: string; voice: 'wearer' | 'other'; from: 'talk' | 'sent' | 'message'; to: string | null; talk: PromptTalk[]; now: string; names: string[]; tie?: true }
   | { kind: 'promises'; question: string; now: string; open: PromptPledge[] }                     // a question about the open promises
   | { kind: 'nudge'; to: string; network: string; promise: string; said: string; now: string; recent: PromptMessage[] }   // asks for what was promised
-  // While a draft waits: what the wearer's line does with it, Send., Drop., Ask., Change. or Leave. talk: the last 90 seconds before it, oldest first.
+  // While a draft waits: what the wearer's line does with it, Send., Drop., Ask., Change., Redirect. or Leave. talk: the last 90 seconds before it, oldest first.
   | { kind: 'confirm'; said: string; to: string; network: string; draft: string; talk: PromptHeard[]; now: string };
 
 const QUOTE_RULE =
@@ -313,15 +313,16 @@ const NUDGE_SYSTEM = [
 // Asked only after the judge's screen passed. It decides by what the line means, with the talk in front of it, never by its words.
 const CONFIRM_SYSTEM = [
   'A message the wearer of smart glasses had their assistant write waits on their lens, not sent yet. The wearer just said one more line out loud, maybe with people around them. You decide what that line does with the waiting message.',
-  'Reply with exactly one of: Send. Drop. Ask. Change. Leave.',
-  'Send. when the wearer is telling the assistant to send this message now, as it is, in any words: a go-ahead, an approval or a yes meant for the assistant, however short.',
+  'Reply with exactly one of: Send. Drop. Ask. Change. Redirect. Leave.',
+  'Send. when the wearer is telling the assistant to send this message now, as it is, to the person it is written to, in any words: a go-ahead, an approval or a yes meant for the assistant, however short.',
   'Drop. when the wearer is taking this message back, so that it is not sent, in any words.',
   'Ask. only when the wearer is plainly speaking to the assistant about this message, and the line could as well mean send it as drop it, so that a person who heard it could not tell which. When one reading is clearly likelier, give that one instead.',
   'Change. when the wearer is telling the assistant to change what this message says, in any words, however short: another number, time, day or word in it, something to add or to leave out, or the same message shorter or warmer, as in "Twelve, not ten", "Put in that I have the keys" or "Leave work out of it".',
-  'Leave. for everything else, and whenever it is not clear that the wearer is speaking to the assistant about this message: an answer or a remark to someone with them, a question, a new message to write, sending it later or to someone else, or what someone said.',
+  'Redirect. when the wearer wants this same message to go to someone else instead of the person it is written to, not as well, in any words, as in "That one is for Kim" or "Give it to Kim, not Ben".',
+  'Leave. for everything else, and whenever it is not clear that the wearer is speaking to the assistant about this message: an answer or a remark to someone with them, a question, a new message to write, sending it later or to someone as well, or what someone said.',
   'Read the line in the talk: just after someone else asked or offered the wearer something, a short answer is most likely theirs. With nothing said since the message was asked for, a short line is most likely about it.',
   QUOTE_RULE,
-  'Reply with Send., Drop., Ask., Change. or Leave. only.',
+  'Reply with Send., Drop., Ask., Change., Redirect. or Leave. only.',
 ].join('\n');
 
 /** The one tool a message's writer has: today's search of one other chat of the wearer's, by the inbox's own lookup of the name. */

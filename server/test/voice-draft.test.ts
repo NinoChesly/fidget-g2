@@ -103,9 +103,9 @@ describe('a change confirm reads: "Make it twenty."', () => {
 
   it('confirm is told it may say Change., for a change in any words, and the rest of what it may say stands', () => {
     const s = systemFor('confirm');
-    expect(s).toContain('Reply with exactly one of: Send. Drop. Ask. Change. Leave.');
+    expect(s).toMatch(/Reply with exactly one of: Send\. Drop\. Ask\. Change\. .*Leave\./u);
     expect(s).toContain('Change. when the wearer is telling the assistant to change what this message says, in any words, however short');
-    expect(s).toContain('Reply with Send., Drop., Ask., Change. or Leave. only.');
+    expect(s).toMatch(/Reply with Send\., Drop\., Ask\., Change\., .*or Leave\. only\./u);
     expect(s).not.toContain('a change to it, or what someone said');
   });
 });
@@ -220,5 +220,86 @@ describe('the draft that waits, when a change comes to nothing', () => {
     expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
     await s.session.onText(send(changed.id));
     expect(s.sends).toEqual([{ chat: 's_mia', text: "I'm twenty minutes late.", key: changed.id }]);
+  });
+});
+
+// ---- the same message to someone else ----
+
+/** "Send it to Anna instead." beside the draft to Mia, as the judge reads it: a change, Anna picked, no send. */
+const TO_ANNA: JevScript['judge'] = { for_fidget: 0.98, verb: 'tell', person: 's_anna', edits: 0.75, sends: 0.04, drops: 0.2, new_message: 0.2 };
+
+describe('"Send it to Anna instead.": the same message to the person the judge picked, as a new draft', () => {
+  it('confirm\'s Redirect. writes the draft that waits to Anna, with her chat, and ends in a draft to her, never a send', async () => {
+    const { deps, events, writer } = turnRig({ judge: TO_ANNA, writes: [{ words: ['Redirect.'] }, { words: ["I'm ten minutes late."] }] });
+    const end = await new Turn(deps, start({ around: await waitsFor() })).final('Send it to Anna instead.');
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['confirm', 'tell']);
+    const job = writer.jobs[1];
+    expect(job).toMatchObject({ kind: 'tell', said: OLD, to: 'Anna Virtanen' });
+    expect(job).not.toHaveProperty('draft');
+    expect(job.kind === 'tell' && job.chat.some((m) => m.text === 'Are we still on for 6 tonight?')).toBe(true);
+    expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_anna' }, text: OLD });
+    expect(events.at(-1)).toMatchObject({ t: 'draft', person: { chat: 's_anna' } });
+    expect(kinds(events)).not.toContain('sendit');
+  });
+
+  it('the judge\'s pick alone never moves a message: with confirm\'s Change., the change is to the draft\'s own person', async () => {
+    const { deps, writer } = turnRig({ judge: TO_ANNA, writes: [{ words: ['Change.'] }, { words: ["I'm ten minutes late, Anna."] }] });
+    const end = await new Turn(deps, start({ around: await waitsFor() })).final('Send it to Anna instead.');
+    expect(writer.jobs[1]).toMatchObject({ kind: 'tell', to: 'Mia Korhonen', draft: OLD });
+    expect(end).not.toMatchObject({ person: { chat: 's_anna' } });
+  });
+
+  it('with nobody else picked, overheard, it ends dark and writes nothing; typed, the card says whom it could not find', async () => {
+    for (const person of ['s_mia', 'none']) {
+      const { deps, events, writer } = turnRig({ judge: { ...TO_ANNA, person }, writes: [{ words: ['Redirect.'] }] });
+      expect(await new Turn(deps, start({ around: await waitsFor() })).final('Send it to her instead.'), person).toEqual({ kind: 'nothing' });
+      expect(writer.jobs.map((j) => j.kind), person).toEqual(['confirm']);
+      expect(events, person).toEqual([]);
+    }
+    const { deps, events } = turnRig({ judge: { ...TO_ANNA, person: 'none' }, writes: [{ words: ['Redirect.'] }] });
+    expect(await new Turn(deps, start({ held: true, around: await waitsFor() })).final('Send it to Bob instead.')).toEqual({ kind: 'nothing' });
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Bob' });
+  });
+
+  it('confirm is told what Redirect. is, a send is to the person the message is written to, and someone else is no longer a Leave.', () => {
+    const s = systemFor('confirm');
+    expect(s).toContain('Reply with exactly one of: Send. Drop. Ask. Change. Redirect. Leave.');
+    expect(s).toContain('Redirect. when the wearer wants this same message to go to someone else instead of the person it is written to, not as well, in any words');
+    expect(s).toContain('send this message now, as it is, to the person it is written to, in any words');
+    expect(s).not.toContain('sending it later or to someone else');
+    expect(s).toContain('sending it later or to someone as well');
+  });
+
+  it('decide: Redirect. is a tell to someone else, overheard or spoken to him, for the wearer\'s line read for the draft only', () => {
+    const base = (over: Partial<Signals> = {}): Signals => ({
+      answers: { for_fidget: { noul: 0.98 }, edits: { noul: 0.2 }, sends: { noul: 0.9 } }, voice: 'self', held: false, nameAlone: false, saysName: false, person: true,
+      stranger: false, shows: 'draft', spokeAgoMs: 3_000, hushed: false, busy: true, follow: null, incoming: false, drafting: true, sendable: true, followup: 'redirect', ...over,
+    });
+    expect(decide(base())).toEqual({ act: 'tell', overheard: true, redirect: true });
+    expect(decide(base({ held: true }))).toEqual({ act: 'tell', overheard: false, redirect: true });
+    expect(decide(base({ sendable: undefined }))).not.toMatchObject({ redirect: true });
+    expect(decide(base({ voice: 'other', drafting: false }))).not.toMatchObject({ redirect: true });
+  });
+});
+
+describe('"Send it to Anna instead." in a session', () => {
+  it('a new draft to Anna takes the lens, the draft to Mia goes, and nothing is sent until Anna\'s is tapped', async () => {
+    const s = await withDraft({ lines: [{ words: [`answers: 10\n${OLD}`] }, { words: ["answers: none\nI'm ten minutes late."] }], confirm: 'Redirect.' });
+    s.script.judge = TO_ANNA;
+    const mark = s.events.length;
+    await s.session.onText(heard('Send it to Anna instead.'));
+    await flush();
+    const after = s.events.slice(mark);
+    expect(kinds(after)).not.toContain('sendit');
+    const anna = drafts(after);
+    expect(anna).toHaveLength(1);
+    expect(anna[0]).toMatchObject({ person: { chat: 's_anna' }, text: OLD });
+    expect(anna[0].id).not.toBe(s.d.id);
+    await s.clock.advance(30_000);
+    expect(s.sends).toEqual([]);
+    await s.session.onText(send(s.d.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    await s.session.onText(send(anna[0].id));
+    expect(s.sends).toEqual([{ chat: 's_anna', text: OLD, key: anna[0].id }]);
   });
 });

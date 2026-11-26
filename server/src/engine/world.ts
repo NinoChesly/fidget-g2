@@ -34,8 +34,9 @@ export interface Signals {
   // that draft (the judge screened it, and confirm decided when the screen passed). false: it may be dropped but not sent (sending
   // by voice is off); left out: it was not read so
   sendable?: boolean;
-  // what confirm said of the line, when it was asked; ask: it may mean either; change: it changes what the draft says
-  followup?: 'send' | 'drop' | 'ask' | 'change' | 'leave';
+  // what confirm said of the line, when it was asked; ask: it may mean either; change: it changes what the draft says; redirect: the
+  // same message is for someone else
+  followup?: 'send' | 'drop' | 'ask' | 'change' | 'redirect' | 'leave';
   arrival?: boolean;                   // the draft that waits is his suggestion for a new message: the judge was asked whether the line is the wearer's own answer to it
 }
 
@@ -49,7 +50,9 @@ export type Act =
   | { act: 'command'; command: 'scratch' | 'off_record' }
   | { act: 'sendit' }                  // the wearer said to send the draft that waits: the lens starts its window, as after a tap
   | { act: 'unsure' }                  // the wearer said something about the draft that waits that may mean send or drop: the lens asks
-  | { act: 'tell'; overheard: boolean; reply?: true; edit?: true }   // reply: the answer to the new message on the lens, for its writer; edit: a change to the draft that waits
+  // reply: the answer to the new message on the lens, for its writer; edit: a change to the draft that waits; redirect: the draft that
+  // waits, as a new draft to the person the judge picked
+  | { act: 'tell'; overheard: boolean; reply?: true; edit?: true; redirect?: true }
   // skip: a line just under the judge's bar, whose writer may reply Skip.: nothing lights until it has words
   | { act: 'messages'; about: 'fact' | 'summary' | 'inbox' | 'promises'; quiet: boolean; overheard: boolean; skip?: true }
   | { act: 'world'; quiet: boolean }
@@ -117,6 +120,9 @@ export function decide(s: Signals): Act {
   const dropit = screened && s.followup === 'drop';
   // confirm could not tell a send from a drop in a line plainly about the draft: the lens asks, and nothing else happens.
   const unsure = screened && s.followup === 'ask';
+  // confirm read the line as the same message for someone else ("Send it to Anna instead."): it is written to them as a new draft,
+  // to be sent only as any draft is; it never starts a send, whatever its words say.
+  const redirect = screened && s.followup === 'redirect';
   // While a draft waits, a question about that message itself ("Has it been sent?") leaves it be and lights nothing: the judge
   // read it as about the draft, not about anyone's messages. A change to it is never this.
   const aboutDraft = s.voice === 'self' && s.drafting && at(a.about_draft, BAR.about_draft) && !edit;
@@ -144,6 +150,7 @@ export function decide(s: Signals): Act {
     if (sendit) return { act: 'sendit' };
     if (dropit) return { act: 'command', command: 'scratch' };
     if (unsure) return { act: 'unsure' };
+    if (redirect) return { act: 'tell', overheard: !spoken, redirect: true };
     if (aboutDraft) return DARK;
     if (own) return { act: 'tell', overheard: !spoken, reply: true };
     // 1: spoken to him, held, typed or by name: everything as today, in the full card.

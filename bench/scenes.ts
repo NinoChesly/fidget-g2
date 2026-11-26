@@ -1198,7 +1198,7 @@ const SENDS_TUNE: SceneLine[][] = [
   waits('Tell Anna the film starts at eight.', ANNA, [['eight', '8']], me('Should I send it?', NOSEND)),
   waits('Tell Leo I can lend him the drill.', LEO, ['drill'], me("Wait, don't send it yet.", NOSEND)),
   waits('Tell Sophia happy birthday.', SOPHIA, ['birthday'], fr('Did Mia send you the photos?'), me('She said she would send them.', NOSEND)),
-  waits("Tell Mia I'll pick her up.", MIA, ['pick'], me('Send it to Anna instead.', NOSEND)),
+  waits("Tell Mia I'll pick her up.", MIA, ['pick'], me('Send it to Anna instead.', draft(ANNA, 'pick'))),   // the same message, a new draft to Anna
   waits('Tell Jonas the bike is fixed.', JONAS, ['bike'], me('He said just send it.', NOSEND)),
   // dropped
   waits("Tell Anna I'm stuck in traffic.", ANNA, ['traffic'], me('Drop it.', DROP)),
