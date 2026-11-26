@@ -676,8 +676,8 @@ describe('a question about the whole inbox', () => {
     expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_mia' } });
   });
 
-  it('gives the answer to the first chat whose first name it holds as a whole word', async () => {
-    const { deps, events } = rig({ judge: inboxJudge, words: ['Jonasson wrote nothing; JONAS and Leo did.'] });
+  it('gives the answer to the chat its writer names by its number on the from: line, whatever names its words hold', async () => {
+    const { deps, events } = rig({ judge: inboxJudge, writes: [{ words: ['Mia wrote nothing new; JONAS and Leo did.'], steps: [{ head: ['from', '3'] }] }] });
     await new Turn(deps, start({ held: true })).final("What's in my inbox?");
     const answer = lastSource(events);
     expect(answer.person.chat).toBe('s_jonas');

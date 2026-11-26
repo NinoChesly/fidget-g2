@@ -307,7 +307,7 @@ describe('a capped answer as it streams', () => {
 
   it('shows whole clauses of an answer within the cap, each the start of what it lands as, and the answer itself once it has ended', async () => {
     const text = 'Anna asks if six still works; she booked the pizzeria for four.';
-    const r = await write(SUMMARY, [pieces(text)]);
+    const r = await write(SUMMARY, [pieces(`from: 1\n${text}`)]);
     expect(r.result).toEqual({ ok: true, text });
     expect(r.seen).toEqual(['Anna asks if six still works;', text]);
     for (const w of r.seen) expect(text.startsWith(w)).toBe(true);

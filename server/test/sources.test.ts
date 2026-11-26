@@ -1,0 +1,227 @@
+// Sources and routing by the models' reading: the message under the tap is the one the writer names on its from: line, and
+// where a question goes is the judge's reading. No match of a name in anyone's words, the writer's own included, decides either.
+
+import { describe, expect, it } from 'vitest';
+import type { ServerEvent, Source } from '@fidget/shared';
+import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { createWriter, type HeadKey } from '../src/writer/claude';
+import { systemFor, userFor, type WriteJob } from '../src/writer/prompts';
+import { claudeStreams, wrote, type ClaudeScript } from './fake-stream';
+import {
+  NAMES, NOW, ZONE, recorder, recordingInbox, scriptedJev, scriptedWriter,
+  type InboxScript, type JevScript, type WriteScript,
+} from './fakes';
+
+type RigOptions = JevScript & InboxScript & { writes?: WriteScript[] };
+
+function rig(opts: RigOptions) {
+  const { events, emit } = recorder();
+  const jev = scriptedJev(opts);
+  const writer = scriptedWriter(opts.writes ?? {});
+  const inbox = recordingInbox(() => NOW, opts);
+  let n = 0;
+  const deps: TurnDeps = { inbox, jev, writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => `d${++n}` };
+  return { deps, events, writer, jev, inbox };
+}
+
+const start = (over: Partial<TurnStart> = {}): TurnStart => ({ held: true, lens: null, ...over });
+/** A write whose from: line names this, then its answer. */
+const from = (value: string, text: string): WriteScript => ({ words: [text], steps: [{ head: ['from', value] }] });
+
+function answerOf(events: ServerEvent[]): { text: string; person: string | null; source: Source } {
+  const e = events.at(-1);
+  if (e?.t !== 'answer' || !e.source) throw new Error(`no answer with a source: ${e?.t}`);
+  return { text: e.text, person: e.person?.chat ?? null, source: e.source };
+}
+
+// ---- what is new with one person ----
+
+describe('what is new with one person: the tap opens the message the answer leads with', () => {
+  const summaryJudge = { for_fidget: 0.95, verb: 'ask' as const, person: 's_sophia', about: 'summary' as const };
+
+  it('puts the message the writer names by its number under the tap, as the writer saw it numbered', async () => {
+    const r = rig({ judge: summaryJudge, writes: [from('5', 'Sophia says the lake is frozen, and her train gets in tomorrow.')] });
+    await new Turn(r.deps, start()).final("What's new with Sophia?");
+    const job = r.writer.jobs[0];
+    if (job.kind !== 'summary') throw new Error(job.kind);
+    expect(job.messages[4].text).toBe('The lake is frozen, it looks unreal');
+    const { source } = answerOf(r.events);
+    expect(source).toMatchObject({ from: 'Sophia Lind', text: 'The lake is frozen, it looks unreal', mine: false, hit: 2 });
+    expect(source.thread.map((b) => b.text)).toEqual([
+      'How are my plants doing?', 'Still alive, I watered them this morning', 'The lake is frozen, it looks unreal', 'Thanks again for looking after my place',
+    ]);
+  });
+
+  it('opens one of the wearer\'s own messages when that is what the answer leads with', async () => {
+    const r = rig({ judge: summaryJudge, writes: [from('12', "You told Sophia you'll meet her at the station.")] });
+    await new Turn(r.deps, start()).final("What's new with Sophia?");
+    expect(answerOf(r.events).source).toMatchObject({ text: "I'll meet you there", mine: true });
+  });
+
+  it('falls back to their newest message when the writer names none, names "none" or a number it was not given', async () => {
+    for (const script of [{ words: ['Her train gets in tomorrow at 16:42.'] }, from('none', 'Her train gets in tomorrow.'), from('13', 'Her train gets in tomorrow.'), from('0', 'Her train.')]) {
+      const r = rig({ judge: summaryJudge, writes: [script] });
+      await new Turn(r.deps, start()).final("What's new with Sophia?");
+      expect(answerOf(r.events).source, JSON.stringify(script)).toMatchObject({ text: 'My train gets in tomorrow at 16:42, platform 3', mine: false });
+    }
+  });
+
+  it('reads the from: line of each write afresh: the next person on other() is not given the first one\'s number', async () => {
+    const r = rig({ judge: { ...summaryJudge, person: 'none' }, writes: [from('5', 'Sophia says the lake is frozen.'), { words: ['Sofia wished you a nice weekend.'] }] });
+    const turn = new Turn(r.deps, start());
+    await turn.final("What's new with Sofia?");
+    expect(answerOf(r.events).source.text).toBe('The lake is frozen, it looks unreal');
+    await turn.other();
+    expect(answerOf(r.events)).toMatchObject({ person: 's_sofia', source: { text: 'Great work, have a nice weekend' } });
+  });
+});
+
+// ---- the inbox as a whole ----
+
+describe('a question about the whole inbox: the tap opens the chat the answer leads with', () => {
+  const inboxJudge = { for_fidget: 0.95, verb: 'ask' as const, person: 'none', about: 'inbox' as const };
+
+  it('gives the answer the chat the writer names by its number, with their newest message under the tap', async () => {
+    const r = rig({ judge: inboxJudge, writes: [from('5', 'Leo asks what you are bringing on Sunday; Mia asks if you are on your way.')] });
+    const end = await new Turn(r.deps, start()).final('Who is waiting on me?');
+    const job = r.writer.jobs[0];
+    if (job.kind !== 'inbox') throw new Error(job.kind);
+    expect(job.chats[4].name).toBe('Leo Salminen');
+    const answer = answerOf(r.events);
+    expect(answer.person).toBe('s_leo');
+    expect(answer.source).toMatchObject({ from: 'Leo Salminen', text: 'What are you bringing on Sunday?', mine: false });
+    expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_leo' } });
+  });
+
+  it('goes by the number, not by the names the answer holds', async () => {
+    const r = rig({ judge: inboxJudge, writes: [from('2', 'Mia is at the cafe, but Anna asks if six tonight still works.')] });
+    await new Turn(r.deps, start()).final('What did I miss?');
+    expect(answerOf(r.events)).toMatchObject({ person: 's_anna', source: { text: 'Are we still on for 6 tonight?' } });
+  });
+
+  it('falls back to the most recent chat when the writer names none, names "none" or a number it was not given', async () => {
+    for (const script of [{ words: ['Leo and Jonas both ask about Sunday.'] }, from('none', 'Nobody has written today.'), from('7', 'Leo asks about Sunday.')]) {
+      const r = rig({ judge: inboxJudge, writes: [script] });
+      await new Turn(r.deps, start()).final('Who wrote to me today?');
+      expect(answerOf(r.events), JSON.stringify(script)).toMatchObject({ person: 's_mia', source: { text: 'Are you on your way?' } });
+    }
+  });
+
+  it('does the same for a tap on a dark lens, and still ends with what is due today', async () => {
+    const due = [{ id: 'p1', text: 'Send Leo the deck.', mine: true, name: 'Leo', person: null, due: '2026-11-24T12:00:00+02:00', at: '2026-11-24T09:00:00+02:00', from: 'talk' as const }];
+    const r = rig({ writes: [from('2', 'Anna asks if six tonight still works.')] });
+    await new Turn({ ...r.deps, pledges: () => due }, start()).now();
+    expect(answerOf(r.events)).toMatchObject({ text: 'Anna asks if six tonight still works. Due today: Send Leo the deck.', person: 's_anna', source: { text: 'Are we still on for 6 tonight?' } });
+  });
+});
+
+// ---- what the writers are told ----
+
+describe('what the writers of a summary and of the inbox are told', () => {
+  const SUMMARY: WriteJob = {
+    kind: 'summary', question: "What's new with Anna?", who: 'Anna Virtanen', network: 'telegram', now: '2026-11-24T16:00:00Z',
+    messages: [
+      { from: 'Anna Virtanen', text: 'Long day at work', at: '2026-11-24T13:00:00Z', mine: false },
+      { from: 'Me', text: 'Hang in there', at: '2026-11-24T13:10:00Z', mine: true },
+      { from: 'Anna Virtanen', text: 'Are we still on for 6 tonight?', at: '2026-11-24T15:35:00Z', mine: false },
+    ],
+  };
+  const chat = (name: string, lastAt: string, text: string) => ({ name, network: 'telegram', lastAt, unread: 1, messages: [{ from: name, text, at: lastAt, mine: false }] });
+  const INBOX: WriteJob = {
+    kind: 'inbox', question: 'What did I miss?', now: '2026-11-24T16:00:00Z',
+    chats: [chat('Mia Korhonen', '2026-11-24T15:48:00Z', 'Are you on your way?'), chat('Anna Virtanen', '2026-11-24T15:35:00Z', 'Are we still on for 6 tonight?')],
+  };
+
+  it('numbers the messages of a summary from 1, oldest first, the wearer\'s too', () => {
+    const u = userFor(SUMMARY, 'UTC');
+    expect(u).toContain('The latest messages from the chat with «Anna Virtanen» on telegram, oldest first, numbered:');
+    expect(u).toContain('1. «Anna Virtanen», Tue, 24 Nov 2026, 13:00: «Long day at work»');
+    expect(u).toContain('2. The wearer, Tue, 24 Nov 2026, 13:10: «Hang in there»');
+    expect(u).toContain('3. «Anna Virtanen», Tue, 24 Nov 2026, 15:35: «Are we still on for 6 tonight?»');
+  });
+
+  it('numbers the chats of the inbox from 1, the most recent first', () => {
+    const u = userFor(INBOX, 'UTC');
+    expect(u).toContain('Their most recent chats, the most recent first, numbered:');
+    expect(u).toContain('1. «Mia Korhonen» on telegram, last message Tue, 24 Nov 2026, 15:48, 1 unread.');
+    expect(u).toContain('2. «Anna Virtanen» on telegram, last message Tue, 24 Nov 2026, 15:35, 1 unread.');
+    expect(u.indexOf('1. «Mia')).toBeLessThan(u.indexOf('2. «Anna'));
+  });
+
+  it('asks a summary for its from: line before the answer, and the inbox for its own after it, each by number', () => {
+    const summary = systemFor('summary');
+    expect(summary).toContain('Start with one line that names, by its number, the message the first thing you say is taken from, as in: from: 4. Only when you reply Not found., write: from: none.');
+    expect(summary).toContain('That line is never shown. Then write the answer on the next line.');
+    expect(summary).toContain('Reply with the from line and the answer only.');
+    expect(summary).not.toContain('Reply with the answer only.');
+    const inbox = systemFor('inbox');
+    expect(inbox).toContain('After the answer, write one more line that names, by its number, the chat of the person the answer names first, as in: from: 2, or from: none when it names nobody. That line is never shown.');
+    expect(inbox).toContain('The chats come numbered, with the most recent first.');
+    expect(inbox).toContain('Reply with the answer and then the from line, only.');
+    expect(inbox).not.toContain('Reply with the answer only.');
+  });
+
+  it('reads an inbox answer whose from: line comes after it, as its writer is asked to write it', async () => {
+    const client = claudeStreams([{ steps: [{ text: 'Mia asks if you are on your way. ' }, { text: 'Anna asks about six tonight.' }, { text: '\nfrom: 1' }] }]);
+    const seen: string[] = [];
+    const heads: [HeadKey, string][] = [];
+    const result = await createWriter({ client, zone: 'UTC', hedgeMs: 0 }).write(INBOX, (w) => seen.push(w), undefined, { head: (k, v) => { heads.push([k, v]); } });
+    expect(result).toEqual({ ok: true, text: 'Mia asks if you are on your way. Anna asks about six tonight.' });
+    expect(heads).toEqual([['from', '1']]);
+    expect(seen).toEqual(['Mia asks if you are on your way. Anna asks about six tonight.']);
+  });
+});
+
+// ---- the from: line on its way to the lens ----
+
+describe('the from: line of a summary and of the inbox never reaches the lens', () => {
+  /** A text streamed word by word, each word with the space after it. */
+  const pieces = (text: string): ClaudeScript => ({ steps: text.split(/(?<= )/u).map((t) => ({ text: t })) });
+
+  async function write(job: WriteJob, scripts: ClaudeScript[]) {
+    const seen: string[] = [];
+    const heads: [HeadKey, string][] = [];
+    const result = await createWriter({ client: claudeStreams(scripts), zone: 'UTC', hedgeMs: 0 }).write(job, (w) => seen.push(w), undefined, {
+      head: (k, v) => { heads.push([k, v]); },
+    });
+    return { result, seen, heads };
+  }
+
+  const SUMMARY: WriteJob = { kind: 'summary', question: 'Catch me up on Jonas.', who: 'Jonas Berg', network: 'telegram', now: '2026-11-25T15:00:00Z', messages: [{ from: 'Jonas Berg', text: 'Is Leo still doing game night on Sunday? What time?', at: '2026-11-25T14:54:00Z', mine: false }] };
+  const INBOX: WriteJob = { kind: 'inbox', question: 'What did I miss?', now: '2026-11-25T15:00:00Z', chats: [{ name: 'Jonas Berg', network: 'telegram', lastAt: '2026-11-25T14:54:00Z', unread: 1, messages: SUMMARY.messages }] };
+
+  it('hands the from: line over as a head and shows only the answer after it, clause by clause', async () => {
+    for (const job of [SUMMARY, INBOX]) {
+      const r = await write(job, [pieces('from: 1\nJonas asks about Sunday; he wants the time.')]);
+      expect(r.result, job.kind).toEqual({ ok: true, text: 'Jonas asks about Sunday; he wants the time.' });
+      expect(r.heads).toEqual([['from', '1']]);
+      expect(r.seen).toEqual(['Jonas asks about Sunday;', 'Jonas asks about Sunday; he wants the time.']);
+    }
+  });
+
+  it('shows nothing written before the from: line', async () => {
+    const r = await write(SUMMARY, [pieces('Let me look at his newest message.\nfrom: 1\nJonas asks about Sunday.')]);
+    expect(r.result).toEqual({ ok: true, text: 'Jonas asks about Sunday.' });
+    expect(r.seen.join(' ')).not.toMatch(/look|from/i);
+  });
+
+  it('reads "from: none" and Not found. as not found, and shows nothing', async () => {
+    const r = await write(SUMMARY, [pieces('from: none\nNot found.')]);
+    expect(r.result).toEqual({ ok: false, why: 'notfound' });
+    expect(r.seen).toEqual([]);
+  });
+
+  it('still gives an answer written with no from: line, whole, once it has ended', async () => {
+    const r = await write(INBOX, [pieces('Jonas asks about Sunday.')]);
+    expect(r.result).toEqual({ ok: true, text: 'Jonas asks about Sunday.' });
+    expect(r.heads).toEqual([]);
+    expect(r.seen).toEqual(['Jonas asks about Sunday.']);
+  });
+
+  it('reads a from: line written after the answer, and never shows it', async () => {
+    const r = await write(SUMMARY, [wrote('Jonas asks about Sunday.\nfrom: 1')]);
+    expect(r.result).toEqual({ ok: true, text: 'Jonas asks about Sunday.' });
+    expect(r.heads).toEqual([['from', '1']]);
+    expect(r.seen.filter((w) => /from/i.test(w))).toEqual([]);
+  });
+});
