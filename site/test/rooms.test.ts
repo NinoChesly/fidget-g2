@@ -101,3 +101,21 @@ describe('the owner\'s media', () => {
     expect(script).not.toMatch(/frame-hi|three-quarter|mask-l|mask-r|cwebp/);
   });
 });
+
+describe('the share picture', () => {
+  it('is Fidget\'s start and the page\'s line, with no glasses, shown only when the picture is made', () => {
+    const card = doc.querySelector('.og-card');
+    expect(card?.hasAttribute('hidden')).toBe(true);
+    expect(card?.querySelector('[data-og-splash]')).not.toBeNull();
+    expect(card?.querySelector('.og-line')?.textContent).toBe('No wake word. You just talk.');
+    expect(card?.querySelector('img')).toBeNull();
+    expect(read('src/main.ts')).toContain("await splash([mount(ogSlot)], true);");
+  });
+
+  it('lives in the owner\'s media folder, where the media script takes it from', () => {
+    expect(read('scripts/media.sh')).toContain('cp "$src/og.png" "$out/og.png"');
+    const og = read('scripts/og.mjs');
+    expect(og).toContain("copyFileSync(out, join(home, 'og.png'))");
+    expect(og).toMatch(/FIDGET_MEDIA/);
+  });
+});

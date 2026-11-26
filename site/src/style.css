@@ -504,11 +504,12 @@ html[data-lens='off'] .lens-light {
     justify-content: flex-start;
     min-height: 0;
     padding-top: 0;
-    padding-bottom: calc(var(--strip) + 40px);
+    padding-bottom: calc(var(--strip) + 20px);
   }
 
+  /* the title card starts just under the display (its foot is at 61.8 % of the lens's height), over the empty glass */
   .lensbox {
-    margin: calc(var(--lens-w) * 0.0545) 0 calc(var(--lens-w) * -0.2845);
+    margin: calc(var(--lens-w) * 0.0545) 0 calc(var(--lens-w) * -0.3);
     margin-left: calc((100% - var(--lens-w)) / 2);
   }
 
@@ -519,6 +520,23 @@ html[data-lens='off'] .lens-light {
 
   .hero-copy {
     position: relative;
+    row-gap: 18px;
+  }
+
+  .hero-title {
+    font-size: 2.5rem;
+  }
+
+  .hero-side .lead {
+    font-size: 1rem;
+  }
+
+  .hero-side .actions {
+    margin-top: 16px;
+  }
+
+  .hero-side .note {
+    margin-top: 8px;
   }
 }
 
@@ -1270,7 +1288,7 @@ html.still .hero {
   }
 }
 
-/* ---------- The social picture (?og=1): the lens and the line, at 1200 x 630 ---------- */
+/* ---------- The share picture (?og=1): Fidget's start, large, and the page's line under it, at 1200 x 630 ---------- */
 
 html.og,
 html.og body {
@@ -1279,36 +1297,29 @@ html.og body {
 
 html.og .bar,
 html.og .skip,
-html.og .hero-side,
-html.og .white,
+html.og .stage,
 html.og .black {
   display: none;
 }
 
-html.og .hero {
-  --lens-w: 440px;
-  min-height: 630px;
-}
-
-html.og .hero-in {
-  flex-direction: row;
+html.og .og-card {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  /* the frame reaches 28 % of the lens's width past its right edge: the line starts beyond it */
-  gap: 160px;
-  min-height: 630px;
-  padding: 0 64px 0 72px;
+  justify-content: center;
+  gap: 52px;
+  width: 1200px;
+  height: 630px;
+  padding: 64px 96px;
 }
 
-html.og .lensbox {
+html.og .og-card .splash {
+  width: 780px;
   margin: 0;
 }
 
-html.og .hero-copy {
-  display: block;
-  width: auto;
-  padding: 0;
-}
-
-html.og .hero-title {
+html.og .og-line {
   font-size: 68px;
+  line-height: 1;
+  white-space: nowrap;
 }

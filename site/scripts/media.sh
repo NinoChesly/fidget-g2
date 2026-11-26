@@ -33,4 +33,11 @@ ffmpeg -v error -y -i "$src/$poster" -vf "crop=iw:ih*0.84:0:ih*0.16,pad=iw:iw*9/
 cp "$src/g2/frame-hd.webp" "$out/g2/"
 ffmpeg -v error -y -i "$src/g2/lens-r.png" -filter_complex "[0]format=gray[a];[0]format=gray,geq=lum=255[w];[w][a]alphamerge,format=ya8" "$out/g2/lens-r.png"
 
+# The share picture, when the folder has one (scripts/og.mjs makes it); the page names it only when it is here.
+if [ -f "$src/og.png" ]; then
+  cp "$src/og.png" "$out/og.png"
+else
+  echo "media: no og.png in $src yet; build, run scripts/og.mjs, then run this again" >&2
+fi
+
 echo "media: $(du -sh "$out" | cut -f1) in $out"

@@ -139,6 +139,13 @@ async function lenses(): Promise<void> {
     return m;
   };
 
+  // The share picture (?og=1): only Fidget's start, as the close ends on it.
+  const ogSlot = document.querySelector<HTMLElement>('[data-og-splash]');
+  if (root.classList.contains('og') && ogSlot !== null) {
+    await splash([mount(ogSlot)], true);
+    return;
+  }
+
   // The hero: one lens, the whisper, Mia's reply and the promise in a slow loop; with reduced motion, the whisper, still.
   const slot = document.querySelector<HTMLElement>('[data-lens="hero"] [data-slot]');
   if (slot !== null) {
