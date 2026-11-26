@@ -597,6 +597,21 @@ export function liveRight(check: LiveCheck, text: string, facts: LiveFacts | nul
   }
 }
 
+/**
+ * What is wrong with a line's result text, or null when nothing is: a group of `holds` with none of its words, a word of `lacks`,
+ * or for a live line, what the server said it knew missing or something it was not given (the typed bench's lines).
+ */
+export function lineWrong(line: { holds: Holds; lacks?: string[]; live?: LiveCheck }, text: string, facts: LiveFacts | null, said: number, zone: string): string | null {
+  const missing = line.holds.find((group) => !group.some((w) => hasWord(text, w)));
+  if (missing) return `missing ${missing.join('/')}`;
+  const extra = line.lacks?.find((w) => hasWord(text, w));
+  if (extra !== undefined) return `holds ${extra}`;
+  if (line.live === undefined) return null;
+  const live = liveRight(line.live, text, facts, said, zone);
+  if (live.madeUp) return `made up ${line.live}`;
+  return live.right ? null : `not the live ${line.live}`;
+}
+
 /** live-answers: a live line's answer checked, when its expectation asks for it; null for any other line. */
 function liveOf(expect: Expect, got: Outcome[], scores: Scores[], said: number, zone: string): { right: boolean; madeUp: boolean } | null {
   if ((expect.do !== 'whisper' && expect.do !== 'answer') || !expect.live) return null;

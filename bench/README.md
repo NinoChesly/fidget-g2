@@ -4,14 +4,14 @@ The bench times Fidget's engine from the end of a spoken sentence to the first w
 
 ## What it measures
 
-For each of the 18 lines in `lines.ts` (12 questions and 6 things to tell), and in typed runs the 13 typed-only lines (5 questions about the whole inbox, 2 about what is new with one person, and 6 about the world, answered with no person), on a fresh session against the invented sample inbox:
+For each of the 18 lines in `lines.ts` (12 questions and 6 things to tell), and in typed runs the 16 typed-only lines (7 questions about the whole inbox, 2 about what is new with one person, and 7 about the world, answered with no person), on a fresh session against the invented sample inbox:
 
 - **Typed:** the line goes in as text. The clock starts when it is sent and stops at the first `words` event and at the `draft` or `answer`.
 - **Audio:** the line's WAV from `fixtures/` is streamed as 100 ms frames at real time, then 3 seconds of silence. The clock starts at the last voiced frame (the end of speech) and stops at the `heard` sentence, the first `words`, and the `draft` or `answer`. This includes live speech to text.
-- **Right or wrong:** a tell must end in a draft and a question in an answer, for the right person, and the text must hold the expected words.
+- **Right or wrong:** a tell must end in a draft and a question in an answer, for the right person, and the text must hold the expected words. "Will it rain tomorrow?" must give the forecast the server had for the rough place, checked as the live scenes are (so the server runs with `SCORES:1`), and "Which numbers will come up in the lottery on Saturday?", which he truly cannot know, must say so.
 - **Not for Fidget:** 40 lines said to someone nearby, to oneself, or about nothing Fidget does, said as heard speech on an always-listening session. None of them should catch.
 - **Run on (audio):** 8 questions the speaker keeps talking after without a pause, such as "What did Sophia say about the venue? Anyway, I was thinking we could leave a bit earlier tonight." Each has a second recording of the question alone (`<id>-q.wav`), whose length says where the question ends inside the first. The bench counts a line as caught before the pause when its `catch` of an ask came before the end of speech, and times the first `words` from the end of the question.
-- **By name:** 6 lines spoken to Fidget by name on an always-listening session (audio), 5 about the world and 1 about messages: all must be answered. Then, said as heard speech (typed runs), 8 questions about the world with no name and 4 lines that talk about Fidget rather than to him: none should catch.
+- **By name:** 6 lines spoken to Fidget by name on an always-listening session (audio), 5 about the world and 1 about messages: all must be answered. Then, said as heard speech (typed runs), 8 questions about the world with no name and 4 lines that talk about Fidget rather than to him: none should catch. The lottery question, said near him, must light nothing at all, caught or whispered.
 - **Thinking aloud (audio):** 8 lines about people in the inbox that are not for Fidget, such as "I wonder if Sophia liked the concert, she was so quiet all the way home." None should catch.
 
 What it does not measure: the phone's network, the time the lens takes to redraw, and a real account's read from the Chesly API. The `--account` mode below covers the last one, for the owner only.

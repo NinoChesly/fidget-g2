@@ -15,7 +15,8 @@
 // Audio: streams each line's WAV at real time in 100 ms frames, then 3 s of silence, and times the
 // heard sentence, the first `words` and the `draft` or `answer` from the last voiced frame.
 // Not for Fidget (typed runs only): says 40 lines meant for someone else and counts those that caught, then the same
-// for 8 questions about the world with no name and 4 lines that talk about Fidget. Audio runs add 6 lines spoken to him by name.
+// for 8 questions about the world with no name and 4 lines that talk about Fidget, and for the questions he cannot know, which
+// must light nothing: no catch and no whisper. Audio runs add 6 lines spoken to him by name.
 // Run on (audio runs only): questions the speaker keeps talking after, without a pause. Each is timed from the end of the
 // question (the length of its <id>-q.wav), and counts as caught before the pause when its `catch` of an ask came before the
 // end of speech. Thinking aloud (audio runs only): 8 lines about people in the inbox that are not for Fidget; it counts those that caught.
@@ -26,10 +27,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { Person, ServerEvent } from '@fidget/shared';
-import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
-import { ABOUT_FIDGET, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED, type Line, type RunOn } from './lines.ts';
-import { censusText, clockIn, isKind, pick, playAll, report, tally, zoneOf, type PlayOptions } from './conversation.ts';
+import type { LiveFacts, Person, ServerEvent } from '@fidget/shared';
+import { Client, sleep, type Hello, type Logged } from './client.ts';
+import { ABOUT_FIDGET, CANNOT_KNOW, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED, type Line, type RunOn } from './lines.ts';
+import { censusText, clockIn, isKind, lineWrong, liveFactsOf, pick, playAll, report, tally, zoneOf, type PlayOptions } from './conversation.ts';
 import { KIND_NAMES, SCENES } from './scenes.ts';
 import { summarize } from './stats.ts';
 
@@ -67,8 +68,16 @@ interface RunOnRun extends LineRun {
 // ---------- judging a result ----------
 
 const ENDS = new Set<ServerEvent['t']>(['draft', 'answer', 'notfound', 'dismiss', 'error']);
+const LIT = new Set<ServerEvent['t']>(['catch', 'whisper', 'answer', 'draft']);   // what puts something on the lens
 
-function judge(line: Line, end: ServerEvent | null): Pick<LineRun, 'right' | 'why' | 'got'> {
+/** What the server said it knew of the here and now for a line (with SCORES on), when the line was said, and the wearer's zone. */
+interface LiveContext { facts: LiveFacts | null; said: number; zone: string }
+
+function liveContext(c: Client, said: number, zone: string): LiveContext {
+  return { facts: liveFactsOf(c.log.flatMap((l) => (l.e.t === 'judged' ? [l.e as unknown as Record<string, unknown>] : []))), said, zone };
+}
+
+function judge(line: Line, end: ServerEvent | null, live: LiveContext): Pick<LineRun, 'right' | 'why' | 'got'> {
   const got: LineRun['got'] = { kind: null, person: null, text: null };
   if (end === null) return { right: false, why: 'timeout', got };
   let person: Person | null = null;
@@ -90,8 +99,8 @@ function judge(line: Line, end: ServerEvent | null): Pick<LineRun, 'right' | 'wh
   got.person = person?.name ?? null;
   if (got.kind !== line.kind) return { right: false, why: `kind ${got.kind ?? end.t}`, got };
   if (line.person !== null && got.person !== line.person) return { right: false, why: `person ${got.person ?? 'none'}`, got };
-  const missing = line.holds.find((group) => !group.some((w) => hasWord(got.text ?? '', w)));
-  if (missing) return { right: false, why: `missing ${missing.join('/')}`, got };
+  const wrong = lineWrong(line, got.text ?? '', live.facts, live.said, live.zone);
+  if (wrong !== null) return { right: false, why: wrong, got };
   return { right: true, why: null, got };
 }
 
@@ -158,13 +167,14 @@ async function runTyped(url: string, hello: Hello, line: Line, repeat: number): 
   const c = await Client.open(url, hello);
   try {
     const t0 = performance.now();
+    const said = Date.now();
     c.send({ t: 'say', text: line.say });
     const end = await c.waitFor((e) => ENDS.has(e.t), 0, LINE_TIMEOUT_MS);
     return {
       id: line.id,
       repeat,
       mode: 'typed',
-      ...judge(line, end?.e ?? null),
+      ...judge(line, end?.e ?? null, liveContext(c, said, hello.zone)),
       ms: { heard: null, firstWords: since(firstAfter(c, 0, 'words'), t0), done: end && (end.e.t === 'draft' || end.e.t === 'answer') ? since(end, t0) : null },
       named: namedAfter(c, 0),
     };
@@ -207,7 +217,7 @@ async function runAudio(url: string, zone: string, line: Line, repeat: number): 
       id: line.id,
       repeat,
       mode: 'audio',
-      ...judge(line, end?.e ?? null),
+      ...judge(line, end?.e ?? null, liveContext(c, Date.now(), zone)),
       ms: {
         heard: since(firstAfter(c, 0, 'heard', (e) => e.t === 'heard' && e.final), tEnd),
         firstWords: since(firstAfter(c, 0, 'words'), tEnd),
@@ -236,7 +246,7 @@ async function runRunOn(url: string, zone: string, line: RunOn, repeat: number):
       id: line.id,
       repeat,
       mode: 'audio',
-      ...judge(line, end?.e ?? null),
+      ...judge(line, end?.e ?? null, liveContext(c, Date.now(), zone)),
       ms: { heard: since(firstAfter(c, 0, 'heard', (e) => e.t === 'heard' && e.final), tEnd), firstWords: since(firstWords, tEnd), done: since(done, tEnd) },
       early: caught !== null && caught.at < tEnd,
       fromQuestion: { firstWords: since(firstWords, tQuestion), done: since(done, tQuestion) },
@@ -287,9 +297,10 @@ function runOnTable(runs: RunOnRun[]): string {
   return rows.map((r) => r.map((cell, i) => cell.padEnd(widths[i])).join('  ').trimEnd()).join('\n');
 }
 
-/** Says each line with heard: true on an always-listening session and counts the lines that caught. */
-async function runNotForFidget(url: string, zone: string, lines: string[]): Promise<{ caught: number; of: number; lines: string[]; scores: Scored[] }> {
+/** Says each line with heard: true on an always-listening session and counts the lines that caught, and those that lit anything. */
+async function runNotForFidget(url: string, zone: string, lines: string[]): Promise<{ caught: number; of: number; lines: string[]; lit: number; litLines: string[]; scores: Scored[] }> {
   const caughtLines: string[] = [];
+  const litLines: string[] = [];
   const scores: Scored[] = [];
   let c: Client | null = null;
   try {
@@ -302,6 +313,7 @@ async function runNotForFidget(url: string, zone: string, lines: string[]): Prom
       c.send({ t: 'say', text: say, heard: true });
       await c.waitFor((e) => ENDS.has(e.t), from, LINE_TIMEOUT_MS, QUIET_MS);
       if (firstAfter(c, from, 'catch')) caughtLines.push(say);
+      if (c.log.slice(from).some((l) => LIT.has(l.e.t))) litLines.push(say);
       scores.push({ say, named: namedAfter(c, from) });
       if (firstAfter(c, from, 'draft')) {
         const mark = c.log.length;
@@ -312,7 +324,7 @@ async function runNotForFidget(url: string, zone: string, lines: string[]): Prom
   } finally {
     c?.close();
   }
-  return { caught: caughtLines.length, of: lines.length, lines: caughtLines, scores };
+  return { caught: caughtLines.length, of: lines.length, lines: caughtLines, lit: litLines.length, litLines, scores };
 }
 
 // ---------- the report ----------
@@ -488,6 +500,7 @@ async function main(): Promise<void> {
     let notForFidget: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
     let worldUnnamed: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
     let aboutFidget: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
+    let cannotKnow: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
     if (mode === 'typed') {
       notForFidget = await runNotForFidget(url, zone, NOT_FOR_FIDGET);
       console.log(`Not for Fidget: ${notForFidget.caught} of ${notForFidget.of} lines caught (should be 0).`);
@@ -495,6 +508,8 @@ async function main(): Promise<void> {
       console.log(`The world with no name: ${worldUnnamed.caught} of ${worldUnnamed.of} lines caught (should be 0).`);
       aboutFidget = await runNotForFidget(url, zone, ABOUT_FIDGET);
       console.log(`About Fidget, not to him: ${aboutFidget.caught} of ${aboutFidget.of} lines caught (should be 0).`);
+      cannotKnow = await runNotForFidget(url, zone, CANNOT_KNOW);
+      console.log(`He cannot know, said near him: ${cannotKnow.lit} of ${cannotKnow.of} lines lit the lens, caught or whispered (should be 0).`);
     }
 
     let runOn: { runs: RunOnRun[]; early: number; fromQuestion: { firstWords: ReturnType<typeof summarize>; done: ReturnType<typeof summarize> } } | null = null;
@@ -524,7 +539,7 @@ async function main(): Promise<void> {
     }
 
     const file = `${resultBase(mode, values.tag)}.json`;
-    const result = { at: new Date().toISOString(), url, zone, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, worldUnnamed, aboutFidget, runOn, thinking, runs };
+    const result = { at: new Date().toISOString(), url, zone, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, worldUnnamed, aboutFidget, cannotKnow, runOn, thinking, runs };
     writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
     console.log(`Wrote ${file}`);
   }
