@@ -39,7 +39,7 @@ const NOT_FOUND = 'not found.';
 const NOW_SAID = 'Who is waiting on me?';            // what a tap on a dark lens asks, as today's trail shows it
 const NOBODY = 'Nobody is waiting on you.';          // the answer to it that today's trail leaves out
 const TRAIL_MOST = 40;
-const TRAIL_KINDS: ReadonlySet<string> = new Set<TrailEntry['kind']>(['sent', 'answer', 'dropped', 'notfound', 'incoming', 'pledge']);
+const TRAIL_KINDS: ReadonlySet<string> = new Set<TrailEntry['kind']>(['sent', 'answer', 'whisper', 'dropped', 'notfound', 'incoming', 'pledge']);
 
 type Draft = Extract<Card, { k: 'draft' }>;
 type Home = Extract<Card, { k: 'home' }>;
@@ -750,7 +750,7 @@ export function createController(deps: ControllerDeps): Controller {
     if (c.k === 'draft' && c.id === id && c.state === 'waiting' && c.unsure !== true) show({ ...c, unsure: true });
   }
 
-  function answerEvent(e: Extract<ServerEvent, { t: 'answer' }>): void {
+  function answerEvent(e: Extract<ServerEvent, { t: 'answer' }>, kind: 'answer' | 'whisper' = 'answer'): void {
     if (nowOpen && (card.k === 'home' || card.k === 'today')) {
       nowOpen = false;
       if (e.text !== NOBODY) keepTrail('answer', NOW_SAID, e.person, e.text);
@@ -758,7 +758,7 @@ export function createController(deps: ControllerDeps): Controller {
       return;
     }
     nowOpen = false;
-    keepTrail('answer', said, e.person, e.text);
+    keepTrail(kind, said, e.person, e.text);
     show(e.person !== null && e.source !== null
       ? { k: 'answer', person: e.person, text: e.text, source: e.source }
       : { k: 'answer', person: e.person, text: e.text, source: null, done: true });
@@ -796,13 +796,13 @@ export function createController(deps: ControllerDeps): Controller {
     whisperFlow = null;
     const c = card;
     if (flow === 'kept') {
-      answerEvent(e);
+      answerEvent(e, 'whisper');
       keptText = e.text;
       return;
     }
     if (flow !== 'up' || c.k !== 'whisper' || c.state !== 'writing') return;
     whisperFrom = { person: e.person, source: e.source };
-    keepTrail('answer', c.asked, e.person, e.text);
+    keepTrail('whisper', c.asked, e.person, e.text);
     show({ ...c, text: e.text, state: 'whole' });
   }
 

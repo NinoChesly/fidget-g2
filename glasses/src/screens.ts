@@ -18,6 +18,8 @@ const GIST_LINES = 2;   // a long message's card, under its gist
 const NOTHING_TO_SHOW = 'Nothing to show right now.';
 // A waiting draft: a tap, or the wearer telling him to send it in any words, starts its two seconds. It fits the hint's box by the lens's measure (321 of 356 px).
 const SEND_HINT = 'tap or tell me to send  ·  swipe: drop it';
+// The same with another chat on offer, where up goes to it and only down drops the draft (319 of 356 px).
+const SEND_HINT_OTHERS = 'tap or tell me to send  ·  down: drop it';
 const SUGGESTED_FROM = 'My suggestion.';
 const SUGGESTED = `${SUGGESTED_FROM} Not sent yet.`;
 // The wearer said something about the waiting draft that may mean send as well as drop: the lens asks, and a tap or a swipe answers.
@@ -61,7 +63,7 @@ const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> =
   speech: ["Can't hear", 'Hearing is down for a moment.', 'Say it again in a moment.'],
   engine: ['Sorry', 'That one got away from me.', 'Say it again.'],
   off: ['Paused', 'The sample inbox is resting.', 'Try again later.'],
-  offline: ['No connection', 'Fidget is waiting for the network.', 'Nothing is lost.'],
+  offline: ['No connection', 'Fidget is waiting for the network.', 'It comes back by itself.'],
 };
 
 /** `{ above }` for a card that shows the messages its words answer (the newest, and earlier ones oldest first), or nothing. */
@@ -216,18 +218,23 @@ function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
   };
 }
 
-/** One exchange of today's trail as chat cards: what the wearer said on the right and dim, what came back on the left and bright. */
+/**
+ * One exchange of today's trail as chat cards: what the wearer said on the right and dim, what came back on the left and
+ * bright. The line a whisper answered, or a promise caught in the talk, may be a friend's: it stands above the card, dim,
+ * in no one's bubble.
+ */
 function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
   const e = card.entry;
   if (e === null) return { title: 'Today', mark: null, words: 'Nothing yet today.', wordsLevel: 2, pace: 0, hint: 'tap: close' };
   const said = plain(e.said);
+  const anyones = e.kind === 'whisper' || e.kind === 'pledge';
   const cards: ChatCard[] = [
-    ...(said === '' ? [] : [{ text: said, mine: true, level: 2 as Level, border: DIM_BORDER, lines: 1, keep: 1 }]),
+    ...(said === '' || anyones ? [] : [{ text: said, mine: true, level: 2 as Level, border: DIM_BORDER, lines: 1, keep: 1 }]),
     { text: plain(e.text), mine: false, level: 4, border: BRIGHT_BORDER, lines: SOURCE_LINES, keep: 2 },
   ];
   return {
-    title: 'Today', mark: null, right: line(`${card.i} of ${card.n}`, 1), words: '', wordsLevel: 0, pace: 0,
-    hint: `swipe: older, newer${DOT}tap: close`,
+    title: 'Today', mark: null, right: line(`${card.i} of ${card.n}`, 1), words: anyones ? said : '', wordsLevel: anyones ? 2 : 0, pace: 0,
+    hint: `up: older${DOT}down: newer${DOT}tap: close`,
     chat: { cards, source: cards.length - 1, time: line(clock(e.at, at.zone), 1) },
   };
 }
@@ -248,7 +255,7 @@ function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
     case 'waiting':
       if (card.unsure === true) return { ...base, under: line(UNSURE, 4), hint: UNSURE_HINT };
       return others
-        ? { ...base, under: line(`${card.suggested === true ? SUGGESTED_FROM : 'Not sent yet.'} Swipe up for another chat.`, 2), hint: `tap: send${DOT}down: drop it` }
+        ? { ...base, under: line(`${card.suggested === true ? SUGGESTED_FROM : 'Not sent yet.'} Swipe up for another chat.`, 2), hint: SEND_HINT_OTHERS }
         : { ...base, under: line(mine, 2), hint: SEND_HINT };
     case 'window':
       return { ...base, under: line('Sending. Swipe to stop.', 4) };

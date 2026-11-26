@@ -1,4 +1,5 @@
 import { getTextWidth, measureTextWrap } from '@evenrealities/pretext';
+import type { Clock } from './clock';
 import type { LaneNotes, Writer } from './lane';
 import type { TourLook } from './tour';
 import type { Above, Art, Chat, Dim, Level, Line, Page, PoseName, Screen, TextBox } from './types';
@@ -154,6 +155,10 @@ const MARK_ROOM = '      ';   // six spaces: the room a title leaves for the mar
 const UNKNOWN = '\u0000';    // what a box holds after a failed write: unlike any text, so it is written again
 const LISTENING = 'Listening';
 const GRACE = 150;         // how long his old words stay when a question comes over his own card with nothing heard yet
+// How long a dark lens waits before its first write. The cards of one moment reach the app as separate frames (a catch,
+// the message it answers, the draft's first words, within a few ms): the lane then starts from the last of them, so a page
+// goes first and whole, and no title of the first goes out alone before it.
+const SETTLE = 25;
 const PULSE: Level[] = [3, 2, 1, 2, 3, 4];   // a failed card's title, once, one write a step
 // The lines that come after a card's title and words: on a card from dark the network first, on a turn from one card to
 // the next the line under the words first, since the old one stands there under the new words. On a turn, what of the
@@ -175,7 +180,9 @@ const TIME = { room: 27, slack: 6 };
 // them then end where they end on any draft (the last row of words by y 198, the line under them by y 228), clear of Fidget.
 const THEIRS = { id: 8, name: 'theirs', lines: 2, several: 3 };   // several: the most messages it shows, one line each
 // The tour's speech box: lens text in a box of the cards' family, the calmer of the two beside a bright card, on top of all.
-const SAY = { id: 12, name: 'say', border: 6, rank: 3.9 };
+// gap: a line under the words that stands on the box's rows ends this far before the box's left edge.
+const SAY = { id: 12, name: 'say', border: 6, rank: 3.9, gap: 8 };
+const INK = 22;   // the lens font's ink, descenders included, stands in a row's first 22 px: a row from y 120 inks down to y 142
 type Place = { x: number; y: number; w: number; h: number };   // the time line under the source card takes one line before the next card's gap
 
 /** A greedy wrap at spaces, each line at most the widest a card holds; a word wider than that stays on a line of its own. */
@@ -325,19 +332,25 @@ interface Want {
   screen: Screen;
 }
 
-/** The shared page: dark, home, every catch, draft, sent card and answer, each as text in the same boxes. */
-function layShared(screen: Screen, measure: Measure): Text[] {
+/**
+ * The shared page: dark, home, every catch, draft, sent card and answer, each as text in the same boxes. `clear`: where
+ * the tour's speech box stands; a line under the words whose ink meets its rows is cut to end before it.
+ */
+function layShared(screen: Screen, measure: Measure, clear?: Place): Text[] {
   const one = (text: string, width: number) => fit(measure, text, width, 1);
   const box = (id: number, name: string, y: number, h: number, w: number, text: string, level: Level): Text => ({ id, name, x: EDGE, y, w, h, text, level });
   const title: Text = box(ID.title, 'title', TITLE.y, TITLE.h, TITLE.w, one(screen.title.text, TITLE.cut), screen.title.level);
   const right: Text = { id: ID.right, name: 'right', x: RIGHT.x, y: RIGHT.y, w: RIGHT.w + TOUCH_OVERHANG, h: RIGHT.h, text: pushedRight(measure, screen.right.text), level: screen.right.level, capture: true };
-  const cut = (l: Line): string => {
-    if (l.keep === undefined) return one(l.text, Math.min(l.room ?? WIDE.cut, WIDE.cut));
+  /** The width a line may take on the row from y. */
+  const roomAt = (y: number): number =>
+    clear !== undefined && y < clear.y + clear.h && y + INK > clear.y ? Math.min(WIDE.cut, clear.x - SAY.gap - EDGE) : WIDE.cut;
+  const cut = (l: Line, width: number): string => {
+    if (l.keep === undefined) return one(l.text, Math.min(l.room ?? WIDE.cut, width));
     const corner = l.text.slice(0, l.keep);
-    return corner + tail(measure, l.text.slice(l.keep), WIDE.cut - measure.width(corner));
+    return corner + tail(measure, l.text.slice(l.keep), width - measure.width(corner));
   };
-  const line = (id: number, name: string, row: number, l: Line): Text =>
-    box(id, name, LINES.y, LINES.h, WIDE.w, l.text === '' ? '' : rows(row) + cut(l), l.level);
+  const line = (id: number, name: string, row: number, l: Line, y = LINES.y): Text =>
+    box(id, name, y, LINES.h, WIDE.w, l.text === '' ? '' : rows(row) + cut(l, roomAt(y + LINE * row)), l.level);
   const hint = box(ID.hint, 'hint', HINT.y, ROW, HINT.w, one(screen.hint, HINT.cut), HINT.level);
   const wordsBox = (text: string, level: Level) => box(ID.words, 'words', BODY, LINE * WORDS_LINES + 3, WIDE.w, text, level);
 
@@ -364,7 +377,7 @@ function layShared(screen: Screen, measure: Measure): Text[] {
     const most = WORDS_LINES - (theirs.text.split('\n').length - 1);
     const top = BODY + theirs.h + CARD.gap;
     const lines = rowsOf(most);
-    const below = (id: number, name: string, row: number, l: Line): Text => ({ ...line(id, name, row, l), y: top + LINES.y - BODY, h: LINE * (most + 2) + 3 });
+    const below = (id: number, name: string, row: number, l: Line): Text => ({ ...line(id, name, row, l, top + LINES.y - BODY), h: LINE * (most + 2) + 3 });
     // A new message's time stands in the words' row while there are no words, lined up with the card's text, as under a chat card.
     const stamp = screen.words.full === '' && screen.stamp !== undefined && screen.stamp.text !== '' ? screen.stamp : null;
     const indent = ' '.repeat(Math.round((CARD_INSET + measure.width(INDENT)) / Math.max(1, measure.width(' '))));
@@ -436,10 +449,10 @@ function layChatLook(screen: Screen, chat: Chat, measure: Measure): Text[] {
 /** The tour's look over a screen: its box last, so it stands on top; and in the tour, a dark card is a page whose lines are empty. */
 function lay(given: Screen, measure: Measure, look: TourLook | null, places: Record<'stage' | 'corner', Place> | undefined): Want {
   const screen: Screen = look === null || given.dark !== true ? given : (({ dark: _dark, ...rest }) => rest)(given);
-  const texts = screen.chat === undefined ? layShared(screen, measure) : layChatLook(screen, screen.chat, measure);
   const box = look?.box ?? null;
-  if (box !== null && places !== undefined) {
-    const at = places[box.place];
+  const at = box !== null && places !== undefined ? places[box.place] : undefined;
+  const texts = screen.chat === undefined ? layShared(screen, measure, at) : layChatLook(screen, screen.chat, measure);
+  if (box !== null && at !== undefined) {
     texts.push({
       id: SAY.id, name: SAY.name, ...at, text: box.lines.map((l) => INDENT + l).join('\n'), level: box.level,
       border: { width: CARD.border, color: SAY.border, radius: CARD.radius, padding: CARD.padding },
@@ -481,6 +494,15 @@ interface Glass {
 
 const NO_NOTES: LaneNotes = { drop: () => undefined, heldRedraw: () => undefined };
 
+/** The page's own time and timers, for a renderer given no clock. */
+const PAGE_CLOCK: Pick<Clock, 'now' | 'after'> = {
+  now: () => Date.now(),
+  after(ms, fn) {
+    const timer = setTimeout(fn, ms);
+    return () => clearTimeout(timer);
+  },
+};
+
 /** How many pages the glasses may refuse in a row before the renderer waits for the next card. */
 const PAGE_TRIES = 3;
 
@@ -500,10 +522,13 @@ export function createRenderer(
   // letters' clock stops for it and the letters go on at their pace instead of jumping
   // landed: told after each write has landed, so whoever waits for the glass to show a card can look again
   // yard and boxes: the tour's yard pictures and its speech box's two places
-  opts: { notes?: LaneNotes; now?: () => number; freeze?: (on: boolean) => void; landed?: () => void; yard?: Pick<Yard, 'ready' | 'png'>; boxes?: Record<'stage' | 'corner', Place> } = {},
+  // clock: the renderer's time, and what a dark lens's wait before its first write runs on: the app's clock, so a poke
+  // after a stall wakes the wait; the page's own clock when left out
+  opts: { notes?: LaneNotes; clock?: Pick<Clock, 'now' | 'after'>; freeze?: (on: boolean) => void; landed?: () => void; yard?: Pick<Yard, 'ready' | 'png'>; boxes?: Record<'stage' | 'corner', Place> } = {},
 ): { show(screen: Screen): Promise<void>; reset(): void; hold(on: boolean): void; meter(frame: string | null): void; caughtUp(): boolean; tour(look: TourLook | null): void } {
   const notes = opts.notes ?? NO_NOTES;
-  const now = opts.now ?? (() => Date.now());
+  const clock = opts.clock ?? PAGE_CLOCK;
+  const now = clock.now;
   let glass: Glass | null = null;
   let want: Want | null = null;
   let held = false;
@@ -523,6 +548,8 @@ export function createRenderer(
   let poseStale = false;   // Fidget still wears the pose of the card before this turn: his first new pose may go early   // the write that went last was letters of the words being typed
   let grace: { since: number; cancel: () => void } | null = null;   // his old words, still up for a moment over a question with nothing heard yet
   let look: TourLook | null = null;   // the tour's box and yard, over whatever the stage wants
+  let burst = false;   // a dark lens waits out the rest of a burst of cards before the lane starts
+  let dueFrom: number | null = null;   // when that wait began: the writes due once it is over fell due then
 
   const picture = async (name: Picture, key: string, stands: YardFrame | null): Promise<Uint8Array> => {
     if (name === 'fidget' && key.startsWith('yard ')) {
@@ -545,6 +572,9 @@ export function createRenderer(
     const on = shows(name);
     return on !== undefined && on !== 'blank';
   };
+  /** Whether the glass is known to show nothing: every box empty and every picture blank. */
+  const dark = (): boolean =>
+    glass !== null && [...glass.texts.values()].every((t) => blank(t.text)) && ![...glass.pictures.values()].some((k) => k !== 'blank');
 
   /** What the meter's picture should show now, or undefined when nothing needs writing. */
   function meterWanted(): string | undefined {
@@ -570,9 +600,8 @@ export function createRenderer(
   function next(): Job | null {
     const w = want;
     if (w === null) return null;
-    const dark = glass !== null && [...glass.texts.values()].every((t) => blank(t.text)) && ![...glass.pictures.values()].some((k) => k !== 'blank');
     const menu = JSON.stringify(w.menu);
-    const pageDue = glass === null || glass.layout !== w.layout || (w.screen.dark === true && (!dark || glass.menu !== menu));
+    const pageDue = glass === null || glass.layout !== w.layout || (w.screen.dark === true && (!dark() || glass.menu !== menu));
     // Under a held finger only the very first page goes: a page there can make the glasses report a release that did
     // not happen. After a failed write the boxes are written again one by one, and a lens with no known page waits for the release.
     if ((pageDue || doubt) && refused >= PAGE_TRIES) return null;
@@ -791,7 +820,7 @@ export function createRenderer(
 
   /** Notes when each box first differed from the glass, so the lane's log can tell how long words waited. */
   function stamp(names: string[]): void {
-    const t = now();
+    const t = dueFrom ?? now();
     for (const name of [...dueSince.keys()]) if (!names.includes(name)) dueSince.delete(name);
     for (const name of names) if (!dueSince.has(name)) dueSince.set(name, t);
   }
@@ -801,8 +830,9 @@ export function createRenderer(
     running = true;
     try {
       for (let job = next(); job !== null; job = next()) {
-        const due = dueSince.get(job.name) ?? now();
+        const due = dueSince.get(job.name) ?? dueFrom ?? now();
         dueSince.delete(job.name);
+        dueFrom = null;
         if (job.stalls === true) opts.freeze?.(true);
         flying = job.picture === true ? 'picture' : 'text';
         try {
@@ -818,6 +848,7 @@ export function createRenderer(
         opts.landed?.();
       }
     } finally {
+      dueFrom = null;
       running = false;
       const done = idle;
       idle = [];
@@ -825,9 +856,23 @@ export function createRenderer(
     }
   }
 
-  /** Starts the lane once what is being said in this moment has been said: a hold and its card are one change, not two. */
+  /**
+   * Starts the lane once what is being said in this moment has been said: a hold and its card are one change, not two.
+   * A dark lens with nothing on its way there waits SETTLE ms of the clock first, for the rest of a burst of cards.
+   */
   function kick(): Promise<void> {
     const settled = new Promise<void>((resolve) => idle.push(resolve));
+    if (burst) return settled;
+    if (!running && dark()) {
+      burst = true;
+      const since = now();
+      clock.after(SETTLE, () => {
+        burst = false;
+        dueFrom = since;
+        void pump();
+      });
+      return settled;
+    }
     queueMicrotask(() => void pump());
     return settled;
   }

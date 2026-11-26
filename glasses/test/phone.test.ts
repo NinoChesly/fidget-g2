@@ -75,7 +75,7 @@ const KEY = 'ck_live_abcdefghijklmnop';
 
 const KEEPS_ALL = [
   'He listens to the conversation you are in, to catch what he can answer.',
-  "Words go to a speech service and an AI. Fidget's server stores none of them.",
+  "Words go to a speech service, and to the services that read them and write his answers. Fidget's server stores none of them.",
   'The last minute and a half stays in memory so he can follow, then it is gone.',
   "For the time, the weather and where you are, he uses your phone's clock, your connection's rough city and MET Norway's forecast, only to answer, and keeps none of it.",
   'Only your voice can write a message, and nothing is sent until you tap or tell him to send it.',
@@ -512,7 +512,7 @@ describe('mountPhone', () => {
       'JonasSlack',
       'LeoDiscord',
       'Everyone',
-      'Only their new messages light the lens. Everything else waits for you to ask.',
+      'Only their new messages light the lens. Messages from anyone else wait until you ask.',
     ]);
     const pressed = () => [...people.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'));
     expect(pressed()).toEqual(['true', 'true', 'false', 'false', 'false']);
@@ -550,7 +550,7 @@ describe('mountPhone', () => {
   it('shows Everyone alone before any chats arrive', () => {
     const { root } = mount();
     const people = section(root, 'people');
-    expect(visibleText(people)).toEqual(['Everyone', 'Only their new messages light the lens. Everything else waits for you to ask.']);
+    expect(visibleText(people)).toEqual(['Everyone', 'Only their new messages light the lens. Messages from anyone else wait until you ask.']);
   });
 
   it('picks and unpicks a person, in the order of the chips, and shows it at once', () => {
