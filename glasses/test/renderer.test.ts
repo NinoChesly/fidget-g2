@@ -1480,7 +1480,7 @@ describe('Fidget reads the conversation, on the glass', () => {
   });
 
   it('keeps every line clear of the card, of Fidget\'s corner and of the hint, with one, two or three messages and the line of where it came from', async () => {
-    const used = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in at 16:42, platform 3' };
+    const used = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in tomorrow at 16:42, platform 3' };
     for (const more of [[], [onWay], [buns, onWay]]) {
       for (const words of ['Yes.', SHORT, `${SHORT} ${SHORT}`, `${SHORT} ${SHORT} ${SHORT}`, FOUR_ROWS]) {
         const boxes = await laid(screenFor({ k: 'draft', id: 'd1', person: mia, text: words, state: 'waiting', answers: table, more, suggested: true, uses: [used] }, at));
@@ -1518,7 +1518,7 @@ describe('Fidget reads the conversation, on the glass', () => {
       { k: 'draft', id: null, person: mia, text: '', state: 'writing', answers: table, tall: true, suggested: true, arrived: true, looking: 'Jonas Berg' },
       { k: 'draft', id: null, person: mia, text: 'Stuck in', state: 'writing', answers: table, tall: true, suggested: true, arrived: true },
       { k: 'draft', id: null, person: mia, text: SHORT, state: 'writing', answers: table, tall: true, suggested: true, arrived: true },
-      { k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'waiting', answers: table, tall: true, suggested: true, arrived: true, uses: [{ from: 'Jonas Berg', network: 'slack', at: '2026-11-23T21:14:00Z', text: 'Meet by the station clock at 17:40' }] },
+      { k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'waiting', answers: table, tall: true, suggested: true, arrived: true, uses: [{ from: 'Jonas Berg', network: 'telegram', at: '2026-11-23T21:14:00Z', text: 'Meet by the station clock at 17:40' }] },
       { k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'waiting', answers: table, tall: true, suggested: true, arrived: true, unsure: true },
       { k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'window', answers: table, tall: true, suggested: true, arrived: true },
       { k: 'draft', id: 'd1', person: mia, text: SHORT, state: 'sending', answers: table, tall: true, suggested: true, arrived: true },
@@ -1550,7 +1550,7 @@ describe('Fidget reads the conversation, on the glass', () => {
   });
 
   it('by the lens\'s own measure, the new lines fit their boxes and keep clear of Fidget', () => {
-    for (const text of ['└  from Leo, Discord', '└  from Sophia, Telegram', '└  from Jonas, Slack', '└  from Leo and Sophia', 'Send it, or drop it?', "└  looking in Sophia's messages…", "└  looking in Jonas's messages…", '└  looking in your other chats…']) {
+    for (const text of ['└  from Leo, Discord', '└  from Sophia, Telegram', '└  from Jonas, Telegram', '└  from Leo and Sophia', 'Send it, or drop it?', "└  looking in Sophia's messages…", "└  looking in Jonas's messages…", '└  looking in your other chats…']) {
       expect([text, 8 + pretextMeasure.width(text) < 376]).toEqual([text, true]);
     }
     expect(pretextMeasure.width('tap: send  ·  swipe: drop it')).toBeLessThanOrEqual(356);

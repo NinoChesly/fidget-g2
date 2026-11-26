@@ -248,7 +248,7 @@ describe('a catch shows its progress in the under and step lines', () => {
 });
 
 describe('a message view', () => {
-  const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'c3', others: 0 };
+  const jonas: Person = { name: 'Jonas Berg', network: 'telegram', chat: 'c3', others: 0 };
   const at = '2026-11-20T09:12:00Z';
   const thread = [
     { from: 'Jonas Berg', mine: false, at: '2026-11-20T09:02:00Z', text: 'Are we still on for Friday?' },
@@ -256,7 +256,7 @@ describe('a message view', () => {
     { from: 'Jonas Berg', mine: false, at, text: '  By the north gate,\nat ten. ' },
     { from: 'Jonas Berg', mine: false, at: '2026-11-20T09:13:00Z', text: 'Bring a coat.' },
   ];
-  const source: Source = { from: 'Jonas Berg', network: 'discord', at, text: 'By the north gate, at ten.', mine: false, thread, hit: 2 };
+  const source: Source = { from: 'Jonas Berg', network: 'telegram', at, text: 'By the north gate, at ten.', mine: false, thread, hit: 2 };
   const view = (s: Source) => screen({ k: 'source', person: jonas, text: 'At the north gate.', source: s });
 
   it('shows the thread as cards, the source message bright and up to three lines, the others dim and one line', () => {
@@ -310,18 +310,18 @@ describe('a message view', () => {
 });
 
 describe('a card that is leaving', () => {
-  const jonas: Person = { name: 'Jonas Berg', network: 'discord', chat: 'c3', others: 1 };
+  const jonas: Person = { name: 'Jonas Berg', network: 'telegram', chat: 'c3', others: 1 };
   const thread = [
     { from: '', mine: true, at: '2026-11-24T14:00:00Z', text: 'Where do we meet?' },
     { from: 'Jonas Berg', mine: false, at: '2026-11-24T14:05:00Z', text: 'By the north gate.' },
   ];
-  const source: Source = { from: 'Jonas Berg', network: 'discord', at: '2026-11-24T14:05:00Z', text: 'By the north gate.', mine: false, thread, hit: 1 };
+  const source: Source = { from: 'Jonas Berg', network: 'telegram', at: '2026-11-24T14:05:00Z', text: 'By the north gate.', mine: false, thread, hit: 1 };
 
   it('an answer: every line one level dimmer but never below 1, the mark as it was, Fidget one step dimmer, and the hint tap: keep it', () => {
     const s = screen({ k: 'answer', person: jonas, text: 'At the north gate.', source, leaving: true });
     expect(s.leaving).toBe(true);
     expect(read(s)).toEqual(row({
-      title: [`${M}Found it`, 3], mark: 'bulb', markLevel: 4, right: ['Discord', 1], words: ['At the north gate.', 3],
+      title: [`${M}Found it`, 3], mark: 'bulb', markLevel: 4, right: ['Telegram', 1], words: ['At the north gate.', 3],
       under: ['Jonas, today at 14:05.', 1], hint: 'tap: keep it', pose: 'back',
     }));
     expect(s.fidget?.dim).toBe(1);
@@ -719,7 +719,7 @@ describe('Fidget reads the conversation: the looks', () => {
   const cinnamon = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:05:00Z', text: 'They have cinnamon buns today' };
   const text = "Stuck in traffic, twenty minutes at least.";
   const leoUsed = { from: 'Leo Salminen', network: 'discord', at: '2026-11-21T16:10:00Z', text: 'Game night moved to Sunday, my place at six' };
-  const sophiaUsed = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in at 16:42, platform 3' };
+  const sophiaUsed = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in tomorrow at 16:42, platform 3' };
   const draft = (over: Partial<Extract<Card, { k: 'draft' }>>): Card => ({ k: 'draft', id: 'd1', person: mia, text, state: 'waiting', ...over });
 
   it('several of their messages go above the words in one dim card, oldest first, on every card of the draft', () => {

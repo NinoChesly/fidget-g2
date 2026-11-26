@@ -167,11 +167,11 @@ describe('a time a message gives is said as it stands now', () => {
   it('an answer about one chat is told the time now, with the weekday, in the wearer\'s zone', () => {
     const job: WriteJob = {
       kind: 'ask', question: "When does Sophia's train get in?", who: 'Sophia Lind', network: 'telegram', now: '2026-11-25T13:00:00Z',
-      messages: [{ from: 'Sophia Lind', text: 'My train gets in at 16:42, platform 3', at: '2026-11-24T06:40:00Z', mine: false }],
+      messages: [{ from: 'Sophia Lind', text: 'My train gets in tomorrow at 16:42, platform 3', at: '2026-11-25T06:40:00Z', mine: false }],
     };
     const u = userFor(job, 'Europe/Helsinki');
     expect(u).toContain('It is now Wednesday 25 November 2026, 15:00 (Europe/Helsinki).');
-    expect(u).toContain('1. «Sophia Lind», Tue, 24 Nov 2026, 08:40: «My train gets in at 16:42, platform 3»');
+    expect(u).toContain('1. «Sophia Lind», Wed, 25 Nov 2026, 08:40: «My train gets in tomorrow at 16:42, platform 3»');
     const { now: _now, ...without } = job;
     expect(userFor(without, 'Europe/Helsinki')).not.toContain('It is now');
   });

@@ -9,7 +9,7 @@ import {
 const NAMES = ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin'];
 const PEOPLE: InboxPerson[] = [
   { name: 'Sophia Lind', network: 'telegram', chat: 's_sophia', lastAt: '2026-11-23T19:14:00Z', unread: 0 },
-  { name: 'Sofia Marin', network: 'slack', chat: 'chat:sofia-1', lastAt: null, unread: 0 },
+  { name: 'Sofia Marin', network: 'telegram', chat: 'chat:sofia-1', lastAt: null, unread: 0 },
 ];
 const NOW = new Date('2026-11-24T16:00:00Z');
 
@@ -56,7 +56,7 @@ describe('the questions Fidget asks Jev', () => {
     expect(Object.keys(qs).sort()).toEqual(['asks', 'for_fidget', 'person']);
     expect(qs.person.type).toBe('choice');
     expect(Object.keys(qs.person.criteria ?? {})).toEqual([...PEOPLE.map(personKey), 'none']);
-    expect((qs.person.criteria as Record<string, string>)[personKey(PEOPLE[1])]).toBe('The line means «Sofia Marin», on slack, or a name that sounds like it.');
+    expect((qs.person.criteria as Record<string, string>)[personKey(PEOPLE[1])]).toBe('The line means «Sofia Marin», on telegram, or a name that sounds like it.');
     expect(qs.for_fidget.type).toBe('noul');
   });
 

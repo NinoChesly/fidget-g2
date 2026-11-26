@@ -11,10 +11,10 @@ import { NOW as CLOCK, fakeClock, flush, jevFetch, recorder, recordingInbox, typ
 
 const NOW = '2026-11-25T15:00:00Z';
 const JONAS_CHAT = [{ from: 'Jonas Berg', text: 'Is Leo still doing game night on Sunday? What time?', at: '2026-11-25T14:54:00Z', mine: false }];
-const TELL: WriteJob = { kind: 'tell', said: 'Tell Jonas yes, Sunday at six.', to: 'Jonas Berg', network: 'slack', chat: JONAS_CHAT };
-const REPLY: WriteJob = { kind: 'reply', said: 'Reply to Jonas.', to: 'Jonas Berg', network: 'slack', chat: JONAS_CHAT, talk: [], now: NOW };
+const TELL: WriteJob = { kind: 'tell', said: 'Tell Jonas yes, Sunday at six.', to: 'Jonas Berg', network: 'telegram', chat: JONAS_CHAT };
+const REPLY: WriteJob = { kind: 'reply', said: 'Reply to Jonas.', to: 'Jonas Berg', network: 'telegram', chat: JONAS_CHAT, talk: [], now: NOW };
 const ASK: WriteJob = {
-  kind: 'ask', question: 'Where did Jonas say to meet?', who: 'Jonas Berg', network: 'slack',
+  kind: 'ask', question: 'Where did Jonas say to meet?', who: 'Jonas Berg', network: 'telegram',
   messages: [{ from: 'Jonas Berg', text: 'Meet by the station clock at 17:40', at: '2026-11-24T21:14:00Z', mine: false }],
 };
 
@@ -289,8 +289,8 @@ describe('the note a reply\'s writer writes before a look, on a session', () => 
 
 // ---- a capped answer as it streams ----
 
-const SUMMARY: WriteJob = { kind: 'summary', question: 'Catch me up on Jonas.', who: 'Jonas Berg', network: 'slack', now: NOW, messages: JONAS_CHAT };
-const INBOX: WriteJob = { kind: 'inbox', question: 'What did I miss?', now: NOW, chats: [{ name: 'Jonas Berg', network: 'slack', lastAt: '2026-11-25T14:54:00Z', unread: 1, messages: JONAS_CHAT }] };
+const SUMMARY: WriteJob = { kind: 'summary', question: 'Catch me up on Jonas.', who: 'Jonas Berg', network: 'telegram', now: NOW, messages: JONAS_CHAT };
+const INBOX: WriteJob = { kind: 'inbox', question: 'What did I miss?', now: NOW, chats: [{ name: 'Jonas Berg', network: 'telegram', lastAt: '2026-11-25T14:54:00Z', unread: 1, messages: JONAS_CHAT }] };
 const PROMISES: WriteJob = { kind: 'promises', question: 'What did I promise Leo?', now: NOW, open: [{ text: 'Bring Leo the snacks on Sunday.', mine: true, name: 'Leo', due: null, at: NOW }] };
 
 /** A text streamed word by word, each word with the space after it. */

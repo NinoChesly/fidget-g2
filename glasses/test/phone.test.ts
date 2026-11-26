@@ -24,7 +24,7 @@ const base: PhoneState = { status: 'listening', mode: 'sample', listen: 'always'
 const PEOPLE: PhoneState['people'] = [
   { chat: 's_mia', name: 'Mia Korhonen', network: 'telegram', picked: true },
   { chat: 's_anna', name: 'Anna Virtanen', network: 'telegram', picked: true },
-  { chat: 's_jonas', name: 'Jonas Berg', network: 'slack', picked: false },
+  { chat: 's_jonas', name: 'Jonas Berg', network: 'telegram', picked: false },
   { chat: 's_leo', name: 'Leo Salminen', network: 'discord', picked: false },
 ];
 
@@ -509,7 +509,7 @@ describe('mountPhone', () => {
     expect(visibleText(people)).toEqual([
       'MiaTelegram',
       'AnnaTelegram',
-      'JonasSlack',
+      'JonasTelegram',
       'LeoDiscord',
       'Everyone',
       'Only their new messages light the lens. Messages from anyone else wait until you ask.',
@@ -557,7 +557,7 @@ describe('mountPhone', () => {
     const { root, actions, page } = mount();
     const people = section(root, 'people');
     page.update({ ...base, people: PEOPLE });
-    const jonas = button(people, 'JonasSlack');
+    const jonas = button(people, 'JonasTelegram');
     jonas.click();
     expect(actions.setPicked).toHaveBeenLastCalledWith(['s_mia', 's_anna', 's_jonas']);
     expect(jonas.getAttribute('aria-pressed')).toBe('true');
@@ -599,7 +599,7 @@ describe('mountPhone', () => {
     const bg = (el: HTMLElement) => getComputedStyle(el).backgroundColor.replace(/\s/g, '').toLowerCase();
     const ink = bg(button(section(root, 'listening'), 'Always listen'));
     expect(bg(button(people, 'MiaTelegram'))).toBe(ink);
-    expect(bg(button(people, 'JonasSlack'))).not.toBe(ink);
+    expect(bg(button(people, 'JonasTelegram'))).not.toBe(ink);
     expect(bg(button(people, 'Everyone'))).not.toBe(ink);
   });
 
@@ -876,6 +876,6 @@ const TRAIL: TrailEntry[] = [
   { at: '2026-11-25T16:30:00.000Z', said: '', who: 'Mia Korhonen', net: 'telegram', text: 'Mia: I got us the table by the window.', kind: 'incoming' },
   { at: '2026-11-25T16:12:00.000Z', said: "Tell Mia I'm ten minutes late.", who: 'Mia Korhonen', net: 'telegram', text: "Sent to Mia: I'm ten minutes late.", kind: 'sent' },
   { at: '2026-11-25T15:05:00.000Z', said: 'Tell Leo the game is off.', who: 'Leo Salminen', net: 'discord', text: 'Not sent to Leo: The game is off.', kind: 'dropped' },
-  { at: '2026-11-25T11:20:00.000Z', said: 'What did Sofia say about the boat?', who: 'Sofia Marin', net: 'slack', text: 'Nothing about that from Sofia.', kind: 'notfound' },
+  { at: '2026-11-25T11:20:00.000Z', said: 'What did Sofia say about the boat?', who: 'Sofia Marin', net: 'telegram', text: 'Nothing about that from Sofia.', kind: 'notfound' },
   { at: '2026-11-25T08:01:00.000Z', said: 'Who did I talk to last?', who: null, net: null, text: 'Jonas, about where to meet.', kind: 'answer' },
 ];

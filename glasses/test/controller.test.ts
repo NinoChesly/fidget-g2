@@ -161,7 +161,7 @@ function replyWaiting(h: H, id = 'd1'): void {
 
 const LEO_MSG = { from: 'Leo Salminen', mine: false, at: '2026-11-24T14:25:00Z', text: 'Where are you meeting Jonas before the match?' };
 const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'c-leo', others: 0 };
-const CLOCK_USED: Used = { from: 'Jonas Berg', network: 'slack', at: '2026-11-23T19:14:00Z', text: 'Meet by the station clock at 17:40' };
+const CLOCK_USED: Used = { from: 'Jonas Berg', network: 'telegram', at: '2026-11-23T19:14:00Z', text: 'Meet by the station clock at 17:40' };
 const MEET = 'By the station clock at 17:40.';
 
 /** A new message, and the reply he suggests for it typed under it on its card, written and waiting: nobody asked. */
@@ -1044,9 +1044,9 @@ describe('Fidget reads the conversation, on the lens', () => {
     h.c.event({ t: 'step', step: 'looking', name: 'Sophia Lind' });
     h.c.event({ t: 'words', text: "Sophia's train" });
     expect(h.card()).not.toHaveProperty('looking');
-    const used: Used = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in at 16:42, platform 3' };
-    h.c.event({ t: 'draft', id: 'd1', person: mia, text: "Sophia's train gets in at 16:42, platform 3.", uses: [used] });
-    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: "Sophia's train gets in at 16:42, platform 3.", state: 'waiting', uses: [used] });
+    const used: Used = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in tomorrow at 16:42, platform 3' };
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: "Sophia's train gets in tomorrow at 16:42, platform 3.", uses: [used] });
+    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: "Sophia's train gets in tomorrow at 16:42, platform 3.", state: 'waiting', uses: [used] });
     h.c.input({ t: 'tap' });
     h.clock.advance(WINDOW_MS);
     h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T14:30:00Z', sample: true });
@@ -3366,7 +3366,7 @@ describe('a whisper', () => {
     };
     // The friend asks; the whisper comes; the wearer taps it, then the message, then back.
     h.c.say("When does Sophia's train get in?", 'other');
-    whispered(h, 'At 16:42, on platform 3.', mia, source);
+    whispered(h, 'Tomorrow at 16:42, on platform 3.', mia, source);
     tapAll();
     h.c.input({ t: 'tap' });
     h.clock.advance(30_000);

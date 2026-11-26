@@ -10,9 +10,9 @@ import { fakeClock } from './fake-clock';
 
 // The sample inbox's people, as the server sends them.
 const mia: Person = { name: 'Mia', network: 'telegram', chat: 's_mia', others: 0 };
-const sophia: Person = { name: 'Sophia', network: 'slack', chat: 's_sophia', others: 0 };
+const sophia: Person = { name: 'Sophia', network: 'telegram', chat: 's_sophia', others: 0 };
 const VENUE: Source = {
-  from: 'Sophia', network: 'slack', at: '2026-11-24T21:43:00Z', text: 'They loved the hall! But they want the stage on the east wall.', mine: false,
+  from: 'Sophia', network: 'telegram', at: '2026-11-24T21:43:00Z', text: 'They loved the hall! But they want the stage on the east wall.', mine: false,
   thread: [{ from: 'Sophia', mine: false, at: '2026-11-24T21:43:00Z', text: 'They loved the hall! But they want the stage on the east wall.' }], hit: 0,
 };
 const LATE = 'Running ten minutes late, sorry!';

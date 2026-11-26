@@ -48,12 +48,12 @@ describe('the Chesly inbox', () => {
       { id: 'chat_a', network: 'telegram', name: 'Mia Korhonen', type: 'dm', last_message_at: '2026-11-24T10:00:00Z', is_archived: false, is_message_request: false, unread_count: 3 },
       { id: 'chat_b', network: 'telegram', name: 'Mia fans', type: 'group', last_message_at: '2026-11-24T09:00:00Z', is_archived: false, is_message_request: false, unread_count: 9 },
       { id: 'chat_d', network: 'discord', name: 'Leo Salminen', type: 'dm', last_message_at: '2026-11-21T10:00:00Z', is_archived: false, is_message_request: false },
-      { id: 'chat_e', network: 'slack', name: 'Jonas Berg', type: 'dm', last_message_at: null, is_archived: false, is_message_request: false, unread_count: -1 },
+      { id: 'chat_e', network: 'telegram', name: 'Jonas Berg', type: 'dm', last_message_at: null, is_archived: false, is_message_request: false, unread_count: -1 },
     ], next_cursor: null } }]);
     expect(await createCheslyInbox({ key: 'k', fetch }).recent(6)).toEqual([
       { name: 'Mia Korhonen', network: 'telegram', chat: 'chat_a', lastAt: '2026-11-24T10:00:00Z', unread: 3 },
       { name: 'Leo Salminen', network: 'discord', chat: 'chat_d', lastAt: '2026-11-21T10:00:00Z', unread: 0 },
-      { name: 'Jonas Berg', network: 'slack', chat: 'chat_e', lastAt: null, unread: 0 },
+      { name: 'Jonas Berg', network: 'telegram', chat: 'chat_e', lastAt: null, unread: 0 },
     ]);
     expect(calls[0].url).toBe('https://api.chesly.app/v1/chats?sort=recent&limit=6');
   });

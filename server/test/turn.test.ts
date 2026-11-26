@@ -1225,9 +1225,9 @@ describe('a follow-up', () => {
     const { deps, events, writer } = rig({
       judge: { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9 }, scan: { 'My train gets in tomorrow at 16:42, platform 3': 0.9 }, words: ['Platform 3.'],
     });
-    const end = await new Turn(deps, after(before({ question: 'When does Sophia\'s train get in?', answer: 'At 16:42.', quiet: false, topic: 'person', person: sophia }))).final('And which platform?');
+    const end = await new Turn(deps, after(before({ question: 'When does Sophia\'s train get in?', answer: 'Tomorrow at 16:42.', quiet: false, topic: 'person', person: sophia }))).final('And which platform?');
     expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
-    expect(writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind', question: 'And which platform?', before: { question: 'When does Sophia\'s train get in?', answer: 'At 16:42.' } });
+    expect(writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind', question: 'And which platform?', before: { question: 'When does Sophia\'s train get in?', answer: 'Tomorrow at 16:42.' } });
     expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_sophia' } });
     expect(events.at(-1)).not.toHaveProperty('quiet');
   });
@@ -1339,7 +1339,7 @@ describe('a question about the world caught while the wearer keeps talking', () 
   it('searches the chat beside the judge only when the judge read the words as a question while they came in', async () => {
     // A message to send that names someone is never searched for early: the judge read it as no question.
     const scans = (jev: { calls: { questions: Record<string, unknown> }[] }) => jev.calls.filter((c) => 'm0' in c.questions).length;
-    const asked = rig({ partial: { for_fidget: 0.9, person: 's_sophia', asks: 0.9 }, judge: { for_fidget: 0.95, verb: 'ask', person: 's_sophia' }, words: ['At 16:42.'] });
+    const asked = rig({ partial: { for_fidget: 0.9, person: 's_sophia', asks: 0.9 }, judge: { for_fidget: 0.95, verb: 'ask', person: 's_sophia' }, words: ['Tomorrow at 16:42.'] });
     const q = new Turn(asked.deps, start());
     q.partial("When does Sophia's train");
     for (let i = 0; i < 5; i += 1) await settle();
@@ -1847,7 +1847,7 @@ describe('replies in context', () => {
     it('overheard, a look brings the held card up whole at once, with where he looks; one that comes to nothing closes it', async () => {
       const { deps, events } = rig({
         judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: { 'My train gets in tomorrow at 16:42, platform 3': 0.96 },
-        writes: [{ words: ['At 16:42.'], steps: [{ look: ['Sophia', 'When does her train get in?'] }] }],
+        writes: [{ words: ["Sophia's train gets in tomorrow at 16:42."], steps: [{ look: ['Sophia', 'When does her train get in?'] }] }],
       });
       await new Turn(deps, start()).final("Tell Mia when Sophia's train gets in.");
       expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'step', 'words', 'draft']);
@@ -2010,7 +2010,7 @@ describe('replies in context', () => {
 
     it('a line that names someone is not offered the talk', async () => {
       const t = talk(['other', 'Jonas is coming to the match too.']);
-      const { deps, jev } = rig({ ...ASK_NOBODY('s_sophia'), words: ['16:42.'] });
+      const { deps, jev } = rig({ ...ASK_NOBODY('s_sophia'), words: ['Tomorrow at 16:42.'] });
       await new Turn(deps, start({ around: near(t) })).final("When does Sophia's train get in?");
       const person = jev.calls[0].questions.person;
       expect(person.type === 'choice' && Object.keys(person.criteria)).toEqual(['s_sophia', 's_sofia', 'none']);

@@ -229,7 +229,7 @@ describe('playing a scene', () => {
   });
 
   it('reads the messages a draft answers, where he looked and what he took, and an answer\'s source, and holds each to its expectation', () => {
-    const JONAS: Person = { name: 'Jonas Berg', network: 'slack', chat: 's_jonas', others: 0 };
+    const JONAS: Person = { name: 'Jonas Berg', network: 'telegram', chat: 's_jonas', others: 0 };
     const at = '2026-11-25T08:00:00Z';
     const bubble = (text: string) => ({ from: 'Jonas Berg', mine: false, at, text });
     const lines = (expect: LineResult['expect'], uses: string[], more: string[] = []) => ({

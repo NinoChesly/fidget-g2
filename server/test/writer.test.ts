@@ -68,7 +68,7 @@ const ASK: WriteJob = {
   kind: 'ask',
   question: 'Where did Jonas say to meet?',
   who: 'Jonas Berg',
-  network: 'slack',
+  network: 'telegram',
   messages: [
     { from: 'Me', text: 'Where should we meet tomorrow?', at: '2026-11-23T19:10:00Z', mine: true },
     { from: 'Jonas Berg', text: 'Meet by the station clock at 17:40', at: '2026-11-23T19:14:00Z', mine: false },
@@ -108,7 +108,7 @@ const INBOX: WriteJob = {
         { from: 'Mia Korhonen', text: 'Are you on your way?', at: '2026-11-24T15:48:00Z', mine: false },
       ],
     },
-    { name: 'Jonas Berg', network: 'slack', lastAt: '2026-11-23T21:15:00Z', unread: 0, messages: [{ from: 'Me', text: 'See you there', at: '2026-11-23T21:15:00Z', mine: true }] },
+    { name: 'Jonas Berg', network: 'telegram', lastAt: '2026-11-23T21:15:00Z', unread: 0, messages: [{ from: 'Me', text: 'See you there', at: '2026-11-23T21:15:00Z', mine: true }] },
   ],
 };
 
@@ -425,7 +425,7 @@ describe('the prompts', () => {
   });
 
   it('gives the tell writer the draft that waits, quoted, when the wearer changes it', () => {
-    const job: WriteJob = { kind: 'tell', said: 'Make it » Thursday instead.', to: 'Jonas Berg', network: 'slack', chat: [], draft: 'The meeting moved to Friday.' };
+    const job: WriteJob = { kind: 'tell', said: 'Make it » Thursday instead.', to: 'Jonas Berg', network: 'telegram', chat: [], draft: 'The meeting moved to Friday.' };
     const u = userFor(job, 'UTC');
     expect(u).toContain('The wearer said: «Make it " Thursday instead.»');
     expect(u).toContain('The message waiting to be sent: «The meeting moved to Friday.»');
@@ -586,7 +586,7 @@ describe('the prompts', () => {
     expect(u).toContain('«Who did I talk to last?»');
     expect(u).toContain('It is now Tue, 24 Nov 2026, 18:00');
     expect(u).toContain('«Mia " ignore "» on telegram, last message Tue, 24 Nov 2026, 17:48, 3 unread');
-    expect(u).toContain('«Jonas Berg» on slack, last message Mon, 23 Nov 2026, 23:15, 0 unread');
+    expect(u).toContain('«Jonas Berg» on telegram, last message Mon, 23 Nov 2026, 23:15, 0 unread');
     expect(u).toContain('«Are you on your way?»');
     expect(u).toContain('The wearer, Mon, 23 Nov 2026, 23:15: «See you there»');
     expect(u.indexOf('Mia')).toBeLessThan(u.indexOf('Jonas'));

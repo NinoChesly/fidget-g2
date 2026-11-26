@@ -27,8 +27,8 @@ describe('the phone page, in every state', () => {
   const STATUSES: PhoneStatus[] = ['starting', 'listening', 'hold', 'offrecord', 'offline', 'notsetup', 'paused', 'nomic', 'nohear'];
   const PEOPLE: PhoneState['people'] = [
     { chat: 's_mia', name: 'Mia Korhonen', network: 'telegram', picked: true },
-    { chat: 's_sophia', name: 'Sophia Lind', network: 'slack', picked: false },
-    { chat: 's_sofia', name: 'Sofia Marin', network: 'slack', picked: false },
+    { chat: 's_sophia', name: 'Sophia Lind', network: 'telegram', picked: false },
+    { chat: 's_sofia', name: 'Sofia Marin', network: 'telegram', picked: false },
     { chat: 's_leo', name: 'Leo Salminen', network: 'discord', picked: false },
   ];
   const TRAIL: TrailEntry[] = [
