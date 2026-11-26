@@ -15,6 +15,8 @@ import { MENU, type Arrive, type Card, type Input, type Reply, type TrailEntry, 
 import { firstName, laterFrom, nineTomorrow } from './words';
 
 export const WINDOW_MS = 2000;
+// A window whose end comes this much later than its two seconds (a page whose timers stalled) is not sent: it stops.
+export const WINDOW_LATE_MS = 1000;
 export const HOLD_END_MS = 350;      // the end of a hold is sent this long after the release, so the last word's audio arrives first
 
 const HUSHED_MS = 1200;              // a hushed whisper's quiet line, before the lens goes dark
@@ -626,6 +628,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   function windowEnds(d: Draft): void {
     if (card !== d || d.state !== 'window' || d.id === null) return;
+    if (windowAt !== null && clock.now() > windowAt + WINDOW_MS + WINDOW_LATE_MS) return stopWindow();
     if (!session.send({ t: 'send', draft: d.id })) {
       show({ ...d, state: 'waiting' });
       return;

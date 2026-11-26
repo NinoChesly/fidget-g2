@@ -5,6 +5,7 @@ import { createController } from '../src/controller';
 import type { PhoneState } from '../src/phone';
 import { screenFor } from '../src/screens';
 import { openSession, type Session, type WebSocketLike } from '../src/session';
+import type { Clock } from '../src/clock';
 import type { Card } from '../src/types';
 import { fakeClock } from './fake-clock';
 
@@ -35,9 +36,13 @@ export class FakeSocket implements WebSocketLike {
 export const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always', voices: 'all' };
 export const MIA = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
 
-/** The app on the sample inbox. onSocket: called with each socket the link opens, at once. */
-export async function app(onSocket: (s: FakeSocket) => void = () => {}) {
-  const clock = fakeClock(Date.parse('2026-11-24T16:00:00Z'));
+/** The app on the sample inbox, on a clock that moves only when told. onSocket: called with each socket the link opens, at once. */
+export function app(onSocket: (s: FakeSocket) => void = () => {}) {
+  return appOn(onSocket, fakeClock(Date.parse('2026-11-24T16:00:00Z')));
+}
+
+/** The app on the sample inbox, on the clock given. */
+export async function appOn<C extends Clock>(onSocket: (s: FakeSocket) => void, clock: C) {
   const sockets: FakeSocket[] = [];
   const phones: PhoneState[] = [];
   const cards: Card[] = [];

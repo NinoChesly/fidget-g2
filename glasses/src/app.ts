@@ -18,6 +18,7 @@ import { motionFor, screenFor } from './screens';
 import { ARRIVALS, GALLERY_PARTS, pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
 import { playSplash } from './splash';
+import { catchUp } from './stall';
 import { createStage } from './stage';
 import { createTour, sayBoxes, type Tour } from './tour';
 import { createLensCard } from './tour-lens';
@@ -311,15 +312,17 @@ async function run(app: AppHost): Promise<void> {
   });
   tour = touring;
 
-  // A stalled page's timers catch up on anything that arrives from the glasses. The tour takes what it uses first; while
-  // a script plays, gestures come from the script alone.
+  // A stalled page's timers catch up on anything that arrives from the glasses, after it while the two seconds before a send
+  // are up (see stall.ts). The tour takes what it uses first; while a script plays, gestures come from the script alone.
   const foreground = createFront(clock.now);
   bridge.onInput((raw) => {
-    clock.poke();
-    for (const input of foreground(raw)) {
-      if (scripted && SCRIPTED.has(input.t)) continue;
-      if (!touring.input(input)) ctl.input(input);
-    }
+    const windowOpen = () => { const c = ctl.card(); return c.k === 'draft' && c.state === 'window'; };
+    catchUp(clock, windowOpen, () => {
+      for (const input of foreground(raw)) {
+        if (scripted && SCRIPTED.has(input.t)) continue;
+        if (!touring.input(input)) ctl.input(input);
+      }
+    });
   });
   bridge.onAudio((pcm, role) => {
     clock.poke();
