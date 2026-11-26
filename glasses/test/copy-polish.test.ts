@@ -176,8 +176,47 @@ function tourOn() {
 }
 
 describe('the tour\'s speech box on sending', () => {
-  const draft = (id: string, state: 'writing' | 'waiting' | 'window'): Card => ({ k: 'draft', id, person: MIA, text: "I'm ten minutes late.", state });
+  const draft = (id: string, state: 'writing' | 'waiting' | 'window' | 'stopped'): Card => ({ k: 'draft', id, person: MIA, text: "I'm ten minutes late.", state });
   const sent: Card = { k: 'sent', person: MIA, text: "I'm ten minutes late.", at: '2026-11-25T15:00:00Z', sample: true, count: 0 };
+
+  /** The tour from its start to G8b, the second draft waiting under his box and him pointing at its hint, as the controller would put the cards up. */
+  function toG8b(): ReturnType<typeof tourOn> {
+    const t = tourOn();
+    t.tour.again();
+    t.clock.advance(6000);
+    t.tour.input({ t: 'tap' });
+    t.clock.advance(AWAKE_MS);
+    t.seen(draft('d1', 'writing'));
+    t.seen(draft('d1', 'waiting'));
+    t.clock.advance(400);
+    t.seen(draft('d1', 'window'));
+    t.seen(sent);
+    t.seen({ k: 'incoming', person: MIA, message: { from: 'Mia Korhonen', mine: false, at: '2026-11-25T15:00:05Z', text: 'Okay, see you soon!' }, gist: null });
+    t.seen(draft('d2', 'writing'));
+    t.seen(draft('d2', 'waiting'));
+    t.clock.advance(5000);
+    return t;
+  }
+
+  it('G8b, after a swipe stops the send: no box over Stopped, his box asks again once the draft waits, and goes again with the next two seconds', () => {
+    const t = toG8b();
+    expect([t.tour.step(), t.box()]).toEqual(['G8b', CORNER.same]);
+    t.seen(draft('d2', 'window'));
+    expect(t.box()).toBeNull();
+    // the controller's stopped draft, which takes neither a tap nor words to send, then the same draft waiting again
+    t.seen(draft('d2', 'stopped'));
+    expect(t.box()).toBeNull();
+    t.clock.advance(1500);
+    t.seen(draft('d2', 'waiting'));
+    expect([t.tour.step(), t.box()]).toEqual(['G8b', CORNER.same]);
+    t.clock.advance(30_000);
+    expect([t.tour.step(), t.box()]).toEqual(['G8b', CORNER.same]);
+    t.seen(draft('d2', 'window'));
+    expect(t.box()).toBeNull();
+    t.seen(sent);
+    t.clock.advance(SENT_ON_MS);
+    expect([t.tour.step(), t.box()]).toEqual(['G9', CORNER.ask]);
+  });
 
   it('G8b takes its box down when the two seconds start, over Sending and over Sent; G6 keeps its own line, and G9 brings the next', () => {
     const t = tourOn();

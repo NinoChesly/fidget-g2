@@ -643,6 +643,8 @@ export function createTour(host: TourHost): Tour {
           if (lens === 'G8b') hush();
           return home();
         }
+        // A send stopped with a swipe: once the draft waits again, where a tap or the wearer's words start it, the box asks again.
+        if (lens === 'G8b' && c.k === 'draft' && c.state === 'waiting' && box === null) return say(CORNER.same);
         if (c.k === 'sent') {
           if (lens === 'G6') return go('G7');
           at(SENT_ON_MS, () => go('G9'));
