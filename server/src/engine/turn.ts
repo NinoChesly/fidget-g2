@@ -1166,8 +1166,8 @@ export class Turn {
   }
 
   /**
-   * That draft is on the lens again, after the next chat gave none: the turn is back on its person, so the next swipe up goes on
-   * to the chat after it, and the draft is what the turn last gave.
+   * The draft this turn last put on the lens is on it again, after a swipe up to the next chat gave none: the turn is back on its
+   * person, so the next swipe up goes on to the chat after it, and the draft is what the turn last gave.
    */
   restored(id: string, person: InboxPerson, text: string): void {
     if (this.drafted?.id !== id) return;

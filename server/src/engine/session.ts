@@ -759,11 +759,11 @@ export class Session {
   /**
    * The same line for the next of the namesakes. The draft that waits is put by meanwhile, and comes back, with its minute, when
    * the next chat gives no draft of its own: a swipe never loses it. A line or a drop that stops the turn meanwhile lets it go.
+   * Words offered after a send go, the same words, to the next of the people found for that name, with no writer.
    */
   private async other(): Promise<void> {
     const waiting = this.draft;
     if (waiting !== null && this.offered?.id === waiting.id) {
-      // The words offered after a send: the same words, for the next of the people found for that name, with no writer.
       const { people } = this.offered;
       const at = people.findIndex((p) => p.chat === waiting.person.chat);
       if (people.length > 1) this.offer([...people.slice(at + 1), ...people.slice(0, at + 1)], waiting.text);
