@@ -1,0 +1,1120 @@
+/* Fidget's site: black, off-white, one green; Geist; a lot of space; the lens is the only thing that glows. */
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/geist.woff') format('woff');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #000;
+  --text: #f5f5f7;
+  --text-2: #a1a1a6;
+  --text-3: #6e6e73;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-2: rgba(255, 255, 255, 0.18);
+  --green: #3ee06f;
+  --sheet: #f5f5f7;
+  --ink: #0a0a0a;
+  --ink-2: #55555b;
+
+  --font: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --display: clamp(2.75rem, 1.4rem + 5.6vw, 6.25rem);
+  --display-2: clamp(2.5rem, 1.6rem + 3.8vw, 5rem);
+  --say: clamp(1.625rem, 1.25rem + 1.05vw, 2.25rem);
+  --say-sm: clamp(1.375rem, 1.15rem + 0.7vw, 1.75rem);
+  --lead: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+
+  --wrap: 1200px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --gap: clamp(120px, 14vw, 220px);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg);
+  scroll-padding-top: 88px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'ss01' 0;
+}
+
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+ul {
+  list-style: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+::selection {
+  background: rgba(62, 224, 111, 0.32);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip {
+  position: fixed;
+  left: 16px;
+  top: -60px;
+  z-index: 20;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--wrap) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* ---------- Type ---------- */
+
+.display {
+  font-size: var(--display);
+  font-weight: 650;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.lead {
+  font-size: var(--lead);
+  line-height: 1.5;
+  color: var(--text-2);
+  max-width: 34em;
+  text-wrap: pretty;
+}
+
+/* A statement: its first sentence white and bold, the rest grey. */
+.say {
+  font-size: var(--say);
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -0.028em;
+  color: var(--text-3);
+  max-width: 19em;
+  text-wrap: pretty;
+}
+
+.say strong {
+  font-weight: 650;
+  color: var(--text);
+}
+
+.say-sm {
+  font-size: var(--say-sm);
+  line-height: 1.3;
+  letter-spacing: -0.022em;
+}
+
+.note,
+.foot {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+
+.foot {
+  margin-top: 28px;
+  max-width: 34em;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  color: var(--text-2);
+}
+
+/* ---------- Buttons and links ---------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background-color 200ms var(--ease), transform 200ms var(--ease);
+}
+
+.pill:hover {
+  background: #fff;
+}
+
+.pill:active {
+  transform: scale(0.98);
+}
+
+.pill-sm {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.pill-ink {
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+.pill-ink:hover {
+  background: #000;
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+  transition: color 200ms var(--ease), text-decoration-color 200ms var(--ease);
+}
+
+.text-link:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+
+/* ---------- The top bar ---------- */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.88);
+  border-bottom: 1px solid transparent;
+  transition: border-color 300ms var(--ease);
+}
+
+.bar.scrolled {
+  border-bottom-color: var(--line);
+}
+
+.bar-in {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 64px;
+  max-width: calc(var(--wrap) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.brand img {
+  width: 26px;
+  height: 26px;
+}
+
+.bar-links {
+  display: flex;
+  gap: 32px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.bar-links a {
+  transition: color 200ms var(--ease);
+}
+
+.bar-links a:hover {
+  color: var(--text);
+}
+
+.bar .pill {
+  justify-self: end;
+}
+
+@media (max-width: 720px) {
+  .bar-in {
+    grid-template-columns: 1fr auto;
+  }
+
+  .bar-links {
+    display: none;
+  }
+}
+
+/* ---------- The hero ---------- */
+
+.hero {
+  padding-top: clamp(16px, 3vw, 40px);
+}
+
+/* The owner's render with the real lens composited into it, as the film does: each lens lit inside its rim (its
+   mask), the display in its upper part, added to the glass as light. */
+.glasses {
+  position: relative;
+  width: min(1180px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+  aspect-ratio: 2017 / 642;
+}
+
+.glasses-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lens {
+  position: absolute;
+  top: 5.839%;
+  height: 89.781%;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.lens-l {
+  left: 9.598%;
+  width: 34.056%;
+  -webkit-mask-image: url('/media/g2/mask-l.png');
+  mask-image: url('/media/g2/mask-l.png');
+}
+
+.lens-r {
+  left: 56.424%;
+  width: 34.133%;
+  -webkit-mask-image: url('/media/g2/mask-r.png');
+  mask-image: url('/media/g2/mask-r.png');
+}
+
+.lens-display {
+  position: absolute;
+  top: 12%;
+  left: 11%;
+  right: 14%;
+  bottom: 40%;
+}
+
+.lens-r .lens-display {
+  transform: translateX(2.6%);
+}
+
+.lens-light {
+  mix-blend-mode: screen;
+}
+
+/* Behind the display, the glass a little darker, as a lens's coating reads against a bright arm behind it. */
+.lens-shade .lens-display {
+  background: rgba(0, 0, 0, 0.5);
+  filter: blur(14px);
+  inset: 8% 9% 36% 7%;
+}
+
+.lens-alone {
+  display: none;
+}
+
+/* With no render in this copy: the lens alone, on black. */
+html[data-glasses='off'] .glasses {
+  width: min(720px, 100% - 2 * var(--gutter));
+  aspect-ratio: 2 / 1;
+}
+
+html[data-glasses='off'] .glasses-frame,
+html[data-glasses='off'] .lens {
+  display: none;
+}
+
+html[data-glasses='off'] .lens-alone {
+  display: block;
+}
+
+.hero-copy {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 32px clamp(32px, 6vw, 96px);
+  align-items: end;
+  margin-top: clamp(40px, 5vw, 72px);
+}
+
+.hero-title .line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.hero-title .line > span {
+  display: block;
+  white-space: nowrap;
+}
+
+.hero-title {
+  font-size: clamp(2.75rem, 0.9rem + 6.2vw, 6rem);
+}
+
+.hero-side .lead {
+  color: var(--text-2);
+}
+
+.hero-side .actions {
+  margin-top: 28px;
+}
+
+.hero-side .note {
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .hero-copy {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+}
+
+/* On a phone the render is shown close, on its left lens, so the lens can be read. */
+@media (max-width: 640px) {
+  html[data-glasses='on'] .hero {
+    overflow: hidden;
+  }
+
+  html[data-glasses='on'] .glasses {
+    width: 250%;
+    margin-left: -8%;
+  }
+}
+
+/* ---------- The lens on the page ---------- */
+
+/* The mirror draws the lens in its own pixels; the glow is the page's. */
+.fm > svg {
+  filter: url('#glow');
+}
+
+.fm {
+  background: transparent;
+}
+
+.band-lens .fm,
+.lens-alone .fm {
+  border-radius: 14px;
+}
+
+/* ---------- The film ---------- */
+
+.film-section {
+  margin-top: var(--gap);
+}
+
+.film-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: clamp(14px, 1.6vw, 24px);
+  background: #050505;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.film-poster,
+.film-frame video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.film-play {
+  position: absolute;
+  left: clamp(16px, 2.6vw, 36px);
+  bottom: clamp(16px, 2.6vw, 36px);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: clamp(48px, 4.4vw, 60px);
+  padding: 0 26px 0 8px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: transform 300ms var(--ease), background-color 200ms var(--ease);
+}
+
+.film-play-icon {
+  display: grid;
+  place-items: center;
+  height: calc(100% - 12px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--text);
+}
+
+.film-play svg {
+  width: 44%;
+  margin-left: 8%;
+  fill: currentColor;
+}
+
+.film-play-time {
+  color: var(--ink-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.film-play:hover {
+  background: #fff;
+}
+
+.film-play:active {
+  transform: scale(0.98);
+}
+
+.film-play:focus-visible {
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
+.film-missing {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(30em, 100% - 48px);
+  transform: translate(-50%, -50%);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-3);
+  text-align: center;
+}
+
+html[data-film='off'] .film-play,
+html[data-film='off'] .film-poster {
+  display: none;
+}
+
+html[data-film='off'] .film-missing {
+  display: block;
+}
+
+.film-frame.playing .film-play,
+.film-frame.playing .film-poster {
+  display: none;
+}
+
+.film figcaption {
+  margin-top: 18px;
+}
+
+/* ---------- What he does ---------- */
+
+.does {
+  display: grid;
+  gap: clamp(96px, 12vw, 180px);
+  margin-top: var(--gap);
+}
+
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px clamp(40px, 6vw, 96px);
+  align-items: center;
+}
+
+.band-lens {
+  width: 100%;
+  max-width: 576px;
+  justify-self: end;
+}
+
+/* Before the lens code loads, an empty lens of the right shape. */
+.band-lens:empty,
+.lens-alone:empty {
+  aspect-ratio: 2 / 1;
+}
+
+@media (max-width: 900px) {
+  .band {
+    grid-template-columns: 1fr;
+  }
+
+  .band-lens {
+    justify-self: start;
+  }
+}
+
+/* ---------- Try him now ---------- */
+
+.try {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 48px clamp(40px, 6vw, 96px);
+  align-items: end;
+  margin-top: var(--gap);
+}
+
+.try .lead {
+  margin-top: 28px;
+}
+
+.try .actions {
+  margin-top: 36px;
+}
+
+.tries {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  font-size: 1.0625rem;
+  color: var(--text-2);
+  transition: color 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+
+.chip:hover {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text-2);
+}
+
+@media (max-width: 900px) {
+  .try {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- How it works ---------- */
+
+.how {
+  margin-top: var(--gap);
+}
+
+.flow {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 72px;
+  list-style: none;
+}
+
+/* One hairline through every stop, from the first to the last. */
+.flow::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: calc(25% - 11px);
+  height: 1px;
+  background: var(--line-2);
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  padding-top: 0;
+  font-size: 17px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+
+.stop::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--text-2);
+}
+
+.stop-lens {
+  color: var(--green);
+}
+
+.stop-lens::before {
+  background: var(--green);
+  box-shadow: 0 0 12px rgba(62, 224, 111, 0.6);
+}
+
+/* Beside the writer, where it reads the chats from. */
+.aside {
+  position: relative;
+  margin-top: 2px;
+  padding-left: 14px;
+  font-size: 15px;
+  font-weight: 450;
+  color: var(--text-3);
+}
+
+.aside::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line-2);
+}
+
+@media (max-width: 720px) {
+  .flow {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    margin-top: 48px;
+  }
+
+  .flow::before {
+    top: 6px;
+    bottom: 12px;
+    left: 5px;
+    right: auto;
+    width: 1px;
+    height: auto;
+  }
+
+  .stop {
+    grid-template-columns: 11px auto;
+    align-items: center;
+    column-gap: 20px;
+    row-gap: 6px;
+  }
+
+  .aside {
+    grid-column: 2;
+    margin-top: 0;
+  }
+}
+
+/* ---------- Measured ---------- */
+
+.measured {
+  margin-top: var(--gap);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 48px clamp(24px, 3vw, 40px);
+  margin-top: clamp(56px, 7vw, 96px);
+}
+
+.figure {
+  padding-top: 24px;
+  border-top: 1px solid var(--line-2);
+}
+
+.figure dt {
+  font-size: clamp(2.5rem, 1.9rem + 1.4vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.figure dt span {
+  color: var(--text);
+}
+
+.figure dd {
+  margin-top: 16px;
+  max-width: 15em;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.measured-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  margin-top: 48px;
+}
+
+@media (max-width: 1000px) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .figures {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+}
+
+/* ---------- Safety ---------- */
+
+.safety {
+  margin-top: var(--gap);
+}
+
+.rules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px clamp(32px, 4vw, 64px);
+}
+
+.rules .say {
+  padding-top: 24px;
+  border-top: 1px solid var(--line-2);
+}
+
+.safety > .text-link {
+  margin-top: 32px;
+}
+
+@media (max-width: 900px) {
+  .rules {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Your real messages ---------- */
+
+.real {
+  margin-top: var(--gap);
+}
+
+.real .say {
+  max-width: 24em;
+}
+
+.real .text-link {
+  margin-top: 24px;
+}
+
+/* ---------- The closing sheet ---------- */
+
+.sheet {
+  margin-top: var(--gap);
+  border-radius: clamp(24px, 3vw, 44px) clamp(24px, 3vw, 44px) 0 0;
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.sheet-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+  padding-top: clamp(80px, 10vw, 160px);
+  padding-bottom: clamp(80px, 10vw, 140px);
+}
+
+.sheet .display {
+  font-size: var(--display-2);
+  color: var(--ink);
+}
+
+.sheet .lead {
+  margin-top: 24px;
+  color: var(--ink-2);
+}
+
+.sheet .actions {
+  margin-top: 36px;
+}
+
+.sheet .text-link {
+  color: var(--ink-2);
+  text-decoration-color: rgba(0, 0, 0, 0.25);
+}
+
+.sheet .text-link:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+.sheet .note {
+  margin-top: 28px;
+  max-width: 34em;
+  color: #6e6e73;
+}
+
+.sheet :focus-visible {
+  outline-color: var(--ink);
+}
+
+.sheet-glasses {
+  width: 112%;
+  max-width: none;
+  height: auto;
+  justify-self: start;
+}
+
+html[data-side='off'] .sheet-glasses {
+  display: none;
+}
+
+html[data-side='off'] .sheet-in {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 900px) {
+  .sheet-in {
+    grid-template-columns: 1fr;
+  }
+
+  .sheet-glasses {
+    width: 100%;
+  }
+}
+
+.foot-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  padding-top: 28px;
+  padding-bottom: 40px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.foot-bar.wrap {
+  border-top: 0;
+  position: relative;
+}
+
+.foot-bar.wrap::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--gutter);
+  right: var(--gutter);
+  height: 1px;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.foot-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.foot-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.foot-links a:hover {
+  color: var(--ink);
+}
+
+.foot-copy {
+  margin-left: auto;
+}
+
+@media (max-width: 720px) {
+  .foot-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .foot-copy {
+    margin-left: 0;
+  }
+}
+
+/* ---------- Motion: lines rise into place once ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  html.js:not(.still) .hero-title .line > span {
+    animation: rise-line 1100ms var(--ease) both;
+  }
+
+  html.js:not(.still) .hero-title .line:nth-child(2) > span {
+    animation-delay: 110ms;
+  }
+
+  html.js:not(.still) .hero-side {
+    animation: fade-in 900ms var(--ease) 320ms both;
+  }
+
+  html.js:not(.still) .rise {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 900ms var(--ease), transform 1100ms var(--ease);
+  }
+
+  html.js:not(.still) .rise.in {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rise-line {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ---------- The social picture (?og=1): the hero alone, at 1200 x 630 ---------- */
+
+html.og,
+html.og body {
+  overflow: hidden;
+}
+
+html.og .bar,
+html.og .skip,
+html.og .hero-side,
+html.og main > :not(.hero) {
+  display: none;
+}
+
+html.og .hero {
+  padding-top: 40px;
+}
+
+html.og .glasses {
+  width: 1040px;
+}
+
+html.og .hero-copy {
+  display: block;
+  margin-top: 36px;
+  padding-inline: 0;
+  text-align: center;
+}
+
+html.og .hero-title {
+  font-size: 84px;
+}
+
+html.og .hero-title .line {
+  display: inline;
+}
+
+html.og .hero-title .line > span {
+  display: inline;
+}
+
+html.og .hero-title .line + .line::before {
+  content: ' ';
+}

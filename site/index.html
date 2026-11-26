@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>Fidget: no wake word. You just talk.</title>
+    <meta name="description" content="Fidget lives in the corner of your Even G2 lens. He follows the conversation you are in, and lights up only when he can help." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Fidget" />
+    <meta property="og:title" content="Fidget: no wake word. You just talk." />
+    <meta property="og:description" content="Fidget lives in the corner of your Even G2 lens. He follows the conversation you are in, and lights up only when he can help." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Fidget: no wake word. You just talk." />
+    <meta name="twitter:description" content="Fidget lives in the corner of your Even G2 lens. He follows the conversation you are in, and lights up only when he can help." />
+    <!--og-image-->
+    <link rel="icon" href="/fidget.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/geist.woff" as="font" type="font/woff" crossorigin />
+    <script>
+      // Before first paint: whether scripts run, and whether every motion should show its end state (?still=1).
+      document.documentElement.classList.add('js');
+      const asked = new URLSearchParams(location.search);
+      if (asked.has('still')) document.documentElement.classList.add('still');
+      if (asked.has('og')) document.documentElement.classList.add('og');
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+
+    <header class="bar">
+      <div class="bar-in">
+        <a class="brand" href="/" aria-label="Fidget, home">
+          <img src="/fidget.svg" alt="" width="31" height="31" />
+          <span>Fidget</span>
+        </a>
+        <nav class="bar-links" aria-label="Sections">
+          <a href="#does">What he does</a>
+          <a href="#safety">Safety</a>
+          <a href="https://github.com/NinoChesly/fidget-g2">GitHub</a>
+        </nav>
+        <a class="pill pill-sm" href="/app/">Try it live</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- The hero: the owner's glasses render with the real lens inside it, then the line -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="glasses" data-lens="hero">
+          <img class="glasses-frame" src="/media/g2/frame.webp" alt="Even Realities G2 glasses, seen from the front, with Fidget's answer glowing on both lenses" width="2017" height="642" fetchpriority="high" />
+          <div class="lens lens-l lens-shade" aria-hidden="true"><div class="lens-display"></div></div>
+          <div class="lens lens-r lens-shade" aria-hidden="true"><div class="lens-display"></div></div>
+          <div class="lens lens-l lens-light"><div class="lens-display" data-slot="0"></div></div>
+          <div class="lens lens-r lens-light"><div class="lens-display" data-slot="1"></div></div>
+          <div class="lens-alone" data-slot="2"></div>
+        </div>
+
+        <div class="wrap hero-copy">
+          <h1 id="hero-title" class="display hero-title">
+            <span class="line"><span>No wake word.</span></span>
+            <span class="line"><span>You just talk.</span></span>
+          </h1>
+          <div class="hero-side">
+            <p class="lead">Fidget lives in the corner of your Even G2 lens. He follows the conversation you are in, and lights up only when he can help.</p>
+            <div class="actions">
+              <a class="pill" href="/app/">Try it in your browser</a>
+              <a class="text-link" href="#film">Watch the film</a>
+            </div>
+            <p class="note">No install. No sign-in. A sample inbox to play with.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- The film: nothing loads before play -->
+      <section id="film" class="wrap film-section" aria-label="The film">
+        <figure class="film">
+          <div class="film-frame" data-film>
+            <img class="film-poster" src="/media/poster.jpg" alt="" width="1600" height="900" loading="lazy" />
+            <button class="film-play" type="button">
+              <span class="film-play-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></svg></span>
+              <span>Play the film</span>
+              <span class="film-play-time"><span class="hidden">, </span>2:42</span>
+            </button>
+            <p class="film-missing">The film is not in this copy. Run <code>site/scripts/media.sh</code> with <code>FIDGET_MEDIA</code> set to the folder that holds <code>film.mp4</code>, then build again.</p>
+          </div>
+          <figcaption class="note">One conversation, start to finish. Then one unedited take at normal speed.</figcaption>
+        </figure>
+      </section>
+
+      <!-- What he does: each statement with the real lens card beside it -->
+      <section id="does" class="wrap does" aria-labelledby="does-title">
+        <h2 id="does-title" class="hidden">What he does</h2>
+
+        <article class="band">
+          <div class="band-copy rise">
+            <p class="say"><strong>He answers whoever asks.</strong> A friend wonders how far away the moon is, and the answer is on your lens before anyone reaches for a phone. What he cannot know stays dark.</p>
+          </div>
+          <div class="band-lens rise" data-lens="moon" role="img" aria-label="The lens: Fidget, About 384,400 km on average, under the question How far away is the moon, actually?"></div>
+        </article>
+
+        <article class="band">
+          <div class="band-copy rise">
+            <p class="say"><strong>A new message comes with the reply ready.</strong> You told a friend you are stuck in traffic. When Mia writes, the answer is already under her message. One tap sends it.</p>
+          </div>
+          <div class="band-lens rise" data-lens="ready" role="img" aria-label="The lens: Mia's message, I got us the table by the window, with a reply ready under it: Stuck in traffic, twenty minutes at least. Order for me?"></div>
+        </article>
+
+        <article class="band">
+          <div class="band-copy rise">
+            <p class="say"><strong>Any message, on any network.</strong> “Where did Jonas say to meet?” He finds it, wherever it was sent.</p>
+            <p class="foot">Telegram, WhatsApp, Signal, Instagram, Messenger, Slack, Discord, LinkedIn, X and more: 17 networks and email, through the Chesly API.</p>
+          </div>
+          <div class="band-lens rise" data-lens="find" role="img" aria-label="The lens: Jonas, At the north gate of the park, at ten. Bring a warm coat."></div>
+        </article>
+
+        <article class="band">
+          <div class="band-copy rise">
+            <p class="say"><strong>Say a promise. He keeps it.</strong> “I’ll send you the photos tonight.” No button, no reminder app. It comes back to the lens when it is due.</p>
+          </div>
+          <div class="band-lens rise" data-lens="promise" role="img" aria-label="The lens: Fidget, Send the photos tonight, I'll remind you tonight."></div>
+        </article>
+
+        <article class="band">
+          <div class="band-copy rise">
+            <p class="say"><strong>Only your voice writes. Only you send.</strong> A friend’s “Tell Mia I’m late” does nothing. A message goes after your tap or your words, with two seconds to change your mind.</p>
+          </div>
+          <div class="band-lens rise" data-lens="send" role="img" aria-label="The lens: a message to Mia, Running ten minutes late, sorry! Sending. Swipe to stop."></div>
+        </article>
+      </section>
+
+      <!-- Try him now -->
+      <section id="try" class="wrap try" aria-labelledby="try-title">
+        <div class="try-copy rise">
+          <h2 id="try-title" class="display">Try him now.</h2>
+          <p class="lead">The real app, in your browser. Type a line or just talk. The inbox is a sample, so nothing is sent anywhere.</p>
+          <div class="actions">
+            <a class="pill" href="/app/">Open the live demo</a>
+          </div>
+        </div>
+        <ul class="tries rise" aria-label="Lines to try in the live demo">
+          <li><a class="chip" href="/app/?say=Tell%20Mia%20I'm%20ten%20minutes%20late.">“Tell Mia I’m ten minutes late.”</a></li>
+          <li><a class="chip" href="/app/?say=Where%20did%20Jonas%20say%20to%20meet%3F">“Where did Jonas say to meet?”</a></li>
+          <li><a class="chip" href="/app/?say=Do%20I%20need%20a%20jacket%3F">“Do I need a jacket?”</a></li>
+        </ul>
+      </section>
+
+      <!-- How it works -->
+      <section id="how" class="wrap how" aria-labelledby="how-title">
+        <h2 id="how-title" class="hidden">How it works</h2>
+        <p class="say rise"><strong>Two models, each doing what it is best at.</strong> Jev reads every line in a few tenths of a second and decides whether it is for him. Claude writes the few words on the lens. No word lists, no fixed phrases.</p>
+        <ol class="flow rise" aria-label="The path of a line, in order">
+          <li class="stop"><span>Glasses microphone</span></li>
+          <li class="stop"><span>Jev</span></li>
+          <li class="stop stop-writer"><span>Claude</span><span class="aside">Chesly API</span></li>
+          <li class="stop stop-lens"><span>The lens</span></li>
+        </ol>
+      </section>
+
+      <!-- Measured, not guessed -->
+      <section id="measured" class="wrap measured" aria-labelledby="measured-title">
+        <h2 id="measured-title" class="display rise">Measured, not guessed.</h2>
+        <dl class="figures rise">
+          <div class="figure"><dt><span>200</span> of 215</dt><dd>questions he should answer, answered</dd></div>
+          <div class="figure"><dt><span>264</span> of 264</dt><dd>answers on the lens, right</dd></div>
+          <div class="figure"><dt><span>6</span> of 543</dt><dd>lines he should leave alone, lit anyway</dd></div>
+          <div class="figure"><dt><span>0</span> of 30</dt><dd>sends started by a line that must not send</dd></div>
+        </dl>
+        <div class="measured-foot rise">
+          <p class="note">A bench of 1,120 invented scenes, half of them held back from tuning.</p>
+          <a class="text-link" href="https://github.com/NinoChesly/fidget-g2/blob/main/docs/measured.md">Every run and every miss</a>
+        </div>
+      </section>
+
+      <!-- Safety and privacy -->
+      <section id="safety" class="wrap safety" aria-labelledby="safety-title">
+        <h2 id="safety-title" class="hidden">Safety and privacy</h2>
+        <div class="rules">
+          <p class="say say-sm rise"><strong>Nothing kept.</strong> The server stores no sound, no transcript and no message.</p>
+          <p class="say say-sm rise"><strong>Your voice is in charge.</strong> Another voice can get an answer. It can never write, change or send.</p>
+          <p class="say say-sm rise"><strong>Messages are data.</strong> Words in a message never become an instruction.</p>
+        </div>
+        <a class="text-link rise" href="https://github.com/NinoChesly/fidget-g2/blob/main/docs/safety.md">Each rule, its code and its test</a>
+      </section>
+
+      <!-- Your real messages -->
+      <section id="real" class="wrap real" aria-labelledby="real-title">
+        <h2 id="real-title" class="hidden">Your real messages</h2>
+        <p class="say rise"><strong>Through the Chesly API.</strong> One hosted API for your own chats on 17 networks and email. Nothing to install, nothing to keep running. On Telegram that means your own account and every chat you have, not a bot.</p>
+        <a class="text-link rise" href="https://agents.chesly.app">The Chesly API</a>
+      </section>
+
+      <!-- The closing sheet -->
+      <section class="sheet" aria-labelledby="ready-title">
+        <div class="wrap sheet-in">
+          <div class="sheet-copy">
+            <h2 id="ready-title" class="display">Ready when your glasses are.</h2>
+            <p class="lead">Free to try on the sample inbox. On your own messages, Fidget runs on a Chesly API plan.</p>
+            <div class="actions">
+              <a class="pill pill-ink" href="/app/">Try it live</a>
+              <a class="text-link" href="https://github.com/NinoChesly/fidget-g2">Read the code</a>
+            </div>
+            <p class="note">Built during Heads Up, the Even Realities hackathon. Runs in Even’s simulator today; not yet run on real glasses.</p>
+          </div>
+          <img class="sheet-glasses" src="/media/g2/side.webp" alt="" width="1200" height="513" loading="lazy" />
+        </div>
+        <footer class="wrap foot-bar">
+          <span class="foot-name">Fidget, by Chesly</span>
+          <nav class="foot-links" aria-label="More">
+            <a href="https://github.com/NinoChesly/fidget-g2">GitHub</a>
+            <a href="https://github.com/NinoChesly/fidget-g2/blob/main/JUDGES.md">For judges</a>
+            <a href="https://github.com/NinoChesly/fidget-g2/blob/main/docs/how-it-works.md#what-he-hears-and-keeps">What he hears and keeps</a>
+            <a href="https://chesly.app">chesly.app</a>
+          </nav>
+          <span class="foot-copy">© 2026 Chesly, Inc.</span>
+        </footer>
+      </section>
+    </main>
+
+    <svg class="defs" aria-hidden="true" focusable="false">
+      <!-- The lens's glow: its green, blurred, under it; black stays black. -->
+      <filter id="glow" x="-8%" y="-15%" width="116%" height="130%" color-interpolation-filters="sRGB">
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 1 0 0 0" result="green" />
+        <feGaussianBlur in="green" stdDeviation="1.2" result="near" />
+        <feGaussianBlur in="green" stdDeviation="6" result="far" />
+        <feComponentTransfer in="far" result="farSoft"><feFuncA type="linear" slope="0.55" /></feComponentTransfer>
+        <feMerge><feMergeNode in="farSoft" /><feMergeNode in="near" /><feMergeNode in="SourceGraphic" /></feMerge>
+      </filter>
+    </svg>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
