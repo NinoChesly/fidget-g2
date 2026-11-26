@@ -27,6 +27,9 @@ export interface Signals {
   spokeAgoMs: number | null;           // since the wearer last said something; null when nothing of theirs is in the talk
   hushed: boolean;
   busy: boolean;                       // a line of the wearer's is being worked on, a draft waits or a send is out
+  // The same for a promise, which is kept with no card: his own suggestion for a new message, written or waiting, does not count
+  // (busy when left out).
+  pledgeBusy?: boolean;
   follow: 'card' | 'whisper' | null;   // the style of an answer that went out in the last 15 seconds
   incoming: boolean;                   // a new message is on the lens, and the line is in the wearer's voice: the judge was asked whether it answers it
   drafting: boolean;                   // a draft waits, and the line is in the wearer's voice: the judge was asked whether it changes it
@@ -125,9 +128,11 @@ export function decide(s: Signals): Act {
   // between whispers are kept by the session, which holds the newest line inside them back until they are up.
   const whisper = (act: Act): Act => (s.hushed || s.busy ? DARK : act);
   // A promise: never from a line that answers a message on the lens. Overheard, it is dropped like a whisper while something of
-  // the wearer's is going on, but neither hushed nor held back by the three seconds: it is kept, not answered.
+  // the wearer's is going on, but neither hushed nor held back by the three seconds: it is kept, not answered. Kept with no card,
+  // it is kept over his own suggestion for a new message, which a whisper cannot show over.
+  const pledgeBusy = s.pledgeBusy ?? s.busy;
   const pledged = at(a.pledge, BAR.pledge) && !(s.voice === 'self' && s.shows === 'incoming');
-  const keep: Act = s.busy ? DARK : { act: 'pledge', quiet: true };
+  const keep: Act = pledgeBusy ? DARK : { act: 'pledge', quiet: true };
   // 5: a follow-up nobody spoke to him is a whisper, as everything overheard is. Only while his own card is still on the lens
   // does it come in that card, since a whisper cannot show over it; it then lights nothing until its writer has begun.
   const followUp = (): Act => (s.follow === 'card' && s.shows === 'answer'
@@ -192,8 +197,9 @@ export function decide(s: Signals): Act {
     return answerable ? whisper({ act: 'world', quiet: true }) : DARK;
   }
 
-  // 6: another voice counts only in the wearer's conversation, and is never in the way.
-  if (!near(s.spokeAgoMs, s.shows) || s.busy) return DARK;
+  // 6: another voice counts only in the wearer's conversation, and is never in the way: while something of the wearer's is going
+  // on it is dark, but for a promise over his own suggestion for a new message. Its whispers still check busy.
+  if (!near(s.spokeAgoMs, s.shows) || pledgeBusy) return DARK;
   // Under pledge_tied, a stranger's "I'll lend you my notes tomorrow." scores as a friend's promise out of nowhere does: its writer
   // keeps it only when it is tied to the talk (the thing was spoken of, it is the wearer's, or the wearer is spoken to).
   const owed: Act = at(a.same_talk, BAR.pledge_tied) ? keep : { act: 'pledge', quiet: true, tie: true };

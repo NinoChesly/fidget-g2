@@ -441,7 +441,7 @@ export class Session {
     return {
       talk: (said?.talk ?? []).filter((l) => this.hears(l.who)), shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
       talk90: (said?.all ?? said?.talk ?? []).filter((l) => this.hears(l.who)),
-      hushed: now < this.hushedUntil, busy: this.inTheWay(turn),
+      hushed: now < this.hushedUntil, busy: this.inTheWay(turn), pledgeBusy: this.inTheWay(turn, true),
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
       incoming: this.shows() === 'incoming' ? this.came : null,
       draft: this.draft && { person: this.draft.person, text: this.draft.text },
@@ -476,11 +476,15 @@ export class Session {
     return sendable === undefined ? {} : { sendable };
   }
 
-  /** A line of the wearer's being worked on, a draft that waits or a send that is out: a whisper is never in the way of these. */
-  private inTheWay(but: Turn | null = null): boolean {
-    const working = (t: Turn | null) => t !== null && t !== but && !t.quiet && this.tookOver.has(t);
+  /**
+   * A line of the wearer's being worked on, a draft that waits or a send that is out: a whisper is never in the way of these. For a
+   * promise (pledge), which is kept with no card, his own suggestion for a new message, being written or waiting, is not in the way.
+   */
+  private inTheWay(but: Turn | null = null, pledge = false): boolean {
+    const unasked = pledge ? this.suggestion : null;
+    const working = (t: Turn | null) => t !== null && t !== but && t !== unasked?.turn && !t.quiet && this.tookOver.has(t);
     return [...this.running].some(working) || Object.values(this.stretches).some((x) => working(x.pending))
-      || this.draft !== null || this.sending > 0;
+      || (this.draft !== null && !(unasked !== null && this.arrivalWaits() !== null)) || this.sending > 0;
   }
 
   /**
@@ -555,9 +559,10 @@ export class Session {
       emit: (e) => {
         if (turn.keeps === 'quiet' || turn.keeps === 'silent') {
           // A promise overheard takes nothing over, and is dropped, as a whisper is, when something of the wearer's began while it
-          // was written; never from a line still being worked on when the wearer went off the record.
+          // was written (his own suggestion for a new message is not that); never from a line still being worked on when the wearer
+          // went off the record.
           const first = e.t === 'pledging' || (e.t === 'pledge' && turn.keeps === 'silent');
-          if (this.offRecord || (first && this.inTheWay())) {
+          if (this.offRecord || (first && this.inTheWay(null, true))) {
             this.kill(turn);
             return;
           }

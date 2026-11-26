@@ -63,6 +63,7 @@ export interface Around {
   spokeAgoMs: number | null;       // since the wearer last said something
   hushed: boolean;
   busy: boolean;                   // a line of the wearer's is being worked on, a draft waits or a send is out
+  pledgeBusy?: boolean;            // the same for a promise: his own suggestion for a new message does not count (busy when left out)
   before: Before | null;           // an answer that went out in the last 15 seconds
   incoming: { person: InboxPerson; text: string } | null;   // the new message on the lens, while its card is up
   draft?: { person: InboxPerson; text: string } | null;     // the draft that waits on the lens
@@ -692,7 +693,7 @@ export class Turn {
   private signals(answers: Record<string, unknown>, around: Around, person: boolean, nameAlone = false, stranger = false): Signals {
     return {
       answers, voice: this.voice, held: this.start.held, nameAlone, saysName: saysName(this.line), person, stranger,
-      shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy,
+      shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy, pledgeBusy: around.pledgeBusy ?? around.busy,
       follow: around.before ? (around.before.quiet ? 'whisper' : 'card') : null,
       incoming: this.incomingFor(around) !== null,
       drafting: this.draftFor(around) !== null,

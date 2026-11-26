@@ -5,10 +5,11 @@ import type { Pledge, ServerEvent } from '@fidget/shared';
 import { pledgeInMessage, type KeepDeps } from '../src/engine/keep';
 import { Session, type SessionDeps } from '../src/engine/session';
 import { Turn, bubble, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { decide, type Signals } from '../src/engine/world';
 import type { Inbox } from '../src/inbox/types';
 import type { Jev } from '../src/jev/client';
 import { judgeQuestions } from '../src/jev/questions';
-import type { Writer, WriteResult } from '../src/writer/claude';
+import type { AnthropicLike, StreamLike, Writer, WriteResult } from '../src/writer/claude';
 import { systemFor, userFor, when, type WriteJob } from '../src/writer/prompts';
 import { NAMES, NOW, ZONE, fakeAnthropic, fakeClock, flush, jevAnswers, jevFetch, recorder, recordingInbox, scriptedWriter, type JevScript } from './fakes';
 
@@ -324,5 +325,116 @@ describe('what the judge is asked of a promise', () => {
     expect(criteria.false).toContain('something that happens to someone with nobody promising it, as in "Kim gets paid on Friday"');
     for (const kept of ['"I\'ll send you the deck by Friday"', '"Alex will pay me back tomorrow"', 'asking the assistant to remind them']) expect(criteria.true).toContain(kept);
     for (const left of ['"I\'ll get the door"', '"I\'ll go for a run tomorrow"', '"She\'ll call him"']) expect(criteria.false).toContain(left);
+  });
+});
+
+// ---- his suggestion for a new message is not in the way of a promise, in either voice; it is of a whisper ----
+
+const n = (x: number) => ({ noul: x });
+const pick = (k: string) => ({ choice: k, confidence: 0.95, probabilities: { [k]: 0.95 } });
+const signals = (over: Partial<Signals> = {}): Signals => ({
+  answers: { for_fidget: n(0.1), named: n(0.1), verb: pick('none'), about: pick('fact'), person: pick('none'), answerable: n(0.1), pledge: n(0.1), same_talk: n(0.9) },
+  voice: 'self', held: false, nameAlone: false, saysName: false, person: false, stranger: false, shows: 'draft', spokeAgoMs: 5_000,
+  hushed: false, busy: true, follow: null, incoming: false, drafting: false, ...over,
+});
+const withAnswers = (more: Record<string, unknown>, over: Partial<Signals> = {}) => signals({ ...over, answers: { ...signals().answers, ...more } });
+
+describe('what keeps a promise from being kept', () => {
+  it('while only his suggestion for a new message waits, a promise is kept, in either voice', () => {
+    expect(decide(withAnswers({ pledge: n(0.9) }, { pledgeBusy: false }))).toEqual({ act: 'pledge', quiet: true });
+    expect(decide(withAnswers({ pledge: n(0.9) }, { voice: 'other', pledgeBusy: false }))).toEqual({ act: 'pledge', quiet: true });
+  });
+
+  it('a whisper is still dropped over it, in either voice: the lens cannot show one over that card', () => {
+    expect(decide(withAnswers({ answerable: n(0.9) }, { pledgeBusy: false }))).toEqual({ act: 'dark' });
+    expect(decide(withAnswers({ answerable: n(0.9) }, { voice: 'other', pledgeBusy: false }))).toEqual({ act: 'dark' });
+    expect(decide(withAnswers({ answerable: n(0.9), follows: n(0.9) }, { voice: 'other', pledgeBusy: false, follow: 'whisper' }))).toEqual({ act: 'dark' });
+  });
+
+  it('while something of the wearer\'s own is going on, or when nothing says otherwise, a promise is dropped as before', () => {
+    for (const over of [{ pledgeBusy: true }, {}]) {
+      expect(decide(withAnswers({ pledge: n(0.9) }, over))).toEqual({ act: 'dark' });
+      expect(decide(withAnswers({ pledge: n(0.9) }, { voice: 'other', ...over }))).toEqual({ act: 'dark' });
+    }
+  });
+});
+
+describe('a promise while his suggestion for a new message waits', () => {
+  const SUGGESTION = 'Perfect, thank you! Stuck in traffic, twenty minutes at least.';
+  const MOON = 'About 384,400 km on average.';
+
+  /** A writer that answers by job: his suggestion, the promises heard, and Skip. for a message read for a promise. */
+  function routed(): AnthropicLike & { calls: Record<string, unknown>[] } {
+    const calls: Record<string, unknown>[] = [];
+    const says = (text: string): StreamLike => ({
+      async *[Symbol.asyncIterator]() { yield { type: 'content_block_delta', delta: { type: 'text_delta', text } }; },
+      finalMessage: async () => ({ stop_reason: 'end_turn' }),
+    });
+    return {
+      calls,
+      beta: {
+        messages: {
+          stream: (params) => {
+            calls.push(params);
+            const user = (params.messages as { content: string }[])[0].content;
+            if (params.system === systemFor('reply')) return says(`answers: none\n${SUGGESTION}`);
+            if (params.system === systemFor('whisper')) return says(MOON);
+            if (params.system !== systemFor('pledge')) return says('Skip.');
+            if (user.startsWith('A voice near the wearer')) return says(THREE('They bring your drill back on Friday.', 'none', '2026-11-27T09:00', 'wearer'));
+            if (user.startsWith('The wearer said:')) return says(THREE('Send them the photos tonight.', 'none', '2026-11-24T19:00'));
+            return says('Skip.');
+          },
+        },
+      },
+    };
+  }
+
+  async function waiting() {
+    const clock = fakeClock(NOW);
+    const { events, emit } = recorder();
+    const script: JevScript = { judge: { for_fidget: 0.1, verb: 'none', person: 'none' } };
+    const anthropic = routed();
+    let n = 0;
+    const deps: SessionDeps = {
+      anthropic, jevKey: 'jk_test', fetch: jevFetch(script), emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+      newId: () => `d${++n}`, sampleOff: false, callBudget: 1000, hedgeMs: 60_000, jevAllowed: async () => true, earlyCatch: false,
+      makeInbox: () => recordingInbox(clock.now), suggestOnArrival: true,
+      connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+    };
+    const session = new Session(deps);
+    await session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: ZONE, picked: ['s_mia'] }));
+    await session.onText(JSON.stringify({ t: 'say', text: 'We should order soon.', heard: true, who: 'self' }));
+    await clock.advance(20_000);
+    await flush();
+    const drafts = events.flatMap((e) => (e.t === 'draft' ? [e] : []));
+    expect(drafts).toEqual([expect.objectContaining({ text: SUGGESTION, arrived: true, suggested: true })]);
+    const heard = (text: string, who: 'self' | 'other') => session.onText(JSON.stringify({ t: 'say', text, heard: true, who }));
+    return { events, script, anthropic, heard, clock };
+  }
+
+  it('a friend\'s promise is kept, with no card of its own, and the suggestion still waits', async () => {
+    const w = await waiting();
+    const before = w.events.length;
+    w.script.judge = { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, same_talk: 0.9 };
+    await w.heard('Thanks for lending me the drill, I will bring it back on Friday.', 'other');
+    const after = w.events.slice(before);
+    expect(after.filter((e) => e.t === 'pledge')).toEqual([{ t: 'pledge', quiet: true, pledge: expect.objectContaining({ text: 'They bring your drill back on Friday.', mine: false }) }]);
+    expect(after.some((e) => e.t === 'dismiss' || e.t === 'catch' || e.t === 'draft')).toBe(false);
+  });
+
+  it('the wearer\'s own promise is kept too', async () => {
+    const w = await waiting();
+    w.script.judge = { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 };
+    await w.heard("Sure, I'll send you the photos tonight.", 'self');
+    expect(w.events.filter((e) => e.t === 'pledge')).toEqual([{ t: 'pledge', quiet: true, pledge: expect.objectContaining({ text: 'Send them the photos tonight.', mine: true }) }]);
+  });
+
+  it('a friend\'s question he could whisper is still dropped, and its writer never asked', async () => {
+    const w = await waiting();
+    w.script.judge = { for_fidget: 0.1, verb: 'none', person: 'none', answerable: 0.9, same_talk: 0.9 };
+    await w.heard('How far away is the moon, actually?', 'other');
+    await flush();
+    expect(w.events.some((e) => e.t === 'whisper' || (e.t === 'answer' && e.quiet === true))).toBe(false);
+    expect(w.anthropic.calls.filter((c) => c.system === systemFor('whisper'))).toEqual([]);
   });
 });
