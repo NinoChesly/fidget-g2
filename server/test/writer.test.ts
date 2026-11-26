@@ -909,10 +909,10 @@ describe('what a line does with the draft that waits: confirm', () => {
     ],
   };
 
-  it('asks for exactly Send., Drop., Ask. or Leave., by what the line means and not by its words, with Leave. whenever it is not clear', () => {
+  it('asks for exactly Send., Drop., Ask., Change. or Leave., by what the line means and not by its words, with Leave. whenever it is not clear', () => {
     const s = systemFor('confirm');
     for (const part of [
-      'Reply with exactly one of: Send. Drop. Ask. Leave.',
+      'Reply with exactly one of: Send. Drop. Ask. Change. Leave.',
       'Ask. only when the wearer is plainly speaking to the assistant about this message, and the line could as well mean send it as drop it',
       'Send. when the wearer is telling the assistant to send this message now, as it is, in any words',
       'Drop. when the wearer is taking this message back, so that it is not sent, in any words',

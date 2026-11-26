@@ -54,8 +54,9 @@ export type ServerEvent =
   | { t: 'words'; text: string }                  // the line so far, cumulative
   // answers: the newest message of theirs it answers; more: the earlier ones it answers too, oldest first. suggested: he proposed the
   // words, the wearer did not say them. arrived: he proposed them for a new message that just came, and nobody asked. uses: what it
-  // took from other chats.
-  | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; uses?: Used[] }
+  // took from other chats. age: the draft comes back to the lens, as it was first shown, after a line's card took its place, this many
+  // ms after it was first shown; its time to wait runs from then
+  | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; uses?: Used[]; age?: number }
   // the draft being written answers these messages of theirs (message: the newest; more: earlier ones, oldest first): after `person`,
   // before the draft's first `words`
   | { t: 'replying'; person: Person; message: Bubble; more?: Bubble[] }

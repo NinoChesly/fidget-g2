@@ -171,6 +171,7 @@ export function createController(deps: ControllerDeps): Controller {
   let front = true;
   let worn = true;
   let said = '';                        // the heard text of the latest catch
+  let draftSaid: { id: string; said: string } | null = null;   // the heard text a draft came with, for when it comes back
   let again = false;                    // `other` was written; the next catch shows what was said
   let flight: { id: string; person: Person; text: string; at: number; said: string; end: Above } | null = null;
   let arriveCame = false;               // the script's one more new message has come: the next hello no longer asks for it
@@ -217,7 +218,7 @@ export function createController(deps: ControllerDeps): Controller {
   let shownAt = 0;
   let catchEventAt: number | null = null;   // the last server event for the catch; null when none reached it
   let wordsAt = 0;                          // the last words for a draft or an answer being written
-  let draftAt = 0;                          // the draft event of the draft that is up
+  let draftAt = 0;                          // when the draft that is up was first shown: its draft event, less its age
   let windowAt: number | null = null;       // when the window's line had landed on the glass; its two seconds run from here
   let stoppedAt = 0;
   let readAt: number | null = null;         // when the lens had shown an answer or a message view whole; its time to read runs from here
@@ -667,7 +668,11 @@ export function createController(deps: ControllerDeps): Controller {
       else show({ k: 'gone', text: said, why: 'declined', person: e.person });
       return;
     }
-    draftAt = clock.now();
+    // A draft that comes back after a line's card took its place waits only for the rest of its time, and stands again for the line
+    // it was written from, as the trail keeps it.
+    draftAt = clock.now() - (e.age ?? 0);
+    if (e.age !== undefined && draftSaid?.id === e.id) said = draftSaid.said;
+    else draftSaid = { id: e.id, said };
     if (nudge !== null && nudge.draft === null && e.person.chat === nudge.chat) nudge.draft = e.id;
     // The messages it answers: the server's, or the ones the lens already shows above it in that person's chat. When the
     // server's newest is the one shown, the card stays as it is (a new message's card keeps its lines), so it needs no page.

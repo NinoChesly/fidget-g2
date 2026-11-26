@@ -479,26 +479,26 @@ describe('a turn', () => {
       expect(texts(lost.events)).not.toContain('I need a lift home.');
       const twice = await edit([{ words: ['I need a lift home.'] }], false, add, low);
       expect(twice.writer.jobs).toHaveLength(2);
-      expect(twice).toMatchObject({ end: { kind: 'nothing' }, events: [] });
+      expect(twice).toMatchObject({ end: { kind: 'unchanged' }, events: [] });
     });
 
     it('a judge that fails counts as under its bar: the old draft stays', async () => {
       const { end, events, writer } = await edit([{ words: ["I'm twenty minutes late."] }], false, 'Make it twenty minutes.', {}, true);
       expect(writer.jobs).toHaveLength(2);
-      expect(end).toEqual({ kind: 'nothing' });
+      expect(end).toEqual({ kind: 'unchanged' });
       expect(events).toEqual([]);
     });
 
-    it('held, puts the old draft back as it was when the second try fails too', async () => {
+    it('held, ends unchanged when the second try fails too: no draft of its own and none of the refused words (the session puts the old one back)', async () => {
       const { end, events } = await edit([{ words: ['Make it twenty minutes.'] }], true, 'Make it twenty minutes.', { 'Make it twenty minutes.': 0.03 });
-      expect(end).toMatchObject({ kind: 'draft', text: OLD, person: { chat: 's_mia' } });
-      expect(events.at(-1)).toMatchObject({ t: 'draft', text: OLD, person: { chat: 's_mia' } });
-      expect(texts(events).filter((t) => t !== OLD)).toEqual([]);
+      expect(end).toEqual({ kind: 'unchanged' });
+      expect(kinds(events).filter((k) => k === 'draft' || k === 'words')).toEqual([]);
+      expect(events.at(-1)).toEqual({ t: 'step', step: 'writing' });
     });
 
     it('a failed write leaves the old draft too, and the judge is not asked', async () => {
       const { end, events, jev } = await edit([{ result: { ok: false, why: 'failed' } }], true);
-      expect(end).toMatchObject({ kind: 'draft', text: OLD });
+      expect(end).toEqual({ kind: 'unchanged' });
       expect(events.some((e) => e.t === 'error')).toBe(false);
       expect(checks(jev)).toHaveLength(0);
     });

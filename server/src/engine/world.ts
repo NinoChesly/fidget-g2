@@ -34,7 +34,8 @@ export interface Signals {
   // that draft (the judge screened it, and confirm decided when the screen passed). false: it may be dropped but not sent (sending
   // by voice is off); left out: it was not read so
   sendable?: boolean;
-  followup?: 'send' | 'drop' | 'ask' | 'leave';   // what confirm said of the line, when it was asked; ask: it may mean either
+  // what confirm said of the line, when it was asked; ask: it may mean either; change: it changes what the draft says
+  followup?: 'send' | 'drop' | 'ask' | 'change' | 'leave';
   arrival?: boolean;                   // the draft that waits is his suggestion for a new message: the judge was asked whether the line is the wearer's own answer to it
 }
 
@@ -107,8 +108,9 @@ export function decide(s: Signals): Act {
   // While a draft waits, a line of the wearer's that changes it ("Make it Thursday instead.") writes it again. Only the
   // wearer's voice is ever asked this. It comes before what the judge reads as a message to write or a scratch: "Make it
   // twenty minutes." is also read as a tell, and as one it would be sent as the line itself; "Remove the charger." is read as a
-  // scratch. A whole cancel and a tell to someone else score under its bar.
-  const edit = s.voice === 'self' && s.drafting && at(a.edits, BAR.edits);
+  // scratch. A whole cancel and a tell to someone else score under its bar. confirm's Change. is a change too: it reads the line with
+  // the talk, where the judge was less sure ("Make it twenty." just after the line that wrote the draft reads 0.37 to 0.39).
+  const edit = s.voice === 'self' && s.drafting && (at(a.edits, BAR.edits) || (screened && s.followup === 'change'));
   // While a draft waits, the wearer telling him to send it, in any words, starts its send, as a tap does; taking it back drops it.
   // The two models decided it (the judge screened, confirm read the line with the talk). Only the wearer's voice is ever asked.
   const sendit = screened && s.sendable === true && s.followup === 'send';
@@ -117,7 +119,7 @@ export function decide(s: Signals): Act {
   const unsure = screened && s.followup === 'ask';
   // While a draft waits, a question about that message itself ("Has it been sent?") leaves it be and lights nothing: the judge
   // read it as about the draft, not about anyone's messages. A change to it is never this.
-  const aboutDraft = s.voice === 'self' && s.drafting && at(a.about_draft, BAR.about_draft) && !at(a.edits, BAR.edits);
+  const aboutDraft = s.voice === 'self' && s.drafting && at(a.about_draft, BAR.about_draft) && !edit;
   // While his suggestion for a new message waits, the wearer's own answer to the message replaces it with their words, as an
   // answer to a new message does: never a change that keeps his words. Only the wearer's voice is ever asked.
   const own = s.voice === 'self' && s.arrival === true && at(a.own_reply, BAR.own_reply);

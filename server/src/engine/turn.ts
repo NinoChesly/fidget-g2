@@ -87,6 +87,7 @@ export type TurnEnd =
   | { kind: 'unsure' }                               // the wearer said something about the draft that waits that may mean send or drop
   | { kind: 'pledge' }                               // a promise was kept
   | { kind: 'asked'; person: InboxPerson; message: InboxMessage }   // asked to reply with nothing to suggest: their message is up, to be answered
+  | { kind: 'unchanged' }                            // a change to the draft that waits came to nothing: the draft stays as it was
   | { kind: 'nothing' };
 
 export function toPerson(p: InboxPerson, others: number): Person {
@@ -94,6 +95,7 @@ export function toPerson(p: InboxPerson, others: number): Person {
 }
 
 const NOTHING: TurnEnd = { kind: 'nothing' };
+const UNCHANGED: TurnEnd = { kind: 'unchanged' };
 const CUT_MIN = 3;
 /** What his name alone asks, as a tap on a dark lens does, and the answer when nobody is waiting. */
 export const WAITING = { question: 'Who is waiting on me, and what do they want?', nobody: 'Nobody is waiting on you.' } as const;
@@ -115,6 +117,10 @@ const THREAD_BEFORE = 2;
 const THREAD_AFTER = 1;
 const BUBBLE_MAX = 280;
 export const CONFIRM_MS = 5_000;     // confirm's answer later than this is Leave: a slow minute of the large model made 2.5 s miss sends.
+// While the draft that waits may be sent or dropped by voice, a line the judge reads as a change at this or over goes to confirm as a
+// send or a drop does, and confirm may say Change.: "Make it twenty." with the talk in front of the judge reads 0.37 to 0.39, under
+// the change's own bar.
+export const EDIT_SCREEN = 0.3;
 
 /** A turn was cancelled: unwinds the work without an event. */
 class Cancelled extends Error {}
@@ -243,6 +249,7 @@ export class Turn {
   private holding = false;                                 // nothing goes out until the writer has begun: then the card comes whole
   private lastAnswer: Before | null = null;
   private changing: string | null = null;                  // the draft that waits, which this line changes
+  private confirming = false;                              // confirm is deciding what this line does with the draft that waits
   private talkJust: TalkLine[] = [];                       // the heard lines just before this one, for a question that points at them
   private keeping: 'quiet' | 'card' | 'silent' | null = null;   // the line is a promise: overheard, asked for, or kept with no card
   private talkHeard: TalkLine[] = [];                      // the talk of the last 90 seconds before this line, for a message to send
@@ -274,9 +281,12 @@ export class Turn {
     return this.gaveBack;
   }
 
-  /** A message is being written or rewritten for this line: the draft that waits may not be sent by voice meanwhile. */
+  /**
+   * A message is being written or rewritten for this line, or confirm is deciding what the line does with the draft that waits (it
+   * may change it): the draft that waits may not be sent by voice meanwhile.
+   */
   get writing(): boolean {
-    return this.verb === 'tell' || this.changing !== null;
+    return this.verb === 'tell' || this.changing !== null || this.confirming;
   }
 
   /** The line became a whisper. */
@@ -546,9 +556,10 @@ export class Turn {
       return this.run(`${after} ${line}`);
     }
 
-    // While the draft that waits may be sent or dropped by voice, the judge screens the line for both, and over a screen the large
-    // model decides, with the talk in front of it. Whatever it says, nothing else is shown first.
-    const screened = follow !== null && ((noul(answers.sends) ?? 0) >= SCREEN.sends || (noul(answers.drops) ?? 0) >= SCREEN.drops);
+    // While the draft that waits may be sent or dropped by voice, the judge screens the line for a send, a drop and a change, and over
+    // a screen the large model decides, with the talk in front of it. Whatever it says, nothing else is shown first.
+    const screened = follow !== null && ((noul(answers.sends) ?? 0) >= SCREEN.sends || (noul(answers.drops) ?? 0) >= SCREEN.drops
+      || (noul(answers.edits) ?? 0) >= EDIT_SCREEN);
     const said = screened ? await this.confirm(around) : undefined;
     this.check();
     const followup = said === 'send' && around.sendable !== true ? 'leave' : said;   // 'ask' goes on: the lens asks, and a tap still sends
@@ -650,10 +661,10 @@ export class Turn {
 
   /**
    * What the wearer's line does with the draft that waits, read by the large model with the draft, the talk of the last 90
-   * seconds by voice and the time: send it, drop it, ask (it may mean either), or leave it. A failed answer, or one later than
-   * CONFIRM_MS, leaves it.
+   * seconds by voice and the time: send it, drop it, ask (it may mean either), change what it says, or leave it. A failed answer,
+   * or one later than CONFIRM_MS, leaves it.
    */
-  private async confirm(around: Around): Promise<'send' | 'drop' | 'ask' | 'leave'> {
+  private async confirm(around: Around): Promise<NonNullable<Signals['followup']>> {
     const draft = around.draft;
     if (!draft || this.voice !== 'self') return 'leave';
     const now = this.deps.now();
@@ -666,6 +677,7 @@ export class Turn {
     const after = this.deps.after ?? ((ms: number, fn: () => void) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); });
     let cancel: () => void = () => {};
     const late = new Promise<null>((resolve) => { cancel = after(CONFIRM_MS, () => resolve(null)); });
+    this.confirming = true;
     try {
       const result = await Promise.race([
         this.deps.writer.write({
@@ -675,8 +687,9 @@ export class Turn {
       ]);
       if (!result || !result.ok) return 'leave';
       const word = result.text.trim().toLowerCase().replace(/[^\p{L}]/gu, '');
-      return word === 'send' ? 'send' : word === 'drop' ? 'drop' : word === 'ask' ? 'ask' : 'leave';
+      return word === 'send' || word === 'drop' || word === 'ask' || word === 'change' ? word : 'leave';
     } finally {
+      this.confirming = false;
       cancel();
       ctrl.abort();
       this.ctrl.signal.removeEventListener('abort', stop);
@@ -1057,16 +1070,16 @@ export class Turn {
    * reads whether it is the old draft with that change made, nothing else lost, and a message rather than the change itself
    * ("Make it twenty minutes." written back, or "I need a lift home." for "I'll bring a salad." and "Oh, and say I need a lift
    * home."). Under its bar, or when the judge fails, the writer is asked once more, and failing that the old draft stays as it
-   * was. Overheard, nothing of the turn went out, so it is still on the lens; held, its card took the lens, so the old draft
-   * comes back to it.
+   * was: the turn ends unchanged. Overheard, nothing of the turn went out, so it is still on the lens; held, its card took the
+   * lens, and the session puts the old draft back as it was first shown.
    */
   private async change(person: InboxPerson, job: Extract<WriteJob, { kind: 'tell' }>, old: string): Promise<TurnEnd> {
     for (let tries = 0; tries < 2; tries++) {
       const result = await this.deps.writer.write(job, () => {}, this.ctrl.signal, this.hooks());
       this.check();
-      if (result.ok && (await this.rewritten(person, old, result.text))) return this.showDraft(person, result.text, true);
+      if (result.ok && (await this.rewritten(person, old, result.text))) return this.showDraft(person, result.text);
     }
-    return this.holding ? NOTHING : this.showDraft(person, old, false);
+    return UNCHANGED;
   }
 
   /** The judge's reading of a draft written again: the change made, nothing else lost, and a message. A failed call is a no. */
@@ -1080,8 +1093,9 @@ export class Turn {
     return (read ?? 0) >= READS.rewritten;
   }
 
-  private showDraft(person: InboxPerson, text: string, worded: boolean): TurnEnd {
-    if (worded) this.emit({ t: 'words', text });
+  /** A draft written again, shown whole: its words, then the draft. */
+  private showDraft(person: InboxPerson, text: string): TurnEnd {
+    this.emit({ t: 'words', text });
     const id = this.deps.newId();
     this.emit(this.draftEvent(id, person, text));
     return { kind: 'draft', id, person, text };

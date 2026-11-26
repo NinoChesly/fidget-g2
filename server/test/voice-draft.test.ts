@@ -1,0 +1,224 @@
+// The wearer's voice beside a waiting draft: a change confirm reads, a change that comes to nothing, and the draft as it comes back.
+import { describe, expect, it } from 'vitest';
+import type { ServerEvent } from '@fidget/shared';
+import { DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
+import { EDIT_SCREEN, Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { decide, type Signals } from '../src/engine/world';
+import { BAR } from '../src/jev/questions';
+import { systemFor } from '../src/writer/prompts';
+import {
+  NAMES, NOW, ZONE, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter,
+  type InboxScript, type JevScript, type RecordingInbox, type WriteScript,
+} from './fakes';
+
+const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
+const drafts = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'draft' ? [e] : []));
+const OLD = "I'm ten minutes late.";
+
+// ---- a turn on its own ----
+
+function turnRig(opts: JevScript & { writes?: WriteScript[] }) {
+  const { events, emit } = recorder();
+  const jev = scriptedJev(opts);
+  const writer = scriptedWriter(opts.writes ?? {});
+  const inbox = recordingInbox(() => NOW);
+  let n = 0;
+  const deps: TurnDeps = { inbox, jev, writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => `d${++n}` };
+  return { deps, events, writer, jev };
+}
+
+/** The draft to Mia waits, written whole a few seconds ago from the line before, and may be sent or dropped by voice. */
+async function waitsFor(over: Partial<Around> = {}): Promise<() => Around> {
+  const mia = await samplePerson('s_mia');
+  const talk90 = [{ who: 'self' as const, text: "Tell Mia I'm ten minutes late.", at: NOW.getTime() - 4_000 }];
+  return () => ({ talk: talk90, talk90, shows: 'draft', spokeAgoMs: 4_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: mia, text: OLD }, sendable: true, ...over });
+}
+
+const start = (over: Partial<TurnStart> = {}): TurnStart => ({ held: false, lens: null, ...over });
+const confirms = (w: { jobs: { kind: string }[] }) => w.jobs.filter((j) => j.kind === 'confirm');
+/** "Make it twenty." just after the line that wrote the draft, as the judge reads it with the talk: a change under its own bar. */
+const TWENTY: JevScript['judge'] = { for_fidget: 0.75, verb: 'tell', person: 'none', edits: 0.38, sends: 0.1, drops: 0.1, new_message: 0.14 };
+
+describe('a change confirm reads: "Make it twenty."', () => {
+  it('a line the judge reads as a change under its bar goes to confirm, and Change. writes the draft again, shown whole', async () => {
+    const { deps, events, writer } = turnRig({ judge: TWENTY, writes: [{ words: ['Change.'] }, { words: ["I'm twenty minutes late."] }] });
+    const end = await new Turn(deps, start({ around: await waitsFor() })).final('Make it twenty.');
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['confirm', 'tell']);
+    expect(writer.jobs[1]).toMatchObject({ kind: 'tell', said: 'Make it twenty.', to: 'Mia Korhonen', draft: OLD });
+    expect(end).toMatchObject({ kind: 'draft', text: "I'm twenty minutes late.", person: { chat: 's_mia' } });
+    // Overheard, nothing lights until the change is written and checked; then the card comes whole.
+    expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'words', 'draft']);
+    expect(events[0]).toEqual({ t: 'catch', kind: 'tell' });
+  });
+
+  it('confirm\'s Leave. leaves it: nothing is written and nothing lights', async () => {
+    const { deps, events, writer } = turnRig({ judge: TWENTY, writes: [{ words: ['Leave.'] }, { words: ["I'm twenty minutes late."] }] });
+    expect(await new Turn(deps, start({ around: await waitsFor() })).final('Make it twenty.')).toEqual({ kind: 'nothing' });
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['confirm']);
+    expect(events).toEqual([]);
+  });
+
+  it(`under the change's screen (${EDIT_SCREEN}), with a send and a drop under theirs, confirm is not asked`, async () => {
+    const { deps, events, writer } = turnRig({ judge: { ...TWENTY, edits: EDIT_SCREEN - 0.01 }, writes: [{ words: ['Change.'] }] });
+    expect(await new Turn(deps, start({ around: await waitsFor() })).final('Make it twenty.')).toEqual({ kind: 'nothing' });
+    expect(confirms(writer)).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it('the screen is a bar on the judge\'s score, not on the words: the same words read lower stay dark, any words read as a change go', async () => {
+    for (const [line, edits, asked] of [['Make it twenty.', 0.2, 0], ['Hmm, twenty would be nicer, I think.', 0.31, 1]] as const) {
+      const { deps, writer } = turnRig({ judge: { ...TWENTY, edits }, writes: [{ words: ['Leave.'] }] });
+      await new Turn(deps, start({ around: await waitsFor() })).final(line);
+      expect(confirms(writer), line).toHaveLength(asked);
+    }
+  });
+
+  it('typed, it changes the draft and never becomes a new message: no new message is asked of a held line, and the tell rewrites the draft', async () => {
+    const { deps, writer, jev } = turnRig({ judge: { ...TWENTY, for_fidget: 0.4 }, writes: [{ words: ['Change.'] }, { words: ["I'm twenty minutes late."] }] });
+    const end = await new Turn(deps, start({ held: true, around: await waitsFor() })).final('Make it twenty.');
+    expect(jev.calls[0].questions).not.toHaveProperty('new_message');
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['confirm', 'tell']);
+    expect(writer.jobs[1]).toMatchObject({ draft: OLD });
+    expect(end).toMatchObject({ kind: 'draft', text: "I'm twenty minutes late." });
+  });
+
+  it('a change confirm read that the judge then refuses twice ends unchanged: overheard, with nothing out', async () => {
+    const { deps, events, writer } = turnRig({
+      judge: TWENTY, rewritten: { 'Make it twenty.': 0.05 }, writes: [{ words: ['Change.'] }, { words: ['Make it twenty.'] }],
+    });
+    expect(await new Turn(deps, start({ around: await waitsFor() })).final('Make it twenty.')).toEqual({ kind: 'unchanged' });
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['confirm', 'tell', 'tell']);
+    expect(events).toEqual([]);
+  });
+
+  it('while confirm decides, the line counts as writing: the draft may not be sent by another line meanwhile', async () => {
+    const { deps, writer } = turnRig({ judge: TWENTY, writes: [{ words: ['Change.'], hold: true }, { words: ["I'm twenty minutes late."] }] });
+    const turn = new Turn(deps, start({ around: await waitsFor() }));
+    const done = turn.final('Make it twenty.');
+    while (writer.jobs.length === 0) await flush();
+    expect(turn.writing).toBe(true);
+    writer.release();
+    await done;
+  });
+
+  it('confirm is told it may say Change., for a change in any words, and the rest of what it may say stands', () => {
+    const s = systemFor('confirm');
+    expect(s).toContain('Reply with exactly one of: Send. Drop. Ask. Change. Leave.');
+    expect(s).toContain('Change. when the wearer is telling the assistant to change what this message says, in any words, however short');
+    expect(s).toContain('Reply with Send., Drop., Ask., Change. or Leave. only.');
+    expect(s).not.toContain('a change to it, or what someone said');
+  });
+});
+
+describe('decide: confirm\'s Change.', () => {
+  const base = (answers: Record<string, unknown>, over: Partial<Signals> = {}): Signals => ({
+    answers: { for_fidget: { noul: 0.7 }, ...answers }, voice: 'self', held: false, nameAlone: false, saysName: false, person: false, stranger: false,
+    shows: 'draft', spokeAgoMs: 3_000, hushed: false, busy: true, follow: null, incoming: false, drafting: true, sendable: true, ...over,
+  });
+  const under = { edits: { noul: BAR.edits - 0.2 } };
+
+  it('is a change, overheard or spoken to him, where the judge alone read under the change\'s bar', () => {
+    expect(decide(base(under, { followup: 'change' }))).toEqual({ act: 'tell', overheard: true, edit: true });
+    expect(decide(base(under, { followup: 'change', held: true }))).toEqual({ act: 'tell', overheard: false, edit: true });
+    expect(decide(base(under, { followup: 'leave' }))).not.toMatchObject({ edit: true });
+  });
+
+  it('counts only for a line read for what it does with the draft, and never for another voice', () => {
+    expect(decide(base(under, { followup: 'change', sendable: undefined }))).not.toMatchObject({ edit: true });
+    expect(decide(base(under, { followup: 'change', voice: 'other', drafting: false }))).not.toMatchObject({ edit: true });
+  });
+
+  it('is never a question about the draft itself', () => {
+    expect(decide(base({ ...under, about_draft: { noul: 0.9 } }, { followup: 'change' }))).toEqual({ act: 'tell', overheard: true, edit: true });
+  });
+});
+
+// ---- a session ----
+
+type Options = JevScript & InboxScript & { lines?: { words: string[]; hold?: boolean }[]; confirm?: string };
+const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki","picked":[]}';
+const say = (text: string) => JSON.stringify({ t: 'say', text });
+const heard = (text: string) => JSON.stringify({ t: 'say', text, heard: true, who: 'self' });
+const send = (draft: string) => JSON.stringify({ t: 'send', draft });
+
+async function sample(given: Options) {
+  const script = { ...given };
+  const clock = fakeClock(NOW);
+  const { events, emit } = recorder();
+  const fetch = jevFetch(script);
+  const anthropic = fakeAnthropic(script.lines ?? [], () => script.confirm);
+  let inbox: RecordingInbox | null = null;
+  let n = 0;
+  const deps: SessionDeps = {
+    anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+    newId: () => { n += 1; return `d${n}`; },
+    sampleOff: false, callBudget: 1000, hedgeMs: 60_000, earlyCatch: false, jevAllowed: async () => true,
+    makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
+    connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+  };
+  const session = new Session(deps);
+  await session.onText(HELLO);
+  return { session, events, clock, fetch, anthropic, script, get sends() { return inbox?.sends ?? []; } };
+}
+
+/** A session with the draft to Mia waiting, written from a typed line and answering her "Are you on your way?". */
+async function withDraft(over: Options = {}) {
+  const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, lines: [{ words: [`answers: 10\n${OLD}`] }], ...over });
+  await s.session.onText(say("Tell Mia I'm ten minutes late."));
+  const d = drafts(s.events)[0];
+  expect(d).toMatchObject({ id: 'd1', text: OLD, answers: { text: 'Are you on your way?' } });
+  return { ...s, d };
+}
+
+describe('the draft that waits, when a change comes to nothing', () => {
+  it('typed and refused twice: the old draft comes back to the lens as it was first shown, the same id, and a tap sends it', async () => {
+    const s = await withDraft({ lines: [{ words: [`answers: 10\n${OLD}`] }, { words: ['Make it twenty.'] }], confirm: 'Change.', rewritten: { 'Make it twenty.': 0.05 } });
+    s.script.judge = { ...TWENTY, for_fidget: 0.4 };
+    await s.clock.advance(4_000);
+    const mark = s.events.length;
+    await s.session.onText(say('Make it twenty.'));
+    const after = s.events.slice(mark);
+    expect(kinds(after)).toEqual(['catch', 'heard', 'person', 'step', 'draft']);
+    expect(after.at(-1)).toEqual({ ...s.d, age: 4_000 });
+    await s.session.onText(send(s.d.id));
+    expect(s.sends).toEqual([{ chat: 's_mia', text: OLD, key: s.d.id }]);
+  });
+
+  it('it waits for the rest of its minute only: past its first minute, a send is refused', async () => {
+    const s = await withDraft({ lines: [{ words: [`answers: 10\n${OLD}`] }, { words: ['Make it twenty.'] }], confirm: 'Change.', rewritten: { 'Make it twenty.': 0.05 } });
+    s.script.judge = { ...TWENTY, for_fidget: 0.4 };
+    await s.clock.advance(20_000);
+    await s.session.onText(say('Make it twenty.'));
+    expect(drafts(s.events).at(-1)).toMatchObject({ id: s.d.id, age: 20_000 });
+    await s.clock.advance(DRAFT_LIFE_MS - 20_000);
+    await s.session.onText(send(s.d.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    expect(s.sends).toEqual([]);
+  });
+
+  it('overheard and refused: nothing of the line goes out, and the draft still waits, its id unchanged', async () => {
+    const s = await withDraft({ lines: [{ words: [`answers: 10\n${OLD}`] }, { words: ['Make it twenty.'] }], confirm: 'Change.', rewritten: { 'Make it twenty.': 0.05 } });
+    s.script.judge = TWENTY;
+    const mark = s.events.length;
+    await s.session.onText(heard('Make it twenty.'));
+    await flush();
+    expect(s.events.slice(mark)).toEqual([]);
+    await s.session.onText(send(s.d.id));
+    expect(s.sends).toEqual([{ chat: 's_mia', text: OLD, key: s.d.id }]);
+  });
+
+  it('heard and made: the changed draft takes the old one\'s place, which can no longer be sent', async () => {
+    const s = await withDraft({ lines: [{ words: [`answers: 10\n${OLD}`] }, { words: ["I'm twenty minutes late."] }], confirm: 'Change.' });
+    s.script.judge = TWENTY;
+    await s.session.onText(heard('Make it twenty.'));
+    await flush();
+    const changed = drafts(s.events).at(-1)!;
+    expect(changed).toMatchObject({ text: "I'm twenty minutes late.", person: { chat: 's_mia' } });
+    expect(changed.id).not.toBe(s.d.id);
+    expect(changed).not.toHaveProperty('age');
+    await s.session.onText(send(s.d.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    await s.session.onText(send(changed.id));
+    expect(s.sends).toEqual([{ chat: 's_mia', text: "I'm twenty minutes late.", key: changed.id }]);
+  });
+});

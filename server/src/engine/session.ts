@@ -84,7 +84,9 @@ export const SESSION_LIFE_MS = 2 * 3_600_000;
 // A tap's `now` or a `nudge` goes to work at most once in this long: a person taps a few seconds apart at most.
 export const PRESS_GAP_MS = 2_000;
 
-interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
+type DraftShown = Extract<ServerEvent, { t: 'draft' }>;
+/** The draft that waits: its minute runs from `at`. shown: the draft as it went out; turn: the line that wrote it, for `other`. */
+interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown; shown: DraftShown | null; turn: Turn | null }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
 interface Stretch { pending: Turn | null; cut: { taken: string[]; question: string; turn: Turn } | null; cuts: number }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
@@ -116,6 +118,10 @@ export class Session {
   private readonly dead = new WeakSet<Turn>();
   private readonly tookOver = new WeakSet<Turn>();
   private draft: Waiting | null = null;
+  // The draft that waited when a line of the wearer's took over the lens, put away for that line (`by`): it comes back as it was
+  // when the line changed nothing of it, and goes with anything else.
+  private away: (Waiting & { by: Turn }) | null = null;
+  private readonly shownDraft = new WeakMap<Turn, DraftShown>();   // the last draft each line showed, as it went out
   private sending = 0;
   private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
   private readonly sendsDraft = new WeakMap<Turn, string>();        // the draft a line was judged for sending
@@ -195,6 +201,7 @@ export class Session {
       case 'drop':
         this.cancelAll();
         this.forgetDraft();
+        this.forgetAway();
         this.shown = null;
         this.emit({ t: 'dismiss', why: 'dropped' });
         this.calm();
@@ -202,8 +209,12 @@ export class Session {
       case 'other':
         return this.other();
       case 'record':
-        // Going off the record from the menu stops what is being worked on, as the spoken command does; said again, it stops nothing.
-        if (m.off && !this.offRecord) this.cancelAll();
+        // Going off the record from the menu stops what is being worked on, as the spoken command does, and a draft put away for it
+        // goes; said again, it stops nothing.
+        if (m.off && !this.offRecord) {
+          this.cancelAll();
+          this.forgetAway();
+        }
         this.setOffRecord(m.off);
         return;
       case 'listen':
@@ -282,6 +293,7 @@ export class Session {
     this.forgetBefore();
     this.cancelAll();
     this.forgetDraft();
+    this.forgetAway();
     for (const h of this.timers) this.deps.clearTimer(h);
     this.timers.clear();
     this.closed = true;
@@ -582,6 +594,7 @@ export class Session {
           this.takeOver(turn);
         }
         if (e.t === 'pledge') this.kept(e.pledge, turn.keeps === 'silent' ? null : turn.keeps === 'quiet' ? 'whisper' : 'answer');
+        if (e.t === 'draft') this.shownDraft.set(turn, e);
         this.emit(e);
       },
       // A score is no event of the turn's own: it takes nothing over.
@@ -638,7 +651,7 @@ export class Session {
       this.kill(t);
       this.running.delete(t);
     }
-    this.forgetDraft();
+    this.putAway(turn);
     this.last = turn;
   }
 
@@ -756,7 +769,7 @@ export class Session {
     const end = await turn.other();
     this.running.delete(turn);
     if (stash && end.kind === 'draft' && end.id === stash.id) {
-      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at);
+      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at, stash.shown, stash.turn);
       this.calm();
       return;
     }
@@ -767,7 +780,7 @@ export class Session {
     if (this.dead.has(turn) || this.closed) return;
     switch (end.kind) {
       case 'draft':
-        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime());
+        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime(), this.shownDraft.get(turn) ?? null, turn);
         this.drafted = this.heardBy.get(turn) ?? null;
         this.see(end.person);
         break;
@@ -817,8 +830,15 @@ export class Session {
         break;
       }
       case 'pledge':
+      case 'unchanged':
       case 'nothing':
         break;
+    }
+    // The draft put away for this line (a command puts it away just now) comes back when the line changed nothing of it; with
+    // anything else it goes.
+    if (this.away?.by === turn) {
+      if (end.kind === 'unchanged') this.comeBack();
+      else this.forgetAway();
     }
     this.calm();
   }
@@ -923,15 +943,17 @@ export class Session {
 
   // ---- the draft and the send ----
 
-  private keepDraft(id: string, person: InboxPerson, text: string, at: number): void {
+  private keepDraft(id: string, person: InboxPerson, text: string, at: number, shown: DraftShown | null = null, turn: Turn | null = null): void {
     this.forgetDraft();
     const left = Math.max(0, at + DRAFT_LIFE_MS - this.deps.now().getTime());
     const timer = this.timer(() => {
+      // Its minute is over, whether it waits on the lens or is put away.
+      if (this.away?.id === id) this.away = null;
       if (this.draft?.id !== id) return;
       this.draft = null;
       this.calm();
     }, left);
-    this.draft = { id, person, text, at, timer };
+    this.draft = { id, person, text, at, timer, shown, turn };
   }
 
   private forgetDraft(): void {
@@ -939,6 +961,45 @@ export class Session {
     this.deps.clearTimer(this.draft.timer);
     this.timers.delete(this.draft.timer);
     this.draft = null;
+  }
+
+  /**
+   * A line of the wearer's takes over the lens: the draft that waits leaves it, put away for that line, and its minute runs on. One
+   * put away already is now that line's. His suggestion for a new message is shown only over that message, so it goes.
+   */
+  private putAway(turn: Turn): void {
+    const d = this.draft;
+    if (d && d.shown?.arrived !== true) {
+      this.draft = null;
+      this.forgetAway();
+      this.away = { ...d, by: turn };
+    } else {
+      this.forgetDraft();
+    }
+    if (this.away) this.away.by = turn;
+  }
+
+  private forgetAway(): void {
+    if (!this.away) return;
+    this.untimer(this.away.timer);
+    this.away = null;
+  }
+
+  /**
+   * The draft put away comes back to the lens as it was first shown, the same id and words, for the rest of its minute: `age` tells
+   * the lens how long ago that was. The line that wrote it is the one `other` moves on again.
+   */
+  private comeBack(): void {
+    const a = this.away;
+    if (!a) return;
+    this.away = null;
+    const now = this.deps.now().getTime();
+    const { by: _by, ...waiting } = a;
+    this.draft = waiting;
+    if (a.turn) this.last = a.turn;
+    this.see(a.person);
+    const shown: DraftShown = a.shown ?? { t: 'draft', id: a.id, person: toPerson(a.person, 0), text: a.text };
+    this.emit({ ...shown, age: now - a.at });
   }
 
   private async send(id: string): Promise<void> {
@@ -1262,6 +1323,7 @@ export class Session {
     this.clearWaits();
     this.cancelAll();
     this.forgetDraft();
+    this.forgetAway();
     this.emit({ t: 'error', kind: 'off' });
   }
 
