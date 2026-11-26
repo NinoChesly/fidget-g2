@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Session, type SessionDeps } from '../src/engine/session';
 import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
-import type { Inbox, InboxPerson } from '../src/inbox/types';
+import { InboxError, type Inbox, type InboxPerson } from '../src/inbox/types';
 import {
   NAMES, NOW, ZONE, fakeAnthropic, fakeClock, jevFetch, recorder, recordingInbox, scriptedJev, scriptedWriter,
   type InboxScript, type JevScript, type RecordingInbox, type WriteScript,
@@ -97,7 +97,7 @@ describe('namesakes: only the people found for the same name heard count as anot
 const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki","picked":[]}';
 const say = (text: string) => JSON.stringify({ t: 'say', text });
 
-async function session(script: JevScript & InboxScript & { lines: { words: string[]; hold?: boolean }[] }) {
+async function session(script: JevScript & InboxScript & { lines: { words: string[]; hold?: boolean }[]; wrap?: (inbox: Inbox) => Inbox }) {
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
   const fetch = jevFetch(script);
@@ -108,7 +108,7 @@ async function session(script: JevScript & InboxScript & { lines: { words: strin
     anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
     newId: () => { n += 1; return `d${n}`; },
     sampleOff: false, callBudget: 100, hedgeMs: 60_000, earlyCatch: false, jevAllowed: async () => true,
-    makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
+    makeInbox: () => { inbox = recordingInbox(clock.now, script); return script.wrap ? script.wrap(inbox) : inbox; },
     connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
   };
   const s = new Session(deps);
@@ -189,5 +189,55 @@ describe('a swipe up never loses the draft that waits', () => {
     expect(drafts(t.events)).toHaveLength(1);
     await t.s.onText(JSON.stringify({ t: 'send', draft: first.id }));
     expect(t.sends).toEqual([]);
+  });
+});
+
+/** The inbox's first `times` people() calls fail as the Chesly API does when it is down for a moment; later ones work. */
+function failsFirst(times: number) {
+  return (inner: Inbox): Inbox => {
+    let failed = 0;
+    return {
+      ...inner,
+      async people(q) {
+        if (failed < times) {
+          failed += 1;
+          throw new InboxError('down');
+        }
+        return inner.people(q);
+      },
+    };
+  };
+}
+
+describe('a lookup that failed while the line came in', () => {
+  it('is asked again by the whole line, which then finds Mia', async () => {
+    const { deps, events } = rig({ partial: { for_fidget: 0.9, person: 's_mia' }, judge: { for_fidget: 0.9, verb: 'tell', person: 's_mia' }, words: ["I'm running late."], wrap: failsFirst(1) });
+    const turn = new Turn(deps, start({ held: true }));
+    turn.partial('Tell Mia I am');
+    expect(await turn.final('Tell Mia I am running late')).toMatchObject({ kind: 'draft', person: { chat: 's_mia' }, text: "I'm running late." });
+    expect(events.some((e) => e.t === 'notfound')).toBe(false);
+  });
+
+  it('a second failure shows that Chesly is not answering, not that Mia is missing', async () => {
+    const { deps, events } = rig({ partial: { for_fidget: 0.9, person: 's_mia' }, judge: { for_fidget: 0.9, verb: 'tell', person: 's_mia' }, words: ["I'm running late."], wrap: failsFirst(2) });
+    const turn = new Turn(deps, start({ held: true }));
+    turn.partial('Tell Mia I am');
+    expect(await turn.final('Tell Mia I am running late')).toEqual({ kind: 'nothing' });
+    expect(events.at(-1)).toEqual({ t: 'error', kind: 'chesly_down' });
+    expect(events.some((e) => e.t === 'notfound')).toBe(false);
+  });
+
+  it('on the lens: a held line whose early lookup failed once becomes a draft to Mia', async () => {
+    const t = await session({
+      partial: { for_fidget: 0.9, person: 's_mia' }, judge: { for_fidget: 0.9, verb: 'tell', person: 's_mia' },
+      lines: [{ words: ["answers: none\nI'm running late."] }], wrap: failsFirst(1),
+    });
+    await t.s.onText(JSON.stringify({ t: 'hold', on: true }));
+    await t.s.heard('Tell Mia I am', false, 'self');
+    await t.clock.advance(0);
+    await t.s.heard('Tell Mia I am running late', true, 'self');
+    await t.clock.advance(0);
+    expect(t.events.filter((e) => e.t === 'notfound')).toEqual([]);
+    expect(drafts(t.events)).toEqual([expect.objectContaining({ text: "I'm running late.", person: expect.objectContaining({ chat: 's_mia' }) })]);
   });
 });
