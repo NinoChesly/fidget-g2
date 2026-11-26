@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { ServerEvent } from '@fidget/shared';
+import { READ, WHISPER_READ, type ServerEvent } from '@fidget/shared';
 import { BACK_MIN_MS, DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import { TALK_KEEP_MS } from '../src/engine/talk';
 import { CONFIRM_MS, writerChat } from '../src/engine/turn';
@@ -438,6 +438,28 @@ describe('the docs', () => {
     expect(part(measured, '## The whole conversation, with no wake word (25 November 2026)'))
       .toContain(`A television quiz's "And for two points, what is the capital of Chile?" after "What is the capital of Peru?", checked on the judge alone and not in scenes, reads ${alone?.[1]} on that same score`);
     expect(doc('bench/scenes.ts')).not.toContain('capital of Chile');
+  });
+
+  it('quote what the phone page says he hears and keeps as the page has it, line for line, and its buttons and headings by their names', () => {
+    const phone = doc('glasses/src/phone.ts');
+    const keeps = part(howItWorks, '## What he hears and keeps');
+    const quoted = keeps.split('\n').filter((line) => line.startsWith('- ')).map((line) => line.slice(2));
+    expect(quoted).toHaveLength(7);
+    for (const line of quoted) expect(phone, line).toContain(line);
+    for (const line of ['He listens to your voice only. What the glasses hear as another voice never leaves the phone.', 'He listens only while you hold your temple.']) {
+      expect(keeps).toContain(line);
+      expect(phone).toContain(line);
+    }
+    for (const name of ['Try it', 'Say it', 'Play a conversation', 'Your messages', 'Who can reach your lens', 'What Fidget hears and keeps', 'Show me around again']) {
+      expect(phone, name).toContain(`'${name}'`);
+      expect(['README.md', 'JUDGES.md', 'docs/try-it.md'].some((path) => doc(path).includes(`"${name}"`)), name).toBe(true);
+    }
+  });
+
+  it('give the time a card and a whisper stay on the lens as the lens has it', () => {
+    const tryIt = doc('docs/try-it.md');
+    expect(tryIt).toContain(`stays long enough to read: from ${READ.least / 1_000} to ${READ.most / 1_000} seconds, by its length.`);
+    expect(tryIt).toContain(`A whisper stays from ${WHISPER_READ.least / 1_000} to ${WHISPER_READ.most / 1_000} seconds and goes without dimming.`);
   });
 
   it('quote the phone page\'s lines on what he hears and keeps with no AI and no Claude in them', () => {
