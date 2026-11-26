@@ -96,7 +96,8 @@ async function rig(given: Options = {}) {
   await session.onText(JSON.stringify({ ...HELLO, ...script.hello }));
   const calls = (kind: WriteJob['kind']) => anthropic.calls.filter((c) => c.kind === kind);
   const after = (t: ServerEvent['t'] = 'incoming') => events.slice(events.findIndex((e) => e.t === t) + 1);
-  return { session, events, clock, fetch, anthropic, calls, after };
+  // script: the judge's answers may be changed between lines
+  return { session, events, clock, fetch, anthropic, calls, after, script };
 }
 
 /** Mia's first new message (20 s after ready), with the reply he suggests for it held until release(). */
@@ -734,5 +735,65 @@ describe('who wrote while a draft waits is named on its card, after its time to 
     expect(wrote(s)).toEqual([[], ['Leo Salminen']]);
     expect(of(s.events, 'draft')[1]).toMatchObject({ arrived: true, suggested: true });
     expect(of(s.events, 'incoming')).toHaveLength(1);
+  });
+});
+
+describe('a line begun before the reply he suggests was on the lens never sends it by voice', () => {
+  const SENDS = { for_fidget: 0.9, verb: 'none' as const, person: 'none', sends: 0.9 };
+  const HELD_REPLY = { reply: [{ words: [WRITTEN], hold: true }], confirm: [{ words: ['Send.'] }] };
+
+  it('"Send it." begun while the reply was still written: nothing is read for a send, and the reply still waits for a tap', async () => {
+    const s = await arrived({ lines: HELD_REPLY, judge: SENDS });
+    await s.session.heard('Send', false, 'self');
+    await flush();
+    s.anthropic.release();   // the reply lands while he is still saying the line
+    await flush();
+    expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ id: 'd1', arrived: true })]);
+    await s.session.heard('Send it.', true, 'self');
+    await flush();
+    expect(s.calls('confirm')).toEqual([]);
+    expect(of(s.events, 'sendit')).toEqual([]);
+    await s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+    expect(of(s.events, 'sending')).toEqual([{ t: 'sending', id: 'd1' }]);
+  });
+
+  it('one begun once the reply waited sends it, as before', async () => {
+    const s = await arrived({ lines: HELD_REPLY, judge: SENDS });
+    s.anthropic.release();
+    await flush();
+    await s.session.heard('Send', false, 'self');
+    await s.session.heard('Send it.', true, 'self');
+    await flush();
+    expect(of(s.events, 'sendit')).toEqual([{ t: 'sendit', id: 'd1' }]);
+  });
+
+  it('nor is such a line read for a drop: the reply stays', async () => {
+    const s = await arrived({ lines: { reply: [{ words: [WRITTEN], hold: true }], confirm: [{ words: ['Drop.'] }] }, judge: { for_fidget: 0.2, verb: 'none', person: 'none', drops: 0.9 } });
+    await s.session.heard('No, don', false, 'self');
+    s.anthropic.release();
+    await flush();
+    await s.session.heard("No, don't.", true, 'self');
+    await flush();
+    expect(s.calls('confirm')).toEqual([]);
+    expect(of(s.events, 'dismiss')).toEqual([]);
+    await s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+    expect(of(s.events, 'sending')).toEqual([{ t: 'sending', id: 'd1' }]);
+  });
+
+  it('the wearer\'s own draft keeps its send by voice for a line begun while it was written', async () => {
+    const s = await rig({
+      lines: { tell: [{ words: ['answers: 10\nOn my way.'], hold: true }], confirm: [{ words: ['Send.'] }] },
+      judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' },
+    });
+    void s.session.onText(typed('Tell Mia I am on my way.'));
+    await flush();
+    s.script.judge = SENDS;
+    await s.session.heard('Send', false, 'self');
+    s.anthropic.release();
+    await flush();
+    expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ id: 'd1', text: 'On my way.' })]);
+    await s.session.heard('Send it.', true, 'self');
+    await flush();
+    expect(of(s.events, 'sendit')).toEqual([{ t: 'sendit', id: 'd1' }]);
   });
 });

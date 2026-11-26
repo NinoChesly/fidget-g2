@@ -125,6 +125,9 @@ export class Session {
   private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
   // The draft a line was judged for sending, and how many newer messages of theirs it showed then.
   private readonly sendsDraft = new WeakMap<Turn, { id: string; newer: number }>();
+  // The draft that waited when each line began, by its id (null for none): a reply he suggests that came after the line's first
+  // words was not on the lens when he began it.
+  private readonly begunOver = new WeakMap<Turn, string | null>();
   private lastDraft: DraftEvent | null = null;                     // the last draft event that went out
   private lens: { person: InboxPerson; at: number } | null = null;
   // What is on the lens, besides a draft: until its own time is up (a whisper's, or an answer's or a message's time to read).
@@ -475,15 +478,17 @@ export class Session {
 
   /**
    * Whether the draft that waits may be sent or dropped by voice for this line: the draft is written whole and nothing is writing
-   * or rewriting a message, no send is out, and it was not just sent by voice. true: sent or dropped; false: only dropped, since
-   * sending by voice is off; undefined: neither. Remembers which draft it was.
+   * or rewriting a message, no send is out, it was not just sent by voice, and a reply he suggests already waited when the line
+   * began. true: sent or dropped; false: only dropped, since sending by voice is off; undefined: neither. Remembers which draft it was.
    */
   private sendable(turn: Turn): boolean | undefined {
     const d = this.draft;
     const now = this.deps.now().getTime();
     const held = this.sentByVoice !== null && this.sentByVoice.id === d?.id && now - this.sentByVoice.at < SENDIT_HOLD_MS;
     const writing = [...this.running].some((t) => t !== turn && t.writing && !this.dead.has(t));
-    if (!d || this.sending > 0 || this.offRecord || held || writing) return undefined;
+    // Nobody asked for his reply, and it came after the line's first words: words said before it was on the lens were not about it.
+    const cameAfter = d !== null && this.suggestion?.id === d.id && this.begunOver.get(turn) !== d.id;
+    if (!d || this.sending > 0 || this.offRecord || held || writing || cameAfter) return undefined;
     this.sendsDraft.set(turn, { id: d.id, newer: d.shown?.newer?.length ?? 0 });
     return this.deps.voiceSend !== false;
   }
@@ -616,6 +621,7 @@ export class Session {
       cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
       turnBar: this.deps.turnBar ?? 0.4,
     });
+    this.begunOver.set(turn, this.draft?.id ?? null);
     return turn;
   }
 
