@@ -9,7 +9,7 @@ import { pretextMeasure } from '../renderer';
 import { browserStorage, webBridge } from './bridge';
 import { wireInput } from './input';
 import { browserCapture, createMic } from './mic';
-import { mountDemo, mountGallery } from './page';
+import { COPY, mountDemo, mountGallery } from './page';
 import { sessionUrl } from './url';
 
 const root = document.getElementById('app') ?? document.body;
@@ -29,7 +29,7 @@ if (gallery !== null && gallery !== '') {
   const mic = createMic({ open: () => browserCapture(), feed: (frame) => bridge.audio(frame), onState: page.mic });
   page.talk.addEventListener('click', () => void mic.toggle());
   addEventListener('pagehide', () => mic.stop());
-  start({ bridge: async () => bridge, url, phone: page.phone, tour: page.tour });
+  start({ bridge: async () => bridge, url, phone: page.phone, tour: page.tour, tryNote: { always: COPY.tryNote } });
   // The phone page is up once start() returns: a line from the address waits in its field, never sent by itself.
   const say = params.get('say')?.trim() ?? '';
   const field = page.phone.querySelector<HTMLInputElement>('[data-section="try"] .fp-field');

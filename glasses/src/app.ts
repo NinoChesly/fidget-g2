@@ -12,7 +12,7 @@ import { createFront } from './front';
 import { createLane, type LaneNotes, type Writer } from './lane';
 import { createMeter } from './meter';
 import { createMirror, mirroring } from './mirror';
-import { mountPhone } from './phone';
+import { mountPhone, type TryNote } from './phone';
 import { chatOnLens, createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
 import { ARRIVALS, GALLERY_PARTS, pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
@@ -130,6 +130,7 @@ export interface AppHost {
   url: string;                 // the session's socket
   phone: HTMLElement;          // where the phone page goes
   tour: HTMLElement;           // where the tour's phone screens go
+  tryNote?: TryNote;           // the line under "Try it", where the host words it its own way
 }
 
 /** Starts the app, or the gallery when the address asks for it; a failure is logged. */
@@ -154,7 +155,7 @@ async function run(app: AppHost): Promise<void> {
     clearTrail: () => controller?.clearTrail(),
     again: () => tour?.again(),
   };
-  const phone = mountPhone(app.phone, actions, art);
+  const phone = mountPhone(app.phone, actions, art, undefined, undefined, app.tryNote);
 
   // The phone's copy of the lens is fed every write the glasses are sent, in the order it is sent. The glasses refuse the
   // microphone until the lens has its first page, so the ears hear of the server being ready only once one has landed.

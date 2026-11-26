@@ -1,18 +1,22 @@
 // The live demo's page: a slim top bar, the lens large on a dark stage with the gestures and the microphone beside it,
-// and the phone page in a column about a phone wide. With ?gallery= the lens is all there is.
+// and the phone page in a column about a phone wide; on a wide screen each half is named over it. With ?gallery= the
+// lens is all there is.
 
-import squirrel from '../tour-art/splash-fidget.png';
+import squirrel from '../tour-art/fidget.svg';
 import type { MicState } from './mic';
 
 export const COPY = {
   name: 'Fidget',
   line: 'Sample inbox. Nothing is sent anywhere.',
   lens: 'The lens. Click it to tap.',
+  onLens: 'On the lens',
+  onPhone: 'On your phone',
   tap: 'Tap',
   up: 'Swipe up',
   down: 'Swipe down',
   hold: 'Hold to talk',
   talk: 'Talk to him',
+  tryNote: 'Or click Talk to him and say it.',
   stop: 'Stop listening',
   asking: 'Asking for the microphone…',
   keys: 'Space or enter taps. The up and down arrows swipe.',
@@ -51,7 +55,7 @@ export function mountGallery(root: HTMLElement): HTMLElement {
 }
 
 export function mountDemo(root: HTMLElement): DemoPage {
-  const mark = el('img', { class: 'w-mark', src: squirrel, alt: '', width: '160', height: '134' });
+  const mark = el('img', { class: 'w-mark', src: squirrel, alt: '', width: '29', height: '31' });
   const bar = el(
     'header',
     { class: 'w-bar' },
@@ -71,12 +75,12 @@ export function mountDemo(root: HTMLElement): DemoPage {
   note.hidden = true;
   const gestures = el('div', { class: 'w-gestures', role: 'group', 'aria-label': 'Gestures' }, tap, up, down, hold);
   const controls = el('div', { class: 'w-controls' }, gestures, el('div', { class: 'w-talk-row' }, talk), note, el('p', { class: 'w-keys' }, COPY.keys));
-  const stage = el('section', { class: 'w-stage', 'aria-label': 'Glasses' }, el('div', { class: 'w-stick' }, lens, controls));
+  const stage = el('section', { class: 'w-stage', 'aria-label': 'Glasses' }, el('div', { class: 'w-stick' }, el('p', { class: 'w-label' }, COPY.onLens), lens, controls));
 
   const phone = el('div', { class: 'w-phone' });
   const tour = el('div', { class: 'w-tour' });
   root.classList.add('w-demo');
-  root.replaceChildren(bar, el('div', { class: 'w-main' }, stage, el('div', { class: 'w-side' }, phone, tour)));
+  root.replaceChildren(bar, el('div', { class: 'w-main' }, stage, el('div', { class: 'w-side' }, el('p', { class: 'w-label' }, COPY.onPhone), phone, tour)));
 
   const text = talk.querySelector('.w-talk-text') as HTMLElement;
   return {

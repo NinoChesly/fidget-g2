@@ -11,6 +11,8 @@
   --w-green: #3cfa44;
   --w-bar: 52px;
   --w-col: 420px;
+  --w-side-gap: 24px;   /* around the phone page in its outline, on a wide screen */
+  --w-label: 32px;      /* a half's name and the space under it */
   color-scheme: light;
 }
 
@@ -25,7 +27,8 @@ body {
   min-height: 100dvh;
 }
 
-/* The top bar: the squirrel and the name, back to the site; the one line about the inbox. */
+/* The top bar: the squirrel and the name, back to the site; the one line about the inbox. The squirrel is the app's own,
+   at the size it is drawn. */
 
 .w-bar {
   position: sticky;
@@ -63,7 +66,8 @@ body {
 .w-mark {
   display: block;
   width: auto;
-  height: 28px;
+  height: 31px;
+  image-rendering: pixelated;
 }
 
 .w-line {
@@ -78,7 +82,7 @@ body {
 
 .w-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--w-col);
+  grid-template-columns: minmax(0, 1fr) calc(var(--w-col) + var(--w-side-gap));
   align-items: start;
 }
 
@@ -100,6 +104,23 @@ body {
 
 .w-side {
   min-height: calc(100vh - var(--w-bar));
+  padding: var(--w-side-gap) var(--w-side-gap) var(--w-side-gap) 0;
+  background: var(--w-stage);
+}
+
+/* Each half's name, quietly over it, in the grey of the line on the keys. */
+.w-label {
+  margin: 0 0 12px;
+  color: var(--w-stage-quiet);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* The phone page as a phone: its white screen in a thin rounded outline. */
+.w-phone {
+  border-radius: 28px;
+  outline: 1px solid var(--w-line);
+  outline-offset: 6px;
   background: var(--ground);
 }
 
@@ -247,12 +268,17 @@ body {
   color: var(--w-stage-quiet);
 }
 
-/* The tour's phone screens stand in the phone's column, under the bar. */
+/* The tour's phone screens stand where the phone page does, in its outline, and run on past the foot of the window as
+   the page does. */
 .w-tour .tp {
-  top: var(--w-bar);
+  top: calc(var(--w-bar) + var(--w-side-gap) + var(--w-label));
+  right: var(--w-side-gap);
+  bottom: 0;
   left: auto;
   width: var(--w-col);
-  border-left: 1px solid var(--hairline);
+  border-radius: 28px 28px 0 0;
+  outline: 1px solid var(--w-line);
+  outline-offset: 6px;
 }
 
 /* Narrow: the lens above the phone page, held at the top while the page scrolls under it. */
@@ -330,14 +356,28 @@ body {
 
   .w-side {
     min-height: 0;
+    padding: 0;
+    background: var(--ground);
+  }
+
+  .w-label {
+    display: none;
+  }
+
+  .w-phone {
+    border-radius: 0;
+    outline: 0;
   }
 
   /* On a phone the tour takes the whole screen, as it does in the app. */
   .w-tour .tp {
     top: 0;
+    right: 0;
+    bottom: 0;
     left: 0;
     width: auto;
-    border-left: 0;
+    border-radius: 0;
+    outline: 0;
   }
 }
 

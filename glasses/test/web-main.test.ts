@@ -80,6 +80,11 @@ describe('the app in a browser', () => {
     expect(sockets.flatMap((s) => s.sent).some((m) => m.includes('ten minutes late'))).toBe(false);
   });
 
+  it('words the line under Try it for the browser, never for glasses', () => {
+    const note = document.querySelector('.w-phone [data-section="try"] .fp-note');
+    expect(note?.textContent).toBe('Or click Talk to him and say it.');
+  });
+
   it('draws the lens on the page and shows the first-run tour in the phone\'s column', async () => {
     for (let i = 0; i < 50 && document.querySelector('.w-lens text, .w-lens image') === null; i++) await new Promise((r) => setTimeout(r, 20));
     expect(document.querySelector('.w-lens svg')).not.toBeNull();
