@@ -1363,13 +1363,7 @@ export class Turn {
     if (this.holding) {
       // Held back until the writer has begun: then the catch, the line and the person come first, as one card.
       if (e.t !== 'words' && e.t !== 'draft' && e.t !== 'answer') return;
-      this.holding = false;
-      this.out({ t: 'catch', kind: this.verb === 'tell' ? 'tell' : 'ask' });
-      if (this.line) {
-        this.finalShown = true;
-        this.out({ t: 'heard', text: this.line, final: true });
-      }
-      if (this.current) this.out({ t: 'person', person: this.personEvent(this.current) });
+      this.release();
     }
     if ((e.t === 'words' || e.t === 'draft') && !this.replied && this.current) this.withArrived();
     if ((e.t === 'words' || e.t === 'draft') && this.answering && !this.replied && this.current) {

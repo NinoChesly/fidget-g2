@@ -187,3 +187,20 @@ describe('a promise while others are open', () => {
     expect(jev.againAsked()).toBe(0);
   });
 });
+
+describe('a card held back until its writer has begun', () => {
+  it('comes up whole at its first words, once, and is his own card from then on: a writer that breaks after them shows the error', async () => {
+    const writer: Writer = {
+      async write(_job, onWords) {
+        onWords('Running ten');
+        onWords('Running ten minutes late');
+        throw new Error('the stream broke');
+      },
+    };
+    const r = rig({ jev: judge({ judge: { for_fidget: 0.9, verb: 'tell', person: 's_mia' } }), writer });
+    expect(await new Turn(r.deps, start()).final("Tell Mia I'm ten minutes late.")).toEqual({ kind: 'nothing' });
+    expect(kinds(r.events)).toEqual(['catch', 'heard', 'person', 'words', 'words', 'error']);
+    expect(r.events[0]).toEqual({ t: 'catch', kind: 'tell' });
+    expect(r.events.at(-1)).toEqual({ t: 'error', kind: 'engine' });
+  });
+});
