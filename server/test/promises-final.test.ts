@@ -295,7 +295,7 @@ describe('what the promise writer is told', () => {
       expect(s).toContain(part);
     }
     expect(s).not.toContain('the next time that hour comes round');
-    expect(s).not.toMatch(/pledge|\bAI\b|—/i);
+    expect(s).not.toMatch(/pledge|\bAI\b|\u2014/i);
   });
 
   it('reads a message by what came before it, and keeps only what the message itself commits to', () => {
