@@ -951,10 +951,10 @@ export class Session {
     this.forgetDraft();
     const left = Math.max(0, at + DRAFT_LIFE_MS - this.deps.now().getTime());
     const timer = this.timer(() => {
-      // Its minute is over, whether it waits on the lens or is put away.
-      if (this.away?.id === id) this.away = null;
-      if (this.draft?.id !== id) return;
-      this.draft = null;
+      // Its minute is over, whether it waits on the lens or is put away: a new message that waits behind it may come.
+      if (this.away?.id === id) this.forgetAway();
+      else if (this.draft?.id === id) this.draft = null;
+      else return;
       this.calm();
     }, left);
     this.draft = { id, person, text, at, timer, shown, turn };
