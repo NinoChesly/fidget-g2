@@ -375,9 +375,9 @@ describe('a turn', () => {
       }
     });
 
-    it('a confirm that fails, or has not answered in CONFIRM_MS (5 seconds), is Leave.', async () => {
+    it('a confirm that fails, or has not answered in CONFIRM_MS (5 seconds), never sends: the lens asks', async () => {
       const failed = rig({ judge: SCREENED, writes: [{ result: { ok: false, why: 'failed' } }] });
-      expect(await new Turn(failed.deps, start({ around: await waits() })).final('Go ahead.')).not.toEqual({ kind: 'sendit' });
+      expect(await new Turn(failed.deps, start({ around: await waits() })).final('Go ahead.')).toEqual({ kind: 'unsure' });
       const clock = fakeClock(NOW);
       const late = rig({ judge: SCREENED, writes: [{ words: ['Send.'], hold: true }] });
       const deps = { ...late.deps, after: (ms: number, fn: () => void) => { const h = clock.set(fn, ms); return () => clock.clear(h); } };
@@ -387,7 +387,7 @@ describe('a turn', () => {
       expect(end).toBeNull();
       await clock.advance(1);
       expect(end).not.toBeNull();
-      expect(end).not.toEqual({ kind: 'sendit' });
+      expect(end).toEqual({ kind: 'unsure' });
       late.writer.release();
     });
 

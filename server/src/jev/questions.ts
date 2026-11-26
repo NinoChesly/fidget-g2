@@ -378,7 +378,7 @@ export const NEW_MESSAGE_BAR = 0.7;
  * one. An overheard line read as a message to write is one only then: "He said just send it." would otherwise be written to the
  * person on the lens in the draft's place. The draft is in front of the judge, quoted as data.
  */
-function newMessageQuestion(draft: { name: string; text: string }): JevQuestion {
+export function newMessageQuestion(draft: { name: string; text: string }): JevQuestion {
   const who = quoted(draft.name);
   return {
     type: 'noul',
