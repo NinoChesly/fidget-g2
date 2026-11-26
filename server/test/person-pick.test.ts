@@ -352,7 +352,7 @@ describe('a name nobody in the inbox is spelled close to', () => {
   const offered = (jev: ReturnType<typeof judge>) => jev.alone.map((c) => { const q = c.questions.person; return q.type === 'choice' ? Object.keys(q.criteria) : []; });
 
   it('"Tell Ana I\'m on my way." is a draft to Anna, the judge picking her from the recent chats', async () => {
-    const { deps, events, jev, inbox } = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none' }, recent: 's_anna', words: ["I'm on my way."] });
+    const { deps, events, jev, inbox } = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none', unlisted: 0.95 }, recent: 's_anna', words: ["I'm on my way."] });
     const end = await new Turn(deps, start()).final("Tell Ana I'm on my way.");
     expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_anna' }, text: "I'm on my way." });
     expect(persons(events)).toEqual([{ name: 'Anna Virtanen', network: 'telegram', chat: 's_anna', others: 0 }]);
@@ -366,7 +366,7 @@ describe('a name nobody in the inbox is spelled close to', () => {
 
   it('a question naming "Yonas" is answered from Jonas\'s chat', async () => {
     const { deps, events } = rig({
-      judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, recent: 's_jonas',
+      judge: { for_fidget: 0.97, verb: 'ask', person: 'none', unlisted: 0.95 }, recent: 's_jonas',
       scan: { 'The client call moved to Thursday at 10': 0.95 }, words: ['Thursday at 10.'],
     });
     await new Turn(deps, start()).final('What did Yonas say about the client call?');
@@ -374,7 +374,7 @@ describe('a name nobody in the inbox is spelled close to', () => {
   });
 
   it('a Finnish "Mialle" is a draft to Mia', async () => {
-    const { deps } = rig({ judge: { for_fidget: 0.8, verb: 'tell', person: 'none' }, recent: 's_mia', words: ['Olen myöhässä.'] });
+    const { deps } = rig({ judge: { for_fidget: 0.8, verb: 'tell', person: 'none', unlisted: 0.9 }, recent: 's_mia', words: ['Olen myöhässä.'] });
     expect(await new Turn(deps, start()).final('Sano Mialle että olen myöhässä.')).toMatchObject({ kind: 'draft', person: { chat: 's_mia' } });
   });
 
@@ -388,11 +388,11 @@ describe('a name nobody in the inbox is spelled close to', () => {
   });
 
   it('a name the recent chats do not hold ends as before: dark overheard, a card saying so when held', async () => {
-    const heard = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none' }, words: ['x'] });
+    const heard = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none', unlisted: 0.95 }, words: ['x'] });
     expect(await new Turn(heard.deps, start()).final("Tell Bob I'm on my way.")).toEqual({ kind: 'nothing' });
     expect(heard.events).toEqual([]);
     expect(heard.jev.alone).toHaveLength(1);
-    const held = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none' }, words: ['x'] });
+    const held = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none', unlisted: 0.95 }, words: ['x'] });
     await new Turn(held.deps, start({ held: true })).final("Tell Bob I'm on my way.");
     expect(held.events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Bob' });
   });
@@ -417,7 +417,7 @@ describe('a name nobody in the inbox is spelled close to', () => {
 
   it('when the recent chats cannot be read, nobody is picked', async () => {
     const wrap = (inner: Inbox): Inbox => ({ ...inner, recent: async () => { throw new InboxError('down'); } });
-    const { deps, events, jev } = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none' }, recent: 's_anna', words: ['x'], wrap });
+    const { deps, events, jev } = rig({ judge: { for_fidget: 0.99, verb: 'tell', person: 'none', unlisted: 0.95 }, recent: 's_anna', words: ['x'], wrap });
     await new Turn(deps, start({ held: true })).final("Tell Ana I'm on my way.");
     expect(events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Ana' });
     expect(jev.alone).toHaveLength(0);
@@ -795,7 +795,7 @@ describe('the scan is told whose chat it reads only when the line may name them 
   });
 
   it('a person picked from the recent chats: every scan of their chat says it is theirs', async () => {
-    const { deps, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, recent: 's_jonas', scan: { 'The client call moved to Thursday at 10': 0.95 }, words: ['Thursday at 10.'] });
+    const { deps, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none', unlisted: 0.95 }, recent: 's_jonas', scan: { 'The client call moved to Thursday at 10': 0.95 }, words: ['Thursday at 10.'] });
     await new Turn(deps, start()).final('What did Yonas say about the client call?');
     expect(notes(jev)).toEqual(['Jonas Berg']);
     expect(jev.alone[0].questions.person.type === 'choice' && jev.alone[0].questions.person.criteria.s_jonas).toBe('The name in the line is «Jonas Berg», on telegram, as heard or in another form.');
@@ -818,7 +818,7 @@ describe('the scan is told whose chat it reads only when the line may name them 
 
   it('a recent pick on a lens that shows someone else still scans the chat under its own person', async () => {
     const mia = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', lastAt: null, unread: 0 };
-    const { deps, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, recent: 's_jonas', scan: { 'The client call moved to Thursday at 10': 0.95 }, words: ['Thursday at 10.'] });
+    const { deps, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none', unlisted: 0.95 }, recent: 's_jonas', scan: { 'The client call moved to Thursday at 10': 0.95 }, words: ['Thursday at 10.'] });
     await new Turn(deps, start({ lens: mia })).final('What did Yonas say about the client call?');
     const scan = jev.calls.find((c) => 'm0' in c.questions)!;
     expect(Object.values(scan.questions).every((q) => q.instructions.startsWith('«Jonas Berg» wrote') || q.instructions.startsWith('The viewer wrote'))).toBe(true);

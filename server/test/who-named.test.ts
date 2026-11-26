@@ -1,0 +1,165 @@
+// Whether a line names someone the inbox does not have is the judge's reading, never the capital letters of its words: it decides the
+// card that says whom he could not find, whether a line goes to the person on the lens, and whether the people named in the talk are
+// offered.
+import { describe, expect, it } from 'vitest';
+import type { ServerEvent } from '@fidget/shared';
+import { Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import type { Jev } from '../src/jev/client';
+import { UNLISTED_BAR, unlistedQuestion } from '../src/jev/questions';
+import { quoted } from '../src/quote';
+import { NAMES, NOW, ZONE, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter, type InboxScript, type JevScript, type WriteScript } from './fakes';
+
+type RigOptions = JevScript & InboxScript & { words?: string[]; writes?: WriteScript[]; jev?: (inner: Jev) => Jev };
+
+function rig(opts: RigOptions) {
+  const { events, emit } = recorder();
+  const scripted = scriptedJev(opts);
+  const jev = opts.jev ? opts.jev(scripted) : scripted;
+  const writer = scriptedWriter(opts.writes ?? { words: opts.words });
+  const inbox = recordingInbox(() => NOW, opts);
+  let n = 0;
+  const deps: TurnDeps = { inbox, jev, writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => `d${++n}` };
+  return { deps, events, writer, calls: scripted.calls, inbox };
+}
+
+const start = (over: Partial<TurnStart> = {}): TurnStart => ({ held: false, lens: null, ...over });
+/** What the session knows around a line: an answer on the lens, and the talk before it, said this long ago. */
+function around(shows: Around['shows'], talk: [TalkWho, string][] = []): () => Around {
+  const lines = talk.map(([who, text], i) => ({ who, text, at: NOW.getTime() - (talk.length - i) * 2_000 }));
+  return () => ({ talk: lines, shows, spokeAgoMs: lines.some((l) => l.who === 'self') ? 2_000 : null, hushed: false, busy: false, before: null, incoming: null });
+}
+type TalkWho = 'self' | 'other';
+const drafts = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'draft' ? [e] : []));
+const notfound = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'notfound' ? [e] : []));
+/** The main judge call: the one that asks the verb. */
+const main = (calls: { questions: Record<string, unknown> }[]) => calls.find((c) => 'verb' in c.questions)!;
+/** The judge asked on its own which of the recent chats the line means. */
+const recentAsked = (calls: { questions: Record<string, unknown> }[]) => calls.filter((c) => Object.keys(c.questions).length === 1 && 'person' in c.questions).length;
+
+describe('a capital letter that names nobody', () => {
+  it('typed "Who asked me about Sunday?", which the judge reads as naming nobody, never shows a card that says there is no Sunday', async () => {
+    const { deps, events, calls } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, words: ['Jonas and Leo both asked about Sunday.'] });
+    await new Turn(deps, start({ held: true })).final('Who asked me about Sunday?');
+    expect(notfound(events).some((e) => e.name !== undefined)).toBe(false);
+    expect(recentAsked(calls)).toBe(0);   // nobody named, so the recent chats are not asked about
+  });
+
+  it('with Mia\'s card up, a heard "Tell her I\'ll be there on Friday." the judge reads as naming nobody is a draft to Mia', async () => {
+    const mia = await samplePerson('s_mia');
+    const { deps, events, writer, calls } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none' }, words: ["I'll be there on Friday."] });
+    const end = await new Turn(deps, start({ lens: mia, around: around('answer') })).final("Tell her I'll be there on Friday.");
+    expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_mia' }, text: "I'll be there on Friday." });
+    expect(writer.jobs[0]).toMatchObject({ kind: 'tell', to: 'Mia Korhonen' });
+    expect(drafts(events)).toHaveLength(1);
+    expect(recentAsked(calls)).toBe(0);
+  });
+
+  it('typed, the same line is a draft to Mia too', async () => {
+    const mia = await samplePerson('s_mia');
+    const { deps, events } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none' }, words: ["I'll be there on Friday."] });
+    await new Turn(deps, start({ held: true, lens: mia })).final("Tell her I'll be there on Friday.");
+    expect(drafts(events)).toEqual([expect.objectContaining({ person: expect.objectContaining({ chat: 's_mia' }) })]);
+    expect(notfound(events)).toEqual([]);
+  });
+});
+
+describe('a stranger, as the judge reads one', () => {
+  it('with Sophia\'s card up, a line the judge reads as naming someone else never goes to her: dark heard, a card naming them typed', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const heard = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none', unlisted: 0.95 }, words: ["I'm running late."] });
+    expect(await new Turn(heard.deps, start({ lens: sophia, around: around('answer') })).final("Tell Kim I'm running late.")).toEqual({ kind: 'nothing' });
+    expect(heard.events).toEqual([]);
+    expect(heard.writer.jobs).toEqual([]);
+    expect(recentAsked(heard.calls)).toBe(1);   // the recent chats are asked whether Kim is one of them, misheard
+    const typed = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none', unlisted: 0.95 }, words: ["I'm running late."] });
+    await new Turn(typed.deps, start({ held: true, lens: sophia })).final("Tell Kim I'm running late.");
+    expect(typed.events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Kim' });
+    expect(typed.writer.jobs).toEqual([]);
+  });
+
+  it('a stranger typed in lower case is read as one too: no draft to the person on the lens, and a card with no name', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none', unlisted: 0.95 }, words: ["I'm running late."] });
+    expect(await new Turn(deps, start({ held: true, lens: sophia })).final("tell kim i'm running late")).toEqual({ kind: 'nothing' });
+    expect(writer.jobs).toEqual([]);
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: null });
+  });
+
+  it('just under the bar, the line is no stranger: it goes to the person on the lens', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const { deps } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none', unlisted: UNLISTED_BAR - 0.01 }, words: ['Thanks!'] });
+    expect(await new Turn(deps, start({ held: true, lens: sophia })).final('Tell her thanks.')).toMatchObject({ kind: 'draft', person: { chat: 's_sophia' } });
+  });
+
+  it('when the judge gives no reading of it, the person question decides alone: the line goes to the person on the lens', async () => {
+    const mia = await samplePerson('s_mia');
+    const drop = (inner: Jev): Jev => ({
+      async ask(state, questions, t) {
+        const out = await inner.ask(state, questions, t);
+        const { unlisted: _, ...answers } = out.answers;
+        return { ...out, answers };
+      },
+    });
+    const { deps } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none', unlisted: 0.95 }, words: ["I'm on my way."], jev: drop });
+    expect(await new Turn(deps, start({ held: true, lens: mia })).final("Tell her I'm on my way.")).toMatchObject({ kind: 'draft', person: { chat: 's_mia' } });
+  });
+});
+
+describe('the people named in the talk', () => {
+  const LEO_TALK: [TalkWho, string][] = [['other', 'Leo said he moved game night.'], ['self', 'Oh really?']];
+
+  it('are offered to a line whose capital word names nobody: "Fidget, what time did he say for Sunday?" is answered from Leo\'s chat', async () => {
+    const { deps, events, calls } = rig({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 's_leo', named: 0.95 }, scan: { 'Game night moved to Sunday, my place at six': 0.95 }, words: ['At six, at his place.'],
+    });
+    await new Turn(deps, start({ around: around('nothing', LEO_TALK) })).final('Fidget, what time did he say for Sunday?');
+    const person = main(calls).questions.person as { criteria: Record<string, string> };
+    expect(Object.keys(person.criteria)).toEqual(['talk_Leo_Salminen', 'none']);
+    expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_leo' }, source: { text: 'Game night moved to Sunday, my place at six' } });
+  });
+
+  it('a stranger named after the talk about someone is not taken for them: held, the card names the stranger', async () => {
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none', unlisted: 0.96 }, words: ['x'] });
+    await new Turn(deps, start({ held: true, around: around('nothing', LEO_TALK) })).final('Fidget, what did Kim say about it?');
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Kim' });
+    expect(writer.jobs).toEqual([]);
+  });
+});
+
+describe('the question whether the line names someone else', () => {
+  it('is asked only when the inbox matched nobody in the line, and lists the person on the lens and those named in the talk', async () => {
+    const mia = await samplePerson('s_mia');
+    const lens = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none' }, words: ["I'm on my way."] });
+    await new Turn(lens.deps, start({ lens: mia })).final("Tell her I'm on my way.");
+    expect(main(lens.calls).questions.unlisted).toEqual(unlistedQuestion(['Mia Korhonen']));
+    const talk = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 'none' } });
+    await new Turn(talk.deps, start({ around: around('nothing', [['other', 'Jonas is coming to the match too.']]) })).final('Where did he say to meet?');
+    expect(main(talk.calls).questions.unlisted).toEqual(unlistedQuestion(['Jonas Berg']));
+    const alone = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 'none' } });
+    await new Turn(alone.deps, start({ held: true })).final('Who asked me about Sunday?');
+    expect(main(alone.calls).questions.unlisted).toEqual(unlistedQuestion([]));
+    const known = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 's_mia' }, words: ["I'm late."] });
+    await new Turn(known.deps, start({ lens: mia })).final("Tell Mia I'm late.");
+    expect(main(known.calls).questions).not.toHaveProperty('unlisted');
+  });
+
+  it('leaves the person question as it is', async () => {
+    const mia = await samplePerson('s_mia');
+    const { deps, calls } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none' }, words: ["I'm on my way."] });
+    await new Turn(deps, start({ lens: mia })).final("Tell her I'm on my way.");
+    const person = main(calls).questions.person as { criteria: Record<string, string> };
+    expect(person.criteria).toEqual({
+      s_mia: 'The line means «Mia Korhonen», on telegram, or a name that sounds like it.',
+      none: 'The line names nobody in this list, or it is not clear who it means.',
+    });
+  });
+
+  it('quotes the names it lists, and tells the judge that his own name means nobody', () => {
+    const q = unlistedQuestion(['Mia Korhonen', 'Leo Salminen']);
+    expect(q.type).toBe('noul');
+    expect(q.instructions).toContain(`Listed: ${quoted('Mia Korhonen')}, ${quoted('Leo Salminen')}.`);
+    expect(q.instructions).toContain('The assistant is called Fidget: its name in the line never means a person.');
+    expect(unlistedQuestion([]).instructions).not.toContain('Listed:');
+    expect(UNLISTED_BAR).toBe(0.6);
+  });
+});

@@ -277,7 +277,7 @@ describe('"Send it to Anna instead.": the same message to the person the judge p
       expect(writer.jobs.map((j) => j.kind), person).toEqual(['confirm']);
       expect(events, person).toEqual([]);
     }
-    const { deps, events } = turnRig({ judge: { ...TO_ANNA, person: 'none' }, writes: [{ words: ['Redirect.'] }] });
+    const { deps, events } = turnRig({ judge: { ...TO_ANNA, person: 'none', unlisted: 0.95 }, writes: [{ words: ['Redirect.'] }] });
     expect(await new Turn(deps, start({ held: true, around: await waitsFor() })).final('Send it to Bob instead.')).toEqual({ kind: 'nothing' });
     expect(events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Bob' });
   });
