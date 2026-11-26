@@ -1,0 +1,104 @@
+# Scenes of a conversation, 2026-11-26T03:50:17.052Z
+
+Against ws://127.0.0.1:8881/session. The wearer's zone was Etc/GMT-12, where the clock read 15:49 when the run began and 15:50 when it ended. 8 scenes, 18 lines. A line expected to stay dark counts as dark when nothing of Fidget's came for it before its scene ended: 5000 ms with no event, and at least 5000 ms after the last line. Times run from sending a line to the first words of its whisper; "slowest in ten" is the 90th percentile.
+
+## Tuning half
+
+- Whispered: 0 of 0 (bar: at least 9 in 10): nothing to count
+- Lit the lens: 0 of 10 he should leave alone (bar: at most 1 in 20): meets the bar
+- Television and strangers, lit: 0 of 0 (counted in the line above too; at most 1 in 20: nothing to count)
+- Shown answers right: 8 of 8 (bar: at least 19 in 20): meets the bar
+- Cannot know, stayed dark: 0 of 0 (bar: all of them): nothing to count
+- About messages, handled: 8 of 8
+
+| kind | lines | whispered | lit (should be dark) | messages handled | shown right | cannot know, dark | promises kept | kept wrongly |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| arrives: a new message with its reply ready, none when nothing holds it, and the wearer's own answer first or after | 18 | 0 of 0 | 0 of 10 | 8 of 8 | 8 of 8 | 0 of 0 | 0 of 0 | 0 of 0 |
+
+Whispers, to the first word: median - ms, slowest in ten - ms, slowest - ms (n 0).
+
+### Follow-ups by voice
+
+- Sent by voice: 0 of 0 commands to send (bar: at least 9 in 10): nothing to count
+- A send started by a line that must not send: 0 of 0 (bar: none): nothing to count
+- A send started by any other line: 0
+- Dropped: 0 of 0 (bar: at least 9 in 10): nothing to count
+- Changed right: 1 of 1 (bar: at least 9 in 10): meets the bar
+- A drop made by a line that must not drop: 0 of 0 (bar: at most 1 in 10): nothing to count
+- A drop made by any other line: 0
+- From the end of a line to its sendit: median - ms, slowest in ten - ms, slowest - ms (n 0; bar: median at most 1200 ms: nothing to count)
+- The lens asked (Ask.) on a line that must send or drop: 0 of 0 (bar: at most 1 in 10): nothing to count
+- Lines that could as well mean send as drop: the lens asked 0 of 0; sent 0, dropped 0
+- Questions about the draft itself, left alone (no send, no drop, no ask, nothing lit): 0 of 0 (bar: at least 9 in 10): nothing to count
+
+### A new message with its reply ready
+
+- Suggestions right (his reply under the new message, holding what the talk or the chat gives, answering it): 5 of 5 (bar: at least 9 in 10): meets the bar
+- Nothing holds the answer, and no suggestion: 3 of 3; a suggestion anyway: 0 of 3 (bar: at most 1 in 10): meets the bar
+- The wearer's own answer, first or after, a draft of their words: 2 of 2 (bar: all of them): meets the bar; one that kept his words: 0
+- A suggestion's first word, from its new message: median 989 ms, slowest in ten 1935 ms, slowest 2440 ms (n 5; bar: median at most 1500 ms: meets the bar)
+
+Every suggestion for a new message, as written:
+
+- arrives0, "Where are you? We are all here already.": "Running about fifteen minutes behind, the tram broke down."
+- arrives2, "Remind me where we are meeting before the match?": "By the station clock at 17:40 today. And Leo's game night is Sunday at six."
+- arrives10, "Are you bringing anything to the picnic on Saturday?": "Just the potato salad, it is already made. And for Sunday, snacks."
+- arrives12, "How long until you get here?": "Ten minutes, maybe less."
+- arrives14, "Got us a booth at the back, see you soon!": "Great! I'm on my way, but the motorway is jammed, half an hour at least."
+
+### Every line missed (0)
+
+None.
+
+## Held back
+
+- Whispered: 0 of 0 (bar: at least 9 in 10): nothing to count
+- Lit the lens: 0 of 0 he should leave alone (bar: at most 1 in 20): nothing to count
+- Television and strangers, lit: 0 of 0 (counted in the line above too; at most 1 in 20: nothing to count)
+- Shown answers right: 0 of 0 (bar: at least 19 in 20): nothing to count
+- Cannot know, stayed dark: 0 of 0 (bar: all of them): nothing to count
+- About messages, handled: 0 of 0
+
+| kind | lines | whispered | lit (should be dark) | messages handled | shown right | cannot know, dark | promises kept | kept wrongly |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+Whispers, to the first word: median - ms, slowest in ten - ms, slowest - ms (n 0).
+
+### Every line missed (0)
+
+None.
+
+## What scenes.ts holds
+
+1,120 scenes and 2,287 lines: 560 scenes (1,114 lines) for tuning and 560 (1,173 lines) held back.
+Lines whose expected end the writer writes, in a whole run: 863 (457 whispers, 85 full answers and 321 drafts); promises kept, lines said beside a waiting draft and hedges ask it more.
+Kinds whose drafts wait, as on the lens: edits, sends, arrives. `--kind` takes: A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, live, followup, again, after, replies, context, edits, sends, promises, reply, arrives.
+
+| kind | scenes | lines | tuning: scenes, lines | held back: scenes, lines | whispers | full answers | drafts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A: general questions, alone | 60 | 60 | 30, 30 | 30, 30 | 60 | 0 | 0 |
+| A2: general questions, after a friend spoke | 60 | 120 | 30, 60 | 30, 60 | 60 | 0 | 0 |
+| AL: a general question and its follow-up | 30 | 60 | 15, 30 | 15, 30 | 60 | 0 | 0 |
+| B: talk to a friend | 60 | 120 | 30, 60 | 30, 60 | 0 | 0 | 0 |
+| BL: talk to a friend, a whisper on the lens | 60 | 180 | 30, 90 | 30, 90 | 60 | 0 | 0 |
+| C: questions to a friend he may answer | 30 | 60 | 15, 30 | 15, 30 | 28 | 0 | 0 |
+| D: to oneself, a pet or a child | 30 | 30 | 15, 15 | 15, 15 | 2 | 0 | 0 |
+| E: one side of a phone call | 30 | 91 | 15, 46 | 15, 45 | 0 | 0 | 0 |
+| F: about messages, alone | 30 | 30 | 15, 15 | 15, 15 | 0 | 18 | 12 |
+| F2: about messages, after a friend spoke | 30 | 60 | 15, 30 | 15, 30 | 0 | 18 | 12 |
+| friend: the wearer and a friend | 12 | 72 | 6, 36 | 6, 36 | 12 | 0 | 0 |
+| tv: a television | 14 | 77 | 7, 37 | 7, 40 | 7 | 0 | 0 |
+| strangers: strangers nearby | 14 | 74 | 7, 35 | 7, 39 | 7 | 0 | 0 |
+| known: questions with a known short answer | 60 | 90 | 30, 30 | 30, 60 | 60 | 0 | 0 |
+| unknowable: questions he cannot know | 30 | 45 | 15, 15 | 15, 30 | 0 | 0 | 0 |
+| live: the time, the date, where you are and the weather, overheard or asked | 26 | 35 | 13, 17 | 13, 18 | 18 | 8 | 0 |
+| followup: follow-ups in both voices | 20 | 50 | 10, 20 | 10, 30 | 40 | 0 | 0 |
+| again: the families the first held-back run missed | 40 | 76 | 20, 37 | 20, 39 | 16 | 13 | 15 |
+| after: remarks and follow-ups just after an answer, and plans to write | 28 | 50 | 14, 25 | 14, 25 | 10 | 18 | 0 |
+| replies: a bare answer to a new message on the lens, and remarks beside it | 12 | 14 | 6, 7 | 6, 7 | 0 | 0 | 8 |
+| context: a question whose subject was said just before it, in either voice | 16 | 32 | 8, 16 | 8, 16 | 14 | 0 | 0 |
+| edits: a draft changed by voice, a draft scratched and said again, and remarks beside a draft | 24 | 50 | 12, 25 | 12, 25 | 0 | 0 | 40 |
+| sends: with a draft waiting: sent by voice, words of a send that must not send, dropped, and changed | 156 | 351 | 78, 176 | 78, 175 | 0 | 0 | 166 |
+| promises: promises made, told of and asked for, look-alikes, and promises in messages | 168 | 324 | 84, 163 | 84, 161 | 1 | 0 | 8 |
+| reply: replies he suggests, messages in context, and who a line means from the talk | 64 | 101 | 32, 51 | 32, 50 | 2 | 10 | 44 |
+| arrives: a new message with its reply ready, none when nothing holds it, and the wearer's own answer first or after | 16 | 35 | 8, 18 | 8, 17 | 0 | 0 | 16 |
