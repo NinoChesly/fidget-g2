@@ -274,7 +274,7 @@ code {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: rgba(0, 0, 0, 0.88);
+  background: var(--bg);   /* solid: nothing that scrolls under the bar shows through it */
   border-bottom: 1px solid transparent;
   transition: border-color 300ms var(--ease);
 }
@@ -349,10 +349,10 @@ code {
 
 /* The owner's render with the real lens composited into it, as the film does: each lens lit inside its rim (its
    mask), the display in its upper part, added to the glass as light. */
-/* Large enough that the lens reads: the temples run off both edges, the lenses stay whole; on a short screen a little
-   smaller, so the line still shows under it. */
+/* Large enough that the lens reads: on a tall window the temples run off both edges and the lenses stay whole; on a short
+   one the whole render is smaller, so the line and the button still show under it. */
 .glasses {
-  --gw: clamp(min(100vw, 1720px), (100svh - 330px) * 3.14, min(1720px, 120vw));
+  --gw: clamp(min(100vw, 900px), (100svh - 350px) * 3.14, min(1720px, 120vw));
   position: relative;
   width: var(--gw);
   margin-inline: calc((100% - var(--gw)) / 2);
@@ -967,6 +967,7 @@ html[data-film='off'] .film-missing {
 
 .sheet {
   margin-top: var(--gap);
+  overflow-x: clip;
   border-radius: clamp(24px, 3vw, 44px) clamp(24px, 3vw, 44px) 0 0;
   background: var(--sheet);
   color: var(--ink);
@@ -1016,10 +1017,17 @@ html[data-film='off'] .film-missing {
 }
 
 .sheet-glasses {
-  width: 112%;
+  width: 100%;
   max-width: none;
   height: auto;
   justify-self: start;
+}
+
+/* On a wide page the render may be a little larger than its column: there is room for it inside the page. */
+@media (min-width: 1420px) {
+  .sheet-glasses {
+    width: 112%;
+  }
 }
 
 html[data-side='off'] .sheet-glasses {

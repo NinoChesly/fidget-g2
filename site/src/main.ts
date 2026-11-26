@@ -32,7 +32,7 @@ if (calm || !('IntersectionObserver' in window)) {
 }
 
 // The film: a poster and one button; the video is made, and starts loading, only when it is asked for.
-const frame = document.querySelector<HTMLElement>('[data-film]');
+const frame = document.querySelector<HTMLElement>('[data-film-frame]');
 const play = frame?.querySelector<HTMLButtonElement>('.film-play');
 play?.addEventListener('click', () => {
   if (frame === null || frame === undefined) return;
@@ -44,7 +44,9 @@ play?.addEventListener('click', () => {
   video.setAttribute('aria-label', 'The film');
   frame.append(video);
   frame.classList.add('playing');
-  video.focus();
+  video.focus({ preventScroll: true });
+  // The player comes to the middle of the window, so the whole picture is in view.
+  frame.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
   void video.play().catch(() => undefined);
 });
 

@@ -37,6 +37,19 @@ afterAll(() => {
 });
 
 describe('the built site', () => {
+  it('names the film\'s frame by a mark of its own, which the page itself does not carry', () => {
+    // <html> carries data-film (whether this copy has the film), so the player must not be found by that name:
+    // the video once landed under the footer.
+    const frames = doc.querySelectorAll('[data-film-frame]');
+    expect(frames.length).toBe(1);
+    expect(frames[0].classList.contains('film-frame')).toBe(true);
+    expect(frames[0].querySelector('.film-play')).not.toBeNull();
+    expect(doc.documentElement.hasAttribute('data-film-frame')).toBe(false);
+    const script = readFileSync(join(site, 'src', 'main.ts'), 'utf8');
+    expect(script).toContain("querySelector<HTMLElement>('[data-film-frame]')");
+    expect(script).not.toContain("querySelector<HTMLElement>('[data-film]')");
+  });
+
   it('serves no em dash in any page, style or script', () => {
     const text = files(out).filter((f) => /\.(html|css|js|svg|txt)$/.test(f));
     expect(text.length).toBeGreaterThan(3);

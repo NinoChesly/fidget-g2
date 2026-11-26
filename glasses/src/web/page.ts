@@ -22,7 +22,7 @@ export const COPY = {
   notHearing: 'Type a line, or click Talk to him.',
   stop: 'Stop listening',
   asking: 'Asking for the microphone…',
-  keys: 'Space or enter taps. The up and down arrows swipe.',
+  keys: 'Here a click on the lens is a tap on your temple. Space or enter taps too, and the up and down arrows swipe.',
   refused: 'The browser did not allow the microphone. You can still type in Try it.',
   unsupported: 'This browser cannot share its microphone here. You can still type in Try it.',
 } as const;
