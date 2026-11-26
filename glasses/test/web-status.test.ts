@@ -75,6 +75,6 @@ describe('the line under Try it in a browser', () => {
   it('names only the page\'s own buttons, with no em dash', () => {
     expect(COPY.hold).toBe('Hold to talk');
     expect(COPY.talk).toBe('Talk to him');
-    for (const line of [COPY.tryNoteHold, COPY.notHearing]) expect(line).not.toMatch(/—/);
+    for (const line of [COPY.tryNoteHold, COPY.notHearing]) expect(line).not.toMatch(/\u2014/);
   });
 });
