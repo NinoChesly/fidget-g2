@@ -289,7 +289,7 @@ describe('a renewal, which makes the sample again as it was', () => {
     for (const b of bad) expect(readCarry(JSON.stringify({ ...w, sample: { ...w.sample, made: b } }), T).sample, JSON.stringify(b)).toEqual({ added: [], arrived: false });
   });
 
-  it('reaches the next session through the app: after a renewal at 17:02, the writer reads in Anna\'s chat what it read before, and the answer under it', async () => {
+  it('reaches the next session through the app: in the one the renew opens at 17:02, the writer reads in Anna\'s chat what it read before, and the answer under it', async () => {
     const clock = fakeClock(new Date(MADE));
     const script: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' } };
     const fetch = jevFetch(script);
