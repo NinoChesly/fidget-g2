@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent, Source } from '@fidget/shared';
+import { makePledge } from '../src/engine/keep';
 import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { createWriter, type HeadKey } from '../src/writer/claude';
 import { systemFor, userFor, type WriteJob } from '../src/writer/prompts';
@@ -162,6 +163,48 @@ describe('a question about promises goes where the judge\'s person pick says', (
     expect(r.writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind' });
     const nobody = await ask('What do I owe her?', 'none', [toLeo], { lens: sophia });
     expect(nobody.writer.jobs.map((j) => j.kind)).toEqual(['promises']);
+  });
+});
+
+// ---- a promise in a message, and the person it is with ----
+
+describe('whether a promise in a message is with that message\'s person is the promise writer\'s own line', () => {
+  const at = new Date('2026-11-24T16:00:00Z');
+  async function kept(raw: string, from: 'sent' | 'message', chat: string) {
+    const r = rig({});
+    const other = (await r.deps.inbox.recent(6)).find((p) => p.chat === chat)!;
+    let n = 0;
+    const deps = { ...r.deps, newId: () => `p${++n}`, open: () => [] };
+    return makePledge(deps, raw, { from, wearer: from === 'sent', other, at }, Promise.resolve(new Set<string>()));
+  }
+
+  it('keeps a promise whose who: line says them with the message\'s person, by their first name', async () => {
+    const sent = await kept('Bring Anna the board game tonight.\nwho: them\ndue: 2026-11-24T18:00\nowed: them', 'sent', 's_anna');
+    expect(sent).toMatchObject({ mine: true, name: 'Anna', person: { chat: 's_anna' }, from: 'sent' });
+    const came = await kept('Anna brings your charger back tomorrow.\nwho: Them.\ndue: none\nowed: wearer', 'message', 's_anna');
+    expect(came).toMatchObject({ mine: false, name: 'Anna', person: { chat: 's_anna' }, from: 'message' });
+  });
+
+  it('looks up anyone else it names by that name, even one that sounds like the message\'s person', async () => {
+    const toSofia = await kept('Send Sophia the photos tomorrow.\nwho: Sophia\ndue: none\nowed: them', 'sent', 's_sofia');
+    expect(toSofia).toMatchObject({ name: 'Sophia', person: { chat: 's_sophia' } });
+    const leo = await kept('Leo drops off your drill on Friday.\nwho: Leo Salminen\ndue: none\nowed: wearer', 'message', 's_anna');
+    expect(leo).toMatchObject({ mine: false, name: 'Leo Salminen', person: { chat: 's_leo' } });
+  });
+
+  it('keeps a promise with nobody named, and not said to be with them, with no person', async () => {
+    const brother = await kept("Sophia's brother picks you up at the station tomorrow.\nwho: none\ndue: none\nowed: wearer", 'message', 's_sophia');
+    expect(brother).toMatchObject({ mine: false, name: null, person: null });
+  });
+
+  it('asks the promise writer of a message, and only of a message, to write who: them for that person', () => {
+    const job = (from: 'sent' | 'message' | 'talk'): WriteJob => ({
+      kind: 'pledge', said: "I'll pay you back on Friday.", voice: from === 'message' ? 'other' : 'wearer', from, to: from === 'talk' ? null : 'Sophia Lind', talk: [], now: '2026-11-24T16:00:00Z', names: NAMES,
+    });
+    const line = 'When the promise is with «Sophia Lind» themselves, write who: them, whatever the message calls them.';
+    expect(userFor(job('sent'), 'UTC')).toContain(line);
+    expect(userFor(job('message'), 'UTC')).toContain(line);
+    expect(userFor(job('talk'), 'UTC')).not.toContain('who: them');
   });
 });
 

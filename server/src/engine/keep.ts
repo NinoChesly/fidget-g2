@@ -64,9 +64,11 @@ export async function makePledge(d: KeepDeps, raw: string, src: Source, again: A
   if (!r) return null;
   const owed = r.owed === 'wearer';   // the writer's own line, never the first word of the promise (last-rules)
   if (!src.wearer && !owed) return null;
-  const sameChat = src.other !== null && (r.who === null || candidateNames(r.who, [src.other.name]).length > 0);
+  // Whether a promise in a message is with that message's person is the writer's own reading too: its who: line says them. Anyone
+  // else it names is looked up by that name.
+  const sameChat = src.other !== null && r.who !== null && /^them$/i.test(r.who);
   const person = sameChat ? src.other : r.who === null ? null : await personFor(d.inbox, d.names, r.who);
-  const name = r.who ?? (sameChat && src.other ? firstWord(src.other.name) : null);
+  const name = sameChat && src.other ? firstWord(src.other.name) : r.who;
   const pledge: Pledge = {
     id: d.newId(), text: r.text, mine: src.wearer && !owed, name, person: person ? wirePerson(person) : null, due: r.due,
     at: zoneIso(src.at.getTime(), d.zone), from: src.from,

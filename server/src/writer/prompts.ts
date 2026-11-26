@@ -390,6 +390,11 @@ function today(at: string, zone: string): string {
   return `${part('weekday')} ${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')} (${shown})`;
 }
 
+/** For a promise in a message: whether it is with the other person of that message is the writer's own reading, on its who: line. */
+function withThem(job: Extract<WriteJob, { kind: 'pledge' }>): string[] {
+  return job.from === 'talk' || job.to === null ? [] : [`When the promise is with ${quoted(job.to)} themselves, write who: them, whatever the message calls them.`];
+}
+
 function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): string {
   const head = job.from === 'sent' ? `In a message the wearer sent to ${quoted(job.to ?? '')}:`
     : job.from === 'message' ? `In a message ${quoted(job.to ?? '')} sent to the wearer:`
@@ -398,6 +403,7 @@ function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): s
   const heardOther = job.from === 'talk' && job.voice === 'other';
   return [
     `${head} ${quoted(job.said)}`,
+    ...withThem(job),
     ...talk,
     ...(heardOther ? ['', OTHER_VOICE] : []),
     ...(heardOther && job.tie ? [TIED] : []),
