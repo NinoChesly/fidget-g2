@@ -1,4 +1,6 @@
-// Promises, the final rounds: one said again shows nothing, whatever comes first of its words and the judge's reading.
+// Promises: one said again shows nothing, whatever comes first of its words and the judge's reading; a held-back card comes up
+// once; a message is read for one with what it answers; the hour people mean; the judge's question; and his own suggestion for a
+// new message is not in the way of one, though it is of a whisper.
 
 import { describe, expect, it } from 'vitest';
 import type { Pledge, ServerEvent } from '@fidget/shared';

@@ -90,8 +90,8 @@ export interface ReadMessage { from: 'sent' | 'message'; other: InboxPerson; tex
 /**
  * Reads a message the wearer sent, or one that came in, for a promise, with what its writer reads a time, a day or an "it" in it
  * by: one that came in, by the chat just before it; one sent, by the message of theirs it answers, when its draft named one. A sent
- * message is not given the chat: its newest message may be one it does not answer, and its writer then took it for that one.
- * Any failure is null: it never shows.
+ * message is not given the chat: the chat's newest message may be one it does not answer, which its writer would read it as
+ * answering. Any failure is null: it never shows.
  */
 export async function pledgeInMessage(d: KeepDeps, m: ReadMessage, signal?: AbortSignal): Promise<Pledge | null> {
   const said = m.text.replace(/\s+/g, ' ').trim();

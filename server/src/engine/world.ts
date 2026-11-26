@@ -198,7 +198,7 @@ export function decide(s: Signals): Act {
   }
 
   // 6: another voice counts only in the wearer's conversation, and is never in the way: while something of the wearer's is going
-  // on it is dark, but for a promise over his own suggestion for a new message. Its whispers still check busy.
+  // on it is dark, but for a promise over his own suggestion for a new message; its whispers check busy.
   if (!near(s.spokeAgoMs, s.shows) || pledgeBusy) return DARK;
   // Under pledge_tied, a stranger's "I'll lend you my notes tomorrow." scores as a friend's promise out of nowhere does: its writer
   // keeps it only when it is tied to the talk (the thing was spoken of, it is the wearer's, or the wearer is spoken to).
