@@ -210,7 +210,7 @@ describe('the docs', () => {
   it('give the scores of the friend\'s follow-up that the bar for another voice keeps dark as the tuning runs have them', () => {
     const runs = ['tune6', 'tune7', 'fix-tune-wide', 'short-tune1', 'short-tune2', 'tune-join-regress'];
     const asked = runs.map((run) => (JSON.parse(doc(`bench/results/2026-11-25-scenes-${run}.json`)) as SceneRun).results.find((s) => s.id === 'followup2')?.lines[1]);
-    for (const line of asked) expect(line?.ok).toBe(false);
+    for (const line of asked) expect(line).toMatchObject({ ok: false, lit: false });   // a miss, and dark: no whisper, right or wrong
     const judged = asked.map((line) => (line?.scores ?? []).filter((s) => s !== null).at(-1)).filter((s) => typeof s?.same_talk === 'number');
     expect(judged.length).toBeGreaterThan(0);
     const sameTalk = range(judged.map((s) => s!.same_talk!));
