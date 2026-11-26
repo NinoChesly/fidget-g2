@@ -150,7 +150,8 @@ export class Session {
   // line (`by`; null once that line is over). The newest comes back as it was, at once when the line changed nothing of it, or once
   // what stands in front of it (the line's card, or a new message's draft and its send or drop) has gone and had its time on the
   // lens; the older ones wait behind it, each for the one in front. A change of it, or the same words to someone else, takes its
-  // place; a scratch lets it go; going off the record lets them all go.
+  // place; a scratch lets it go, and so does a line that takes it back while being one more message; going off the record lets them
+  // all go.
   private away: Away[] = [];
   private backTimer: unknown = null;                     // the newest put away comes back once the card that took its place has had its time
   private readonly shownDraft = new WeakMap<Turn, DraftEvent>();   // the last draft each line showed, as it went out
@@ -420,7 +421,7 @@ export class Session {
       this.turnDeps = {
         inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId, pledges: () => this.open,
         after: (ms, fn) => { const h = this.timer(fn, ms); return () => this.untimer(h); },
-        live: () => live.now(m.zone),   // live-answers
+        live: (wait) => live.now(m.zone, wait === false ? 0 : undefined),   // live-answers
       };
       this.inbox = inbox;
       this.mode = m.mode;
@@ -961,14 +962,14 @@ export class Session {
     }
     // The newest draft put away for this line (a command puts it away just now). Going off the record lets it go, with every other
     // put away. When it is the line's own (owns), it comes back at once when the line changed nothing of it, and goes when the line
-    // wrote it again or had it go to someone else instead (the new draft takes its place) or scratched it. Any other way, it waits:
-    // it comes back once what stands in front of it has gone and had its time on the lens (calm), a new message's draft included,
-    // or with its time over is said not sent.
+    // wrote it again or had it go to someone else instead (the new draft takes its place), scratched it, or took it back while being
+    // one more message (the judge's reading, when confirm gave none). Any other way, it waits: it comes back once what stands in
+    // front of it has gone and had its time on the lens (calm), a new message's draft included, or with its time over is said not sent.
     const top = this.away.at(-1);
     const mine = top !== undefined && top.by === turn;
     if (mine && end.kind === 'command' && end.command !== 'scratch') this.forgetAway();
     else if (mine && this.owns(turn, top) && end.kind === 'unchanged' && !this.lapsed(top)) this.comeBack();
-    else if (mine && this.owns(turn, top) && ((end.kind === 'draft' && (turn.changes || turn.redirects)) || end.kind === 'command')) this.dropAway();
+    else if (mine && this.owns(turn, top) && ((end.kind === 'draft' && (turn.changes || turn.redirects)) || end.kind === 'command' || turn.takesBack)) this.dropAway();
     else {
       if (mine) top.by = null;
       // A change that came to nothing, with no draft of its own to show again (its time ran out meanwhile, or it left the lens before

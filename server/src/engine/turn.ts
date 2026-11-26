@@ -6,15 +6,15 @@ import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
   ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, NEW_MESSAGE_BAR, READS, SCREEN, SOMEONE_ELSE_BAR, UNLISTED_BAR, alsoQuestion, alsoWhoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState, soundsLikeQuestion,
-  nearHits, newMessageQuestion, rewriteCheck, talkKey, topHits, withoutName,
+  nearHits, newMessageQuestion, rewriteCheck, talkKey, topHits, unlistedQuestion, withoutName,
   type About, type Shows,
 } from '../jev/questions';
 import { quoted } from '../quote';
 import { headNumbers, type HeadKey, type WriteHooks, type WriteResult, type Writer } from '../writer/claude';
 import { when, type PromptHeard, type PromptMessage, type PromptPledge, type PromptTalk, type WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
-import { againOf, makePledge, wirePerson, type Again } from './keep';
-import { dueLine } from './pledges';
+import { againOf, makePledge, wirePerson, type Again, type Made } from './keep';
+import { dueLine, sameSides } from './pledges';
 import { decide, near, type Signals } from './world';
 import type { LiveNow } from '../live/live';
 
@@ -29,7 +29,9 @@ export interface TurnDeps {
   judged?: (scores: Scores) => void;   // the judge's scores, for each line judged whole
   pledges?: () => Pledge[];            // the open promises: for no doubles, the answers about them and the home card
   after?: (ms: number, fn: () => void) => () => void;   // a timer: fn runs after ms unless what it returns is called first
-  live?: () => Promise<LiveNow>;       // live-answers: what he knows of the here and now (the rough place, its weather), for the judge and the writer
+  // live-answers: what he knows of the here and now (the rough place, its weather), for the judge and the writer. It waits for a
+  // session's first weather, at most 1.5 s; with wait false it is what he knows at once.
+  live?: (wait?: boolean) => Promise<LiveNow>;
 }
 
 /**
@@ -157,6 +159,13 @@ export const CONFIRM_MS = 4_000;     // confirm's answer later than this is no a
 // send or a drop does, and confirm may say Change.: "Make it twenty." just after the line that wrote the draft reads 0.30 to 0.40
 // in a session, under the change's own bar and often under the send's screen too.
 export const EDIT_SCREEN = 0.2;
+// When confirm gives no answer, a line the judge read as one more message is that message. Read, at this or over, as taking back the
+// draft that waits too, it lets that draft go for good as its own message takes the lens. The judge decides this alone, so the bar
+// is over the drop's screen, and was found on its recorded readings: "Scrap that and text Leo that I found his scarf." read 0.64 to
+// 0.77 as a drop in four calls, and "Send it, and ask Mia if she can feed the cat tonight." 0.01. Of the lines said to him beside a
+// draft that are no drop, none read over 0.40 but one that can mean a send as well ("Okay, let it go.", 0.64 to 0.71)
+// (bench/README.md, "The model decides: sends and drops").
+export const DROP_BAR = 0.5;
 // Overheard, a request to write with no words for it is asked about only when the judge is this sure it is for him: "Text Sophia."
 // reads 0.97 to 0.98, "Write to Anna." 0.99, and a plan said aloud, "I need to tell Jonas about the folder.", 0.74, read as a tell
 // as surely as "Message Leo." (0.76), which then stays dark too. Advice to a friend reads as surely ("Just text Anna." after "Who
@@ -186,7 +195,7 @@ function unanswered(answers: Record<string, unknown>): Followup {
  * someone other than the person on the lens, by a name or by who they are.
  */
 interface Judged {
-  answers: Record<string, unknown>; around: Around; follow: { name: string; text: string } | null; unlisted: boolean; notLens: boolean; queries: string[];
+  answers: Record<string, unknown>; around: Around; follow: { name: string; text: string } | null; unlisted: boolean; notLens: boolean;
   options: InboxPerson[]; talkNames: string[]; talkPeople: Promise<InboxPerson[]> | null; lens: InboxPerson | null; state: Record<string, string>;
 }
 
@@ -196,7 +205,8 @@ function wordsOf(text: string): string[] {
 
 /**
  * Words after the first that start with a capital letter, as written: maybe a name the list does not hold, looked up in the inbox.
- * Whether the line names anyone is the judge's reading; the first of them is only the name a card shows for a stranger.
+ * Whether the line names anyone is the judge's reading; the first of them that no known name is heard in is only the name a card
+ * shows for a stranger.
  */
 function capitalWords(text: string): string[] {
   return wordsOf(text).slice(1)
@@ -346,6 +356,8 @@ export class Turn {
   private lastAnswer: Before | null = null;
   private changing: string | null = null;                  // the draft that waits, which this line changes
   private redirecting: string | null = null;               // the draft that waits, which this line has written to someone else instead
+  // confirm gave no answer for this line, which is one more message, and the judge read it at DROP_BAR as taking back the draft that waits
+  private scrapping = false;
   private confirming = false;                              // confirm is deciding what this line does with the draft that waits
   private taken = false;                                   // the line has taken what it does (its act), once confirm's answer was in
   private writes = false;                                  // the line was taken as a message to write or rewrite
@@ -380,7 +392,10 @@ export class Turn {
   private drafted: DraftEvent | null = null;               // the last draft this turn put on the lens
   private undecided = false;                               // the judge could not tell which of the people the line names it means
   private soundsLike = false;                              // the person was picked from the recent chats: the line names them otherwise
-  private liveNow: LiveNow | null = null;                  // live-answers: what he knew of the here and now when the line was judged
+  private liveNow: LiveNow | null = null;                  // live-answers: what he knows of the here and now, as the line's judge was told and its writer is
+  // A held or typed line judged while a session's first weather was still out: what he knows once it is in, for a writer that tells it.
+  private living: Promise<LiveNow> | null = null;
+  private untold: Scores | null = null;                    // that line's scores, told with no live facts: told again with what its writer is given
 
   readonly voice: Voice;                                   // whose voice the line is in
 
@@ -425,6 +440,14 @@ export class Turn {
   /** The line has the draft that waited go to someone else instead: its draft takes that one's place. */
   get redirects(): boolean {
     return this.redirecting !== null;
+  }
+
+  /**
+   * The line takes back the draft that waited as well as being one more message, by the judge's reading when confirm gave no answer:
+   * that draft does not come back once the line's own has gone.
+   */
+  get takesBack(): boolean {
+    return this.scrapping;
   }
 
   /** The line became a whisper. */
@@ -693,8 +716,15 @@ export class Turn {
       }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
     };
-    this.liveNow = (await this.deps.live?.()) ?? null;   // live-answers: waits only for a session's first weather, at most 1.5 s
+    // live-answers: what he knows of the here and now. Overheard, whether he can answer a line from it is the judge's reading, so
+    // the line waits for a session's first weather, at most 1.5 s. Held or typed he answers whatever the judge reads: its judge is
+    // told what he knows at once, and only a writer that tells the weather waits for the rest, fetched beside the judge's call.
+    const held = this.start.held;
+    const whole = held && this.deps.live ? kept(this.deps.live()) : null;
+    this.liveNow = (await this.deps.live?.(!held)) ?? null;
     this.check();
+    // Still out: he knows the place, and no forecast for it yet.
+    this.living = whole !== null && this.liveNow?.bench?.temps.length === 0 ? whole : null;
     const state = lineState(line, this.deps.now(), this.deps.zone, lens, around, this.liveNow?.judge);
     // A judge call can fail (seen twice in about a thousand lines). The wearer's line is asked once more; another voice's ends dark.
     const judging = this.deps.jev.ask(state, questions).catch((err: unknown) => {
@@ -706,11 +736,14 @@ export class Turn {
     const { answers } = await judging;
     this.check();
     this.openReply = noul(answers.open_reply) ?? 0;
-    this.deps.judged?.({
+    const scores: Scores = {
       named: noul(answers.named), for_fidget: noul(answers.for_fidget), answerable: noul(answers.answerable),
       same_talk: noul(answers.same_talk), follows: noul(answers.follows),
-      ...(this.liveNow?.bench ? { live: this.liveNow.bench } : {}),   // live-answers: for the bench only (SCORES)
-    });
+    };
+    // live-answers, for the bench only (SCORES): what a writer is given of the here and now. With the weather still out, that is
+    // told once a writer has it (weatherIn).
+    this.untold = this.living === null ? null : scores;
+    this.deps.judged?.(this.living === null && this.liveNow?.bench ? { ...scores, live: this.liveNow.bench } : scores);
     if (after && (noul(answers.continues) ?? 0) >= BAR.judge) {
       // The line carries on the question taken just before it: the whole stretch is asked again.
       this.after = null;
@@ -728,7 +761,7 @@ export class Turn {
     // The judge read the line as meaning someone other than the person on the lens, by a name or by who they are ("Text my mom that
     // I'll be home."): it goes to the lens person only when the judge picks them.
     const notLens = this.matched.length === 0 && lens !== null && (noul(answers.someone_else) ?? 0) >= SOMEONE_ELSE_BAR;
-    const judged: Judged = { answers, around, follow, unlisted, notLens, queries, options, talkNames, talkPeople, lens, state };
+    const judged: Judged = { answers, around, follow, unlisted, notLens, options, talkNames, talkPeople, lens, state };
     if (!screened) return this.onward(judged, undefined);
     if ((noul(answers.new_message) ?? 0) < NEW_MESSAGE_BAR) {
       const said = await this.confirm(around);
@@ -737,6 +770,7 @@ export class Turn {
       // No answer from confirm. A held or typed line was not asked with the rest whether it asks for one more message beside the
       // draft (it is spoken to him): the judge is asked that on its own, and a line it reads so is that message.
       if (!this.start.held || !(await this.asksOneMore(judged))) return this.onward(judged, unanswered(answers));
+      this.scrapping = (noul(answers.drops) ?? 0) >= DROP_BAR;
       const mark = this.outs;
       return this.oneMore(judged, this.onward(judged, 'leave'), mark);
     }
@@ -750,6 +784,7 @@ export class Turn {
     this.check();
     if (answered === null) {
       // No answer from confirm: what the work held back goes out, and the rest as it comes.
+      this.scrapping = (noul(answers.drops) ?? 0) >= DROP_BAR;
       const mark = this.outs;
       this.ungate();
       return this.oneMore(judged, work, mark);
@@ -764,9 +799,12 @@ export class Turn {
     return end;
   }
 
-  /** What a whole line does, once confirm's answer is in (none when confirm was not asked). */
-  private async onward(judged: Judged, said: Followup | undefined): Promise<TurnEnd> {
-    const { answers, around, follow, unlisted, notLens, queries, options, talkNames, talkPeople, lens, state } = judged;
+  /**
+   * What a whole line does, once confirm's answer is in (none when confirm was not asked). noPromise: the line was spoken to him
+   * and its promise writer read no promise in it, so it is read on as whatever else the judge read.
+   */
+  private async onward(judged: Judged, said: Followup | undefined, noPromise = false): Promise<TurnEnd> {
+    const { answers, around, follow, unlisted, notLens, options, talkNames, talkPeople, lens, state } = judged;
     const followup = said === 'send' && around.sendable !== true ? 'leave' : said;   // 'ask' goes on: the lens asks, and a tap still sends
 
     const chosen = talkPeople ? await this.fromTalk(answers.person, talkNames, talkPeople) : this.choose(options, answers.person);
@@ -778,7 +816,7 @@ export class Turn {
     const act = decide({
       ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), ...(lensFirst ? { lensFirst } : {}),
       ...(follow !== null ? { sendable: around.sendable === true } : {}), ...(followup ? { followup } : {}),
-      ...(this.ownFor(around) ? { arrival: true } : {}),
+      ...(this.ownFor(around) ? { arrival: true } : {}), ...(noPromise ? { noPromise } : {}),
     });
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
@@ -791,7 +829,8 @@ export class Turn {
     if (act.act === 'unsure') return { kind: 'unsure' };   // the session sends `unsure` for the draft: the lens asks, nothing else
     if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
     if (act.act === 'command') return { kind: 'command', command: act.command };
-    if (act.act === 'pledge') return this.pledge(act.quiet, around, act.tie === true);
+    // Spoken to, he always answers: a line whose promise writer read no promise goes on with its other reading.
+    if (act.act === 'pledge') return (await this.pledge(act.quiet, around, act.tie === true, lensFirst ? lens : null)) ?? this.onward(judged, said, true);
     this.overheard = act.act === 'tell' || act.act === 'messages' || act.act === 'follow' ? act.overheard : false;
     // A message the judge read as asked for, surely when overheard: not the answer to a message on the lens, a change, or the draft
     // for someone else.
@@ -827,18 +866,26 @@ export class Turn {
     const redirect = act.act === 'tell' && act.redirect === true;
     if (redirect) this.redirecting = around.draft?.text ?? null;
     const elsewhere = chosen !== null && chosen.chat !== around.draft?.person.chat ? chosen : null;
-    const known = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? null;
+    const forOne = act.act === 'tell' || this.about === 'fact' || this.about === 'summary';
+    // A message, or a question about one chat, for which the inbox matched someone in the line and the judge read none of them as
+    // the one it means, not even all of them together at its bar: the match may have come by sound alone ("lend" for Lind), or be
+    // someone the line only speaks of ("Tell Kim that Mia is coming."). Whether the line names someone else as the one it means is
+    // the judge's reading, asked on its own (namesAnother): read so, nobody the inbox matched is the person.
+    const split = shares(answers.person);
+    const together = this.matched.reduce((sum, p) => sum + (split.get(personKey(p)) ?? 0), 0);
+    const unpicked = forOne && !redirect && reply === null && chosen === null && this.matched.length > 0 && together < BAR.pick;
+    const another = unlisted || (unpicked && (await this.namesAnother(judged)));
+    const known = reply ?? chosen ?? (another ? null : this.picked ?? newestFirst(this.matched)[0] ?? null);
     // A message, or a question about one chat, that the judge read as naming someone none of those offered is: the judge picks from
     // the recent chats, by sound or by the name's form in another language ("Ana", "Yonas", Finnish "Mialle"); none, and it names a
     // stranger. A line it read as meaning someone other than the person on the lens, by who they are ("my mom", "the doctor"), has
     // nobody; any other line goes to the person on the lens.
-    const forOne = act.act === 'tell' || this.about === 'fact' || this.about === 'summary';
-    const person = redirect ? elsewhere : known ?? (unlisted ? (forOne ? await this.fromRecent(state) : null) : notLens ? null : lens);
+    const person = redirect ? elsewhere : known ?? (another ? (forOne ? await this.fromRecent(state, this.matched) : null) : notLens ? null : lens);
     // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox; so is a question
     // about one thing that the judge read as naming nobody the inbox lacks, with nobody to ask it of: nobody on the lens ("Who asked
     // me about Sunday?"), or someone other than the person on the lens ("What did the plumber say about Thursday?"). Either, read as
     // naming someone the inbox lacks ("What's new with Kim?"), gets the card that says so.
-    const askInbox = (this.about === 'summary' || this.about === 'fact') && !unlisted;
+    const askInbox = (this.about === 'summary' || this.about === 'fact') && !another;
     if (askInbox && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
     if (this.about === 'inbox') return this.inbox();
     // About promises, answered from them, unless the judge picked someone none of the open promises is with: then their messages
@@ -852,8 +899,9 @@ export class Turn {
     if (!person) {
       if (act.overheard) return this.notForFidget();   // nobody to look in, and nobody spoke to him: dark, with no word
       this.emitCatch(verb);
-      // The card names the stranger by the first word of the line written as a name, when it has one: what it shows, not what it decides.
-      const name = stranger ? queries[0] : undefined;
+      // The card names the stranger by the first word of the line written as a name that no known name is heard in, when it has
+      // one: what it shows, not what it decides.
+      const name = another ? capitalWords(this.asked).find((w) => candidateNames(w, this.deps.names).length === 0) : undefined;
       this.emit(name !== undefined ? { t: 'notfound', person: null, name } : { t: 'notfound', person: null });
       return NOTHING;
     }
@@ -873,12 +921,29 @@ export class Turn {
   }
 
   /**
-   * Whom a line means among the recent chats, asked of the judge on its own once the line is read as a message or a question about
-   * one chat: nobody when it picks none, or when the chats or the judge cannot be read.
+   * For a line in which the inbox matched someone and the judge read none of them as the one it means: whether it calls the person
+   * it means by a name none of them has, asked of the judge on its own with what it was shown with the rest. No when the judge
+   * cannot be read.
    */
-  private async fromRecent(state: Record<string, string>): Promise<InboxPerson | null> {
-    const recent = await this.deps.inbox.recent(RECENT_OFFERED).catch((): InboxPerson[] => []);
+  private async namesAnother(judged: Judged): Promise<boolean> {
+    const question = unlistedQuestion(judged.options.map((p) => p.name));
+    const answer = await this.deps.jev.ask(judged.state, { unlisted: question }).then(({ answers }) => answers.unlisted, (err: unknown) => {
+      if (!(err instanceof JevError)) throw err;
+      return null;
+    });
     this.check();
+    return (noul(answer) ?? 0) >= UNLISTED_BAR;
+  }
+
+  /**
+   * Whom a line means among the recent chats, asked of the judge on its own once the line is read as a message or a question about
+   * one chat: nobody when it picks none, or when the chats or the judge cannot be read. but: the people the inbox matched in the
+   * line, none of whom the judge picked for it: they are not offered again.
+   */
+  private async fromRecent(state: Record<string, string>, but: InboxPerson[]): Promise<InboxPerson | null> {
+    const chats = await this.deps.inbox.recent(RECENT_OFFERED).catch((): InboxPerson[] => []);
+    this.check();
+    const recent = chats.filter((p) => !but.some((b) => b.chat === p.chat));
     if (recent.length === 0) return null;
     const answer = await this.deps.jev.ask(state, { person: soundsLikeQuestion(recent) }).then(({ answers }) => answers.person, (err: unknown) => {
       if (!(err instanceof JevError)) throw err;
@@ -1034,9 +1099,12 @@ export class Turn {
    * `pledging`, its `words`, then `pledge`; asked for, the same in his card; hushed, only the `pledge`, with no card of its own.
    * While promises are open, whether it is one of them again is the judge's reading, asked beside the writer, and its words wait
    * for it (againWords). One said again shows nothing when overheard; asked for, held or by his name, his card answers with the open
-   * promise it repeats: its own words, then that promise, which keeps its id.
+   * promise it repeats: its own words, then that promise, which keeps its id. null: the line was spoken to him and the writer said
+   * Skip. with nothing of a promise out, so the line is no promise and nothing of one is on the lens. meant: the person on the lens,
+   * when the judge's likeliest pick for whom the line means is them and it read nobody else: a promise in the wearer's voice that
+   * names nobody is kept with them.
    */
-  private async pledge(quiet: boolean, around: Around, tie: boolean): Promise<TurnEnd> {
+  private async pledge(quiet: boolean, around: Around, tie: boolean, meant: InboxPerson | null = null): Promise<TurnEnd | null> {
     this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
     const open = this.deps.pledges?.() ?? [];
     const again = againOf(this.deps, open, { from: 'talk', wearer: this.voice === 'self', said: this.asked });
@@ -1048,14 +1116,18 @@ export class Turn {
         ...(tie && this.voice !== 'self' ? { tie: true as const } : {}),
       }, words.say, this.ctrl.signal);
       this.check();
+      if (!quiet && !result.ok && result.why === 'skipped' && !this.worded) {
+        this.keeping = null;
+        return null;
+      }
       if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);
       // A reading still to come is waited for at most AGAIN_WAIT_MS more; one that fails, or comes later, keeps the promise.
-      const made = result.ok
-        ? await makePledge(
-          { ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() },
-          this.inTime(again, AGAIN_WAIT_MS),
-        )
+      const read = this.inTime(again, AGAIN_WAIT_MS);
+      const named = result.ok
+        ? await makePledge({ ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() }, read)
         : null;
+      this.check();
+      const made = named !== null && meant !== null && this.voice === 'self' ? await this.withPerson(named, meant, read) : named;
       this.check();
       if (!made || (made.again && this.keeping !== 'card')) return this.notForFidget();
       words.out(made.again ? made.pledge.text : null);   // words that waited come out whole, right before the promise
@@ -1064,6 +1136,19 @@ export class Turn {
     } finally {
       words.stop();
     }
+  }
+
+  /**
+   * A promise that names nobody, kept with this person: the one on the lens whom the judge read as the one the line means ("I'll
+   * call her back tonight." with her card up). An open promise with them that the judge read it as again is that one, said again.
+   * One that names someone, or is an open promise again already, stays as it is.
+   */
+  private async withPerson(made: Made, person: InboxPerson, again: Again): Promise<Made> {
+    if (made.again || made.pledge.name !== null || made.pledge.person !== null) return made;
+    const pledge: Pledge = { ...made.pledge, name: firstName(person.name), person: wirePerson(person) };
+    const same = await again;
+    const repeated = same === null ? undefined : (this.deps.pledges?.() ?? []).filter((o) => sameSides(pledge, o) && same.has(o.id)).at(-1);
+    return repeated ? { pledge: repeated, again: true } : { pledge, again: false };
   }
 
   /**
@@ -1210,6 +1295,7 @@ export class Turn {
   private async chat(): Promise<TurnEnd> {
     this.emitCatch('ask');
     this.emit({ t: 'step', step: 'writing' });
+    await this.weatherIn();
     const kind = this.whispering ? 'whisper' : 'chat';
     const live = this.liveNow ? { live: this.liveNow.writer } : {};   // live-answers: the time, the rough place and its weather, as data
     const result = await this.write(kind === 'whisper'
@@ -1218,6 +1304,20 @@ export class Turn {
     if (!result.ok) return this.failed(result.why, null);
     this.answer(result.text, null, null, 'world', null);
     return { kind: 'answer', person: null };
+  }
+
+  /**
+   * live-answers: before a writer that tells the weather, a held or typed line judged while a session's first weather was still
+   * out waits for it, for what is left of 1.5 s from when its judge was asked. Its scores are told again with what the writer is given.
+   */
+  private async weatherIn(): Promise<void> {
+    const living = this.living;
+    if (living === null) return;
+    this.living = null;
+    this.liveNow = await living;
+    this.check();
+    if (this.untold !== null && this.liveNow.bench) this.deps.judged?.({ ...this.untold, live: this.liveNow.bench });
+    this.untold = null;
   }
 
   /** What is new with one person: their newest messages, with no scan. */
@@ -1719,11 +1819,20 @@ export class Turn {
     this.matched = newestFirst([...byChat.values()]);
   }
 
-  /** The person a choice answer picks at the bar or over, if it is one of these people. */
+  /**
+   * The person a choice answer picks among these people. The people found for one name heard are one name to the judge, which
+   * may split between them: their probabilities count together, and at the bar or over the likeliest of them is the pick, so
+   * namesakes never cancel each other out ("Sophia", with Sophia Lind and Sofia Marin both offered). Nobody under the bar.
+   */
   private choose(people: InboxPerson[], answer: unknown): InboxPerson | null {
-    const c = choice(answer);
-    if (!c || c.p < BAR.pick || c.choice === 'none') return null;
-    return people.find((p) => personKey(p) === c.choice) ?? null;
+    const split = shares(answer);
+    const of = (p: InboxPerson) => split.get(personKey(p)) ?? 0;
+    let best: { person: InboxPerson; p: number } | null = null;
+    for (const same of this.byName(people)) {
+      const p = same.reduce((sum, x) => sum + of(x), 0);
+      if (best === null || p > best.p) best = { person: same.reduce((a, b) => (of(b) > of(a) ? b : a)), p };
+    }
+    return best !== null && best.p >= BAR.pick ? best.person : null;
   }
 
   private readOf(chat: string): Promise<InboxMessage[]> {
