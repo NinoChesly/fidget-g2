@@ -23,7 +23,8 @@ export interface PromptAskChat { who: string; network: string; messages: PromptM
 export type WriteJob =
   // messages: oldest first, numbered from 1; now: the time now, so a time a message gives is said as it stands; the answer starts with
   // a line the lens never sees, `from: 4`, the message it came from. more: other chats the question may be about, numbered on.
-  | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; now?: string; before?: PromptBefore; overheard?: boolean; more?: PromptAskChat[] }
+  // reread: no answer was found in the scan's hits, and they are read once more beside its best messages under the bar.
+  | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; now?: string; before?: PromptBefore; overheard?: boolean; more?: PromptAskChat[]; reread?: true }
   // A message the wearer dictates, or the draft that waits changed. chat: the chat as it stands, oldest first, numbered from 1; draft: the
   // message that waits, which the wearer changes; talk: the talk of the last 90 seconds, oldest first; promises: the open promises with
   // that person; others: the wearer's other chats it may look in; answering: the number in the chat of their new message on the lens,
@@ -505,6 +506,15 @@ function numbered(messages: PromptMessage[], zone: string, from = 1): string {
 // with a hit: the writer answers from those the question is about and names whose message each part is, since the lens shows one.
 const SEVERAL_CHATS = 'These messages come from more than one chat. Answer from each chat the question is about, and name whose message each part of your answer comes from: only the message your from line names is shown under it.';
 
+// Read a second time beside the messages that only come near the question, the writer answered "How many people did Sophia book
+// for?" from her message on what two tickets cost: on that reading it answers only from a message about the thing asked.
+const REREAD = [
+  'These messages were read for this question once already, and no answer was found in those that match it best: the ones that only come near it are here too.',
+  'Answer only when a message is about the very thing the question asks and gives what is asked.',
+  'Never work an answer out from a message about something else, such as its price, its count or its time.',
+  'Otherwise reply exactly: Not found.',
+].join(' ');
+
 /** An ask job's chats: its own, then the others, each under its own heading, numbered on across them. */
 function askChats(job: Extract<WriteJob, { kind: 'ask' }>, zone: string): string[] {
   const out = [`Messages from the chat with ${quoted(job.who)} on ${job.network}, oldest first, numbered:`, numbered(job.messages, zone)];
@@ -663,6 +673,7 @@ export function userFor(job: WriteJob, zone: string): string {
       ...overheardLine(job),
       ...(job.now === undefined ? [] : [`It is now ${today(job.now, zone)}.`]),
       ...((job.more ?? []).length > 0 ? [SEVERAL_CHATS] : []),
+      ...(job.reread === true ? [REREAD] : []),
       '',
       ...askChats(job, zone),
     ].join('\n');
