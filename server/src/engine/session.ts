@@ -161,6 +161,8 @@ export class Session {
   // The draft that waited when each line began, by its id (null for none): a reply he suggests that came after the line's first
   // words was not on the lens when he began it.
   private readonly begunOver = new WeakMap<Turn, string | null>();
+  // The draft that waited when each line was judged, by its id (null for none): the draft its change, its redirect or its scratch is of.
+  private readonly readOver = new WeakMap<Turn, string | null>();
   // Their messages that stood above the draft a line put away when it took over (newer), by that line, for the draft of the same
   // chat the line may write in its place.
   private readonly replaced = new WeakMap<Turn, { chat: string; newer: Bubble[] }>();
@@ -495,8 +497,9 @@ export class Session {
     if (this.before?.who === 'other') this.forgetBefore();
   }
 
-  /** What the session knows around a line, when it is judged. The line's own turn is not in its way. */
+  /** What the session knows around a line, when it is judged, and which draft waits as it is. The line's own turn is not in its way. */
   private around(turn: Turn): Around {
+    this.readOver.set(turn, this.draft?.id ?? null);
     const now = this.deps.now().getTime();
     const said = this.talkBefore.get(turn);
     const lastSelf = said?.lastSelf ?? null;
@@ -956,25 +959,34 @@ export class Session {
       case 'nothing':
         break;
     }
-    // The draft put away for this line (a command puts it away just now) comes back at once when the line changed nothing of it, or
-    // with its time over is said not sent. It goes when the line wrote it again or had it go to someone else instead (the new draft
-    // takes its place), for a scratch, and, with every other put away, for going off the record. After anything else, a new
-    // message's draft included, it comes back once what stands in front of it has gone and had its time on the lens (calm).
+    // The newest draft put away for this line (a command puts it away just now). Going off the record lets it go, with every other
+    // put away. When it is the line's own (owns), it comes back at once when the line changed nothing of it, and goes when the line
+    // wrote it again or had it go to someone else instead (the new draft takes its place) or scratched it. Any other way, it waits:
+    // it comes back once what stands in front of it has gone and had its time on the lens (calm), a new message's draft included,
+    // or with its time over is said not sent.
     const top = this.away.at(-1);
-    if (top !== undefined && top.by === turn) {
-      if (end.kind === 'unchanged' && !this.lapsed(top)) this.comeBack();
-      else if (end.kind === 'unchanged') {
-        // Its time ran out while the line wrote it again: the card the line put up closes, and the lens says it was not sent.
-        top.by = null;
-        this.emit({ t: 'dismiss', why: 'not_for_fidget' });
-      } else if ((end.kind === 'draft' && (turn.changes || turn.redirects)) || (end.kind === 'command' && end.command === 'scratch')) this.dropAway();
-      else if (end.kind === 'command') this.forgetAway();
-      else top.by = null;
-    } else if (end.kind === 'unchanged' && this.tookOver.has(turn)) {
-      // The draft it wrote again is gone (its minute ran out meanwhile): the card the line put up closes.
-      this.emit({ t: 'dismiss', why: 'not_for_fidget' });
+    const mine = top !== undefined && top.by === turn;
+    if (mine && end.kind === 'command' && end.command !== 'scratch') this.forgetAway();
+    else if (mine && this.owns(turn, top) && end.kind === 'unchanged' && !this.lapsed(top)) this.comeBack();
+    else if (mine && this.owns(turn, top) && ((end.kind === 'draft' && (turn.changes || turn.redirects)) || end.kind === 'command')) this.dropAway();
+    else {
+      if (mine) top.by = null;
+      // A change that came to nothing, with no draft of its own to show again (its time ran out meanwhile, or it left the lens before
+      // the line took over): the card the line put up closes.
+      if (end.kind === 'unchanged' && this.tookOver.has(turn)) this.emit({ t: 'dismiss', why: 'not_for_fidget' });
     }
     this.calm();
+  }
+
+  /**
+   * Whether the draft put away for a line is the one the line was judged against, to change, have go to someone else or scratch: it
+   * waited on the lens then, or no draft did (a scratch over an answer's card takes the newest put away). One put away before, while
+   * the line was judged against another draft that left the lens before the line took over (the lens sent it, or its minute ran
+   * out), is not.
+   */
+  private owns(turn: Turn, a: Away): boolean {
+    const read = this.readOver.get(turn) ?? null;
+    return read === null || read === a.id;
   }
 
   private setOffRecord(off: boolean): void {
@@ -1177,8 +1189,9 @@ export class Session {
 
   /**
    * A line of the wearer's takes over the lens: the draft that waits leaves it, put away for that line in front of those put away
-   * before it, and its minute runs on. The newest put away already is now that line's. His suggestion for a new message is shown
-   * only over that message, so it goes, unless the line writes it again: then it comes back if the change comes to nothing.
+   * before it, and its minute runs on. With none on the lens, the newest put away already waits for that line instead; whether the
+   * line may scratch it is owns(). His suggestion for a new message is shown only over that message, so it goes, unless the line
+   * writes it again: then it comes back if the change comes to nothing.
    */
   private putAway(turn: Turn): void {
     const d = this.draft;
@@ -1357,10 +1370,13 @@ export class Session {
     });
   }
 
-  /** The words offered after a send, once nothing else goes on and the sent card has stood: let go when that takes longer than LENS_LIFE_MS. */
+  /**
+   * The words offered after a send, once nothing else goes on and the sent card has stood: let go when that takes longer than
+   * LENS_LIFE_MS. They carry on the line just sent, so they come before the drafts put away behind its draft, which wait for them.
+   */
   private offerNext(): void {
     const o = this.offering;
-    if (o === null || o.people === null || this.closed || this.stopped || this.busy() || this.resting()) return;
+    if (o === null || o.people === null || this.closed || this.stopped || this.goingOn() || this.resting()) return;
     this.offering = null;
     if (this.deps.now().getTime() - o.at > LENS_LIFE_MS) return;
     this.offer(o.people, o.text);
@@ -1426,6 +1442,11 @@ export class Session {
    * out, a new message waits; off the record too, since nothing would hear an answer.
    */
   private busy(but: Suggesting | null = null): boolean {
+    return this.goingOn(but) || this.away.length > 0;
+  }
+
+  /** What keeps a new message waiting, but the drafts put away: a finger held, a line, a draft that waits, a send out, off the record. */
+  private goingOn(but: Suggesting | null = null): boolean {
     // A line of the wearer's that is still coming in counts from its first word. Another voice's counts only once it has taken over,
     // or the talk around the wearer would keep every new message waiting. With `but`, the reply he suggests, still written or
     // waiting, does not count.
@@ -1433,7 +1454,7 @@ export class Session {
     const running = [...this.running].some((t) => t !== but?.turn);
     const draft = this.draft !== null && !(but !== null && but.id !== null && this.draft.id === but.id);
     return this.holding || this.holdTail !== null || this.stretches.self.pending !== null || (theirs !== null && this.tookOver.has(theirs))
-      || running || draft || this.away.length > 0 || this.sending > 0 || this.offRecord;
+      || running || draft || this.sending > 0 || this.offRecord;
   }
 
   /**
@@ -1663,10 +1684,13 @@ export class Session {
     };
   }
 
-  /** Something has ended: the words offered after a send, or a new message that waits, may come now, and the session may ask to be renewed. */
+  /**
+   * Something has ended: the words offered after a send, then a draft put away, then a new message that waits, may come now, and
+   * the session may ask to be renewed.
+   */
   private calm(): void {
-    this.bringBack();
     this.offerNext();
+    this.bringBack();
     void this.nextArrival();
     this.maybeRenew();
   }

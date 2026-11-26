@@ -7,8 +7,11 @@ import { systemFor, type WriteJob } from '../src/writer/prompts';
 import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type InboxScript, type JevScript, type RecordingInbox } from './fakes';
 
 export type Line = { words: string[]; hold?: boolean };
-/** confirm: what confirm answers at the time it is asked (Leave. when none); lines: by kind of job, in order, the last repeating. */
-export type Script = JevScript & { lines?: Partial<Record<WriteJob['kind'], Line[]>>; confirm?: string; inbox?: InboxScript; hello?: Record<string, unknown> };
+/**
+ * confirm: what confirm answers at the time it is asked (Leave. when none); lines: by kind of job, in order, the last repeating;
+ * also: the chat of whom else the judge reads a line as having its words go to, at the time it is asked (nobody when left out).
+ */
+export type Script = JevScript & { lines?: Partial<Record<WriteJob['kind'], Line[]>>; confirm?: string; inbox?: InboxScript; hello?: Record<string, unknown>; also?: string };
 
 const KINDS: WriteJob['kind'][] = ['pledge', 'reply', 'tell', 'ask', 'summary', 'inbox', 'gist', 'chat', 'whisper', 'promises', 'nudge', 'confirm'];
 
@@ -49,6 +52,18 @@ function byKind(script: Script): AnthropicLike & { calls: string[]; release(): v
   };
 }
 
+/** Jev's endpoint as jevFetch answers it, and whom else a line has its words go to as the script's `also` says. */
+function withAlso(inner: typeof fetch, script: Script): typeof fetch {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { questions?: Record<string, { criteria: Record<string, string> }> };
+    const q = body.questions?.also;
+    if (!q) return inner(input, init);
+    const key = script.also !== undefined && script.also in q.criteria ? script.also : 'none';
+    const answers = { also: { choice: key, confidence: 0.98, probabilities: { [key]: 0.98 } } };
+    return new Response(JSON.stringify({ model: 'jev-latest', answers, usage: { input_tokens: 100 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+}
+
 const HELLO = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: [] };
 export const heard = (text: string) => JSON.stringify({ t: 'say', text, heard: true, who: 'self' });
 export const typed = (text: string) => JSON.stringify({ t: 'say', text });
@@ -56,12 +71,16 @@ export const send = (draft: string) => JSON.stringify({ t: 'send', draft });
 export const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
 export const drafts = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'draft' ? [e] : []));
 
-/** A sample session whose judge and confirm answer from the script, which a test may change between lines. */
+/**
+ * A sample session whose judge and confirm answer from the script, which a test may change between lines. fetch.release() lets a
+ * judge call held by the script's holdLine answer.
+ */
 export async function rig(given: Script = {}) {
   const script: Script = { ...given };
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
-  const fetch = jevFetch(script);
+  const jev = jevFetch(script);
+  const fetch = Object.assign(withAlso(jev, script), { release: jev.release });
   const anthropic = byKind(script);
   let inbox: RecordingInbox | null = null;
   let n = 0;
@@ -78,7 +97,7 @@ export async function rig(given: Script = {}) {
   };
   const session = new Session(deps);
   await session.onText(JSON.stringify({ ...HELLO, ...script.hello }));
-  return { session, events, clock, script, anthropic, get sends() { return inbox?.sends ?? []; } };
+  return { session, events, clock, script, anthropic, fetch, get sends() { return inbox?.sends ?? []; } };
 }
 
 export const PHARMACY = "I'm at the pharmacy.";
