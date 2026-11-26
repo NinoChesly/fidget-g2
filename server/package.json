@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy --var VERSION:$(git rev-parse --short HEAD)"
+    "assets": "node scripts/assets.ts --build",
+    "dev": "node scripts/assets.ts --build && wrangler dev",
+    "deploy": "node scripts/assets.ts --build && wrangler deploy --var VERSION:$(git rev-parse --short HEAD)"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",
