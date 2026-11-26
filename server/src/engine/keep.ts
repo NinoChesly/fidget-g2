@@ -88,14 +88,16 @@ const CHAT_BEFORE = 6;
 export interface ReadMessage { from: 'sent' | 'message'; other: InboxPerson; text: string; at: Date; id?: string; answers?: Bubble | null }
 
 /**
- * Reads a message the wearer sent, or one that came in, for a promise, with the chat just before it and what it answers, by which
- * its writer reads a time, a day or an "it" in it. Any failure is null: it never shows.
+ * Reads a message the wearer sent, or one that came in, for a promise, with what its writer reads a time, a day or an "it" in it
+ * by: one that came in, by the chat just before it; one sent, by the message of theirs it answers, when its draft named one. A sent
+ * message is not given the chat: its newest message may be one it does not answer, and its writer then took it for that one.
+ * Any failure is null: it never shows.
  */
 export async function pledgeInMessage(d: KeepDeps, m: ReadMessage, signal?: AbortSignal): Promise<Pledge | null> {
   const said = m.text.replace(/\s+/g, ' ').trim();
   if (said === '') return null;
   const again = againOf(d, d.open(), { from: m.from, person: m.other.name, said });
-  const chat = await chatBefore(d.inbox, m);
+  const chat = m.from === 'message' ? await chatBefore(d.inbox, m) : [];
   const result = await d.writer.write({
     kind: 'pledge', said, voice: m.from === 'sent' ? 'wearer' : 'other', from: m.from, to: m.other.name, talk: [], now: d.now().toISOString(), names: d.names,
     ...(chat.length > 0 ? { chat } : {}), ...(m.answers ? { answers: promptOf(m.answers) } : {}),

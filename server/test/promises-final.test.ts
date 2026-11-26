@@ -218,36 +218,44 @@ function keepDeps(inbox: Inbox, writer: Writer): KeepDeps {
 }
 
 describe('a message read for a promise', () => {
-  it('one the wearer sent: its writer gets the message of theirs it answers, and the chat just before it, oldest first, without it', async () => {
+  it('one the wearer sent: its writer gets the message of theirs it answers, as its draft named it, and not the chat', async () => {
     const inbox = recordingInbox(() => NOW);
     const sent = await inbox.send('s_anna', "I'll be there at six.", 'k1');
-    const read = await inbox.messages('s_anna', 100);   // newest first: the one sent, then hers
-    const theirs = read.find((m) => !m.mine)!;
+    const theirs = (await inbox.messages('s_anna', 100)).find((m) => !m.mine)!;
     const writer = scriptedWriter({ words: ['Skip.'] });
     await pledgeInMessage(keepDeps(inbox, writer), { from: 'sent', other: ANNA, text: "I'll be there at six.", at: NOW, id: sent.id, answers: bubble(theirs) });
     const job = writer.jobs[0];
     expect(job.kind === 'pledge' && job.answers).toEqual({ from: theirs.from, text: theirs.text, at: theirs.at, mine: false });
-    expect(job.kind === 'pledge' && job.chat).toEqual(read.slice(1, 7).reverse().map(({ from, text, at, mine }) => ({ from, text, at, mine })));
+    expect(job).not.toHaveProperty('chat');
     expect(job).toMatchObject({ kind: 'pledge', said: "I'll be there at six.", voice: 'wearer', from: 'sent', to: 'Anna Virtanen', talk: [] });
+    expect(inbox.reads).toEqual([{ chat: 's_anna', limit: 100 }]);   // only this test's own read: the chat is not read for it
   });
 
-  it('one that came in: the chat just before it, and nothing it answers', async () => {
+  it('one the wearer sent that answers none of their messages is read on its own', async () => {
     const inbox = recordingInbox(() => NOW);
-    const read = await inbox.messages('s_anna', 100);
+    const writer = scriptedWriter({ words: ['Skip.'] });
+    await pledgeInMessage(keepDeps(inbox, writer), { from: 'sent', other: ANNA, text: "We'll both be there.", at: NOW, answers: null });
+    expect(writer.jobs[0]).not.toHaveProperty('chat');
+    expect(writer.jobs[0]).not.toHaveProperty('answers');
+  });
+
+  it('one that came in: the chat just before it, oldest first, without it, and nothing it answers', async () => {
+    const inbox = recordingInbox(() => NOW);
+    const read = await inbox.messages('s_anna', 100);   // newest first
     const newest = read[0];
     const writer = scriptedWriter({ words: ['Skip.'] });
     await pledgeInMessage(keepDeps(inbox, writer), { from: 'message', other: ANNA, text: newest.text, at: new Date(newest.at), id: newest.id });
     const job = writer.jobs[0];
-    expect(job.kind === 'pledge' && job.chat?.map((m) => m.text)).toEqual(read.slice(1, 7).reverse().map((m) => m.text));
+    expect(job.kind === 'pledge' && job.chat).toEqual(read.slice(1, 7).reverse().map(({ from, text, at, mine }) => ({ from, text, at, mine })));
     expect(job.kind === 'pledge' && job.answers).toBeUndefined();
   });
 
-  it('a chat that cannot be read leaves the message to be read on its own, and its promise is still kept', async () => {
+  it('a chat that cannot be read leaves a message that came in to be read on its own, and its promise is still kept', async () => {
     const inbox = recordingInbox(() => NOW, { fail: { messages: new Error('the inbox is down') } });
-    const writer = scriptedWriter({ words: ['Bring Anna'], result: { ok: true, text: THREE('Bring Anna the board game tonight.', 'Anna', '2026-11-24T21:00') } });
-    const pledge = await pledgeInMessage(keepDeps(inbox, writer), { from: 'sent', other: ANNA, text: "I'll bring the board game tonight.", at: NOW });
+    const writer = scriptedWriter({ words: ['Anna brings'], result: { ok: true, text: THREE('Anna brings your charger back tomorrow.', 'Anna', '2026-11-25T09:00', 'wearer') } });
+    const pledge = await pledgeInMessage(keepDeps(inbox, writer), { from: 'message', other: ANNA, text: "I'll bring your charger back tomorrow.", at: NOW, id: 'm1' });
     expect(writer.jobs[0]).not.toHaveProperty('chat');
-    expect(pledge).toMatchObject({ text: 'Bring Anna the board game tonight.', mine: true, from: 'sent' });
+    expect(pledge).toMatchObject({ text: 'Anna brings your charger back tomorrow.', mine: false, from: 'message' });
   });
 
   it('through a session: a sent draft carries to its promise writer the message the draft answered', async () => {
@@ -272,8 +280,7 @@ describe('a message read for a promise', () => {
     const asked = ((anthropic.calls[1].messages as { content: string }[])[0]).content;
     expect(asked).toContain('In a message the wearer sent to «Anna Virtanen»: «I\'ll be there at six.»');
     expect(asked).toContain(`It answers their message of ${when(hers.at, ZONE)}: «${hers.text}»`);
-    expect(asked).toContain('The chat just before it, oldest first:');
-    expect(asked.split('The chat just before it')[1]).not.toContain("I'll be there at six.");
+    expect(asked).not.toContain('The chat just before it');
   });
 });
 
@@ -288,16 +295,20 @@ describe('what the promise writer is told', () => {
   });
 
   it('reads a message by what came before it, and keeps only what the message itself commits to', () => {
+    expect(systemFor('pledge')).toContain('For a message that came in, what was written before it is the chat just before it; for one the wearer sent, the message of theirs it answers, when it answers one.');
     expect(systemFor('pledge')).toContain('the promise is only what the message itself commits to, never one of the messages before it');
     const job: WriteJob = {
       kind: 'pledge', said: "I'll be there at seven.", voice: 'wearer', from: 'sent', to: 'Kim Berg', talk: [], now: '2026-11-25T12:05:00Z', names: [],
       answers: { from: 'Kim Berg', text: 'Still on for seven » tonight?', at: '2026-11-25T11:00:00Z', mine: false },
-      chat: [{ from: 'Kim Berg', text: 'Booked the table', at: '2026-11-24T10:00:00Z', mine: false }, { from: 'You', text: 'Great', at: '2026-11-24T10:05:00Z', mine: true }],
     };
     const u = userFor(job, 'UTC');
     expect(u).toContain('In a message the wearer sent to «Kim Berg»: «I\'ll be there at seven.»\nIt answers their message of Wed, 25 Nov 2026, 11:00: «Still on for seven " tonight?»');
-    expect(u).toContain('The chat just before it, oldest first:\n- «Kim Berg», Tue, 24 Nov 2026, 10:00: «Booked the table»\n- The wearer, Tue, 24 Nov 2026, 10:05: «Great»');
-    const heard = userFor({ ...job, from: 'talk', to: null, answers: undefined, chat: undefined }, 'UTC');
+    const came = userFor({
+      ...job, voice: 'other', from: 'message', said: 'Sure, will do » tonight!', answers: undefined,
+      chat: [{ from: 'You', text: 'Can you send me the recipe?', at: '2026-11-24T10:00:00Z', mine: true }, { from: 'Kim Berg', text: 'Which one?', at: '2026-11-24T10:05:00Z', mine: false }],
+    }, 'UTC');
+    expect(came).toContain('In a message «Kim Berg» sent to the wearer: «Sure, will do " tonight!»\n\nThe chat just before it, oldest first:\n- The wearer, Tue, 24 Nov 2026, 10:00: «Can you send me the recipe?»\n- «Kim Berg», Tue, 24 Nov 2026, 10:05: «Which one?»');
+    const heard = userFor({ ...job, from: 'talk', to: null, answers: undefined }, 'UTC');
     expect(heard).not.toContain('It answers');
     expect(heard).not.toContain('The chat just before it');
   });
