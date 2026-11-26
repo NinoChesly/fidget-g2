@@ -796,8 +796,10 @@ export class Turn {
     // stranger. A line it did not read so goes to the person on the lens.
     const forOne = act.act === 'tell' || this.about === 'fact' || this.about === 'summary';
     const person = redirect ? elsewhere : known ?? (!unlisted ? lens : forOne ? await this.fromRecent(state) : null);
-    // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox.
-    if (this.about === 'summary' && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
+    // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox; so is a question
+    // about one thing that the judge read as meaning nobody, with nobody on the lens ("Who asked me about Sunday?").
+    const askInbox = this.about === 'summary' || (this.about === 'fact' && !unlisted);
+    if (askInbox && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
     if (this.about === 'inbox') return this.inbox();
     // About promises, answered from them, unless the judge picked someone none of the open promises is with: then their messages
     // say ("How much do I owe Sophia?"). A line the judge reads as meaning nobody the inbox has goes to the promises, which also hold

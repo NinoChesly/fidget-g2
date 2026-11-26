@@ -63,6 +63,53 @@ describe('a capital letter that names nobody', () => {
   });
 });
 
+describe('a question about one thing that names nobody, asked of him with nobody on the lens', () => {
+  it('"Who asked me about Sunday?" is asked of the whole inbox, and answered from it', async () => {
+    const { deps, events, writer } = rig({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 'none', about: 'fact' },
+      writes: [{ words: ['Jonas and Leo both asked about Sunday.'], steps: [{ head: ['from', '1'] }] }],
+    });
+    const end = await new Turn(deps, start({ held: true })).final('Who asked me about Sunday?');
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['inbox']);
+    expect(writer.jobs[0]).toMatchObject({ question: 'Who asked me about Sunday?' });
+    expect(end).toMatchObject({ kind: 'answer' });
+    expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'Jonas and Leo both asked about Sunday.' });
+    expect(notfound(events)).toEqual([]);
+  });
+
+  it('spoken to him by name, too; overheard, it stays dark as before', async () => {
+    const spoken = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none', about: 'fact', named: 0.95 }, writes: [{ words: ['Jonas and Leo both asked.'] }] });
+    await new Turn(spoken.deps, start()).final('Fidget, who asked me about Sunday?');
+    expect(spoken.writer.jobs.map((j) => j.kind)).toEqual(['inbox']);
+    const heard = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none', about: 'fact' }, words: ['x'] });
+    expect(await new Turn(heard.deps, start()).final('Who asked me about Sunday?')).toEqual({ kind: 'nothing' });
+    expect(heard.events).toEqual([]);
+    expect(heard.writer.jobs).toEqual([]);
+  });
+
+  it('a question about a stranger still gets the card that says so, and a message to nobody is still asked who', async () => {
+    const stranger = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none', about: 'fact', unlisted: 0.95 }, words: ['x'] });
+    await new Turn(stranger.deps, start({ held: true })).final('What did Kim say about the party?');
+    expect(stranger.events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Kim' });
+    expect(stranger.writer.jobs).toEqual([]);
+    const tell = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 'none', named: 0.95 }, words: ['x'] });
+    await new Turn(tell.deps, start()).final('Fidget, tell them I am on my way');
+    expect(tell.events.at(-1)).toEqual({ t: 'notfound', person: null });
+    expect(tell.writer.jobs).toEqual([]);
+  });
+
+  it('with someone on the lens, it is asked of their chat, as before', async () => {
+    const sophia = await samplePerson('s_sophia');
+    const { deps, writer } = rig({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 'none', about: 'fact' },
+      scan: { "Dinner on Friday is at the little Thai place by the market, I booked a table for eight o'clock": 0.95 }, words: ['At eight.'],
+    });
+    await new Turn(deps, start({ held: true, lens: sophia })).final('What time is the Thai place booked for?');
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['ask']);
+    expect(writer.jobs[0]).toMatchObject({ who: 'Sophia Lind' });
+  });
+});
+
 describe('a stranger, as the judge reads one', () => {
   it('with Sophia\'s card up, a line the judge reads as naming someone else never goes to her: dark heard, a card naming them typed', async () => {
     const sophia = await samplePerson('s_sophia');
