@@ -23,7 +23,7 @@ describe('the reply writer answers what they asked', () => {
 
   it('keeps the rules it had: their open messages newest first, and the wearer\'s words passed on first', () => {
     expect(s).toContain('Answer what is still open in their messages: what they asked or told the wearer that the wearer has not answered yet, their newest first');
-    expect(s).toContain('When the wearer said something in the talk just before asking that is for them, the reply passes it on first, in their words.');
+    expect(s).toContain('What the wearer said in the talk just before asking you to reply is most often what they want them to hear, even when the chat shows nothing it is about: pass it on first, in their words, then answer what is still open.');
   });
 });
 

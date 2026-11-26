@@ -1,15 +1,19 @@
 // The writer requests one session may start: the bound the hosted server is configured with, and a session on the wearer's
 // own key that passes it, which is renewed and never told that the sample inbox is resting. And the sample's words: Sophia's
-// dinner booking gives its hour as a time of day, never a number that could be the people at the table.
+// dinner booking gives its hour as a time of day, never a number that could be the people at the table. And a reply left to
+// him right after the wearer said something: that line reaches the reply's writer, which passes it on first unless it was
+// plainly not meant for them.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from '../src/engine/session';
+import { Turn, type Around, type TurnDeps } from '../src/engine/turn';
 import { createSampleInbox } from '../src/inbox/sample';
 import type { AnthropicLike, StreamLike } from '../src/writer/claude';
-import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type JevScript } from './fakes';
+import { systemFor } from '../src/writer/prompts';
+import { NAMES, NOW, ZONE, fakeClock, flush, jevFetch, recorder, recordingInbox, scriptedJev, scriptedWriter, type JevScript } from './fakes';
 
 const SERVER = join(import.meta.dirname, '..');
 const STT = { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 } as const;
@@ -105,5 +109,29 @@ describe("Sophia's dinner", () => {
     expect(sophia?.name).toBe('Sophia Lind');
     expect(texts).toContain("Dinner on Friday is at the little Thai place by the market, I booked a table for eight o'clock");
     expect(texts.filter((t) => /booked for eight/i.test(t))).toEqual([]);
+  });
+});
+
+describe('a reply left to him right after the wearer said something', () => {
+  const BEHIND = 'Running a few minutes behind, start without me.';
+
+  it('reaches the reply\'s writer with that line, in the wearer\'s voice', async () => {
+    const { emit } = recorder();
+    const writer = scriptedWriter({ words: [`${BEHIND} Yes, Sunday at six, at Leo's place.`], steps: [{ head: ['answers', '13'] }] });
+    const said = { who: 'self' as const, text: BEHIND, at: NOW.getTime() - 2_500 };
+    const around = (): Around => ({ talk: [said], talk90: [said], shows: 'nothing', spokeAgoMs: 2_500, hushed: false, busy: false, before: null, incoming: null });
+    const deps: TurnDeps = {
+      inbox: recordingInbox(() => NOW), jev: scriptedJev({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas', open_reply: 0.95 } }),
+      writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => 'd1',
+    };
+    await new Turn(deps, { held: false, lens: null, around }).final('Write Jonas an answer.');
+    expect(writer.jobs[0]).toMatchObject({ kind: 'reply', to: 'Jonas Berg', said: 'Write Jonas an answer.', talk: [{ who: 'wearer', text: BEHIND }] });
+  });
+
+  it('is told to pass it on first, even when the chat shows nothing it is about, unless it was plainly not meant for them', () => {
+    const s = systemFor('reply');
+    expect(s).toContain('What the wearer said in the talk just before asking you to reply is most often what they want them to hear, even when the chat shows nothing it is about: pass it on first, in their words, then answer what is still open.');
+    expect(s).toContain('Leave it out only when it was plainly not meant for them: said to someone there with the wearer, as in: Could you pass the salt?, or a remark on what is around them.');
+    expect(s).not.toContain('When the wearer said something in the talk just before asking that is for them');
   });
 });
