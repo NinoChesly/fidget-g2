@@ -115,6 +115,8 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
     for (const [key, q] of Object.entries(questions)) out[key] = { noul: Object.entries(script.again ?? {}).find(([text]) => q.instructions.includes(quoted(text)))?.[1] ?? 0.1 };
     return out;
   }
+  // Beside a waiting draft, a line asked on its own whether it asks for one more message: the judge's new_message, 0.9 when left out.
+  if ('new_message' in questions && !('verb' in questions)) return { new_message: { noul: script.judge?.new_message ?? 0.9 } };
   if ('verb' in questions) {
     const j: NonNullable<JevScript['judge']> = script.judge ?? { for_fidget: 0.1, verb: 'none', person: 'none' };
     const out: Record<string, unknown> = {

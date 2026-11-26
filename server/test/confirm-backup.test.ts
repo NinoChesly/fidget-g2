@@ -1,5 +1,5 @@
 // confirm's second request goes at standard speed: when fast mode is slow to answer at all, the same request sent again is slow
-// beside it, and a one-word answer gains nothing from fast output. Every other kind sends the same request again, as before.
+// beside it, and a one-word answer gains nothing from fast output. Every other kind sends the same request again, fast.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Session, type SessionDeps } from '../src/engine/session';
@@ -113,7 +113,7 @@ describe('"Send it." while fast mode is slow to answer confirm', () => {
     vi.useFakeTimers({ now: NOW });
     const script: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' } };
     const { events, emit } = recorder();
-    // As in the film's take that lost its send: confirm at fast speed has said nothing at five seconds, its second request too.
+    // confirm at fast speed says nothing for seven seconds, past CONFIRM_MS; at standard speed it answers in 600 ms.
     const anthropic = claudeStreams((params) => {
       if (params.system === systemFor('tell')) return wrote('answers: none\nRunning ten minutes late, sorry!');
       if (params.system === systemFor('confirm')) return fast(params) ? answersAt('Send.', 7_000) : answersAt('Send.', 600);

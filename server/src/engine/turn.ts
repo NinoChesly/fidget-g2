@@ -6,7 +6,7 @@ import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
   ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, NEW_MESSAGE_BAR, READS, SCREEN, alsoQuestion, alsoWhoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState, soundsLikeQuestion,
-  nearHits, rewriteCheck, talkKey, topHits, withoutName,
+  nearHits, newMessageQuestion, rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
 import { quoted } from '../quote';
@@ -349,6 +349,7 @@ export class Turn {
   private weigh: { done: Promise<void>; end: () => void } | null = null;
   // The events of a new message worked on beside confirm, held back until confirm has answered; null when nothing is held.
   private gate: ServerEvent[] | null = null;
+  private outs = 0;                                        // the events that have gone out to the session, past the gate
   private halted = false;                                  // confirm said the line sends, drops or asks: that work stops, and none of it goes out
   private talkJust: TalkLine[] = [];                       // the heard lines just before this one, for a question that points at them
   private keeping: 'quiet' | 'card' | 'silent' | null = null;   // the line is a promise: overheard, asked for, or kept with no card
@@ -712,9 +713,14 @@ export class Turn {
     const judged: Judged = { answers, around, follow, named, queries, options, talkNames, talkPeople, lens, state };
     if (!screened) return this.onward(judged, undefined);
     if ((noul(answers.new_message) ?? 0) < NEW_MESSAGE_BAR) {
-      const said = (await this.confirm(around)) ?? unanswered(answers);
+      const said = await this.confirm(around);
       this.check();
-      return this.onward(judged, said);
+      if (said !== null) return this.onward(judged, said);
+      // No answer from confirm. A held or typed line was not asked with the rest whether it asks for one more message beside the
+      // draft (it is spoken to him): the judge is asked that on its own, and a line it reads so is that message.
+      if (!this.start.held || !(await this.asksOneMore(judged))) return this.onward(judged, unanswered(answers));
+      const mark = this.outs;
+      return this.oneMore(judged, this.onward(judged, 'leave'), mark);
     }
     // A line the judge reads as one more message is worked on beside confirm, so it waits only for the longer of the two: nothing
     // of that work goes out until confirm has answered. A send, a drop or the lens asking stops it unseen, and is what the line
@@ -725,15 +731,10 @@ export class Turn {
     const answered = await confirming;
     this.check();
     if (answered === null) {
-      // No answer from confirm: the line is that message, once its work is over; when it came to nothing with nothing to show, the
-      // line ends as one confirm gave no answer to does, so a send or a drop the judge read makes the lens ask.
-      const end = await work;
-      if (end.kind === 'nothing' && this.gate?.length === 0 && unanswered(answers) === 'ask') {
-        this.gate = null;
-        return this.onward(judged, 'ask');
-      }
+      // No answer from confirm: what the work held back goes out, and the rest as it comes.
+      const mark = this.outs;
       this.ungate();
-      return end;
+      return this.oneMore(judged, work, mark);
     }
     const said = answered;
     if (said !== 'drop' && said !== 'ask' && !(said === 'send' && around.sendable === true)) {
@@ -882,6 +883,31 @@ export class Turn {
   /** The draft that waits, for the judge to read whether the line sends or drops it: only the wearer's line, only while it may be. */
   private followFor(around: Around): { name: string; text: string } | null {
     return around.sendable !== undefined ? this.draftFor(around) : null;
+  }
+
+  /**
+   * A line read as one more message, when confirm gave no answer: it is that message, its work going out as it comes. When that work
+   * came to nothing with nothing of it out, the line ends as unanswered() reads it, so a send or a drop the judge read makes the lens
+   * ask. mark: the events out before any of the work's could go.
+   */
+  private async oneMore(judged: Judged, work: Promise<TurnEnd>, mark: number): Promise<TurnEnd> {
+    const end = await work;
+    if (end.kind !== 'nothing' || this.outs !== mark || unanswered(judged.answers) !== 'ask') return end;
+    return this.onward(judged, 'ask');
+  }
+
+  /**
+   * Whether the judge reads the line as asking for one more message beside the draft that waits, asked on its own with what it was
+   * shown with the rest; no when the judge cannot be read.
+   */
+  private async asksOneMore(judged: Judged): Promise<boolean> {
+    if (judged.follow === null) return false;
+    const answer = await this.deps.jev.ask(judged.state, { new_message: newMessageQuestion(judged.follow) }).then(({ answers }) => answers.new_message, (err: unknown) => {
+      if (!(err instanceof JevError)) throw err;
+      return null;
+    });
+    this.check();
+    return (noul(answer) ?? 0) >= NEW_MESSAGE_BAR;
   }
 
   /**
@@ -1871,6 +1897,7 @@ export class Turn {
       if (!this.halted) this.gate.push(e);
       return;
     }
+    this.outs += 1;
     if (this.unasked) {
       // His reply to a new message nobody asked about: the message it answers, its words and the draft, and, while he looks in
       // someone else's chat for it, that he looks (the lens says so under the new message); nothing else.

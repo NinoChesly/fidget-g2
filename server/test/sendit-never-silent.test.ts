@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Session, type SessionDeps } from '../src/engine/session';
 import { CONFIRM_MS, Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { InboxError } from '../src/inbox/types';
+import { JevError, type Jev } from '../src/jev/client';
 import type { Writer, WriteResult } from '../src/writer/claude';
 import { systemFor, type WriteJob } from '../src/writer/prompts';
 import { claudeStreams, wrote } from './fake-stream';
@@ -97,11 +99,12 @@ describe('a line read as a send or a drop, when confirm gives no answer', () => 
     await flush();
     expect(early.end()).toEqual({ kind: 'unsure' });
     expect(early.events).toEqual([]);
-    // Its request is stopped: a "Send." that comes after the ask can never send.
+    // Its request is stopped: a "Send." that comes after the ask can never send, and nothing of it goes out.
     expect(early.silent.signals[0]?.aborted).toBe(true);
     early.silent.answer('Send.');
-    await flush();
-    expect(early.end()).toEqual({ kind: 'unsure' });
+    await early.clock.advance(10_000);
+    expect(early.events).toEqual([]);
+    expect(early.silent.jobs.map((j) => j.kind)).toEqual(['confirm']);
   });
 
   it('a confirm whose request failed or was declined asks too, at once', async () => {
@@ -130,7 +133,7 @@ describe('a line read as a send or a drop, when confirm gives no answer', () => 
     expect(await new Turn(deps, start({ around: await miaWaits({ sendable: false }) })).final('Send it.')).toEqual({ kind: 'unsure' });
   });
 
-  it('confirm\'s own answers are as before: Send. sends, Leave. leaves, and a reply that is none of its words leaves', async () => {
+  it('confirm\'s own answers hold: Send. sends, Ask. asks, Drop. drops, Leave. leaves, and a reply that is none of its words leaves', async () => {
     for (const [word, end] of [['Send.', { kind: 'sendit' }], ['Ask.', { kind: 'unsure' }], ['Drop.', { kind: 'command', command: 'scratch' }]] as const) {
       const { deps } = turnRig({ judge: SEND_IT, writes: [{ words: [word] }] });
       expect(await new Turn(deps, start({ around: await miaWaits() })).final('Send it.'), word).toEqual(end);
@@ -187,6 +190,123 @@ describe('what the judge read still holds when confirm gives no answer', () => {
   });
 });
 
+// ---- one more message, when confirm gives no answer ----
+
+const CAT_LINE = 'Ask Mia if she can feed the cat tonight.';
+const NAMED_LINE = 'Fidget, ask Mia if she can feed the cat tonight.';
+
+/** Anna's draft "I'm at the pharmacy." waits, written whole, and may be sent or dropped by voice. */
+async function annaWaits(): Promise<() => Around> {
+  const anna = await samplePerson('s_anna');
+  return () => ({ talk: [], talk90: [], shows: 'draft', spokeAgoMs: 4_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: anna, text: "I'm at the pharmacy." }, sendable: true });
+}
+
+/** A turn's deps whose confirm never answers and whose message writer gives its first words at 6 s and its last at 9 s. */
+function slowWriter(judge: JevScript['judge']) {
+  const { events, emit } = recorder();
+  const clock = fakeClock(NOW);
+  const sleep = (ms: number) => new Promise<void>((resolve) => { clock.set(resolve, ms); });
+  const writer: Writer = {
+    async write(job, onWords) {
+      if (job.kind === 'confirm') return new Promise<WriteResult>(() => {});
+      await sleep(6_000);
+      onWords('Can you feed');
+      await sleep(3_000);
+      onWords('Can you feed the cat tonight?');
+      return { ok: true, text: 'Can you feed the cat tonight?' };
+    },
+  };
+  let n = 0;
+  const deps: TurnDeps = {
+    inbox: recordingInbox(() => NOW), jev: scriptedJev({ judge }), writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => `d${++n}`,
+    after: (ms, fn) => { const h = clock.set(fn, ms); return () => clock.clear(h); },
+  };
+  return { deps, events, clock };
+}
+
+describe('one more message the judge read, when confirm gives no answer: its work goes out as it comes', () => {
+  it('spoken to him by name with Chesly down: the card, then the error card, as when confirm leaves the draft', async () => {
+    const { events, emit } = recorder();
+    let n = 0;
+    const deps: TurnDeps = {
+      inbox: recordingInbox(() => NOW, { fail: { messages: new InboxError('down') } }), jev: scriptedJev({ judge: { ...CAT, named: 0.95 } }),
+      writer: scriptedWriter({ result: { ok: false, why: 'failed' } }), emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => `d${++n}`,
+    };
+    const end = await new Turn(deps, start({ around: await annaWaits() })).final(NAMED_LINE);
+    expect(end).toEqual({ kind: 'nothing' });
+    expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'step', 'error']);
+    expect(events.at(-1)).toEqual({ t: 'error', kind: 'chesly_down' });
+  });
+
+  it('a slow writer: spoken to him by name, the card at CONFIRM_MS and the words as they come; overheard, the card with its first words', async () => {
+    const cases = [
+      [NAMED_LINE, { ...CAT, named: 0.95 }, ['catch', 'heard', 'person', 'step'], ['catch', 'heard', 'person', 'step', 'words']],
+      [CAT_LINE, CAT, [], ['catch', 'heard', 'person', 'words']],
+    ] as const;
+    for (const [line, judge, at5, at6] of cases) {
+      const r = slowWriter(judge);
+      let end: unknown = null;
+      void new Turn(r.deps, start({ around: await annaWaits() })).final(line).then((e) => { end = e; });
+      await flush();
+      await r.clock.advance(CONFIRM_MS - 1);
+      expect(r.events, line).toEqual([]);
+      await r.clock.advance(1);
+      expect(kinds(r.events), line).toEqual(at5);
+      await r.clock.advance(1_500);
+      expect(kinds(r.events), line).toEqual(at6);
+      expect(end, line).toBeNull();
+      await r.clock.advance(3_000);
+      expect(kinds(r.events), line).toEqual([...at6, 'words', 'draft']);
+      expect(end, line).toMatchObject({ kind: 'draft', person: { chat: 's_mia' }, text: 'Can you feed the cat tonight?' });
+    }
+  });
+});
+
+describe('a typed new request beside the draft, when confirm gives no answer', () => {
+  /** A typed line beside Anna's draft whose confirm request fails; the judge as given, or the scripted one. */
+  async function typed(judge: JevScript['judge'], line: string, jev?: Jev) {
+    const { events, emit } = recorder();
+    const scripted = scriptedJev({ judge });
+    const writer = scriptedWriter([{ result: { ok: false, why: 'failed' } }, { words: ['Can you feed', 'Can you feed the cat tonight?'] }]);
+    let n = 0;
+    const deps: TurnDeps = { inbox: recordingInbox(() => NOW), jev: jev ?? scripted, writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => `d${++n}` };
+    const end = await new Turn(deps, start({ held: true, around: await annaWaits() })).final(line);
+    const alone = scripted.calls.filter((c) => Object.keys(c.questions).join() === 'new_message');
+    return { end, events, writer, calls: scripted.calls, alone };
+  }
+
+  it('the judge, asked on its own whether it is one more message, reads it so: it is written to Mia, and Anna\'s draft is not asked about', async () => {
+    const t = await typed(CAT, CAT_LINE);
+    const judged = t.calls.find((c) => 'verb' in c.questions)!;
+    expect(judged.questions).not.toHaveProperty('new_message');
+    expect(t.alone).toHaveLength(1);
+    expect(t.alone[0].state).toEqual(judged.state);
+    expect(t.writer.jobs.map((j) => j.kind)).toEqual(['confirm', 'tell']);
+    expect(t.end).toMatchObject({ kind: 'draft', person: { chat: 's_mia' }, text: 'Can you feed the cat tonight?' });
+    expect(kinds(t.events)).toEqual(['catch', 'heard', 'person', 'step', 'words', 'words', 'draft']);
+  });
+
+  it('typed "Send it.", read on its own as no new message, still asks; so does a new request when the judge cannot be read then', async () => {
+    const sendIt = await typed(SEND_IT, 'Send it.');
+    expect(sendIt.alone).toHaveLength(1);
+    expect(sendIt.end).toEqual({ kind: 'unsure' });
+    expect(sendIt.events).toEqual([]);
+    expect(sendIt.writer.jobs.map((j) => j.kind)).toEqual(['confirm']);
+    const base = scriptedJev({ judge: CAT });
+    const down: Jev = { ask: (state, questions, ms) => ('verb' in questions ? base.ask(state, questions, ms) : Promise.reject(new JevError('down'))) };
+    const unread = await typed(CAT, CAT_LINE, down);
+    expect(unread.end).toEqual({ kind: 'unsure' });
+    expect(unread.events).toEqual([]);
+  });
+
+  it('spoken, a line the judge read with the rest as no new message is not asked again', async () => {
+    const { deps } = turnRig({ judge: SEND_IT, writes: [{ result: { ok: false, why: 'failed' } }] });
+    const jev = deps.jev as ReturnType<typeof scriptedJev>;
+    expect(await new Turn(deps, start({ around: await miaWaits() })).final('Send it.')).toEqual({ kind: 'unsure' });
+    expect(jev.calls.filter((c) => !('verb' in c.questions))).toEqual([]);
+  });
+});
+
 // ---- in a session ----
 
 const HELLO = JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: [], arrived: true });
@@ -235,6 +355,52 @@ describe('"Send it." in a session, when confirm gives no answer', () => {
     await session.onText(send(d.id));
     expect(kinds(events.slice(mark))).toEqual(['unsure', 'sending', 'sent']);
     expect(inbox!.sends).toEqual([{ chat: 's_mia', text: 'Running ten minutes late, sorry!', key: d.id }]);
+  });
+});
+
+describe('a typed new request in a session, on the real writer, when confirm\'s requests fail', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('"Ask Mia ..." typed while Anna\'s draft waits: a draft to Mia takes the lens, the lens never asks about Anna\'s, and nothing is sent', async () => {
+    vi.useFakeTimers({ now: NOW });
+    const script: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' } };
+    const { events, emit } = recorder();
+    let tells = 0;
+    const anthropic = claudeStreams((params) => {
+      if (params.system === systemFor('confirm')) return { steps: [{ fail: 500, at: 50 }] };
+      if (params.system === systemFor('tell')) {
+        tells += 1;
+        return wrote(tells === 1 ? "answers: none\nI'm at the pharmacy." : 'answers: none\nCan you feed the cat tonight?');
+      }
+      return wrote('Skip.');
+    });
+    let inbox: RecordingInbox | null = null;
+    let n = 0;
+    const deps: SessionDeps = {
+      anthropic, jevKey: 'jk_test', fetch: jevFetch(script), emit, now: () => new Date(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+      newId: () => { n += 1; return `d${n}`; },
+      sampleOff: false, callBudget: 1000, hedgeMs: 900, earlyCatch: false, jevAllowed: async () => true,
+      makeInbox: () => { inbox = recordingInbox(() => new Date(), {}, { arrived: true }); return inbox; },
+      connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+    };
+    const session = new Session(deps);
+    await session.onText(HELLO);
+    void session.onText(say("Tell Anna I'm at the pharmacy."));
+    await vi.advanceTimersByTimeAsync(200);
+    const anna = drafts(events)[0];
+    expect(anna).toMatchObject({ text: "I'm at the pharmacy." });
+    await vi.advanceTimersByTimeAsync(4_000);
+    script.judge = CAT;
+    const mark = events.length;
+    void session.onText(say(CAT_LINE));
+    await vi.advanceTimersByTimeAsync(8_000);
+    const after = events.slice(mark);
+    expect(anthropic.calls.filter((c) => c.system === systemFor('confirm')).length).toBeGreaterThan(0);
+    expect(after.some((e) => e.t === 'unsure')).toBe(false);
+    expect(drafts(after).at(-1)).toMatchObject({ person: { chat: 's_mia' }, text: 'Can you feed the cat tonight?' });
+    await session.onText(send(anna.id));
+    expect(events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    expect(inbox!.sends).toEqual([]);
   });
 });
 
