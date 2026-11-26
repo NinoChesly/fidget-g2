@@ -626,7 +626,7 @@ export function createTour(host: TourHost): Tour {
 
   function seen(c: Card): void {
     if (lens === 'off' || !glasses) return;
-    if (c.k === 'error' && ON_AFTER[lens] !== undefined) return gotAway(c.kind === 'off' || c.kind === 'offline');
+    if (c.k === 'error' && ON_AFTER[lens] !== undefined) return gotAway(c.kind === 'off' || c.kind === 'offline' || c.kind === 'busy');
     switch (lens) {
       case 'G5':
         if (c.k === 'draft') return go('G6');

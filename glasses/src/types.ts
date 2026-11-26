@@ -60,7 +60,7 @@ export interface TrailEntry { at: string; said: string; who: string | null; net:
 
 export interface Motion { pose: PoseName; frames: number[]; ms: number; loop: boolean; arrive?: PoseName }   // the frames Fidget shows in order and how long each stays; arrive: the pose he shows while the lights come on
 
-export type ErrorKind = 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off' | 'offline';
+export type ErrorKind = 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off' | 'busy' | 'offline';
 export type Card =
   | { k: 'dark' }
   | { k: 'home'; text: string; state: 'waiting' | 'writing' | 'done' | 'none'; leaving?: boolean }   // waiting: bars where the words will be; none: no answer is coming

@@ -4,6 +4,7 @@
 // inbox did not answer is opened again after a wait that grows; when it was a renew's, the link goes
 // back to the session it was to replace and tells it what the app wrote meanwhile. What a renew carries
 // over is kept in memory only, never stored or logged, and given back once, in the hello of the socket that renew opened.
+// A session the server refused because too many people on the network use it is tried again after a longer wait.
 
 import { PROTOCOL_VERSION, carryOf, type ClientMessage, type ServerEvent } from '@fidget/shared';
 import type { Arrive } from './types';
@@ -36,6 +37,8 @@ const OPEN = 1;
 const RETRY_MS = [500, 1000, 2000, 4000] as const;
 // A session whose inbox did not answer as it started is opened again after these waits, the last one repeating.
 const START_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 30_000] as const;
+// A session the server refused because the network holds as many as it allows is opened again after this wait.
+const BUSY_RETRY_MS = 20_000;
 const BACKLOG_MAX = 64_000;   // about two seconds of audio not yet sent: more is dropped rather than heard late
 const UNTOLD_MAX = 100;       // messages kept for the session a renew is to replace; the oldest give way to newer ones
 
@@ -146,6 +149,7 @@ export function openSession(deps: {
       untold = [];
     }
     if (t === 'error' && !greeted && (e as { kind?: unknown }).kind === 'chesly_down') return unstarted(ws, e as ServerEvent);
+    if (t === 'error' && !greeted && (e as { kind?: unknown }).kind === 'busy') return refused(ws, e as ServerEvent);
     deps.onEvent(e as ServerEvent);
   }
 
@@ -171,6 +175,26 @@ export function openSession(deps: {
     failedStarts++;
     cancelRetry?.();
     cancelRetry = deps.clock.after(wait, () => {
+      cancelRetry = null;
+      closeAll();
+      link(false);
+      connect();
+    });
+  }
+
+  /**
+   * The server refused the live socket's session: too many people on this network use it, and it closes the socket. A renew's
+   * socket goes back to the session it was to replace, as when its session cannot start. Otherwise every refusal is passed on,
+   * and a new session is opened after a wait that a close from the server does not cut short.
+   */
+  function refused(ws: WebSocketLike, e: ServerEvent): void {
+    if (retiring !== null) return unstarted(ws, e);
+    shut(ws);
+    live = null;
+    untold = [];
+    deps.onEvent(e);
+    cancelRetry?.();
+    cancelRetry = deps.clock.after(BUSY_RETRY_MS, () => {
       cancelRetry = null;
       closeAll();
       link(false);

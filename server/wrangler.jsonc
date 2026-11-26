@@ -35,8 +35,9 @@
     "CALL_BUDGET": "9000",
     "OPENS_PER_MINUTE": "60",
     // The most sessions one address may hold open at once, in either mode: a lens holds one, and two for a moment while it
-    // renews; the bench's --parallel 4 fits too, though under wrangler dev every session comes from one address.
-    "OPEN_SESSIONS_PER_ADDRESS": "6",
+    // renews, and many people may share one address (an office, a venue, a mobile carrier); under wrangler dev every session
+    // comes from one address. One past it is told the network is busy, and the app tries again about twenty seconds later.
+    "OPEN_SESSIONS_PER_ADDRESS": "40",
     // The sample inbox's daily caps, by address (an IPv6 address by its /64) and for everyone together: Jev's tokens, the
     // writer's tokens (an output token counted as five, as it is priced) and the seconds of sound sent to speech to text.
     // Each address has a share of the day: 5,000,000 of Jev's tokens, 5,000,000 of the writer's and three hours of sound.

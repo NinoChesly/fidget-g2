@@ -209,6 +209,7 @@ export function createController(deps: ControllerDeps): Controller {
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
   let paused = false;                   // the sample inbox is resting
+  let busy = false;                     // the server refused a session: too many people on this network use it
   let notSetup = false;
   let micRefused = false;
   let nohearUntil = -Infinity;
@@ -247,6 +248,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   function status(): PhoneStatus {
     if (offline) return 'offline';
+    if (busy) return 'busy';
     if (paused) return 'paused';
     if (notSetup) return 'notsetup';
     if (!ready) return 'starting';   // no session on the link has said ready: nothing hears him until one does
@@ -493,7 +495,7 @@ export function createController(deps: ControllerDeps): Controller {
         if (c.state === 'hushed') return { at: shownAt + HUSHED_MS, run: dark };
         return readAt === null ? null : { at: readAt + whisperMs(c.text), run: expire };
       case 'error':
-        if (c.kind === 'offline') return null;
+        if (c.kind === 'offline' || c.kind === 'busy') return null;
         return { at: shownAt + LIFE_MS.error, run: expire };
       default:
         return { at: shownAt + LIFE_MS[c.k], run: expire };
@@ -1316,6 +1318,13 @@ export function createController(deps: ControllerDeps): Controller {
       keyProblem = e.kind === 'chesly_key' ? 'refused' : 'plan';
     }
     if (e.kind === 'off') paused = true;
+    if (e.kind === 'busy') {
+      // The link tries again by itself: the card stays until a session is ready, and is not written again for each try.
+      busy = true;
+      changed();
+      if (card.k !== 'error' || card.kind !== 'busy') show({ k: 'error', kind: 'busy' });
+      return;
+    }
     if (e.kind === 'send_limit' || e.kind === 'chesly_key' || e.kind === 'chesly_plan') flight = null;
     changed();
     // Chesly not answering before any session said ready: the session could not start, and the link opens another by itself.
@@ -1326,6 +1335,7 @@ export function createController(deps: ControllerDeps): Controller {
   function readyEvent(e: Extract<ServerEvent, { t: 'ready' }>): void {
     ready = true;
     paused = false;
+    busy = false;
     notSetup = false;
     keyProblem = 'none';
     mode = e.mode;
@@ -1341,7 +1351,7 @@ export function createController(deps: ControllerDeps): Controller {
     // A new session knows no promises: it is told the open ones.
     if (real().length > 0) session.send({ t: 'pledges', open: real() });
     if (clock.now() < hushedUntil) session.send({ t: 'hush', forMs: hushedUntil - clock.now() });
-    if (card.k === 'error' && card.kind === 'offline') dark();
+    if (card.k === 'error' && (card.kind === 'offline' || card.kind === 'busy')) dark();
   }
 
   /** Off the record or back on it, by the wearer's word or the server's. */

@@ -266,6 +266,7 @@ describe('mountPhone', () => {
       offline: 'No connection',
       notsetup: 'Not set up. See Your messages.',
       paused: 'The sample inbox is resting. Use your own key below.',
+      busy: 'Too many people here are trying Fidget. It tries again by itself.',
       nomic: 'No microphone. Type below.',
       nohear: 'Hearing is down for a moment. Type below.',
     };

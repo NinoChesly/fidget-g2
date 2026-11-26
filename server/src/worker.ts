@@ -1,7 +1,9 @@
 // The front door: a health check, and /session, which hands each glasses session to its own object
-// once the meter says the address may open one more, and holds its place there until the session closes.
+// once the meter says the address may open one more, and holds its place there until the session closes. A session past
+// that is told the network is busy on a socket that then closes.
 
 import type { Env } from './env';
+import { refuseBusy } from './busy';
 import { health } from './health';
 import { handOver } from './live/place';
 
@@ -20,7 +22,11 @@ export default {
       // closes, and here when it never took the socket.
       const id = env.SESSION.newUniqueId();
       const ticket = id.toString();
-      if (!(await meter.open(address, ticket))) return new Response('too many sessions', { status: 429 });
+      if (!(await meter.open(address, ticket))) {
+        const { 0: client, 1: server } = new WebSocketPair();
+        refuseBusy(server);
+        return new Response(null, { status: 101, webSocket: client });
+      }
       try {
         // live-answers: the rough place of the connection, from request.cf, handed to the session's object in a header set here, never
         // one a client sent. A city, not a street; never stored, never logged.

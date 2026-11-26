@@ -3,7 +3,7 @@ import type { Pledge } from '@fidget/shared';
 import type { Art, PoseName, TrailEntry } from './types';
 import { alike, calledBy, clock, dueWhen, firstName, networkName } from './words';
 
-export type PhoneStatus = 'starting' | 'listening' | 'hold' | 'offrecord' | 'offline' | 'notsetup' | 'paused' | 'nomic' | 'nohear';
+export type PhoneStatus = 'starting' | 'listening' | 'hold' | 'offrecord' | 'offline' | 'notsetup' | 'paused' | 'busy' | 'nomic' | 'nohear';
 export interface PhoneState {
   status: PhoneStatus; mode: 'sample' | 'account'; listen: 'always' | 'hold'; voices: 'all' | 'mine'; record: boolean; keyProblem: 'none' | 'refused' | 'plan';
   people: { chat: string; name: string; network: string; picked: boolean }[];   // the recent direct chats
@@ -28,6 +28,7 @@ const STATUS: Record<PhoneStatus, string> = {
   offline: 'No connection',
   notsetup: 'Not set up. See Your messages.',
   paused: 'The sample inbox is resting. Use your own key below.',
+  busy: 'Too many people here are trying Fidget. It tries again by itself.',
   nomic: 'No microphone. Type below.',
   nohear: 'Hearing is down for a moment. Type below.',
 };

@@ -15,7 +15,7 @@ export class MeterDO extends DurableObject<Env> {
     super(ctx, env);
     this.core = new MeterCore({
       opensPerMinute: numberVar(env.OPENS_PER_MINUTE, 60),
-      sessionsPerAddress: numberVar(env.OPEN_SESSIONS_PER_ADDRESS, 6),
+      sessionsPerAddress: numberVar(env.OPEN_SESSIONS_PER_ADDRESS, 40),
       jevPerDay: numberVar(env.JEV_SAMPLE_TOKENS_PER_DAY, 25_000_000),
       jevPerAddress: numberVar(env.JEV_SAMPLE_TOKENS_PER_ADDRESS, 5_000_000),
       audioPerAddress: numberVar(env.SAMPLE_AUDIO_SECS_PER_ADDRESS, 10_800),

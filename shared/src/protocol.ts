@@ -80,7 +80,8 @@ export type ServerEvent =
   // pledge: a promise's own, dropped once its words were out (one said again, or none to keep): the lens closes its card and no other
   | { t: 'dismiss'; why: 'not_for_fidget' | 'scratched' | 'dropped' | 'declined'; pledge?: true }
   | { t: 'offrecord'; off: boolean }
-  | { t: 'error'; kind: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off'; retryIn?: number }
+  // busy: the address holds as many sessions as the server allows; the socket closes after it, and the app tries again later
+  | { t: 'error'; kind: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off' | 'busy'; retryIn?: number }
   // a new message from someone picked; gist: one line, when the message is long; asked: the wearer asked to answer it, it did not just arrive
   | { t: 'incoming'; person: Person; message: Bubble; gist: string | null; asked?: true }
   | { t: 'chats'; people: Person[]; picked: string[] | 'all' }                    // the recent direct chats and who is picked, for the phone page
