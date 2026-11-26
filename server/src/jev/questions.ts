@@ -146,25 +146,44 @@ export function soundsLikeQuestion(people: InboxPerson[]): JevQuestion {
 }
 
 /**
- * alsoQuestion's bar, found by probing the judge alone, each line three times: four messages meant for two people picked the second
- * at 0.98 to 0.99, eight lines that only speak of someone read none at 0.98 to 1.00, and "Tell Mia I'll see her and Anna at six."
- * picked Anna at 0.24 to 0.65.
+ * alsoQuestion's bar, found by probing the judge alone, each line three times. Thirteen messages meant for two people, six of them
+ * to a second person with a namesake, read 0.96 to 0.99 for the second (39 tries); eleven lines that only speak of someone read
+ * none at 0.97 to 1.00. Lines that can be read either way: "Tell Mia I'll see her and Anna at six." 0.48 to 0.63 and with Sophia
+ * 0.27 to 0.67, as "I will" 0.79 to 0.90 and 0.73 to 0.87; the unpunctuated "Tell Anna Mia and I will be late." 0.92 to 0.94.
  */
-export const ALSO_BAR = 0.8;
+export const ALSO_BAR = 0.9;
+
+const ALSO_NONE = 'The line has it go to nobody else in this list: it only speaks of them, or it is not clear.';
+
+function alsoInstructions(to: string): string {
+  return `The assistant wrote the message the line asks for, to ${quoted(to)}. Does the line have the same message go to someone in this list as well, as in "Text Ben and Kim that the gate code changed", which has it go to Kim too? Someone the message only speaks of, as in "Tell Ben when Kim lands", gets nothing. Speech to text may have misspelled the name, so judge by sound.`;
+}
 
 /**
- * For a message written to one person when the line names others too: which of them the line has the same message go to as well,
- * as in "Text Ben and Kim that the gate code changed" (Kim), not someone it speaks of, as in "Tell Ben when Kim lands" (nobody).
+ * For a message written to one person when the line names others too: which name heard the line has the same message go to as well,
+ * as in "Text Ben and Kim that the gate code changed" (Kim), not someone it speaks of, as in "Tell Ben when Kim lands" (nobody). One
+ * option per name heard, keyed by its first person: the people found for it are one option, since asked one by one the judge
+ * splits between namesakes by sound (Sophia 0.63 to 0.71 and Sofia 0.20 to 0.29 for "Tell Jonas and Sophia I'm running late.").
  */
-export function alsoQuestion(to: string, people: InboxPerson[]): JevQuestion {
+export function alsoQuestion(to: string, names: InboxPerson[][]): JevQuestion {
+  const criteria: Record<string, string> = {};
+  for (const people of names) {
+    const [first] = people;
+    if (first === undefined) continue;
+    criteria[personKey(first)] = people.length === 1
+      ? `The line has the same message go to ${quoted(first.name)}, on ${first.network}, too, or to a name that sounds like it.`
+      : `The line has the same message go to ${people.map((p) => `${quoted(p.name)}, on ${p.network}`).join(' or ')}, too: one name, which speech to text may spell either way.`;
+  }
+  criteria.none = ALSO_NONE;
+  return { type: 'choice', instructions: alsoInstructions(to), criteria };
+}
+
+/** For the people found for one name heard: the judge's split between them by sound, which orders them for the offer. */
+export function alsoWhoQuestion(to: string, people: InboxPerson[]): JevQuestion {
   const criteria: Record<string, string> = {};
   for (const p of people) criteria[personKey(p)] = `The line has the same message go to ${quoted(p.name)}, on ${p.network}, too, or to a name that sounds like it.`;
-  criteria.none = 'The line has it go to nobody else in this list: it only speaks of them, or it is not clear.';
-  return {
-    type: 'choice',
-    instructions: `The assistant wrote the message the line asks for, to ${quoted(to)}. Does the line have the same message go to someone in this list as well, as in "Text Ben and Kim that the gate code changed", which has it go to Kim too? Someone the message only speaks of, as in "Tell Ben when Kim lands", gets nothing. Speech to text may have misspelled the name, so judge by sound.`,
-    criteria,
-  };
+  criteria.none = ALSO_NONE;
+  return { type: 'choice', instructions: alsoInstructions(to), criteria };
 }
 
 /** A stable option key for a name said in the talk: the name with non-word characters as _. */

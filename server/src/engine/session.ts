@@ -118,8 +118,10 @@ export class Session {
   private draft: Waiting | null = null;
   // Whom else the line of a draft has its words go to, by the draft's id; after its send, those words, offered to them as a new draft.
   // heir: the line that took the lens from that draft; when it changes the draft, its own draft keeps them.
-  private also: { id: string; who: Promise<InboxPerson | null>; heir?: Turn } | null = null;
-  private offering: { person: InboxPerson; text: string; at: number } | null = null;
+  private also: { id: string; who: Promise<InboxPerson[]>; heir?: Turn } | null = null;
+  // The words offered after a send, once the judge has read for whom: the people found for that name, the likeliest first.
+  private offering: { people: InboxPerson[]; text: string; at: number } | null = null;
+  private offered: { id: string; people: InboxPerson[] } | null = null;   // the offered draft, while it waits: a swipe up goes to the next
   private sending = 0;
   private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
   private readonly sendsDraft = new WeakMap<Turn, string>();        // the draft a line was judged for sending
@@ -757,6 +759,14 @@ export class Session {
    * the next chat gives no draft of its own: a swipe never loses it. A line or a drop that stops the turn meanwhile lets it go.
    */
   private async other(): Promise<void> {
+    const waiting = this.draft;
+    if (waiting !== null && this.offered?.id === waiting.id) {
+      // The words offered after a send: the same words, for the next of the people found for that name, with no writer.
+      const { people } = this.offered;
+      const at = people.findIndex((p) => p.chat === waiting.person.chat);
+      if (people.length > 1) this.offer([...people.slice(at + 1), ...people.slice(0, at + 1)], waiting.text);
+      return;
+    }
     const turn = this.last;
     if (!turn || this.running.has(turn) || this.isPending(turn) || this.dead.has(turn)) return;
     const stash = this.draft;
@@ -1024,9 +1034,9 @@ export class Session {
     if (also?.id !== d.id) return;
     this.also = null;
     const at = this.deps.now().getTime();
-    void also.who.then((person) => {
-      if (!person || this.closed || this.stopped) return;
-      this.offering = { person, text: d.text, at };
+    void also.who.then((people) => {
+      if (people.length === 0 || this.closed || this.stopped) return;
+      this.offering = { people, text: d.text, at };
       this.calm();
     }, () => {});
   }
@@ -1037,10 +1047,18 @@ export class Session {
     if (o === null || this.closed || this.stopped || this.busy() || this.resting()) return;
     this.offering = null;
     if (this.deps.now().getTime() - o.at > LENS_LIFE_MS) return;
+    this.offer(o.people, o.text);
+  }
+
+  /** The words, as a new draft to the first of these people, for a tap: the others, its namesakes, are a swipe up away. */
+  private offer(people: InboxPerson[], text: string): void {
+    const [person] = people;
+    if (person === undefined) return;
     const id = this.deps.newId();
-    this.see(o.person);
-    this.emit({ t: 'draft', id, person: toPerson(o.person, 0), text: o.text });
-    this.keepDraft(id, o.person, o.text, this.deps.now().getTime());
+    this.see(person);
+    this.emit({ t: 'draft', id, person: toPerson(person, people.length - 1), text });
+    this.keepDraft(id, person, text, this.deps.now().getTime());
+    this.offered = { id, people };
   }
 
   // ---- new messages ----

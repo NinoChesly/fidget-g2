@@ -116,26 +116,46 @@ describe('namesakes: only the people found for the same name heard count as anot
 const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki","picked":[]}';
 const say = (text: string) => JSON.stringify({ t: 'say', text });
 
-/** A Jev endpoint that answers whom else a line sends its words to with `pick`, and everything else as jevFetch does. */
-function alsoFetch(inner: typeof fetch, pick: string | undefined, asked: string[]): typeof fetch {
+/**
+ * How the stand-in judge answers whom else a line sends its words to: `pick` at `p` (0.98 when left out); `who`, the split between
+ * the people it may be, when that is asked; held, the answer waits for release().
+ */
+interface AlsoScript { pick?: string; p?: number; who?: Record<string, number>; hold?: boolean }
+
+type Criteria = Record<string, { criteria: Record<string, string> }>;
+
+/** A Jev endpoint that answers whom else a line sends its words to as the script says, and everything else as jevFetch does. */
+function alsoFetch(inner: typeof fetch, script: AlsoScript, asked: (line: string, questions: Criteria) => void, held: (() => void)[]): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { line?: string }; questions?: Record<string, { criteria: Record<string, string> }> };
+    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { line?: string }; questions?: Criteria };
     const q = body.questions?.also;
     if (!q) return inner(input, init);
-    asked.push(String(body.state?.line ?? ''));
-    const key = pick !== undefined && pick in q.criteria ? pick : 'none';
-    const answers = { also: { choice: key, confidence: 0.98, probabilities: { [key]: 0.98 } } };
+    asked(String(body.state?.line ?? ''), body.questions ?? {});
+    if (script.hold) await new Promise<void>((resolve) => held.push(resolve));
+    const key = script.pick !== undefined && script.pick in q.criteria ? script.pick : 'none';
+    const p = script.p ?? 0.98;
+    const answers: Record<string, unknown> = { also: { choice: key, confidence: p, probabilities: { [key]: p } } };
+    const who = body.questions?.also_who;
+    if (who && script.who) {
+      const [top] = Object.entries(script.who).sort((a, b) => b[1] - a[1]);
+      answers.also_who = { choice: top[0], confidence: top[1], probabilities: script.who };
+    }
     return new Response(JSON.stringify({ model: 'jev-latest', answers, usage: { input_tokens: 100 } }), { status: 200, headers: { 'content-type': 'application/json' } });
   }) as typeof fetch;
 }
 
-type SessionScript = JevScript & InboxScript & { lines: { words: string[]; hold?: boolean }[]; wrap?: (inbox: Inbox) => Inbox; also?: string; confirm?: string };
+type SessionScript = JevScript & InboxScript & { lines: { words: string[]; hold?: boolean }[]; wrap?: (inbox: Inbox) => Inbox; also?: string; alsoJudge?: AlsoScript; confirm?: string };
 
 async function session(script: SessionScript) {
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
   const alsoAsked: string[] = [];
-  const fetch = alsoFetch(jevFetch(script), script.also, alsoAsked);
+  const alsoQuestions: Criteria[] = [];
+  const held: (() => void)[] = [];
+  const fetch = alsoFetch(jevFetch(script), script.alsoJudge ?? { pick: script.also }, (line, questions) => {
+    alsoAsked.push(line);
+    alsoQuestions.push(questions);
+  }, held);
   const anthropic = fakeAnthropic(script.lines, () => script.confirm);
   let inbox: RecordingInbox | null = null;
   let n = 0;
@@ -148,7 +168,8 @@ async function session(script: SessionScript) {
   };
   const s = new Session(deps);
   await s.onText(HELLO);
-  return { s, events, clock, fetch, anthropic, alsoAsked, get sends() { return inbox?.sends ?? []; } };
+  const releaseAlso = () => held.splice(0).forEach((go) => go());
+  return { s, events, clock, fetch, anthropic, alsoAsked, alsoQuestions, releaseAlso, get sends() { return inbox?.sends ?? []; } };
 }
 
 describe('namesakes on the lens', () => {
@@ -566,6 +587,69 @@ describe('a message meant for two people: after the send, the same words for the
     await t.s.onText(sendDraft(mia.id));
     await t.clock.advance(10_000);
     expect(drafts(t.events).map((d) => d.person.chat)).toEqual(['s_jonas', 's_mia']);
+  });
+
+  it('a second person whose name has a namesake: the judge reads the name once, the one the split puts first is offered, and a swipe up gives the same words to the other', async () => {
+    const t = await session({
+      judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas' }, lines: [{ words: [`answers: none\n${LATE}`] }],
+      alsoJudge: { pick: 's_sophia', who: { s_sofia: 0.62, s_sophia: 0.35, none: 0.03 } },
+    });
+    await t.s.onText(say("Tell Jonas and Sofia I'm running late."));
+    const [jonas] = drafts(t.events);
+    expect(jonas.person).toMatchObject({ chat: 's_jonas', others: 0 });
+    // One option for the name heard, naming both people it may be, and the split between them beside it.
+    const [asked] = t.alsoQuestions;
+    expect(Object.keys(asked.also.criteria)).toEqual(['s_sophia', 'none']);
+    expect(asked.also.criteria.s_sophia).toContain(quoted('Sophia Lind'));
+    expect(asked.also.criteria.s_sophia).toContain(quoted('Sofia Marin'));
+    expect(Object.keys(asked.also_who.criteria)).toEqual(['s_sophia', 's_sofia', 'none']);
+    await t.s.onText(sendDraft(jonas.id));
+    await t.clock.advance(2_500);
+    const sofia = drafts(t.events)[1];
+    expect(sofia).toMatchObject({ person: { name: 'Sofia Marin', chat: 's_sofia', others: 1 }, text: LATE });
+    const writes = t.anthropic.calls.length;
+    await t.s.onText('{"t":"other"}');
+    const sophia = drafts(t.events)[2];
+    expect(sophia).toMatchObject({ person: { name: 'Sophia Lind', chat: 's_sophia', others: 1 }, text: LATE });
+    expect(sophia.id).not.toBe(sofia.id);
+    await t.s.onText('{"t":"other"}');
+    const back = drafts(t.events)[3];
+    expect(back).toMatchObject({ person: { chat: 's_sofia', others: 1 }, text: LATE });
+    expect(t.anthropic.calls.length).toBe(writes);
+    // Only the draft on the lens can be sent, and only by its own tap.
+    await t.s.onText(sendDraft(sophia.id));
+    expect(t.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    await t.s.onText(sendDraft(back.id));
+    expect(t.sends.map((x) => x.chat)).toEqual(['s_jonas', 's_sofia']);
+  });
+
+  it('with no split to go by, the namesakes are offered newest first', async () => {
+    const t = await session({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_jonas' }, lines: [{ words: [`answers: none\n${LATE}`] }], also: 's_sophia' });
+    await t.s.onText(say("Tell Jonas and Sophia I'm running late."));
+    await t.s.onText(sendDraft(drafts(t.events)[0].id));
+    await t.clock.advance(2_500);
+    expect(drafts(t.events)[1]).toMatchObject({ person: { chat: 's_sophia', others: 1 }, text: LATE });
+  });
+
+  it('the judge must read the second person at 0.9 or over: under it, nothing is offered', async () => {
+    for (const [p, offers] of [[0.89, 1], [0.9, 2]] as const) {
+      const t = await session({ ...TWO, alsoJudge: { pick: 's_leo', p } });
+      await t.s.onText(say("Tell Jonas and Leo I'm running late."));
+      await t.s.onText(sendDraft(drafts(t.events)[0].id));
+      await t.clock.advance(10_000);
+      expect(drafts(t.events)).toHaveLength(offers);
+    }
+  });
+
+  it('a name without namesakes is asked as one option, with no split beside it', async () => {
+    const t = await session(TWO);
+    await t.s.onText(say("Tell Jonas and Leo I'm running late."));
+    const [asked] = t.alsoQuestions;
+    expect(Object.keys(asked)).toEqual(['also']);
+    expect(asked.also.criteria).toEqual({
+      s_leo: `The line has the same message go to ${quoted('Leo Salminen')}, on discord, too, or to a name that sounds like it.`,
+      none: 'The line has it go to nobody else in this list: it only speaks of them, or it is not clear.',
+    });
   });
 
   it('a dropped draft, or a line that takes the lens during the sent card, brings no offer', async () => {

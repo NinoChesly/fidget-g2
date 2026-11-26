@@ -5,7 +5,7 @@ import type { Bubble, Person, Pledge, ServerEvent, Source, Used } from '@fidget/
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, alsoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState, soundsLikeQuestion,
+  ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, alsoQuestion, alsoWhoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState, soundsLikeQuestion,
   nearHits, rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -89,12 +89,21 @@ function bestHit(chats: (Searched | null)[]): Searched | null {
   return best;
 }
 
+/** A choice answer's probability for each option it gives one for; none when it is no choice answer. */
+function shares(answer: unknown): Map<string, number> {
+  const out = new Map<string, number>();
+  if (choice(answer) === null) return out;
+  for (const [key, p] of Object.entries((answer as { probabilities: Record<string, unknown> }).probabilities)) if (typeof p === 'number') out.set(key, p);
+  return out;
+}
+
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
 const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null };
 
 export type TurnEnd =
-  // also: whom else the line has the same words go to, once the judge has read it; offered after this draft is sent
-  | { kind: 'draft'; id: string; person: InboxPerson; text: string; also?: Promise<InboxPerson | null> }
+  // also: whom else the line has the same words go to, once the judge has read it: the people found for the name it reads, the
+  // likeliest first (none when it reads nobody); offered after this draft is sent
+  | { kind: 'draft'; id: string; person: InboxPerson; text: string; also?: Promise<InboxPerson[]> }
   | { kind: 'answer'; person: InboxPerson | null }   // null: the answer is not about one chat
   | { kind: 'command'; command: 'scratch' | 'off_record' }
   | { kind: 'sendit' }                               // the wearer said to send the draft that waits
@@ -959,17 +968,37 @@ export class Turn {
   /**
    * A message written from the wearer's words, when the line names others besides its person and their namesakes: whom else the
    * judge reads the line as sending the same words to ("Tell Jonas and Leo I'm running late."), asked on its own while the draft
-   * waits; nobody under ALSO_BAR, or when the judge fails.
+   * waits, one option per name heard; nobody under ALSO_BAR, or when the judge fails. The people found for the name it reads come
+   * in the order of the judge's split between them, asked beside it when there are several; with no split, newest first.
    */
-  private alsoFor(person: InboxPerson): Promise<InboxPerson | null> | null {
+  private alsoFor(person: InboxPerson): Promise<InboxPerson[]> | null {
     const ring = new Set(this.namesakes(person).map((p) => p.chat));
-    const others = this.matched.filter((p) => !ring.has(p.chat));
-    if (others.length === 0) return null;
+    const names = this.byName(this.matched.filter((p) => !ring.has(p.chat)));
+    if (names.length === 0) return null;
+    const several = names.filter((people) => people.length > 1).flat();
     const state = lineState(this.line, this.deps.now(), this.deps.zone, null);
-    return kept(this.deps.jev.ask(state, { also: alsoQuestion(person.name, others) }).then(({ answers }) => {
+    const questions = { also: alsoQuestion(person.name, names), ...(several.length > 0 ? { also_who: alsoWhoQuestion(person.name, several) } : {}) };
+    return kept(this.deps.jev.ask(state, questions).then(({ answers }) => {
       const c = choice(answers.also);
-      return c && c.p >= ALSO_BAR ? others.find((p) => personKey(p) === c.choice) ?? null : null;
-    }, () => null));
+      const people = c && c.p >= ALSO_BAR ? names.find((n) => personKey(n[0]) === c.choice) : undefined;
+      if (people === undefined) return [];
+      const split = shares(answers.also_who);
+      return [...people].sort((a, b) => (split.get(personKey(b)) ?? 0) - (split.get(personKey(a)) ?? 0));
+    }, (): InboxPerson[] => []));
+  }
+
+  /** These people, newest first, as one list for each name heard: a person and the namesakes found for the same name. */
+  private byName(people: InboxPerson[]): InboxPerson[][] {
+    const names: InboxPerson[][] = [];
+    const placed = new Set<string>();
+    for (const p of people) {
+      if (placed.has(p.chat)) continue;
+      const ring = new Set(this.namesakes(p).map((x) => x.chat));
+      const same = people.filter((x) => ring.has(x.chat));
+      for (const x of same) placed.add(x.chat);
+      names.push(same);
+    }
+    return names;
   }
 
   /**
