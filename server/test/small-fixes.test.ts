@@ -2,7 +2,7 @@
 // own key that passes it, which is renewed and never told that the sample inbox is resting. And the sample's words: Sophia's
 // dinner booking gives its hour as a time of day, never a number that could be the people at the table. And a reply left to
 // him right after the wearer said something: that line reaches the reply's writer, which passes it on first unless it was
-// plainly not meant for them.
+// plainly not meant for them. And when a time is: every writer that says when gives a time today with no day.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -133,5 +133,29 @@ describe('a reply left to him right after the wearer said something', () => {
     expect(s).toContain('What the wearer said in the talk just before asking you to reply is most often what they want them to hear, even when the chat shows nothing it is about: pass it on first, in their words, then answer what is still open.');
     expect(s).toContain('Leave it out only when it was plainly not meant for them: said to someone there with the wearer, as in: Could you pass the salt?, or a remark on what is around them.');
     expect(s).not.toContain('When the wearer said something in the talk just before asking that is for them');
+  });
+});
+
+describe('when a time is, in every writer that says it', () => {
+  const TODAY = 'A time today goes with no day, only its time, as in: At 18:30, also when the message called it tomorrow the day before; but a weekday or a date that the message itself gives stays as it gives it, even when it is today.';
+  const OTHER = 'Any other day is said as it is from now, as in: Tomorrow at 18:30. Or: Yesterday at 18:30. A time that has already passed is said as when it was.';
+
+  it('an answer about one chat, a message to send and a reply give a time today with no day, any other day from now, and keep a weekday', () => {
+    for (const kind of ['ask', 'tell', 'reply'] as const) {
+      const s = systemFor(kind);
+      expect(s).toContain(TODAY);
+      expect(s).toContain(OTHER);
+      expect(s).not.toContain('Say a today, tonight or tomorrow as it is from now');
+    }
+  });
+
+  it('the summary and the inbox, which say when an older plan is, give a time today with no day too', () => {
+    for (const kind of ['summary', 'inbox'] as const) {
+      expect(systemFor(kind)).toContain('Mention an older plan only while it is still ahead, and say when it is. A time today goes with no day.');
+    }
+  });
+
+  it('the writers that say no time of a message are not told it', () => {
+    for (const kind of ['gist', 'chat', 'whisper', 'nudge', 'confirm'] as const) expect(systemFor(kind)).not.toContain('A time today goes with no day');
   });
 });
