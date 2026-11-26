@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from './engine/session';
 import { numberVar, type Env } from './env';
-import { guardedCap } from './meter';
+import { FrameGate, RenewGrace, guardedCap } from './meter';
 import { PLACE_HEADER, readPlace } from './live/place';
 import type { Connect, SocketLike, SttOptions } from './stt/scribe';
 import { anthropicClient } from './writer/claude';
@@ -37,7 +37,7 @@ const connect: Connect = async (url, headers) => {
 function sttFrom(env: Env): Omit<SttOptions, 'key' | 'keyterms'> {
   const strategy = STRATEGIES.find((s) => s === env.STT_STRATEGY) ?? 'vad';
   const model = MODELS.find((m) => m === env.STT_MODEL) ?? 'scribe_v2_realtime';
-  return { strategy, model, silenceSecs: numberVar(env.STT_SILENCE_SECS, 0.5) };
+  return { strategy, model, silenceSecs: numberVar(env.STT_SILENCE_SECS, 0.3) };
 }
 
 function toBytes(data: unknown): Uint8Array | null {
@@ -57,8 +57,15 @@ export class SessionDO extends DurableObject<Env> {
 
     const meter = env.METER.getByName('meter');
     const address = request.headers.get('CF-Connecting-IP') ?? 'local';
+    // A while after the session asks to be renewed, the socket closes: the lens is on its new one by then.
+    const grace = new RenewGrace(
+      numberVar(env.RENEW_GRACE_SECS, 45) * 1000,
+      { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
+      () => end(),
+    );
     const emit = (e: ServerEvent): void => {
       try { server.send(JSON.stringify(e)); } catch { /* the socket is gone */ }
+      grace.saw(e);
     };
     const session = new Session({
       anthropic: anthropicClient(env.ANTHROPIC_API_KEY),
@@ -71,10 +78,13 @@ export class SessionDO extends DurableObject<Env> {
       clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
       newId: () => crypto.randomUUID(),
       sampleOff: env.SAMPLE_OFF === '1' || env.SAMPLE_OFF === 'true',
-      callBudget: numberVar(env.CALL_BUDGET, 40),
+      callBudget: numberVar(env.CALL_BUDGET, 9000),
       hedgeMs: numberVar(env.HEDGE_MS, 900),
-      jevAllowed: guardedCap((tokens) => meter.jev(tokens)),
+      jevAllowed: guardedCap((tokens) => meter.jev(address, tokens)),
       audioAllowed: guardedCap((secs) => meter.audio(address, secs)),
+      claudeAllowed: guardedCap((tokens) => meter.claude(address, tokens)),
+      sampleSpent: () => meter.spent(address),
+      streamsMax: numberVar(env.CLAUDE_STREAMS_PER_SESSION, 400),
       connect,
       sttKey: env.ELEVENLABS_API_KEY,
       stt: sttFrom(env),
@@ -85,9 +95,12 @@ export class SessionDO extends DurableObject<Env> {
       place: readPlace(request.headers.get(PLACE_HEADER)),   // live-answers: set by the Worker from request.cf
     });
 
-    // Never awaited one after another: a `send` or `drop` must not wait behind a running turn.
+    // Never awaited one after another: a `send` or `drop` must not wait behind a running turn. Text frames past the socket's
+    // bound are dropped.
+    const frames = new FrameGate(numberVar(env.TEXT_FRAMES_PER_MINUTE, 120));
     server.addEventListener('message', (e: MessageEvent) => {
       if (typeof e.data === 'string') {
+        if (!frames.allow(e.data, Date.now())) return;
         session.onText(e.data).catch(() => emit({ t: 'error', kind: 'engine' }));
         return;
       }
@@ -95,9 +108,15 @@ export class SessionDO extends DurableObject<Env> {
       if (!pcm) return;
       try { session.onAudio(pcm); } catch { emit({ t: 'error', kind: 'speech' }); }
     });
+    // Once, however the socket ends: the session closes, and the meter lets go of the place the Worker held for it.
+    let ended = false;
     const end = (): void => {
+      if (ended) return;
+      ended = true;
+      grace.end();
       session.close();
       try { server.close(1000); } catch { /* already closed */ }
+      meter.closed(this.ctx.id.toString()).catch(() => { /* the meter lets an old place go by itself */ });
     };
     server.addEventListener('close', end);
     server.addEventListener('error', end);

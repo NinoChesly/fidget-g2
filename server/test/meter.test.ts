@@ -12,11 +12,11 @@ describe('MeterCore', () => {
 
   it('adds up Jev tokens for the day and stops at the cap', () => {
     const m = new MeterCore({ opensPerMinute: 60, jevPerDay: 100, audioPerAddress: 600, audioPerDay: 1000 });
-    expect(m.jev(60, '2026-11-25')).toEqual({ allowed: true, total: 60 });
-    expect(m.jev(60, '2026-11-25')).toEqual({ allowed: false, total: 120 });
-    expect(m.jev(10, '2026-11-26')).toEqual({ allowed: true, total: 10 });
+    expect(m.jev('1.2.3.4', 60, '2026-11-25')).toEqual({ allowed: true, total: 60 });
+    expect(m.jev('1.2.3.4', 60, '2026-11-25')).toEqual({ allowed: false, total: 120 });
+    expect(m.jev('1.2.3.4', 10, '2026-11-26')).toEqual({ allowed: true, total: 10 });
     m.restore('2026-11-27', 95);
-    expect(m.jev(10, '2026-11-27')).toEqual({ allowed: false, total: 105 });
+    expect(m.jev('1.2.3.4', 10, '2026-11-27')).toEqual({ allowed: false, total: 105 });
   });
 
   it('adds up the sample inbox\'s seconds of audio for each address and for the day, and stops at either cap', () => {
