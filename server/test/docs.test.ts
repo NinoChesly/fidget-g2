@@ -232,7 +232,7 @@ describe('the docs', () => {
     for (const words of ['Not sent${to}.', 'No ${card.name} in your chats.', 'Send it, or drop it?']) expect(lens, words).toContain(words);
   });
 
-  it('give a connection the bounds the server is set to, and the sample inbox\'s daily share per address as the server sets it', () => {
+  it('give a connection the bounds the server is set to, and the sample inbox\'s daily share per address and totals for everyone as the server sets them', () => {
     const vars = serverVars();
     const bounds = `${vars.OPEN_SESSIONS_PER_ADDRESS} sessions per address, ${vars.OPENS_PER_MINUTE} opens a minute, ${vars.TEXT_FRAMES_PER_MINUTE} typed lines a minute`;
     const requests = `${Number(vars.CLAUDE_STREAMS_PER_SESSION).toLocaleString('en-US')} writer requests a session`;
@@ -244,10 +244,9 @@ describe('the docs', () => {
     const share = `${Number(vars.JEV_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of the writer's and ${hours} hours of sound; past it the sample inbox rests for that address until the next day (UTC).`;
     expect(keeps).toContain(`The one thing it writes down is three daily totals for the sample inbox (Jev's tokens, the writer's tokens and the seconds of sound sent to speech to text). Each address has a daily share of them: ${share}`);
     expect(safety).toContain(`On the sample inbox each address has a daily share: ${share}`);
-    // The totals for everyone are set far above the shares, so only a share stops anyone.
-    for (const spend of ['JEV_SAMPLE_TOKENS', 'CLAUDE_SAMPLE_TOKENS', 'SAMPLE_AUDIO_SECS']) expect(Number(vars[`${spend}_PER_DAY`]), spend).toBeGreaterThanOrEqual(1e12);
-    for (const text of [keeps, safety]) expect(text).toContain('The totals for everyone are set far above any use.');
-    for (const path of ['README.md', 'JUDGES.md', 'docs/try-it.md', 'docs/how-it-works.md', 'docs/safety.md']) expect(doc(path), path).not.toMatch(/no daily cap|is resting|allowance is spent/);
+    const everyone = `For everyone together the day holds ${Number(vars.JEV_SAMPLE_TOKENS_PER_DAY).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_DAY).toLocaleString('en-US')} of the writer's and ${Number(vars.SAMPLE_AUDIO_SECS_PER_DAY) / 3_600} hours of sound; past that the sample inbox rests for everyone until the next day (UTC).`;
+    for (const text of [keeps, safety]) expect(text).toContain(everyone);
+    for (const path of ['README.md', 'JUDGES.md', 'docs/try-it.md', 'docs/how-it-works.md', 'docs/safety.md']) expect(doc(path), path).not.toMatch(/no daily cap|no cap|is resting|allowance is spent|far above any use/i);
   });
 
   it('give the gap between whispers, the hush after a swipe and how often the weather is asked for as the code has them', () => {

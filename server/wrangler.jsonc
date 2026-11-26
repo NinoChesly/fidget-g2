@@ -40,11 +40,11 @@
     // The sample inbox's daily caps, by address (an IPv6 address by its /64) and for everyone together: Jev's tokens, the
     // writer's tokens (an output token counted as five, as it is priced) and the seconds of sound sent to speech to text.
     // Each address has a share of the day: 5,000,000 of Jev's tokens, 5,000,000 of the writer's and three hours of sound.
-    // The totals for everyone are set far above any use, so the meter only counts them. Past a cap, the session ends as the
-    // sample inbox resting.
+    // Everyone together has 25,000,000 of Jev's tokens, 25,000,000 of the writer's and 100 hours of sound a day. Past a share
+    // the session ends as the sample inbox resting for that address; past a total, for everyone, until the next UTC day.
     "JEV_SAMPLE_TOKENS_PER_ADDRESS": "5000000",
-    "JEV_SAMPLE_TOKENS_PER_DAY": "1000000000000",
-    "CLAUDE_SAMPLE_TOKENS_PER_DAY": "1000000000000",
+    "JEV_SAMPLE_TOKENS_PER_DAY": "25000000",
+    "CLAUDE_SAMPLE_TOKENS_PER_DAY": "25000000",
     "CLAUDE_SAMPLE_TOKENS_PER_ADDRESS": "5000000",
     // The most writer requests one session may start, hedges included, in either mode: far above what a sample session uses
     // (the bench's most was 11). Past it, a sample session ends as the sample inbox resting. On the wearer's own key each new
@@ -59,7 +59,7 @@
     // renews keeps no session for ever.
     "RENEW_GRACE_SECS": "45",
     "SAMPLE_AUDIO_SECS_PER_ADDRESS": "10800",
-    "SAMPLE_AUDIO_SECS_PER_DAY": "1000000000000",
+    "SAMPLE_AUDIO_SECS_PER_DAY": "360000",
     "STT_STRATEGY": "vad",
     "STT_MODEL": "scribe_v2_realtime",
     "STT_SILENCE_SECS": "0.3",
