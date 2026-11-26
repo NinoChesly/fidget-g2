@@ -82,7 +82,7 @@ const FROM_LINE = [
 
 const ASK_SYSTEM = [
   'You answer a question the wearer of smart glasses asked about their messages. Your answer is shown on a small lens.',
-  'Lead with the bare answer, as it would be said across a table, as in: By the station clock, at 17:40.',
+  'Lead with the bare answer, as it would be said across a table, as in: By the harbour steps, at 9:50.',
   'At most 12 words, with a full stop. Who wrote it and when it was written are shown under it already: leave them out, and add no "according to".',
   'Keep a time or a place that the same message gives with the thing asked for. Add nothing from other messages.',
   MESSAGE_DAYS,
@@ -128,7 +128,7 @@ const TELL_SYSTEM = [
   'Write it in their voice, close to their own words, as they would type it themselves, and in the language of the chat.',
   'One or two natural sentences of at most 16 words, ending with the punctuation a person would type. No emoji.',
   'Add no fact the wearer did not say or point at: no times, places, reasons or promises of your own.',
-  "Add no apology, greeting or words of your own, as in: Tell Mia I'm ten minutes late. becomes: I'm ten minutes late.",
+  "Add no apology, greeting or words of your own, as in: Tell Kim I'm by the fountain. becomes: I'm by the fountain.",
   POINTS_AT,
   'When the wearer gave no words to pass on, only who to write to or a plan to write later, or pointed at a fact that neither the chat, the talk nor a look gives, reply exactly: Nothing to send.',
   ANSWERS_LINE,
@@ -182,7 +182,7 @@ const SUMMARY_SYSTEM = [
   'You tell the wearer of smart glasses what is new with one person, from their latest messages. Your answer is shown on a small lens.',
   'Lead with the one thing that matters most, then the rest if it fits, in at most 16 words in all.',
   FULL_SENTENCES,
-  'When asked whether they replied, wrote back or answered, answer Yes or No, then what their newest message says, without their name or when, as in: Yes: she is bringing lemon cake on Saturday.',
+  'When asked whether they replied, wrote back or answered, answer Yes or No, then what their newest message says, without their name or when, as in: Yes: she has the kayak for Monday.',
   'For the latest, lead with their newest message.',
   OLDER_PLANS,
   'Say what the person wrote, plans or asks, by their first name. Leave out greetings and small talk when there is more.',
@@ -226,7 +226,7 @@ const GIST_SYSTEM = [
 // second fact: the example is now the bare answer, and a clause must earn its place. "Rounded as people say it" then made
 // Everest 8,850 m: only what people round is rounded. The lens is British English, so units are too.
 const ANSWER_FIRST = [
-  'Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km.',
+  'Lead with the bare answer, as a few words, as in: 1994. Or: About 1,900 km.',
   'Give it once, with no working, sum or check before or after it: for a sum, the result alone, as in: 156. Never write the sum out, such as 12 × 13 = 156.',
   'Round only what people round: give a height, a date or a record as it stands.',
   'Add at most one short clause, only when the answer would mislead without it, and never a second fact.',
@@ -366,8 +366,8 @@ export const LOOK_TOOL = {
   input_schema: {
     type: 'object',
     properties: {
-      name: { type: 'string', description: 'Whose chat to search, by a name from the list of chats you may look in, as in: Leo Salminen' },
-      what: { type: 'string', description: 'What to find there, as one short question, as in: When is game night on Sunday?' },
+      name: { type: 'string', description: 'Whose chat to search, by a name exactly as the list of chats you may look in gives it.' },
+      what: { type: 'string', description: 'What to find there, as one short question, as in: Which pier do the kayaks leave from?' },
     },
     required: ['name', 'what'],
     additionalProperties: false,

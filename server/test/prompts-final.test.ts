@@ -108,7 +108,7 @@ describe('an answer of his own comes once, with no working', () => {
   it('is told to the whisper and to a question about anything, right after the bare answer comes first', () => {
     for (const kind of ['chat', 'whisper'] as const) {
       const s = systemFor(kind);
-      expect(s).toContain(`Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km. ${ONCE} Round only what people round`);
+      expect(s).toContain(`Lead with the bare answer, as a few words, as in: 1994. Or: About 1,900 km. ${ONCE} Round only what people round`);
     }
   });
 

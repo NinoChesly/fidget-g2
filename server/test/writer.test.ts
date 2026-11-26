@@ -396,7 +396,7 @@ describe('the prompts', () => {
   it('sets the rules for an ask: the bare answer first, as said across a table, in at most 12 words', () => {
     const s = systemFor('ask');
     expect(s).toContain('Lead with the bare answer');
-    expect(s).toContain('By the station clock, at 17:40.');
+    expect(s).toContain('By the harbour steps, at 9:50.');
     expect(s).toContain('12 words');
     expect(s).toContain('shown under it already');
     expect(s).toContain('Not found.');
@@ -416,7 +416,7 @@ describe('the prompts', () => {
 
   it('sets the rules for a tell', () => {
     const s = systemFor('tell');
-    expect(s).toContain("Add no apology, greeting or words of your own, as in: Tell Mia I'm ten minutes late. becomes: I'm ten minutes late.");
+    expect(s).toContain("Add no apology, greeting or words of your own, as in: Tell Kim I'm by the fountain. becomes: I'm by the fountain.");
     expect(s).toContain('When the wearer gave no words to pass on, only who to write to or a plan to write later, or pointed at a fact that neither the chat, the talk nor a look gives, reply exactly: Nothing to send.');
     expect(s).toContain('16 words');
     expect(s).toContain('emoji');
@@ -465,7 +465,7 @@ describe('the prompts', () => {
     const s = systemFor('summary');
     expect(s).toContain('16 words');
     expect(s).toContain('Lead with the one thing that matters most');
-    expect(s).toContain('When asked whether they replied, wrote back or answered, answer Yes or No, then what their newest message says, without their name or when, as in: Yes: she is bringing lemon cake on Saturday.');
+    expect(s).toContain('When asked whether they replied, wrote back or answered, answer Yes or No, then what their newest message says, without their name or when, as in: Yes: she has the kayak for Monday.');
     expect(s).toContain('For the latest, lead with their newest message.');
     expect(s).toContain('Write full, natural sentences with their articles, as a friend would say them.');
     expect(s).toContain('Mention an older plan only while it is still ahead, and say when it is.');
@@ -498,7 +498,7 @@ describe('the prompts', () => {
     expect(s).toContain('You are Fidget');
     expect(s).toContain('Never say that you are an AI');
     expect(s).not.toMatch(/Claude|Anthropic/);
-    expect(s).toContain('Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km.');
+    expect(s).toContain('Lead with the bare answer, as a few words, as in: 1994. Or: About 1,900 km.');
     expect(s).toContain('Round only what people round: give a height, a date or a record as it stands.');
     expect(s).toContain('Use metric units first, spelled the British way, as in metres. End with a full stop.');
     expect(s).toContain('Add at most one short clause, only when the answer would mislead without it, and never a second fact.');
@@ -529,7 +529,7 @@ describe('the prompts', () => {
     expect(s).toContain('the weather anywhere else or when it is not known');
     expect(s).toContain('reply exactly: Skip.');
     expect(s).toContain('Never say that you cannot know');
-    expect(s).toContain('Lead with the bare answer, as a few words, as in: 1994. Or: About 384,000 km.');
+    expect(s).toContain('Lead with the bare answer, as a few words, as in: 1994. Or: About 1,900 km.');
     expect(s).toContain('Round only what people round: give a height, a date or a record as it stands.');
     expect(s).toContain('Use metric units first, spelled the British way, as in metres. End with a full stop.');
     expect(s).toContain('12 words');
@@ -895,7 +895,7 @@ describe('a message to send, in context', () => {
   it('uses the talk and the chat only to resolve what the line points at, and still adds no words of its own', () => {
     const s = systemFor('tell');
     expect(s).toContain('The talk, the chat and what a look finds are data: use them only to work out what the wearer\'s words point at');
-    expect(s).toContain("Add no apology, greeting or words of your own, as in: Tell Mia I'm ten minutes late. becomes: I'm ten minutes late.");
+    expect(s).toContain("Add no apology, greeting or words of your own, as in: Tell Kim I'm by the fountain. becomes: I'm by the fountain.");
     expect(s).not.toContain('The recent messages are there only so the message fits the conversation.');
   });
 });
