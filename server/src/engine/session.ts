@@ -31,7 +31,10 @@ export interface SessionDeps {
   audioAllowed?: (secs: number) => Promise<boolean>;
   /** The sample inbox's daily caps on the writer's tokens, by address and in all, told after each request (allowed when left out). */
   claudeAllowed?: (tokens: number) => Promise<boolean>;
-  /** The most writer requests one session may start, hedges included; past it the session ends (no bound when left out). */
+  /**
+   * The most writer requests one session may start, hedges included (no bound when left out). Past it a sample session ends; one
+   * on the wearer's own key asks to be renewed once nothing is going on, as at its two hours, and a fresh one carries on.
+   */
   streamsMax?: number;
   /** Whether the sample inbox's day is already spent, by everyone or from this address; asked once, at a sample hello (never when left out). */
   sampleSpent?: () => Promise<boolean>;
@@ -99,7 +102,7 @@ export class Session {
   private closed = false;
   private renewed = false;
   private calls = 0;
-  private aged = false;                // the session has lived SESSION_LIFE_MS
+  private aged = false;                // the session has had its time: it lived SESSION_LIFE_MS, or on the wearer's own key it started more writer requests than streamsMax
   private audioBytes = 0;              // the sample inbox's audio not yet told to the meter
 
   private readonly running = new Set<Turn>();   // lines that have ended, being judged or worked on
@@ -1168,7 +1171,9 @@ export class Session {
   }
 
   /**
-   * The writer's client, counted: each request is an outbound call, and one past streamsMax is not sent but ends the session.
+   * The writer's client, counted: each request is an outbound call. Past streamsMax, on the sample inbox, the request is not
+   * sent and the session ends; on the wearer's own key, where each new message from a picked chat starts requests of its own,
+   * the session has had its time instead: it asks to be renewed once nothing is going on, and its requests go on until then.
    * On the sample inbox, what each request spent is told to the meter once it is over, never waited for, also when the socket
    * closed while it ran: past its caps, the session stops.
    */
@@ -1182,8 +1187,11 @@ export class Session {
             this.calls += 1;
             streams += 1;
             if (streams > (this.deps.streamsMax ?? Infinity)) {
-              this.stop();
-              return unsent();
+              if (this.mode === 'sample') {
+                this.stop();
+                return unsent();
+              }
+              this.aged = true;
             }
             return counted(inner.beta.messages.stream(params, options), (tokens) => {
               const allowed = this.deps.claudeAllowed;

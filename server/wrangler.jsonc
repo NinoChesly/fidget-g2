@@ -41,8 +41,10 @@
     // resting.
     "CLAUDE_SAMPLE_TOKENS_PER_DAY": "25000000",
     "CLAUDE_SAMPLE_TOKENS_PER_ADDRESS": "5000000",
-    // The most writer requests one session may start, hedges included, in either mode: far above what a session uses.
-    // Past it, the session ends as the sample inbox resting.
+    // The most writer requests one session may start, hedges included, in either mode: far above what a sample session uses
+    // (the bench's most was 11). Past it, a sample session ends as the sample inbox resting. On the wearer's own key each new
+    // message from a picked chat starts two or three requests, so a busy inbox can reach it: past it, that session asks to be
+    // renewed once nothing is going on, as at its two hours, and the wearer sees nothing of it.
     "CLAUDE_STREAMS_PER_SESSION": "400",
     // The most text frames one socket may send in any minute, in either mode: far above what a lens sends. The rest are
     // dropped, except the frames that say whose voice the audio is in, which are never dropped.
