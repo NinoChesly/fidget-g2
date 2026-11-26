@@ -1,6 +1,7 @@
-// Promises: one said again shows nothing, whatever comes first of its words and the judge's reading; a held-back card comes up
-// once; a message is read for one with what it answers; the hour people mean; the judge's question; and his own suggestion for a
-// new message is not in the way of one, though it is of a whisper.
+// Promises: one said again shows nothing when overheard, whatever comes first of its words and the judge's reading, and asked for
+// brings up the open one it repeats; a promise's own dismiss says it is one; a held-back card comes up once; a message is read for
+// one with what it answers; the hour people mean; the judge's question; and his own suggestion for a new message is not in the way
+// of one, though it is of a whisper.
 
 import { describe, expect, it } from 'vitest';
 import type { Pledge, ServerEvent } from '@fidget/shared';
@@ -22,6 +23,8 @@ const LEO = { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0
 const DECK: Pledge = { id: 'p0', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: LEO, due: null, at: '2026-11-24T17:00:00+02:00', from: 'talk' };
 const OVERHEARD = { for_fidget: 0.1, verb: 'none' as const, person: 'none', pledge: 0.9 };
 const SAID = 'Right, the deck goes to Leo before Friday then.';
+const BY_NAME = { for_fidget: 0.9, verb: 'none' as const, person: 'none', named: 0.95, pledge: 0.95 };
+const BY_NAME_LINE = 'Fidget, remind me to send Leo the deck by Friday.';
 
 /** A judge whose answers come from a script; its reading of whether a promise is an open one again waits for let(), or fails. */
 function judge(script: JevScript, again: 'now' | 'held' | 'fails' = 'now'): Jev & { let(): void; againAsked(): number } {
@@ -102,15 +105,43 @@ describe('a promise said again', () => {
     expect(r.events).toEqual([]);
   });
 
-  it('asked for by name, it closes his card and shows nothing more', async () => {
+  it('held, his card answers with the open promise it repeats: its own words, then that promise, which keeps its id', async () => {
     const writer = stepped('Send Leo', { ok: true, text: THREE('Send Leo the deck before Friday.', 'Leo', 'none') });
     const r = rig({ jev: judge({ judge: OVERHEARD, again: { [DECK.text]: 0.9 } }), writer, open: [DECK] });
     const end = new Turn(r.deps, start({ held: true })).final(SAID);
     await flush();
     writer.finish();
-    await end;
-    expect(kinds(r.events)).toEqual(['catch', 'heard', 'step', 'dismiss']);   // the step: finding Leo, whom the line names
-    expect(r.events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+    expect(await end).toEqual({ kind: 'pledge' });
+    expect(kinds(r.events)).toEqual(['catch', 'heard', 'step', 'pledging', 'words', 'pledge']);   // the step: finding Leo, whom the line names
+    expect(r.events.slice(-2)).toEqual([{ t: 'words', text: DECK.text }, { t: 'pledge', pledge: DECK, quiet: false }]);
+  });
+
+  it('spoken to him by name, the same: he answers with the open promise, and nothing of the new one shows', async () => {
+    const writer = stepped('Send Leo', { ok: true, text: THREE('Send Leo the deck by Friday.', 'Leo', 'none') });
+    const r = rig({ jev: judge({ judge: BY_NAME, again: { [DECK.text]: 0.9 } }), writer, open: [DECK] });
+    const end = new Turn(r.deps, start()).final(BY_NAME_LINE);
+    await flush();
+    writer.finish();
+    expect(await end).toEqual({ kind: 'pledge' });
+    expect(r.events).toEqual([
+      { t: 'pledging', said: 'Remind me to send Leo the deck by Friday.' }, { t: 'words', text: DECK.text },
+      { t: 'pledge', pledge: DECK, quiet: false },
+    ]);
+  });
+
+  it('by name, with the reading later than 400 ms after its first words: the words that went out give way to the open promise\'s own', async () => {
+    const jev = judge({ judge: BY_NAME, again: { [DECK.text]: 0.9 } }, 'held');
+    const writer = stepped('Send Leo', { ok: true, text: THREE('Send Leo the deck by Friday.', 'Leo', 'none') });
+    const r = rig({ jev, writer, open: [DECK] });
+    const end = new Turn(r.deps, start()).final(BY_NAME_LINE);
+    await flush();
+    await r.clock.advance(400);
+    writer.finish();
+    await flush();
+    jev.let();
+    expect(await end).toEqual({ kind: 'pledge' });
+    expect(kinds(r.events)).toEqual(['pledging', 'words', 'words', 'words', 'pledge']);
+    expect(r.events.slice(-2)).toEqual([{ t: 'words', text: DECK.text }, { t: 'pledge', pledge: DECK, quiet: false }]);
   });
 
   it('a reading later than 400 ms after its first words lets them go: one read as said again in time is closed after them, by a dismiss that says it is the promise\'s', async () => {
@@ -138,6 +169,32 @@ describe('a promise said again', () => {
     writer.finish();
     expect(await end).toEqual({ kind: 'pledge' });
     expect(kinds(r.events)).toEqual(['pledging', 'words', 'words', 'pledge']);
+  });
+});
+
+describe('a promise said again and asked for, in a session', () => {
+  it('his card brings up the open promise, which the session holds once: "What do I owe?" is told it once', async () => {
+    const clock = fakeClock(NOW);
+    const { events, emit } = recorder();
+    const script: JevScript = { judge: BY_NAME, again: { [DECK.text]: 0.9 } };
+    const anthropic = fakeAnthropic([{ words: ['Send Leo', THREE('Send Leo the deck by Friday.', 'Leo', 'none')] }, { words: ['You owe Leo the deck by Friday.'] }]);
+    let n = 0;
+    const deps: SessionDeps = {
+      anthropic, jevKey: 'jk_test', fetch: jevFetch(script), emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+      newId: () => `d${++n}`, sampleOff: false, callBudget: 1000, hedgeMs: 60_000, jevAllowed: async () => true, earlyCatch: false,
+      makeInbox: () => recordingInbox(clock.now),
+      connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+    };
+    const session = new Session(deps);
+    await session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: ZONE, picked: [] }));
+    await session.onText(JSON.stringify({ t: 'pledges', open: [DECK] }));
+    await session.onText(JSON.stringify({ t: 'say', text: BY_NAME_LINE, heard: true, who: 'self' }));
+    expect(events.filter((e) => e.t === 'pledge')).toEqual([{ t: 'pledge', pledge: DECK, quiet: false }]);
+    await clock.advance(20_000);
+    script.judge = { for_fidget: 0.9, verb: 'ask', person: 'none', about: 'promises' };
+    await session.onText(JSON.stringify({ t: 'say', text: 'What do I owe?' }));
+    const asked = ((anthropic.calls[1].messages as { content: string }[])[0]).content;
+    expect(asked.split(`«${DECK.text}»`).length - 1).toBe(1);
   });
 });
 

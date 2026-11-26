@@ -674,11 +674,13 @@ export class Session {
   }
 
   /**
-   * A promise kept, held at once so the same one is not kept twice before the phone's list comes back, the newest 50 at most.
-   * shown: how its card is on the lens, or null when it has none.
+   * A promise kept, held at once so the same one is not kept twice before the phone's list comes back, the newest 50 at most. An
+   * open one brought up again (asked for once more) keeps its place. shown: how its card is on the lens, or null when it has none.
    */
   private kept(pledge: Pledge, shown: 'whisper' | 'answer' | null): void {
-    this.open = [...this.open, pledge].slice(-OPEN_MAX);
+    this.open = this.open.some((p) => p.id === pledge.id)
+      ? this.open.map((p) => (p.id === pledge.id ? pledge : p))
+      : [...this.open, pledge].slice(-OPEN_MAX);
     if (shown) this.show(shown, [pledge.text]);
   }
 

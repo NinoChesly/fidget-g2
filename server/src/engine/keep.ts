@@ -55,12 +55,16 @@ export function againOf(d: Pick<KeepDeps, 'jev' | 'now' | 'zone'>, open: Pledge[
   );
 }
 
+/** A promise read from the writer's lines: a new one to keep, or (again) the open one the judge read it as, said again. */
+export interface Made { pledge: Pledge; again: boolean }
+
 /**
- * The writer's four lines as a promise to keep, or null: when they parse badly, when whose it is, as the writer read it, does not
- * fit who said it (another voice's or another person's message can only be owed to the wearer), and when an open promise the same
- * way round and with the same person is one the judge read it as again. A judge that failed, or had not answered, keeps it.
+ * The writer's four lines as a promise to keep, or null: when they parse badly, and when whose it is, as the writer read it, does
+ * not fit who said it (another voice's or another person's message can only be owed to the wearer). When an open promise the same
+ * way round and with the same person is one the judge read it as again, that open promise comes back, as said again (the newest,
+ * when the judge read it as several). A judge that failed, or had not answered, keeps it as a new one.
  */
-export async function makePledge(d: KeepDeps, raw: string, src: Source, again: Again): Promise<Pledge | null> {
+export async function makePledge(d: KeepDeps, raw: string, src: Source, again: Again): Promise<Made | null> {
   const r = readPledge(raw, d.now(), d.zone);
   if (!r) return null;
   const owed = r.owed === 'wearer';   // the writer's own line, never the first word of the promise (last-rules)
@@ -73,9 +77,10 @@ export async function makePledge(d: KeepDeps, raw: string, src: Source, again: A
     at: zoneIso(src.at.getTime(), d.zone), from: src.from,
   };
   const sides = d.open().filter((o) => sameSides(pledge, o));
-  if (sides.length === 0) return pledge;
+  if (sides.length === 0) return { pledge, again: false };
   const same = await again;
-  return same !== null && sides.some((o) => same.has(o.id)) ? null : pledge;
+  const repeated = same === null ? undefined : sides.filter((o) => same.has(o.id)).at(-1);
+  return repeated ? { pledge: repeated, again: true } : { pledge, again: false };
 }
 
 /** The chat's newest messages before a message read for a promise, given to its writer to read it by: a resource bound. */
@@ -103,7 +108,8 @@ export async function pledgeInMessage(d: KeepDeps, m: ReadMessage, signal?: Abor
     ...(chat.length > 0 ? { chat } : {}), ...(m.answers ? { answers: promptOf(m.answers) } : {}),
   }, () => {}, signal);
   if (!result.ok) return null;
-  return makePledge(d, result.text, { from: m.from, wearer: m.from === 'sent', other: m.other, at: m.at }, again);
+  const made = await makePledge(d, result.text, { from: m.from, wearer: m.from === 'sent', other: m.other, at: m.at }, again);
+  return made && !made.again ? made.pledge : null;   // one said again is kept already
 }
 
 function promptOf(m: { from: string; text: string; at: string; mine: boolean }): PromptMessage {

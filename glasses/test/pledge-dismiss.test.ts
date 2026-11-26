@@ -1,6 +1,6 @@
 // A promise the server drops while its card is still being written: the lens goes dark at once and keeps nothing of it. The
 // server's dismiss says it is the promise's own (pledge): another line's dismiss, a whisper's whose card the promise took, leaves
-// the promise card be.
+// the promise card be. A promise said again and asked for comes back as the open one it repeats.
 
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Person, Pledge, ServerEvent } from '@fidget/shared';
@@ -113,6 +113,26 @@ describe('a promise dropped while its card is written', () => {
     h.c.event({ t: 'whisper', asked: 'How far away is the moon?' });
     h.c.event({ t: 'words', text: 'About 384,400 km.' });
     expect(h.card()).toMatchObject({ k: 'whisper', text: 'About 384,400 km.', state: 'writing' });
+  });
+});
+
+describe('a promise said again and asked for', () => {
+  const open: Pledge = { id: 'p0', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: null, due: '2026-11-27T09:00:00+02:00', at: '2026-11-25T11:00:00+02:00', from: 'talk' };
+
+  it('comes back whole on his card as the open one it repeats: one place on the phone, marked asked, and nothing new in today\'s trail', async () => {
+    const h = await ready();
+    h.c.event({ t: 'pledging', said: "I'll send Leo the deck by Friday." });
+    h.c.event({ t: 'words', text: open.text });
+    h.c.event({ t: 'pledge', pledge: open, quiet: true });
+    h.clock.advance(60_000);
+    // The server's events for "Fidget, remind me to send Leo the deck by Friday.": the open promise's words, then that promise.
+    h.c.event({ t: 'pledging', said: 'Remind me to send Leo the deck by Friday.' });
+    h.c.event({ t: 'words', text: open.text });
+    h.c.event({ t: 'pledge', pledge: open, quiet: false });
+    expect(h.card()).toMatchObject({ k: 'pledge', state: 'whole', id: 'p0', text: open.text, due: open.due, asked: true });
+    expect(pledgesKept(h)).toEqual([open]);
+    expect(h.phone().trail.filter((t) => t.kind === 'pledge')).toHaveLength(1);
+    expect(JSON.parse(h.store.get('fidget.asked') ?? '[]')).toEqual(['p0']);
   });
 });
 
