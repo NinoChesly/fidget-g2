@@ -70,13 +70,14 @@ type Tours = Pick<NonNullable<Parameters<typeof createRenderer>[3]>, 'yard' | 'b
  * The renderer, writing straight to the bridge, or through the lane when the address asks for it (?lane=1), and what it
  * writes through, which the splash writes through too. The stage's letters' clock stops while the lane carries another
  * write, and the stage looks again each time a write has landed, so a card counts as shown only once the glass shows it.
+ * The renderer runs on the app's clock, so a dark lens's wait before its first write ends when a stalled page is poked.
  */
 function lensFor(bridge: Bridge, clock: Clock, stage: () => ReturnType<typeof createStage>, tours: Tours = {}): { renderer: ReturnType<typeof createRenderer>; writer: Writer } {
   const freeze = (on: boolean) => stage().freeze(on);
   const landed = () => stage().landed();
-  if (new URLSearchParams(location.search).get('lane') !== '1') return { renderer: createRenderer(bridge, art, pretextMeasure, { now: clock.now, freeze, landed, ...tours }), writer: bridge };
+  if (new URLSearchParams(location.search).get('lane') !== '1') return { renderer: createRenderer(bridge, art, pretextMeasure, { clock, freeze, landed, ...tours }), writer: bridge };
   const lane: Writer & LaneNotes = createLane(bridge, clock, (line) => console.log(line));
-  return { renderer: createRenderer(lane, art, pretextMeasure, { notes: lane, now: clock.now, freeze, landed, ...tours }), writer: lane };
+  return { renderer: createRenderer(lane, art, pretextMeasure, { notes: lane, clock, freeze, landed, ...tours }), writer: lane };
 }
 
 /** The gallery: only the bridge, the renderer and the stage, playing the cards of the `gallery` script, or one part of it (?gallery=reads). */

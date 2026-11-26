@@ -494,6 +494,15 @@ interface Glass {
 
 const NO_NOTES: LaneNotes = { drop: () => undefined, heldRedraw: () => undefined };
 
+/** The page's own time and timers, for a renderer given no clock. */
+const PAGE_CLOCK: Pick<Clock, 'now' | 'after'> = {
+  now: () => Date.now(),
+  after(ms, fn) {
+    const timer = setTimeout(fn, ms);
+    return () => clearTimeout(timer);
+  },
+};
+
 /** How many pages the glasses may refuse in a row before the renderer waits for the next card. */
 const PAGE_TRIES = 3;
 
@@ -513,15 +522,13 @@ export function createRenderer(
   // letters' clock stops for it and the letters go on at their pace instead of jumping
   // landed: told after each write has landed, so whoever waits for the glass to show a card can look again
   // yard and boxes: the tour's yard pictures and its speech box's two places
-  // after: the timer a dark lens waits on before its first write; setTimeout when left out
-  opts: { notes?: LaneNotes; now?: () => number; after?: Clock['after']; freeze?: (on: boolean) => void; landed?: () => void; yard?: Pick<Yard, 'ready' | 'png'>; boxes?: Record<'stage' | 'corner', Place> } = {},
+  // clock: the renderer's time, and what a dark lens's wait before its first write runs on: the app's clock, so a poke
+  // after a stall wakes the wait; the page's own clock when left out
+  opts: { notes?: LaneNotes; clock?: Pick<Clock, 'now' | 'after'>; freeze?: (on: boolean) => void; landed?: () => void; yard?: Pick<Yard, 'ready' | 'png'>; boxes?: Record<'stage' | 'corner', Place> } = {},
 ): { show(screen: Screen): Promise<void>; reset(): void; hold(on: boolean): void; meter(frame: string | null): void; caughtUp(): boolean; tour(look: TourLook | null): void } {
   const notes = opts.notes ?? NO_NOTES;
-  const now = opts.now ?? (() => Date.now());
-  const after: Clock['after'] = opts.after ?? ((ms, fn) => {
-    const timer = setTimeout(fn, ms);
-    return () => clearTimeout(timer);
-  });
+  const clock = opts.clock ?? PAGE_CLOCK;
+  const now = clock.now;
   let glass: Glass | null = null;
   let want: Want | null = null;
   let held = false;
@@ -541,7 +548,7 @@ export function createRenderer(
   let poseStale = false;   // Fidget still wears the pose of the card before this turn: his first new pose may go early   // the write that went last was letters of the words being typed
   let grace: { since: number; cancel: () => void } | null = null;   // his old words, still up for a moment over a question with nothing heard yet
   let look: TourLook | null = null;   // the tour's box and yard, over whatever the stage wants
-  let settling = false;   // a dark lens waits out its moment before the lane starts
+  let burst = false;   // a dark lens waits out the rest of a burst of cards before the lane starts
 
   const picture = async (name: Picture, key: string, stands: YardFrame | null): Promise<Uint8Array> => {
     if (name === 'fidget' && key.startsWith('yard ')) {
@@ -848,15 +855,15 @@ export function createRenderer(
 
   /**
    * Starts the lane once what is being said in this moment has been said: a hold and its card are one change, not two.
-   * A dark lens with nothing on its way there waits SETTLE ms first, for the rest of a burst of cards.
+   * A dark lens with nothing on its way there waits SETTLE ms of the clock first, for the rest of a burst of cards.
    */
   function kick(): Promise<void> {
     const settled = new Promise<void>((resolve) => idle.push(resolve));
-    if (settling) return settled;
+    if (burst) return settled;
     if (!running && dark()) {
-      settling = true;
-      after(SETTLE, () => {
-        settling = false;
+      burst = true;
+      clock.after(SETTLE, () => {
+        burst = false;
         void pump();
       });
       return settled;

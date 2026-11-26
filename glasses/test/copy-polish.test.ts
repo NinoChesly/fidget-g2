@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Person, Pledge } from '@fidget/shared';
+import { createClock } from '../src/clock';
 import { createController } from '../src/controller';
 import { mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
 import { createRenderer, pretextMeasure, wordsShown } from '../src/renderer';
@@ -244,7 +245,7 @@ describe('a dark lens and a burst of cards', () => {
         await wait();
       },
     };
-    const renderer = createRenderer(writer, art, pretextMeasure, { after: clock.after, now: clock.now });
+    const renderer = createRenderer(writer, art, pretextMeasure, { clock });
     const hold = () => void (gate = new Promise<void>((resolve) => (open = resolve)));
     const release = () => {
       gate = null;
@@ -328,7 +329,7 @@ describe('a dark lens and a burst of cards', () => {
       },
     };
     let stage: ReturnType<typeof createStage> | null = null;
-    const renderer = createRenderer(lane, art, pretextMeasure, { after: clock.after, now: clock.now, freeze: (on) => stage?.freeze(on), landed: () => stage?.landed() });
+    const renderer = createRenderer(lane, art, pretextMeasure, { clock, freeze: (on) => stage?.freeze(on), landed: () => stage?.landed() });
     stage = createStage({
       show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, LENS_AT), motion: motionFor, frames: () => 2,
       visible: (full) => wordsShown(pretextMeasure, full), caughtUp: renderer.caughtUp,
@@ -352,6 +353,74 @@ describe('a dark lens and a burst of cards', () => {
     const first = writes[0].split(' ');
     expect(first[1]).toBe('page');
     expect(first[0]).toBe(`${from + 25}-${from + 190}`);
+  });
+});
+
+describe("a dark lens's wait, on the app's clock", () => {
+  afterEach(() => vi.useRealTimers());
+  const flush = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  };
+  const incoming: Card = { k: 'incoming', person: MIA, message: { from: 'Mia Korhonen', mine: false, at: '2026-11-25T14:58:00Z', text: 'Are you on your way?' }, gist: null };
+  const whisper: Card = { k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' };
+
+  /**
+   * The lens as main.ts puts it together: the app's own clock, the stage, and a renderer given that clock. The dark page
+   * lands while the page's timers run; from then on they stall, as in a hidden or throttled page. Time still moves, and
+   * what comes from the glasses or the server pokes the clock (`poke`), as main.ts does.
+   */
+  async function stalledLens() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(new Date('2026-11-25T15:00:00Z'));
+    const clock = createClock();
+    const writes: string[] = [];
+    const writer = {
+      page: async (_p: Page) => void writes.push('page'),
+      text: async (_id: number, name: string) => void writes.push(name),
+      picture: async (_id: number, name: string) => void writes.push(name),
+    };
+    let stage: ReturnType<typeof createStage> | null = null;
+    const renderer = createRenderer(writer, art, pretextMeasure, { clock, freeze: (on) => stage?.freeze(on), landed: () => stage?.landed() });
+    stage = createStage({
+      show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, LENS_AT), motion: motionFor, frames: () => 2,
+      visible: (full) => wordsShown(pretextMeasure, full), caughtUp: renderer.caughtUp,
+    });
+    stage.set({ k: 'dark' });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect([writes, renderer.caughtUp()]).toEqual([['page'], true]);
+    writes.length = 0;
+    const poke = async (ms: number) => {
+      vi.setSystemTime(Date.now() + ms);
+      clock.poke();
+      await flush();
+    };
+    return { stage, renderer, writes, poke, clock };
+  }
+
+  it('lights up for a whisper or a new message at the first poke 25 ms on, with the timers stalled', async () => {
+    for (const [card, first] of [[whisper, 'title'], [incoming, 'page']] as const) {
+      const l = await stalledLens();
+      await l.poke(0);
+      l.stage.set(card);
+      await flush();
+      await l.poke(10);
+      expect(l.writes).toEqual([]);
+      await l.poke(20);
+      expect(l.writes[0]).toBe(first);
+      vi.useRealTimers();
+    }
+  });
+
+  it("answers a finger held on a dark lens at the first poke 25 ms on, with the timers stalled: the meter's dots", async () => {
+    const l = await stalledLens();
+    await l.poke(0);
+    l.stage.hold(true);
+    l.renderer.hold(true);
+    l.renderer.meter('11111');
+    await flush();
+    expect(l.writes).toEqual([]);
+    await l.poke(30);
+    expect(l.writes[0]).toBe('meter');
   });
 });
 

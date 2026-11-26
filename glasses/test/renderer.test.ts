@@ -1561,7 +1561,7 @@ describe('the stage and the renderer together', () => {
   it('sends no Fidget frame between the first and the last letter of an answer written in pieces after a hold, even when the letters catch up with the words', async () => {
     const r = recorder();
     const clock = fakeClock();
-    const renderer = createRenderer(r.bridge, art, measure, { after: clock.after, freeze: (on) => stage.freeze(on) });
+    const renderer = createRenderer(r.bridge, art, measure, { clock, freeze: (on) => stage.freeze(on) });
     const at = { now: new Date('2026-11-25T12:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
     const stage = createStage({ show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2 });
     const settle = async (ms: number) => {
@@ -1609,7 +1609,7 @@ describe('the stage and the renderer together', () => {
     function together() {
       const r = recorder();
       const clock = fakeClock();
-      const renderer = createRenderer(r.bridge, art, measure, { after: clock.after, freeze: (on) => stage.freeze(on) });
+      const renderer = createRenderer(r.bridge, art, measure, { clock, freeze: (on) => stage.freeze(on) });
       const at = { now: new Date('2026-11-25T12:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
       const stage = createStage({ show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2 });
       const settle = async (ms: number) => {
@@ -1724,7 +1724,7 @@ describe('the stage and the renderer together', () => {
     function together() {
       const r = recorder();
       const clock = fakeClock();
-      const renderer = createRenderer(r.bridge, art, measure, { after: clock.after, freeze: (on) => stage.freeze(on) });
+      const renderer = createRenderer(r.bridge, art, measure, { clock, freeze: (on) => stage.freeze(on) });
       const at = { now: new Date('2026-11-25T12:00:00Z'), zone: 'UTC', listen: 'always' as const, record: false };
       const stage = createStage({ show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2 });
       const settle = async (ms: number) => {
@@ -1811,7 +1811,7 @@ describe('the controller, the stage and the renderer over a slow lane', () => {
       },
       picture: () => wait(112),
     };
-    const renderer = createRenderer(writer, art, measure, { after: clock.after, freeze: (on) => stage.freeze(on), landed: () => stage.landed() });
+    const renderer = createRenderer(writer, art, measure, { clock, freeze: (on) => stage.freeze(on), landed: () => stage.landed() });
     const stage = createStage({
       show: (s) => void renderer.show(s), clock, screen: (card) => screenFor(card, at), motion: motionFor, frames: () => 2,
       caughtUp: () => renderer.caughtUp(), settle: () => ctl.shown(),
