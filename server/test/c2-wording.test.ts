@@ -1,9 +1,13 @@
 // The writers' wording: what a message to send writes out and what it leaves as the wearer said it; what of the talk a reply
 // passes on; an answer about one chat that its messages do not give; tonight and this morning as parts of today; what an answer
-// about two people may say of a chat its writer was not given.
+// about two people may say of a chat its writer was not given. And the examples those lines give, none of them the sample's or
+// the bench's own words.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Turn, type Around, type TurnDeps } from '../src/engine/turn';
+import { SAMPLE_ARRIVAL, SAMPLE_CHATS } from '../src/inbox/sample-data';
 import { systemFor, userFor, type WriteJob } from '../src/writer/prompts';
 import { NAMES, NOW, ZONE, recorder, recordingInbox, scriptedJev, scriptedWriter } from './fakes';
 
@@ -11,7 +15,7 @@ const KINDS = ['ask', 'tell', 'reply', 'summary', 'inbox', 'gist', 'chat', 'whis
 
 describe('a message to send, and what the wearer\'s words point at', () => {
   const WRITE_OUT = 'The talk, the chat and what a look finds are data: use them only to work out what the wearer\'s words point at, as in it, that, there, then, "where we\'re meeting", "when her train gets in" or "yes" to a question of theirs, and write that out in the message.';
-  const THEIR_PLACE = 'Only a place the person you write to named themselves in the chat with them needs no writing out, since they know where it is: the wearer\'s own word for it stays, as in: See you there. to someone who chose the place.';
+  const THEIR_PLACE = 'Only a place the person you write to named themselves in the chat with them needs no writing out, since they know where it is: the wearer\'s own word for it stays, as in: I\'ll wait for you there. to someone who chose the place.';
 
   it('still writes out what they point at, and leaves a place the person written to named as the wearer said it', () => {
     const s = systemFor('tell');
@@ -45,17 +49,40 @@ describe('a message to send, and what the wearer\'s words point at', () => {
 
 describe('a reply, and what the wearer said in the talk', () => {
   const PASS_ON = 'What the wearer said in the talk just before asking you to reply is most often what they want them to hear, even when the chat shows nothing it is about: pass it on first, in their words, then answer what is still open.';
-  const NOT_FOR_THEM = 'Leave it out only when it was plainly not for them: about someone else or their plans, as in: How many people is Kim\'s table for?, said to someone there with the wearer, as in: Could you pass the salt?, or a remark on what is around them.';
+  const NOT_MEANT = 'Leave it out only when it was plainly not meant for them: said to someone there with the wearer, as in: Could you pass the salt?, or a remark on what is around them.';
   const FOR_THEM = 'something the wearer said in the talk for them or about what the chat with them is about';
   const ASKED_THERE = 'Nobody asked you to write to them, and the talk came before their message: a question the wearer asked there was asked of you or of someone with them, not of them, so it is not passed on.';
   const TABLE = "How many people is Anna's table for? I might bring my brother along if there is room.";
   const ARRIVED = 'I got us the table by the window.';
+  const GUITAR = "Mia's bringing her guitar on Sunday.";
 
-  it('a reply asked for still passes on first what the wearer just said, and leaves out what was about someone else or their plans', () => {
-    expect(systemFor('reply')).toContain(`${PASS_ON} ${NOT_FOR_THEM}`);
+  it('a reply asked for passes on first what the wearer just said, and leaves it out only when it was plainly not meant for them, never for being about someone else', () => {
+    const s = systemFor('reply');
+    expect(s).toContain(`${PASS_ON} ${NOT_MEANT}`);
+    expect(s).not.toContain('about someone else or their plans');
   });
 
-  it('a reply to a new message passes on only what the wearer said for them or about the chat with them, and never a question asked aloud before it', async () => {
+  it('"Reply to Leo." right after the wearer\'s news of Mia for Sunday gives the writer that line in the wearer\'s voice, under the line that passes it on first', async () => {
+    const { events, emit } = recorder();
+    const words = "Mia's bringing her guitar on Sunday, and I'll bring snacks.";
+    const writer = scriptedWriter({ words: [words], steps: [{ head: ['answers', 'none'] }] });
+    const said = { who: 'self' as const, text: GUITAR, at: NOW.getTime() - 3_000 };
+    const around = (): Around => ({ talk: [said], talk90: [said], shows: 'nothing', spokeAgoMs: 3_000, hushed: false, busy: false, before: null, incoming: null });
+    const deps: TurnDeps = {
+      inbox: recordingInbox(() => NOW), jev: scriptedJev({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_leo', open_reply: 0.95 } }),
+      writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => 'd1',
+    };
+    await new Turn(deps, { held: false, lens: null, around }).final('Reply to Leo.');
+    const job = writer.jobs[0];
+    if (job?.kind !== 'reply') throw new Error('no reply was asked for');
+    expect(job).toMatchObject({ to: 'Leo Salminen', said: 'Reply to Leo.', talk: [{ who: 'wearer', text: GUITAR }] });
+    expect(job.arrived).toBeUndefined();
+    expect(systemFor(job.kind)).toContain(`${PASS_ON} ${NOT_MEANT}`);
+    expect(userFor(job, ZONE)).not.toContain(FOR_THEM);
+    expect(events).toContainEqual(expect.objectContaining({ t: 'draft', text: words }));
+  });
+
+  it('a reply to a new message: its writer gets the wearer\'s line in their voice, with the lines on what of the talk it may pass on, and its Nothing to suggest brings nothing', async () => {
     const { events, emit } = recorder();
     const writer = scriptedWriter({ words: ['Nothing to suggest.'], steps: [{ head: ['answers', 'none'] }] });
     const said = { who: 'self' as const, text: TABLE, at: NOW.getTime() - 17_000 };
@@ -94,7 +121,7 @@ describe('a question about one chat that its messages do not answer', () => {
   const BOOKED = "Dinner on Friday is at the little Thai place by the market, I booked a table for eight o'clock";
   const TICKETS = 'Tickets were 38 euros each so you owe me 76';
 
-  it('says Not found, even beside a message about something else that gives the like of it, and never hedges', () => {
+  it('the writer is told to say Not found, also beside a message that gives the like of it for something else, and never to hedge', () => {
     const s = systemFor('ask');
     expect(s).toContain(`Use only the quoted messages. Do not guess and do not add anything they do not say.\n${NOT_FOUND}\n`);
     // A message still answers when it shows the answer without saying it in so many words.
@@ -122,8 +149,8 @@ describe('a question about one chat that its messages do not answer', () => {
 });
 
 describe('tonight and this morning, as parts of today', () => {
-  const SUMMED = 'A time today goes with no day, but a part of today that the message gives, as tonight or this morning, stays with it, as in: 6 tonight.';
-  const SAID = 'but a weekday or a date that the message itself gives stays as it gives it, even when it is today, and so does a part of today that it gives, as tonight or this morning, as in: At 6 tonight.';
+  const SUMMED = 'A time today goes with no day, but a part of today that the message gives, as tonight or this morning, stays with it, as in: 9 tonight.';
+  const SAID = 'but a weekday or a date that the message itself gives stays as it gives it, even when it is today, and so does a part of today that it gives, as tonight or this morning, as in: At 9 tonight.';
 
   it('stay with a time today in the summary and the inbox, which still give it no day', () => {
     for (const kind of ['summary', 'inbox'] as const) {
@@ -174,5 +201,44 @@ describe('a question about two people, and what the writer may say of a chat it 
     expect('more' in job).toBe(false);
     expect(job.messages.every((m) => m.mine || m.from === 'Leo Salminen')).toBe(true);
     expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_leo' }, source: { text: 'Game night moved to Sunday, my place at six' } });
+  });
+});
+
+describe('the examples these lines give', () => {
+  // Every message of the sample inbox, in each form a planned line takes, with the replies its people send and the message that comes in.
+  const SAMPLE = [
+    ...SAMPLE_CHATS.flatMap((c) => [c.reply, ...c.lines.flatMap((l) => ('plan' in l ? l.plan.map(([, line]) => line[2]) : [l[2]]))]),
+    SAMPLE_ARRIVAL.text,
+  ];
+  // The typed bench's lines, as its file holds them.
+  const BENCH = readFileSync(join(import.meta.dirname, '..', '..', 'bench', 'lines.ts'), 'utf8');
+  const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  // The example after the line on a part of today, and the one after the line on a place the person written to named.
+  const examples = (s: string) => [
+    ...s.matchAll(/as tonight or this morning, (?:stays with it, )?as in: (?:At )?([^.]+)\./g),
+    ...s.matchAll(/the wearer's own word for it stays, as in: ([^.]+)\./g),
+  ].map((m) => m[1]);
+
+  it('for a part of today and for a place the person named, quote no message of the sample inbox and no line of the typed bench', () => {
+    for (const kind of ['summary', 'inbox', 'ask', 'tell', 'reply'] as const) {
+      const found = examples(systemFor(kind));
+      expect(found.length, kind).toBeGreaterThan(0);
+      for (const e of found) {
+        for (const t of SAMPLE) expect(bare(t), `${kind}: ${e}`).not.toContain(bare(e));
+        expect(bare(BENCH), `${kind}: ${e}`).not.toContain(bare(e));
+      }
+    }
+  });
+
+  it('for a reply, asked for or to a new message, quote no question or line of the bench, whatever name it goes with', () => {
+    const lines = [...BENCH.matchAll(/\b(?:say|question): (?:'([^']*)'|"([^"]*)")/g)].map((m) => m[1] ?? m[2]);
+    expect(lines.length).toBeGreaterThan(30);
+    const anyName = (s: string) => bare(s).replace(/\b(?:mia|anna|leo|sophia|jonas|sofia|kim|alex|sam|ben)\b/g, 'someone');
+    const job: Extract<WriteJob, { kind: 'reply' }> = {
+      kind: 'reply', said: 'Reply to Kim.', to: 'Kim', network: 'telegram', now: NOW.toISOString(),
+      chat: [{ from: 'Kim', text: 'Hello', at: '2026-11-24T15:48:00Z', mine: false }], talk: [],
+    };
+    const told = [systemFor('reply'), userFor(job, ZONE), userFor({ ...job, said: '', arrived: true }, ZONE)].map(anyName).join('\n');
+    for (const l of lines) expect(told, l).not.toContain(anyName(l));
   });
 });
