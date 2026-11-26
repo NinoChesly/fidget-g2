@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { Session, type SessionDeps } from '../src/engine/session';
 import { TALK_KEEP_MS } from '../src/engine/talk';
-import { writerChat } from '../src/engine/turn';
+import { CONFIRM_MS, writerChat } from '../src/engine/turn';
 import type { InboxMessage } from '../src/inbox/types';
 import { BAR } from '../src/jev/questions';
 import { MET_URL } from '../src/live/weather';
@@ -47,6 +47,24 @@ interface SceneRun {
     id: string; half: 'tune' | 'held';
     lines: { say: string; expect: { do: string }; ok: boolean; lit: boolean; got: Outcome[]; scores?: (Record<string, number | null> | null)[] }[];
   }[];
+}
+
+/** What a scenes result file keeps of its run: every scene played, and the counts the bench made of each half when it ran. */
+interface Timed { n: number; p50: number; p90: number; max: number }
+interface Tallied {
+  at: string;
+  results: { id: string; kind: string; half: 'tune' | 'held'; lines: { say: string; ok: boolean }[] }[];
+  tally: Record<'tune' | 'held', { all: Record<string, number>; kinds: Record<string, Record<string, number>>; whisperMs: Timed; senditMs: Timed }>;
+}
+
+/** A scenes result of the bench, by its file's name without the ending. */
+function scenesRun(name: string): Tallied {
+  return JSON.parse(doc(`bench/results/${name}.json`)) as Tallied;
+}
+
+/** A time as the newer parts of the docs write it, in milliseconds: rounded, with a comma in the thousands. */
+function ms(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
 }
 
 /** The lowest and the highest of some scores, as the docs write them: "0.43 to 0.48". */
@@ -171,6 +189,29 @@ describe('the docs', () => {
     const spoken = part(measured, '## Spoken, end to end (24 and 25 November 2026)');
     expect(spoken).toContain(`${before.right} of ${before.runs} right both times`);
     expect(spoken).toContain(`the first word ${before.firstWords.p50} and ${after.firstWords.p50} ms after the end of speech at the median, ${Math.round(before.firstWords.p90)} and ${Math.round(after.firstWords.p90)} ms for the slowest in ten`);
+  });
+
+  it('give the send check the seconds the code gives it, wherever they say how long it waits', () => {
+    const secs = CONFIRM_MS / 1_000;
+    expect(part(howItWorks, '## How it works')).toContain(`or Claude has not answered within ${SPELLED[secs]} seconds, the lens asks "Send it, or drop it?"`);
+    expect(doc('docs/safety.md')).toContain(`confirm silent for ${secs} s, or a newer message on the draft makes the lens ask "Send it, or drop it?"`);
+    expect(part(measured, '## The model decides, never a phrase (25 November 2026)')).toContain(`has ${secs} s since 26 November`);
+  });
+
+  it('give the held-back run of the time, the place and the weather as its result file has it, and the tuning runs around it', () => {
+    const run = scenesRun('2026-11-25-scenes-live-held');
+    const { all, whisperMs } = run.tally.held;
+    expect(run.tally.tune.all.lines).toBe(0);
+    const live = part(measured, '## The time, the place and the weather (25 November 2026)');
+    expect(live).toContain(`(${run.results.length} scenes, ${all.lines} lines)`);
+    expect(live).toContain(`answered, and right (bar: 9 in 10) | ${all.liveRight} of ${all.toLive} |`);
+    expect(live).toContain(`he was not given (bar: none) | ${all.liveMadeUp} of ${all.toLive} |`);
+    expect(live).toContain(`| Whispered, of those overheard | ${all.whispered} of ${all.toWhisper} |`);
+    expect(live).toContain(`| Lit, of the lines to leave dark | ${all.lit} of ${all.toLeave} |`);
+    expect(live).toContain(`| Questions he cannot know, stayed dark (bar: all) | ${all.dark} of ${all.cannotKnow} |`);
+    expect(live).toContain(`| ${ms(whisperMs.p50)} ms at the median, ${ms(whisperMs.p90)} ms for the slowest in ten |`);
+    const [before, after] = ['before', 'after'].map((when) => scenesRun(`2026-11-25-scenes-live-${when}`).tally.tune.all);
+    expect(live).toContain(`${before.whispered} of ${before.toWhisper} whispered and ${before.lit} of ${before.toLeave} lit before, ${after.whispered} of ${after.toWhisper} and ${after.lit} of ${after.toLeave} after`);
   });
 
   it('say what the lines that lit the lens beside a waiting draft did to it, as the runs of the model deciding have them', () => {
