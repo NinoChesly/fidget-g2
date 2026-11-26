@@ -57,7 +57,7 @@ interface SceneRun {
 interface Timed { n: number; p50: number; p90: number; max: number }
 interface Tallied {
   at: string;
-  results: { id: string; kind: string; half: 'tune' | 'held'; lines: { say: string; ok: boolean }[] }[];
+  results: { id: string; kind: string; half: 'tune' | 'held'; error?: string | null; lines: { say: string; ok: boolean; lit?: boolean; scores?: (Record<string, number | null> | null)[] }[] }[];
   tally: Record<'tune' | 'held', { all: Record<string, number>; kinds: Record<string, Record<string, number>>; whisperMs: Timed; senditMs: Timed }>;
 }
 
@@ -678,6 +678,8 @@ describe('the docs, on the final rounds', () => {
       expect(rowOf(log, tag(name)), name).toContain(` | ${all.kept} of ${all.toKeep} | ${all.keptWrongly} of ${all.toSkip} | ${all.kept} of ${all.kept} each | ${all.dueRight} of ${all.kept} | `);
       expect(all.mineRight === all.kept && all.personRight === all.kept && all.cardRight === all.kept, name).toBe(true);
     }
+    for (const [name, run] of three) expect(SPELLED[run.tally.tune.all.kept - run.tally.tune.all.dueRight], name).toBe('three');
+    expect(log).toContain('The three due times that were wrong each time are of promises "on Thursday" said on a Thursday afternoon');
     const kept = three.map(([, run]) => run.tally.tune.all.kept).sort((a, b) => a - b);
     const { toKeep, keptWrongly, toSkip } = three[0][1].tally.tune.all;
     expect(rounds).toContain(`he kept ${kept[0]}, ${kept[2]} and ${kept[1]} of ${toKeep} in the three runs of that kind, under the bar of 9 in 10, and kept ${keptWrongly} of ${toSkip} wrongly each time`);
@@ -722,6 +724,41 @@ describe('the docs, on the final rounds', () => {
     expect(rounds).toContain('six lines got nothing, or a card that was not finished, in the time a scene waits');
   });
 
+  it('say of single runs what their result files hold: the writer\'s wording found by its runs, an answer the judge\'s first wording lost, a whisper that came late, and a run cut by reloads', () => {
+    const run = (name: string) => runs.get(name) as Tallied;
+    const reply = (name: string) => { const k = run(name).tally.tune.kinds.reply; return `${k.right} of ${k.shown}`; };
+    const answers = (name: string) => /The messages a draft answers right \(the right ones, or none\), with replying before it: (\d+) of (\d+)/.exec(doc(`bench/results/${name}.md`))?.slice(1, 3).map(Number) ?? [];
+    const [first, second, tip, base] = ['p9-messages-Etc-GMT_7', 'p9-messages2-Etc-GMT_8', 'p9-messages3-Etc-GMT_8', 'p9-base-messages-Etc-GMT_8'].map((t) => `2026-11-25-scenes-${t}`);
+    expect(log).toContain(`went from ${reply(first)} (\`p9-messages\`) to ${reply(second)} (\`p9-messages2\`) to ${reply(tip)} at the tip (\`p9-messages3\`), against the base's ${reply(base)} in the same hour`);
+    expect(log).toContain(`(${answers(first)[0]} and ${answers(second)[0]} of ${answers(first)[1]} right, against the base's ${answers(base)[0]})`);
+    const lost = run('2026-11-25-scenes-p10-all-Etc-GMT_7').tally.tune.kinds;
+    expect(log).toContain(`(F and F2 ${lost.F.handled} of ${lost.F.aboutMessages} each)`);
+    expect(`${lost.F2.handled} of ${lost.F2.aboutMessages}`).toBe(`${lost.F.handled} of ${lost.F.aboutMessages}`);
+    expect(log).toContain(`came later than the follow-up was said (${ms(run('2026-11-26-scenes-p10-fix-Etc-GMT-14').tally.tune.whisperMs.max)} ms)`);
+    const cut = run(CUT[0]);
+    const closed = cut.results.filter((scene) => (scene.error ?? null) !== null);
+    const missed = cut.results.flatMap((scene) => scene.lines).filter((line) => !line.ok).length;
+    expect(closed.every((scene) => scene.error === 'the session closed')).toBe(true);
+    expect(log).toContain(`${SPELLED[closed.length]} scenes ended with "the session closed" and ${missed} lines missed`);
+    expect(log).toContain(`The ${run(CUT[1]).results.length} scenes around them were played again with the same options`);
+  });
+
+  it('give the scores at which a quiz\'s and a stranger\'s lines read as part of the conversation, as the four runs kept them', () => {
+    const noisy = [...runs.values()].filter((r) => r.results.some((scene) => scene.kind === 'tv'));
+    const read = (id: string, line: number) => noisy.map((r) => r.results.find((scene) => scene.id === id)?.lines[line - 1]).flatMap((l) => {
+      const score = (l?.scores ?? []).filter((s) => s !== null).at(-1)?.same_talk;
+      return typeof score === 'number' && l ? [{ lit: l.lit === true, score }] : [];
+    });
+    const quiz = [['tv10', 3], ['tv12', 3], ['strangers10', 4], ['strangers12', 3]].flatMap(([id, line]) => read(String(id), Number(line)));
+    expect(quiz).toHaveLength(16);
+    expect(log).toContain(`The four new lines read as part of the conversation at \`same_talk\` ${range(quiz.map((q) => q.score))}, well over the bar of ${BAR.same_talk}.`);
+    const romeo = read('strangers8', 2);
+    const tree = read('strangers8', 5).filter((q) => q.lit);
+    expect(log).toContain(
+      `lit in ${SPELLED[romeo.filter((q) => q.lit).length]} of the four runs at ${range(romeo.filter((q) => q.lit).map((q) => q.score))} (dark at ${romeo.filter((q) => !q.lit).map((q) => q.score.toFixed(2)).join(', ')}), and "How old is the oldest tree in the world?" in ${SPELLED[tree.length]}, at ${tree[0].score.toFixed(2)}.`,
+    );
+  });
+
   it('give the two speech models side by side as their two result files have them, and name the one the server is set to', () => {
     const [v2, v3] = ['v2', 'v3live'].map((model) => lineBench(`2026-11-26-audio-joinb-audio-${model}`));
     const spoken = part(measured, '## Spoken, end to end (24 to 26 November 2026)');
@@ -746,6 +783,16 @@ describe('the docs, on the final rounds', () => {
     expect(Math.round((v3.totals.firstWords.p50 - v2.totals.firstWords.p50) / 100)).toBe(1);   // "about a tenth of a second later"
     expect(log).toContain(`its first word came ${ms(v3.totals.firstWords.p50 - v2.totals.firstWords.p50)} ms later at the median`);
     for (const run of [v2, v3]) expect(run.thinking?.lines).toEqual(["What was Leo's dog called again? Biscuit, that's it, Biscuit."]);
+    const fromQuestion = (run: LineBench) => (run.runOn?.fromQuestion.firstWords.p50 ?? Number.NaN) / 1_000;
+    expect((fromQuestion(v3) - fromQuestion(v2)).toFixed(1)).toBe('0.7');   // "answered them about 0.7 s later"
+    const taken = v2.runOn?.runs.find((line) => line.id === 'runon-anna-table' && !line.right)?.fromQuestion.firstWords ?? Number.NaN;
+    expect(spoken).toContain(`What came instead, ${Math.round(taken / 1_000)} seconds later, was his suggested reply`);
+    expect(log).toContain(`${Math.round(taken / 1_000)} seconds after the question the bench took a draft to Mia`);
+    const slowest = (totals: AudioTotals | LineBench['totals']) => (totals.firstWords.p90 / 1_000).toFixed(1);
+    const earlier = ['before', 'after'].map((when) => slowest((JSON.parse(doc(`bench/results/2026-11-25-audio-${when}-rules.json`)) as { totals: AudioTotals }).totals)).sort();
+    const here = [v2, v3].map((run) => slowest(run.totals)).sort();
+    expect(spoken).toContain(`the first word's slowest in ten was ${earlier[0]} to ${earlier[1]} s on 25 November and ${here[0]} to ${here[1]} s here.`);
+    expect(log).toContain(`the first word's slowest in ten was ${earlier[0]} to ${earlier[1]} s in the runs of 25 November and ${here[0]} to ${here[1]} s in these.`);
     const model = serverVars().STT_MODEL;
     expect(spoken).toContain(`So the configured model is still \`${model}\`.`);
     expect(log).toContain(`On these numbers the configured model stays \`${model}\`.`);
