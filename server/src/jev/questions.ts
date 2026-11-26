@@ -194,8 +194,8 @@ const VERB_CRITERIA: Record<Verb, string> = {
 };
 
 const ABOUT_CRITERIA: Record<About, string> = {
-  fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer, or whether they sent or said a particular thing.',
-  summary: 'The viewer asks what is new with one person, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.',
+  fact: 'The viewer asks for one thing a person wrote or said: a time, place, number, plan, detail or answer, what they want the viewer to bring, do or tell them, or whether they sent or said a particular thing.',
+  summary: 'The viewer asks what is new with one person, what that person wants or is asking for now when the question names nothing in particular, whether they replied, wrote back or answered at all, the latest from them, to be caught up on them, or for a summary of what that person wrote.',
   inbox: 'The viewer asks about the inbox as a whole and means no one person: who wrote, who the viewer last talked to, what they missed or what is new, or what or who is in it. A question about what they missed, with nobody named, is always this, whatever was said before it.',
   world: 'The line is not about the viewer\'s messages or anyone they write to: a question or request about anything else, such as a fact, a word, an idea, a sum or a joke.',
   promises: 'The viewer asks about promises: what they promised someone, what they owe or still have to do for someone, or who owes them something and what.',
@@ -487,11 +487,14 @@ export function judgeQuestions(
     talk?: string[];   // the people named in the talk, offered in place of `people` for a line that names nobody
     sends?: { name: string; text: string } | null;   // the draft that waits, when the line may send it or drop it by voice
     own?: { name: string; text: string; draft: string } | null;   // the new message his suggestion that waits answers, and the suggestion
+    // false: whether the line speaks to him by name is not asked (it is read only for the wearer's voice, not held, saying his name)
+    named?: boolean;
+    held?: boolean;    // the wearer held the temple or typed the line: spoken to him, so no draft's new message is asked of it
   } = {},
 ): Record<string, JevQuestion> {
   return {
     for_fidget: forFidgetQuestion(false),
-    named: NAMED_QUESTION,
+    ...(more.named === false ? {} : { named: NAMED_QUESTION }),
     verb: { type: 'choice', instructions: 'What does the viewer want the assistant to do?', criteria: { ...VERB_CRITERIA } },
     about: { type: 'choice', instructions: 'If the line is a question or a request, what is it about?', criteria: { ...ABOUT_CRITERIA } },
     person: more.talk && more.talk.length > 0 ? talkPersonQuestion(more.talk) : personQuestion(people),
@@ -501,7 +504,7 @@ export function judgeQuestions(
     ...(more.before ? { follows: followsQuestion(more.before) } : {}),
     ...(more.incoming ? { replies: repliesQuestion(more.incoming) } : {}),
     ...(more.draft ? { edits: editsQuestion(more.draft), about_draft: aboutDraftQuestion(more.draft) } : {}),
-    ...(more.draft ? { new_message: newMessageQuestion(more.draft) } : {}),   // last-rules
+    ...(more.draft && !more.held ? { new_message: newMessageQuestion(more.draft) } : {}),   // last-rules
     ...(more.sends ? { sends: sendsQuestion(more.sends), drops: dropsQuestion(more.sends) } : {}),
     ...(more.own ? { own_reply: ownReplyQuestion(more.own) } : {}),
     ...(more.other ? {} : { open_reply: OPEN_REPLY_QUESTION }),
@@ -641,7 +644,7 @@ export function scanQuestions(messages: InboxMessage[], who: string, zone: strin
       type: 'noul',
       instructions: text,
       criteria: {
-        true: 'This message answers the question, or holds the fact it asks for.',
+        true: 'This message answers the question or holds the fact it asks for, even in other words; or the question asks what someone said or asked about something, rather than for one fact, and this is what they said or asked about it.',
         false: 'This message does not answer the question.',
       },
     };
@@ -649,13 +652,32 @@ export function scanQuestions(messages: InboxMessage[], who: string, zone: strin
   return out;
 }
 
-/** The messages scoring at the scan bar or over, best first, at most six. */
-export function topHits(answers: Record<string, unknown>, messages: InboxMessage[]): InboxMessage[] {
+/**
+ * When the writer of a question about one chat finds no answer in the hits, it reads them once more beside the scan's best three
+ * messages scoring 0.3 or more: the right message may score just under the bar while another passes it (the dinner message, for
+ * "What time did Sophia say dinner was?", scored 0.34 to 0.86). A bar on the judge's score; the writer still decides, and names
+ * the message its answer came from. Handed them from the start, it answered a question whose answer no message holds from one of
+ * them ("Where is Anna's party?": her pizzeria booking).
+ */
+export const NEAR = { floor: 0.3, most: 3 } as const;
+
+/** The messages scoring at `floor` or over, best first, at most `most`. */
+function scoredOver(answers: Record<string, unknown>, messages: InboxMessage[], floor: number, most: number): InboxMessage[] {
   const scored: { m: InboxMessage; p: number; i: number }[] = [];
   messages.forEach((m, i) => {
     const p = noul(answers[`m${i}`]);
-    if (p !== null && p >= BAR.scan) scored.push({ m, p, i });
+    if (p !== null && p >= floor) scored.push({ m, p, i });
   });
   scored.sort((a, b) => b.p - a.p || a.i - b.i);
-  return scored.slice(0, MAX_HITS).map((s) => s.m);
+  return scored.slice(0, most).map((s) => s.m);
+}
+
+/** The messages scoring at the scan bar or over, best first, at most six. */
+export function topHits(answers: Record<string, unknown>, messages: InboxMessage[]): InboxMessage[] {
+  return scoredOver(answers, messages, BAR.scan, MAX_HITS);
+}
+
+/** The best three messages scoring at NEAR's floor or over, best first, hits at the bar included. */
+export function nearHits(answers: Record<string, unknown>, messages: InboxMessage[]): InboxMessage[] {
+  return scoredOver(answers, messages, NEAR.floor, NEAR.most);
 }

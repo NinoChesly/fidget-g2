@@ -10,6 +10,9 @@ export const FOLLOW_MS = 15_000;       // for this long after an answer went out
 export const HUSH_MS = 5 * 60_000;     // no whispers for this long after a hush
 const SPOKE_MS = 60_000;               // another voice counts while the wearer said something this recently
 export const WHISPER_GAP_MS = 3_000;   // at most one whisper starts in this time
+// From this for_fidget up to its bar, a line of the wearer's that the judge reads as a question about their messages goes to its
+// writer, which may reply Skip. Of the tuning half's lines he should leave alone that scored in this band, the judge read none so.
+export const UNDER_BAR = 0.4;
 
 /** The judge's answers for a line, and what the code knows around it. */
 export interface Signals {
@@ -46,7 +49,8 @@ export type Act =
   | { act: 'sendit' }                  // the wearer said to send the draft that waits: the lens starts its window, as after a tap
   | { act: 'unsure' }                  // the wearer said something about the draft that waits that may mean send or drop: the lens asks
   | { act: 'tell'; overheard: boolean; reply?: true; edit?: true }   // reply: the answer to the new message on the lens, for its writer; edit: a change to the draft that waits
-  | { act: 'messages'; about: 'fact' | 'summary' | 'inbox' | 'promises'; quiet: boolean; overheard: boolean }
+  // skip: a line just under the judge's bar, whose writer may reply Skip.: nothing lights until it has words
+  | { act: 'messages'; about: 'fact' | 'summary' | 'inbox' | 'promises'; quiet: boolean; overheard: boolean; skip?: true }
   | { act: 'world'; quiet: boolean }
   | { act: 'follow'; quiet: boolean; overheard: boolean }
   // A promise to keep; quiet: nobody spoke to him. It never writes, changes or sends a message. tie: another voice's line the judge is
@@ -178,6 +182,11 @@ export function decide(s: Signals): Act {
       if (verb === 'ask' && about !== 'world' && !followFirst) return { act: 'messages', about, quiet: false, overheard: true };
     }
     if (follows) return followUp();
+    // Just under the bar, a line the judge reads as a question about the wearer's messages (the inbox, or a fact from the chat of
+    // someone named or in the talk) goes to its writer, which decides and may reply Skip.: nothing lights until it has words. Not
+    // while something of the wearer's is going on or a new message is on the lens.
+    const underBar = at(a.for_fidget, UNDER_BAR) && verb === 'ask' && (about === 'inbox' || (about === 'fact' && s.person));
+    if (underBar && !s.busy && s.shows !== 'incoming') return { act: 'messages', about, quiet: false, overheard: true, skip: true };
     if (pledged) return keep;
     // 4: about the world, with nobody spoken to.
     return answerable ? whisper({ act: 'world', quiet: true }) : DARK;

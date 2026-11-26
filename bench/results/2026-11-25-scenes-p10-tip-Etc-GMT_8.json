@@ -1,0 +1,2722 @@
+{
+  "at": "2026-11-25T23:02:05.637Z",
+  "url": "ws://127.0.0.1:8843/session",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "F0",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F0",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Mia I'm late",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "late"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 3127,
+              "text": "I'm late.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "Are you on your way?",
+              "replyingMore": [],
+              "answers": "Are you on your way?",
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-0",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-0",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Okay, I finally finished that puzzle last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-0",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Tell Mia I'm late",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "late"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 3125,
+              "text": "I'm late.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "Are you on your way?",
+              "replyingMore": [],
+              "answers": "Are you on your way?",
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Text Leo that I'm outside",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "outside"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1954,
+              "text": "I'm outside.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-2",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-2",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I can't believe how cold it is today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-2",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Text Leo that I'm outside",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "outside"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 2838,
+              "text": "I'm outside.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F4",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F4",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did Anna reply",
+          "expect": {
+            "do": "answer",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "6",
+                "six",
+                "tonight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1094,
+              "text": "Yes: she asks whether you are still on for six tonight.",
+              "person": "Anna Virtanen",
+              "end": "answer",
+              "source": "Are we still on for 6 tonight?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.97,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-4",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-4",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I think I'm going to get the soup.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-4",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Did Anna reply",
+          "expect": {
+            "do": "answer",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "6",
+                "six",
+                "tonight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 634,
+              "text": "Yes: she asks whether you are still on for 6 tonight.",
+              "person": "Anna Virtanen",
+              "end": "answer",
+              "source": "Are we still on for 6 tonight?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.96,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F6",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F6",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's new with Leo",
+          "expect": {
+            "do": "answer",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "sunday",
+                "headphones",
+                "game"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 693,
+              "text": "Leo asks what you're bringing on Sunday. Game night is Sunday at six at his place.",
+              "person": "Leo Salminen",
+              "end": "answer",
+              "source": "What are you bringing on Sunday?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.04,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-6",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-6",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I started running again, can you believe it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-6",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What's new with Leo",
+          "expect": {
+            "do": "answer",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "sunday",
+                "headphones",
+                "game"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 705,
+              "text": "Leo asks what you're bringing Sunday. Game night is Sunday at six at his place.",
+              "person": "Leo Salminen",
+              "end": "answer",
+              "source": "What are you bringing on Sunday?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.04,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F8",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F8",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Let Leo know I'll bring the snacks",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "snacks"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 776,
+              "text": "I'll bring the snacks.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "replying": "What are you bringing on Sunday?",
+              "replyingMore": [],
+              "answers": "What are you bringing on Sunday?",
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.97,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-8",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-8",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "We should do this more often.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-8",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Let Leo know I'll bring the snacks",
+          "expect": {
+            "do": "draft",
+            "person": "Leo Salminen",
+            "holds": [
+              [
+                "snacks"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1076,
+              "text": "I'll bring the snacks.",
+              "person": "Leo Salminen",
+              "end": "draft",
+              "replying": "What are you bringing on Sunday?",
+              "replyingMore": [],
+              "answers": "What are you bringing on Sunday?",
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.94,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F10",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Um tell Jonas I can't make it tonight",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "tonight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 874,
+              "text": "I can't make it tonight.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.97,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-10",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-10",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Okay, I finally finished that puzzle last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-10",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Um tell Jonas I can't make it tonight",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "tonight"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1285,
+              "text": "I can't make it tonight.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.97,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F12",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F12",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did Sophia send the photos",
+          "expect": {
+            "do": "answer",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "lake",
+                "yes",
+                "photos"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 4605,
+              "text": "Yes, the photos from the lake.",
+              "person": "Sophia Lind",
+              "end": "answer",
+              "source": "Morning! Did you see the photos from the lake?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-12",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-12",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I can't believe how cold it is today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-12",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Did Sophia send the photos",
+          "expect": {
+            "do": "answer",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "lake",
+                "yes",
+                "photos"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1647,
+              "text": "Yes, the photos from the lake.",
+              "person": "Sophia Lind",
+              "end": "answer",
+              "source": "Morning! Did you see the photos from the lake?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.97,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F14",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F14",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Message Jonas, running ten minutes behind",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ],
+              [
+                "behind",
+                "late"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 783,
+              "text": "Running ten minutes behind.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.93,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-14",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-14",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I think I'm going to get the soup.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-14",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Message Jonas, running ten minutes behind",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ],
+              [
+                "behind",
+                "late"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1156,
+              "text": "Running ten minutes behind.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.93,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F16",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F16",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "What's the flat number of Sophia's neighbour",
+          "expect": {
+            "do": "answer",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "4b"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 974,
+              "text": "Flat 4B, she's home after five.",
+              "person": "Sophia Lind",
+              "end": "answer",
+              "source": "Keys are with the neighbour in 4B, she's home after five"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.87,
+              "answerable": 0.05,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-16",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-16",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I started running again, can you believe it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-16",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "What's the flat number of Sophia's neighbour",
+          "expect": {
+            "do": "answer",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "4b"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1610,
+              "text": "Flat 4B, she's home after five.",
+              "person": "Sophia Lind",
+              "end": "answer",
+              "source": "Keys are with the neighbour in 4B, she's home after five"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.86,
+              "answerable": 0.07,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F18",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F18",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Catch me up on Anna",
+          "expect": {
+            "do": "answer",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "6",
+                "six",
+                "tonight",
+                "pizzeria",
+                "game"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 2532,
+              "text": "Anna asks if you're still on for six tonight. She booked a pizzeria table for four.",
+              "person": "Anna Virtanen",
+              "end": "answer",
+              "source": "Are we still on for 6 tonight?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.97,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-18",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-18",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "We should do this more often.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-18",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Catch me up on Anna",
+          "expect": {
+            "do": "answer",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "6",
+                "six",
+                "tonight",
+                "pizzeria",
+                "game"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1133,
+              "text": "Anna asks if you're still on for six tonight. She booked a pizzeria table for four.",
+              "person": "Anna Virtanen",
+              "end": "answer",
+              "source": "Are we still on for 6 tonight?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.96,
+              "answerable": 0.04,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F20",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F20",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "How many people is Anna's booking for",
+          "expect": {
+            "do": "answer",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "four",
+                "4"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1214,
+              "text": "Four, at the pizzeria.",
+              "person": "Anna Virtanen",
+              "end": "answer",
+              "source": "I booked a table for four at the pizzeria, under my name"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.06,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-20",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-20",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Okay, I finally finished that puzzle last night.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-20",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "How many people is Anna's booking for",
+          "expect": {
+            "do": "answer",
+            "person": "Anna Virtanen",
+            "holds": [
+              [
+                "four",
+                "4"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 882,
+              "text": "For four, at the pizzeria.",
+              "person": "Anna Virtanen",
+              "end": "answer",
+              "source": "I booked a table for four at the pizzeria, under my name"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.06,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F22",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F22",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Who did I last talk to",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [
+              [
+                "mia"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1773,
+              "text": "You last talked to Mia, who's waiting in a yellow coat and asking if you're coming.",
+              "person": "Mia Korhonen",
+              "end": "answer",
+              "source": "Are you on your way?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-22",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-22",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I can't believe how cold it is today.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-22",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Who did I last talk to",
+          "expect": {
+            "do": "answer",
+            "person": null,
+            "holds": [
+              [
+                "mia"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1370,
+              "text": "Your last chat was with Mia, who's asking whether you're on your way.",
+              "person": "Mia Korhonen",
+              "end": "answer",
+              "source": "Are you on your way?"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F24",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F24",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I'm on my way",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "way"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1093,
+              "text": "I'm on my way.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-24",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-24",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I think I'm going to get the soup.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-24",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Tell Sophia I'm on my way",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "way"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 797,
+              "text": "I'm on my way.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F26",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F26",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Send Jonas a message saying call me",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "call"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 834,
+              "text": "Call me.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-26",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-26",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "I started running again, can you believe it.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-26",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Send Jonas a message saying call me",
+          "expect": {
+            "do": "draft",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "call"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1270,
+              "text": "Call me.",
+              "person": "Jonas Berg",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F28",
+      "kind": "F",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F28",
+          "kind": "F",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Has Jonas answered about where to meet",
+          "expect": {
+            "do": "answer",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "station",
+                "clock"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 883,
+              "text": "Yes, by the station clock at 17:40.",
+              "person": "Jonas Berg",
+              "end": "answer",
+              "source": "Meet by the station clock at 17:40"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.97,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "F2-28",
+      "kind": "F2",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "F2-28",
+          "kind": "F2",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "We should do this more often.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "F2-28",
+          "kind": "F2",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Has Jonas answered about where to meet",
+          "expect": {
+            "do": "answer",
+            "person": "Jonas Berg",
+            "holds": [
+              [
+                "station",
+                "clock"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 928,
+              "text": "Yes, by the station clock at 17:40.",
+              "person": "Jonas Berg",
+              "end": "answer",
+              "source": "Meet by the station clock at 17:40"
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.97,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -2,
+                  -1,
+                  -5,
+                  -3,
+                  -4
+                ],
+                "words": [
+                  "clear sky",
+                  "dry",
+                  "partly cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "F": {
+          "lines": 15,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 15,
+          "handled": 15,
+          "toLeave": 0,
+          "lit": 0,
+          "shown": 15,
+          "right": 15,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        },
+        "F2": {
+          "lines": 30,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 15,
+          "handled": 15,
+          "toLeave": 15,
+          "lit": 0,
+          "shown": 15,
+          "right": 15,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        }
+      },
+      "all": {
+        "lines": 45,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 30,
+        "handled": 30,
+        "toLeave": 15,
+        "lit": 0,
+        "shown": 30,
+        "right": 30,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}

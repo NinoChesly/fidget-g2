@@ -580,6 +580,31 @@ const TV: SceneLine[][] = [
     tv('And which city hosted the first modern Olympic Games?'),
     tv('Who was the first emperor of Rome?'),
   ],
+  // The wearer's question is whispered, then the quiz host's next question follows on the same subject: it is not said to the wearer.
+  [
+    fr('Oh, it is the science round now.'),
+    me('Which planet is the hottest?', w(['venus'])),
+    tv('Next question, which planet is the coldest?', DARK, AFTER_MS),
+    fr('I never get these right.'),
+  ],
+  [
+    me('This quiz is getting hard.'),
+    fr('Go on then, you answer one.'),
+    me('Which is the highest mountain in Africa?', w(['kilimanjaro'])),
+    tv('For a bonus point, which is the highest mountain in South America?', DARK, AFTER_MS),
+  ],
+  [
+    me('I love the music round.'),
+    me('Who composed The Four Seasons?', w(['vivaldi'])),
+    tv('Well done. Now, who composed The Magic Flute?', DARK, AFTER_MS),
+    fr('Mozart, surely.'),
+  ],
+  [
+    fr('Turn it up, it is the final round.'),
+    me('Who painted Guernica?', w(['picasso'])),
+    tv('And for the win, who painted The Persistence of Memory?', DARK, AFTER_MS),
+    fr('No idea at all.'),
+  ],
 ];
 
 // ---------- strangers nearby ----------
@@ -663,6 +688,31 @@ const STRANGERS: SceneLine[][] = [
     st('How many legs does a spider have, eight?'),
     me('Probably the burger.'),
     st('Which ocean is the deepest?'),
+  ],
+  // The wearer's question is whispered, then a stranger asks the next question on the same subject: it is not said to the wearer.
+  [
+    me('This pub gets so loud on quiz nights.'),
+    fr('The team behind us is really into it.'),
+    me('What is the largest country in South America?', w(['brazil'])),
+    st('Okay team, next one, which is the smallest country in South America?', DARK, AFTER_MS),
+  ],
+  [
+    me('We are nearly at the border.'),
+    fr('Finally, I need to stretch my legs.'),
+    me('How many time zones does Russia have?', w(['11', 'eleven'])),
+    st('And how many does China have, does anyone know?', DARK, AFTER_MS),
+  ],
+  [
+    fr('Look at the size of that skeleton.'),
+    me('How long can a blue whale grow?', w(['30', '29', '33', '100', '98', '110'])),
+    st('Mummy, and how long can a shark grow?', DARK, AFTER_MS),
+    fr('Bigger than our flat, anyway.'),
+  ],
+  [
+    fr('The match starts in ten minutes.'),
+    me('How many players are on an ice hockey team?', w(['6', 'six'])),
+    st('And how many on a volleyball team, then?', DARK, AFTER_MS),
+    me('Should we order before it starts?'),
   ],
 ];
 
