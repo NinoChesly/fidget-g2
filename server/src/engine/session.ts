@@ -56,6 +56,8 @@ export interface SessionDeps {
   voiceSend?: boolean;
   /** Whether a new message on the lens comes with the reply he suggests, when the chat or the talk holds one (false when left out; the server's SUGGEST_ON_ARRIVAL, "1" by default). */
   suggestOnArrival?: boolean;
+  /** A test seam: the writer's limits on each request, to its first event and between events (FIRST_EVENT_MS and EVENT_GAP_MS when left out). */
+  writerLimits?: { firstEventMs: number; eventGapMs: number };
   /** live-answers: the wearer's rough place, from the connection the session opened on; the weather there is fetched for it. In memory only. */
   place?: Place | null;
 }
@@ -420,7 +422,11 @@ export class Session {
       if (this.closed) return;
       const sample = m.mode === 'sample';
       const jev = createJev({ key: this.deps.jevKey, fetch: this.judgeFetch(fetch), ...(sample ? { onTokens: (t: number) => this.tokens(t) } : {}) });
-      const writer = createWriter({ client: this.countedAnthropic(), zone: m.zone, hedgeMs: this.deps.hedgeMs });
+      const writer = createWriter({
+        client: this.countedAnthropic(), zone: m.zone, hedgeMs: this.deps.hedgeMs,
+        after: (ms, fn) => { const h = this.timer(fn, ms); return () => this.untimer(h); },
+        ...(this.deps.writerLimits ? { limits: this.deps.writerLimits } : {}),
+      });
       this.turnDeps = {
         inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId, pledges: () => this.open,
         after: (ms, fn) => { const h = this.timer(fn, ms); return () => this.untimer(h); },

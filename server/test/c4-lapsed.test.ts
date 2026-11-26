@@ -133,6 +133,7 @@ describe('a change that comes to nothing after the draft\'s time on the lens ran
     const s = await rig({
       judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, confirm: 'Change.', rewritten: { 'Make it twenty.': 0.05 },
       lines: { tell: [{ words: [`answers: 10\n${LATE}`] }, { words: ['Make it twenty.'], hold: true }, { words: ['Make it twenty.'] }] },
+      slowWriter: true,   // a change written for longer than the draft's time on the lens
     });
     await s.session.onText(typed("Tell Mia I'm late."));
     const d = drafts(s.events)[0];

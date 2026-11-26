@@ -156,7 +156,7 @@ describe('decide: confirm\'s Change.', () => {
 
 // ---- a session ----
 
-type Options = JevScript & InboxScript & { lines?: { words: string[]; hold?: boolean }[]; confirm?: string; anthropic?: AnthropicLike };
+type Options = JevScript & InboxScript & { lines?: { words: string[]; hold?: boolean }[]; confirm?: string; anthropic?: AnthropicLike; slowWriter?: true };   // slowWriter: no limit on a writer request
 const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki","picked":[]}';
 const say = (text: string) => JSON.stringify({ t: 'say', text });
 const heard = (text: string) => JSON.stringify({ t: 'say', text, heard: true, who: 'self' });
@@ -176,6 +176,7 @@ async function sample(given: Options & { hello?: string; callBudget?: number }) 
     sampleOff: false, callBudget: script.callBudget ?? 1000, hedgeMs: 60_000, earlyCatch: false, jevAllowed: async () => true,
     makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
     connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+    ...(script.slowWriter ? { writerLimits: { firstEventMs: Infinity, eventGapMs: Infinity } } : {}),
   };
   const session = new Session(deps);
   await session.onText(script.hello ?? HELLO);
@@ -975,7 +976,7 @@ describe('a change that comes to nothing, with nothing put away for it before', 
 
   it('past its minute while the change was written, nothing comes back: the card the line put up closes, and the lens says once that it was not sent', async () => {
     const fake = fakeAnthropic([{ words: [`answers: 10\n${OLD}`] }, { words: ['Make it twenty.'], hold: true }, { words: ['Make it twenty.'] }], () => 'Change.');
-    const s = await withDraft({ anthropic: fake, rewritten: { 'Make it twenty.': 0.05 } });
+    const s = await withDraft({ anthropic: fake, rewritten: { 'Make it twenty.': 0.05 }, slowWriter: true });
     s.script.judge = { ...TWENTY, for_fidget: 0.4 };
     const mark = s.events.length;
     void s.session.onText(say('Make it twenty.'));

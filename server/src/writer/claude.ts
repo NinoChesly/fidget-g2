@@ -49,6 +49,9 @@ export function anthropicClient(apiKey: string): AnthropicLike {
 }
 
 const FAILED: WriteResult = { ok: false, why: 'failed' };
+// The most a request may wait for its first event (its start, a block of thinking or a word), and between two events after it.
+export const FIRST_EVENT_MS = 15_000;
+export const EVENT_GAP_MS = 6_000;
 /** A line a little over the prompt's limit is shown as written; only a runaway this long reads as failed. */
 // A gist sits above a message: a longer one shows the message alone. A whisper that runs on is not one he is sure of.
 // A promise is never failed for its length (last-rules): the prompt asks for a short one, and pledges.ts fits a runaway to the wire.
@@ -324,9 +327,15 @@ export function createWriter(opts: {
   zone: string;
   hedgeMs?: number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** A timer on the session's clock, for each request's limits; returns a cancel. setTimeout when left out. */
+  after?: (ms: number, fn: () => void) => () => void;
+  /** A test seam: other limits than FIRST_EVENT_MS and EVENT_GAP_MS; Infinity sets none. */
+  limits?: { firstEventMs: number; eventGapMs: number };
 }): Writer {
   const hedgeMs = opts.hedgeMs ?? 900;
   const sleep = opts.sleep ?? defaultSleep;
+  const after = opts.after ?? ((ms: number, fn: () => void) => { const h = setTimeout(fn, ms); return () => clearTimeout(h); });
+  const limits = opts.limits ?? { firstEventMs: FIRST_EVENT_MS, eventGapMs: EVENT_GAP_MS };
 
   /**
    * One request, hedged: a second one starts after hedgeMs in which the first sent no event at all, or at once when the first
@@ -367,9 +376,28 @@ export function createWriter(opts: {
       return true;
     };
 
-    const run = async (i: number): Promise<Outcome> => {
+    // A request that sends no event for its first limit from its start, or for its second after its last one, has failed: it is
+    // let go, whatever it does after.
+    const run = (i: number): Promise<Outcome> => new Promise<Outcome>((resolve) => {
       const ctrl = new AbortController();
       controllers[i] = ctrl;
+      let cancel = (): void => {};
+      const watch = (ms: number): void => {
+        cancel();
+        if (!Number.isFinite(ms)) return;
+        cancel = after(ms, () => {
+          ctrl.abort();
+          resolve({ kind: 'error' });
+        });
+      };
+      watch(limits.firstEventMs);
+      void request(i, ctrl, () => watch(limits.eventGapMs)).then((o) => {
+        cancel();
+        resolve(o);
+      });
+    });
+
+    const request = async (i: number, ctrl: AbortController, alive: () => void): Promise<Outcome> => {
       if (finished) ctrl.abort();
       let params = i === 0 ? first : atStandardSpeed(first);
       let retried = false;
@@ -379,6 +407,7 @@ export function createWriter(opts: {
           const stream = opts.client.beta.messages.stream(params, { signal: ctrl.signal });
           for await (const ev of stream) {
             if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+            alive();
             hedge.abort();   // any event, its start or a block of thinking, shows the request is alive: no second one after the wait
             const calls = ev.type === 'content_block_start' && ev.content_block?.type === 'tool_use';
             const words = ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && Boolean(ev.delta.text);

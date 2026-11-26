@@ -11,7 +11,7 @@ export type Line = { words: string[]; hold?: boolean };
  * confirm: what confirm answers at the time it is asked (Leave. when none); lines: by kind of job, in order, the last repeating;
  * also: the chat of whom else the judge reads a line as having its words go to, at the time it is asked (nobody when left out).
  */
-export type Script = JevScript & { lines?: Partial<Record<WriteJob['kind'], Line[]>>; confirm?: string; inbox?: InboxScript; hello?: Record<string, unknown>; also?: string };
+export type Script = JevScript & { lines?: Partial<Record<WriteJob['kind'], Line[]>>; confirm?: string; inbox?: InboxScript; hello?: Record<string, unknown>; also?: string; slowWriter?: true };   // slowWriter: no limit on a writer request
 
 const KINDS: WriteJob['kind'][] = ['pledge', 'reply', 'tell', 'ask', 'summary', 'inbox', 'gist', 'chat', 'whisper', 'promises', 'nudge', 'confirm'];
 
@@ -94,6 +94,7 @@ export async function rig(given: Script = {}) {
     },
     connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test',
     stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+    ...(script.slowWriter ? { writerLimits: { firstEventMs: Infinity, eventGapMs: Infinity } } : {}),
   };
   const session = new Session(deps);
   await session.onText(JSON.stringify({ ...HELLO, ...script.hello }));
