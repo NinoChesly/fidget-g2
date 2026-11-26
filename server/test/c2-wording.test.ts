@@ -1,8 +1,9 @@
-// The writers' wording: what a message to send writes out and what it leaves as the wearer said it.
+// The writers' wording: what a message to send writes out and what it leaves as the wearer said it; what of the talk a reply
+// passes on.
 
 import { describe, expect, it } from 'vitest';
 import { Turn, type Around, type TurnDeps } from '../src/engine/turn';
-import { systemFor } from '../src/writer/prompts';
+import { systemFor, userFor, type WriteJob } from '../src/writer/prompts';
 import { NAMES, NOW, ZONE, recorder, recordingInbox, scriptedJev, scriptedWriter } from './fakes';
 
 const KINDS = ['ask', 'tell', 'reply', 'summary', 'inbox', 'gist', 'chat', 'whisper', 'pledge', 'promises', 'nudge', 'confirm'] as const;
@@ -38,5 +39,51 @@ describe('a message to send, and what the wearer\'s words point at', () => {
     expect(job).toMatchObject({ to: 'Jonas Berg', said: "Tell Jonas we'll both be there.", talk: [{ who: 'wearer' }, { who: 'other' }] });
     expect(job.chat.filter((m) => !m.mine).map((m) => m.text)).toContain('Meet by the station clock at 17:40');
     expect(events).toContainEqual(expect.objectContaining({ t: 'draft', text: "We'll both be there." }));
+  });
+});
+
+describe('a reply, and what the wearer said in the talk', () => {
+  const PASS_ON = 'What the wearer said in the talk just before asking you to reply is most often what they want them to hear, even when the chat shows nothing it is about: pass it on first, in their words, then answer what is still open.';
+  const NOT_FOR_THEM = 'Leave it out only when it was plainly not for them: about someone else or their plans, as in: How many people is Kim\'s table for?, said to someone there with the wearer, as in: Could you pass the salt?, or a remark on what is around them.';
+  const FOR_THEM = 'something the wearer said in the talk for them or about what the chat with them is about';
+  const ASKED_THERE = 'Nobody asked you to write to them, and the talk came before their message: a question the wearer asked there was asked of you or of someone with them, not of them, so it is not passed on.';
+  const TABLE = "How many people is Anna's table for? I might bring my brother along if there is room.";
+  const ARRIVED = 'I got us the table by the window.';
+
+  it('a reply asked for still passes on first what the wearer just said, and leaves out what was about someone else or their plans', () => {
+    expect(systemFor('reply')).toContain(`${PASS_ON} ${NOT_FOR_THEM}`);
+  });
+
+  it('a reply to a new message passes on only what the wearer said for them or about the chat with them, and never a question asked aloud before it', async () => {
+    const { events, emit } = recorder();
+    const writer = scriptedWriter({ words: ['Nothing to suggest.'], steps: [{ head: ['answers', 'none'] }] });
+    const said = { who: 'self' as const, text: TABLE, at: NOW.getTime() - 17_000 };
+    const around = (): Around => ({ talk: [said], talk90: [said], shows: 'nothing', spokeAgoMs: 17_000, hushed: false, busy: false, before: null, incoming: null });
+    const deps: TurnDeps = {
+      inbox: recordingInbox(() => NOW, { plant: { chat: 's_mia', text: ARRIVED } }), jev: scriptedJev({}), writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => 'd1',
+    };
+    const mia = (await deps.inbox.people('Mia'))[0];
+    await new Turn(deps, { held: false, lens: null, around }).arrival(mia);
+    const job = writer.jobs[0];
+    if (job?.kind !== 'reply') throw new Error('no reply was asked for');
+    // The writer reads the line in the wearer's voice, with the lines that say what of it goes in.
+    expect(job).toMatchObject({ arrived: true, talk: [{ who: 'wearer', text: TABLE }] });
+    const u = userFor(job, ZONE);
+    expect(u).toContain(FOR_THEM);
+    expect(u).toContain(ASKED_THERE);
+    expect(u).toContain(`- the wearer: «${TABLE}»`);
+    // Nothing to suggest: nothing at all goes out.
+    expect(events).toEqual([]);
+  });
+
+  it('the lines on a new message are not told to a reply the wearer asked for', () => {
+    const job: Extract<WriteJob, { kind: 'reply' }> = {
+      kind: 'reply', said: 'Reply to Mia.', to: 'Mia Korhonen', network: 'telegram', now: NOW.toISOString(),
+      chat: [{ from: 'Mia Korhonen', text: 'Are you on your way?', at: '2026-11-24T15:48:00Z', mine: false }], talk: [{ who: 'wearer', text: TABLE }],
+    };
+    const asked = userFor(job, ZONE);
+    expect(asked).not.toContain(ASKED_THERE);
+    expect(asked).not.toContain(FOR_THEM);
+    expect(userFor({ ...job, said: '', arrived: true }, ZONE)).toContain(ASKED_THERE);
   });
 });

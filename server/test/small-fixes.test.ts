@@ -131,7 +131,7 @@ describe('a reply left to him right after the wearer said something', () => {
   it('is told to pass it on first, even when the chat shows nothing it is about, unless it was plainly not meant for them', () => {
     const s = systemFor('reply');
     expect(s).toContain('What the wearer said in the talk just before asking you to reply is most often what they want them to hear, even when the chat shows nothing it is about: pass it on first, in their words, then answer what is still open.');
-    expect(s).toContain('Leave it out only when it was plainly not meant for them: said to someone there with the wearer, as in: Could you pass the salt?, or a remark on what is around them.');
+    expect(s).toContain('Leave it out only when it was plainly not for them: about someone else or their plans, as in: How many people is Kim\'s table for?, said to someone there with the wearer, as in: Could you pass the salt?, or a remark on what is around them.');
     expect(s).not.toContain('When the wearer said something in the talk just before asking that is for them');
   });
 });

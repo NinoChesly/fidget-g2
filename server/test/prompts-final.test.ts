@@ -50,7 +50,7 @@ describe('the reply to a new message nobody asked about', () => {
     expect(u).toContain('Suggest a reply only when their message wants one and the chat or the talk gives what it needs.');
     expect(u).toContain('A message that only closes the exchange, such as an okay, a thanks or a goodbye, wants none');
     expect(u).toContain('Otherwise reply exactly: Nothing to suggest.');
-    expect(u).toContain('News or a promise that asks the wearer nothing, such as a booking made or something they will send, wants a reply only to pass on what they should hear from the wearer now: something said in the talk, or the answer to a question of theirs still open that the chat, the talk or a look gives.');
+    expect(u).toContain('News or a promise that asks the wearer nothing, such as a booking made or something they will send, wants a reply only to pass on what they should hear from the wearer now: something the wearer said in the talk for them or about what the chat with them is about, or the answer to a question of theirs still open that the chat, the talk or a look gives.');
   });
 
   it('takes up the message that just came, or says Nothing to suggest', () => {
