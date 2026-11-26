@@ -1541,13 +1541,14 @@ describe('a promise', () => {
     expect(events.at(-1)).toMatchObject({ quiet: false });
   });
 
-  it('Skip. is nothing at all; held, the catch is closed', async () => {
+  it('Skip. is nothing at all overheard; held, the line is no promise and he answers it as anything else spoken to him', async () => {
     const quiet = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [{ words: ['Skip.'] }] });
     expect(await new Turn(quiet.deps, start()).final("I'll get the door.")).toEqual({ kind: 'nothing' });
     expect(quiet.events).toEqual([]);
-    const held = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [{ words: ['Skip.'] }] });
+    const held = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, writes: [{ words: ['Skip.'] }, { words: ['Go ahead.'] }] });
     await new Turn(held.deps, start({ held: true })).final("I'll get the door.");
-    expect(kinds(held.events)).toEqual(['catch', 'heard', 'dismiss']);
+    expect(held.writer.jobs.map((j) => j.kind)).toEqual(['pledge', 'chat']);
+    expect(kinds(held.events)).toEqual(['catch', 'heard', 'catch', 'step', 'words', 'answer']);
   });
 
   it('a reading that parses badly is dropped, and the words out are closed once', async () => {

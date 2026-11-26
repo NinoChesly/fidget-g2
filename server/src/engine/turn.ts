@@ -764,8 +764,11 @@ export class Turn {
     return end;
   }
 
-  /** What a whole line does, once confirm's answer is in (none when confirm was not asked). */
-  private async onward(judged: Judged, said: Followup | undefined): Promise<TurnEnd> {
+  /**
+   * What a whole line does, once confirm's answer is in (none when confirm was not asked). noPromise: the line was spoken to him
+   * and its promise writer read no promise in it, so it is read on as whatever else the judge read.
+   */
+  private async onward(judged: Judged, said: Followup | undefined, noPromise = false): Promise<TurnEnd> {
     const { answers, around, follow, unlisted, notLens, queries, options, talkNames, talkPeople, lens, state } = judged;
     const followup = said === 'send' && around.sendable !== true ? 'leave' : said;   // 'ask' goes on: the lens asks, and a tap still sends
 
@@ -778,7 +781,7 @@ export class Turn {
     const act = decide({
       ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), ...(lensFirst ? { lensFirst } : {}),
       ...(follow !== null ? { sendable: around.sendable === true } : {}), ...(followup ? { followup } : {}),
-      ...(this.ownFor(around) ? { arrival: true } : {}),
+      ...(this.ownFor(around) ? { arrival: true } : {}), ...(noPromise ? { noPromise } : {}),
     });
     if (this.cutting && act.act !== 'messages' && act.act !== 'world' && act.act !== 'follow') {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
@@ -791,7 +794,8 @@ export class Turn {
     if (act.act === 'unsure') return { kind: 'unsure' };   // the session sends `unsure` for the draft: the lens asks, nothing else
     if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
     if (act.act === 'command') return { kind: 'command', command: act.command };
-    if (act.act === 'pledge') return this.pledge(act.quiet, around, act.tie === true);
+    // Spoken to, he always answers: a line whose promise writer read no promise goes on with its other reading.
+    if (act.act === 'pledge') return (await this.pledge(act.quiet, around, act.tie === true)) ?? this.onward(judged, said, true);
     this.overheard = act.act === 'tell' || act.act === 'messages' || act.act === 'follow' ? act.overheard : false;
     // A message the judge read as asked for, surely when overheard: not the answer to a message on the lens, a change, or the draft
     // for someone else.
@@ -1034,9 +1038,10 @@ export class Turn {
    * `pledging`, its `words`, then `pledge`; asked for, the same in his card; hushed, only the `pledge`, with no card of its own.
    * While promises are open, whether it is one of them again is the judge's reading, asked beside the writer, and its words wait
    * for it (againWords). One said again shows nothing when overheard; asked for, held or by his name, his card answers with the open
-   * promise it repeats: its own words, then that promise, which keeps its id.
+   * promise it repeats: its own words, then that promise, which keeps its id. null: the line was spoken to him and the writer said
+   * Skip. with nothing of a promise out, so the line is no promise and nothing of one is on the lens.
    */
-  private async pledge(quiet: boolean, around: Around, tie: boolean): Promise<TurnEnd> {
+  private async pledge(quiet: boolean, around: Around, tie: boolean): Promise<TurnEnd | null> {
     this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
     const open = this.deps.pledges?.() ?? [];
     const again = againOf(this.deps, open, { from: 'talk', wearer: this.voice === 'self', said: this.asked });
@@ -1048,6 +1053,10 @@ export class Turn {
         ...(tie && this.voice !== 'self' ? { tie: true as const } : {}),
       }, words.say, this.ctrl.signal);
       this.check();
+      if (!quiet && !result.ok && result.why === 'skipped' && !this.worded) {
+        this.keeping = null;
+        return null;
+      }
       if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);
       // A reading still to come is waited for at most AGAIN_WAIT_MS more; one that fails, or comes later, keeps the promise.
       const made = result.ok
