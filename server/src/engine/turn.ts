@@ -146,6 +146,20 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? '';
 }
 
+/**
+ * The names a line says, each as the queries it is looked up by: for each word the spelling gate hears as known names, the first
+ * names of those, so the people found for one word are each other's namesakes; with no such word, each word written as a name.
+ */
+function heardNames(line: string, names: string[]): string[][] {
+  const heard = new Map<string, string[]>();
+  for (const word of line.split(/[^\p{L}\p{M}]+/u)) {
+    const queries = [...new Set(candidateNames(word, names).map(firstName))];
+    if (queries.length > 0) heard.set(queries.join('\n'), queries);
+  }
+  if (heard.size > 0) return [...heard.values()];
+  return [...new Set(capitalWords(line))].map((w) => [w]);
+}
+
 /** Whether a word is in a text as a whole word, in any letter case. */
 function holdsWord(text: string, word: string): boolean {
   if (!word) return false;
@@ -212,6 +226,8 @@ export class Turn {
   private picked: InboxPerson | null = null;
   private matched: InboxPerson[] = [];                     // everyone the line may mean, newest first
   private readonly queried = new Set<string>();            // the queries already looked up
+  private readonly foundBy = new Map<string, InboxPerson[]>();   // the people each query found
+  private readonly heard = new Map<string, string[]>();    // the names the line says, each as its queries (heardNames)
   private reads = new Map<string, Promise<InboxMessage[]>>();   // newest 100 of a chat, read once
   private early: { chat: string; question: string; hits: Promise<Scanned & { read: InboxMessage[] }> } | null = null;
   private ended = false;                                   // final() has been called: partial lines no longer count
@@ -304,9 +320,8 @@ export class Turn {
     this.checkCut();
     // Another voice never shows a catch, so nothing is asked of its words before they end.
     if (this.voice === 'other' || this.picking || this.picked) return;
-    const candidates = candidateNames(text, this.deps.names);
-    if (candidates.length === 0) return;
-    this.picking = this.pickEarly(text, candidates).catch(() => {}).finally(() => { this.picking = null; });
+    if (candidateNames(text, this.deps.names).length === 0) return;
+    this.picking = this.pickEarly(text).catch(() => {}).finally(() => { this.picking = null; });
   }
 
   async final(text: string): Promise<TurnEnd> {
@@ -353,11 +368,13 @@ export class Turn {
     return end.kind === 'draft' ? end : NOTHING;
   }
 
-  /** The same line, for the next person who matched, wrapping around. */
+  /** The same line, for the next of the namesakes of the person it went to, wrapping around. */
   async other(): Promise<TurnEnd> {
-    if (this.cancelled || !this.verb || !this.current || this.matched.length < 2) return this.last;
-    const at = this.matched.findIndex((p) => p.chat === this.current!.chat);
-    const next = this.matched[(at + 1) % this.matched.length];
+    if (this.cancelled || !this.verb || !this.current) return this.last;
+    const ring = this.namesakes(this.current);
+    if (ring.length < 2) return this.last;
+    const at = ring.findIndex((p) => p.chat === this.current!.chat);
+    const next = ring[(at + 1) % ring.length];
     const verb = this.verb;
     const end = await this.guard(() => this.deliver(next, verb));
     this.last = end;
@@ -371,8 +388,8 @@ export class Turn {
 
   // ---- the steps ----
 
-  private async pickEarly(text: string, candidates: string[]): Promise<void> {
-    const people = await this.lookup(candidates.map((n) => n.split(/\s+/)[0]));
+  private async pickEarly(text: string): Promise<void> {
+    const people = await this.lookup(this.hear(text));
     if (this.cancelled || people.length === 0 || this.picked) return;
     this.merge(people);
     const { answers } = await this.deps.jev.ask(lineState(text, this.deps.now(), this.deps.zone, this.start.lens), partialQuestions(people));
@@ -492,8 +509,8 @@ export class Turn {
     }
 
     // The whole line is always looked up: a half-said line's pick is only a head start, and the name may have changed.
-    const queries = candidates.length > 0 ? candidates.map((n) => n.split(/\s+/)[0]) : capitalWords(this.asked);
-    const fresh = [...new Set(queries)].filter((q) => !this.queried.has(q));
+    const queries = this.hear(this.asked);
+    const fresh = queries.filter((q) => !this.queried.has(q));
     if (fresh.length > 0) {
       const more = await this.lookup(fresh);
       this.check();
@@ -1150,13 +1167,45 @@ export class Turn {
 
   // ---- helpers ----
 
-  /** Looks the queries up in parallel; everyone found, once each, newest first. */
+  /** The names a text says, kept with the queries each is looked up by; those queries, once each, in order. */
+  private hear(text: string): string[] {
+    const said = heardNames(text, this.deps.names);
+    for (const queries of said) this.heard.set(queries.join('\n'), queries);
+    return [...new Set(said.flat())];
+  }
+
+  /** Looks the queries up in parallel, keeping whom each found; everyone found, once each, newest first. */
   private async lookup(queries: string[]): Promise<InboxPerson[]> {
     for (const q of queries) this.queried.add(q);
-    const found = await Promise.all([...new Set(queries)].map((q) => this.deps.inbox.people(q)));
+    const found = await Promise.all([...new Set(queries)].map(async (q) => {
+      const people = await this.deps.inbox.people(q);
+      this.foundBy.set(q, people);
+      return people;
+    }));
     const byChat = new Map<string, InboxPerson>();
     for (const p of found.flat()) if (!byChat.has(p.chat)) byChat.set(p.chat, p);
     return newestFirst([...byChat.values()]);
+  }
+
+  /**
+   * A person and the people they may be taken for, newest first: everyone found for a name the line says that found them, and so
+   * on for those. Another person the line names is not one of them ("Tell Mia when Sophia's train gets in." has Mia alone).
+   */
+  private namesakes(p: InboxPerson): InboxPerson[] {
+    const ring = new Map<string, InboxPerson>([[p.chat, p]]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const queries of this.heard.values()) {
+        const people = queries.flatMap((q) => this.foundBy.get(q) ?? []);
+        if (!people.some((x) => ring.has(x.chat))) continue;
+        for (const x of people) {
+          if (ring.has(x.chat)) continue;
+          ring.set(x.chat, x);
+          grew = true;
+        }
+      }
+    }
+    return newestFirst([...ring.values()]);
   }
 
   /** Adds people to everyone the line may mean, once each, newest first. */
@@ -1266,8 +1315,9 @@ export class Turn {
     return NOTHING;
   }
 
+  /** A person for the wire: `others` counts only their namesakes, which the lens tells apart by full name and offers by a swipe up. */
   private personEvent(p: InboxPerson): Person {
-    return toPerson(p, this.matched.filter((m) => m.chat !== p.chat).length);
+    return toPerson(p, this.namesakes(p).length - 1);
   }
 
   private emitCatch(kind: 'tell' | 'ask' | null): void {
