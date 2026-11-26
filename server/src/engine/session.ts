@@ -967,6 +967,28 @@ export class Session {
       this.calm();
     }, left);
     this.draft = { id, person, text, at, timer, shown, read: given.read ?? null };
+    // Once it has had its time to read, who wrote meanwhile goes on its card.
+    this.timer(() => this.calm(), Math.max(0, at + readMs([text]) + LENS_SLACK_MS - this.deps.now().getTime()));
+  }
+
+  /**
+   * After the draft that waits has had its time to read, with nothing of the wearer's going on (no line, no press, no send, not just
+   * sent by voice), the other people whose new messages wait for it are named on its card: the same draft shown again. Their
+   * messages come once it has gone, and never take the lens from it, since a card change stops a send window running there.
+   */
+  private wroteOnDraft(): void {
+    const d = this.draft;
+    if (d === null || d.shown === null) return;
+    const now = this.deps.now().getTime();
+    const theirs = this.stretches.other.pending;
+    const voiced = this.sentByVoice !== null && this.sentByVoice.id === d.id && now - this.sentByVoice.at < SENDIT_HOLD_MS;
+    if (now < d.at + readMs([d.text]) + LENS_SLACK_MS || voiced || this.holding || this.holdTail !== null || this.stretches.self.pending !== null
+      || (theirs !== null && this.tookOver.has(theirs)) || this.running.size > 0 || this.sending > 0 || this.offRecord) return;
+    const named = d.shown.wrote ?? [];
+    const more = [...this.arrivals.values()].filter((a) => a.person.chat !== d.person.chat && !named.some((p) => p.chat === a.person.chat));
+    if (more.length === 0) return;
+    d.shown = { ...d.shown, wrote: [...named, ...more.map((a) => toPerson(a.person, 0))] };
+    this.emit(d.shown);
   }
 
   /**
@@ -1148,6 +1170,7 @@ export class Session {
   private async nextArrival(): Promise<void> {
     if (this.closed) return;
     this.onDraft();
+    this.wroteOnDraft();
     if (this.arriving) return;
     // A newer message in the chat of the reply he suggests comes first, before that reply's card has had its time: it replaces the
     // reply, which no longer answers what she wrote last.

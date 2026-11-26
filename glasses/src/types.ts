@@ -14,7 +14,8 @@ export type Dim = 0 | 1 | 2 | 3;                              // 0 is full brigh
 // flash: when this line's text changes on a lit card it shows at level 4 for that many ms, then at its level.
 // keep: a line too long for its row is cut at its start after this many characters (its corner), not at its end.
 // room: the most px it may take, cut at its end with … beyond: a line that must keep clear of Fidget's corner.
-export interface Line { text: string; level: Level; flash?: number; keep?: number; room?: number }
+// or: a shorter text shown in its place when this one does not fit its room by the lens's measure.
+export interface Line { text: string; level: Level; flash?: number; keep?: number; room?: number; or?: string }
 export interface ChatCard { text: string; mine: boolean; level: Level; border: number; lines: number; keep: number }   // border: its colour, 0 to 15; lines: the most it may take; keep: when the cards do not all fit, the lowest gives way first
 export interface Chat { cards: ChatCard[]; source: number; time: Line }   // source: the card the time line sits under
 export interface Screen {
@@ -72,8 +73,8 @@ export type Card =
   // new message's card. uses: what it took from other chats. unsure: the wearer said something about it that may mean send
   // or drop, and the lens asks. looking: while it is written, he looks in this person's chat. came: their message above is the
   // new one the card it came from showed, kept alone (as a Reply's came). newer: their messages that came after it was written,
-  // oldest first, above it after the ones it answers.
-  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; tall?: true; uses?: Used[]; unsure?: true; looking?: string; came?: true; newer?: Bubble[] }
+  // oldest first, above it after the ones it answers. wrote: other people whose new messages wait for it to go, named on it.
+  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; tall?: true; uses?: Used[]; unsure?: true; looking?: string; came?: true; newer?: Bubble[]; wrote?: Person[] }
   | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'failed'; person: Person; text: string; certain: boolean; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean }   // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its time to read is nearly over

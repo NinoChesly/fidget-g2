@@ -345,9 +345,11 @@ function layShared(screen: Screen, measure: Measure, clear?: Place): Text[] {
   const roomAt = (y: number): number =>
     clear !== undefined && y < clear.y + clear.h && y + INK > clear.y ? Math.min(WIDE.cut, clear.x - SAY.gap - EDGE) : WIDE.cut;
   const cut = (l: Line, width: number): string => {
-    if (l.keep === undefined) return one(l.text, Math.min(l.room ?? WIDE.cut, width));
+    const room = Math.min(l.room ?? WIDE.cut, width);
+    if (l.or !== undefined && measure.width(l.text) > room) return cut({ ...l, text: l.or, or: undefined }, width);
+    if (l.keep === undefined) return one(l.text, room);
     const corner = l.text.slice(0, l.keep);
-    return corner + tail(measure, l.text.slice(l.keep), width - measure.width(corner));
+    return corner + tail(measure, l.text.slice(l.keep), room - measure.width(corner));
   };
   const line = (id: number, name: string, row: number, l: Line, y = LINES.y): Text =>
     box(id, name, y, LINES.h, WIDE.w, l.text === '' ? '' : rows(row) + cut(l, roomAt(y + LINE * row)), l.level);

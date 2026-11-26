@@ -459,8 +459,9 @@ describe('a newer message in the chat of the reply he suggests replaces it', () 
 
   it('a message of another chat leaves it waiting, as before', async () => {
     const s = await rig({ hello: { arrive: { chat: 's_leo', text: 'Are you still up for squash at five?', afterMs: 25_000 } }, lines: { reply: [{ words: [WRITTEN] }] } });
-    await s.clock.advance(30_000);
-    expect(order(s.events)).toEqual([`incoming: ${ARRIVAL.slice(0, 12)}`, `draft d1: ${REPLY.slice(0, 12)}`]);
+    await s.clock.advance(40_000);
+    expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual([ARRIVAL]);
+    expect(new Set(of(s.events, 'draft').map((d) => d.id))).toEqual(new Set(['d1']));
   });
 });
 
@@ -651,5 +652,87 @@ describe('the reply he suggests is tied to the message on the lens', () => {
       await s.clock.advance(4_000);
       expect([later, of(s.events, 'incoming').map((e) => e.message.text)]).toEqual([later, later ? ['See you soon then!'] : []]);
     }
+  });
+});
+
+describe('who wrote while a draft waits is named on its card, after its time to read', () => {
+  const TWENTY = "I'm about twenty minutes away.";
+  const SQUASH = 'Are you still up for squash at five?';
+  const READ = 9_000;   // the draft's time to read (8 s for these words) and the lens's second
+  const TELL = { for_fidget: 0.97, verb: 'tell' as const, person: 's_mia', sends: 0.9 };
+  const DICTATED = { tell: [{ words: [`answers: 10\n${TWENTY}`] }] };
+  const leoAt = (ms: number) => ({ arrived: true, arrive: { chat: 's_leo', text: SQUASH, afterMs: ms } });
+  const wrote = (s: Awaited<ReturnType<typeof rig>>) => of(s.events, 'draft').map((d) => (d.wrote ?? []).map((p) => p.name));
+
+  it('the same draft again naming Leo, once its time to read is over; his message comes when it goes, never before', async () => {
+    const s = await rig({ hello: leoAt(3_000), lines: DICTATED, judge: TELL });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await s.clock.advance(READ - 100);
+    expect(wrote(s)).toEqual([[]]);
+    await s.clock.advance(100);
+    expect(wrote(s)).toEqual([[], ['Leo Salminen']]);
+    const [first, again] = of(s.events, 'draft');
+    expect(again).toEqual({ ...first, wrote: [{ name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 }] });
+    await s.clock.advance(30_000);
+    expect(of(s.events, 'incoming')).toEqual([]);
+    await s.session.onText(JSON.stringify({ t: 'drop' }));
+    await s.clock.advance(2_300);
+    expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual([SQUASH]);
+  });
+
+  it('a message that comes after its time to read is named at once', async () => {
+    const s = await rig({ hello: leoAt(20_000), lines: DICTATED, judge: TELL });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await s.clock.advance(19_999);
+    expect(wrote(s)).toEqual([[]]);
+    await s.clock.advance(1);
+    expect(wrote(s)).toEqual([[], ['Leo Salminen']]);
+  });
+
+  it('each person once, and a second one makes it name both, in the order they wrote', async () => {
+    let inbox: ReturnType<typeof writable> | null = null;
+    const s = await rig({ hello: { arrived: true }, wrapInbox: (base) => (inbox = writable(base)), lines: DICTATED, judge: TELL });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await inbox!.write('s_leo', SQUASH, s.clock.now());
+    await s.clock.advance(READ);
+    await inbox!.write('s_leo', 'Or six?', s.clock.now());
+    await flush();
+    await inbox!.write('s_sophia', 'Did you water the plants?', s.clock.now());
+    await flush();
+    expect(wrote(s)).toEqual([[], ['Leo Salminen'], ['Leo Salminen', 'Sophia Lind']]);
+  });
+
+  it('not while a line of the wearer\'s is worked on, nor while his "Send it." holds it, nor while a send is out', async () => {
+    const busy = await rig({ hello: leoAt(3_000), lines: DICTATED, judge: TELL, holdLine: 'think about it' });
+    await busy.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await busy.clock.advance(8_000);
+    void busy.session.onText(heard('Let me think about it for a second.'));
+    await busy.clock.advance(3_000);   // its time to read is over while the line is still judged
+    expect(wrote(busy)).toEqual([[]]);
+
+    const queued = { status: 'queued' as const, certain: false };
+    const out = await rig({ hello: leoAt(3_000), inbox: { deliveries: [queued, queued, queued, queued, queued, { status: 'sent', certain: true }] }, lines: DICTATED, judge: TELL });
+    await out.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await out.clock.advance(8_500);
+    void out.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+    await out.clock.advance(1_500);
+    expect(wrote(out)).toEqual([[]]);
+
+    const voiced = await rig({ hello: leoAt(3_000), lines: { ...DICTATED, confirm: [{ words: ['Send.'] }] }, judge: TELL });
+    await voiced.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await voiced.clock.advance(8_500);
+    await voiced.session.onText(heard('Send it.'));
+    await flush();
+    expect(of(voiced.events, 'sendit')).toHaveLength(1);
+    await voiced.clock.advance(1_000);
+    expect(wrote(voiced)).toEqual([[]]);
+  });
+
+  it('on the reply he suggests for a new message too', async () => {
+    const s = await rig({ hello: { arrive: { chat: 's_leo', text: SQUASH, afterMs: 22_000 } }, lines: { reply: [{ words: [WRITTEN] }] } });
+    await s.clock.advance(20_000 + READ + 500);
+    expect(wrote(s)).toEqual([[], ['Leo Salminen']]);
+    expect(of(s.events, 'draft')[1]).toMatchObject({ arrived: true, suggested: true });
+    expect(of(s.events, 'incoming')).toHaveLength(1);
   });
 });

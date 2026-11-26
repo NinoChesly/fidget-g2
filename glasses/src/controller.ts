@@ -677,9 +677,9 @@ export function createController(deps: ControllerDeps): Controller {
   /** A finished draft waits for a tap, unless the lens would cut it: nothing is sent that the wearer could not read. */
   function draftEvent(e: Extract<ServerEvent, { t: 'draft' }>): void {
     const c = card;
-    // The draft that waits shown again, with newer messages of theirs (a first one never has them): only its own card changes.
-    // Put away since, it does not come back.
-    if (e.newer !== undefined) {
+    // The draft that waits shown again, with newer messages of theirs or who wrote (a first one never has them): only its own
+    // card changes. Put away since, it does not come back.
+    if (e.newer !== undefined || e.wrote !== undefined) {
       if (c.k === 'draft' && c.id === e.id) shownAgain(c, e);
       return;
     }
@@ -716,13 +716,16 @@ export function createController(deps: ControllerDeps): Controller {
 
   /**
    * The draft that waits, shown again: with a newer message of theirs above it, it asks nothing more of the wearer and a send
-   * window running on it stops, so he taps again with her message in view; a send already on its way goes on.
+   * window running on it stops, so he taps again with her message in view; a send already on its way goes on. Naming only who
+   * wrote meanwhile, it changes nothing else: a window runs on.
    */
   function shownAgain(c: Draft, e: Extract<ServerEvent, { t: 'draft' }>): void {
     const newer = (e.newer?.length ?? 0) > (c.newer?.length ?? 0);
     const { unsure: _unsure, ...asked } = c;
     const state = newer && (c.state === 'window' || c.state === 'stopped') ? 'waiting' : c.state;
-    const next: Draft = { ...(newer ? asked : c), state, ...(e.newer === undefined ? {} : { newer: e.newer }) };
+    const next: Draft = {
+      ...(newer ? asked : c), state, ...(e.newer === undefined ? {} : { newer: e.newer }), ...(e.wrote === undefined ? {} : { wrote: e.wrote }),
+    };
     if (flight !== null && flight.id === c.id) flight.end = endOf(next);   // its sent card keeps what it shows
     show(next);
   }

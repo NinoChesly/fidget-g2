@@ -403,3 +403,128 @@ describe('her newer message on the wearer\'s own draft', () => {
     expect(h.card()).toMatchObject({ k: 'catch', reply: { chat: 'c-mia', message: CLOSING, more: [ARE_YOU] } });
   });
 });
+
+const SOPHIA: Person = { name: 'Sophia Lind', network: 'telegram', chat: 'c-sophia', others: 0 };
+const WROTE: ServerEvent = { ...DICTATED, wrote: [leo] };
+const USED = { from: 'Sophia Lind', network: 'telegram', at: '2026-11-24T06:40:00Z', text: 'My train gets in tomorrow at 16:42, platform 3' };
+
+describe('who wrote while a draft waits, on its card', () => {
+  it('one line on its corner row names them, and draws the eye once; nothing else of the card changes', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.event(WROTE);
+    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: TWENTY, state: 'waiting', answers: ARE_YOU, wrote: [leo] });
+    const step = screenFor(h.card(), AT).step;
+    expect(step).toEqual({ text: '└  Leo wrote', level: 2, flash: 2000, room: 360, keep: 3 });
+    expect(screenFor(h.card(), AT).under.text).toBe('Not sent yet.');
+    h.c.event({ ...DICTATED, wrote: [leo, SOPHIA] });
+    expect(screenFor(h.card(), AT).step.text).toBe('└  Leo and Sophia wrote');
+  });
+
+  it('after where its facts came from, on the same row', async () => {
+    const h = await ready();
+    tellOf(h, { ...DICTATED, uses: [USED] });
+    h.c.event({ ...DICTATED, uses: [USED], wrote: [leo] });
+    expect(screenFor(h.card(), AT).step.text).toBe('└  from Sophia, Telegram  ·  Leo wrote');
+  });
+
+  it('it never stops a send window: the tap\'s send goes, and the line stands only on a draft that waits', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.input({ t: 'tap' });
+    h.clock.advance(1_000);
+    h.c.event(WROTE);
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'window', wrote: [leo] });
+    expect(screenFor(h.card(), AT).step.text).toBe('');
+    h.clock.advance(1_000);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+    // a window stopped by a swipe waits again, and then says who wrote
+    const s = await ready();
+    dictated(s);
+    s.c.input({ t: 'tap' });
+    s.c.event(WROTE);
+    s.c.input({ t: 'down' });
+    s.clock.advance(1_600);
+    expect(s.card()).toMatchObject({ k: 'draft', state: 'waiting' });
+    expect(screenFor(s.card(), AT).step.text).toBe('└  Leo wrote');
+    expect(s.sends()).toEqual([]);
+  });
+
+  it('it keeps a question the lens asks, and the line stands with it', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.event({ t: 'unsure', id: 'd1' });
+    h.c.event(WROTE);
+    expect(h.card()).toMatchObject({ unsure: true, wrote: [leo] });
+    expect(screenFor(h.card(), AT).step.text).toBe('└  Leo wrote');
+  });
+
+  it('by the lens\'s own measure it keeps clear of Fidget\'s corner, and a long one keeps who wrote', async () => {
+    const people = ['Leo Salminen', 'Sophia Lind', 'Jonas Berg', 'Anna Virtanen', 'Mia Korhonen', 'Sofia Marin'].map((name, i): Person => ({ name, network: 'telegram', chat: `c${i}`, others: 0 }));
+    const lines: string[] = [];
+    for (let n = 1; n <= 3; n++) {
+      for (const uses of [undefined, [USED]]) {
+        const card: Card = { k: 'draft', id: 'd1', person: mia, text: TWENTY, state: 'waiting', answers: ARE_YOU, wrote: people.slice(0, n), ...(uses ? { uses } : {}) };
+        lines.push(await stepOnLens(card));
+      }
+    }
+    // with where its facts came from when both fit; who wrote alone when they do not; cut at its start when even that is long
+    expect(lines.slice(0, 2)).toEqual(['└  Leo wrote', '└  from Sophia, Telegram  ·  Leo wrote']);
+    expect(lines[3]).toBe('└  Leo and Sophia wrote');
+    const many = ['Maximiliana', 'Bartholomew', 'Constantine', 'Evangelina'].map((name, i): Person => ({ name, network: 'telegram', chat: `x${i}`, others: 0 }));
+    lines.push(await stepOnLens({ k: 'draft', id: 'd1', person: mia, text: TWENTY, state: 'waiting', uses: [USED], wrote: many }));
+    expect(lines.at(-1)).toBe('└  …Constantine and Evangelina wrote');
+    for (const l of lines) {
+      expect(pretextMeasure.width(l)).toBeLessThanOrEqual(360);
+      expect(8 + pretextMeasure.width(l) < 376).toBe(true);
+      expect(l.endsWith('wrote')).toBe(true);
+      expect(l).not.toMatch(/\u2014/u);
+    }
+  });
+
+  it('shown again, newer or naming who wrote, it writes no send on any card, beyond the one a tap before it started', async () => {
+    const reach: [string, (h: Awaited<ReturnType<typeof ready>>) => void, number][] = [
+      ['dark', () => {}, 0],
+      ['her new message', (h) => h.c.event(INCOMING), 0],
+      ['a catch', (h) => h.c.event({ t: 'catch', kind: 'tell' }), 0],
+      ['a draft being written', (h) => { tellOf(h, null); h.c.event({ t: 'words', text: 'Running' }); }, 0],
+      ['the draft waiting', (h) => dictated(h), 0],
+      ['its window', (h) => { dictated(h); h.c.input({ t: 'tap' }); }, 1],
+      ['stopped', (h) => { dictated(h); h.c.input({ t: 'tap' }); h.c.input({ t: 'down' }); }, 0],
+      ['sending', (h) => { dictated(h); h.c.input({ t: 'tap' }); h.clock.advance(2_000); }, 1],
+      ['gone', (h) => { dictated(h); h.c.input({ t: 'down' }); }, 0],
+    ];
+    for (const [name, to, tapped] of reach) {
+      for (const again of [AGAIN, WROTE]) {
+        const h = await ready();
+        to(h);
+        h.c.event(again);
+        h.clock.advance(70_000);
+        // a newer message stops a window before its two seconds are up; naming who wrote never does
+        const sends = name === 'its window' && again === AGAIN ? 0 : tapped;
+        expect([name, again === AGAIN ? 'newer' : 'wrote', h.sends().length]).toEqual([name, again === AGAIN ? 'newer' : 'wrote', sends]);
+      }
+    }
+  });
+});
+
+/** A dictated draft: its catch, and this draft event (none: still being written). */
+function tellOf(h: Awaited<ReturnType<typeof ready>>, draft: ServerEvent | null): void {
+  h.c.event({ t: 'catch', kind: 'tell' });
+  h.c.event({ t: 'heard', text: "Tell Mia I'm about twenty minutes away.", final: true });
+  h.c.event({ t: 'person', person: mia });
+  if (draft !== null) h.c.event(draft);
+}
+
+/** The corner row of a card as the lens's renderer writes it, by the lens's own measure. */
+async function stepOnLens(card: Card): Promise<string> {
+  let step = '';
+  const writer: Writer = {
+    page: async (page) => { step = page.texts.find((t) => t.name === 'step')?.text ?? ''; },
+    text: async (_id, name, text) => { if (name === 'step') step = text; },
+    picture: async () => {},
+  };
+  const renderer = createRenderer(writer, art, pretextMeasure);
+  await renderer.show(screenFor(card, AT));
+  return step.split('\n').at(-1) ?? '';
+}

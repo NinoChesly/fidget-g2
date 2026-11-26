@@ -27,6 +27,7 @@ const UNSURE = 'Send it, or drop it?';
 const UNSURE_HINT = `tap: send${DOT}swipe: drop it`;
 const ABOVE_LEVEL: Level = 2;   // their message above a draft: a card at rest, as the chat look's other cards
 const FROM_ROOM = 360;          // the line that says where a draft's facts came from never reaches Fidget's corner (x 376)
+const WROTE_FLASH = 2000;       // the line naming who wrote while a draft waits draws the eye once, this long, when it comes
 const TALL = 3;                 // the lines a new message's card gives its message, which a reply typed under it keeps
 const HUSHED = 'quiet for five minutes';                 // a whisper swiped away
 const FORGOTTEN = 'forgotten';                           // a promise swiped away
@@ -100,6 +101,18 @@ function fromLine(uses: Used[] | undefined): Line {
   const [[name, nets]] = [...people];
   const named = people.size === 1 ? `${name}, ${both(nets)}` : both([...people.keys()]);
   return { ...line(`${CORNER}from ${named}`, 1), room: FROM_ROOM };
+}
+
+/**
+ * Who wrote while a draft waits, on its corner row: `└  Leo wrote`, `└  Leo and Sophia wrote`. With the line that says where its
+ * facts came from, after it, `└  from Sophia, Telegram  ·  Leo wrote`, or alone when both do not fit by the lens's measure.
+ * Cut at its start when it runs long, so who wrote stays.
+ */
+function wroteLine(uses: Used[] | undefined, wrote: Person[]): Line {
+  const who = `${CORNER}${both(wrote.map((p) => firstName(p.name)))} wrote`;
+  const from = fromLine(uses).text;
+  const alone = { ...line(who, 2, WROTE_FLASH), room: FROM_ROOM, keep: CORNER.length };
+  return from === '' ? alone : { ...alone, text: `${from}${DOT}${who.slice(CORNER.length)}`, or: who };
 }
 
 function line(text: string, level: Level, flash?: number): Line {
@@ -258,11 +271,14 @@ function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
     case 'writing':
       // While he looks in someone else's chat for it, the line under the words says whose.
       return card.looking === undefined ? base : { ...base, under: line(lookingIn(card.looking), 2) };
-    case 'waiting':
-      if (card.unsure === true) return { ...base, under: line(UNSURE, 4), hint: UNSURE_HINT };
+    case 'waiting': {
+      // Who wrote while it waits stands on its corner row; their messages come once it has gone.
+      const waiting = card.wrote !== undefined && card.wrote.length > 0 ? { ...base, step: wroteLine(card.uses, card.wrote) } : base;
+      if (card.unsure === true) return { ...waiting, under: line(UNSURE, 4), hint: UNSURE_HINT };
       return others
-        ? { ...base, under: line(`${card.suggested === true ? SUGGESTED_FROM : 'Not sent yet.'} Swipe up for another chat.`, 2), hint: SEND_HINT_OTHERS }
-        : { ...base, under: line(mine, 2), hint: SEND_HINT };
+        ? { ...waiting, under: line(`${card.suggested === true ? SUGGESTED_FROM : 'Not sent yet.'} Swipe up for another chat.`, 2), hint: SEND_HINT_OTHERS }
+        : { ...waiting, under: line(mine, 2), hint: SEND_HINT };
+    }
     case 'window':
       return { ...base, under: line('Sending. Swipe to stop.', 4) };
     case 'stopped':
