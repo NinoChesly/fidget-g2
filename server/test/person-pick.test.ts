@@ -6,6 +6,7 @@ import { Turn, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { InboxError, type Inbox, type InboxPerson } from '../src/inbox/types';
 import type { Jev } from '../src/jev/client';
 import { quoted } from '../src/quote';
+import { userFor, type WriteJob } from '../src/writer/prompts';
 import {
   NAMES, NOW, ZONE, fakeAnthropic, fakeClock, jevFetch, recorder, recordingInbox, scriptedJev, scriptedWriter,
   type InboxScript, type JevCall, type JevScript, type RecordingInbox, type WriteScript,
@@ -469,6 +470,73 @@ describe('a question about one chat, when the line may mean more than one', () =
     expect(writer.jobs).toHaveLength(1);
     expect(writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Leo Salminen' });
     expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_leo', others: 0 }, source: { text: 'Game night moved to Sunday, my place at six' } });
+  });
+
+  const SUNDAY = { 'Is Leo still doing game night on Sunday? What time?': 0.7, 'Game night moved to Sunday, my place at six': 0.95 };
+  const texts = (messages: { text: string }[]) => messages.map((m) => m.text);
+
+  it('"What did Leo and Jonas say about Sunday?", with the judge reading neither: the writer reads both chats\' hits, the strongest first, so it never speaks for Jonas without his messages', async () => {
+    const { deps, events, writer } = rig({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, scan: SUNDAY,
+      writes: [{ words: ['Leo: game night Sunday at six, his place. Jonas asked if it is on.'], steps: [{ head: ['from', '4'] }] }],
+    });
+    await new Turn(deps, start()).final('What did Leo and Jonas say about Sunday?');
+    expect(writer.jobs).toHaveLength(1);
+    const job = writer.jobs[0] as Extract<WriteJob, { kind: 'ask' }>;
+    expect(job).toMatchObject({ kind: 'ask', question: 'What did Leo and Jonas say about Sunday?', who: 'Leo Salminen', network: 'discord' });
+    expect(texts(job.messages)).toEqual(['We almost had it', 'Game night moved to Sunday, my place at six']);
+    expect(job.more?.map((c) => ({ who: c.who, network: c.network, texts: texts(c.messages) }))).toEqual([
+      { who: 'Jonas Berg', network: 'telegram', texts: ['See you there', 'Is Leo still doing game night on Sunday? What time?'] },
+    ]);
+    // The writer's from line counts on across the chats: message 4 is Jonas's, so the card is his and the tap shows his message.
+    expect(events.at(-1)).toMatchObject({
+      t: 'answer', text: 'Leo: game night Sunday at six, his place. Jonas asked if it is on.',
+      person: { chat: 's_jonas', others: 0 }, source: { from: 'Jonas Berg', text: 'Is Leo still doing game night on Sunday? What time?' },
+    });
+  });
+
+  it('heard, with the first name picked while the words came in: the whole line read as naming neither still has both chats read', async () => {
+    const { deps, writer } = rig({
+      partial: { for_fidget: 0.9, person: 's_leo', asks: 0.9 }, judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, scan: SUNDAY,
+      words: ['Leo: game night Sunday at six. Jonas asked if it is on.'],
+    });
+    const turn = new Turn(deps, start());
+    turn.partial('What did Leo');
+    await turn.final('What did Leo and Jonas say about Sunday?');
+    const job = writer.jobs[0] as Extract<WriteJob, { kind: 'ask' }>;
+    expect(job.who).toBe('Leo Salminen');
+    expect(job.more?.map((c) => c.who)).toEqual(['Jonas Berg']);
+  });
+
+  it('when only one of the chats has a hit, the writer reads that chat alone', async () => {
+    const { deps, writer } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, scan: { 'The venue is the old boathouse on Rantatie, doors at seven': 0.95 }, words: ['The old boathouse.'] });
+    await new Turn(deps, start()).final('What did Sofia say about the venue?');
+    expect(writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind' });
+    expect('more' in writer.jobs[0]).toBe(false);
+  });
+
+  it('the ask writer is shown each chat under its own heading, numbered on, and told whose message each part comes from', () => {
+    const one: WriteJob = {
+      kind: 'ask', question: 'What did Leo and Jonas say about Sunday?', who: 'Leo Salminen', network: 'discord', now: '2026-11-25T13:00:00Z',
+      messages: [
+        { from: 'Leo Salminen', text: 'We almost had it', at: '2026-11-20T20:31:00Z', mine: true },
+        { from: 'Leo Salminen', text: 'Game night moved to Sunday, my place at six', at: '2026-11-24T05:10:00Z', mine: false },
+      ],
+    };
+    // One chat: as it always was, to the byte.
+    expect(userFor(one, 'Europe/Helsinki')).toBe('The wearer asks: «What did Leo and Jonas say about Sunday?»\nIt is now Wednesday 25 November 2026, 15:00 (Europe/Helsinki).\n\nMessages from the chat with «Leo Salminen» on discord, oldest first, numbered:\n1. The wearer, Fri, 20 Nov 2026, 22:31: «We almost had it»\n2. «Leo Salminen», Tue, 24 Nov 2026, 07:10: «Game night moved to Sunday, my place at six»');
+    const two: WriteJob = {
+      ...one,
+      more: [{
+        who: 'Jonas Berg', network: 'telegram', messages: [
+          { from: 'Jonas Berg', text: 'See you there', at: '2026-11-24T19:15:00Z', mine: true },
+          { from: 'Jonas Berg', text: 'Is Leo still doing game night on Sunday? What time?', at: '2026-11-25T12:10:00Z', mine: false },
+        ],
+      }],
+    };
+    const u = userFor(two, 'Europe/Helsinki');
+    expect(u).toContain('These messages come from more than one chat.');
+    expect(u).toContain('2. «Leo Salminen», Tue, 24 Nov 2026, 07:10: «Game night moved to Sunday, my place at six»\n\nMessages from the chat with «Jonas Berg» on telegram, oldest first, numbered on:\n3. The wearer, Tue, 24 Nov 2026, 21:15: «See you there»\n4. «Jonas Berg», Wed, 25 Nov 2026, 14:10: «Is Leo still doing game night on Sunday? What time?»');
   });
 
   it('when the chat the judge picked has the answer, no other chat is read', async () => {

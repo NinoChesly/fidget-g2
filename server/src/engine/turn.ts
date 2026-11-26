@@ -82,11 +82,20 @@ interface Scanned { hits: InboxMessage[]; near: InboxMessage[]; top: number }
 /** A chat scanned for a question: whose it is, its messages as read (newest first), and the scan. */
 interface Searched extends Scanned { person: InboxPerson; read: InboxMessage[] }
 
-/** Of chats scanned for one question, the one whose best hit scores highest, the first on a tie; null when none has a hit. */
-function bestHit(chats: (Searched | null)[]): Searched | null {
-  let best: Searched | null = null;
-  for (const c of chats) if (c && c.hits.length > 0 && (best === null || c.top > best.top)) best = c;
-  return best;
+/** Of chats scanned for one question, those with a hit, the one whose best hit scores highest first (in their order on a tie). */
+function withHits(chats: (Searched | null)[]): Searched[] {
+  return chats.filter((c): c is Searched => c !== null && c.hits.length > 0).sort((a, b) => b.top - a.top);
+}
+
+/** The message numbered n (from 1) across the chats' messages as the writer was given them, with its chat; null for no such number. */
+function messageAt(chats: Searched[], parts: InboxMessage[][], n: number): { m: InboxMessage; c: Searched } | null {
+  let i = n - 1;
+  if (i < 0) return null;
+  for (let k = 0; k < parts.length; k += 1) {
+    if (i < parts[k].length) return { m: parts[k][i], c: chats[k] };
+    i -= parts[k].length;
+  }
+  return null;
 }
 
 /** A choice answer's probability for each option it gives one for; none when it is no choice answer. */
@@ -661,7 +670,8 @@ export class Turn {
       this.emit(stranger ? { t: 'notfound', person: null, name: queries[0] } : { t: 'notfound', person: null });
       return NOTHING;
     }
-    this.undecided = reply === null && chosen === null && this.picked === null && this.matched.length > 1;
+    // The whole line read as naming none of several people it may mean: a pick from its first words is only where to start.
+    this.undecided = reply === null && chosen === null && this.matched.length > 1;
     this.verb = verb;
     return this.deliver(person, verb, true);
   }
@@ -1217,8 +1227,9 @@ export class Turn {
   /**
    * A question about one chat: the scan of its newest messages, then of its older ones. Who a line means is the judge's reading,
    * and the scan's says where the answer is. With alike: when the judge could not tell which of the people the line names it
-   * means, their chats are scanned beside the first; when it picked one, its namesakes' chats (speech to text may spell Sophia
-   * as Sofia) are scanned beside its older messages. The chat with the strongest hit is answered from.
+   * means, their chats are scanned beside the first, and every one with a hit is read, the strongest first, since the question
+   * may be about more than one ("What did Leo and Jonas say about Sunday?"); when it picked one, its namesakes' chats (speech to
+   * text may spell Sophia as Sofia) are scanned beside its older messages, and the chat with the strongest hit is answered from.
    */
   private async ask(person: InboxPerson, alike = false): Promise<TurnEnd> {
     this.emit({ t: 'step', step: 'reading' });
@@ -1227,43 +1238,46 @@ export class Turn {
     const beside = alike && this.undecided ? this.matched.filter((p) => p.chat !== person.chat) : [];
     const first = await Promise.all([own, ...beside.map((p) => this.scanBeside(p, false))]);
     this.check();
-    let found = bestHit(first);
-    if (found === null) {
+    let found = withHits(first);
+    if (found.length === 0) {
       this.emit({ t: 'step', step: 'further' });
       const namesakes = alike && !this.undecided ? this.namesakes(person).filter((p) => p.chat !== person.chat) : [];
-      found = bestHit(await Promise.all([this.scanOlder(person, first[0].read), ...namesakes.map((p) => this.scanBeside(p, true))]));
+      found = withHits(await Promise.all([this.scanOlder(person, first[0].read), ...namesakes.map((p) => this.scanBeside(p, true))])).slice(0, 1);
       this.check();
     }
-    if (found === null) {
+    if (found.length === 0) {
       this.emit({ t: 'notfound', person: this.personEvent(person) });
       return NOTHING;
     }
-    const { hits, near, read, person: from } = found;
+    const from = found[0].person;
     if (from.chat !== person.chat) {
       this.current = from;
       this.emitPerson(from);
     }
 
     this.emit({ t: 'step', step: 'writing' });
-    let messages = this.withBefore(hits, read);
-    let result = await this.askWriter(from, messages);
-    let best = hits[0];
+    let parts = found.map((c) => this.withBefore(c.hits, c.read));
+    let result = await this.askWriter(found, parts);
+    let best = { m: found[0].hits[0], c: found[0] };
     // The writer found no answer in the hits: it reads them once more beside the scan's best messages just under the bar, when
     // there are any. Its "Not found." never reached the lens.
-    const under = near.filter((m) => !hits.includes(m));
-    if (!result.ok && result.why === 'notfound' && under.length > 0) {
+    const under = found.map((c) => c.near.filter((m) => !c.hits.includes(m)));
+    const nearest = under.findIndex((u) => u.length > 0);
+    if (!result.ok && result.why === 'notfound' && nearest >= 0) {
       this.check();
-      messages = this.withBefore([...hits, ...under], read);
-      result = await this.askWriter(from, messages);
-      best = under[0];   // the hits held no answer, so the best message under the bar is the likeliest source
+      parts = found.map((c, i) => this.withBefore([...c.hits, ...under[i]], c.read));
+      result = await this.askWriter(found, parts);
+      best = { m: under[nearest][0], c: found[nearest] };   // the hits held no answer, so the best message under the bar is the likeliest source
     }
     if (!result.ok) return this.failed(result.why, from);
 
-    // The message under the tap is the one the writer says the answer came from; when it names none, the judge's best message
-    // of those the answer can have come from.
-    const source = (this.from !== null ? messages[this.from - 1] : undefined) ?? best;
-    this.answer(result.text, this.personEvent(from), sourceOf(source, from.network, read), 'person', from);
-    return { kind: 'answer', person: from };
+    // The message under the tap is the one the writer says the answer came from, counted on across the chats; when it names none,
+    // the judge's best message of those the answer can have come from. The card is that message's chat.
+    const source = (this.from !== null ? messageAt(found, parts, this.from) : null) ?? best;
+    const who = source.c.person;
+    this.current = who;
+    this.answer(result.text, this.personEvent(who), sourceOf(source.m, who.network, source.c.read), 'person', who);
+    return { kind: 'answer', person: who };
   }
 
   /**
@@ -1282,11 +1296,19 @@ export class Turn {
     return { ...(await this.scanned(older, person, this.line, this.soundsLike)), person, read: older };
   }
 
-  /** The ask writer, on messages of one chat oldest first: it names the one its answer came from, by its number. */
-  private askWriter(person: InboxPerson, messages: InboxMessage[]): Promise<WriteResult> {
+  /**
+   * The ask writer, on the messages of each chat oldest first, the chat with the strongest hit first: it names the one its answer
+   * came from by its number, counted on across the chats.
+   */
+  private askWriter(chats: Searched[], parts: InboxMessage[][]): Promise<WriteResult> {
     this.from = null;
+    const [{ person }, ...rest] = chats;
+    const more = rest.map((c, i) => ({ who: c.person.name, network: c.person.network, messages: parts[i + 1].map(prompt) }));
     return this.write(
-      { kind: 'ask', question: this.asked, who: person.name, network: person.network, messages: messages.map(prompt), now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob() },
+      {
+        kind: 'ask', question: this.asked, who: person.name, network: person.network, messages: parts[0].map(prompt), ...(more.length > 0 ? { more } : {}),
+        now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(),
+      },
       { head: (key, value) => this.head(key, value) },
     );
   }
