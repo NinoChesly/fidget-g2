@@ -67,6 +67,9 @@ export const LENS_LIFE_MS = 30_000;
 // A draft put away comes back only with this long or more of its time on the lens left, to be read and tapped; with less, the lens
 // says once that it was not sent, in its place.
 export const BACK_MIN_MS = 3_000;
+// What the server leaves of a waiting draft's time on the lens for an event to land there: a newer message or who wrote goes on the
+// draft only while the lens will still show it by then.
+const LAND_MS = 1_000;
 const POLL_MS = 500;
 const POLL_FOR_MS = 5_000;
 const HOLD_TAIL_MS = 5_000;         // a committed line this soon after a hold ends still counts as held
@@ -1102,12 +1105,13 @@ export class Session {
 
   /**
    * After the draft that waits has had its time to read, with nothing of the wearer's going on (no line, no press, no send, not just
-   * sent by voice), the other people whose new messages wait for it are named on its card: the same draft shown again. Their
-   * messages come once it has gone, and never take the lens from it, since a card change stops a send window running there.
+   * sent by voice), the other people whose new messages wait for it are named on its card while the lens still shows it: the same
+   * draft shown again. Their messages come once it has gone, and never take the lens from it, since a card change stops a send
+   * window running there.
    */
   private wroteOnDraft(): void {
     const d = this.draft;
-    if (d === null || d.shown === null) return;
+    if (d === null || d.shown === null || !this.stillUp(d)) return;
     const now = this.deps.now().getTime();
     const theirs = this.stretches.other.pending;
     const voiced = this.sentByVoice !== null && this.sentByVoice.id === d.id && now - this.sentByVoice.at < SENDIT_HOLD_MS;
@@ -1123,11 +1127,12 @@ export class Session {
   /**
    * A new message in the chat of the draft the wearer asked for: it goes on that draft at once, the same draft shown again with
    * the message above it, never as what it answers, and no card of its own. Never while a send is out. A send window that this
-   * stops on the lens is stopped on purpose: the wearer taps again, with her message in view.
+   * stops on the lens is stopped on purpose: the wearer taps again, with her message in view. Once the lens has let the draft go
+   * (its last seconds here), the message waits, and comes as a card of its own when the draft goes.
    */
   private onDraft(): void {
     const d = this.draft;
-    if (d === null || d.shown === null || this.sending > 0 || this.suggestion?.id === d.id) return;
+    if (d === null || d.shown === null || this.sending > 0 || this.suggestion?.id === d.id || !this.stillUp(d)) return;
     const a = this.arrivals.get(d.person.chat);
     // One its writer read already came before it was written: it waits, as any new message does, for the draft to go.
     if (a === undefined || (d.read !== null && Date.parse(a.message.at) <= Date.parse(d.read))) return;
@@ -1136,6 +1141,14 @@ export class Session {
     if (this.sentByVoice?.id === d.id) this.sentByVoice = null;
     this.see(d.person);
     this.emit(d.shown);
+  }
+
+  /**
+   * Whether the lens still shows the draft that waits once an event sent now has landed there: it lets a draft go DRAFT_LENS_MS
+   * after its first showing, the server only at DRAFT_LIFE_MS, for a send begun in its last seconds.
+   */
+  private stillUp(d: Waiting): boolean {
+    return this.deps.now().getTime() + LAND_MS < d.at + DRAFT_LENS_MS;
   }
 
   /**
