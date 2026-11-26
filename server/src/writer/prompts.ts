@@ -701,10 +701,11 @@ const EMOJI = /(?:[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indica
 
 const WRAPS: [string, string][] = [['"', '"'], ['“', '”'], ['«', '»']];
 
-/** One line, no wrapping quotes, no emoji. */
+/** One line, no wrapping quotes, no emoji, and the minus of a number written with a hyphen, as the weather data writes it: -2 °C. */
 export function clean(text: string): string {
   let out = text
     .replace(EMOJI, '')
+    .replace(/\u2212(?=\d)/gu, '-')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^(?:[:;,–]|-(?!\d))+\s*/u, '');   // what an emoji at the start leaves behind, as in "🚆: 16:42"; never a minus, as in "-1 °C"
