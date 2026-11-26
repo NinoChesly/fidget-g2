@@ -1,4 +1,6 @@
-// A promise the server drops while its card is still being written: the lens goes dark at once and keeps nothing of it.
+// A promise the server drops while its card is still being written: the lens goes dark at once and keeps nothing of it. The
+// server's dismiss says it is the promise's own (pledge): another line's dismiss, a whisper's whose card the promise took, leaves
+// the promise card be.
 
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Person, Pledge, ServerEvent } from '@fidget/shared';
@@ -13,6 +15,8 @@ const READY: ServerEvent = { t: 'ready', v: 1, mode: 'sample', listen: 'always',
 const NOON = Date.parse('2026-11-25T12:00:00+02:00');   // a Wednesday in Helsinki, the harness's zone
 const SAID = 'Right, the deck goes to Leo before Friday then.';
 const TEXT = 'Send Leo the deck before Friday.';
+const DROPPED: ServerEvent = { t: 'dismiss', why: 'not_for_fidget', pledge: true };   // the promise's own
+const ENDED: ServerEvent = { t: 'dismiss', why: 'not_for_fidget' };                   // another line's
 
 function harness() {
   const clock = fakeClock(NOON);
@@ -49,12 +53,12 @@ async function ready() {
   return h;
 }
 
-/** The promise's events as the server sent them before it knew it was one said again: pledging, its words, then dismiss. */
+/** The promise's events as the server sends them when it knew only after its words that it was one said again: pledging, its words, then its own dismiss. */
 function droppedAfterWords(h: Awaited<ReturnType<typeof ready>>): void {
   h.c.event({ t: 'pledging', said: SAID });
   h.c.event({ t: 'words', text: 'Send Leo the de' });
   h.c.event({ t: 'words', text: TEXT });
-  h.c.event({ t: 'dismiss', why: 'not_for_fidget' });
+  h.c.event(DROPPED);
 }
 
 const pledgesKept = (h: Awaited<ReturnType<typeof ready>>) => h.phone().pledges;
@@ -67,7 +71,7 @@ describe('a promise dropped while its card is written', () => {
     h.c.event({ t: 'words', text: 'Send Leo the de' });
     h.c.event({ t: 'words', text: TEXT });
     expect(h.card()).toMatchObject({ k: 'pledge', state: 'writing', text: TEXT });
-    h.c.event({ t: 'dismiss', why: 'not_for_fidget' });
+    h.c.event(DROPPED);
     expect(h.card()).toEqual({ k: 'dark' });
     for (const ms of [2000, 5800, 400]) {
       h.clock.advance(ms);
@@ -95,6 +99,52 @@ describe('a promise dropped while its card is written', () => {
     h.c.event({ t: 'words', text: 'About 384,400 km.' });
     expect(h.card()).toMatchObject({ k: 'whisper', text: 'About 384,400 km.', state: 'writing' });
   });
+
+  it('kept with no card of its own (his draft was up), its words are over too: a whisper later types on its own card', async () => {
+    const h = await ready();
+    h.c.event({ t: 'catch', kind: 'tell' });
+    h.c.event({ t: 'heard', text: 'Tell Mia I am ten minutes late.', final: true });
+    h.c.event({ t: 'person', person: mia });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: 'Running ten minutes late, sorry!' });
+    droppedAfterWords(h);
+    expect(h.card()).toMatchObject({ k: 'draft', id: 'd1' });
+    h.c.input({ t: 'down' });   // the draft is swiped away, and its card has its time
+    h.clock.advance(30_000);
+    h.c.event({ t: 'whisper', asked: 'How far away is the moon?' });
+    h.c.event({ t: 'words', text: 'About 384,400 km.' });
+    expect(h.card()).toMatchObject({ k: 'whisper', text: 'About 384,400 km.', state: 'writing' });
+  });
+});
+
+describe('another line\'s dismiss while a promise card is written', () => {
+  const pledge: Pledge = { id: 'p1', text: 'Send them the photos tonight.', mine: true, name: null, person: null, due: null, at: '2026-11-25T11:59:00+02:00', from: 'talk' };
+  const HEARD = "Sure, I'll send you the photos tonight.";
+
+  it('a whisper\'s, whose card the promise took, leaves it be: it ends whole, kept with the line it was heard in', async () => {
+    const h = await ready();
+    // The server's events, in its order: a friend's question whispered, the wearer's promise written over it, and the whisper's
+    // writer breaking after its words, which closes the whisper.
+    h.c.event({ t: 'whisper', asked: 'How far away is the moon?' });
+    h.c.event({ t: 'words', text: 'It is' });
+    h.c.event({ t: 'pledging', said: HEARD });
+    h.c.event({ t: 'words', text: 'Send them the photos' });
+    h.c.event(ENDED);
+    expect(h.card()).toMatchObject({ k: 'pledge', state: 'writing' });
+    h.c.event({ t: 'words', text: 'Send them the photos tonight.' });
+    h.c.event({ t: 'pledge', pledge, quiet: true });
+    expect(h.card()).toMatchObject({ k: 'pledge', state: 'whole', id: 'p1', text: 'Send them the photos tonight.' });
+    expect(pledgesKept(h)).toEqual([pledge]);
+    expect(h.phone().trail.filter((t) => t.kind === 'pledge')).toEqual([expect.objectContaining({ said: HEARD, text: 'Send them the photos tonight.' })]);
+  });
+
+  it('the same with nothing before it: a dismiss that is not the promise\'s own never closes its card', async () => {
+    const h = await ready();
+    h.c.event({ t: 'pledging', said: HEARD });
+    h.c.event({ t: 'words', text: 'Send them the photos' });
+    h.c.event(ENDED);
+    h.c.event({ t: 'words', text: 'Send them the photos tonight.' });
+    expect(h.card()).toMatchObject({ k: 'pledge', state: 'writing', text: 'Send them the photos tonight.' });
+  });
 });
 
 describe('a dismiss that leaves a promise be', () => {
@@ -105,7 +155,7 @@ describe('a dismiss that leaves a promise be', () => {
     h.c.event({ t: 'pledging', said: SAID });
     h.c.event({ t: 'words', text: TEXT });
     h.c.event({ t: 'pledge', pledge, quiet: true });
-    h.c.event({ t: 'dismiss', why: 'not_for_fidget' });
+    h.c.event(ENDED);
     expect(h.card()).toMatchObject({ k: 'pledge', state: 'whole', id: 'p1' });
     expect(pledgesKept(h)).toEqual([pledge]);
   });
@@ -126,7 +176,7 @@ describe('a dismiss that leaves a promise be', () => {
     h.c.event({ t: 'pledging', said: SAID });
     h.c.event({ t: 'words', text: TEXT });
     h.c.input({ t: 'down' });
-    h.c.event({ t: 'dismiss', why: 'not_for_fidget' });
+    h.c.event(DROPPED);
     expect(h.card()).toMatchObject({ k: 'pledge', state: 'forgotten' });
   });
 });

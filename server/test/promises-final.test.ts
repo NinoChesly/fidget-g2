@@ -113,7 +113,7 @@ describe('a promise said again', () => {
     expect(r.events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
   });
 
-  it('a reading later than 400 ms after its first words lets them go, as before: one read as said again in time is closed after them', async () => {
+  it('a reading later than 400 ms after its first words lets them go: one read as said again in time is closed after them, by a dismiss that says it is the promise\'s', async () => {
     const jev = judge({ judge: OVERHEARD, again: { [DECK.text]: 0.9 } }, 'held');
     const writer = stepped('Send Leo', { ok: true, text: THREE('Send Leo the deck before Friday.', 'Leo', 'none') });
     const r = rig({ jev, writer, open: [DECK] });
@@ -126,6 +126,7 @@ describe('a promise said again', () => {
     jev.let();
     expect(await end).toEqual({ kind: 'nothing' });
     expect(kinds(r.events)).toEqual(['pledging', 'words', 'words', 'dismiss']);
+    expect(r.events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget', pledge: true });
   });
 
   it('a reading that fails lets its words go at once, and the promise is kept: a double is better than a promise lost', async () => {
@@ -137,6 +138,92 @@ describe('a promise said again', () => {
     writer.finish();
     expect(await end).toEqual({ kind: 'pledge' });
     expect(kinds(r.events)).toEqual(['pledging', 'words', 'words', 'pledge']);
+  });
+});
+
+describe('whose dismiss it is', () => {
+  it('a promise whose writer breaks after its words is closed by a dismiss that says it is the promise\'s', async () => {
+    const writer: Writer = {
+      async write(_job, onWords) {
+        onWords('Send Leo the');
+        throw new Error('the stream broke');
+      },
+    };
+    const r = rig({ jev: judge({ judge: OVERHEARD }), writer });
+    expect(await new Turn(r.deps, start()).final("I'll send Leo the deck by Friday.")).toEqual({ kind: 'nothing' });
+    expect(r.events).toEqual([
+      { t: 'pledging', said: "I'll send Leo the deck by Friday." }, { t: 'words', text: 'Send Leo the' }, { t: 'dismiss', why: 'not_for_fidget', pledge: true },
+    ]);
+  });
+
+  it('in a session, a whisper whose card a promise took is closed by a dismiss of its own, which says nothing of the promise', async () => {
+    // A friend's question is whispered; while its words are out the wearer makes a promise, whose card takes the whisper's place;
+    // the whisper's writer then runs past the whisper's word cap, and the whisper is closed while the promise is still written.
+    const gate = () => {
+      let go: () => void = () => {};
+      const p = new Promise<void>((resolve) => { go = resolve; });
+      return { p, go };
+    };
+    const whisper = gate();
+    const promise = gate();
+    const stream = (parts: (string | Promise<void>)[]): StreamLike => ({
+      async *[Symbol.asyncIterator]() {
+        for (const x of parts) {
+          if (typeof x === 'string') yield { type: 'content_block_delta', delta: { type: 'text_delta', text: x } };
+          else await x;
+        }
+      },
+      finalMessage: async () => ({ stop_reason: 'end_turn' }),
+    });
+    const LONG = ' about 384,400 kilometres on average, which is roughly thirty Earths side by side, and it drifts a few centimetres further every year.';
+    const anthropic: AnthropicLike = {
+      beta: {
+        messages: {
+          stream: (params) => {
+            const user = (params.messages as { content: string }[])[0].content;
+            if (params.system === systemFor('whisper')) return stream(['It is', whisper.p, LONG]);
+            if (params.system === systemFor('pledge') && user.startsWith('The wearer said:')) {
+              return stream(['Send them the photos', promise.p, ` tonight.\nwho: none\ndue: 2026-11-24T21:00\nowed: them`]);
+            }
+            return stream(['Skip.']);
+          },
+        },
+      },
+    };
+    const clock = fakeClock(NOW);
+    const { events, emit } = recorder();
+    const script: JevScript = { judge: { for_fidget: 0.1, verb: 'none', person: 'none' } };
+    let n = 0;
+    const deps: SessionDeps = {
+      anthropic, jevKey: 'jk_test', fetch: jevFetch(script), emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+      newId: () => `d${++n}`, sampleOff: false, callBudget: 1000, hedgeMs: 60_000, jevAllowed: async () => true, earlyCatch: false,
+      makeInbox: () => recordingInbox(clock.now),
+      connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+    };
+    const session = new Session(deps);
+    await session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: ZONE, picked: [], suggest: false }));
+    const heard = (text: string, who: 'self' | 'other') => session.onText(JSON.stringify({ t: 'say', text, heard: true, who }));
+    await heard('We should look at the sky tonight.', 'self');
+    await clock.advance(4_000);
+    const from = events.length;
+    script.judge = { for_fidget: 0.1, verb: 'none', person: 'none', answerable: 0.95, same_talk: 0.9 };
+    void heard('How far away is the moon, actually?', 'other');
+    await clock.advance(50);
+    script.judge = { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.95 };
+    void heard("Sure, I'll send you the photos tonight.", 'self');
+    await clock.advance(50);
+    whisper.go();
+    await clock.advance(50);
+    promise.go();
+    await clock.advance(500);
+    await flush();
+    const got = events.slice(from).filter((e) => e.t !== 'judged');
+    const at = (t: ServerEvent['t']) => got.findIndex((e) => e.t === t);
+    expect(got.filter((e) => e.t === 'dismiss')).toEqual([{ t: 'dismiss', why: 'not_for_fidget' }]);
+    expect(at('whisper')).toBeLessThan(at('pledging'));
+    expect(at('pledging')).toBeLessThan(at('dismiss'));
+    expect(at('dismiss')).toBeLessThan(at('pledge'));
+    expect(got.at(-1)).toEqual({ t: 'pledge', quiet: true, pledge: expect.objectContaining({ text: 'Send them the photos tonight.', mine: true }) });
   });
 });
 
@@ -353,7 +440,7 @@ describe('what keeps a promise from being kept', () => {
     expect(decide(withAnswers({ answerable: n(0.9), follows: n(0.9) }, { voice: 'other', pledgeBusy: false, follow: 'whisper' }))).toEqual({ act: 'dark' });
   });
 
-  it('while something of the wearer\'s own is going on, or when nothing says otherwise, a promise is dropped as before', () => {
+  it('while something of the wearer\'s own is going on, or when nothing says otherwise, a promise is dropped', () => {
     for (const over of [{ pledgeBusy: true }, {}]) {
       expect(decide(withAnswers({ pledge: n(0.9) }, over))).toEqual({ act: 'dark' });
       expect(decide(withAnswers({ pledge: n(0.9) }, { voice: 'other', ...over }))).toEqual({ act: 'dark' });

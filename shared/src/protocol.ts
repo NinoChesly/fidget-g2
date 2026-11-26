@@ -67,7 +67,8 @@ export type ServerEvent =
   | { t: 'sending'; id: string }
   | { t: 'sent'; id: string; at: string; sample: boolean }
   | { t: 'failed'; id: string; certain: boolean }
-  | { t: 'dismiss'; why: 'not_for_fidget' | 'scratched' | 'dropped' | 'declined' }
+  // pledge: a promise's own, dropped once its words were out (one said again, or none to keep): the lens closes its card and no other
+  | { t: 'dismiss'; why: 'not_for_fidget' | 'scratched' | 'dropped' | 'declined'; pledge?: true }
   | { t: 'offrecord'; off: boolean }
   | { t: 'error'; kind: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'send_limit' | 'speech' | 'engine' | 'off'; retryIn?: number }
   // a new message from someone picked; gist: one line, when the message is long; asked: the wearer asked to answer it, it did not just arrive

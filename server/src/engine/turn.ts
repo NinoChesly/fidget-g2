@@ -1317,13 +1317,21 @@ export class Turn {
   private notForFidget(): TurnEnd {
     if (this.caught) {
       this.whole = true;
-      this.emit({ t: 'dismiss', why: 'not_for_fidget' });
+      this.emit(this.closing());
     } else if (this.worded && !this.whole) {
       // A promise's words are out with no card before them: closed once, as a whisper's are.
       this.whole = true;
-      this.out({ t: 'dismiss', why: 'not_for_fidget' });
+      this.out(this.closing());
     }
     return NOTHING;
+  }
+
+  /**
+   * The dismiss that closes the line. A promise's, once its words are out, says so: another line's words may be out beside it (a
+   * whisper whose card it took), and the lens closes the promise's card for this one and leaves it be for theirs.
+   */
+  private closing(): Extract<ServerEvent, { t: 'dismiss' }> {
+    return this.keeping !== null && this.worded ? { t: 'dismiss', why: 'not_for_fidget', pledge: true } : { t: 'dismiss', why: 'not_for_fidget' };
   }
 
   private personEvent(p: InboxPerson): Person {
@@ -1434,10 +1442,10 @@ export class Turn {
     } catch (err) {
       return this.caughtError(err);
     } finally {
-      // A whisper whose words are out and that ends with no answer is closed, so the lens is not left holding them.
+      // A whisper or a promise whose words are out and that ends with nothing more is closed, so the lens is not left holding them.
       if (this.worded && !this.whole) {
         this.whole = true;
-        this.out({ t: 'dismiss', why: 'not_for_fidget' });
+        this.out(this.closing());
       }
     }
   }
