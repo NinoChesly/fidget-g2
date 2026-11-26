@@ -38,7 +38,9 @@ export type WriteJob =
   // A line heard, or a message sent or come in, read for a promise. voice: who said or wrote it. to: the other person of a
   // message (the one it was sent to, or the one who sent it); null for the talk. talk: the talk before a heard line, oldest first.
   // tie: another voice's line the judge is less sure belongs to the wearer's talk: kept only when it is tied to that talk.
-  | { kind: 'pledge'; said: string; voice: 'wearer' | 'other'; from: 'talk' | 'sent' | 'message'; to: string | null; talk: PromptTalk[]; now: string; names: string[]; tie?: true }
+  // chat: for a message, the chat's newest messages before it, oldest first; answers: for one the wearer sent, the message of
+  // theirs it answers, as its draft named it.
+  | { kind: 'pledge'; said: string; voice: 'wearer' | 'other'; from: 'talk' | 'sent' | 'message'; to: string | null; talk: PromptTalk[]; now: string; names: string[]; tie?: true; chat?: PromptMessage[]; answers?: PromptMessage }
   | { kind: 'promises'; question: string; now: string; open: PromptPledge[] }                     // a question about the open promises
   | { kind: 'nudge'; to: string; network: string; promise: string; said: string; now: string; recent: PromptMessage[] }   // asks for what was promised
   // While a draft waits: what the wearer's line does with it, Send., Drop., Ask. or Leave. talk: the last 90 seconds before it, oldest first.
@@ -248,10 +250,12 @@ const WHISPER_SYSTEM = [
 // an hour with no am or pm, the end of the year).
 const PLEDGE_SYSTEM = [
   'You keep the promises made in the conversation the wearer of smart glasses is in, and in their messages. You get one line, who said or wrote it, and what was said before it.',
+  'For a message, what was said before it is the chat just before it, and for one the wearer sent, the message of theirs it answers. Read the message by them, as what a time, a day, "it" or "there" in it stands for; the promise is only what the message itself commits to, never one of the messages before it.',
   'It is a promise when someone commits to do a particular thing later for someone: the wearer\'s own, as in "I\'ll send you the deck by Friday" or "Let me check and get back to you tomorrow"; someone else\'s to the wearer, as in "I\'ll pay you back tomorrow" said by someone with the wearer; one made to the wearer that the wearer tells of, as in "Alex will pay me back tomorrow" or "Leo said he\'d send the contract Monday"; or the wearer asking to be reminded, as in "remind me to call mum tomorrow".',
   'It is not a promise when it is done right now, as in "I\'ll get the door" or "I\'ll have the soup"; a plan nobody is owed, as in "I\'ll go for a run tomorrow"; a wish, a maybe, a refusal or a question; a promise between other people, as in "she\'ll call him"; a promise kept or taken back in the same breath; or anything else. Then reply exactly: Skip.',
   'Otherwise reply with exactly four lines:',
   'The promise, as one short line of at most 10 words with a full stop. The wearer\'s own promise, or a reminder they asked for, is an instruction to them: Send Leo the deck by Friday. Someone else\'s starts with their name, or with They when no name is known, and calls the wearer you: Alex pays you back tomorrow.',
+  'Put in it only what was said or written: never a place, a reason or a thing nobody gave, as "Be at Kim\'s house at seven." for "I\'ll be there at seven." with nothing to say where.',
   'who: the other person, by the name said (who the wearer promised, or who promised the wearer), or who: none when nobody is named.',
   'due: when to bring it up again, as a date and time on the wearer\'s clock in the form 2026-11-27T09:00, or due: none when no time was said.',
   'owed: whose promise it is: owed: wearer when someone else promised the wearer, or the wearer tells of what someone promised them; owed: them when the wearer owes it, their own promise to someone or a reminder they asked for.',
@@ -261,7 +265,7 @@ const PLEDGE_SYSTEM = [
   '- A weekday alone, as in "Friday", "on Friday", "by Friday" or "this Friday", is the next such day, and today when today is that day. "next Friday" is the Friday of next week; weeks start on Monday.',
   '- "next week" is Monday 09:00 of next week. "this weekend" is Saturday 09:00. "next month" is the 1st of next month at 09:00.',
   '- "in an hour" is an hour from now; "in 20 minutes" is 20 minutes from now.',
-  '- An hour said without am or pm is the next time that hour comes round, in the morning or the evening: "at 8" said at 14:05 is 20:00 today.',
+  '- An hour said without am or pm is the hour people mean: for a call, a visit, a meeting or an errand, one of the waking day, as 15:00 for "at 3" and 18:00 for "at six", never 03:00; and the next such time from now: "at 8" said at 14:05 is 20:00 today, and "at 3" said at 22:00 is 15:00 tomorrow.',
   '- A time already past today moves to tomorrow. A part of today that has passed ("this afternoon" said at 16:00, "today" said in the evening) is an hour from now.',
   '- "later", "soon", "some time" or no time at all: due: none.',
   QUOTE_RULE,
@@ -384,9 +388,13 @@ function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): s
     : job.voice === 'wearer' ? 'The wearer said:' : 'A voice near the wearer, not the wearer\'s, said:';
   const talk = job.talk.length === 0 ? [] : ['', 'Said just before, oldest first:', ...job.talk.map((l) => `- ${l.who === 'wearer' ? 'the wearer' : 'another voice'}: ${quoted(l.text)}`)];
   const heardOther = job.from === 'talk' && job.voice === 'other';
+  const answers = job.answers ? [`It answers their message of ${when(job.answers.at, zone)}: ${quoted(job.answers.text)}`] : [];
+  const chat = job.chat && job.chat.length > 0 ? ['', 'The chat just before it, oldest first:', lines(job.chat, zone)] : [];
   return [
     `${head} ${quoted(job.said)}`,
+    ...answers,
     ...talk,
+    ...chat,
     ...(heardOther ? ['', OTHER_VOICE] : []),
     ...(heardOther && job.tie ? [TIED] : []),
     '',

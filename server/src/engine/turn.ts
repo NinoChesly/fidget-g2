@@ -294,6 +294,11 @@ export class Turn {
     return this.lastAnswer;
   }
 
+  /** The newest message of theirs the draft this turn wrote last answers, as its draft event names it; null when it answers none. */
+  get answers(): Bubble | null {
+    return this.answering;
+  }
+
   /** The words so far. May find the person and start reading their chat before the line ends. */
   partial(text: string, turn?: number): void {
     if (this.cancelled || this.ended) return;

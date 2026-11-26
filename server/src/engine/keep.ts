@@ -1,11 +1,12 @@
 // Keeping a promise: the writer's reading made into a Pledge, with whose it is and the inbox's person, and no doubles.
 // The same for a line heard and for a message sent or come in. Nothing here writes, changes or sends a message.
 
-import type { Person, Pledge } from '@fidget/shared';
-import type { Inbox, InboxPerson } from '../inbox/types';
+import type { Bubble, Person, Pledge } from '@fidget/shared';
+import type { Inbox, InboxMessage, InboxPerson } from '../inbox/types';
 import { noul, type Jev } from '../jev/client';
 import { READS, againCheck, againKey, candidateNames, type PledgeCame } from '../jev/questions';
 import type { Writer } from '../writer/claude';
+import type { PromptMessage } from '../writer/prompts';
 import { readPledge, sameSides, zoneIso } from './pledges';
 
 export interface KeepDeps {
@@ -77,14 +78,47 @@ export async function makePledge(d: KeepDeps, raw: string, src: Source, again: A
   return same !== null && sides.some((o) => same.has(o.id)) ? null : pledge;
 }
 
-/** Reads a message the wearer sent, or one that came in, for a promise. Any failure is null: it never shows. */
-export async function pledgeInMessage(d: KeepDeps, from: 'sent' | 'message', other: InboxPerson, text: string, at: Date, signal?: AbortSignal): Promise<Pledge | null> {
-  const said = text.replace(/\s+/g, ' ').trim();
+/** The chat's newest messages before a message read for a promise, given to its writer to read it by: a resource bound. */
+const CHAT_BEFORE = 6;
+
+/**
+ * A message read for a promise: one the wearer sent, or one that came in. id: its id in the chat, when known; answers: for one the
+ * wearer sent, the message of theirs it answers, as its draft named it.
+ */
+export interface ReadMessage { from: 'sent' | 'message'; other: InboxPerson; text: string; at: Date; id?: string; answers?: Bubble | null }
+
+/**
+ * Reads a message the wearer sent, or one that came in, for a promise, with the chat just before it and what it answers, by which
+ * its writer reads a time, a day or an "it" in it. Any failure is null: it never shows.
+ */
+export async function pledgeInMessage(d: KeepDeps, m: ReadMessage, signal?: AbortSignal): Promise<Pledge | null> {
+  const said = m.text.replace(/\s+/g, ' ').trim();
   if (said === '') return null;
-  const again = againOf(d, d.open(), { from, person: other.name, said });
+  const again = againOf(d, d.open(), { from: m.from, person: m.other.name, said });
+  const chat = await chatBefore(d.inbox, m);
   const result = await d.writer.write({
-    kind: 'pledge', said, voice: from === 'sent' ? 'wearer' : 'other', from, to: other.name, talk: [], now: d.now().toISOString(), names: d.names,
+    kind: 'pledge', said, voice: m.from === 'sent' ? 'wearer' : 'other', from: m.from, to: m.other.name, talk: [], now: d.now().toISOString(), names: d.names,
+    ...(chat.length > 0 ? { chat } : {}), ...(m.answers ? { answers: promptOf(m.answers) } : {}),
   }, () => {}, signal);
   if (!result.ok) return null;
-  return makePledge(d, result.text, { from, wearer: from === 'sent', other, at }, again);
+  return makePledge(d, result.text, { from: m.from, wearer: m.from === 'sent', other: m.other, at: m.at }, again);
+}
+
+function promptOf(m: { from: string; text: string; at: string; mine: boolean }): PromptMessage {
+  return { from: m.from, text: m.text, at: m.at, mine: m.mine };
+}
+
+/**
+ * The chat's newest messages before this one, oldest first: those older than it in the chat as read, newest first; the newest read
+ * when it is not among them. None when the chat cannot be read: the message is read on its own.
+ */
+async function chatBefore(inbox: Inbox, m: ReadMessage): Promise<PromptMessage[]> {
+  let read: InboxMessage[];
+  try {
+    read = await inbox.messages(m.other.chat, CHAT_BEFORE + 1);
+  } catch {
+    return [];
+  }
+  const at = m.id === undefined ? -1 : read.findIndex((x) => x.id === m.id);
+  return (at < 0 ? read : read.slice(at + 1)).slice(0, CHAT_BEFORE).reverse().map(promptOf);
 }

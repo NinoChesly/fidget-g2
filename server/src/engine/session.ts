@@ -1,7 +1,7 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
+import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type Bubble, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
@@ -11,7 +11,7 @@ import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scri
 import { createWriter, type AnthropicLike } from '../writer/claude';
 import { readCarry, writeCarry, type Handover } from './carry';
 import { Ear } from './ear';
-import { pledgeInMessage } from './keep';
+import { pledgeInMessage, type ReadMessage } from './keep';
 import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
 import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type TurnEnd } from './turn';
@@ -84,7 +84,7 @@ export const SESSION_LIFE_MS = 2 * 3_600_000;
 // A tap's `now` or a `nudge` goes to work at most once in this long: a person taps a few seconds apart at most.
 export const PRESS_GAP_MS = 2_000;
 
-interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
+interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown; answers: Bubble | null }   // answers: the message of theirs it answers
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
 interface Stretch { pending: Turn | null; cut: { taken: string[]; question: string; turn: Turn } | null; cuts: number }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
@@ -677,15 +677,18 @@ export class Session {
     if (shown) this.show(shown, [pledge.text]);
   }
 
-  /** A message the wearer sent, or one that came in, read for a promise on the side: it holds nothing up, and a failure is silent. */
-  private readForPledge(from: 'sent' | 'message', person: InboxPerson, text: string, at: Date): void {
+  /**
+   * A message the wearer sent, or one that came in, read for a promise on the side: it holds nothing up, and a failure is silent.
+   * Its writer's request counts as any other, so once it is over a renewal that waits on the session's calls may go.
+   */
+  private readForPledge(m: ReadMessage): void {
     const deps = this.turnDeps;
     if (!deps || this.closed) return;
-    void pledgeInMessage({ ...deps, open: () => this.open }, from, person, text, at, this.life.signal).then((pledge) => {
+    void pledgeInMessage({ ...deps, open: () => this.open }, m, this.life.signal).then((pledge) => {
       if (!pledge || this.closed || this.stopped) return;
       this.kept(pledge, null);
       this.emit({ t: 'pledge', pledge, quiet: true });
-    }, () => {});
+    }, () => {}).finally(() => this.calm());
   }
 
   // the presses (a tap's `now`, a `nudge`): when the last one went to work, and one that came too soon, waiting for its gap
@@ -756,7 +759,7 @@ export class Session {
     const end = await turn.other();
     this.running.delete(turn);
     if (stash && end.kind === 'draft' && end.id === stash.id) {
-      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at);
+      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at, stash.answers);
       this.calm();
       return;
     }
@@ -767,7 +770,7 @@ export class Session {
     if (this.dead.has(turn) || this.closed) return;
     switch (end.kind) {
       case 'draft':
-        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime());
+        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime(), turn.answers);
         this.drafted = this.heardBy.get(turn) ?? null;
         this.see(end.person);
         break;
@@ -923,7 +926,7 @@ export class Session {
 
   // ---- the draft and the send ----
 
-  private keepDraft(id: string, person: InboxPerson, text: string, at: number): void {
+  private keepDraft(id: string, person: InboxPerson, text: string, at: number, answers: Bubble | null = null): void {
     this.forgetDraft();
     const left = Math.max(0, at + DRAFT_LIFE_MS - this.deps.now().getTime());
     const timer = this.timer(() => {
@@ -931,7 +934,7 @@ export class Session {
       this.draft = null;
       this.calm();
     }, left);
-    this.draft = { id, person, text, at, timer };
+    this.draft = { id, person, text, at, timer, answers };
   }
 
   private forgetDraft(): void {
@@ -987,7 +990,7 @@ export class Session {
       this.see(d.person);
       this.shown = null;
       this.emit({ t: 'sent', id: d.id, at: this.deps.now().toISOString(), sample: inbox.sample });
-      this.readForPledge('sent', d.person, d.text, this.deps.now());
+      this.readForPledge({ from: 'sent', other: d.person, text: d.text, at: this.deps.now(), id: sent.id, answers: d.answers });
     } else {
       this.emit({ t: 'failed', id: d.id, certain: status.status === 'failed' ? status.certain : false });
     }
@@ -1032,7 +1035,7 @@ export class Session {
     if (!a.message.mine && this.isPicked(a.person.chat)) {
       this.arrivals.delete(a.person.chat);
       this.arrivals.set(a.person.chat, { person: a.person, message: a.message });
-      this.readForPledge('message', a.person, a.message.text, new Date(a.message.at));
+      this.readForPledge({ from: 'message', other: a.person, text: a.message.text, at: new Date(a.message.at), id: a.message.id });
     }
     this.calm();
   }
