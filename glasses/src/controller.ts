@@ -213,6 +213,7 @@ export function createController(deps: ControllerDeps): Controller {
   let picked: Picked | null = null;     // what the wearer picked; null leaves it to the server
   let everyone = false;                 // every direct chat may reach the lens
   let trail: TrailEntry[] = [];         // today's, newest first
+  const trailed = new Set<string>();    // their messages that came on a draft and were kept in the trail, by chat, time and words
   let trailDay = '';                    // the day the trail is for
   let trailMarked = '';                 // the day fidget.trail names, whose trail is removed on another day
 
@@ -521,6 +522,16 @@ export function createController(deps: ControllerDeps): Controller {
     }
   }
 
+  /** Their messages that came after a draft was written come on that draft, never on a card of their own: today keeps each once, as a new message's. */
+  function cameOn(person: Person, newer: Bubble[]): void {
+    for (const m of newer) {
+      const key = `${person.chat}\n${m.at}\n${m.text}`;
+      if (trailed.has(key)) continue;
+      trailed.add(key);
+      keepTrail('incoming', '', person, `${firstName(person.name)}: ${m.text}`);
+    }
+  }
+
   /** A send that did not surely go: not sent when the server is certain, maybe sent when it is not. */
   function unsent(person: Person, text: string, certain: boolean, saidText: string, end: Above = {}): void {
     const first = firstName(person.name);
@@ -678,8 +689,9 @@ export function createController(deps: ControllerDeps): Controller {
   function draftEvent(e: Extract<ServerEvent, { t: 'draft' }>): void {
     const c = card;
     // The draft that waits shown again, with newer messages of theirs or who wrote (a first one never has them): only its own
-    // card changes. Put away since, it does not come back.
+    // card changes. Put away since, it does not come back, but her messages on it are in today's trail all the same.
     if (e.newer !== undefined || e.wrote !== undefined) {
+      if (e.newer !== undefined) cameOn(e.person, e.newer);
       if (c.k === 'draft' && c.id === e.id) shownAgain(c, e);
       return;
     }

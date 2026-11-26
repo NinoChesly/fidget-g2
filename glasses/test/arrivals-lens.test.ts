@@ -528,3 +528,39 @@ async function stepOnLens(card: Card): Promise<string> {
   await renderer.show(screenFor(card, AT));
   return step.split('\n').at(-1) ?? '';
 }
+
+const incomingLines = (h: Awaited<ReturnType<typeof ready>>) => h.trail().filter((e) => e.kind === 'incoming').map((e) => e.text);
+
+describe('her newer message on the wearer\'s draft in today\'s trail', () => {
+  it('kept once, as a new message is, when it comes on the draft; the send comes after it', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.event(AGAIN);
+    h.c.event({ ...AGAIN, wrote: [leo] });   // the same draft again, naming who wrote: her message is no news
+    h.c.input({ t: 'tap' });
+    h.clock.advance(2_000);
+    h.c.event({ t: 'sending', id: 'd1' });
+    h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T14:31:30Z', sample: true });
+    expect(h.trail().map((e) => `${e.kind}: ${e.text}`)).toEqual([`sent: Sent to Mia: ${TWENTY}`, `incoming: Mia: ${CLOSING.text}`]);
+  });
+
+  it('kept also when the lens has let the draft go first (its minute ends there before the server\'s), once, and nothing comes back', async () => {
+    const h = await ready();
+    dictated(h);
+    h.clock.advance(55_100);
+    expect(h.card()).toMatchObject({ k: 'gone', why: 'expired' });
+    h.c.event(AGAIN);
+    h.c.event({ ...AGAIN, wrote: [leo] });
+    expect(h.card()).toMatchObject({ k: 'gone', why: 'expired' });
+    expect(incomingLines(h)).toEqual([`Mia: ${CLOSING.text}`]);
+  });
+
+  it('a second message of hers is kept on its own, the newest first', async () => {
+    const LATE: Bubble = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:31:40Z', text: 'Or 6:45 at the latest.' };
+    const h = await ready();
+    dictated(h);
+    h.c.event(AGAIN);
+    h.c.event({ ...DICTATED, newer: [CLOSING, LATE] });
+    expect(incomingLines(h)).toEqual([`Mia: ${LATE.text}`, `Mia: ${CLOSING.text}`]);
+  });
+});
