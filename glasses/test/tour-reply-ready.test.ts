@@ -8,11 +8,11 @@ import { createController } from '../src/controller';
 import type { Mirror } from '../src/mirror';
 import { createRenderer, pretextMeasure } from '../src/renderer';
 import { screenFor } from '../src/screens';
-import { ARRIVALS } from '../src/script';
+import { ARRIVALS, SCRIPTS } from '../src/script';
 import { createTour, type LensCard } from '../src/tour';
 import { PHONE } from '../src/tour-copy';
 import { createLensCard, sampleCard } from '../src/tour-lens';
-import { copyFor, mountTourPhone, type TourPhoneActions } from '../src/tour-phone';
+import { copyFor, mountTourPhone, type TourPhoneActions, type TourScreen } from '../src/tour-phone';
 import type { Art, Card, Level, Page } from '../src/types';
 import { fakeClock } from './fake-clock';
 import { SAMPLE_CHATS } from '../../server/src/inbox/sample-data';
@@ -85,6 +85,32 @@ describe('where the screen stands in the tour', () => {
     expect(walked).toEqual(['P1', 'P1b', 'P2']);
     expect(t.screens.slice(-3)).toEqual(['P1', 'P1b', 'P2']);
     expect(t.cards.slice(-3)).toEqual(['P1', 'P1b', 'P2']);
+  });
+
+  it('is one of the tour\'s phone steps wherever they are listed: the scripts press through the same steps in the same order, and the bar counts them', async () => {
+    const t = tourOn();
+    await t.tour.start('stored');
+    const walked: string[] = [];
+    for (let step = t.tour.phoneStep(); step !== null && !walked.includes(step); step = t.tour.phoneStep()) {
+      walked.push(step);
+      if (step !== 'P5') t.tour.act();
+    }
+    expect(walked).toEqual(['P0', 'P1', 'P1b', 'P2', 'P3', 'P3b', 'P4', 'P5']);
+    for (const name of ['tour', 'tour-phone', 'tour-idle']) {
+      const steps = SCRIPTS[name].flatMap((s) => ('step' in s && s.step.startsWith('P') ? [s.step] : []));
+      expect(steps, name).toEqual(walked);
+    }
+    // the progress bar has a segment for each screen after the splash, and fills one more on each
+    document.body.innerHTML = '';
+    const actions: TourPhoneActions = { act: vi.fn(), second: vi.fn(), end: vi.fn(), setListen: vi.fn(), setVoices: vi.fn() };
+    const phone = mountTourPhone(document.body, document.createElement('div'), actions);
+    const counted = walked.slice(1).map((screen) => {
+      phone.show({ screen: screen as TourScreen, listen: 'always', voices: 'all', says: null });
+      const bar = document.querySelector<HTMLElement>('[data-progress]')!;
+      return [bar.getAttribute('aria-valuenow'), bar.getAttribute('aria-valuemax'), bar.querySelectorAll('[data-seg][data-on]').length];
+    });
+    expect(counted).toEqual(walked.slice(1).map((_, i) => [String(i + 1), String(walked.length - 1), i + 1]));
+    phone.hide();
   });
 
   it('adds no step on the glasses: the lens stays on the tour\'s waiting card while the phone shows it', async () => {
