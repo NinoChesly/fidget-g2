@@ -25,6 +25,7 @@ const BUFFER_MAX = 200;          // frames kept while the socket opens (a few se
 const WORKED_MS = 3_000;         // a socket open this long had worked, even if no line came
 const WAIT_FIRST_MS = 2_000;     // the wait after a failed open: 2 s, then 4, 8, 16, and 30 from then on
 const WAIT_MAX_MS = 30_000;
+const OPEN_MAX_MS = 5_000;       // an open that has neither opened nor failed by then has failed
 
 export class Ear {
   private stt: Stt | null = null;
@@ -101,6 +102,12 @@ export class Ear {
       this.saying = !final;
       this.deps.heard(text, final, turn);
     };
+    // An open that hangs counts as failed, and a socket that opens after it is closed (gen has moved on).
+    const limit = this.deps.timer(() => {
+      if (gen !== this.gen || this.stt !== null) return;
+      this.close();
+      this.failedOpen();
+    }, OPEN_MAX_MS);
     this.deps.open({
       partial: (text, turn) => hear(text, false, turn),
       final: (text) => hear(text, true),
@@ -116,6 +123,7 @@ export class Ear {
       },
     }).then(
       (stt) => {
+        this.deps.untimer(limit);
         if (gen !== this.gen) { stt.close(); return; }
         const frames = this.opening ?? [];
         const commit = this.commitPending;
@@ -127,6 +135,7 @@ export class Ear {
         if (commit) stt.commit();
       },
       () => {
+        this.deps.untimer(limit);
         if (gen !== this.gen) return;
         this.close();
         this.failedOpen();
