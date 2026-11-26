@@ -63,8 +63,7 @@ body {
 .w-mark {
   display: block;
   width: auto;
-  height: 22px;
-  image-rendering: pixelated;
+  height: 28px;
 }
 
 .w-line {
