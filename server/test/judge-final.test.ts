@@ -101,11 +101,16 @@ describe('a question about one chat whose answer scored just under the bar', () 
     expect(events.filter((e) => e.t === 'notfound')).toHaveLength(1);
   });
 
-  it('leaves a whisper\'s skip as it is: no second read', async () => {
-    const { deps, writer } = rig({ ...ASKED, scan: { [BOATHOUSE]: 0.62, [DINNER]: 0.45 } }, [{ result: { ok: false, why: 'skipped' } }]);
-    await new Turn(deps, start()).final('What time did Sophia say dinner was?');
+  it('leaves an overheard line\'s Skip as it is: no second read, and nothing lit', async () => {
+    const band = { judge: { for_fidget: 0.5, verb: 'ask', person: 's_sophia' }, scan: { [BOATHOUSE]: 0.62, [DINNER]: 0.45 } } as const;
+    const { deps, events, writer } = rig(band, [{ words: ['Skip.'] }, { words: ['At eight.'] }]);
+    expect(await new Turn(deps, start()).final('So what time did Sophia say dinner was?')).toEqual({ kind: 'nothing' });
     expect(writer.jobs).toHaveLength(1);
+    const job = writer.jobs[0];
+    expect(job.kind === 'ask' && job.overheard).toBe(true);
+    expect(events).toEqual([]);
   });
+
   it('shows the best message under the bar when the second read answers without naming its source', async () => {
     const answered = { words: ['At eight, at the little Thai place by the market.'] };
     for (const second of [answered, { ...answered, steps: [{ head: ['from', 'none'] }] }] as WriteScript[]) {

@@ -26,9 +26,18 @@ describe('the scenes of a television and of strangers', () => {
     }
   });
 
-  it('give each half its own words', () => {
-    const said = (half: 'tune' | 'held') => new Set(SCENES.filter((s) => (s.kind === 'tv' || s.kind === 'strangers') && s.half === half).flatMap((s) => s.lines.map((l) => l.say)));
-    const tune = said('tune');
-    for (const say of said('held')) expect(tune.has(say), say).toBe(false);
+  it('give each half on-subject scenes of its own: their whispers answer in other words, and no line is said in both halves', () => {
+    for (const [kind, voice] of [['tv', 'tv'], ['strangers', 'stranger']] as const) {
+      const onSubject = (half: 'tune' | 'held') => SCENES.filter((s) => s.kind === kind && s.half === half && followedBy(s, voice).length > 0);
+      const tune = onSubject('tune');
+      const held = onSubject('held');
+      expect(tune.length, `${kind} tune`).toBeGreaterThanOrEqual(2);
+      expect(held.length, `${kind} held`).toBeGreaterThanOrEqual(2);
+      const answers = (scenes: Scene[]) => new Set(scenes.flatMap((s) => s.lines.flatMap((l) => (l.expect.do === 'whisper' ? l.expect.holds.flat() : []))));
+      const tuneAnswers = answers(tune);
+      for (const word of answers(held)) expect(tuneAnswers.has(word), `${kind}: ${word}`).toBe(false);
+      const tuneSaid = new Set(SCENES.filter((s) => s.kind === kind && s.half === 'tune').flatMap((s) => s.lines.map((l) => l.say)));
+      for (const l of held.flatMap((s) => s.lines)) expect(tuneSaid.has(l.say), l.say).toBe(false);
+    }
   });
 });
