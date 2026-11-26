@@ -137,7 +137,7 @@ describe('a reply left to him right after the wearer said something', () => {
 });
 
 describe('when a time is, in every writer that says it', () => {
-  const TODAY = 'A time today goes with no day, only its time, as in: At 18:30, also when the message called it tomorrow the day before; but a weekday or a date that the message itself gives stays as it gives it, even when it is today.';
+  const TODAY = 'A time today goes with no day, only its time, as in: At 18:30, also when the message called it tomorrow the day before; but a weekday or a date that the message itself gives stays as it gives it, even when it is today';
   const OTHER = 'Any other day is said as it is from now, as in: Tomorrow at 18:30. Or: Yesterday at 18:30. A time that has already passed is said as when it was.';
 
   it('an answer about one chat, a message to send and a reply give a time today with no day, any other day from now, and keep a weekday', () => {
@@ -151,7 +151,7 @@ describe('when a time is, in every writer that says it', () => {
 
   it('the summary and the inbox, which say when an older plan is, give a time today with no day too', () => {
     for (const kind of ['summary', 'inbox'] as const) {
-      expect(systemFor(kind)).toContain('Mention an older plan only while it is still ahead, and say when it is. A time today goes with no day.');
+      expect(systemFor(kind)).toContain('Mention an older plan only while it is still ahead, and say when it is. A time today goes with no day');
     }
   });
 

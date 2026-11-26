@@ -1,5 +1,5 @@
 // The writers' wording: what a message to send writes out and what it leaves as the wearer said it; what of the talk a reply
-// passes on; an answer about one chat that its messages do not give.
+// passes on; an answer about one chat that its messages do not give; tonight and this morning as parts of today.
 
 import { describe, expect, it } from 'vitest';
 import { Turn, type Around, type TurnDeps } from '../src/engine/turn';
@@ -117,5 +117,28 @@ describe('a question about one chat that its messages do not answer', () => {
     expect(job.messages.map((m) => m.text)).toEqual(expect.arrayContaining([BOOKED, TICKETS]));
     expect(events).toContainEqual(expect.objectContaining({ t: 'notfound', person: expect.objectContaining({ name: 'Sophia Lind' }) }));
     expect(events.filter((e) => e.t === 'answer')).toEqual([]);
+  });
+});
+
+describe('tonight and this morning, as parts of today', () => {
+  const SUMMED = 'A time today goes with no day, but a part of today that the message gives, as tonight or this morning, stays with it, as in: 6 tonight.';
+  const SAID = 'but a weekday or a date that the message itself gives stays as it gives it, even when it is today, and so does a part of today that it gives, as tonight or this morning, as in: At 6 tonight.';
+
+  it('stay with a time today in the summary and the inbox, which still give it no day', () => {
+    for (const kind of ['summary', 'inbox'] as const) {
+      expect(systemFor(kind)).toContain(`Each message carries its day. Mention an older plan only while it is still ahead, and say when it is. ${SUMMED}`);
+    }
+  });
+
+  it('stay with a time today in an answer about one chat, a message to send and a reply, beside a weekday the message gives', () => {
+    for (const kind of ['ask', 'tell', 'reply'] as const) {
+      const s = systemFor(kind);
+      expect(s).toContain(SAID);
+      expect(s).toContain('A time today goes with no day, only its time, as in: At 18:30');
+    }
+  });
+
+  it('are told to no writer that says no time of a message', () => {
+    for (const kind of ['gist', 'chat', 'whisper', 'nudge', 'confirm', 'pledge', 'promises'] as const) expect(systemFor(kind)).not.toContain('as tonight or this morning');
   });
 });
