@@ -152,7 +152,7 @@ const INBOX_READ = 3;
 const THREAD_BEFORE = 2;
 const THREAD_AFTER = 1;
 const BUBBLE_MAX = 280;
-export const CONFIRM_MS = 5_000;     // confirm's answer later than this is Leave: a slow minute of the large model made 2.5 s miss sends.
+export const CONFIRM_MS = 5_000;     // confirm's answer later than this is no answer (unanswered()): a slow minute of the large model made 2.5 s miss sends.
 // While the draft that waits may be sent or dropped by voice, a line the judge reads as a change at this or over goes to confirm as a
 // send or a drop does, and confirm may say Change.: "Make it twenty." just after the line that wrote the draft reads 0.30 to 0.40
 // in a session, under the change's own bar and often under the send's screen too.
@@ -168,6 +168,16 @@ class Cancelled extends Error {}
 
 /** What confirm said a line does with the draft that waits. */
 type Followup = NonNullable<Signals['followup']>;
+
+/**
+ * What a line the judge screened does with the draft that waits when confirm gives no answer (its request failed, or answered later
+ * than CONFIRM_MS): a change the judge read at its bar is written as one, and a send or a drop it read at its screen makes the lens
+ * ask, so a send the wearer said is never lost in silence and only ever made by a tap. Anything else goes on as the judge read it.
+ */
+function unanswered(answers: Record<string, unknown>): Followup {
+  if ((noul(answers.edits) ?? 0) >= BAR.edits) return 'leave';
+  return (noul(answers.sends) ?? 0) >= SCREEN.sends || (noul(answers.drops) ?? 0) >= SCREEN.drops ? 'ask' : 'leave';
+}
 
 /**
  * A whole line as the judge read it, with what the turn found around it: what the line then does is read from these. state: what
@@ -702,7 +712,7 @@ export class Turn {
     const judged: Judged = { answers, around, follow, named, queries, options, talkNames, talkPeople, lens, state };
     if (!screened) return this.onward(judged, undefined);
     if ((noul(answers.new_message) ?? 0) < NEW_MESSAGE_BAR) {
-      const said = await this.confirm(around);
+      const said = (await this.confirm(around)) ?? unanswered(answers);
       this.check();
       return this.onward(judged, said);
     }
@@ -712,8 +722,20 @@ export class Turn {
     this.gate = [];
     const confirming = this.confirm(around);
     const work = kept(this.onward(judged, 'leave'));
-    const said = await confirming;
+    const answered = await confirming;
     this.check();
+    if (answered === null) {
+      // No answer from confirm: the line is that message, once its work is over; when it came to nothing with nothing to show, the
+      // line ends as one confirm gave no answer to does, so a send or a drop the judge read makes the lens ask.
+      const end = await work;
+      if (end.kind === 'nothing' && this.gate?.length === 0 && unanswered(answers) === 'ask') {
+        this.gate = null;
+        return this.onward(judged, 'ask');
+      }
+      this.ungate();
+      return end;
+    }
+    const said = answered;
     if (said !== 'drop' && said !== 'ask' && !(said === 'send' && around.sendable === true)) {
       this.ungate();
       return work;
@@ -865,9 +887,10 @@ export class Turn {
   /**
    * What the wearer's line does with the draft that waits, read by the large model with the draft, the talk of the last 90
    * seconds by voice and the time: send it, drop it, ask (it may mean either), change what it says, have it go to someone else
-   * instead, or leave it. A failed answer, or one later than CONFIRM_MS, leaves it.
+   * instead, or leave it. null: no answer, because its request failed or answered later than CONFIRM_MS; a reply that is none of
+   * the six leaves it.
    */
-  private async confirm(around: Around): Promise<Followup> {
+  private async confirm(around: Around): Promise<Followup | null> {
     const draft = around.draft;
     if (!draft || this.voice !== 'self') return 'leave';
     const now = this.deps.now();
@@ -892,7 +915,7 @@ export class Turn {
         }, () => {}, ctrl.signal),
         late,
       ]);
-      if (!result || !result.ok) return 'leave';
+      if (!result || !result.ok) return null;
       const word = result.text.trim().toLowerCase().replace(/[^\p{L}]/gu, '');
       return word === 'send' || word === 'drop' || word === 'ask' || word === 'change' || word === 'redirect' ? word : 'leave';
     } finally {
