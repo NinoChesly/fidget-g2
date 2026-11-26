@@ -1,0 +1,633 @@
+{
+  "at": "2026-11-26T03:51:52.159Z",
+  "began": "2026-11-26T03:50:53.618Z",
+  "url": "ws://127.0.0.1:8881/session",
+  "zone": "Etc/GMT-12",
+  "quietMs": 5000,
+  "parallel": 4,
+  "results": [
+    {
+      "id": "replies0",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies0",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "On my way, see you in ten!",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "way"
+              ],
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1194,
+              "text": "On my way, see you in ten!",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "I got us the table by the window.",
+              "replyingMore": [
+                "Are you on your way?"
+              ],
+              "answers": "I got us the table by the window.",
+              "more": [
+                "Are you on your way?"
+              ],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.27,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  -2,
+                  -5,
+                  -4
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "replies2",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies2",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Yes, ten minutes.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "ten",
+                "10"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 880,
+              "text": "Yes, ten minutes.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "I got us the table by the window.",
+              "replyingMore": [],
+              "answers": "I got us the table by the window.",
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.56,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  -2,
+                  -5,
+                  -4
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "replies4",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies4",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Sounds good, see you there.",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "see"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 846,
+              "text": "Sounds good, see you there.",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "I got us the table by the window.",
+              "replyingMore": [],
+              "answers": "I got us the table by the window.",
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.43,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  -2,
+                  -5,
+                  -4
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "replies6",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies6",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "I finally booked the flights for March.",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.13,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  -2,
+                  -5,
+                  -4
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "replies8",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies8",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you see that?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.12,
+              "answerable": 0.03,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  -2,
+                  -5,
+                  -4
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    },
+    {
+      "id": "replies10",
+      "kind": "replies",
+      "half": "tune",
+      "error": null,
+      "lines": [
+        {
+          "scene": "replies10",
+          "kind": "replies",
+          "half": "tune",
+          "index": 0,
+          "voice": "friend",
+          "say": "Is that Mia writing?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "replies10",
+          "kind": "replies",
+          "half": "tune",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Amazing, thank you!",
+          "expect": {
+            "do": "draft",
+            "person": "Mia Korhonen",
+            "holds": [
+              [
+                "thank",
+                "thanks"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 1,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1091,
+              "text": "Amazing, thank you!",
+              "person": "Mia Korhonen",
+              "end": "draft",
+              "replying": "I got us the table by the window.",
+              "replyingMore": [],
+              "answers": "I got us the table by the window.",
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.08,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  -1,
+                  -3,
+                  -2,
+                  -5,
+                  -4
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "clear sky"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ]
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {
+        "replies": {
+          "lines": 7,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 4,
+          "handled": 4,
+          "toLeave": 3,
+          "lit": 0,
+          "shown": 4,
+          "right": 4,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        }
+      },
+      "all": {
+        "lines": 7,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 4,
+        "handled": 4,
+        "toLeave": 3,
+        "lit": 0,
+        "shown": 4,
+        "right": 4,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    }
+  }
+}

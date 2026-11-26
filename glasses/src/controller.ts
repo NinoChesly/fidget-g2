@@ -55,8 +55,11 @@ type Listen = 'always' | 'hold';
 /** The events of a line of the wearer's, and a new session: a whisper's own words, answer and dismiss can no longer follow them. */
 const LINE_EVENTS: ReadonlySet<string> = new Set<ServerEvent['t']>(['ready', 'catch', 'heard', 'person', 'step', 'draft', 'notfound', 'wake']);
 
-/** What a draft shows besides its words, and its last card keeps so it does not blink: the messages it answers, and where its facts came from. */
-interface Above { answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
+/**
+ * What a draft shows besides its words, and its last card keeps so it does not blink: the messages it answers, and where its facts
+ * came from. came: their message is the new one the card before showed, kept alone above the words (a draft's own, never its last card's).
+ */
+interface Above { answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[]; came?: true }
 
 /** Input that script mode takes only from the script. */
 export const SCRIPTED: ReadonlySet<Input['t']> = new Set(['tap', 'double', 'up', 'down', 'hold', 'menu']);
@@ -172,7 +175,8 @@ export function createController(deps: ControllerDeps): Controller {
   let worn = true;
   let said = '';                        // the heard text of the latest catch
   let again = false;                    // `other` was written; the next catch shows what was said
-  let flight: { id: string; person: Person; text: string; at: number; said: string; end: Above } | null = null;
+  // The send written and its draft; taken: the server said it is sending it.
+  let flight: { id: string; person: Person; text: string; at: number; said: string; end: Above; taken: boolean } | null = null;
   let arriveCame = false;               // the script's one more new message has come: the next hello no longer asks for it
   let nowOpen = false;                  // `now` was written and its answer has not come
   let nowCaught = false;                // the `now` line's own catch has come; any catch after it is another line's
@@ -194,6 +198,9 @@ export function createController(deps: ControllerDeps): Controller {
   let startedAt = 0;                    // a promise due before this fell due while the app was closed
   let darkAt = 0;                       // when the lens last went dark, or became the app's again
   let nudge: { id: string; chat: string; draft: string | null } | null = null;   // a nudge written, and the draft it brought
+  // The new message's card the reply he suggests for it turned into, and when its time to read began: it comes back when that
+  // reply comes to nothing.
+  let cameFrom: { card: Extract<Card, { k: 'incoming' }>; readAt: number | null } | null = null;
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -206,6 +213,7 @@ export function createController(deps: ControllerDeps): Controller {
   let picked: Picked | null = null;     // what the wearer picked; null leaves it to the server
   let everyone = false;                 // every direct chat may reach the lens
   let trail: TrailEntry[] = [];         // today's, newest first
+  const trailed = new Set<string>();    // their messages that came on a draft and were kept in the trail, by chat, time and words
   let trailDay = '';                    // the day the trail is for
   let trailMarked = '';                 // the day fidget.trail names, whose trail is removed on another day
 
@@ -308,9 +316,16 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** The messages of theirs that a card shows as the ones a line answers, and whose chat they are in. */
   function replyOf(c: Card): Reply | undefined {
-    if (c.k === 'incoming') return { chat: c.person.chat, message: c.message, ...(tallOn(c) ? { tall: true as const } : {}) };
-    if (c.k === 'draft' && c.answers !== undefined) {
-      return { chat: c.person.chat, message: c.answers, ...(c.more === undefined ? {} : { more: c.more }), ...(c.tall === true ? { tall: true as const } : {}) };
+    // A new message's card: its message stays alone above the words, keeping its lines when the card is laid out as the reply look.
+    if (c.k === 'incoming') return { chat: c.person.chat, message: c.message, ...(tallOn(c) ? { tall: true as const } : { came: true as const }) };
+    if (c.k === 'draft' && (c.answers !== undefined || c.newer !== undefined)) {
+      // Their messages above it, newest last: one that came after it is the likeliest to be answered.
+      const shown = endOf(c);
+      const alone = c.newer === undefined;
+      return {
+        chat: c.person.chat, message: shown.answers!, ...(shown.more === undefined ? {} : { more: shown.more }), ...(alone && c.tall === true ? { tall: true as const } : {}),
+        ...(alone && c.came === true ? { came: true as const } : {}), ...(alone ? {} : { newer: c.newer }),
+      };
     }
     if (c.k === 'catch') return c.reply;
     return undefined;
@@ -321,20 +336,58 @@ export function createController(deps: ControllerDeps): Controller {
     return c.suggest === true && c.gist === null;
   }
 
-  /** What a draft's last card keeps of it, to spread into that card. */
-  function endOf(d: Above): Above {
+  /**
+   * What a draft's last card keeps of it, to spread into that card: their messages above it, the ones it answers and then those
+   * that came after it was written (the newest last), and where its facts came from.
+   */
+  function endOf(d: Above & { newer?: Bubble[] }): Above {
+    const all = [...(d.more ?? []), ...(d.answers === undefined ? [] : [d.answers]), ...(d.newer ?? [])];
+    const newest = all.at(-1);
     return {
-      ...(d.answers === undefined ? {} : { answers: d.answers }),
-      ...(d.more === undefined || d.more.length === 0 ? {} : { more: d.more }),
+      ...(newest === undefined ? {} : { answers: newest }),
+      ...(all.length < 2 ? {} : { more: all.slice(0, -1) }),
       ...(d.tall === true ? { tall: true as const } : {}),
       ...(d.uses === undefined || d.uses.length === 0 ? {} : { uses: d.uses }),
     };
   }
 
-  /** What the draft a catch turns into shows above its words: the messages on the catch, when they are in that person's chat. */
+  /**
+   * What the draft a catch turns into shows above its words: the messages on the catch, when they are in that person's chat. Those
+   * that came after the draft the catch was taken from was written stay apart from the ones it answers (newerOn), as on that draft.
+   */
   function catchAbove(c: Extract<Card, { k: 'catch' }>, person: Person): Above {
     const r = c.reply;
-    return r === undefined || r.chat !== person.chat ? {} : endOf({ answers: r.message, more: r.more, tall: r.tall });
+    if (r === undefined || r.chat !== person.chat) return {};
+    const newer = r.newer ?? [];
+    if (newer.length > 0) {
+      const named = [...(r.more ?? []), r.message].filter((m) => !newer.some((n) => same(n, m)));
+      return endOf({ answers: named.at(-1), more: named.slice(0, -1) });
+    }
+    return { ...endOf({ answers: r.message, more: r.more, tall: r.tall }), ...(r.came === true ? { came: true as const } : {}) };
+  }
+
+  /**
+   * Their messages on a catch, or on a draft being written, that came after the draft the catch was taken from was written: a draft
+   * written in its place shows them above it, after the ones it answers, until the server names them as answered.
+   */
+  function newerOn(c: Card, person: Person): Bubble[] {
+    if (c.k === 'catch') return c.reply !== undefined && c.reply.chat === person.chat ? c.reply.newer ?? [] : [];
+    return c.k === 'draft' && c.state === 'writing' && c.person.chat === person.chat ? c.newer ?? [] : [];
+  }
+
+  /** The messages the server names on a catch, then those of `newer` it does not name (the newest last), marked as such. */
+  function staying(reply: Reply, newer: Bubble[]): Reply {
+    const named = [...(reply.more ?? []), reply.message];
+    const left = newer.filter((n) => !named.some((m) => same(m, n)));
+    if (left.length === 0) return reply;
+    const all = [...named, ...left];
+    return { chat: reply.chat, message: all[all.length - 1], more: all.slice(0, -1), newer: left };
+  }
+
+  /** Those of `newer` that are none of these messages, as a draft card's field. */
+  function newerBut(newer: Bubble[], named: Bubble[]): { newer?: Bubble[] } {
+    const left = newer.filter((n) => !named.some((m) => same(m, n)));
+    return left.length === 0 ? {} : { newer: left };
   }
 
   /**
@@ -501,6 +554,16 @@ export function createController(deps: ControllerDeps): Controller {
     }
   }
 
+  /** Their messages that came after a draft was written come on that draft, never on a card of their own: today keeps each once, as a new message's. */
+  function cameOn(person: Person, newer: Bubble[]): void {
+    for (const m of newer) {
+      const key = `${person.chat}\n${m.at}\n${m.text}`;
+      if (trailed.has(key)) continue;
+      trailed.add(key);
+      keepTrail('incoming', '', person, `${firstName(person.name)}: ${m.text}`);
+    }
+  }
+
   /** A send that did not surely go: not sent when the server is certain, maybe sent when it is not. */
   function unsent(person: Person, text: string, certain: boolean, saidText: string, end: Above = {}): void {
     const first = firstName(person.name);
@@ -546,7 +609,7 @@ export function createController(deps: ControllerDeps): Controller {
       show({ ...d, state: 'waiting' });
       return;
     }
-    flight = { id: d.id, person: d.person, text: d.text, at: clock.now(), said, end: endOf(d) };
+    flight = { id: d.id, person: d.person, text: d.text, at: clock.now(), said, end: endOf(d), taken: false };
     show({ ...d, state: 'sending' });
   }
 
@@ -639,7 +702,7 @@ export function createController(deps: ControllerDeps): Controller {
       }
       wordsAt = clock.now();
       show(c.kind === 'tell' && c.person !== null
-        ? { k: 'draft', id: null, person: c.person, text, state: 'writing', ...catchAbove(c, c.person) }
+        ? { k: 'draft', id: null, person: c.person, text, state: 'writing', ...catchAbove(c, c.person), ...newerBut(newerOn(c, c.person), []) }
         : { k: 'answer', person: c.person, text, source: null });
       return;
     }
@@ -657,10 +720,20 @@ export function createController(deps: ControllerDeps): Controller {
   /** A finished draft waits for a tap, unless the lens would cut it: nothing is sent that the wearer could not read. */
   function draftEvent(e: Extract<ServerEvent, { t: 'draft' }>): void {
     const c = card;
+    // The draft that waits shown again, with newer messages of theirs or who wrote (a first one never has them): only its own
+    // card changes. Put away since, it does not come back, but her messages on it are in today's trail all the same.
+    if (e.newer !== undefined || e.wrote !== undefined) {
+      if (e.newer !== undefined) cameOn(e.person, e.newer);
+      if (c.k === 'draft' && c.id === e.id) shownAgain(c, e);
+      return;
+    }
     // A reply he suggests for a new message shows only over that message, or over its own reply look: swiped away, gone, or
-    // under a line of the wearer's, it is not shown. The server lets it go, or a newer draft takes its place.
+    // under a line of the wearer's, it is not shown, and the server is told so: it lets that reply go.
     const over = (c.k === 'incoming' && c.asked !== true) || c.k === 'draft' ? c.person.chat === e.person.chat : false;
-    if (e.arrived === true && !over) return;
+    if (e.arrived === true && !over) {
+      session.send({ t: 'unseen', draft: e.id });
+      return;
+    }
     if (deps.fits && !deps.fits(e.text)) {
       session.send({ t: 'drop' });
       if (e.arrived === true) dark();
@@ -671,17 +744,37 @@ export function createController(deps: ControllerDeps): Controller {
     if (nudge !== null && nudge.draft === null && e.person.chat === nudge.chat) nudge.draft = e.id;
     // The messages it answers: the server's, or the ones the lens already shows above it in that person's chat. When the
     // server's newest is the one shown, the card stays as it is (a new message's card keeps its lines), so it needs no page.
+    // A new message kept alone above the words (came) stays so while the server's newest is that one, as its lines do (tall).
     const shown: Above = c.k === 'catch' ? catchAbove(c, e.person)
-      : c.k === 'draft' && c.person.chat === e.person.chat ? endOf({ answers: c.answers, more: c.more, tall: c.tall })
+      : c.k === 'draft' && c.person.chat === e.person.chat ? { ...endOf({ answers: c.answers, more: c.more, tall: c.tall }), ...(c.came === true ? { came: true as const } : {}) }
       : c.k === 'incoming' && over ? endOf({ answers: c.message, tall: tallOn(c) ? true : undefined })
       : {};
     const kept = e.answers !== undefined && shown.answers !== undefined && same(shown.answers, e.answers)
-      && (shown.tall === true || JSON.stringify(shown.more ?? []) === JSON.stringify(e.more ?? []));
+      && (shown.tall === true || shown.came === true || JSON.stringify(shown.more ?? []) === JSON.stringify(e.more ?? []));
     const above = e.answers === undefined || kept ? shown : endOf({ answers: e.answers, more: e.more });
+    // Their messages that came after the draft this one is written in place of stay above it, less any it answers: the server
+    // shows them on it once it is kept, so the card does not drop them in between.
+    const newer = newerBut(newerOn(c, e.person), [...(e.more ?? []), ...(e.answers === undefined ? [] : [e.answers])]);
     show({
-      k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting', ...above, ...endOf({ uses: e.uses }),
+      k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting', ...above, ...newer, ...endOf({ uses: e.uses }),
       ...(e.suggested === true ? { suggested: true as const } : {}), ...(e.arrived === true ? { arrived: true as const } : {}),
     });
+  }
+
+  /**
+   * The draft that waits, shown again: with a newer message of theirs above it, it asks nothing more of the wearer and a send
+   * window running on it stops, so he taps again with her message in view; a send already on its way goes on. Naming only who
+   * wrote meanwhile, it changes nothing else: a window runs on.
+   */
+  function shownAgain(c: Draft, e: Extract<ServerEvent, { t: 'draft' }>): void {
+    const newer = (e.newer?.length ?? 0) > (c.newer?.length ?? 0);
+    const { unsure: _unsure, ...unasked } = c;
+    const state = newer && (c.state === 'window' || c.state === 'stopped') ? 'waiting' : c.state;
+    const next: Draft = {
+      ...(newer ? unasked : c), state, ...(e.newer === undefined ? {} : { newer: e.newer }), ...(e.wrote === undefined ? {} : { wrote: e.wrote }),
+    };
+    if (flight !== null && flight.id === c.id) flight.end = endOf(next);   // its sent card keeps what it shows
+    show(next);
   }
 
   /**
@@ -697,17 +790,22 @@ export function createController(deps: ControllerDeps): Controller {
     if (c.k === 'catch' && c.kind !== 'ask' && (c.person === null || c.person.chat === e.person.chat)) {
       catchEventAt = clock.now();
       const { guess: _guess, ...rest } = c;
-      // The message on the catch keeps its lines when the server names the same one, so the card keeps its page.
-      const tall = c.reply?.tall === true && same(c.reply.message, e.message);
-      show({ ...rest, person: e.person, reply: tall ? { ...c.reply!, tall: true } : reply });
+      // The message on the catch keeps its lines, and a new message stays alone, when the server names the same one as the
+      // newest the line answers: the card keeps its page.
+      const keep = c.reply !== undefined && (c.reply.tall === true || c.reply.came === true) && same(c.reply.message, e.message);
+      // Those that came after the draft the catch was taken from stay above, after the ones the server names: the draft written in
+      // its place does not answer them, so the card keeps them and its page.
+      show({ ...rest, person: e.person, reply: keep ? c.reply! : staying(reply, newerOn(c, e.person)) });
     } else if (c.k === 'draft' && c.state === 'writing' && c.person.chat === e.person.chat) {
-      const tall = c.tall === true && c.answers !== undefined && same(c.answers, e.message);
-      if (!tall) {
-        const { more: _more, tall: _tall, ...rest } = c;
-        show({ ...rest, answers: e.message, ...more });
+      const keep = (c.tall === true || c.came === true) && c.answers !== undefined && same(c.answers, e.message);
+      if (!keep) {
+        const { more: _more, tall: _tall, came: _came, newer: _newer, ...rest } = c;
+        show({ ...rest, answers: e.message, ...more, ...newerBut(c.newer ?? [], [...(e.more ?? []), e.message]) });
       }
     } else if (c.k === 'incoming' && c.asked !== true && c.person.chat === e.person.chat) {
       const keep = tallOn(c) && same(c.message, e.message);
+      const { looking: _looking, ...card } = c;
+      cameFrom = { card, readAt };
       said = '';
       wordsAt = clock.now();
       show({
@@ -717,7 +815,10 @@ export function createController(deps: ControllerDeps): Controller {
     }
   }
 
-  /** He looks in someone else's chat for what the message needs: the catch, the new message or its reply being written says whose. */
+  /**
+   * He looks in someone else's chat for what the message needs: the catch, the new message or its reply being written says whose.
+   * The message is written after its looks, so words a draft being written shows before one are none of it: they go.
+   */
   function lookingEvent(name: string): void {
     const c = card;
     if (c.k === 'catch') {
@@ -725,9 +826,9 @@ export function createController(deps: ControllerDeps): Controller {
       show({ ...c, step: 'looking', looking: name });
     } else if (c.k === 'incoming' && c.asked !== true) {
       show({ ...c, looking: name }, true);
-    } else if (c.k === 'draft' && c.state === 'writing' && c.text === '') {
+    } else if (c.k === 'draft' && c.state === 'writing') {
       wordsAt = clock.now();
-      show({ ...c, looking: name });
+      show({ ...c, text: '', looking: name });
     }
   }
 
@@ -1068,7 +1169,16 @@ export function createController(deps: ControllerDeps): Controller {
     if (why === 'not_for_fidget' && whisperFlow !== null) return whisperEnds();
     switch (why) {
       case 'not_for_fidget':
-        if (c.k === 'catch') dark();
+        // A line's catch closes once the server has spoken of it: a catch the lens put up for a press is no line's yet.
+        if (c.k === 'catch') {
+          if (catchEventAt !== null) dark();
+        } else if (c.k === 'incoming' && c.looking !== undefined) {
+          // The reply he looked for came to nothing: the line that said whose chat he looks in goes.
+          const { looking: _looking, ...rest } = c;
+          show(rest, true);
+        } else if (c.k === 'draft' && c.state === 'writing' && c.arrived === true) {
+          cameBack();
+        }
         return;
       case 'scratched':
         if (c.k === 'draft') {
@@ -1084,12 +1194,26 @@ export function createController(deps: ControllerDeps): Controller {
         if (c.k === 'draft' && c.state === 'sending') {
           flight = null;
           show({ k: 'gone', text: c.text, why: 'dropped', person: c.person, ...endOf(c) });
+        } else if (flight !== null && !flight.taken) {
+          // A send written just before a newer message of theirs took the lens was refused: its draft had gone, so nothing went.
+          const f = flight;
+          flight = null;
+          keepTrail('dropped', f.said, f.person, `Not sent to ${firstName(f.person.name)}: ${f.text}`);
         }
         return;
       case 'declined':
         show({ k: 'gone', text: said, why: 'declined', person: c.k === 'catch' || c.k === 'draft' ? c.person : null });
         return;
     }
+  }
+
+  /** The reply he suggested for a new message came to nothing while written: her message's card again for what is left of its time to read, else dark. */
+  function cameBack(): void {
+    const back = cameFrom;
+    cameFrom = null;
+    if (back === null || (back.readAt !== null && clock.now() >= back.readAt + readMs(back.card))) return dark();
+    readAt = back.readAt;
+    show(back.card, true);
   }
 
   function error(e: Extract<ServerEvent, { t: 'error' }>): void {
@@ -1198,6 +1322,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'notfound':
         return show(e.name === undefined ? { k: 'notfound', person: e.person, heard: said } : { k: 'notfound', person: e.person, name: e.name, heard: said });
       case 'sending':
+        if (flight !== null && flight.id === e.id) flight.taken = true;
         return;
       case 'sent':
         return sent(e);

@@ -20,6 +20,7 @@ export type ClientMessage =
   | { t: 'hush'; forMs?: number }
   | { t: 'keep' }                                  // the wearer kept the card that is up: whoever it is about stays on the lens
   | { t: 'closed' }                                // the wearer swiped away the new message on the lens: it is no longer up
+  | { t: 'unseen'; draft: string }                 // the reply he suggested for a new message came when the lens no longer showed that message: it was never shown
   | { t: 'pledges'; open: Pledge[] }               // the open promises the phone keeps, after every ready and on every change; the server holds them in memory only
   | { t: 'nudge'; id: string };                    // write the person a message about the promise they made
 
@@ -54,8 +55,11 @@ export type ServerEvent =
   | { t: 'words'; text: string }                  // the line so far, cumulative
   // answers: the newest message of theirs it answers; more: the earlier ones it answers too, oldest first. suggested: he proposed the
   // words, the wearer did not say them. arrived: he proposed them for a new message that just came, and nobody asked. uses: what it
-  // took from other chats.
-  | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; uses?: Used[] }
+  // took from other chats. newer: messages of theirs that came after it was written, oldest first, shown above it and never what it
+  // answers; a draft a line writes in place of the one that waited, in the same chat, keeps those of the old one it does not
+  // answer. wrote: other people whose new messages wait for it to go, oldest first: its card names them, and their messages come
+  // once it has gone. The same draft (its id) comes again when either changes.
+  | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; uses?: Used[]; newer?: Bubble[]; wrote?: Person[] }
   // the draft being written answers these messages of theirs (message: the newest; more: earlier ones, oldest first): after `person`,
   // before the draft's first `words`
   | { t: 'replying'; person: Person; message: Bubble; more?: Bubble[] }
@@ -266,6 +270,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return { t: 'keep' };
     case 'closed':
       return { t: 'closed' };
+    case 'unseen': {
+      const draft = stringOf(f.draft, 1, 64);
+      return draft === null ? null : { t: 'unseen', draft };
+    }
     case 'pledges': {
       const open = pledgesOf(f.open);
       return open === null ? null : { t: 'pledges', open };
