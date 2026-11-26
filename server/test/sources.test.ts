@@ -115,6 +115,56 @@ describe('a question about the whole inbox: the tap opens the chat the answer le
   });
 });
 
+// ---- a question about promises ----
+
+describe('a question about promises goes where the judge\'s person pick says', () => {
+  const at = '2026-11-24T09:00:00+02:00';
+  const LEO_CHAT = { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 };
+  const toLeo = { id: 'p1', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: LEO_CHAT, due: null, at, from: 'talk' as const };
+  const fromAlex = { id: 'p2', text: 'Alex pays you back tomorrow.', mine: false, name: 'Alex', person: null, due: null, at, from: 'talk' as const };
+  const promisesJudge = (person: string) => ({ for_fidget: 0.95, verb: 'ask' as const, person, about: 'promises' as const });
+  const ask = async (line: string, person: string, open: unknown[], over: Partial<TurnStart> = {}, opts: RigOptions = {}) => {
+    const r = rig({ judge: promisesJudge(person), scan: { 'Tickets were 38 euros each so you owe me 76': 0.95 }, writes: [{ words: ['Stub answer.'] }], ...opts });
+    const end = await new Turn({ ...r.deps, pledges: () => open as never }, start(over)).final(line);
+    return { ...r, end };
+  };
+
+  it('answers from the promises when the person the judge picked is someone an open promise is with', async () => {
+    const r = await ask('What did I promise Leo?', 's_leo', [toLeo, fromAlex]);
+    expect(r.writer.jobs.map((j) => j.kind)).toEqual(['promises']);
+  });
+
+  it('asks the chat of the person the judge picked when no open promise is with them ("How much do I owe Sophia?")', async () => {
+    const r = await ask('How much do I owe Sophia for the tickets?', 's_sophia', [toLeo, fromAlex]);
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind' });
+    expect(r.end).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
+  });
+
+  it('goes by the chat of the person picked, never by a name the line and a promise share', async () => {
+    const byName = { ...toLeo, person: null };   // a promise that holds the name Leo and no chat
+    const r = await ask('What did I promise Leo?', 's_leo', [byName], {}, { scan: { "I'll bring snacks": 0.95 } });
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Leo Salminen' });
+  });
+
+  it('answers from the promises when the judge picks nobody, a name the inbox does not have included, with no not-found card', async () => {
+    for (const open of [[fromAlex], []]) {
+      const r = await ask('What does Alex owe me?', 'none', open);
+      expect(r.writer.jobs.map((j) => j.kind), JSON.stringify(open)).toEqual(['promises']);
+      expect(r.events.some((e) => e.t === 'notfound')).toBe(false);
+    }
+    const all = await ask('What did I promise to do today?', 'none', [toLeo]);
+    expect(all.writer.jobs.map((j) => j.kind)).toEqual(['promises']);
+  });
+
+  it('asks the chat of the person on the lens when the judge picks them for a line that names nobody ("What do I owe her?")', async () => {
+    const sophia = (await rig({}).deps.inbox.recent(6)).find((p) => p.chat === 's_sophia') ?? null;
+    const r = await ask('What do I owe her?', 's_sophia', [toLeo], { lens: sophia });
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind' });
+    const nobody = await ask('What do I owe her?', 'none', [toLeo], { lens: sophia });
+    expect(nobody.writer.jobs.map((j) => j.kind)).toEqual(['promises']);
+  });
+});
+
 // ---- what the writers are told ----
 
 describe('what the writers of a summary and of the inbox are told', () => {

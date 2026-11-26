@@ -146,13 +146,6 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? '';
 }
 
-/** Whether a word is in a text as a whole word, in any letter case. */
-function holdsWord(text: string, word: string): boolean {
-  if (!word) return false;
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
-}
-
 function newestFirst(people: InboxPerson[]): InboxPerson[] {
   return [...people].sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
 }
@@ -599,10 +592,12 @@ export class Turn {
     // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox.
     if (this.about === 'summary' && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
     if (this.about === 'inbox') return this.inbox();
-    // About promises, unless it names someone the open promises do not hold: then their messages say ("How much do I owe Sophia?").
+    // About promises, answered from them, unless the judge picked someone none of the open promises is with: then their messages
+    // say ("How much do I owe Sophia?"). A line the judge reads as meaning nobody the inbox has goes to the promises, which also hold
+    // people the inbox does not have ("What does Alex owe me?").
     if (this.about === 'promises') {
-      const held = (p: Pledge) => (person !== null && p.person?.chat === person.chat) || (p.name !== null && holdsWord(this.asked, firstName(p.name)));
-      if (!named || (this.deps.pledges?.() ?? []).some(held)) return this.promises();
+      const pick = chosen ?? this.picked;
+      if (pick === null || (this.deps.pledges?.() ?? []).some((p) => p.person?.chat === pick.chat)) return this.promises();
       this.about = 'fact';
     }
     if (!person) {
