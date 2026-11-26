@@ -84,10 +84,18 @@ function verbOf(answer: unknown): Verb {
   return said && said.p >= BAR.pick && VERBS.includes(said.choice as Verb) ? (said.choice as Verb) : 'none';
 }
 
-/** Whether the judge picked, at the bar or over, a person the inbox has. */
+/**
+ * Whether the judge reads the line as meaning a person the inbox has: its probabilities for the people offered come to the bar
+ * together. A reading split between namesakes ("Sophia", with Sophia Lind and Sofia Marin both offered) is as sure that the line
+ * means one of them as their sum, so they never cancel each other out.
+ */
 function someone(answer: unknown): boolean {
-  const said = choice(answer);
-  return said !== null && said.p >= BAR.pick && said.choice !== 'none';
+  if (choice(answer) === null) return false;
+  let offered = 0;
+  for (const [key, p] of Object.entries((answer as { probabilities: Record<string, unknown> }).probabilities)) {
+    if (key !== 'none' && typeof p === 'number' && p >= 0 && p <= 1) offered += p;
+  }
+  return offered >= BAR.pick;
 }
 
 export function decide(s: Signals): Act {
@@ -170,10 +178,16 @@ export function decide(s: Signals): Act {
       if (pledged) return { act: 'pledge', quiet: false };
       if (about === 'promises') return { act: 'messages', about, quiet: false, overheard: false };
       if (follows) return { act: 'follow', quiet: false, overheard: false };
+      // A line that names someone the inbox has, which the judge reads as a request about the wearer's messages and not as something
+      // he can answer from what he knows ("When does Sophia's train get in?"), asks for what only their messages can hold. It is a
+      // question about them whatever else the judge was less sure of: that it asks (0.55 to 0.61 for that line, at its bar and under
+      // it), that it is about the messages and not the world, or which of the people offered it means.
+      const theirs = s.person && forFidget && !answerable;
+      if (about === 'world') return theirs ? { act: 'messages', about: 'fact', quiet: false, overheard: false } : { act: 'world', quiet: false };
       // A question he can answer that means nobody the inbox has is his to answer, whatever the judge read it as about: "When was
       // Donald Trump born?" reads as a question about one person, and that person is in no chat. Overheard it would be whispered.
-      if (about === 'world' || (about === 'fact' && answerable && !aboutSomeone)) return { act: 'world', quiet: false };
-      if (verb === 'ask') return { act: 'messages', about, quiet: false, overheard: false };
+      if (about === 'fact' && answerable && !aboutSomeone) return { act: 'world', quiet: false };
+      if (verb === 'ask' || theirs) return { act: 'messages', about, quiet: false, overheard: false };
       // Held or typed, a line that names someone the inbox does not have is answered with the card that says so.
       if (s.held && s.stranger) return { act: 'messages', about, quiet: false, overheard: false };
       // Spoken to, he always answers, also to say that he cannot. Only beside a new message on the lens is a line that fits

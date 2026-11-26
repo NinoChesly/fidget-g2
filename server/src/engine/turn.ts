@@ -1719,11 +1719,20 @@ export class Turn {
     this.matched = newestFirst([...byChat.values()]);
   }
 
-  /** The person a choice answer picks at the bar or over, if it is one of these people. */
+  /**
+   * The person a choice answer picks among these people. The people found for one name heard are one name to the judge, which
+   * may split between them: their probabilities count together, and at the bar or over the likeliest of them is the pick, so
+   * namesakes never cancel each other out ("Sophia", with Sophia Lind and Sofia Marin both offered). Nobody under the bar.
+   */
   private choose(people: InboxPerson[], answer: unknown): InboxPerson | null {
-    const c = choice(answer);
-    if (!c || c.p < BAR.pick || c.choice === 'none') return null;
-    return people.find((p) => personKey(p) === c.choice) ?? null;
+    const split = shares(answer);
+    const of = (p: InboxPerson) => split.get(personKey(p)) ?? 0;
+    let best: { person: InboxPerson; p: number } | null = null;
+    for (const same of this.byName(people)) {
+      const p = same.reduce((sum, x) => sum + of(x), 0);
+      if (best === null || p > best.p) best = { person: same.reduce((a, b) => (of(b) > of(a) ? b : a)), p };
+    }
+    return best !== null && best.p >= BAR.pick ? best.person : null;
   }
 
   private readOf(chat: string): Promise<InboxMessage[]> {
