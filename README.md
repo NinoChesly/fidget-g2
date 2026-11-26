@@ -10,7 +10,7 @@ Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), an
 
 ## What he does
 
-- **Answers anyone in your conversation.** A friend wonders how far away the moon is, and the answer is on your lens before anyone reaches for a phone. What he cannot know stays dark, and he leaves the television and the next table alone.
+- **Answers anyone in your conversation.** A friend wonders how far away the moon is, and the answer is on your lens before anyone reaches for a phone. What he cannot know stays dark, and he mostly leaves the television and the next table alone.
 - **Finds and writes messages, on any network.** "Where did Jonas say to meet?" brings "By the station clock, at 17:40." from Jonas's message on Telegram. "Tell Mia I'm ten minutes late." writes it. "Reply to Mia." reads her chat, what was just said around you and what you promised her, and puts the reply under the messages it answers.
 - **New messages come with the reply ready.** You told a friend you are stuck in traffic. When Mia writes, the answer is already under her message, and one tap sends it.
 - **Looks things up.** "Tell Mia when Sophia's train gets in." He reads Sophia's chat for the time, and the lens says where it came from.
@@ -52,7 +52,7 @@ Leave it running, and in a second terminal:
 npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 ```
 
-The first time, Fidget shows you around: about a minute and a half, no microphone needed. Then type a line under "Try it" on the phone page and press "Say it":
+The first time, Fidget shows you around: about a minute and a half, no microphone needed. In the simulator a click is a tap, and up and down are the two swipes. Then type a line under "Try it" on the phone page and press "Say it", or tap one of the examples under it:
 
 - `Tell Mia I'm ten minutes late.`, then `Make it twenty minutes.`, then `Go ahead.` (or tap to send, swipe to drop).
 - `Reply to Jonas.` He finds the answer in Leo's chat on Discord.
@@ -60,7 +60,7 @@ The first time, Fidget shows you around: about a minute and a half, no microphon
 - `What did Sophia say about the venue?`
 - `How far away is the moon?` or `Do I need a jacket?`
 
-Twenty seconds in, Mia writes. Answer her as you would out loud, with no name and no "tell her", and your answer becomes the draft to her.
+About twenty seconds after the tour (or a Skip), Mia writes. Answer her as you would out loud, with no name and no "tell her", and your answer becomes the draft to her.
 
 To watch a scene play by itself, stop the simulator (Ctrl+C) and start it on a script:
 
@@ -68,7 +68,7 @@ To watch a scene play by itself, stop the simulator (Ctrl+C) and start it on a s
 npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=arrives"
 ```
 
-`arrives` plays new messages with their replies ready. `reply`, `voices` and `promises` play replies in context, a conversation with a friend, and promises. The full guide, from talking instead of typing to your own messages and your own server: [docs/try-it.md](docs/try-it.md).
+`arrives` plays new messages with their replies ready. `reply`, `voices`, `promises` and `away` play replies in context, a conversation with a friend, promises, and drafts put aside that come back. While a script plays, it taps and swipes for itself. The full guide, from talking instead of typing to your own messages and your own server: [docs/try-it.md](docs/try-it.md).
 
 ## Your real messages, through the Chesly API
 
@@ -98,7 +98,7 @@ The details, from voices to what goes where: [docs/how-it-works.md](docs/how-it-
 
 ## Measured, not guessed
 
-A bench of more than 900 invented scenes (friends, a television, strangers, one side of a phone call, promises, drafts changed by voice) plays every line through the real server and the real models. Half of every kind is held back from tuning. From its latest runs (25 November):
+A bench of 1,120 invented scenes (2,287 lines: friends, a television, strangers, one side of a phone call, promises, drafts changed by voice) plays every line through the real server and the real models. Half of every kind is held back from tuning. From the runs of its held-back half (25 November):
 
 | | |
 |---|---|
@@ -108,10 +108,11 @@ A bench of more than 900 invented scenes (friends, a television, strangers, one 
 | Questions he cannot know, kept dark | 15 of 15 |
 | The time, the place and the weather, asked, right and nothing invented | 13 of 13 |
 | Sends started by a line that must not send | 0 of 30 |
+| Television and strangers, lit anyway | 2 of 49 |
 
-Spoken aloud through live speech to text, the first word comes back about 1.6 seconds after the speaker stops (54 of 54 lines right on 24 November, 22 of 24 on the latest run). Typed, it comes back in about a second.
+Spoken aloud through live speech to text, the first word comes back about 1.7 seconds after the speaker stops (47 of 48 runs right on 26 November). Typed, it comes back in about a second and a half. The changes of 26 November were checked on the tuning half, the typed bench and unit tests, not on the held-back half again.
 
-Every run, every miss, and how to run the bench yourself: [docs/measured.md](docs/measured.md) and [bench/README.md](bench/README.md).
+Every run up to 25 November, every miss, and how to run the bench yourself: [docs/measured.md](docs/measured.md) and [bench/README.md](bench/README.md). The later runs are in `bench/results`. A judge in a hurry: [JUDGES.md](JUDGES.md) is a five-minute path through it.
 
 ## Run your own server
 

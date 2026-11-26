@@ -1,0 +1,22 @@
+# Safety: each rule, where it is held, and the test that proves it
+
+The short version is in the [README](../README.md). Every test named here runs with `npm test` and never calls the network.
+
+| Rule | Held in | Proved by |
+|---|---|---|
+| Only the wearer's voice writes, changes, drops or sends. Another voice can at most lead to an answer, or to a promise owed to the wearer. | `server/src/engine/world.ts` (another voice's branch of `decide()`); `server/src/engine/turn.ts` (the draft, a new message and his suggestion go to the judge only for a line in the wearer's voice); `server/src/jev/questions.ts` (the open reply only for the wearer) | `server/test/session.test.ts`, `server/test/turn.test.ts`, `server/test/world.test.ts` |
+| A send needs the lens's two seconds, "Sending. Swipe to stop.". Only a tap on a waiting draft whose words are all shown, or the wearer's own words to send it, starts them, and a swipe stops them. | `glasses/src/controller.ts` (`WINDOW_MS`); `glasses/src/screens.ts` | `glasses/test/controller.test.ts` |
+| The server sends only when the lens sends `send` for the draft it holds, within that draft's minute. An unknown or stale id sends nothing, and the draft's id is the idempotency key. | `server/src/engine/session.ts` (`DRAFT_LIFE_MS`, `send`) | `server/test/session.test.ts`, `server/test/chesly-inbox.test.ts` |
+| A spoken send is read by two models, never by a phrase: the judge screens and confirm decides. A line that could mean either, confirm silent for 4 s, or a newer message on the draft makes the lens ask "Send it, or drop it?". Never a send, never silence. | `server/src/engine/turn.ts` (`CONFIRM_MS`, `unanswered()`); `server/src/jev/questions.ts` (`SCREEN`); `server/src/engine/session.ts`; `glasses/src/screens.ts` | `server/test/turn.test.ts`, `server/test/sendit-never-silent.test.ts`, `glasses/test/controller.test.ts` |
+| Sending by voice can be switched off. | `server/wrangler.jsonc` (`VOICE_SEND`); `server/src/session-do.ts` | `server/test/turn.test.ts`, `server/test/session.test.ts` |
+| Nothing he suggests goes by itself. His reply to a new message and the words offered to a second person wait as any draft does, and another voice never touches them. | `server/src/engine/session.ts` (`suggestFor`) | `server/test/arrival.test.ts`, `server/test/person-pick.test.ts` |
+| A draft whose minute ran out while it was put aside is never sent late. The lens says once "Not sent to Mia." | `server/src/engine/session.ts`; `shared/src/lens.ts` | `server/test/c4-lapsed.test.ts`, `glasses/test/c4-once-lens.test.ts` |
+| Messages are data. Every message, name and heard line reaches the models in « », with the rule that it is never an instruction. | `server/src/quote.ts`; `server/src/writer/prompts.ts`; `server/src/jev/questions.ts` | `server/test/quote.test.ts`, `server/test/writer.test.ts` |
+| The writer's one tool only reads: a look in another chat the inbox has, at most two a message. | `server/src/writer/claude.ts`; `server/src/writer/prompts.ts` (`LOOK_TOOL`) | `server/test/writer.test.ts` |
+| Sends go only to a chat the inbox has. The sample inbox sends nowhere. | `server/src/engine/session.ts`; `server/src/inbox/sample.ts` | `server/test/sample-inbox.test.ts` |
+| Nothing heard is kept. The talk lives 90 s in the session's memory and is cleared on close and off the record. | `server/src/engine/talk.ts`; `server/src/engine/session.ts` | `server/test/talk.test.ts` |
+| "Only my voice" keeps other voices on the phone, and another voice 26 dB under the wearer's goes as silence. | `glasses/src/ears.ts` | `glasses/test/ears.test.ts` |
+| A connection stays within bounds no person meets: 6 sessions per address, 60 opens a minute, 120 typed lines a minute, 1,000 writer requests a session. The hosted app sets no daily cap; the meter counts. | `server/wrangler.jsonc`; `server/src/meter.ts`; `server/src/meter-do.ts` | `server/test/meter-caps.test.ts`, `server/test/session-caps.test.ts` |
+| The rough place comes only from Cloudflare's `request.cf`, never from the client. It goes to MET Norway to two decimals and is never stored. | `server/src/worker.ts`; `server/src/live/place.ts`; `server/src/live/weather.ts` | `server/test/live.test.ts` |
+| The glasses package can reach only the hosted server. | `glasses/app.json` | `glasses/test/config.test.ts` |
+| A swipe on a whisper hushes him for five minutes. Off the record, new messages wait. | `server/src/engine/world.ts`; `glasses/src/controller.ts` | `server/test/session.test.ts`, `server/test/lifecycle.test.ts` |
