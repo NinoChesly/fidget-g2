@@ -304,8 +304,10 @@ code {
 }
 
 .brand img {
-  width: 26px;
-  height: 26px;
+  display: block;
+  width: auto;
+  height: 31px;
+  image-rendering: pixelated;
 }
 
 .bar-links {
