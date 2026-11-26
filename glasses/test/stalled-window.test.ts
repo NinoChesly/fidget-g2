@@ -83,3 +83,20 @@ describe('the two seconds before a send, on a page whose timers have stalled', (
     expect(sends()).toHaveLength(1);
   });
 });
+
+describe('a page that runs its timers once a second', () => {
+  it('still sends: a window that ends a full second late is an ordinary one', async () => {
+    const { a, sends } = await windowUp();
+    a.clock.stall(WINDOW_MS + 1_000);
+    a.clock.poke();
+    expect(sends()).toHaveLength(1);
+  });
+
+  it('does not send two seconds late', async () => {
+    const { a, sends } = await windowUp();
+    a.clock.stall(WINDOW_MS + 2_000);
+    a.clock.poke();
+    expect(sends()).toHaveLength(0);
+    expect(a.lens()).toContain('Stopped. Not sent.');
+  });
+});

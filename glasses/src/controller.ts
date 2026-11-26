@@ -16,7 +16,8 @@ import { firstName, laterFrom, nineTomorrow } from './words';
 
 export const WINDOW_MS = 2000;
 // A window whose end comes this much later than its two seconds (a page whose timers stalled) is not sent: it stops.
-export const WINDOW_LATE_MS = 1000;
+// A hidden page may run its timers only once a second, so up to a second late is ordinary; the rest is margin.
+export const WINDOW_LATE_MS = 1500;
 export const HOLD_END_MS = 350;      // the end of a hold is sent this long after the release, so the last word's audio arrives first
 
 const HUSHED_MS = 1200;              // a hushed whisper's quiet line, before the lens goes dark
