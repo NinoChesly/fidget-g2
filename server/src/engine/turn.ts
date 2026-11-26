@@ -987,12 +987,17 @@ export class Turn {
 
   /** What a message's writer starts from: nothing answered, nothing looked up, nothing out yet. */
   private freshWriting(): void {
-    this.answering = null;
-    this.more = [];
-    this.theirs = [];
     this.replied = false;
     this.suggesting = false;
     this.shownChat = [];
+    this.freshTry();
+  }
+
+  /** What one try of a message's writer starts from, in the chat it reads: nothing answered and nothing looked up. */
+  private freshTry(): void {
+    this.answering = null;
+    this.more = [];
+    this.theirs = [];
     this.found = [];
     this.best = [];
     this.uses = null;
@@ -1122,6 +1127,8 @@ export class Turn {
    */
   private async change(person: InboxPerson, job: Extract<WriteJob, { kind: 'tell' }>, old: string): Promise<TurnEnd> {
     for (let tries = 0; tries < 2; tries++) {
+      // A try thrown away leaves nothing it named or looked up to the next.
+      this.freshTry();
       const result = await this.deps.writer.write(job, () => {}, this.ctrl.signal, this.hooks());
       this.check();
       if (result.ok && (await this.rewritten(person, old, result.text))) return this.showDraft(person, result.text);

@@ -5,7 +5,8 @@ import { DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/engine/session'
 import { EDIT_SCREEN, Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { decide, type Signals } from '../src/engine/world';
 import { BAR } from '../src/jev/questions';
-import type { Writer } from '../src/writer/claude';
+import type { AnthropicLike, Writer } from '../src/writer/claude';
+import { claudeStreams, wrote, type ClaudeScript } from './fake-stream';
 import { systemFor, type WriteJob } from '../src/writer/prompts';
 import {
   NAMES, NOW, ZONE, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter,
@@ -136,7 +137,7 @@ describe('decide: confirm\'s Change.', () => {
 
 // ---- a session ----
 
-type Options = JevScript & InboxScript & { lines?: { words: string[]; hold?: boolean }[]; confirm?: string };
+type Options = JevScript & InboxScript & { lines?: { words: string[]; hold?: boolean }[]; confirm?: string; anthropic?: AnthropicLike };
 const HELLO = '{"t":"hello","v":1,"mode":"sample","listen":"always","zone":"Europe/Helsinki","picked":[]}';
 const say = (text: string) => JSON.stringify({ t: 'say', text });
 const heard = (text: string) => JSON.stringify({ t: 'say', text, heard: true, who: 'self' });
@@ -147,7 +148,7 @@ async function sample(given: Options) {
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
   const fetch = jevFetch(script);
-  const anthropic = fakeAnthropic(script.lines ?? [], () => script.confirm);
+  const anthropic = script.anthropic ?? fakeAnthropic(script.lines ?? [], () => script.confirm);
   let inbox: RecordingInbox | null = null;
   let n = 0;
   const deps: SessionDeps = {
@@ -492,5 +493,56 @@ describe('a new message beside a waiting draft, in a session', () => {
     expect(s.events.slice(mark)).toEqual([{ t: 'dismiss', why: 'scratched' }]);
     await s.session.onText(send(s.d.id));
     expect(s.sends).toEqual([]);
+  });
+});
+
+// ---- a change written twice: what one try looked up is its own ----
+
+const VENUE = 'The venue is the old boathouse on Rantatie, doors at seven';
+const WITH_VENUE = "I'm running ten minutes late, the party is at the boathouse on Rantatie.";
+
+describe('a draft written again: a try thrown away leaves nothing to the next, or to the old draft', () => {
+  it('the second try, which did not look, carries none of the first try\'s look', async () => {
+    const r = turnRig({
+      judge: { for_fidget: 0.9, verb: 'tell', person: 's_mia', edits: 0.9 }, scan: { [VENUE]: 0.9 },
+      rewritten: { [WITH_VENUE]: 0.1, "I'm running ten minutes late.": 0.9 },
+      writes: [
+        { words: [WITH_VENUE], steps: [{ look: ['Sophia Lind', 'Where is the party?'] }, { head: ['uses', 'L2'] }] },
+        { words: ["I'm running ten minutes late."] },
+      ],
+    });
+    const mia = await samplePerson('s_mia');
+    const around = (): Around => ({ talk: [], shows: 'draft', spokeAgoMs: 1_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: mia, text: "I'm running late." } });
+    const end = await new Turn(r.deps, start({ around })).final('Make it ten minutes late, and tell her where the party is.');
+    expect(end).toMatchObject({ kind: 'draft', text: "I'm running ten minutes late." });
+    expect(r.events.at(-1)).toMatchObject({ t: 'draft', text: "I'm running ten minutes late." });
+    expect(r.events.at(-1)).not.toHaveProperty('uses');
+  });
+
+  it('both tries refused: the old draft comes back as it was first shown, with nothing from the look its words never used', async () => {
+    let changes = 0;
+    const anthropic = claudeStreams((params): ClaudeScript => {
+      if (params.system === systemFor('confirm')) return wrote('Change.');
+      if (params.system !== systemFor('tell')) return wrote('Skip.');
+      const messages = params.messages as { role: string; content: unknown }[];
+      if (!JSON.stringify(messages[0]).includes('The message waiting to be sent')) return wrote("answers: none\nI'm running late.");
+      if (messages.length === 1) {
+        changes += 1;
+        return { steps: [{ text: 'answers: none\n' }, { tool: { id: `tu${changes}`, input: { name: 'Sophia Lind', what: 'Where is the party?' } } }] };
+      }
+      return wrote(`uses: L2\n${WITH_VENUE}`);
+    });
+    const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: { [VENUE]: 0.9 }, rewritten: { [WITH_VENUE]: 0.1 }, anthropic });
+    await s.session.onText(say("Tell Mia I'm running late."));
+    const first = drafts(s.events)[0];
+    expect(first).toMatchObject({ text: "I'm running late." });
+    expect(first).not.toHaveProperty('uses');
+    s.script.judge = { for_fidget: 0.9, verb: 'tell', person: 's_mia', edits: 0.9, new_message: 0.1 };
+    await s.session.onText(say('Make it ten minutes late, and tell her where the party is.'));
+    await flush();
+    expect(changes).toBe(2);
+    const back = drafts(s.events).at(-1)!;
+    expect(back).toMatchObject({ id: first.id, text: "I'm running late." });
+    expect(back).not.toHaveProperty('uses');
   });
 });
