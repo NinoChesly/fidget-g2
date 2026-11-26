@@ -1172,8 +1172,8 @@ export class Turn {
   /**
    * A question about one chat: the scan of its newest messages, then of its older ones. Who a line means is the judge's reading,
    * and the scan's says where the answer is. With alike: when the judge could not tell which of the people the line names it
-   * means, their chats are scanned beside the first; when it picked one, the chats of the people the same name heard may be (as
-   * speech to text spells Sophia as Sofia) are scanned beside the older messages. The chat with the strongest hit is answered from.
+   * means, their chats are scanned beside the first; when it picked one, its namesakes' chats (speech to text may spell Sophia
+   * as Sofia) are scanned beside its older messages. The chat with the strongest hit is answered from.
    */
   private async ask(person: InboxPerson, alike = false): Promise<TurnEnd> {
     this.emit({ t: 'step', step: 'reading' });
