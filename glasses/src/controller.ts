@@ -197,6 +197,9 @@ export function createController(deps: ControllerDeps): Controller {
   let startedAt = 0;                    // a promise due before this fell due while the app was closed
   let darkAt = 0;                       // when the lens last went dark, or became the app's again
   let nudge: { id: string; chat: string; draft: string | null } | null = null;   // a nudge written, and the draft it brought
+  // The new message's card the reply he suggests for it turned into, and when its time to read began: it comes back when that
+  // reply comes to nothing.
+  let cameFrom: { card: Extract<Card, { k: 'incoming' }>; readAt: number | null } | null = null;
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -718,6 +721,8 @@ export function createController(deps: ControllerDeps): Controller {
       }
     } else if (c.k === 'incoming' && c.asked !== true && c.person.chat === e.person.chat) {
       const keep = tallOn(c) && same(c.message, e.message);
+      const { looking: _looking, ...card } = c;
+      cameFrom = { card, readAt };
       said = '';
       wordsAt = clock.now();
       show({
@@ -727,7 +732,10 @@ export function createController(deps: ControllerDeps): Controller {
     }
   }
 
-  /** He looks in someone else's chat for what the message needs: the catch, the new message or its reply being written says whose. */
+  /**
+   * He looks in someone else's chat for what the message needs: the catch, the new message or its reply being written says whose.
+   * The message is written after its looks, so words a draft being written shows before one are none of it: they go.
+   */
   function lookingEvent(name: string): void {
     const c = card;
     if (c.k === 'catch') {
@@ -735,9 +743,9 @@ export function createController(deps: ControllerDeps): Controller {
       show({ ...c, step: 'looking', looking: name });
     } else if (c.k === 'incoming' && c.asked !== true) {
       show({ ...c, looking: name }, true);
-    } else if (c.k === 'draft' && c.state === 'writing' && c.text === '') {
+    } else if (c.k === 'draft' && c.state === 'writing') {
       wordsAt = clock.now();
-      show({ ...c, looking: name });
+      show({ ...c, text: '', looking: name });
     }
   }
 
@@ -1078,7 +1086,16 @@ export function createController(deps: ControllerDeps): Controller {
     if (why === 'not_for_fidget' && whisperFlow !== null) return whisperEnds();
     switch (why) {
       case 'not_for_fidget':
-        if (c.k === 'catch') dark();
+        // A line's catch closes once the server has spoken of it: a catch the lens put up for a press is no line's yet.
+        if (c.k === 'catch') {
+          if (catchEventAt !== null) dark();
+        } else if (c.k === 'incoming' && c.looking !== undefined) {
+          // The reply he looked for came to nothing: the line that said whose chat he looks in goes.
+          const { looking: _looking, ...rest } = c;
+          show(rest, true);
+        } else if (c.k === 'draft' && c.state === 'writing' && c.arrived === true) {
+          cameBack();
+        }
         return;
       case 'scratched':
         if (c.k === 'draft') {
@@ -1100,6 +1117,15 @@ export function createController(deps: ControllerDeps): Controller {
         show({ k: 'gone', text: said, why: 'declined', person: c.k === 'catch' || c.k === 'draft' ? c.person : null });
         return;
     }
+  }
+
+  /** The reply he suggested for a new message came to nothing while written: her message's card again for what is left of its time to read, else dark. */
+  function cameBack(): void {
+    const back = cameFrom;
+    cameFrom = null;
+    if (back === null || (back.readAt !== null && clock.now() >= back.readAt + readMs(back.card))) return dark();
+    readAt = back.readAt;
+    show(back.card, true);
   }
 
   function error(e: Extract<ServerEvent, { t: 'error' }>): void {

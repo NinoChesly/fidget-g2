@@ -7,6 +7,7 @@ import { createRenderer, pretextMeasure } from '../src/renderer';
 import { screenFor } from '../src/screens';
 import type { Art, Card, Dim, Level, PoseName } from '../src/types';
 import type { Writer } from '../src/lane';
+import type { PhoneState } from '../src/phone';
 import { fakeClock } from './fake-clock';
 
 // Invented people and messages, as in the sample inbox.
@@ -22,6 +23,7 @@ function harness() {
   const cards: Card[] = [];
   const written: ClientMessage[] = [];
   const store = new Map<string, string>();
+  const phones: PhoneState[] = [];
   const c = createController({
     set: (card) => cards.push(card),
     settled: () => true,
@@ -35,10 +37,10 @@ function harness() {
     today: () => '2026-11-24',
     zone: 'Europe/Helsinki',
     exit: () => {},
-    phone: () => {},
+    phone: (state) => phones.push(state),
     scripted: false,
   });
-  return { c, clock, cards, written, card: () => c.card(), sends: () => written.filter((m) => m.t === 'send') };
+  return { c, clock, cards, written, card: () => c.card(), sends: () => written.filter((m) => m.t === 'send'), trail: () => phones.at(-1)?.trail ?? [] };
 }
 
 async function ready() {
@@ -129,5 +131,81 @@ describe('the wearer\'s answer to the new message on the lens', () => {
     h.c.event({ t: 'replying', person: mia, message: OKAY, more: [ARE_YOU] });
     h.c.event({ t: 'draft', id: 'd1', person: mia, text: ANSWER, answers: OKAY, more: [ARE_YOU], suggested: true });
     expect(h.card()).toMatchObject({ k: 'draft', answers: OKAY, more: [ARE_YOU] });
+  });
+});
+
+const TABLE: Bubble = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:28:00Z', text: 'I got us the table by the window.' };
+const INCOMING: ServerEvent = { t: 'incoming', person: mia, message: TABLE, gist: null };
+const CLOSE: ServerEvent = { t: 'dismiss', why: 'not_for_fidget' };
+const SUGGESTION = 'Perfect, see you there!';
+
+describe('a reply he suggests that comes to nothing', () => {
+  it('a look that found nothing: the line that said whose chat he looked in goes, and her card stays for its time', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.shown();
+    h.c.event({ t: 'step', step: 'looking', name: 'Sophia Lind' });
+    expect(h.card()).toMatchObject({ k: 'incoming', looking: 'Sophia Lind' });
+    h.c.event(CLOSE);
+    expect(h.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist: null, suggest: true });
+    // its time to read runs as it did: the close did not start it again
+    h.clock.advance(8_100);
+    expect(h.card().k).toBe('dark');
+  });
+
+  it('its reply look being written turns back into her message card while her time to read lasts, and goes dark after', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.shown();
+    h.c.event({ t: 'replying', person: mia, message: TABLE });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'writing', arrived: true });
+    h.clock.advance(2_000);
+    h.c.event(CLOSE);
+    expect(h.card()).toEqual({ k: 'incoming', person: mia, message: TABLE, gist: null, suggest: true });
+    expect(h.trail()).toHaveLength(1);   // the same new message: no second line in today's trail
+    h.clock.advance(6_100);
+    expect(h.card().k).toBe('dark');
+
+    const late = await ready();
+    late.c.event(INCOMING);
+    late.c.shown();
+    late.c.event({ t: 'replying', person: mia, message: TABLE });
+    late.clock.advance(7_000);   // still written: its words keep it up past her card's time
+    late.c.event({ t: 'words', text: 'Perfect' });
+    late.clock.advance(2_000);
+    late.c.event(CLOSE);
+    expect(late.card().k).toBe('dark');
+  });
+
+  it('a look over a draft being written takes off the words it showed before it: the message comes after its looks', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event({ t: 'replying', person: mia, message: TABLE });
+    h.c.event({ t: 'words', text: 'Message 10 asks about the ferry; look in Sophia Lind chat.' });
+    h.c.event({ t: 'step', step: 'looking', name: 'Sophia Lind' });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'writing', text: '', looking: 'Sophia Lind' });
+    h.c.event({ t: 'words', text: SUGGESTION });
+    h.c.event({ t: 'draft', id: 'd1', person: mia, text: SUGGESTION, answers: TABLE, suggested: true, arrived: true });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'waiting', text: SUGGESTION });
+  });
+
+  it('a close leaves be what is no reply of his: a waiting draft, an answer, a catch the lens put up for a press', async () => {
+    const w = await ready();
+    w.c.event(INCOMING);
+    w.c.event({ t: 'draft', id: 'd1', person: mia, text: SUGGESTION, answers: TABLE, suggested: true, arrived: true });
+    w.c.event(CLOSE);
+    expect(w.card()).toMatchObject({ k: 'draft', state: 'waiting' });
+    // a press over her card while his reply looks: the press's own catch is up, and stays
+    const p = await ready();
+    p.c.event(INCOMING);
+    p.c.event({ t: 'step', step: 'looking', name: 'Sophia Lind' });
+    p.c.input({ t: 'hold', on: true });
+    expect(p.card()).toMatchObject({ k: 'catch', kind: null });
+    p.c.event(CLOSE);
+    expect(p.card()).toMatchObject({ k: 'catch', kind: null });
+    // once the server speaks of the press's line, its close ends it as before
+    p.c.event({ t: 'catch', kind: null });
+    p.c.event(CLOSE);
+    expect(p.card().k).toBe('dark');
   });
 });

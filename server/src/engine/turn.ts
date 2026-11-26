@@ -274,6 +274,7 @@ export class Turn {
   private suggesting = false;                              // he proposes the words: the wearer did not say them
   private openReply = 0;                                   // the judge's reading that the line asks him to reply and leaves the words to him
   private unasked = false;                                 // his reply to a new message that just came: nobody asked, so only its draft goes out
+  private onLens = false;                                  // something of that reply is on the lens: its message, its words or a look
   private liveNow: LiveNow | null = null;                  // live-answers: what he knew of the here and now when the line was judged
 
   readonly voice: Voice;                                   // whose voice the line is in
@@ -348,8 +349,8 @@ export class Turn {
 
   /**
    * A new message from this person just came to the lens: his reply to it, through the same path as a reply left to him, when the
-   * chat or the talk holds one. Nobody asked, so only `replying`, `words` and the draft (with `arrived`) go out: with nothing to
-   * suggest, or when the writer fails, nothing at all.
+   * chat or the talk holds one. Nobody asked, so only `replying`, `words`, a look's step and the draft (with `arrived`) go out: with
+   * nothing to suggest, or when the writer fails, nothing more, and a dismiss closes what of it reached the lens.
    */
   async arrival(person: InboxPerson): Promise<TurnEnd> {
     this.ended = true;
@@ -364,6 +365,9 @@ export class Turn {
       return this.suggest(person, read);
     });
     this.last = end;
+    // It ended with no draft after something of it reached the lens (a look that found nothing, or a failed write): it is
+    // closed, so nothing of it is left under the new message.
+    if (end.kind !== 'draft' && this.onLens && !this.cancelled) this.deps.emit({ t: 'dismiss', why: 'not_for_fidget' });
     return end.kind === 'draft' ? end : NOTHING;
   }
 
@@ -1400,7 +1404,10 @@ export class Turn {
       // His reply to a new message nobody asked about: the message it answers, its words and the draft, and, while he looks in
       // someone else's chat for it, that he looks (the lens says so under the new message); nothing else.
       if (e.t === 'draft') this.deps.emit({ ...e, arrived: true });
-      else if (e.t === 'replying' || e.t === 'words' || (e.t === 'step' && e.step === 'looking')) this.deps.emit(e);
+      else if (e.t === 'replying' || e.t === 'words' || (e.t === 'step' && e.step === 'looking')) {
+        this.onLens = true;
+        this.deps.emit(e);
+      }
       return;
     }
     this.deps.emit(e);

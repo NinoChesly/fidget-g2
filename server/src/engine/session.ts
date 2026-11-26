@@ -865,7 +865,7 @@ export class Session {
     const was = this.holding;
     this.holding = on;
     if (on) {
-      this.dropSuggestion(false);   // the wearer begins a line: it wins over a suggestion not begun
+      this.pressedOver();   // the wearer begins a line: it wins over a suggestion still being written
       this.endHoldTail();
       if (!was) this.holdFinal = false;
       return;
@@ -1149,6 +1149,19 @@ export class Session {
     if (!all) return;
     if (this.draft?.id === s.id) this.forgetDraft();
     this.suggestion = null;
+  }
+
+  /**
+   * A press while the reply he suggests is still written: it goes, begun or not, since the press's card covers the new message on
+   * the lens and his words to come answer it. What of it already reached the lens is closed (a press over the reply look leaves her
+   * message's card; one over its looking line has put the press's own card up, which the close leaves be).
+   */
+  private pressedOver(): void {
+    const s = this.suggestion;
+    if (!s || s.id !== null) return;
+    const shown = s.began;
+    this.dropSuggestion(true);
+    if (shown) this.emit({ t: 'dismiss', why: 'not_for_fidget' });
   }
 
   /** What a long message wants, in one line; null for a short one, or when it cannot be written. */

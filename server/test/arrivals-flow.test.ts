@@ -247,3 +247,60 @@ describe('the wearer\'s answer to the new message on the lens answers that messa
     expect(of(s.events, 'draft').at(-1)).not.toHaveProperty('answers');
   });
 });
+
+describe('a reply he suggests that comes to nothing leaves nothing on the lens', () => {
+  const LOOK = { name: 'Sophia Lind', what: 'Where is the party?' };
+
+  it('a look that ends in Nothing to suggest. is closed: the looking step, then the dismiss, and nothing else', async () => {
+    const s = await rig({ lines: { reply: [{ words: ['answers: 10\n'], look: LOOK }, { words: ['answers: 10\nuses: none\nNothing to suggest.'] }] } });
+    await s.clock.advance(20_000);
+    expect(s.after()).toEqual([{ t: 'step', step: 'looking', name: 'Sophia Lind' }, { t: 'dismiss', why: 'not_for_fidget' }]);
+  });
+
+  it('a write that fails after its look is closed the same way', async () => {
+    const s = await rig({ lines: { reply: [{ words: ['answers: 10\n'], look: LOOK }, { words: [], stop: 'refusal' }] } });
+    await s.clock.advance(20_000);
+    expect(kinds(s.after())).toEqual(['step', 'dismiss']);
+  });
+
+  it('a reply that comes is not closed, and one that showed nothing sends nothing at all', async () => {
+    const s = await rig({ lines: { reply: [{ words: ['answers: 10\n'], look: LOOK }, { words: [`answers: 10\nuses: none\n${REPLY}`] }] } });
+    await s.clock.advance(20_000);
+    expect(kinds(s.after()).filter((k) => k !== 'words')).toEqual(['step', 'replying', 'draft']);
+    const t = await rig({ lines: { reply: [{ words: ['answers: 10\nNothing to suggest.'] }] } });
+    await t.clock.advance(20_000);
+    expect(t.after()).toEqual([]);
+  });
+
+  it('a press while it is still written stops it: what of it reached the lens is closed, and nothing of it comes after', async () => {
+    const s = await rig({ lines: { reply: [{ words: ['answers: 10\n'], look: LOOK }, { words: [`answers: 10\nuses: none\n${REPLY}`], hold: true }] } });
+    await s.clock.advance(20_000);
+    expect(kinds(s.after())).toEqual(['step']);
+    await s.session.onText(JSON.stringify({ t: 'hold', on: true }));
+    s.anthropic.release();
+    await flush();
+    expect(kinds(s.after())).toEqual(['step', 'dismiss']);
+    expect(of(s.events, 'draft')).toEqual([]);
+    // one not begun goes with no word: nothing of it was on the lens
+    const t = await arrived();
+    await t.session.onText(JSON.stringify({ t: 'hold', on: true }));
+    t.anthropic.release();
+    await flush();
+    expect(t.after()).toEqual([]);
+  });
+
+  it('a reply stopped by a line of the wearer\'s that takes over is not closed: that line\'s card is on the lens', async () => {
+    const own = 'On my way, see you in ten!';
+    const s = await rig({
+      lines: { reply: [{ words: ['answers: 10\n'], look: LOOK }, { words: ['answers: 10\nuses: none\nNothing to suggest.'], hold: true }], tell: [{ words: [`answers: 11\n${own}`] }] },
+      judge: { for_fidget: 0.1, verb: 'none', person: 'none', replies: 0.9 },
+    });
+    await s.clock.advance(20_000);
+    await s.session.onText(heard(own));
+    await flush();
+    s.anthropic.release();
+    await flush();
+    expect(of(s.events, 'dismiss')).toEqual([]);
+    expect(of(s.events, 'draft').map((d) => d.text)).toEqual([own]);
+  });
+});
