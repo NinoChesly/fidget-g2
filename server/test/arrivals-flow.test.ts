@@ -1,0 +1,185 @@
+// A new message with its reply ready, while the conversation goes on around it: the wearer's talk that is not for Fidget
+// leaves the reply be, and a held or typed line, or a line of his that takes over, still wins over it.
+
+import { describe, expect, it } from 'vitest';
+import type { ServerEvent } from '@fidget/shared';
+import type { Inbox } from '../src/inbox/types';
+import { Session, type SessionDeps } from '../src/engine/session';
+import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type InboxScript, type JevScript } from './fakes';
+import type { AnthropicLike, StreamLike } from '../src/writer/claude';
+import { systemFor, type WriteJob } from '../src/writer/prompts';
+
+/** One writer request: its words as they grow, held until release(), its stop reason, and a look it ends in. */
+type Line = { words: string[]; hold?: boolean; stop?: string; look?: { name: string; what: string } };
+type Options = JevScript & {
+  hello?: Record<string, unknown>; inbox?: InboxScript; suggest?: boolean;
+  lines?: Partial<Record<WriteJob['kind'], Line[]>>;   // by kind of job, taken in order (the last repeats); a promise is Skip. unless given
+  wrapInbox?: (i: Inbox) => Inbox;
+};
+
+const HELLO = { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki' };
+const heard = (text: string, who: 'self' | 'other' = 'self') => JSON.stringify({ t: 'say', text, heard: true, who });
+const typed = (text: string) => JSON.stringify({ t: 'say', text });
+const of = <T extends ServerEvent['t']>(events: ServerEvent[], t: T) => events.flatMap((e) => (e.t === t ? [e as Extract<ServerEvent, { t: T }>] : []));
+const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
+
+const ARRIVAL = 'I got us the table by the window.';
+const REPLY = 'Perfect, see you there!';
+const WRITTEN = `answers: 12\n${REPLY}`;   // the reply as its writer gives it, after the line naming what it answers
+const CHITCHAT = { for_fidget: 0.05, verb: 'none' as const, person: 'none' };
+const KINDS: WriteJob['kind'][] = ['pledge', 'reply', 'tell', 'ask', 'summary', 'inbox', 'gist', 'chat', 'whisper', 'promises', 'nudge', 'confirm'];
+
+/** A writer's client that answers by the kind of job, its system prompt. */
+function byKind(lines: Options['lines'] = {}) {
+  const used: Partial<Record<string, number>> = {};
+  const calls: { kind: string; params: Record<string, unknown> }[] = [];
+  let waiting: (() => void)[] = [];
+  const stream = (line: Line, signal?: AbortSignal): StreamLike => ({
+    async *[Symbol.asyncIterator]() {
+      if (line.hold) await new Promise<void>((resolve) => waiting.push(resolve));
+      let sent = '';
+      for (const w of line.words) {
+        if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+        yield { type: 'content_block_delta', delta: { type: 'text_delta', text: w.slice(sent.length) } };
+        sent = w;
+      }
+      if (line.look) yield { type: 'content_block_start', content_block: { type: 'tool_use' } };
+    },
+    finalMessage: async () => ({
+      stop_reason: line.stop ?? (line.look ? 'tool_use' : 'end_turn'),
+      content: [
+        ...(line.words.length > 0 ? [{ type: 'text', text: line.words.at(-1) ?? '' }] : []),
+        ...(line.look ? [{ type: 'tool_use', id: `look${calls.length}`, name: 'look', input: line.look }] : []),
+      ],
+    }),
+  });
+  const client: AnthropicLike & { calls: typeof calls; release(): void } = {
+    calls,
+    release: () => { const w = waiting; waiting = []; w.forEach((go) => go()); },
+    beta: {
+      messages: {
+        stream: (params, options) => {
+          const kind = KINDS.find((k) => params.system === systemFor(k)) ?? 'unknown';
+          calls.push({ kind, params });
+          const list = lines[kind as WriteJob['kind']];
+          if (!list || list.length === 0) return stream(kind === 'pledge' ? { words: ['Skip.'] } : { words: [] }, options?.signal);
+          const i = Math.min(used[kind] ?? 0, list.length - 1);
+          used[kind] = (used[kind] ?? 0) + 1;
+          return stream(list[i], options?.signal);
+        },
+      },
+    },
+  };
+  return client;
+}
+
+async function rig(given: Options = {}) {
+  const script = { ...given };
+  const clock = fakeClock(NOW);
+  const { events, emit } = recorder();
+  const fetch = jevFetch(script);
+  const anthropic = byKind(script.lines);
+  let n = 0;
+  const deps: SessionDeps = {
+    anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+    newId: () => { n += 1; return `d${n}`; },
+    sampleOff: false, callBudget: 1000, hedgeMs: 60_000, jevAllowed: async () => true,
+    makeInbox: (h) => {
+      const base = recordingInbox(clock.now, script.inbox ?? {}, { ...(h.arrived ? { arrived: h.arrived } : {}), ...(h.arrive ? { arrive: h.arrive } : {}) });
+      return script.wrapInbox ? script.wrapInbox(base) : base;
+    },
+    connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test',
+    stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+    ...(script.suggest === false ? {} : { suggestOnArrival: true }),
+  };
+  const session = new Session(deps);
+  await session.onText(JSON.stringify({ ...HELLO, ...script.hello }));
+  const calls = (kind: WriteJob['kind']) => anthropic.calls.filter((c) => c.kind === kind);
+  const after = (t: ServerEvent['t'] = 'incoming') => events.slice(events.findIndex((e) => e.t === t) + 1);
+  return { session, events, clock, fetch, anthropic, calls, after };
+}
+
+/** Mia's first new message (20 s after ready), with the reply he suggests for it held until release(). */
+async function arrived(given: Options = {}) {
+  const s = await rig({ lines: { reply: [{ words: [WRITTEN], hold: true }] }, ...given });
+  await s.clock.advance(20_000);
+  expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual([ARRIVAL]);
+  expect(s.calls('reply')).toHaveLength(1);
+  return s;
+}
+
+describe('the wearer\'s talk around a new message leaves the reply he suggests be', () => {
+  const lines: [string, (s: Awaited<ReturnType<typeof arrived>>) => Promise<void>][] = [
+    ['a line to a friend', async (s) => { await s.session.onText(heard('Yeah, the second half of that film was so much better.')); }],
+    ['the same line as speech, its words coming in first', async (s) => {
+      await s.session.heard('Yeah the', false, 'self');
+      await s.session.heard('Yeah the second half was so much better', true, 'self');
+    }],
+    ['a one-word "Hmm."', async (s) => { await s.session.onText(heard('Hmm.')); }],
+    ['a single partial "Uh" that never becomes a line', async (s) => { await s.session.heard('Uh', false, 'self'); }],
+  ];
+  for (const [name, play] of lines) {
+    it(`${name}: the reply still comes under her message, from one writer call`, async () => {
+      const s = await arrived({ judge: CHITCHAT });
+      await play(s);
+      await flush();
+      s.anthropic.release();
+      await flush();
+      expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ arrived: true, suggested: true, text: REPLY })]);
+      expect(s.calls('reply')).toHaveLength(1);
+      // nothing of the line's own: it was not for him
+      expect(kinds(s.after()).filter((k) => k !== 'words' && k !== 'judged')).toEqual(['replying', 'draft']);
+    });
+  }
+
+  it('a held press still drops it at once, and so does a typed line', async () => {
+    const s = await arrived({ judge: CHITCHAT });
+    await s.session.onText(JSON.stringify({ t: 'hold', on: true }));
+    s.anthropic.release();
+    await flush();
+    expect(of(s.events, 'draft')).toEqual([]);
+    expect(of(s.events, 'replying')).toEqual([]);
+
+    const t = await arrived({ judge: CHITCHAT });
+    await t.session.onText(typed('Hmm, let me think.'));
+    t.anthropic.release();
+    await flush();
+    expect(of(t.events, 'draft')).toEqual([]);
+  });
+
+  it('the wearer\'s own answer to her still wins over it: his line takes over, and his words are the draft', async () => {
+    const own = 'On my way, see you in ten!';
+    const s = await arrived({
+      lines: { reply: [{ words: [WRITTEN], hold: true }], tell: [{ words: [`answers: 12\n${own}`] }] },
+      judge: { for_fidget: 0.1, verb: 'none', person: 'none', replies: 0.9 },
+    });
+    await s.session.onText(heard(own));
+    await flush();
+    s.anthropic.release();
+    await flush();
+    expect(of(s.events, 'draft').map((d) => d.text)).toEqual([own]);
+    expect(of(s.events, 'draft')[0]).not.toHaveProperty('arrived');
+  });
+
+  it('a question for him said in that time takes over too: the reply goes, and his answer comes', async () => {
+    const s = await arrived({
+      lines: { reply: [{ words: [WRITTEN], hold: true }], chat: [{ words: ['About 384,400 km.'] }] },
+      judge: { for_fidget: 0.95, verb: 'ask', person: 'none', about: 'world', named: 0.9 },
+    });
+    await s.session.onText(heard('Fidget, how far away is the moon?'));
+    await flush();
+    s.anthropic.release();
+    await flush();
+    expect(of(s.events, 'answer').map((a) => a.text)).toEqual(['About 384,400 km.']);
+    expect(of(s.events, 'draft')).toEqual([]);
+  });
+
+  it('another voice\'s line leaves it be, as before', async () => {
+    const s = await arrived({ judge: CHITCHAT });
+    await s.session.onText(heard('Yeah the second half was better.', 'other'));
+    await flush();
+    s.anthropic.release();
+    await flush();
+    expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ arrived: true })]);
+  });
+});

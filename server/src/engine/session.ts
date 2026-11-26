@@ -305,7 +305,9 @@ export class Session {
     }
     if (!final) {
       if (!stretch.pending) {
-        if (mine) this.dropSuggestion(false);   // a line of the wearer's begins: it wins over a suggestion not begun
+        // A held line of the wearer's begins: it wins over a suggestion not begun. Any other line wins only when its turn takes
+        // over, so talk that is not for Fidget leaves the suggestion be.
+        if (held) this.dropSuggestion(false);
         stretch.pending = this.newTurn(held, said.after, who);
       }
       stretch.pending.partial(said.text, reading);
@@ -647,7 +649,8 @@ export class Session {
    * A heard line, in either voice, joins the talk he follows; a typed one does not.
    */
   private async line(text: string, held: boolean, started: Turn | null = null, who: Voice = 'self', heard = false): Promise<void> {
-    if (who === 'self') this.dropSuggestion(false);   // the wearer's line wins over a suggestion whose first word is not out
+    // The wearer's held or typed line wins over a suggestion whose first word is not out; a spoken one, only when its turn takes over.
+    if (who === 'self' && held) this.dropSuggestion(false);
     const before = { talk: this.talk.recent(), lastSelf: this.talk.lastSelf(), all: this.talk.all() };
     if (heard && text.trim() !== '') this.talk.add(who, text.trim());
     const words = text.trim().split(/\s+/).filter(Boolean).length;
@@ -1129,8 +1132,9 @@ export class Session {
   }
 
   /**
-   * The suggestion for the new message goes: while it is written, when the wearer's own line begins before its first word (or
-   * always, with `all`); with `all`, its draft too while it waits. Nothing is said of it: the lens put it away, or never had it.
+   * The suggestion for the new message goes: while it is written, when a held or typed line of the wearer's begins before its
+   * first word (or always, with `all`); with `all`, its draft too while it waits. Nothing is said of it: the lens put it away, or
+   * never had it.
    */
   private dropSuggestion(all: boolean): void {
     const s = this.suggestion;
