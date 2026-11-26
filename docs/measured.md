@@ -4,7 +4,7 @@ The headline numbers are in the [README](../README.md).
 
 Everything here is from the bench in `bench/`, run from a laptop on a home connection in Europe against the server under `wrangler dev`, so every call to Jev, Claude and ElevenLabs went out from the laptop. [`bench/README.md`](../bench/README.md) has every run, every setting that was tried, every miss, and how to run it yourself.
 
-The bench holds 1,120 invented scenes and 2,287 lines today, 560 scenes in each half (1,114 lines for tuning, 1,173 held back). It grew with every part below, so each part gives the size it had when it ran.
+The bench holds 1,120 invented scenes and 2,287 lines today, 560 scenes in each half (1,114 lines for tuning, 1,173 held back). It grew with every part below, so each part gives the size it had when it ran. The held-back half was last played on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and the last few of them not at all. The part "The final rounds" says which.
 
 ## The whole conversation, with no wake word (25 November 2026)
 
@@ -103,7 +103,45 @@ He answers what he can know of the here and now: the time and the date from the 
 
 An answer is checked against what the server knew at that moment: the hour on the bench's clock, today's weekday or date, the city the server says it uses, and the temperatures and skies of its forecast. Said plainly: thirteen answers is a small count, from one place on one dry evening a little under zero, so rain and snow were never asked about for real, and a connection with no city and a forecast that fails are covered by unit tests only. On the tuning half, the older kinds this could move (general questions alone and to a friend, the wearer and a friend, questions with a known answer and questions he cannot know) were played before and after: 78 of 79 whispered and 0 of 61 lit before, 79 of 79 and 0 of 61 after. In the bench's result files the place reads [CITY], [REGION] and [COUNTRY].
 
-## Spoken, end to end (24 and 25 November 2026)
+## The final rounds, on the tuning half (26 November 2026)
+
+The last day went to finding what was still wrong and fixing it, in three waves that were each joined by hand: what the writer may put on the lens and what it is told, what the judge is asked, the sample inbox's clock, a reply ready for a new message, who a line means, drafts changed, redirected and put aside by voice, promises, and a spoken send that can no longer end in silence. What was left of the credit decided how it was measured. Each branch that could move a count played the tuning half of the kinds it touches and, where it could move, the typed bench; the joins played the typed bench twice more, the audio bench once with two speech models (the part "Spoken, end to end" below) and the sends kind once. That is 40 scenes runs, 11 typed and 2 audio, all in `bench/results`, and the bench's README has every one.
+
+**No held-back line was played.** The last one ran on the evening of 25 November, in the part above, so every held-back number in this file is of the code as it stood that day. Four held-back scenes written on 26 November (16 lines, around a quiz host's or a stranger's next question) have never been played. The tuning halves of plain talk were not played in these rounds either (talk to a friend, to oneself, one side of a call: 120 scenes, 271 lines, 209 of them to stay dark): their last runs are of 25 November too.
+
+At the last join, on the code of all three waves (d58c999), one pass each at a pinned mid-afternoon hour:
+
+| On the typed bench and the tuning half of sends, at the last join | Count |
+|---|---|
+| Typed: lines right | 33 of 34 |
+| Typed: from the line to the first word | 1,524 ms at the median, 2,169 ms for the slowest in ten |
+| Typed: lines not for him that caught | 0 of 40 |
+| Lines of the sends kind that did what they should | 176 of 176 |
+| Sent by voice, in free words (bar: 9 in 10) | 21 of 21 |
+| A send started by a line that must not send (bar: none) | 0 of 30 |
+| Dropped by voice (bar: 9 in 10) | 13 of 13 |
+| A draft dropped by a line that must not drop | 0 of 21 |
+| A line that could as well mean send as drop: the lens asked | 2 of 2 |
+| A question about the waiting draft, which left it alone | 4 of 4 |
+| From the end of a line to the send starting | 1,104 ms at the median, 1,857 ms for the slowest in ten |
+
+In none of the nine runs of the sends kind did a line that must not send start a send, or a line that must not drop a draft drop one.
+
+What the rounds missed, plainly:
+
+- **A television and strangers.** On the tuning half, the lines a television or a stranger says lit the lens 8 to 10 times of 40 in each of the four runs that played them. That is over the bar of 1 in 20, and far from the 2 of 49 of the held-back half that the README gives. Every one is a quiz question he can answer, said while the wearer is in a conversation: strangers nearby quizzing each other ("What is the capital of Turkey then, smart guy?"), and, in four lines written in these rounds to measure it, a quiz host's or a stranger's next question on the subject of one the wearer just had whispered ("Next question, which planet is the coldest?"), which lit in every run. A wording of the judge's question that keeps the host dark also dims a friend's follow-up on the same subject, so none was kept. The held-back twins of those four lines are the scenes that were never played.
+- **The train question, typed.** "When does Sophia's train get in?" was read by the judge as a question about the world in 5 of the 11 typed runs and answered "I don't have Sophia's train details." or the like; the run at the last join is one of the five. It was right in every typed run before the rounds, and what moved it was not found.
+- **Two lines beside a waiting draft.** "Wait, don't send it yet.", said beside a draft to Leo, lit a card that found nothing in Leo's messages in 7 of the 9 runs; the draft was neither sent nor dropped. "Okay, I'm done with that one.", written to make the lens ask since it can mean send as well as drop, started a send in 3 of the 9. At the last join the first stayed dark and the lens asked on the second.
+- **Promises.** On the tuning half he kept 46, 48 and 46 of 56 in the three runs of that kind, under the bar of 9 in 10, and kept 1 of 115 wrongly each time (the wearer's "Dinner is on me today."). Eight friends' promises out of nowhere were kept in none of the three, which is the price of the rule for another voice. A remark, "Told you so, she owes me a coffee.", was kept as a promise in 7 of its 14 runs.
+- **Which message a draft answers.** Three lines came back with the right words, but not tied to the messages they answer: "Answer Mia for me." named one of her two (7 of 12 runs), the wearer's own "Yes please, a flat white with oat milk." to her new message named none (6 of 13, once with nothing at all), and so did "Reply to Mia that I'm parking now." (5 of 12).
+- **A slow hour.** For about an hour the large model answered about twice as slowly. The typed bench was right 34 of 34 with its first word at 2,915 ms at the median and 6,059 ms for the slowest in ten, and in the scenes run beside it six lines got nothing, or a card that was not finished, in the time a scene waits.
+- **Two runs were cut** when their builders saved a file under the running server and it reloaded: ten scenes of one closed, and were played again as a block. Both passes are kept, and the bench's README says which file is which.
+
+Typed, the first word comes later than it did: 1,022 ms at the median on 25 November (at 855cf63), 1,042 to 1,524 ms across the ten runs of the rounds outside the slow hour. A message and an answer read more than they did, and the hour's speed moved it from run to run; how much is which was not measured.
+
+**Nothing was measured after the last changes.** After the last join the send check's limit went from 5 s to 4 s, five examples in the writer's prompts that had given the sample's and the README's own answers (the station clock, ten minutes late, the moon's distance) were swapped for neutral ones, the hosted app's daily caps were taken off, and the phone page, the tour and two lines of the lens got small fixes. The unit tests pass on all of it, and no bench run has played any of it. The one live check was a single take of the film's lines (twelve heard in two voices, three typed), played once: each came back as in the takes before. One take is a check, not a measurement. On the send check: in the two runs made with its second request at standard speed, the slowest send by voice started 1,957 and 2,078 ms after its line, well inside 4 s; in four of the seven runs without it, the slowest took 4.3 to 4.7 s, judge and check together, and whether the 4 s limit would have turned those into the lens asking was not measured.
+
+## Spoken, end to end (24 to 26 November 2026)
 
 18 lines (12 questions and 6 things to tell), each spoken from its WAV at real time, 3 times over, through live speech to text. 54 of 54 runs were right. Times are in milliseconds from the end of speech; "slowest in ten" is the 90th percentile.
 
@@ -115,10 +153,24 @@ An answer is checked against what the server knew at that moment: the hour on th
 
 On 25 November the same 18 lines and 6 said to him by name were run once before and once after the last word rules went to the models, one pass each: 22 of 24 right both times, the first word 1641 and 1555 ms after the end of speech at the median, 1823 and 1744 ms for the slowest in ten. The same two lines missed both times: "How many people is Anna's table for?" got no answer in 20 seconds, and "Fidget, what did Anna ask me to bring?" was answered with her question about tonight ("Whether you're still on for 6 tonight."), not the board game with the dragons.
 
+On 26 November, at the join of the first two waves (9aaf147), the same 24 lines were spoken twice over to two servers at the same time: one with the configured speech model, `scribe_v2_realtime`, the other with `scribe_v3_live`.
+
+| | `scribe_v2_realtime`, the configured model | `scribe_v3_live` |
+|---|---|---|
+| Line runs right | 47 of 48 | 47 of 48 |
+| The heard sentence: median, slowest in ten | 866, 1,503 ms | 776, 940 ms |
+| The first word: median, slowest in ten | 1,682, 3,214 ms | 1,801, 3,060 ms |
+| A question the speaker talks on after: right | 15 of 16 | 16 of 16 |
+| The same, caught before the pause | 14 of 16 | 12 of 16 |
+| The same, from the end of the question to the first word: median, slowest in ten | 2,385, 3,553 ms | 3,058, 4,768 ms |
+| Thinking aloud, caught (should be none) | 1 of 8 | 1 of 8 |
+
+The newer model hears the end of a line sooner and more steadily, and answered every run-on question right. But its first word came about a tenth of a second later at the median, and it caught fewer run-on questions before the pause and answered them about 0.7 s later. So the configured model is still `scribe_v2_realtime`. The misses: with it, "How many people is Anna's table for?" got nothing in 20 seconds once, as on 25 November, and once, said with more talk after it, was not caught at all. What came instead, 19 seconds later, was his suggested reply to the sample's new message from Mia, which passed the wearer's question on to her; it waited for a tap, and since then the reply to a new message no longer passes on a question asked aloud before it. With the newer model, "When does Sophia's train get in?" got nothing once. Both caught "What was Leo's dog called again? Biscuit, that's it, Biscuit.", as every audio run since 24 November has. "Fidget, what did Anna ask me to bring?" was right in all four passes. The two servers shared one laptop and one hour of the large model, so each slowed the other: the first word's slowest in ten was about 1.8 s on 25 November and about 3.1 s here.
+
 ## Promises (25 November 2026)
 
 The kind `promises` in the same bench: lines that hold a promise and lines that only sound like one, in both voices, and messages sent and received. On the held-back half of the third promises run, whose rule for another voice is the one the server keeps, by who says the line: a friend's promise that follows from the talk was kept 23 of 23, a friend's promise out of nowhere 3 of 8, and a stranger's promise said to a "you" was kept wrongly 3 of 14; a television, a radio, an advert or an announcement 0 of 5, and a friend's own plan or a refusal 0 of 4. In all he kept 40 of 45 (under the bar of 9 in 10, by the friends' promises out of nowhere, which the rule gives up so that a stranger's is not kept) and kept 4 of 108 wrongly (inside the bar of 1 in 20). For all 40 kept, whose it is, the person and the due time to the hour were right. Before a promise in another voice was let in, the first held-back run kept 16 of 16 and 0 of 28 wrongly. In the last whole run of the held-back half, at 855cf63, he kept 39 of 45 and kept 2 of 108 wrongly, with whose it is, the person and the due time right for all 39. Said plainly, the halves are small: one line moves a share by several points.
 
-Typed, on the code at 855cf63: 33 of 33 lines right, the first word after 1022 ms at the median and 1590 ms for the slowest in ten. One of 40 lines that were not for him lit the lens once.
+Typed, on the code at 855cf63: 33 of 33 lines right, the first word after 1022 ms at the median and 1590 ms for the slowest in ten. One of 40 lines that were not for him lit the lens once. At the last join of 26 November: 33 of 34 lines right, the first word after 1,524 ms at the median and 2,169 ms for the slowest in ten, and none of the 40 lines caught.
 
 What these numbers leave out: the phone's network, the time the lens takes to redraw, and the read from a real Chesly account.

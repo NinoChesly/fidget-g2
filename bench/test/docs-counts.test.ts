@@ -112,3 +112,59 @@ describe('the bench\'s own README', () => {
     expect(readme).toContain(`the runs of 26 November of a hundred lines or more played ${Math.floor(Math.min(...paces))} to ${Math.ceil(Math.max(...paces))} lines a minute`);
   });
 });
+
+/** A scenes result file: each scene played, with what was said in it and whether each line did what it should. */
+interface Played { at: string; results: { id: string; kind: SceneKind; half: 'tune' | 'held'; lines: { say: string; ok: boolean }[] }[] }
+
+/** Every scenes result of the bench whose file name passes, by that name without its ending. */
+function scenesResults(pass: (name: string) => boolean): Map<string, Played> {
+  const names = readdirSync(join(ROOT, 'bench', 'results')).filter((name) => /^\d{4}-\d\d-\d\d-scenes-.*\.json$/.test(name)).map((name) => name.replace(/\.json$/, '')).filter(pass).sort();
+  return new Map(names.map((name) => [name, JSON.parse(doc(`bench/results/${name}.json`)) as Played]));
+}
+
+describe('what the final rounds played and what they left, in the docs', () => {
+  const log = doc('bench/README.md');
+  const measured = doc('docs/measured.md');
+  // The rounds' results: those made in the night of 25 November carry that date and a tag that begins with p and a number. The run
+  // that reloads cut and the block of it that was played again are both in the result that joins them, so they count once.
+  const cut = ['2026-11-26-scenes-p7-fix-Etc-GMT-12', '2026-11-26-scenes-p7-fix-replayed-Etc-GMT-12-block'];
+  const rounds = scenesResults((name) => (/^2026-11-25-scenes-p\d/.test(name) || name.startsWith('2026-11-26-')) && !cut.includes(name));
+  const scenesOf = (half: 'tune' | 'held') => SCENES.filter((scene) => scene.half === half);
+
+  it('count the tuning-half lines the rounds played, and name the kinds of plain talk they did not', () => {
+    const plays = [...rounds.values()].flatMap((run) => run.results.flatMap((scene) => scene.lines.map((line, i) => ({ key: `${scene.id}:${i}`, ok: line.ok }))));
+    const different = new Set(plays.map((play) => play.key));
+    const playable = new Set(scenesOf('tune').flatMap((scene) => scene.lines.map((_, i) => `${scene.id}:${i}`)));
+    for (const key of different) expect(playable.has(key), key).toBe(true);
+    expect(log).toContain(`${different.size} of its ${num(playable.size)} different lines, played ${num(plays.length)} times in all, ${num(plays.filter((play) => play.ok).length)} of them as expected`);
+    expect(playable.size).toBe(tune.lines);
+
+    const played = new Set([...rounds.values()].flatMap((run) => run.results.map((scene) => scene.kind)));
+    const quiet = (Object.keys(KIND_NAMES) as SceneKind[]).filter((kind) => !played.has(kind));
+    const talk = scenesOf('tune').filter((scene) => quiet.includes(scene.kind));
+    const lines = talk.flatMap((scene) => scene.lines);
+    const size = `${talk.length} scenes, ${lines.length} lines, ${lines.filter((line) => line.expect.do === 'nothing').length} of them to stay dark`;
+    expect(log).toContain(`The tuning halves of ${quiet.slice(0, -1).join(', ')} and ${quiet.at(-1)} were not played in these rounds either (talk to a friend, to oneself, a pet or a child, one side of a call: ${size})`);
+    expect(measured).toContain(`(talk to a friend, to oneself, one side of a call: ${size})`);
+    expect(different.size + lines.length).toBe(playable.size);
+  });
+
+  it('name the held-back scenes no run has ever played, and those with a line changed since their last run', () => {
+    const said = new Map<string, Set<string>>();
+    for (const run of scenesResults(() => true).values()) {
+      for (const scene of run.results.filter((s) => s.half === 'held')) {
+        const lines = said.get(scene.id) ?? new Set<string>();
+        for (const line of scene.lines) lines.add(line.say);
+        said.set(scene.id, lines);
+      }
+    }
+    const never = scenesOf('held').filter((scene) => !said.has(scene.id));
+    const lines = never.reduce((n, scene) => n + scene.lines.length, 0);
+    expect(log).toContain(`Four held-back scenes written in these rounds (${never.map((scene) => `\`${scene.id}\``).join(', ')}: ${lines} lines) have never been played`);
+    expect(never).toHaveLength(4);
+    expect(never.every((scene) => scene.kind === 'tv' || scene.kind === 'strangers')).toBe(true);
+    expect(measured).toContain(`Four held-back scenes written on 26 November (${lines} lines, around a quiz host's or a stranger's next question) have never been played.`);
+    const changed = scenesOf('held').filter((scene) => said.has(scene.id) && scene.lines.some((line) => !said.get(scene.id)?.has(line.say))).map((scene) => `\`${scene.id}\``);
+    expect(log).toContain(`neither have the held-back lines swapped or reworded since their last run (in ${changed.slice(0, -1).join(', ')} and ${changed.at(-1)})`);
+  });
+});
