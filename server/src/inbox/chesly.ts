@@ -4,6 +4,9 @@
 import { InboxError, type Arrival, type Delivery, type Inbox, type InboxMessage, type InboxPerson, type WatchLife } from './types';
 
 const TIMEOUT_MS = 6000;
+// names() opens a session: a failure that may pass (down, or a limit) is tried again after these waits, then given up.
+const NAMES_WAITS_MS = [500, 1_500];
+const RETRY_AFTER_MAX_MS = 5_000;   // a limit's own retry_after is waited for only up to this long
 const STREAM_RETRY_MS = 3_000;      // the wait before coming back after a drop, unless the stream asks for another
 const STREAM_WAIT_MAX_MS = 30_000;  // a failed open waits the retry, then twice that, up to this
 const STREAM_QUIET_MS = 45_000;     // a ping comes every 15 s: this long with no byte is a stream that is gone
@@ -59,6 +62,15 @@ function problem(status: number, body: unknown): InboxError {
   const after = isRecord(body) ? body.retry_after : undefined;
   const retryIn = kind === 'limit' && typeof after === 'number' && Number.isFinite(after) && after >= 0 ? after : undefined;
   return new InboxError(kind, retryIn);
+}
+
+/** How long names() waits before its next try after this failure, the `tried`-th; null when it tries no more. */
+function namesAgainIn(err: unknown, tried: number): number | null {
+  if (!(err instanceof InboxError) || tried >= NAMES_WAITS_MS.length) return null;
+  if (err.kind === 'down') return NAMES_WAITS_MS[tried];
+  if (err.kind !== 'limit') return null;
+  const asked = (err.retryIn ?? 0) * 1000;
+  return asked <= RETRY_AFTER_MAX_MS ? Math.max(NAMES_WAITS_MS[tried], asked) : null;
 }
 
 function readDelivery(value: unknown): Delivery {
@@ -144,9 +156,11 @@ function arrivalOf(json: string): Arrival | null {
   };
 }
 
-export function createCheslyInbox(opts: { key: string; fetch: typeof fetch; base?: string }): Inbox {
+/** wait: how names() waits between its tries (a timer when left out). */
+export function createCheslyInbox(opts: { key: string; fetch: typeof fetch; base?: string; wait?: (ms: number) => Promise<void> }): Inbox {
   const base = (opts.base ?? 'https://api.chesly.app').replace(/\/+$/, '');
   const doFetch = opts.fetch;
+  const wait = opts.wait ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
 
   async function call(path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<unknown> {
     const controller = new AbortController();
@@ -284,9 +298,18 @@ export function createCheslyInbox(opts: { key: string; fetch: typeof fetch; base
       return found.map(personOf);
     },
 
+    // A session opens on it, so a failure that may pass is tried again.
     async names(): Promise<string[]> {
-      const found = await chats(new URLSearchParams({ sort: 'recent', limit: '50' }));
-      return found.map((c) => c.name);
+      for (let tried = 0; ; tried += 1) {
+        try {
+          const found = await chats(new URLSearchParams({ sort: 'recent', limit: '50' }));
+          return found.map((c) => c.name);
+        } catch (err) {
+          const ms = namesAgainIn(err, tried);
+          if (ms === null) throw err;
+          await wait(ms);
+        }
+      }
     },
 
     async messages(chat: string, limit: number, before?: string): Promise<InboxMessage[]> {

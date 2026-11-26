@@ -1,7 +1,9 @@
 // The one link to Fidget's server. It writes the hello on every new socket, passes events on,
 // comes back by itself after a drop, and swaps to a fresh socket when the server asks (renew)
-// without the link ever going down for it. What a renew carries over is kept in memory only, never
-// stored or logged, and given back once, in the hello of the socket that renew opened.
+// without the link ever going down for it. A session that could not start because the wearer's
+// inbox did not answer is opened again after a wait that grows; when it was a renew's, the link goes
+// back to the session it was to replace and tells it what the app wrote meanwhile. What a renew carries
+// over is kept in memory only, never stored or logged, and given back once, in the hello of the socket that renew opened.
 
 import { PROTOCOL_VERSION, carryOf, type ClientMessage, type ServerEvent } from '@fidget/shared';
 import type { Arrive } from './types';
@@ -32,7 +34,10 @@ export interface Session {
 
 const OPEN = 1;
 const RETRY_MS = [500, 1000, 2000, 4000] as const;
+// A session whose inbox did not answer as it started is opened again after these waits, the last one repeating.
+const START_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 30_000] as const;
 const BACKLOG_MAX = 64_000;   // about two seconds of audio not yet sent: more is dropped rather than heard late
+const UNTOLD_MAX = 100;       // messages kept for the session a renew is to replace; the oldest give way to newer ones
 
 export function openSession(deps: {
   url: string;
@@ -44,13 +49,21 @@ export function openSession(deps: {
 }): Session {
   let live: WebSocketLike | null = null;      // open, and the one whose events count
   let opening: WebSocketLike | null = null;   // connecting: a reconnect, or the new socket of a renew
-  let retiring: WebSocketLike | null = null;  // the socket a renew replaced, closed once the new one is ready
+  // The socket a renew replaced: closed once the new one is ready, or live again when the new one's session cannot start.
+  let retiring: WebSocketLike | null = null;
   let renewing: { ws: WebSocketLike; carry: string | null } | null = null;   // the socket a renew opened, and the newest carry for its hello
   let up = false;
   let tries = 0;                              // connects since the last ready, for the wait before the next
+  let greeted = false;                        // the live socket's session has said ready
+  let failedStarts = 0;                       // sessions in a row whose inbox did not answer as they started
   let cancelRetry: (() => void) | null = null;
   let ended = false;
-  let voice: Voice = 'self';                  // the voice the live socket was last told; a new one starts in the wearer's
+  // The voice the live socket was last told; a new one starts in the wearer's. null: not known, so the next chunk names its voice.
+  let voice: Voice | null = 'self';
+  // What the app wrote to a renew's socket before its session said ready, in order, kept in memory only until that session
+  // is ready or cannot start. That session drops it; when it cannot start, the session the link goes back to is told it
+  // instead. A send is never kept: it counts only in its window on the lens.
+  let untold: string[] = [];
 
   function link(now: boolean): void {
     if (up === now) return;
@@ -98,7 +111,9 @@ export function openSession(deps: {
       retiring = live;
     }
     live = ws;
+    greeted = false;
     voice = 'self';
+    untold = [];
     const carry = renewing?.ws === ws ? renewing.carry : null;
     renewing = null;
     ws.send(JSON.stringify(helloMessage(carry)));
@@ -124,16 +139,50 @@ export function openSession(deps: {
     }
     if (t === 'ready') {
       tries = 0;
+      failedStarts = 0;
+      greeted = true;
       shut(retiring);
       retiring = null;
+      untold = [];
     }
+    if (t === 'error' && !greeted && (e as { kind?: unknown }).kind === 'chesly_down') return unstarted(ws, e as ServerEvent);
     deps.onEvent(e as ServerEvent);
+  }
+
+  /** The live socket's session could not start: the wearer's inbox did not answer it. */
+  function unstarted(ws: WebSocketLike, e: ServerEvent): void {
+    if (retiring !== null) {
+      // The session a renew opened: the one it was to take over from still works, so the link stays on that one, as when
+      // the new socket fails to open, and nothing is said of it. It is told, in order, what the app wrote to the new one,
+      // which dropped it before it could start; a socket already closing is told nothing, and its close brings a new session.
+      // That socket's voice is not known here.
+      shut(ws);
+      live = retiring;
+      retiring = null;
+      greeted = true;
+      voice = null;
+      if (live.readyState === OPEN) for (const text of untold) live.send(text);
+      untold = [];
+      return;
+    }
+    // No session works on this link: the first error of a run is passed on, and a new session is opened after a wait.
+    if (failedStarts === 0) deps.onEvent(e);
+    const wait = START_RETRY_MS[Math.min(failedStarts, START_RETRY_MS.length - 1)];
+    failedStarts++;
+    cancelRetry?.();
+    cancelRetry = deps.clock.after(wait, () => {
+      cancelRetry = null;
+      closeAll();
+      link(false);
+      connect();
+    });
   }
 
   function lost(ws: WebSocketLike): void {
     if (ws === retiring) {
       shut(ws);
       retiring = null;
+      untold = [];
       return;
     }
     if (ws === opening) {
@@ -147,11 +196,13 @@ export function openSession(deps: {
     shut(ws);
     shut(retiring);
     live = retiring = null;
+    untold = [];
     link(false);
     if (opening === null) retry();
   }
 
   function retry(): void {
+    cancelRetry?.();   // the wait to open again a session that could not start gives way to this one
     const wait = RETRY_MS[Math.min(tries, RETRY_MS.length - 1)];
     tries++;
     cancelRetry = deps.clock.after(wait, () => {
@@ -168,6 +219,7 @@ export function openSession(deps: {
     shut(retiring);
     live = opening = retiring = null;
     renewing = null;
+    untold = [];
   }
 
   function writable(): WebSocketLike | null {
@@ -180,7 +232,13 @@ export function openSession(deps: {
     send(msg) {
       const ws = writable();
       if (ws === null) return false;
-      ws.send(JSON.stringify(msg));
+      const text = JSON.stringify(msg);
+      ws.send(text);
+      // A renew's socket whose session is not ready yet: kept for the session it is to replace, in case this one cannot start.
+      if (retiring !== null && !greeted && msg.t !== 'send') {
+        untold.push(text);
+        if (untold.length > UNTOLD_MAX) untold.shift();
+      }
       return true;
     },
     audio(pcm, who = 'self') {
@@ -197,6 +255,7 @@ export function openSession(deps: {
       closeAll();
       link(false);
       tries = 0;
+      failedStarts = 0;
       connect();
     },
     close() {

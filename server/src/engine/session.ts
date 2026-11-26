@@ -178,7 +178,8 @@ export class Session {
         return this.line(m.text, !m.heard, null, who, m.heard === true);
       }
       case 'hush':
-        this.hushedUntil = this.deps.now().getTime() + HUSH_MS;
+        // Its own end when it says one: the app tells a session after a ready what is left of the wearer's hush.
+        this.hushedUntil = this.deps.now().getTime() + (m.forMs ?? HUSH_MS);
         this.stopWhispers(null);
         return;
       case 'hold':
@@ -195,6 +196,8 @@ export class Session {
       case 'other':
         return this.other();
       case 'record':
+        // Going off the record from the menu stops what is being worked on, as the spoken command does; said again, it stops nothing.
+        if (m.off && !this.offRecord) this.cancelAll();
         this.setOffRecord(m.off);
         return;
       case 'listen':
@@ -209,11 +212,17 @@ export class Session {
         return;
       case 'now':
         return this.now();
-      case 'keep':
-        // The card is up for longer: whoever it is about stays on the lens for a spoken answer, and the card for its time to read.
-        if (this.lens) this.lens.at = this.deps.now().getTime();
-        if (this.shown) this.shown = { ...this.shown, at: this.deps.now().getTime(), ms: readMs(this.shown.texts) + LENS_SLACK_MS };
+      case 'keep': {
+        // The card is up for longer: whoever it is about stays on the lens for a spoken answer, and the card for its time to read,
+        // which a new message that waits waits for too (the rest timer, set for the old end, sets itself again then).
+        const now = this.deps.now().getTime();
+        if (this.lens) this.lens.at = now;
+        if (this.shown) {
+          this.shown = { ...this.shown, at: now, ms: readMs(this.shown.texts) + LENS_SLACK_MS };
+          this.restUntil = Math.max(this.restUntil, now + this.shown.ms);
+        }
         return;
+      }
       case 'closed':
         // Her message left the lens: what the wearer says next is no answer to her. The reply he suggests for it goes with it,
         // still being written or waiting.
@@ -547,9 +556,13 @@ export class Session {
             return;
           }
         } else if (turn.quiet) {
-          // A whisper takes nothing over, and is dropped when something of the wearer's began while it was written.
-          // At its first event it stops an older whisper still being written: a newer one that ends in Skip. leaves the older be.
+          // A whisper takes nothing over, and is dropped when something of the wearer's began while it was written, and off the
+          // record. At its first event it stops an older whisper still being written: a newer one that ends in Skip. leaves the older be.
           // Another voice's whisper is dropped too while one of the wearer's is still being written.
+          if (this.offRecord) {
+            this.kill(turn);
+            return;
+          }
           if (e.t === 'whisper' && (this.inTheWay() || (turn.voice === 'other' && this.wearerWhispering(turn)))) {
             this.kill(turn);
             return;
@@ -1211,9 +1224,14 @@ export class Session {
     this.maybeRenew();
   }
 
-  /** Asks for a new session once the budget is used, or the session has lived its time, and nothing is going on: not while a reply to a send is still owed on the sample inbox. */
+  /**
+   * Asks for a new session once the budget is used, or the session has lived its time, and nothing is going on: not while a
+   * finger is held or the line of a hold is still coming (the next session would not know it was held), nor while a reply to
+   * a send is still owed on the sample inbox.
+   */
   private maybeRenew(): void {
     if (this.renewed || this.closed || (this.calls < this.deps.callBudget && !this.aged)) return;
+    if (this.holding || this.holdTail !== null) return;
     if (this.running.size > 0 || this.stretches.self.pending || this.stretches.other.pending || this.draft || this.sending > 0 || this.arriving || this.arrivals.size > 0) return;
     if (this.inbox?.owes?.()) return;
     this.renewed = true;
