@@ -225,7 +225,7 @@ describe('the docs', () => {
     const drafts = part(howItWorks, '## How it works').split('\n').find((line) => line.startsWith('- **Drafts that wait.**')) ?? '';
     expect(DRAFT_LIFE_MS).toBe(60_000);
     expect(drafts).toContain('A draft waits a minute for your tap or your word.');
-    expect(drafts).toContain(`With under ${SPELLED[BACK_MIN_MS / 1_000]} seconds left it does not come back, and the lens says once that it was not sent ("Not sent to Mia.")`);
+    expect(drafts).toContain(`With under ${SPELLED[BACK_MIN_MS / 1_000]} seconds of its time on the lens left it does not come back, and the lens says once that it was not sent ("Not sent to Mia.")`);
     expect(drafts).toContain('he says so: "No Kim in your chats."');
     const lens = doc('glasses/src/screens.ts');
     expect(lens).toContain('words: `Not sent${to}.`');
