@@ -579,7 +579,7 @@ export const GALLERY_PARTS: Record<string, () => Step[]> = { reads };
 const at = (step: string): Step => ({ step });
 const press = (button: 'act' | 'second' | 'end' = 'act'): Step => ({ phone: button });
 const READ_MS = 1800;   // a phone screen, read before its button
-const phonePart: Step[] = ['P0', 'P1', 'P2', 'P3', 'P3b', 'P4'].flatMap((p): Step[] => [at(p), { rest: READ_MS }, press()]);
+const phonePart: Step[] = ['P0', 'P1', 'P1b', 'P2', 'P3', 'P3b', 'P4'].flatMap((p): Step[] => [at(p), { rest: READ_MS }, press()]);
 const tourWalk: Step[] = [
   ...phonePart, at('P5'), { rest: READ_MS },
   at('G1'), { rest: 1500 }, { tap: true }, at('G2'), at('G3'), { rest: 5000 }, { tap: true }, at('G4'), at('G5'), { rest: 2500 },
