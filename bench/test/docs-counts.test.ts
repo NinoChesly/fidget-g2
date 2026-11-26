@@ -1,11 +1,14 @@
 // The docs give the bench as scenes.ts, run.ts and the server's settings have it: how many scenes and lines it holds, in each
-// half and of each kind, the kinds --kind takes, the kinds whose drafts wait, and how many scenes may play at once.
+// half and of each kind, the kinds --kind takes, the kinds whose drafts wait, and how many scenes may play at once. And they
+// say of the final rounds what the result files and scenes.ts show: which tuning-half lines were played, and which held-back
+// scenes never were.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { census, censusText } from '../conversation.ts';
+import { ABOUT_FIDGET, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED } from '../lines.ts';
 import { KIND_NAMES, SCENES, type SceneKind } from '../scenes.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -45,6 +48,25 @@ describe('the bench\'s size in the docs', () => {
 describe('the bench\'s own README', () => {
   const readme = doc('bench/README.md');
 
+  it('counts the lines of the typed and the audio bench as lines.ts has them', () => {
+    const kind = (lines: { kind: string }[], k: string) => lines.filter((line) => line.kind === k).length;
+    const typedOnly = TYPED_LINES.length + WORLD_LINES.length;
+    const inbox = TYPED_LINES.filter((line) => line.person === null || line.id.startsWith('inbox-')).length;
+    expect(readme).toContain(
+      `For each of the ${LINES.length} lines in \`lines.ts\` (${kind(LINES, 'ask')} questions and ${kind(LINES, 'tell')} things to tell), and in typed runs the ${typedOnly} typed-only lines (${inbox} questions about the whole inbox, ${TYPED_LINES.length - inbox} about what is new with one person, and ${WORLD_LINES.length} about the world, answered with no person)`,
+    );
+    expect(readme).toContain(`- **Not for Fidget:** ${NOT_FOR_FIDGET.length} lines said to someone nearby`);
+    expect(readme).toContain(`- **Run on (audio):** ${RUN_ON.length} questions the speaker keeps talking after without a pause`);
+    expect(readme).toContain(`- **By name:** ${NAMED.length} lines spoken to Fidget by name on an always-listening session (audio), ${kind(NAMED, 'world')} about the world and ${kind(NAMED, 'ask')} about messages`);
+    expect(readme).toContain(`${WORLD_UNNAMED.length} questions about the world with no name and ${ABOUT_FIDGET.length} lines that talk about Fidget rather than to him`);
+    expect(readme).toContain(`- **Thinking aloud (audio):** ${THINKING.length} lines about people in the inbox`);
+    expect(readme).toContain(`${LINES.length + typedOnly} lines since \`p15\` added a question he must say he cannot know`);
+    const measured = doc('docs/measured.md');
+    expect(measured).toContain(`${LINES.length} lines (${kind(LINES, 'ask')} questions and ${kind(LINES, 'tell')} things to tell), each spoken from its WAV at real time`);
+    expect(measured).toContain(`the same ${LINES.length} lines and ${NAMED.length} said to him by name`);
+    expect(measured).toContain(`the same ${LINES.length + NAMED.length} lines were spoken twice over to two servers at the same time`);
+  });
+
   it('gives the size of scenes.ts where it says what the scenes are, and of a whole run where it says how long one takes', () => {
     expect(readme).toContain(`\`scenes.ts\` holds ${scenes} invented scenes (${lines} lines), ${num(tune.scenes)} in each half (${num(tune.lines)} lines for tuning, ${num(held.lines)} held back),`);
     expect(readme).toContain(`A whole run of both halves (${lines} lines) plays for`);
@@ -55,7 +77,7 @@ describe('the bench\'s own README', () => {
   });
 
   it('holds every row of the census, as --census prints it', () => {
-    const rows = censusText(SCENES).filter((line) => line.startsWith('| '));   // its heading, the rule under it, and a row a kind
+    const rows = censusText(SCENES).filter((line) => line.startsWith('| '));   // its heading, the rule under it, and one row for each kind
     expect(rows).toHaveLength(Object.keys(KIND_NAMES).length + 2);
     for (const row of rows) expect(readme, row).toContain(`${row}\n`);
   });
