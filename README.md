@@ -11,9 +11,10 @@ Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), an
 ## What he does
 
 - **Answers anyone in your conversation.** A friend wonders how far away the moon is, and the answer is on your lens before anyone reaches for a phone. What he cannot know stays dark, and he leaves the television and the next table alone.
-- **Finds and writes messages, on any network.** "Where did Jonas say to meet?" brings "By the station clock, at 17:40." from Jonas's message on Slack. "Tell Mia I'm ten minutes late." writes it. "Reply to Mia." reads her chat, what was just said around you and what you promised her, and puts the reply under the messages it answers.
+- **Finds and writes messages, on any network.** "Where did Jonas say to meet?" brings "By the station clock, at 17:40." from Jonas's message on Telegram. "Tell Mia I'm ten minutes late." writes it. "Reply to Mia." reads her chat, what was just said around you and what you promised her, and puts the reply under the messages it answers.
 - **New messages come with the reply ready.** You told a friend you are stuck in traffic. When Mia writes, the answer is already under her message, and one tap sends it.
 - **Looks things up.** "Tell Mia when Sophia's train gets in." He reads Sophia's chat for the time, and the lens says where it came from.
+- **Knows the here and now.** The time, roughly where you are, and the weather: "Do I need a jacket?"
 - **Keeps your promises.** Say "I'll send you the photos tonight." and he brings it back when it is due. No button, no reminder app.
 - **Only your voice writes. Only you send.** A friend's "Tell Mia I'm late" does nothing. A message goes only after you tap or tell him to, with two seconds of "Sending. Swipe to stop." to change your mind.
 
@@ -57,7 +58,7 @@ The first time, Fidget shows you around: about a minute and a half, no microphon
 - `Reply to Jonas.` He finds the answer in Leo's chat on Discord.
 - `Tell Mia when Sophia's train gets in.`
 - `What did Sophia say about the venue?`
-- `How far away is the moon?`
+- `How far away is the moon?` or `Do I need a jacket?`
 
 Twenty seconds in, Mia writes. Answer her as you would out loud, with no name and no "tell her", and your answer becomes the draft to her.
 
@@ -105,6 +106,7 @@ A bench of more than 900 invented scenes (friends, a television, strangers, one 
 | Lines he should leave alone, lit anyway | 6 of 543 |
 | Answers on the lens, right | 264 of 264 |
 | Questions he cannot know, kept dark | 15 of 15 |
+| The time, the place and the weather, asked, right and nothing invented | 13 of 13 |
 | Sends started by a line that must not send | 0 of 30 |
 
 Spoken aloud through live speech to text, the first word comes back about 1.6 seconds after the speaker stops (54 of 54 lines right on 24 November, 22 of 24 on the latest run). Typed, it comes back in about a second.
@@ -136,4 +138,4 @@ Our glasses are away for repair until December, so Fidget has run only in Even's
 
 ## Licence
 
-The code is under the MIT licence: see `LICENSE`. The pictures under `glasses/src/art/` and `glasses/src/tour-art/` are not covered by it, and all rights in them are reserved.
+The code is under the MIT licence: see `LICENSE`. The pictures under `glasses/src/art/` and `glasses/src/tour-art/` are not covered by it, and all rights in them are reserved. Weather data: MET Norway ([api.met.no](https://api.met.no)), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
