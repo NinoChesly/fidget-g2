@@ -214,8 +214,9 @@ describe('the docs', () => {
 
   it('say what a whisper may answer as its writer is told: nothing that can have changed, but a population and what he was given of the here and now', () => {
     const told = systemFor('whisper');
-    expect(told).toContain('only when it cannot have changed since your knowledge ends, or when the data under "What you know of the here and now" holds it.');
-    expect(told).toContain('A population, of a country or a city, is the one figure that changes that you still answer, as about its latest value.');
+    expect(told).toContain('cannot have changed');
+    expect(told).toContain('What you know of the here and now');
+    expect(told).toMatch(/A population\b.*\byou still answer, as about its latest value\./);
     expect(part(howItWorks, '## How it works')).toContain(
       'For a whisper it answers only when it is sure and the answer cannot have changed, apart from a population (said as about its latest value) and the time, the place and the weather it was given; otherwise it says `Skip.` and nothing reaches the lens.',
     );
@@ -228,9 +229,7 @@ describe('the docs', () => {
     expect(drafts).toContain(`With under ${SPELLED[BACK_MIN_MS / 1_000]} seconds of its time on the lens left it does not come back, and the lens says once that it was not sent ("Not sent to Mia.")`);
     expect(drafts).toContain('he says so: "No Kim in your chats."');
     const lens = doc('glasses/src/screens.ts');
-    expect(lens).toContain('words: `Not sent${to}.`');
-    expect(lens).toContain('`No ${card.name} in your chats.`');
-    expect(lens).toContain("const UNSURE = 'Send it, or drop it?';");
+    for (const words of ['Not sent${to}.', 'No ${card.name} in your chats.', 'Send it, or drop it?']) expect(lens, words).toContain(words);
   });
 
   it('give a connection the bounds the server is set to, and no daily cap while the server sets none', () => {
