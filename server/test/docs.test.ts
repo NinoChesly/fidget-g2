@@ -119,6 +119,15 @@ describe('the docs', () => {
     for (const path of DOCS) expect(doc(path), path).not.toContain('\u2014');
   });
 
+  it('name the parts that came after the last whole run of the held-back half the same way wherever they list them', () => {
+    const later = 'replies in context and follow-ups by voice, the models deciding what a line means, Fidget reading the conversation, and his answers on the time, the place and the weather';
+    const lead = readme.split('\n').find((line) => line.startsWith('On 409 scenes held back from all tuning')) ?? '';
+    expect(lead).toContain(`That run came before ${later}; each of those parts ran its own held-back half once.`);
+    expect(part(readme, '### The whole conversation, with no wake word (25 November 2026)')).toContain(`it came before ${later}. Each of those parts ran its own held-back half once.`);
+    expect(part(doc('bench/README.md'), '## The last whole run of the held-back half, at 855cf63 (25 November 2026)')).toContain(`the parts after it (${later}) changed the code again`);
+    for (const path of ['README.md', 'bench/README.md']) expect(doc(path), path).not.toContain('the model decides, reads the conversation');
+  });
+
   it('say the writer has one tool, a read-only look in another chat, at most as many looks a message as it may make', () => {
     const how = part(readme, '## How it works');
     expect(how).not.toMatch(/no tools/i);

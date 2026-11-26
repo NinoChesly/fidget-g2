@@ -571,7 +571,7 @@ Runs on the final code: typed (`-typed-polish-server.json`) 33 of 33 right, firs
 
 ## The last whole run of the held-back half, at 855cf63 (25 November 2026)
 
-After the three faults above were fixed, the whole held-back half was run once more, every kind in it, at 855cf63, with nothing else running on the machine (`results/2026-11-25-scenes-final.md`, 409 scenes, 867 lines; the server started with `--var SCORES:1`). It is the last whole run of the held-back half: the parts after it (replies, sends by voice, the model decides, reads the conversation, and the time, place and weather) changed the code again, and each ran only its own held-back half. It is the sixth time the older kinds' held-back lines were played, so they are no longer unseen in the strict sense: each earlier run is above, with what was changed after it.
+After the three faults above were fixed, the whole held-back half was run once more, every kind in it, at 855cf63, with nothing else running on the machine (`results/2026-11-25-scenes-final.md`, 409 scenes, 867 lines; the server started with `--var SCORES:1`). It is the last whole run of the held-back half: the parts after it (replies in context and follow-ups by voice, the models deciding what a line means, Fidget reading the conversation, and his answers on the time, the place and the weather) changed the code again, and each ran only its own held-back half. It is the sixth time the older kinds' held-back lines were played, so they are no longer unseen in the strict sense: each earlier run is above, with what was changed after it.
 
 | | Round 2 | Last whole run, 855cf63 |
 |---|---|---|
