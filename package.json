@@ -9,11 +9,12 @@
     "shared",
     "server",
     "bench",
-    "glasses"
+    "glasses",
+    "site"
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p bench --noEmit && tsc -p glasses --noEmit"
+    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p bench --noEmit && tsc -p glasses --noEmit && tsc -p site --noEmit"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
