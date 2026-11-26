@@ -85,6 +85,8 @@ export const SESSION_LIFE_MS = 2 * 3_600_000;
 export const PRESS_GAP_MS = 2_000;
 
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
+/** Words offered after a send: for whom, once the judge has read it (the people found for one name, the likeliest first). */
+interface Offering { people: InboxPerson[] | null; text: string; at: number }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
 interface Stretch { pending: Turn | null; cut: { taken: string[]; question: string; turn: Turn } | null; cuts: number }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
@@ -119,8 +121,8 @@ export class Session {
   // Whom else the line of a draft has its words go to, by the draft's id; after its send, those words, offered to them as a new draft.
   // heir: the line that took the lens from that draft; when it changes the draft, its own draft keeps them.
   private also: { id: string; who: Promise<InboxPerson[]>; heir?: Turn } | null = null;
-  // The words offered after a send, once the judge has read for whom: the people found for that name, the likeliest first.
-  private offering: { people: InboxPerson[]; text: string; at: number } | null = null;
+  // The words offered after a send, from the send on. A line that takes the lens, or going off the record, lets them go.
+  private offering: Offering | null = null;
   private offered: { id: string; people: InboxPerson[] } | null = null;   // the offered draft, while it waits: a swipe up goes to the next
   private sending = 0;
   private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
@@ -860,6 +862,9 @@ export class Session {
       this.closeEars();
       this.talk.clear();
       this.forgetBefore();
+      // Nothing said before comes back as words offered to someone else, as the spoken command lets it go by taking the lens.
+      this.also = null;
+      this.offering = null;
       for (const stretch of Object.values(this.stretches)) {
         if (stretch.pending) this.kill(stretch.pending);
         stretch.pending = null;
@@ -1033,18 +1038,25 @@ export class Session {
     const also = this.also;
     if (also?.id !== d.id) return;
     this.also = null;
-    const at = this.deps.now().getTime();
+    const o: Offering = { people: null, text: d.text, at: this.deps.now().getTime() };
+    this.offering = o;
     void also.who.then((people) => {
-      if (people.length === 0 || this.closed || this.stopped) return;
-      this.offering = { people, text: d.text, at };
+      if (this.offering !== o) return;
+      if (people.length === 0 || this.closed || this.stopped) {
+        this.offering = null;
+        return;
+      }
+      o.people = people;
       this.calm();
-    }, () => {});
+    }, () => {
+      if (this.offering === o) this.offering = null;
+    });
   }
 
   /** The words offered after a send, once nothing else goes on and the sent card has stood: let go when that takes longer than LENS_LIFE_MS. */
   private offerNext(): void {
     const o = this.offering;
-    if (o === null || this.closed || this.stopped || this.busy() || this.resting()) return;
+    if (o === null || o.people === null || this.closed || this.stopped || this.busy() || this.resting()) return;
     this.offering = null;
     if (this.deps.now().getTime() - o.at > LENS_LIFE_MS) return;
     this.offer(o.people, o.text);

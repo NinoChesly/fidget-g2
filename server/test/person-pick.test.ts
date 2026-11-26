@@ -670,6 +670,41 @@ describe('a message meant for two people: after the send, the same words for the
     expect(drafts(moved.events)).toHaveLength(1);
   });
 
+  it('the judge\'s reading that comes only after a new line took the lens brings no offer', async () => {
+    const script: SessionScript = { ...TWO, alsoJudge: { pick: 's_leo', hold: true }, lines: [{ words: [`answers: none\n${LATE}`] }, { words: ['from: 4\nAt eight.'] }] };
+    const t = await session(script);
+    await t.s.onText(say("Tell Jonas and Leo I'm running late."));
+    await t.s.onText(sendDraft(drafts(t.events)[0].id));
+    script.judge = { for_fidget: 0.97, verb: 'ask', person: 's_sophia' };
+    script.scan = { 'Dinner on Friday is at the little Thai place by the market, I booked for eight': 0.95 };
+    await t.clock.advance(1_000);
+    await t.s.onText(say('What time is dinner with Sophia?'));
+    expect(t.events.at(-1)).toMatchObject({ t: 'answer', text: 'At eight.' });
+    t.releaseAlso();
+    await t.clock.advance(25_000);
+    expect(drafts(t.events)).toHaveLength(1);
+  });
+
+  it('off the record from the phone menu lets the offer go, during the sent card or before the send', async () => {
+    const during = await session(TWO);
+    await during.s.onText(say("Tell Jonas and Leo I'm running late."));
+    await during.s.onText(sendDraft(drafts(during.events)[0].id));
+    await during.clock.advance(500);
+    await during.s.onText('{"t":"record","off":true}');
+    await during.clock.advance(5_000);
+    await during.s.onText('{"t":"record","off":false}');
+    await during.clock.advance(5_000);
+    expect(drafts(during.events)).toHaveLength(1);
+    const before = await session(TWO);
+    await before.s.onText(say("Tell Jonas and Leo I'm running late."));
+    await before.s.onText('{"t":"record","off":true}');
+    await before.s.onText(sendDraft(drafts(before.events)[0].id));
+    expect(before.sends.map((x) => x.chat)).toEqual(['s_jonas']);
+    await before.s.onText('{"t":"record","off":false}');
+    await before.clock.advance(5_000);
+    expect(drafts(before.events)).toHaveLength(1);
+  });
+
   it('a line naming one person and their namesakes asks nobody else, and one that only speaks of someone gets no offer', async () => {
     const one = await session({ ...TWO, judge: { for_fidget: 0.97, verb: 'tell', person: 's_sophia' } });
     await one.s.onText(say("Tell Sophia I'm running late."));
