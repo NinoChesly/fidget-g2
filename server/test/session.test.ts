@@ -1,6 +1,6 @@
 import { systemFor } from '../src/writer/prompts';
 import { describe, expect, it, vi } from 'vitest';
-import type { ServerEvent } from '@fidget/shared';
+import { LIFE_MS, type ServerEvent } from '@fidget/shared';
 import { AUDIO_REPORT_SECS, DRAFT_LIFE_MS, LENS_LIFE_MS, SESSION_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import { FOLLOW_MS } from '../src/engine/world';
 import { InboxError, type Delivery } from '../src/inbox/types';
@@ -357,6 +357,10 @@ describe('a session', () => {
     await s.session.onText(send(drafts(s.events)[1].id));
     expect(s.events.at(-1)).toMatchObject({ t: 'sent' });               // Mia's reply is owed: the sample inbox waits for it
     await s.clock.advance(5_000);
+    // The first draft, put behind the second, is back once the sent card has stood: it waits, so no renew yet.
+    expect(drafts(s.events).at(-1)).toMatchObject({ id: drafts(s.events)[0].id, age: expect.any(Number) });
+    expect(kinds(s.events)).not.toContain('renew');
+    await s.session.onText('{"t":"drop"}');
     expect(s.events.at(-1)).toMatchObject({ t: 'renew' });
     await s.session.onText('{"t":"drop"}');
     expect(s.events.filter((e) => e.t === 'renew')).toHaveLength(1);
@@ -949,6 +953,10 @@ describe('two voices', () => {
     expect(shows()).toBe('The lens is dark.');
     await s.session.onText(say('Tell Mia I am twenty minutes late.', true));
     expect(shows()).toBe('A draft message waits on the lens.');
+    await s.session.onText('{"t":"drop"}');
+    // The first draft, put behind the second, comes back once the dropped card has stood; it is dropped too.
+    await s.clock.advance(LIFE_MS.gone);
+    expect(s.events.at(-1)).toMatchObject({ t: 'draft', age: expect.any(Number) });
     await s.session.onText('{"t":"drop"}');
     s.script.judge = { for_fidget: 0.2, verb: 'ask', person: 'none', about: 'world' };
     await s.session.onText(say('How tall is the Eiffel Tower?'));

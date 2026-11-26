@@ -548,7 +548,7 @@ describe('a new message beside a waiting draft, in a session', () => {
     return { ...s, d };
   }
 
-  it('Leave.: the new message to Mia takes the lens and Anna\'s draft goes, as a new message does', async () => {
+  it('Leave.: the new message to Mia takes the lens and Anna\'s draft waits behind it, not to be sent meanwhile', async () => {
     const s = await annaDraft('Leave.');
     s.script.judge = CAT;
     await s.session.onText(heard(CAT_LINE));
@@ -724,7 +724,7 @@ describe('a second request puts the waiting draft away: it comes back once the a
     expect(drafts(s.events.slice(mark))).toEqual([{ ...d, age: LIFE_MS.gone }]);
   });
 
-  it('a new draft in its place lets it go for good: "Ask Mia ..." beside Anna\'s draft', async () => {
+  it('a new draft in its place puts it behind that draft: "Ask Mia ..." beside Anna\'s draft, and while Mia\'s waits, Anna\'s never comes back', async () => {
     const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' }, lines: [{ words: ["answers: none\nI'm at the pharmacy."] }, { words: ['answers: none\nCan you feed the cat tonight?'] }], confirm: 'Leave.' });
     await s.session.onText(say("Tell Anna I'm at the pharmacy."));
     s.script.judge = CAT;

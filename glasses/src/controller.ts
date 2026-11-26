@@ -39,6 +39,7 @@ const NOT_FOUND = 'not found.';
 const NOW_SAID = 'Who is waiting on me?';            // what a tap on a dark lens asks, as today's trail shows it
 const NOBODY = 'Nobody is waiting on you.';          // the answer to it that today's trail leaves out
 const TRAIL_MOST = 40;
+const DRAFTS_SAID = 8;               // the last drafts whose line is kept, for one the server brings back after others took its place
 const TRAIL_KINDS: ReadonlySet<string> = new Set<TrailEntry['kind']>(['sent', 'answer', 'whisper', 'dropped', 'notfound', 'incoming', 'pledge']);
 
 type Draft = Extract<Card, { k: 'draft' }>;
@@ -174,7 +175,7 @@ export function createController(deps: ControllerDeps): Controller {
   let front = true;
   let worn = true;
   let said = '';                        // the heard text of the latest catch
-  let draftSaid: { id: string; said: string } | null = null;   // the heard text a draft came with, for when it comes back
+  const draftSaid = new Map<string, string>();   // the heard text each of the last few drafts came with, by id, for when it comes back
   let again = false;                    // `other` was written; the next catch shows what was said
   // The send written and its draft; taken: the server said it is sending it.
   let flight: { id: string; person: Person; text: string; at: number; said: string; end: Above; taken: boolean } | null = null;
@@ -742,11 +743,12 @@ export function createController(deps: ControllerDeps): Controller {
       else show({ k: 'gone', text: said, why: 'declined', person: e.person });
       return;
     }
-    // A draft that comes back after a line's card took its place waits only for the rest of its time, and stands again for the line
-    // it was written from, as the trail keeps it.
+    // A draft that comes back after a line's card or another draft took its place waits only for the rest of its time, and stands
+    // again for the line it was written from, as the trail keeps it.
     draftAt = clock.now() - (e.age ?? 0);
-    if (e.age !== undefined && draftSaid?.id === e.id) said = draftSaid.said;
-    else draftSaid = { id: e.id, said };
+    const saidFor = draftSaid.get(e.id);
+    if (e.age !== undefined && saidFor !== undefined) said = saidFor;
+    else keepSaid(e.id, said);
     if (nudge !== null && nudge.draft === null && e.person.chat === nudge.chat) nudge.draft = e.id;
     // The messages it answers: the server's, or the ones the lens already shows above it in that person's chat. When the
     // server's newest is the one shown, the card stays as it is (a new message's card keeps its lines), so it needs no page.
@@ -767,6 +769,16 @@ export function createController(deps: ControllerDeps): Controller {
       ...(e.suggested === true ? { suggested: true as const } : {}), ...(e.arrived === true ? { arrived: true as const } : {}),
       ...(e.wrote !== undefined && e.wrote.length > 0 ? { wrote: e.wrote } : {}),
     });
+  }
+
+  /** The line a draft came with, kept for the last DRAFTS_SAID drafts, which the server may still bring back. */
+  function keepSaid(id: string, text: string): void {
+    draftSaid.delete(id);
+    draftSaid.set(id, text);
+    for (const old of draftSaid.keys()) {
+      if (draftSaid.size <= DRAFTS_SAID) break;
+      draftSaid.delete(old);
+    }
   }
 
   /**

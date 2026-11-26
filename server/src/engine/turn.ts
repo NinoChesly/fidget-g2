@@ -406,6 +406,11 @@ export class Turn {
     return this.changing !== null;
   }
 
+  /** The line has the draft that waited go to someone else instead: its draft takes that one's place. */
+  get redirects(): boolean {
+    return this.redirecting !== null;
+  }
+
   /** The line became a whisper. */
   get quiet(): boolean {
     return this.whispering;
