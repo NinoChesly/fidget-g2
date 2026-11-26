@@ -519,3 +519,41 @@ describe('a message meant for two people: after the send, the same words for the
     expect(drafts(about.events)).toHaveLength(1);
   });
 });
+
+describe('the scan is told whose chat it reads only when the line may name them otherwise', () => {
+  /** Each scan's chat note, in order: the person it names, or null when it has none. */
+  const notes = (jev: ReturnType<typeof judge>) => jev.calls.filter((c) => 'm0' in c.questions).map((c) => {
+    const chat = c.state.chat;
+    return typeof chat === 'string' ? NAMES.find((n) => chat.includes(quoted(n))) ?? chat : null;
+  });
+
+  it('a person picked from the recent chats: every scan of their chat says it is theirs', async () => {
+    const { deps, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, recent: 's_jonas', scan: { 'The client call moved to Thursday at 10': 0.95 }, words: ['Thursday at 10.'] });
+    await new Turn(deps, start()).final('What did Yonas say about the client call?');
+    expect(notes(jev)).toEqual(['Jonas Berg']);
+    expect(jev.alone[0].questions.person.type === 'choice' && jev.alone[0].questions.person.criteria.s_jonas).toBe('The name in the line is «Jonas Berg», on telegram, as heard or in another form.');
+  });
+
+  it('a namesake\'s chat says it is theirs; the chat of the person picked as spelled does not', async () => {
+    const { deps, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_sofia' }, scan: { 'The venue is the old boathouse on Rantatie, doors at seven': 0.95 }, words: ['The old boathouse.'] });
+    await new Turn(deps, start()).final('What did Sofia say about the venue?');
+    expect(notes(jev)).toEqual([null, 'Sophia Lind']);
+  });
+
+  it('a question about one person as spelled, and the chats the judge could not tell apart, carry no note', async () => {
+    const one = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_jonas' }, scan: { 'Meet by the station clock at 17:40': 0.95 }, words: ['By the station clock.'] });
+    await new Turn(one.deps, start()).final('Where did Jonas say to meet?');
+    expect(notes(one.jev)).toEqual([null]);
+    const two = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, scan: { 'Game night moved to Sunday, my place at six': 0.95 }, words: ['Sunday at six.'] });
+    await new Turn(two.deps, start()).final('What did Leo and Jonas say about Sunday?');
+    expect(notes(two.jev)).toEqual([null, null]);
+  });
+
+  it('a recent pick on a lens that shows someone else still scans the chat under its own person', async () => {
+    const mia = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', lastAt: null, unread: 0 };
+    const { deps, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, recent: 's_jonas', scan: { 'The client call moved to Thursday at 10': 0.95 }, words: ['Thursday at 10.'] });
+    await new Turn(deps, start({ lens: mia })).final('What did Yonas say about the client call?');
+    const scan = jev.calls.find((c) => 'm0' in c.questions)!;
+    expect(Object.values(scan.questions).every((q) => q.instructions.startsWith('«Jonas Berg» wrote') || q.instructions.startsWith('The viewer wrote'))).toBe(true);
+  });
+});

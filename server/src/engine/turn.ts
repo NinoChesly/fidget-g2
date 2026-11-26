@@ -5,7 +5,7 @@ import type { Bubble, Person, Pledge, ServerEvent, Source, Used } from '@fidget/
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, alsoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, personQuestion, saysName, scanQuestions, scanState,
+  ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, alsoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState, soundsLikeQuestion,
   nearHits, rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -293,6 +293,7 @@ export class Turn {
   private unasked = false;                                 // his reply to a new message that just came: nobody asked, so only its draft goes out
   private drafted: DraftEvent | null = null;               // the last draft this turn put on the lens
   private undecided = false;                               // the judge could not tell which of the people the line names it means
+  private soundsLike = false;                              // the person was picked from the recent chats: the line names them otherwise
   private liveNow: LiveNow | null = null;                  // live-answers: what he knew of the here and now when the line was judged
 
   readonly voice: Voice;                                   // whose voice the line is in
@@ -561,10 +562,7 @@ export class Turn {
       return this.deps.jev.ask(state, questions);
     });
     // The judge read the words as a question while they came in: the chat is searched beside the judge's call.
-    if (this.picked && this.asking) {
-      const chat = this.picked.chat;
-      this.early = { chat, question: line, hits: kept(this.scan(chat, line)) };
-    }
+    if (this.picked && this.asking) this.early = { chat: this.picked.chat, question: line, hits: kept(this.scan(this.picked, line)) };
     const { answers } = await judging;
     this.check();
     this.openReply = noul(answers.open_reply) ?? 0;
@@ -671,12 +669,14 @@ export class Turn {
     const recent = await this.deps.inbox.recent(RECENT_OFFERED).catch((): InboxPerson[] => []);
     this.check();
     if (recent.length === 0) return null;
-    const answer = await this.deps.jev.ask(state, { person: personQuestion(recent) }).then(({ answers }) => answers.person, (err: unknown) => {
+    const answer = await this.deps.jev.ask(state, { person: soundsLikeQuestion(recent) }).then(({ answers }) => answers.person, (err: unknown) => {
       if (!(err instanceof JevError)) throw err;
       return null;
     });
     this.check();
-    return this.choose(recent, answer);
+    const picked = this.choose(recent, answer);
+    this.soundsLike = picked !== null;
+    return picked;
   }
 
   /** The new message on the lens, for the judge: only for a line in the wearer's voice, since no other voice may answer it. */
@@ -1178,15 +1178,15 @@ export class Turn {
   private async ask(person: InboxPerson, alike = false): Promise<TurnEnd> {
     this.emit({ t: 'step', step: 'reading' });
     const early = this.early?.chat === person.chat && this.early.question === this.line ? this.early.hits : null;
-    const own = (early ?? this.scan(person.chat, this.line)).then((s): Searched => ({ ...s, person }));
+    const own = (early ?? this.scan(person, this.line, this.soundsLike)).then((s): Searched => ({ ...s, person }));
     const beside = alike && this.undecided ? this.matched.filter((p) => p.chat !== person.chat) : [];
-    const first = await Promise.all([own, ...beside.map((p) => this.scanBeside(p))]);
+    const first = await Promise.all([own, ...beside.map((p) => this.scanBeside(p, false))]);
     this.check();
     let found = bestHit(first);
     if (found === null) {
       this.emit({ t: 'step', step: 'further' });
       const namesakes = alike && !this.undecided ? this.namesakes(person).filter((p) => p.chat !== person.chat) : [];
-      found = bestHit(await Promise.all([this.scanOlder(person, first[0].read), ...namesakes.map((p) => this.scanBeside(p))]));
+      found = bestHit(await Promise.all([this.scanOlder(person, first[0].read), ...namesakes.map((p) => this.scanBeside(p, true))]));
       this.check();
     }
     if (found === null) {
@@ -1221,9 +1221,12 @@ export class Turn {
     return { kind: 'answer', person: from };
   }
 
-  /** Another chat a question may be about, its newest messages scanned for it: one that cannot be read or judged has no hit. */
-  private scanBeside(p: InboxPerson): Promise<Searched | null> {
-    return this.scan(p.chat, this.line).then((s): Searched => ({ ...s, person: p }), () => null);
+  /**
+   * Another chat a question may be about, its newest messages scanned for it: one that cannot be read or judged has no hit.
+   * heard: a namesake's, whose name the line may say otherwise.
+   */
+  private scanBeside(p: InboxPerson, heard: boolean): Promise<Searched | null> {
+    return this.scan(p, this.line, heard).then((s): Searched => ({ ...s, person: p }), () => null);
   }
 
   /** A person's messages older than those read, scanned for the question. */
@@ -1231,7 +1234,7 @@ export class Turn {
     const oldest = read.at(-1);
     const older = oldest ? await this.deps.inbox.messages(person.chat, READ, oldest.at) : [];
     this.check();
-    return { ...(await this.scanned(older, person)), person, read: older };
+    return { ...(await this.scanned(older, person, this.line, this.soundsLike)), person, read: older };
   }
 
   /** The ask writer, on messages of one chat oldest first: it names the one its answer came from, by its number. */
@@ -1329,20 +1332,24 @@ export class Turn {
     return read;
   }
 
-  private async scan(chat: string, question: string): Promise<Scanned & { read: InboxMessage[] }> {
-    const read = await this.readOf(chat);
-    const person = this.matched.find((p) => p.chat === chat) ?? this.picked ?? this.start.lens;
-    return { ...(await this.scanned(read, person, question)), read };
+  /** A person's newest messages, read once, scanned for the question; heard: the line may name them otherwise (see scanned). */
+  private async scan(person: InboxPerson, question: string, heard = false): Promise<Scanned & { read: InboxMessage[] }> {
+    const read = await this.readOf(person.chat);
+    return { ...(await this.scanned(read, person, question, heard)), read };
   }
 
   private async scanMessages(messages: InboxMessage[], person: InboxPerson | null, question = this.line): Promise<InboxMessage[]> {
     return (await this.scanned(messages, person, question)).hits;
   }
 
-  /** The judge's scan of messages for a question: its hits at the bar, its best three at NEAR's floor or over, and the best hit's score. */
-  private async scanned(messages: InboxMessage[], person: InboxPerson | null, question = this.line): Promise<Scanned> {
+  /**
+   * The judge's scan of messages for a question: its hits at the bar, its best three at NEAR's floor or over, and the best hit's
+   * score. heard: the line may name the person otherwise, so the scan is told whose chat it reads.
+   */
+  private async scanned(messages: InboxMessage[], person: InboxPerson | null, question = this.line, heard = false): Promise<Scanned> {
     if (messages.length === 0) return { hits: [], near: [], top: 0 };
-    const { answers } = await this.deps.jev.ask(scanState(question, this.deps.now(), this.deps.zone), scanQuestions(messages, person?.name ?? '', this.deps.zone));
+    const state = scanState(question, this.deps.now(), this.deps.zone, heard && person ? person.name : undefined);
+    const { answers } = await this.deps.jev.ask(state, scanQuestions(messages, person?.name ?? '', this.deps.zone));
     const hits = topHits(answers, messages);
     // scanQuestions asks of message i as m{i}.
     const top = hits.length > 0 ? noul(answers[`m${messages.indexOf(hits[0])}`]) ?? 0 : 0;
