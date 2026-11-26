@@ -1,7 +1,7 @@
 import './phone.css';
 import type { Pledge } from '@fidget/shared';
 import type { Art, PoseName, TrailEntry } from './types';
-import { calledBy, clock, dueWhen, firstName, networkName } from './words';
+import { alike, calledBy, clock, dueWhen, firstName, networkName } from './words';
 
 export type PhoneStatus = 'starting' | 'listening' | 'hold' | 'offrecord' | 'offline' | 'notsetup' | 'paused' | 'nomic' | 'nohear';
 export interface PhoneState {
@@ -500,8 +500,9 @@ export function mountPhone(
     if (key !== chipsFor) {
       chipsFor = key;
       personChips.clear();
-      // A first name another chat shares would make two chips alike, so those show the whole name, as the lens does.
-      const shared = (p: PhoneState['people'][number]) => people.some((q) => q.chat !== p.chat && firstName(q.name) === firstName(p.name));
+      // A first name another chat shares, or one that reads like it (Sophia beside Sofia), would make two chips alike, so
+      // those show the whole name, as the lens does for namesakes.
+      const shared = (p: PhoneState['people'][number]) => people.some((q) => q.chat !== p.chat && alike(firstName(q.name), firstName(p.name)));
       const chips = people.map((p) => {
         const name = shared(p) ? p.name.replace(/\s+/g, ' ').trim() : firstName(p.name);
         const chip = el('button', { class: 'fp-chip', type: 'button', 'aria-pressed': 'false' }, el('span', { class: 'fp-name' }, name), el('span', { class: 'fp-net' }, networkName(p.network)));
