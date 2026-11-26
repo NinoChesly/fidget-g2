@@ -22,7 +22,8 @@ export type ClientMessage =
   | { t: 'closed' }                                // the wearer swiped away the new message on the lens: it is no longer up
   | { t: 'unseen'; draft: string }                 // the reply he suggested for a new message came when the lens no longer showed that message: it was never shown
   | { t: 'pledges'; open: Pledge[] }               // the open promises the phone keeps, after every ready and on every change; the server holds them in memory only
-  | { t: 'nudge'; id: string };                    // write the person a message about the promise they made
+  | { t: 'nudge'; id: string }                     // write the person a message about the promise they made
+  | { t: 'ping' };                                 // the link is alive: the server answers with pong
 
 export interface Person { name: string; network: string; chat: string; others: number }
 export interface Bubble { from: string; mine: boolean; at: string; text: string }
@@ -95,7 +96,8 @@ export type ServerEvent =
   | { t: 'judged'; named: number | null; for_fidget: number | null; answerable: number | null; same_talk: number | null; follows: number | null; live?: LiveFacts }
   // open a new session; this one is near its limits. carry: what the next session needs to follow on, opaque to the app,
   // which keeps it in memory only and gives it back once, in the hello of the session it opens in answer
-  | { t: 'renew'; carry?: string };
+  | { t: 'renew'; carry?: string }
+  | { t: 'pong' };                                 // the answer to the app's ping
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;
 const SAY_MAX = 300;
@@ -287,6 +289,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const open = pledgesOf(f.open);
       return open === null ? null : { t: 'pledges', open };
     }
+    case 'ping':
+      return { t: 'ping' };
     case 'nudge': {
       const id = stringOf(f.id, 1, 64);
       return id === null ? null : { t: 'nudge', id };

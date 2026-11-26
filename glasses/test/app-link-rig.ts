@@ -19,9 +19,11 @@ export class FakeSocket implements WebSocketLike {
   onerror: ((ev: Event) => void) | null = null;
   readonly written: (string | Uint8Array)[] = [];
   closed = false;
+  answers = true;   // the server answers the app's pings, as a live one does
   send(data: string | BufferSource): void {
     if (this.readyState !== 1) throw new Error('send on a socket that is not open');
     this.written.push(typeof data === 'string' ? data : new Uint8Array(data as ArrayBuffer));
+    if (this.answers && data === '{"t":"ping"}') this.event({ t: 'pong' });
   }
   close(): void { this.closed = true; this.readyState = 3; }
   open(): void { this.readyState = 1; this.onopen?.(new Event('open')); }

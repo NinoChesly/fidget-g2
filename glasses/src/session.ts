@@ -4,7 +4,9 @@
 // inbox did not answer is opened again after a wait that grows; when it was a renew's, the link goes
 // back to the session it was to replace and tells it what the app wrote meanwhile. What a renew carries
 // over is kept in memory only, never stored or logged, and given back once, in the hello of the socket that renew opened.
-// A session the server refused because too many people on the network use it is tried again after a longer wait.
+// A session the server refused because too many people on the network use it is tried again after a longer wait. The live
+// socket is pinged every PING_MS; any frame from the server is an answer, and a socket that answers two pings in a row with
+// nothing is let go as a drop is, since a link that dies without a close may never say so.
 
 import { PROTOCOL_VERSION, carryOf, type ClientMessage, type ServerEvent } from '@fidget/shared';
 import type { Arrive } from './types';
@@ -39,6 +41,8 @@ const RETRY_MS = [500, 1000, 2000, 4000] as const;
 const START_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 30_000] as const;
 // A session the server refused because the network holds as many as it allows is opened again after this wait.
 const BUSY_RETRY_MS = 20_000;
+const PING_MS = 10_000;
+const PINGS_MISSED_MAX = 2;
 const BACKLOG_MAX = 64_000;   // about two seconds of audio not yet sent: more is dropped rather than heard late
 const UNTOLD_MAX = 100;       // messages kept for the session a renew is to replace; the oldest give way to newer ones
 
@@ -67,6 +71,8 @@ export function openSession(deps: {
   // is ready or cannot start. That session drops it; when it cannot start, the session the link goes back to is told it
   // instead. A send is never kept: it counts only in its window on the lens.
   let untold: string[] = [];
+  let missed = 0;                             // pings the live socket has had no frame back for
+  let cancelPing: (() => void) | null = null;
 
   function link(now: boolean): void {
     if (up === now) return;
@@ -121,10 +127,28 @@ export function openSession(deps: {
     renewing = null;
     ws.send(JSON.stringify(helloMessage(carry)));
     link(true);
+    missed = 0;
+    ping();
+  }
+
+  /** The next ping of the live socket, in PING_MS: past PINGS_MISSED_MAX with nothing back, the socket is let go. */
+  function ping(): void {
+    cancelPing?.();
+    cancelPing = deps.clock.after(PING_MS, () => {
+      cancelPing = null;
+      const ws = live;
+      if (ws === null || ws.readyState !== OPEN) return;
+      if (missed >= PINGS_MISSED_MAX) return lost(ws);
+      missed++;
+      ws.send(JSON.stringify({ t: 'ping' } satisfies ClientMessage));
+      ping();
+    });
   }
 
   function message(ws: WebSocketLike, data: unknown): void {
-    if (ws !== live || typeof data !== 'string') return;
+    if (ws !== live) return;
+    missed = 0;   // any frame from the server answers the pings
+    if (typeof data !== 'string') return;
     let e: unknown;
     try {
       e = JSON.parse(data);
@@ -133,7 +157,7 @@ export function openSession(deps: {
     }
     if (typeof e !== 'object' || e === null || Array.isArray(e)) return;
     const t = (e as { t?: unknown }).t;
-    if (typeof t !== 'string') return;
+    if (typeof t !== 'string' || t === 'pong') return;
     if (t === 'renew') {
       const carry = carryOf((e as { carry?: unknown }).carry);
       if (opening === null) renewing = { ws: connect(), carry };
@@ -165,6 +189,7 @@ export function openSession(deps: {
       retiring = null;
       greeted = true;
       voice = null;
+      missed = 0;
       if (live.readyState === OPEN) for (const text of untold) live.send(text);
       untold = [];
       return;
@@ -238,6 +263,8 @@ export function openSession(deps: {
   function closeAll(): void {
     cancelRetry?.();
     cancelRetry = null;
+    cancelPing?.();
+    cancelPing = null;
     shut(live);
     shut(opening);
     shut(retiring);

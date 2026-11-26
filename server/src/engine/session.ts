@@ -224,6 +224,8 @@ export class Session {
     if (this.closed) return;
     const m = parseClientMessage(raw);
     if (!m) return;
+    // The app's ping is answered at once, before the hello is handled too: the link is alive.
+    if (m.t === 'ping') return this.emit({ t: 'pong' });
     if (m.t === 'hello') return this.hello(m);
     // The phone streams audio as soon as its hello is out: whose voice it is in counts while the hello is still handled.
     if (m.t === 'voice') {
