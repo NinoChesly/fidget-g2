@@ -85,8 +85,11 @@ export const SESSION_LIFE_MS = 2 * 3_600_000;
 export const PRESS_GAP_MS = 2_000;
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
-/** The draft that waits; shown: the draft event the lens was given for it, as it was last shown. */
-interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown; shown: DraftEvent | null }
+/**
+ * The draft that waits. shown: the draft event the lens was given for it, as it was last shown; read: when the newest message of
+ * the chat its writer read was written, null when it read none.
+ */
+interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown; shown: DraftEvent | null; read: string | null }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
 interface Stretch { pending: Turn | null; cut: { taken: string[]; question: string; turn: Turn } | null; cuts: number }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
@@ -779,7 +782,7 @@ export class Session {
     const end = await turn.other();
     this.running.delete(turn);
     if (stash && end.kind === 'draft' && end.id === stash.id) {
-      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at, stash.shown);
+      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at, { shown: stash.shown, read: stash.read });
       this.calm();
       return;
     }
@@ -790,7 +793,7 @@ export class Session {
     if (this.dead.has(turn) || this.closed) return;
     switch (end.kind) {
       case 'draft':
-        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime());
+        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime(), { read: turn.readUpTo });
         this.drafted = this.heardBy.get(turn) ?? null;
         this.see(end.person);
         break;
@@ -953,8 +956,9 @@ export class Session {
 
   // ---- the draft and the send ----
 
-  /** Keeps a draft as the one that waits, with the draft event the lens was given for it: the one just out, unless another is given. */
-  private keepDraft(id: string, person: InboxPerson, text: string, at: number, shown: DraftEvent | null = this.lastDraft?.id === id ? this.lastDraft : null): void {
+  /** Keeps a draft as the one that waits, with the draft event the lens was given for it (the one just out, unless another is given). */
+  private keepDraft(id: string, person: InboxPerson, text: string, at: number, given: { shown?: DraftEvent | null; read?: string | null } = {}): void {
+    const shown = given.shown !== undefined ? given.shown : this.lastDraft?.id === id ? this.lastDraft : null;
     this.forgetDraft();
     const left = Math.max(0, at + DRAFT_LIFE_MS - this.deps.now().getTime());
     const timer = this.timer(() => {
@@ -962,7 +966,7 @@ export class Session {
       this.draft = null;
       this.calm();
     }, left);
-    this.draft = { id, person, text, at, timer, shown };
+    this.draft = { id, person, text, at, timer, shown, read: given.read ?? null };
   }
 
   /**
@@ -974,7 +978,8 @@ export class Session {
     const d = this.draft;
     if (d === null || d.shown === null || this.sending > 0 || this.suggestion?.id === d.id) return;
     const a = this.arrivals.get(d.person.chat);
-    if (a === undefined) return;
+    // One its writer read already came before it was written: it waits, as any new message does, for the draft to go.
+    if (a === undefined || (d.read !== null && Date.parse(a.message.at) <= Date.parse(d.read))) return;
     this.arrivals.delete(d.person.chat);
     d.shown = { ...d.shown, newer: [...(d.shown.newer ?? []), bubble(a.message)] };
     if (this.sentByVoice?.id === d.id) this.sentByVoice = null;
@@ -1032,6 +1037,10 @@ export class Session {
       }
     }
     if (settled(status)) {
+      // A new message of that chat that waits and is no newer than the newest message the draft answered was answered by it.
+      const answered = d.shown?.answers?.at;
+      const queued = this.arrivals.get(d.person.chat);
+      if (answered !== undefined && queued !== undefined && Date.parse(queued.message.at) <= Date.parse(answered)) this.arrivals.delete(d.person.chat);
       this.see(d.person);
       this.shown = null;
       this.emit({ t: 'sent', id: d.id, at: this.deps.now().toISOString(), sample: inbox.sample });
@@ -1145,31 +1154,39 @@ export class Session {
     const s = this.suggestion;
     const newer = s !== null && this.replaces(s.person.chat) ? this.arrivals.get(s.person.chat) : undefined;
     if (newer === undefined && (this.busy() || this.resting())) return;
-    const a = newer ?? this.arrivals.values().next().value;
+    let a = newer ?? this.arrivals.values().next().value;
     if (!a) return;
-    const chat = a.person.chat;
-    this.arrivals.delete(chat);
+    this.arrivals.delete(a.person.chat);
     this.arriving = true;
     try {
-      const gist = a.gist !== undefined ? a.gist : await this.gistOf(a);
-      if (this.closed || !this.isPicked(chat)) return;
-      const replacing = this.replaces(chat);
-      if (!replacing && this.busy()) {
-        // Something began while the gist was written: the message goes back to the front of the line, unless a newer one came.
-        if (!this.arrivals.has(chat)) {
+      for (;;) {
+        const chat = a.person.chat;
+        const gist = a.gist !== undefined ? a.gist : await this.gistOf(a);
+        if (this.closed || !this.isPicked(chat)) return;
+        // A newer message of the same chat came while the gist was written: it comes in this one's place, with a gist of its own.
+        const later = this.arrivals.get(chat);
+        if (later !== undefined) {
+          this.arrivals.delete(chat);
+          a = later;
+          continue;
+        }
+        const replacing = this.replaces(chat);
+        if (!replacing && this.busy()) {
+          // Something began while the gist was written: the message goes back to the front of the line.
           const rest = [...this.arrivals.values()];
           this.arrivals.clear();
           for (const r of [{ ...a, gist }, ...rest]) this.arrivals.set(r.person.chat, r);
+          return;
         }
-        return;
+        // The old reply goes with no word: the new message's card takes its place on the lens, which stops any send window there.
+        if (replacing) this.dropSuggestion(true);
+        this.see(a.person);
+        this.show('incoming', [a.message.text, gist ?? '']);
+        this.came = { person: a.person, text: a.message.text, message: a.message };
+        this.emit({ t: 'incoming', person: toPerson(a.person, 0), message: bubble(a.message), gist });
+        if (this.deps.suggestOnArrival === true && this.suggests) this.suggestFor(a.person, a.message);
+        break;
       }
-      // The old reply goes with no word: the new message's card takes its place on the lens, which stops any send window there.
-      if (replacing) this.dropSuggestion(true);
-      this.see(a.person);
-      this.show('incoming', [a.message.text, gist ?? '']);
-      this.came = { person: a.person, text: a.message.text, message: a.message };
-      this.emit({ t: 'incoming', person: toPerson(a.person, 0), message: bubble(a.message), gist });
-      if (this.deps.suggestOnArrival === true && this.suggests) this.suggestFor(a.person, a.message);
     } finally {
       this.arriving = false;
     }
@@ -1188,7 +1205,7 @@ export class Session {
     this.suggestion = s;
     this.talkBefore.set(turn, { talk: this.talk.recent(), lastSelf: this.talk.lastSelf(), all: this.talk.all() });
     this.running.add(turn);
-    void turn.arrival(person).then((end) => {
+    void turn.arrival(person, message).then((end) => {
       this.talkBefore.delete(turn);
       this.running.delete(turn);
       if (this.suggestion === s && (end.kind !== 'draft' || this.dead.has(turn))) this.suggestion = null;

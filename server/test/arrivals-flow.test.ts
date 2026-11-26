@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, type ServerEvent } from '@fidget/shared';
-import type { Inbox } from '../src/inbox/types';
+import type { Arrival, Inbox, InboxMessage } from '../src/inbox/types';
 import { Session, type SessionDeps } from '../src/engine/session';
 import { NOW, fakeClock, flush, jevFetch, recorder, recordingInbox, type InboxScript, type JevScript } from './fakes';
 import type { AnthropicLike, StreamLike } from '../src/writer/claude';
@@ -544,5 +544,112 @@ describe('a newer message in the chat of the wearer\'s own draft never waits beh
     await s.clock.advance(7_000);
     expect(of(s.events, 'draft')).toHaveLength(1);
     expect(of(s.events, 'incoming')).toEqual([]);
+  });
+});
+
+/** An inbox that lets a test write a message into a chat, and bring its live event then or later, as a Chesly stream may. */
+function writable(base: Inbox) {
+  let on: ((a: Arrival) => void) | null = null;
+  const extra = new Map<string, InboxMessage[]>();
+  let n = 0;
+  const inbox = {
+    ...base,
+    sample: base.sample,
+    async messages(chat: string, limit: number, before?: string) {
+      const rest = await base.messages(chat, limit, before);
+      const added = (extra.get(chat) ?? []).filter((m) => before === undefined || m.at < before);
+      return [...added, ...rest].sort((x, y) => y.at.localeCompare(x.at)).slice(0, limit);
+    },
+    watch(cb: (a: Arrival) => void, life: Parameters<Inbox['watch']>[1]) {
+      on = cb;
+      base.watch(cb, life);
+    },
+    /** A message of theirs in that chat, written at `at`; announced: its live event comes at once. */
+    async write(chat: string, text: string, at: Date, announced = true): Promise<InboxMessage> {
+      n += 1;
+      const person = (await base.recent(50)).find((p) => p.chat === chat)!;
+      const m: InboxMessage = { id: `${chat}_w${n}`, mine: false, from: person.name, text, at: at.toISOString() };
+      extra.set(chat, [...(extra.get(chat) ?? []), m]);
+      if (announced) inbox.announce(chat, m);
+      return m;
+    },
+    /** The live event of a message already in the chat. */
+    announce(chat: string, m: InboxMessage): void {
+      void base.recent(50).then((people) => {
+        const person = people.find((p) => p.chat === chat)!;
+        on?.({ person: { ...person, lastAt: m.at, unread: person.unread + 1 }, message: { ...m } });
+      });
+    },
+  };
+  return inbox;
+}
+
+describe('the reply he suggests is tied to the message on the lens', () => {
+  const LONG = 'Hey! About Sunday: I am thinking we start a bit earlier this time, maybe five instead of six, so we can fit in two games before the food.';
+  const SHORT = 'Let me know if five works for you!';
+  const FIVE = 'Five works for me, see you Sunday!';
+
+  it('a follow-up written while the first message\'s gist was written comes in its place, the reply answers it, and nothing comes back after the send', async () => {
+    let inbox: ReturnType<typeof writable> | null = null;
+    const s = await rig({
+      hello: { arrived: true },
+      wrapInbox: (base) => (inbox = writable(base)),
+      lines: { gist: [{ words: ['Wants game night to start at five.'], hold: true }], reply: [{ words: [`answers: none\n${FIVE}`] }] },
+    });
+    await inbox!.write('s_leo', LONG, s.clock.now());
+    await flush();
+    await inbox!.write('s_leo', SHORT, new Date(s.clock.now().getTime() + 1_000));
+    await flush();
+    s.anthropic.release();
+    await flush();
+    expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual([SHORT]);
+    const drafts = of(s.events, 'draft');
+    expect(drafts).toEqual([expect.objectContaining({ text: FIVE, answers: expect.objectContaining({ text: SHORT }) })]);
+    // the reply's writer read both
+    const read = JSON.stringify(s.calls('reply')[0].params.messages);
+    expect(read).toContain(LONG.slice(0, 40));
+    expect(read).toContain(SHORT);
+    await s.session.onText(JSON.stringify({ t: 'send', draft: drafts[0].id }));
+    await s.clock.advance(4_000);
+    expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual([SHORT]);
+  });
+
+  it('it answers the message on the lens, not one the chat read holds that is newer still', async () => {
+    let inbox: ReturnType<typeof writable> | null = null;
+    const s = await rig({ hello: { arrived: true }, wrapInbox: (base) => (inbox = writable(base)), lines: { reply: [{ words: [`answers: none\n${REPLY}`] }] } });
+    const shownAt = s.clock.now();
+    await inbox!.write('s_mia', ARRIVAL, shownAt);
+    // a newer message the read holds whose own live event has not come yet
+    await inbox!.write('s_mia', 'Also, bring a scarf, it is windy.', new Date(shownAt.getTime() + 500), false);
+    await flush();
+    expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual([ARRIVAL]);
+    expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ answers: expect.objectContaining({ text: ARRIVAL }) })]);
+  });
+
+  it('a send lets go of a message of that chat that waits and is no newer than what the draft answered; a newer one still comes', async () => {
+    for (const later of [false, true]) {
+      let inbox: ReturnType<typeof writable> | null = null;
+      const s = await rig({
+        hello: { arrived: true }, wrapInbox: (base) => (inbox = writable(base)),
+        lines: { reply: [{ words: ['answers: 11\nOn my way!'] }] }, judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia', open_reply: 0.9 },
+      });
+      // her message is in the chat, its live event late: the reply the wearer asks for answers it before that event comes
+      const m = await inbox!.write('s_mia', ARRIVAL, s.clock.now(), false);
+      await s.session.onText(typed('Reply to Mia.'));
+      await flush();
+      expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ id: 'd1', answers: expect.objectContaining({ text: ARRIVAL }) })]);
+      inbox!.announce('s_mia', m);
+      await flush();
+      // it does not go on the draft as newer: the draft's writer read it
+      expect(of(s.events, 'draft')).toHaveLength(1);
+      if (later) {
+        void s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+        await inbox!.write('s_mia', 'See you soon then!', new Date(s.clock.now().getTime() + 100));
+      } else {
+        await s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+      }
+      await s.clock.advance(4_000);
+      expect([later, of(s.events, 'incoming').map((e) => e.message.text)]).toEqual([later, later ? ['See you soon then!'] : []]);
+    }
   });
 });

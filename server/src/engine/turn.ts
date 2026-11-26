@@ -310,6 +310,11 @@ export class Turn {
     return this.lastAnswer;
   }
 
+  /** When the newest message of the chat its draft's writer read was written; null when it read none. */
+  get readUpTo(): string | null {
+    return this.shownChat.at(-1)?.at ?? null;
+  }
+
   /** The words so far. May find the person and start reading their chat before the line ends. */
   partial(text: string, turn?: number): void {
     if (this.cancelled || this.ended) return;
@@ -351,9 +356,10 @@ export class Turn {
   /**
    * A new message from this person just came to the lens: his reply to it, through the same path as a reply left to him, when the
    * chat or the talk holds one. Nobody asked, so only `replying`, `words`, a look's step and the draft (with `arrived`) go out: with
-   * nothing to suggest, or when the writer fails, nothing more, and a dismiss closes what of it reached the lens.
+   * nothing to suggest, or when the writer fails, nothing more, and a dismiss closes what of it reached the lens. message: the one
+   * on the lens, which the reply answers whatever else it does; the newest of theirs in the chat when left out.
    */
-  async arrival(person: InboxPerson): Promise<TurnEnd> {
+  async arrival(person: InboxPerson, message?: InboxMessage): Promise<TurnEnd> {
     this.ended = true;
     this.unasked = true;
     const end = await this.guard(async () => {
@@ -362,8 +368,14 @@ export class Turn {
       this.verb = 'tell';
       this.current = person;
       const read = await this.deps.inbox.messages(person.chat, WRITER_READ);
-      this.arrivedMessage = read.find((m) => !m.mine) ?? null;   // read newest first: the message that just came
-      return this.suggest(person, read);
+      if (message === undefined) {
+        this.arrivedMessage = read.find((m) => !m.mine) ?? null;   // read newest first: the message that just came
+        return this.suggest(person, read);
+      }
+      // The message on the lens, by its id, whatever came after it: a read that does not hold it yet gets it.
+      const held = holding(read, message);
+      this.arrivedMessage = held.message;
+      return this.suggest(person, held.read);
     });
     this.last = end;
     // It ended with no draft after something of it reached the lens (a look that found nothing, or a failed write): it is
