@@ -118,9 +118,9 @@ const THREAD_AFTER = 1;
 const BUBBLE_MAX = 280;
 export const CONFIRM_MS = 5_000;     // confirm's answer later than this is Leave: a slow minute of the large model made 2.5 s miss sends.
 // While the draft that waits may be sent or dropped by voice, a line the judge reads as a change at this or over goes to confirm as a
-// send or a drop does, and confirm may say Change.: "Make it twenty." with the talk in front of the judge reads 0.37 to 0.39, under
-// the change's own bar.
-export const EDIT_SCREEN = 0.3;
+// send or a drop does, and confirm may say Change.: "Make it twenty." just after the line that wrote the draft reads 0.30 to 0.40
+// in a session, under the change's own bar and often under the send's screen too.
+export const EDIT_SCREEN = 0.2;
 
 /** A turn was cancelled: unwinds the work without an event. */
 class Cancelled extends Error {}

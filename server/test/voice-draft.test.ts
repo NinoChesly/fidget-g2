@@ -68,7 +68,7 @@ describe('a change confirm reads: "Make it twenty."', () => {
   });
 
   it('the screen is a bar on the judge\'s score, not on the words: the same words read lower stay dark, any words read as a change go', async () => {
-    for (const [line, edits, asked] of [['Make it twenty.', 0.2, 0], ['Hmm, twenty would be nicer, I think.', 0.31, 1]] as const) {
+    for (const [line, edits, asked] of [['Make it twenty.', EDIT_SCREEN - 0.05, 0], ['Hmm, twenty would be nicer, I think.', EDIT_SCREEN + 0.01, 1]] as const) {
       const { deps, writer } = turnRig({ judge: { ...TWENTY, edits }, writes: [{ words: ['Leave.'] }] });
       await new Turn(deps, start({ around: await waitsFor() })).final(line);
       expect(confirms(writer), line).toHaveLength(asked);
