@@ -168,6 +168,12 @@ const CHANGE_RULE = [
   'Only "say ... instead", or a whole new message, replaces it.',
 ].join(' ');
 
+// The message under the tap is the one a summary leads with: the writer names it, by its number, on a line the lens never sees.
+const FROM_LEAD = [
+  'Start with one line that names, by its number, the message the first thing you say is taken from, as in: from: 4. Only when you reply Not found., write: from: none.',
+  'That line is never shown. Then write the answer on the next line.',
+].join(' ');
+
 const SUMMARY_SYSTEM = [
   'You tell the wearer of smart glasses what is new with one person, from their latest messages. Your answer is shown on a small lens.',
   'Lead with the one thing that matters most, then the rest if it fits, in at most 16 words in all.',
@@ -178,23 +184,29 @@ const SUMMARY_SYSTEM = [
   'Say what the person wrote, plans or asks, by their first name. Leave out greetings and small talk when there is more.',
   'Use only the quoted messages. Do not guess and do not add anything they do not say.',
   'When there are no messages, reply exactly: Not found.',
+  FROM_LEAD,
   NO_OFFERS,
   QUOTE_RULE,
-  'Reply with the answer only.',
+  'Reply with the from line and the answer only.',
 ].join('\n');
+
+// The chat under the tap is the one an answer about the inbox leads with: the writer names it, by its number, on a line the lens never
+// sees. Asked for after the answer: asked for first, it led the writer to answer about that one chat alone.
+const FROM_CHAT = 'After the answer, write one more line that names, by its number, the chat of the person the answer names first, as in: from: 2, or from: none when it names nobody. That line is never shown.';
 
 const INBOX_SYSTEM = [
   'You answer a question the wearer of smart glasses asked about their inbox as a whole. Your answer is shown on a small lens.',
   'Lead with the one that matters most, in at most 16 words in all.',
   FULL_SENTENCES,
   OLDER_PLANS,
-  'The chats come with the most recent first. Unread is how many of the other person\'s messages the wearer has not read or answered yet.',
+  'The chats come numbered, with the most recent first. Unread is how many of the other person\'s messages the wearer has not read or answered yet.',
   'The first chat is the conversation the wearer last had, whoever wrote last: that is who they last talked to.',
   'Name people by their first names. Use only the chats given. Do not guess and do not add anything they do not say.',
   'Never reply "Not found.": when nothing fits the question, say so in plain words, such as: Nobody has written today.',
+  FROM_CHAT,
   NO_OFFERS,
   QUOTE_RULE,
-  'Reply with the answer only.',
+  'Reply with the answer and then the from line, only.',
 ].join('\n');
 
 const GIST_SYSTEM = [
@@ -396,6 +408,11 @@ function today(at: string, zone: string): string {
   return `${part('weekday')} ${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')} (${shown})`;
 }
 
+/** For a promise in a message: whether it is with the other person of that message is the writer's own reading, on its who: line. */
+function withThem(job: Extract<WriteJob, { kind: 'pledge' }>): string[] {
+  return job.from === 'talk' || job.to === null ? [] : [`When the promise is with ${quoted(job.to)} themselves, write who: them, whatever the message calls them.`];
+}
+
 function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): string {
   const head = job.from === 'sent' ? `In a message the wearer sent to ${quoted(job.to ?? '')}:`
     : job.from === 'message' ? `In a message ${quoted(job.to ?? '')} sent to the wearer:`
@@ -407,6 +424,7 @@ function pledgeUser(job: Extract<WriteJob, { kind: 'pledge' }>, zone: string): s
   return [
     `${head} ${quoted(job.said)}`,
     ...answers,
+    ...withThem(job),
     ...talk,
     ...chat,
     ...(heardOther ? ['', OTHER_VOICE] : []),
@@ -586,8 +604,8 @@ export function userFor(job: WriteJob, zone: string): string {
       ...overheardLine(job),
       `It is now ${when(job.now, zone)}.`,
       '',
-      `The latest messages from the chat with ${quoted(job.who)} on ${job.network}, oldest first:`,
-      lines(job.messages, zone),
+      `The latest messages from the chat with ${quoted(job.who)} on ${job.network}, oldest first, numbered:`,
+      numbered(job.messages, zone),
     ].join('\n');
   }
   if (job.kind === 'inbox') {
@@ -597,8 +615,8 @@ export function userFor(job: WriteJob, zone: string): string {
       `It is now ${when(job.now, zone)}.`,
       '',
       ...overheardLine(job),
-      'Their most recent chats, the most recent first:',
-      job.chats.length === 0 ? '(none)' : job.chats.map((c) => chat(c, zone)).join('\n\n'),
+      'Their most recent chats, the most recent first, numbered:',
+      job.chats.length === 0 ? '(none)' : job.chats.map((c, i) => `${i + 1}. ${chat(c, zone)}`).join('\n\n'),
     ].join('\n');
   }
   if (job.kind === 'gist') {

@@ -435,7 +435,7 @@ describe('a tap on a dark lens', () => {
 
   it('asks who is waiting as a question about the whole inbox, with nothing heard, and puts the person named on the lens', async () => {
     const s = await rig({
-      lines: [{ words: ['Mia asks', 'Mia asks if you are on your way; Anna checks six tonight.'] }],
+      lines: [{ words: ['from: 1\nMia asks', 'from: 1\nMia asks if you are on your way; Anna checks six tonight.'] }],
       judge: { for_fidget: 0.97, verb: 'tell', person: 'none' },
     });
     const mark = s.events.length;

@@ -455,7 +455,7 @@ describe('what the promise writer is told', () => {
       ...job, voice: 'other', from: 'message', said: 'Sure, will do » tonight!', answers: undefined,
       chat: [{ from: 'You', text: 'Can you send me the recipe?', at: '2026-11-24T10:00:00Z', mine: true }, { from: 'Kim Berg', text: 'Which one?', at: '2026-11-24T10:05:00Z', mine: false }],
     }, 'UTC');
-    expect(came).toContain('In a message «Kim Berg» sent to the wearer: «Sure, will do " tonight!»\n\nThe chat just before it, oldest first:\n- The wearer, Tue, 24 Nov 2026, 10:00: «Can you send me the recipe?»\n- «Kim Berg», Tue, 24 Nov 2026, 10:05: «Which one?»');
+    expect(came).toContain('In a message «Kim Berg» sent to the wearer: «Sure, will do " tonight!»\nWhen the promise is with «Kim Berg» themselves, write who: them, whatever the message calls them.\n\nThe chat just before it, oldest first:\n- The wearer, Tue, 24 Nov 2026, 10:00: «Can you send me the recipe?»\n- «Kim Berg», Tue, 24 Nov 2026, 10:05: «Which one?»');
     const heard = userFor({ ...job, from: 'talk', to: null, answers: undefined }, 'UTC');
     expect(heard).not.toContain('It answers');
     expect(heard).not.toContain('The chat just before it');

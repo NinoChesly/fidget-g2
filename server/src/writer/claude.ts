@@ -8,7 +8,10 @@ import { LOOK_TOOL, clean, systemFor, userFor, type WriteJob } from './prompts';
  */
 export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' | 'skipped' | 'empty' };
 
-/** A line the lens never sees, at the head of an answer: which of their messages a draft answers, what it took from a look, the message an answer came from. */
+/**
+ * A line the lens never sees, at the head of an answer: which of their messages a draft answers, what it took from a look, the
+ * message an answer came from or leads with (for the inbox, the chat).
+ */
 export type HeadKey = 'answers' | 'uses' | 'from';
 
 export interface WriteHooks {
@@ -171,8 +174,11 @@ type Outcome =
 
 // ---- the lines the lens never sees, and the looks ----
 
-/** The kinds whose answer carries head lines: a message to send and a reply (answers, uses), an answer about one chat (from). */
-const HEADED = new Set<WriteJob['kind']>(['tell', 'reply', 'ask']);
+/**
+ * The kinds whose answer carries head lines: a message to send and a reply (answers, uses), an answer about one chat, what is new
+ * with one person and an answer about the inbox (from: the message or the chat the answer comes from, or leads with).
+ */
+const HEADED = new Set<WriteJob['kind']>(['tell', 'reply', 'ask', 'summary', 'inbox']);
 /** The kinds that may look in another chat. */
 const LOOKING = new Set<WriteJob['kind']>(['tell', 'reply']);
 export const MAX_LOOKS = 2;

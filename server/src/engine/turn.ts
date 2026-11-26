@@ -219,13 +219,6 @@ function heardNames(line: string, names: string[]): string[][] {
   return [...new Set(capitalWords(line))].map((w) => [w]);
 }
 
-/** Whether a word is in a text as a whole word, in any letter case. */
-function holdsWord(text: string, word: string): boolean {
-  if (!word) return false;
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
-}
-
 function newestFirst(people: InboxPerson[]): InboxPerson[] {
   return [...people].sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
 }
@@ -363,7 +356,7 @@ export class Turn {
   private best: { m: InboxMessage; network: string }[] = [];    // each look's best hit, in case he does not say what he took
   private uses: number[] | null = null;                    // what the draft took from his looks, as he says it; null when he did not say
   private looks = 0;                                       // the looks of this message
-  private from: number | null = null;                      // the message an answer about one chat came from, as its writer says
+  private from: number | null = null;                      // the message an answer about one chat came from or leads with, or the chat an answer about the inbox leads with, as its writer says
   private suggesting = false;                              // he proposes the words: the wearer did not say them
   private openReply = 0;                                   // the judge's reading that the line asks him to reply and leaves the words to him
   private unasked = false;                                 // his reply to a new message that just came: nobody asked, so only its draft goes out
@@ -798,10 +791,12 @@ export class Turn {
     // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox.
     if (this.about === 'summary' && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
     if (this.about === 'inbox') return this.inbox();
-    // About promises, unless it names someone the open promises do not hold: then their messages say ("How much do I owe Sophia?").
+    // About promises, answered from them, unless the judge picked someone none of the open promises is with: then their messages
+    // say ("How much do I owe Sophia?"). A line the judge reads as meaning nobody the inbox has goes to the promises, which also hold
+    // people the inbox does not have ("What does Alex owe me?").
     if (this.about === 'promises') {
-      const held = (p: Pledge) => (person !== null && p.person?.chat === person.chat) || (p.name !== null && holdsWord(this.asked, firstName(p.name)));
-      if (!named || (this.deps.pledges?.() ?? []).some(held)) return this.promises();
+      const pick = chosen ?? this.picked;
+      if (pick === null || (this.deps.pledges?.() ?? []).some((p) => p.person?.chat === pick.chat)) return this.promises();
       this.about = 'fact';
     }
     if (!person) {
@@ -1112,6 +1107,7 @@ export class Turn {
     }
 
     this.emit({ t: 'step', step: 'writing' });
+    this.from = null;
     const result = await this.write({
       kind: 'inbox', question: this.asked, now: this.deps.now().toISOString(),
       chats: chats.map(({ person, read }) => ({
@@ -1119,10 +1115,12 @@ export class Turn {
       })),
       ...this.beforeJob(),
       ...this.skipJob(),
-    });
+    }, this.fromHooks());
     if (!result.ok) return this.failed(result.why, null);
 
-    const { person, read } = chats.find((c) => holdsWord(result.text, firstName(c.person.name))) ?? chats[0];
+    // Under the tap: the chat the answer leads with, as its writer names it by its number; when it names none, the most recent.
+    // Their newest message there, or the wearer's when the wearer wrote all of it.
+    const { person, read } = (this.from !== null ? chats[this.from - 1] : undefined) ?? chats[0];
     const best = read.find((m) => !m.mine) ?? read[0];
     const text = this.waiting ? this.withDue(result.text) : result.text;
     if (text !== result.text) this.emit({ t: 'words', text });
@@ -1156,15 +1154,23 @@ export class Turn {
     }
 
     this.emit({ t: 'step', step: 'writing' });
+    const messages = [...read].reverse();   // oldest first, as the writer numbers them from 1
+    this.from = null;
     const result = await this.write({
       kind: 'summary', question: this.asked, who: person.name, network: person.network, now: this.deps.now().toISOString(),
-      messages: [...read].reverse().map(prompt), ...this.skipJob(),
-    });
+      messages: messages.map(prompt), ...this.skipJob(),
+    }, this.fromHooks());
     if (!result.ok) return this.failed(result.why, person);
 
-    const best = read.find((m) => !m.mine) ?? read[0];
+    // Under the tap: the message the answer leads with, as its writer names it; when it names none, their newest.
+    const best = (this.from !== null ? messages[this.from - 1] : undefined) ?? read.find((m) => !m.mine) ?? read[0];
     this.answer(result.text, this.personEvent(person), sourceOf(best, person.network, read), 'person', person);
     return { kind: 'answer', person };
+  }
+
+  /** For a writer that names, on its from: line, the message or the chat its answer comes from or leads with: that number only. */
+  private fromHooks(): WriteHooks {
+    return { head: (key, value) => { if (key === 'from') this.from = headNumbers(value)[0] ?? null; } };
   }
 
   private async tell(person: InboxPerson): Promise<TurnEnd> {
