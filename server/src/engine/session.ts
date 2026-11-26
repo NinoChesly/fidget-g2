@@ -746,17 +746,25 @@ export class Session {
     return true;
   }
 
+  /**
+   * The same line for the next of the namesakes. The draft that waits is put by meanwhile, and comes back, with its minute, when
+   * the next chat gives no draft of its own: a swipe never loses it. A line or a drop that stops the turn meanwhile lets it go.
+   */
   private async other(): Promise<void> {
     const turn = this.last;
     if (!turn || this.running.has(turn) || this.isPending(turn) || this.dead.has(turn)) return;
     const stash = this.draft;
-    if (stash) this.deps.clearTimer(stash.timer);
+    const shown = stash ? turn.shownDraft(stash.id) : null;
+    if (stash) this.untimer(stash.timer);
     this.draft = null;
     this.running.add(turn);
     const end = await turn.other();
     this.running.delete(turn);
-    if (stash && end.kind === 'draft' && end.id === stash.id) {
-      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at);
+    if (stash && (end.kind !== 'draft' || end.id === stash.id)) {
+      if (!this.dead.has(turn) && !this.closed) {
+        if (end.kind !== 'draft') this.emit(shown ?? { t: 'draft', id: stash.id, person: toPerson(stash.person, 0), text: stash.text });
+        this.keepDraft(stash.id, stash.person, stash.text, stash.at);
+      }
       this.calm();
       return;
     }

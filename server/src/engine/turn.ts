@@ -22,6 +22,7 @@ import type { LiveNow } from '../live/live';
 
 /** The judge's scores for a line judged whole, for the bench. */
 export type Scores = Omit<Extract<ServerEvent, { t: 'judged' }>, 't'>;
+type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 
 export interface TurnDeps {
   inbox: Inbox; jev: Jev; writer: Writer; emit: (e: ServerEvent) => void; now: () => Date; zone: string; names: string[]; newId: () => string;
@@ -276,6 +277,7 @@ export class Turn {
   private suggesting = false;                              // he proposes the words: the wearer did not say them
   private openReply = 0;                                   // the judge's reading that the line asks him to reply and leaves the words to him
   private unasked = false;                                 // his reply to a new message that just came: nobody asked, so only its draft goes out
+  private drafted: DraftEvent | null = null;               // the last draft this turn put on the lens
   private liveNow: LiveNow | null = null;                  // live-answers: what he knew of the here and now when the line was judged
 
   readonly voice: Voice;                                   // whose voice the line is in
@@ -1049,11 +1051,18 @@ export class Turn {
   private draftEvent(id: string, person: InboxPerson, text: string): ServerEvent {
     this.withArrived();
     const uses = this.usedOnDraft();
-    return {
+    const e: DraftEvent = {
       t: 'draft', id, person: this.personEvent(person), text,
       ...(this.answering ? { answers: this.answering } : {}), ...(this.answering && this.more.length > 0 ? { more: this.more } : {}),
       ...(this.suggesting ? { suggested: true as const } : {}), ...(uses.length > 0 ? { uses } : {}),
     };
+    this.drafted = e;
+    return e;
+  }
+
+  /** The draft this turn last put on the lens, when it is that one: as the lens needs it to show it again. */
+  shownDraft(id: string): DraftEvent | null {
+    return this.drafted?.id === id ? this.drafted : null;
   }
 
   /** What a promise resolves to, or null when it takes longer than ms; its failure counts only while it is waited for. */
