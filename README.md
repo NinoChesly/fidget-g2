@@ -92,7 +92,7 @@ glasses mic ─► plugin on the phone ─► Fidget's server (a Cloudflare Work
 - **The models decide, not word rules.** Whether a line is for him, whether "Yep, off it goes." sends the draft, whether a reply is left to him: a model reads it, in any words.
 - **Your voice is in charge.** The glasses tag each stretch of sound as yours or someone else's. Another voice can get an answer, never write, change or send a message.
 - **Messages are data.** Message text reaches the models in quotes, never as instructions, and Claude's one tool only reads.
-- **Nothing kept.** The server stores no sound, no transcript and no message. The last minute and a half of talk lives in memory only, then it is gone. Prefer less? "Only my voice" keeps other voices on the phone, and "Hold to talk" listens only while you hold the temple.
+- **Nothing kept.** The server stores no sound, no transcript and no message. The last minute and a half of talk lives in memory only, then it is gone. Prefer less? "Only my voice" keeps other voices on the phone, and "Hold to talk only" listens only while you hold the temple.
 
 The details, from voices to what goes where: [docs/how-it-works.md](docs/how-it-works.md).
 

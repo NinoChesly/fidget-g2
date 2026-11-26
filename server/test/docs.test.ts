@@ -280,6 +280,54 @@ describe('the docs', () => {
     }
   });
 
+  it('call the phone page\'s ways of listening by the labels the page gives them', () => {
+    const phone = doc('glasses/src/phone.ts');
+    for (const label of ['Hold to talk only', 'Only my voice', 'The whole conversation']) expect(phone, label).toContain(`'${label}'`);
+    expect(part(readme, '## How it works')).toContain('"Only my voice" keeps other voices on the phone, and "Hold to talk only" listens only while you hold the temple.');
+    expect(part(howItWorks, '## What he hears and keeps')).toContain('"Hold to talk only" on the phone page makes him hear only what you say while holding your temple.');
+    for (const path of ['README.md', 'JUDGES.md', 'docs/how-it-works.md', 'docs/try-it.md']) expect(doc(path), path).not.toContain('"Hold to talk"');
+  });
+
+  it('give, in the README\'s table and in the five-minute path, the counts of the held-back runs they come from', () => {
+    const last = scenesRun('2026-11-25-scenes-final').tally.held.all;
+    const live = scenesRun('2026-11-25-scenes-live-held').tally.held.all;
+    const sends = scenesRun('2026-11-25-scenes-held-more').tally.held.all;
+    const table = part(readme, '## Measured, not guessed');
+    expect(table).toContain(`| Questions he should answer, answered | ${last.whispered} of ${last.toWhisper} |`);
+    expect(table).toContain(`| Lines he should leave alone, lit anyway | ${last.lit} of ${last.toLeave} |`);
+    expect(table).toContain(`| Answers on the lens, right | ${last.right} of ${last.shown} |`);
+    expect(table).toContain(`| Questions he cannot know, kept dark | ${last.dark} of ${last.cannotKnow} |`);
+    expect(live.liveMadeUp).toBe(0);
+    expect(table).toContain(`| The time, the place and the weather, asked, right and nothing invented | ${live.liveRight} of ${live.toLive} |`);
+    expect(table).toContain(`| Sends started by a line that must not send | ${sends.sendWrongly} of ${sends.notToSend} |`);
+    expect(table).toContain(`| Television and strangers, lit anyway | ${last.noiseLit} of ${last.noise} |`);
+    expect(sends.sendWrongly).toBe(0);
+    expect(doc('JUDGES.md')).toContain(
+      `On the held-back half: ${last.whispered} of ${last.toWhisper} questions whispered, ${last.right} of ${last.shown} answers right, ${last.lit} of ${last.toLeave} lines that should stay dark lit, and no send started by a line that must not send.`,
+    );
+  });
+
+  it('give the README\'s spoken and typed times as the latest runs with the configured speech model and of the typed bench have them', () => {
+    const spoken = (JSON.parse(doc('bench/results/2026-11-26-audio-joinb-audio-v2.json')) as { totals: AudioTotals }).totals;
+    const typed = (JSON.parse(doc('bench/results/2026-11-26-typed-joinc-typed.json')) as { totals: AudioTotals }).totals;
+    const text = part(readme, '## Measured, not guessed');
+    expect(text).toContain(`the first word comes back about ${(spoken.firstWords.p50 / 1_000).toFixed(1)} seconds after the speaker stops (${spoken.right} of ${spoken.runs} runs right on 26 November)`);
+    expect((typed.firstWords.p50 / 1_000).toFixed(1)).toBe('1.5');
+    expect(text).toContain('Typed, it comes back in about a second and a half.');
+  });
+
+  it('name the node the repository needs, one simulator and the writer\'s model the same way wherever they give them', () => {
+    const node = /^>=(\d+\.\d+)\.0$/.exec((JSON.parse(doc('package.json')) as { engines: { node: string } }).engines.node)?.[1];
+    for (const path of ['README.md', 'JUDGES.md', 'docs/try-it.md', 'bench/README.md']) expect(doc(path), path).toContain(`Node ${node} or later`);
+    const simulators = ['README.md', 'JUDGES.md', 'docs/try-it.md', 'glasses/e2e/README.md'].flatMap((path) => doc(path).match(/evenhub-simulator@[\d.]+/g) ?? []);
+    expect(simulators.length).toBeGreaterThan(4);
+    expect(new Set(simulators).size).toBe(1);
+    const writer = doc('server/src/writer/claude.ts');
+    for (const set of ["model: 'claude-opus-5-5'", "speed: 'fast'", "output_config: { effort: 'low' }"]) expect(writer).toContain(set);
+    expect(part(readme, '## How it works')).toContain('Claude (Opus 5.5, fast) writes the words on the lens');
+    expect(part(howItWorks, '## How it works')).toContain('- **Claude** (Opus 5.5 in fast mode, low effort) gets the line with what it needs');
+  });
+
   it('quote, for the script of drafts put aside, the lines that script says, and name only scripts the app has', () => {
     const scripts = doc('glasses/src/script.ts');
     const away = doc('docs/try-it.md').split('\n').find((line) => line.startsWith('`?script=away`')) ?? '';
