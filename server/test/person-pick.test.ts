@@ -537,6 +537,37 @@ describe('a message meant for two people: after the send, the same words for the
     expect(t.events.at(-1)).toEqual({ t: 'sendit', id: leo.id });
   });
 
+  it('a change of the draft before its send keeps the offer: the words as changed and sent come for Leo', async () => {
+    const TEN = "I'm running ten minutes late.";
+    const script: SessionScript = { ...TWO, lines: [{ words: [`answers: none\n${LATE}`] }, { words: [`answers: none\n${TEN}`] }] };
+    const t = await session(script);
+    await t.s.onText(say("Tell Jonas and Leo I'm running late."));
+    const [jonas] = drafts(t.events);
+    script.judge = { for_fidget: 0.97, verb: 'tell', person: 'none', edits: 0.9 };
+    await t.s.onText(say('Make it ten minutes late.'));
+    const changed = drafts(t.events).at(-1)!;
+    expect(changed).toMatchObject({ person: { chat: 's_jonas' }, text: TEN });
+    expect(changed.id).not.toBe(jonas.id);
+    await t.s.onText(sendDraft(changed.id));
+    expect(t.events.at(-1)).toMatchObject({ t: 'sent', id: changed.id });
+    await t.clock.advance(2_500);
+    expect(drafts(t.events).at(-1)).toMatchObject({ person: { chat: 's_leo', others: 0 }, text: TEN });
+    expect(t.alsoAsked).toHaveLength(1);
+  });
+
+  it('a new message in the draft\'s place lets the offer go', async () => {
+    const script: SessionScript = { ...TWO, lines: [{ words: [`answers: none\n${LATE}`] }, { words: ["answers: none\nI'm on my way."] }] };
+    const t = await session(script);
+    await t.s.onText(say("Tell Jonas and Leo I'm running late."));
+    script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
+    await t.s.onText(say("Tell Mia I'm on my way."));
+    const mia = drafts(t.events).at(-1)!;
+    expect(mia.person.chat).toBe('s_mia');
+    await t.s.onText(sendDraft(mia.id));
+    await t.clock.advance(10_000);
+    expect(drafts(t.events).map((d) => d.person.chat)).toEqual(['s_jonas', 's_mia']);
+  });
+
   it('a dropped draft, or a line that takes the lens during the sent card, brings no offer', async () => {
     const dropped = await session(TWO);
     await dropped.s.onText(say("Tell Jonas and Leo I'm running late."));

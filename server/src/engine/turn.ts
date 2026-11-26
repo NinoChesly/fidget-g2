@@ -313,6 +313,11 @@ export class Turn {
     return this.verb === 'tell' || this.changing !== null;
   }
 
+  /** The line changes the draft that waited: its draft is that one, written again with the change, or as it was. */
+  get changed(): boolean {
+    return this.changing !== null;
+  }
+
   /** The line became a whisper. */
   get quiet(): boolean {
     return this.whispering;

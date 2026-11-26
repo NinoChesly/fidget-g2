@@ -117,7 +117,8 @@ export class Session {
   private readonly tookOver = new WeakSet<Turn>();
   private draft: Waiting | null = null;
   // Whom else the line of a draft has its words go to, by the draft's id; after its send, those words, offered to them as a new draft.
-  private also: { id: string; who: Promise<InboxPerson | null> } | null = null;
+  // heir: the line that took the lens from that draft; when it changes the draft, its own draft keeps them.
+  private also: { id: string; who: Promise<InboxPerson | null>; heir?: Turn } | null = null;
   private offering: { person: InboxPerson; text: string; at: number } | null = null;
   private sending = 0;
   private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
@@ -642,6 +643,7 @@ export class Session {
       this.kill(t);
       this.running.delete(t);
     }
+    if (this.also !== null && this.also.id === this.draft?.id) this.also = { ...this.also, heir: turn };
     this.forgetDraft();
     this.last = turn;
   }
@@ -781,12 +783,15 @@ export class Session {
   private ended(turn: Turn, end: TurnEnd): void {
     if (this.dead.has(turn) || this.closed) return;
     switch (end.kind) {
-      case 'draft':
+      case 'draft': {
         this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime());
         this.drafted = this.heardBy.get(turn) ?? null;
-        this.also = end.also ? { id: end.id, who: end.also } : null;
+        // A change of the draft that waited keeps whom else its words go to.
+        const kept = this.also !== null && this.also.heir === turn && turn.changed ? this.also.who : null;
+        this.also = end.also ? { id: end.id, who: end.also } : kept ? { id: end.id, who: kept } : null;
         this.see(end.person);
         break;
+      }
       case 'answer': {
         if (end.person) this.see(end.person);
         this.show(turn.quiet ? 'whisper' : 'answer', [turn.answered?.answer ?? '']);
