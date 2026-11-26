@@ -826,6 +826,7 @@ export class Session {
         if (id !== undefined && this.draft?.id === id && this.sendable(turn) === true) {
           this.sentByVoice = { id, at: this.deps.now().getTime() };
           this.emit({ t: 'sendit', id });
+          this.timer(() => this.calm(), SENDIT_HOLD_MS);   // with no send by then, a new message held for it may come
         }
         break;
       }
@@ -1060,12 +1061,27 @@ export class Session {
    * While a finger is held, a line is still coming in or is worked on, a draft waits or a send is out, a new message
    * waits; off the record too, since nothing would hear an answer.
    */
-  private busy(): boolean {
+  private busy(but: Suggesting | null = null): boolean {
     // A line of the wearer's that is still coming in counts from its first word. Another voice's counts only once it has taken over,
-    // or the talk around the wearer would keep every new message waiting.
+    // or the talk around the wearer would keep every new message waiting. With `but`, the reply he suggests, still written or
+    // waiting, does not count.
     const theirs = this.stretches.other.pending;
+    const running = [...this.running].some((t) => t !== but?.turn);
+    const draft = this.draft !== null && !(but !== null && but.id !== null && this.draft.id === but.id);
     return this.holding || this.holdTail !== null || this.stretches.self.pending !== null || (theirs !== null && this.tookOver.has(theirs))
-      || this.running.size > 0 || this.draft !== null || this.sending > 0 || this.offRecord;
+      || running || draft || this.sending > 0 || this.offRecord;
+  }
+
+  /**
+   * Whether a new message of this chat takes the place of the reply he suggests for its last one: while that reply is still written,
+   * or waits untouched (no send out, not just sent by voice), and nothing else of the wearer's is going on.
+   */
+  private replaces(chat: string): boolean {
+    const s = this.suggestion;
+    if (s === null || s.person.chat !== chat || this.sending > 0) return false;
+    const voiced = this.sentByVoice !== null && this.sentByVoice.id === s.id && this.deps.now().getTime() - this.sentByVoice.at < SENDIT_HOLD_MS;
+    if (s.id !== null && (this.draft?.id !== s.id || voiced)) return false;
+    return !this.busy(s);
   }
 
   /** Whether the card that ended the last thing still stands; if so, the next new message is asked for once it has had its time. */
@@ -1093,8 +1109,13 @@ export class Session {
 
   /** Brings the new message that waits longest to the lens, with its gist, once nothing is going on. */
   private async nextArrival(): Promise<void> {
-    if (this.arriving || this.closed || this.busy() || this.resting()) return;
-    const a = this.arrivals.values().next().value;
+    if (this.arriving || this.closed) return;
+    // A newer message in the chat of the reply he suggests comes first, before that reply's card has had its time: it replaces the
+    // reply, which no longer answers what she wrote last.
+    const s = this.suggestion;
+    const newer = s !== null && this.replaces(s.person.chat) ? this.arrivals.get(s.person.chat) : undefined;
+    if (newer === undefined && (this.busy() || this.resting())) return;
+    const a = newer ?? this.arrivals.values().next().value;
     if (!a) return;
     const chat = a.person.chat;
     this.arrivals.delete(chat);
@@ -1102,7 +1123,8 @@ export class Session {
     try {
       const gist = a.gist !== undefined ? a.gist : await this.gistOf(a);
       if (this.closed || !this.isPicked(chat)) return;
-      if (this.busy()) {
+      const replacing = this.replaces(chat);
+      if (!replacing && this.busy()) {
         // Something began while the gist was written: the message goes back to the front of the line, unless a newer one came.
         if (!this.arrivals.has(chat)) {
           const rest = [...this.arrivals.values()];
@@ -1111,6 +1133,8 @@ export class Session {
         }
         return;
       }
+      // The old reply goes with no word: the new message's card takes its place on the lens, which stops any send window there.
+      if (replacing) this.dropSuggestion(true);
       this.see(a.person);
       this.show('incoming', [a.message.text, gist ?? '']);
       this.came = { person: a.person, text: a.message.text, message: a.message };

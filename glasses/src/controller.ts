@@ -175,7 +175,8 @@ export function createController(deps: ControllerDeps): Controller {
   let worn = true;
   let said = '';                        // the heard text of the latest catch
   let again = false;                    // `other` was written; the next catch shows what was said
-  let flight: { id: string; person: Person; text: string; at: number; said: string; end: Above } | null = null;
+  // The send written and its draft; taken: the server said it is sending it.
+  let flight: { id: string; person: Person; text: string; at: number; said: string; end: Above; taken: boolean } | null = null;
   let arriveCame = false;               // the script's one more new message has come: the next hello no longer asks for it
   let nowOpen = false;                  // `now` was written and its answer has not come
   let nowCaught = false;                // the `now` line's own catch has come; any catch after it is another line's
@@ -557,7 +558,7 @@ export function createController(deps: ControllerDeps): Controller {
       show({ ...d, state: 'waiting' });
       return;
     }
-    flight = { id: d.id, person: d.person, text: d.text, at: clock.now(), said, end: endOf(d) };
+    flight = { id: d.id, person: d.person, text: d.text, at: clock.now(), said, end: endOf(d), taken: false };
     show({ ...d, state: 'sending' });
   }
 
@@ -1114,6 +1115,11 @@ export function createController(deps: ControllerDeps): Controller {
         if (c.k === 'draft' && c.state === 'sending') {
           flight = null;
           show({ k: 'gone', text: c.text, why: 'dropped', person: c.person, ...endOf(c) });
+        } else if (flight !== null && !flight.taken) {
+          // A send written as a newer message of theirs took the lens was refused: its draft had gone, so nothing went.
+          const f = flight;
+          flight = null;
+          keepTrail('dropped', f.said, f.person, `Not sent to ${firstName(f.person.name)}: ${f.text}`);
         }
         return;
       case 'declined':
@@ -1237,6 +1243,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'notfound':
         return show(e.name === undefined ? { k: 'notfound', person: e.person, heard: said } : { k: 'notfound', person: e.person, name: e.name, heard: said });
       case 'sending':
+        if (flight !== null && flight.id === e.id) flight.taken = true;
         return;
       case 'sent':
         return sent(e);

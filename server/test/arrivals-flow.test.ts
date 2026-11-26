@@ -378,3 +378,88 @@ describe('the lens\'s word that it never showed a reply, on the wire', () => {
     }
   });
 });
+
+describe('a newer message in the chat of the reply he suggests replaces it', () => {
+  const LATER = 'Actually wait, I can only make it at seven now, is that ok?';
+  const FRESH = 'Seven works, see you then!';
+  const MIA_AGAIN = { chat: 's_mia', text: LATER, afterMs: 25_000 };
+  const order = (events: ServerEvent[]) => events.filter((e) => ['incoming', 'draft', 'sending', 'sent', 'dismiss'].includes(e.t))
+    .map((e) => (e.t === 'incoming' ? `incoming: ${e.message.text.slice(0, 12)}` : e.t === 'draft' ? `draft ${e.id}: ${e.text.slice(0, 12)}` : e.t));
+
+  it('while it waits untouched: her newer message takes the card at once, the old reply goes, and a fresh one is written from both', async () => {
+    const s = await rig({ hello: { arrive: MIA_AGAIN }, lines: { reply: [{ words: [WRITTEN] }, { words: [`answers: 12\n${FRESH}`] }] } });
+    await s.clock.advance(25_000);
+    await flush();
+    expect(order(s.events)).toEqual([`incoming: ${ARRIVAL.slice(0, 12)}`, `draft d1: ${REPLY.slice(0, 12)}`, `incoming: ${LATER.slice(0, 12)}`, `draft d2: ${FRESH.slice(0, 12)}`]);
+    // the fresh reply's writer read the chat with both of her messages, and it answers the newer one
+    const read = JSON.stringify(s.calls('reply')[1].params.messages);
+    expect(read).toContain(ARRIVAL);
+    expect(read).toContain(LATER);
+    expect(of(s.events, 'draft')[1]).toMatchObject({ arrived: true, answers: { text: LATER } });
+    // the old reply can no longer be sent; the fresh one can
+    await s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    await s.session.onText(JSON.stringify({ t: 'send', draft: 'd2' }));
+    expect(of(s.events, 'sending')).toEqual([{ t: 'sending', id: 'd2' }]);
+  });
+
+  it('while it is still written: the same, and nothing of the old one comes after', async () => {
+    const s = await rig({ hello: { arrive: MIA_AGAIN }, lines: { reply: [{ words: [WRITTEN], hold: true }, { words: [`answers: 12\n${FRESH}`] }] } });
+    await s.clock.advance(25_000);
+    await flush();
+    s.anthropic.release();
+    await flush();
+    expect(order(s.events)).toEqual([`incoming: ${ARRIVAL.slice(0, 12)}`, `incoming: ${LATER.slice(0, 12)}`, `draft d1: ${FRESH.slice(0, 12)}`]);
+    expect(of(s.events, 'replying').map((e) => e.message.text)).toEqual([LATER]);
+  });
+
+  it('never while a send is out: her newer message comes after it, on a card of its own', async () => {
+    const queued = { status: 'queued' as const, certain: false };
+    const s = await rig({
+      hello: { arrive: MIA_AGAIN }, inbox: { deliveries: [queued, queued, queued, { status: 'sent', certain: true }] },
+      lines: { reply: [{ words: [WRITTEN] }, { words: [`answers: 12\n${FRESH}`] }] },
+    });
+    await s.clock.advance(24_500);
+    void s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+    await s.clock.advance(1_000);   // her newer message has come (25 s): the send is still out
+    expect(of(s.events, 'incoming')).toHaveLength(1);
+    await s.clock.advance(4_000);
+    expect(order(s.events).slice(0, 5)).toEqual([`incoming: ${ARRIVAL.slice(0, 12)}`, `draft d1: ${REPLY.slice(0, 12)}`, 'sending', 'sent', `incoming: ${LATER.slice(0, 12)}`]);
+  });
+
+  it('not while the wearer\'s "Send it." holds it: once its window is over with no send, her newer message replaces it', async () => {
+    const s = await rig({
+      hello: { arrive: MIA_AGAIN }, lines: { reply: [{ words: [WRITTEN] }, { words: [`answers: 12\n${FRESH}`] }], confirm: [{ words: ['Send.'] }] },
+      judge: { for_fidget: 0.9, verb: 'none', person: 'none', sends: 0.9 },
+    });
+    await s.clock.advance(24_500);
+    await s.session.onText(heard('Send it.'));
+    await flush();
+    expect(of(s.events, 'sendit')).toEqual([{ t: 'sendit', id: 'd1' }]);
+    await s.clock.advance(1_000);   // her newer message has come (25 s): the lens's two seconds may be running
+    expect(of(s.events, 'incoming')).toHaveLength(1);
+    await s.clock.advance(2_600);   // no send came: the window was stopped
+    expect(order(s.events).slice(-2)).toEqual([`incoming: ${LATER.slice(0, 12)}`, `draft d2: ${FRESH.slice(0, 12)}`]);
+  });
+
+  it('not while a line of the wearer\'s is worked on: once it ends, her newer message comes', async () => {
+    const s = await rig({
+      hello: { arrive: MIA_AGAIN }, lines: { reply: [{ words: [WRITTEN] }, { words: [`answers: 12\n${FRESH}`] }] },
+      judge: CHITCHAT, holdLine: 'think about it',
+    });
+    await s.clock.advance(24_500);
+    void s.session.onText(heard('Let me think about it for a second.'));
+    await s.clock.advance(1_500);
+    expect(of(s.events, 'incoming')).toHaveLength(1);
+    s.fetch.release();
+    await flush();
+    await s.clock.advance(100);
+    expect(order(s.events).slice(-2)).toEqual([`incoming: ${LATER.slice(0, 12)}`, `draft d2: ${FRESH.slice(0, 12)}`]);
+  });
+
+  it('a message of another chat leaves it waiting, as before', async () => {
+    const s = await rig({ hello: { arrive: { chat: 's_leo', text: 'Are you still up for squash at five?', afterMs: 25_000 } }, lines: { reply: [{ words: [WRITTEN] }] } });
+    await s.clock.advance(30_000);
+    expect(order(s.events)).toEqual([`incoming: ${ARRIVAL.slice(0, 12)}`, `draft d1: ${REPLY.slice(0, 12)}`]);
+  });
+});

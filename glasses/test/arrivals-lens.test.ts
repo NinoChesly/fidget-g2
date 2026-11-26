@@ -24,8 +24,12 @@ function harness() {
   const written: ClientMessage[] = [];
   const store = new Map<string, string>();
   const phones: PhoneState[] = [];
-  const c = createController({
-    set: (card) => cards.push(card),
+  // The lens shows a send window's line at once: its two seconds run from there.
+  const c: ReturnType<typeof createController> = createController({
+    set: (card) => {
+      cards.push(card);
+      if (card.k === 'draft' && card.state === 'window') c.shown();
+    },
     settled: () => true,
     redraw: () => {},
     restyle: () => {},
@@ -255,5 +259,55 @@ describe('a reply he suggests that the lens never shows', () => {
     h.c.event({ t: 'incoming', person: leo, message: LEO_MSG, gist: null });
     h.c.event({ t: 'draft', id: 'd1', person: mia, text: SUGGESTION });
     expect(h.written.filter((m) => m.t === 'unseen')).toEqual([]);
+  });
+});
+
+const LATER: Bubble = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:29:00Z', text: 'Actually wait, I can only make it at seven now, is that ok?' };
+const PROMISE = { id: 'p1', text: 'Mia sends the photos.', mine: false, name: 'Mia', person: mia, due: '1970-01-01T00:00:00Z', at: '1970-01-01T00:00:00Z', from: 'message' as const };
+
+describe('her newer message in place of the reply he suggested', () => {
+  it('takes the card, and a send window running on the old reply stops: nothing is sent', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event(ARRIVED);
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'window' });
+    h.clock.advance(1_000);
+    h.c.event({ t: 'incoming', person: mia, message: LATER, gist: null });
+    expect(h.card()).toMatchObject({ k: 'incoming', message: LATER });
+    h.clock.advance(70_000);
+    expect(h.sends()).toEqual([]);
+  });
+
+  it('a send written just before it came, and refused for that, is not left as on its way: today says it was not sent, and a due promise can come', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event(ARRIVED);
+    h.c.input({ t: 'tap' });
+    h.clock.advance(2_000);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+    h.c.event({ t: 'incoming', person: mia, message: LATER, gist: null });
+    h.c.event({ t: 'dismiss', why: 'dropped' });
+    expect(h.card()).toMatchObject({ k: 'incoming', message: LATER });
+    expect(h.trail()[0]).toMatchObject({ kind: 'dropped', text: `Not sent to Mia: ${SUGGESTION}` });
+    // nothing is on its way any more: a promise that is due comes once the lens has been dark a while
+    h.c.input({ t: 'down' });
+    h.c.event({ t: 'pledge', pledge: PROMISE, quiet: true });
+    h.clock.advance(6_000);
+    expect(h.card()).toMatchObject({ k: 'due' });
+  });
+
+  it('a send the server took stays on its way whatever else is dropped, and its sent card comes', async () => {
+    const h = await ready();
+    h.c.event(INCOMING);
+    h.c.event(ARRIVED);
+    h.c.input({ t: 'tap' });
+    h.clock.advance(2_000);
+    h.c.event({ t: 'sending', id: 'd1' });
+    h.c.event({ t: 'incoming', person: mia, message: LATER, gist: null });
+    h.c.event({ t: 'dismiss', why: 'dropped' });
+    expect(h.trail().map((e) => e.kind)).not.toContain('dropped');
+    h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T14:30:00Z', sample: true });
+    expect(h.card()).toMatchObject({ k: 'sent', text: SUGGESTION });
   });
 });
