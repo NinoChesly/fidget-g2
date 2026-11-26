@@ -74,8 +74,20 @@ export interface Around {
   arrival?: { person: InboxPerson; text: string } | null;
 }
 
-/** The judge's scan of messages for a question: the hits at the bar, and the best three at NEAR's floor or over, hits included. */
-interface Scanned { hits: InboxMessage[]; near: InboxMessage[] }
+/**
+ * The judge's scan of messages for a question: the hits at the bar, the best three at NEAR's floor or over (hits included), and the
+ * best hit's score (0 with none).
+ */
+interface Scanned { hits: InboxMessage[]; near: InboxMessage[]; top: number }
+/** A chat scanned for a question: whose it is, its messages as read (newest first), and the scan. */
+interface Searched extends Scanned { person: InboxPerson; read: InboxMessage[] }
+
+/** Of chats scanned for one question, the one whose best hit scores highest, the first on a tie; null when none has a hit. */
+function bestHit(chats: (Searched | null)[]): Searched | null {
+  let best: Searched | null = null;
+  for (const c of chats) if (c && c.hits.length > 0 && (best === null || c.top > best.top)) best = c;
+  return best;
+}
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
 const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null };
@@ -279,6 +291,7 @@ export class Turn {
   private openReply = 0;                                   // the judge's reading that the line asks him to reply and leaves the words to him
   private unasked = false;                                 // his reply to a new message that just came: nobody asked, so only its draft goes out
   private drafted: DraftEvent | null = null;               // the last draft this turn put on the lens
+  private undecided = false;                               // the judge could not tell which of the people the line names it means
   private liveNow: LiveNow | null = null;                  // live-answers: what he knew of the here and now when the line was judged
 
   readonly voice: Voice;                                   // whose voice the line is in
@@ -635,8 +648,9 @@ export class Turn {
       this.emit(stranger ? { t: 'notfound', person: null, name: queries[0] } : { t: 'notfound', person: null });
       return NOTHING;
     }
+    this.undecided = reply === null && chosen === null && this.picked === null && this.matched.length > 1;
     this.verb = verb;
-    return this.deliver(person, verb);
+    return this.deliver(person, verb, true);
   }
 
   /** The person named in the talk whom the judge picked at the bar or over, as the inbox has them. */
@@ -814,13 +828,16 @@ export class Turn {
     return { kind: 'draft', id, person, text: result.text };
   }
 
-  /** Steps 5 to 8: show the person, then write the draft or find and write the answer. */
-  private async deliver(person: InboxPerson, verb: 'ask' | 'tell'): Promise<TurnEnd> {
+  /**
+   * Steps 5 to 8: show the person, then write the draft or find and write the answer. alike: a question about one chat may be
+   * answered from another chat the line may mean (see ask); false for a follow-up or a swipe to the next chat, which ask that one.
+   */
+  private async deliver(person: InboxPerson, verb: 'ask' | 'tell', alike = false): Promise<TurnEnd> {
     this.current = person;
     this.emitCatch(verb);
     this.emitPerson(person);
     if (verb === 'tell') return this.tell(person);
-    return this.about === 'summary' ? this.summary(person) : this.ask(person);
+    return this.about === 'summary' ? this.summary(person) : this.ask(person, alike);
   }
 
   /** His name alone, or a tap on a dark lens: who is waiting on the wearer, answered as a question about the whole inbox, with no heard line. */
@@ -1134,28 +1151,39 @@ export class Turn {
     return { kind: 'draft', id, person, text };
   }
 
-  private async ask(person: InboxPerson): Promise<TurnEnd> {
+  /**
+   * A question about one chat: the scan of its newest messages, then of its older ones. Who a line means is the judge's reading,
+   * and the scan's says where the answer is. With alike: when the judge could not tell which of the people the line names it
+   * means, their chats are scanned beside the first; when it picked one, the chats of the people the same name heard may be (as
+   * speech to text spells Sophia as Sofia) are scanned beside the older messages. The chat with the strongest hit is answered from.
+   */
+  private async ask(person: InboxPerson, alike = false): Promise<TurnEnd> {
     this.emit({ t: 'step', step: 'reading' });
     const early = this.early?.chat === person.chat && this.early.question === this.line ? this.early.hits : null;
-    let { hits, near, read } = await (early ?? this.scan(person.chat, this.line));
+    const own = (early ?? this.scan(person.chat, this.line)).then((s): Searched => ({ ...s, person }));
+    const beside = alike && this.undecided ? this.matched.filter((p) => p.chat !== person.chat) : [];
+    const first = await Promise.all([own, ...beside.map((p) => this.scanBeside(p))]);
     this.check();
-    if (hits.length === 0) {
+    let found = bestHit(first);
+    if (found === null) {
       this.emit({ t: 'step', step: 'further' });
-      const oldest = read.at(-1);
-      const older = oldest ? await this.deps.inbox.messages(person.chat, READ, oldest.at) : [];
-      this.check();
-      read = older;
-      ({ hits, near } = await this.scanned(older, person));
+      const namesakes = alike && !this.undecided ? this.namesakes(person).filter((p) => p.chat !== person.chat) : [];
+      found = bestHit(await Promise.all([this.scanOlder(person, first[0].read), ...namesakes.map((p) => this.scanBeside(p))]));
       this.check();
     }
-    if (hits.length === 0) {
+    if (found === null) {
       this.emit({ t: 'notfound', person: this.personEvent(person) });
       return NOTHING;
+    }
+    const { hits, near, read, person: from } = found;
+    if (from.chat !== person.chat) {
+      this.current = from;
+      this.emitPerson(from);
     }
 
     this.emit({ t: 'step', step: 'writing' });
     let messages = this.withBefore(hits, read);
-    let result = await this.askWriter(person, messages);
+    let result = await this.askWriter(from, messages);
     let best = hits[0];
     // The writer found no answer in the hits: it reads them once more beside the scan's best messages just under the bar, when
     // there are any. Its "Not found." never reached the lens.
@@ -1163,16 +1191,29 @@ export class Turn {
     if (!result.ok && result.why === 'notfound' && under.length > 0) {
       this.check();
       messages = this.withBefore([...hits, ...under], read);
-      result = await this.askWriter(person, messages);
+      result = await this.askWriter(from, messages);
       best = under[0];   // the hits held no answer, so the best message under the bar is the likeliest source
     }
-    if (!result.ok) return this.failed(result.why, person);
+    if (!result.ok) return this.failed(result.why, from);
 
     // The message under the tap is the one the writer says the answer came from; when it names none, the judge's best message
     // of those the answer can have come from.
     const source = (this.from !== null ? messages[this.from - 1] : undefined) ?? best;
-    this.answer(result.text, this.personEvent(person), sourceOf(source, person.network, read), 'person', person);
-    return { kind: 'answer', person };
+    this.answer(result.text, this.personEvent(from), sourceOf(source, from.network, read), 'person', from);
+    return { kind: 'answer', person: from };
+  }
+
+  /** Another chat a question may be about, its newest messages scanned for it: one that cannot be read or judged has no hit. */
+  private scanBeside(p: InboxPerson): Promise<Searched | null> {
+    return this.scan(p.chat, this.line).then((s): Searched => ({ ...s, person: p }), () => null);
+  }
+
+  /** A person's messages older than those read, scanned for the question. */
+  private async scanOlder(person: InboxPerson, read: InboxMessage[]): Promise<Searched> {
+    const oldest = read.at(-1);
+    const older = oldest ? await this.deps.inbox.messages(person.chat, READ, oldest.at) : [];
+    this.check();
+    return { ...(await this.scanned(older, person)), person, read: older };
   }
 
   /** The ask writer, on messages of one chat oldest first: it names the one its answer came from, by its number. */
@@ -1280,11 +1321,14 @@ export class Turn {
     return (await this.scanned(messages, person, question)).hits;
   }
 
-  /** The judge's scan of messages for a question: its hits at the bar, and its best three at NEAR's floor or over. */
+  /** The judge's scan of messages for a question: its hits at the bar, its best three at NEAR's floor or over, and the best hit's score. */
   private async scanned(messages: InboxMessage[], person: InboxPerson | null, question = this.line): Promise<Scanned> {
-    if (messages.length === 0) return { hits: [], near: [] };
+    if (messages.length === 0) return { hits: [], near: [], top: 0 };
     const { answers } = await this.deps.jev.ask(scanState(question, this.deps.now(), this.deps.zone), scanQuestions(messages, person?.name ?? '', this.deps.zone));
-    return { hits: topHits(answers, messages), near: nearHits(answers, messages) };
+    const hits = topHits(answers, messages);
+    // scanQuestions asks of message i as m{i}.
+    const top = hits.length > 0 ? noul(answers[`m${messages.indexOf(hits[0])}`]) ?? 0 : 0;
+    return { hits, near: nearHits(answers, messages), top };
   }
 
   private write(job: WriteJob, hooks?: WriteHooks): Promise<WriteResult> {

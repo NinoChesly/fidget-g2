@@ -336,3 +336,94 @@ describe('a name nobody in the inbox is spelled close to', () => {
     expect(jev.alone).toHaveLength(0);
   });
 });
+
+describe('a question about one chat, when the line may mean more than one', () => {
+  const VENUE = 'The venue is the old boathouse on Rantatie, doors at seven';
+  /** Whose chat each scan read, in order, by the name its messages are written under. */
+  const scannedChats = (jev: ReturnType<typeof judge>) => jev.calls.filter((c) => 'm0' in c.questions).map((c) => {
+    const q = c.questions.m0;
+    return NAMES.find((name) => q.instructions.includes(quoted(name))) ?? 'the wearer';
+  });
+  const steps = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'step' ? [e.step] : []));
+
+  it('"What did Sofia say about the venue?" finds Sophia\'s message when that is where the answer is, never Not found', async () => {
+    const { deps, events, writer, jev } = rig({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 's_sofia' }, scan: { [VENUE]: 0.95 }, words: ['The old boathouse on Rantatie, doors at seven.'],
+    });
+    const end = await new Turn(deps, start()).final('What did Sofia say about the venue?');
+    expect(end).toEqual({ kind: 'answer', person: expect.objectContaining({ chat: 's_sophia' }) });
+    // Sofia's chat holds nothing about a venue: the chat of the name she may be heard as is scanned, and the card turns to Sophia.
+    expect(persons(events)).toEqual([
+      { name: 'Sofia Marin', network: 'telegram', chat: 's_sofia', others: 1 },
+      { name: 'Sophia Lind', network: 'telegram', chat: 's_sophia', others: 1 },
+    ]);
+    expect(steps(events)).toEqual(['reading', 'further', 'writing']);
+    expect(scannedChats(jev)).toEqual(['Sofia Marin', 'Sophia Lind']);
+    expect(writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Sophia Lind' });
+    expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_sophia', others: 1 }, source: { text: VENUE } });
+    expect(events.some((e) => e.t === 'notfound')).toBe(false);
+  });
+
+  it('when the judge cannot tell which Sofia, both chats are scanned at once and the one with the answer is answered from', async () => {
+    const { deps, events, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, scan: { [VENUE]: 0.95 }, words: ['The old boathouse on Rantatie.'] });
+    await new Turn(deps, start()).final('What did Sofia say about the venue?');
+    expect(scannedChats(jev).sort()).toEqual(['Sofia Marin', 'Sophia Lind']);
+    expect(steps(events)).toEqual(['reading', 'writing']);
+    expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_sophia' }, source: { text: VENUE } });
+  });
+
+  it('"What did Leo and Jonas say about Sunday?", with the judge reading neither, is answered from the chat whose hit is strongest', async () => {
+    const { deps, events, writer } = rig({
+      judge: { for_fidget: 0.97, verb: 'ask', person: 'none' },
+      scan: { 'Is Leo still doing game night on Sunday? What time?': 0.7, 'Game night moved to Sunday, my place at six': 0.95 },
+      words: ['Game night moved to Sunday, at his place at six.'],
+    });
+    await new Turn(deps, start()).final('What did Leo and Jonas say about Sunday?');
+    // Jonas's chat is the newest, so the card names him first; Leo's message answers it best.
+    expect(persons(events).map((p) => p.chat)).toEqual(['s_jonas', 's_leo']);
+    expect(writer.jobs).toHaveLength(1);
+    expect(writer.jobs[0]).toMatchObject({ kind: 'ask', who: 'Leo Salminen' });
+    expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_leo', others: 0 }, source: { text: 'Game night moved to Sunday, my place at six' } });
+  });
+
+  it('when the chat the judge picked has the answer, no other chat is read', async () => {
+    const { deps, events, jev, inbox } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_sofia' }, scan: { 'The report deadline is the 15th': 0.9 }, words: ['The 15th.'] });
+    await new Turn(deps, start()).final('What did Sofia say about the deadline?');
+    expect(scannedChats(jev)).toEqual(['Sofia Marin']);
+    expect(inbox.reads.map((r) => r.chat)).toEqual(['s_sofia']);
+    expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_sofia' } });
+  });
+
+  it('Not found comes only once the namesakes\' chats are scanned too, and names the person the judge picked', async () => {
+    const { deps, events, jev, writer } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_sofia' }, words: ['x'] });
+    expect(await new Turn(deps, start()).final('What did Sofia say about the budget?')).toEqual({ kind: 'nothing' });
+    expect(scannedChats(jev)).toEqual(['Sofia Marin', 'Sophia Lind']);
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: { name: 'Sofia Marin', network: 'telegram', chat: 's_sofia', others: 1 } });
+    expect(writer.jobs).toHaveLength(0);
+  });
+
+  it('a namesake\'s chat that cannot be read counts as no hit: the answer is as for the chat picked', async () => {
+    const wrap = (inner: Inbox): Inbox => ({ ...inner, messages: async (chat, limit, before) => { if (chat === 's_sophia') throw new InboxError('down'); return inner.messages(chat, limit, before); } });
+    const { deps, events } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_sofia' }, scan: { [VENUE]: 0.95 }, words: ['x'], wrap });
+    await new Turn(deps, start()).final('What did Sofia say about the venue?');
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: { name: 'Sofia Marin', network: 'telegram', chat: 's_sofia', others: 1 } });
+  });
+
+  it('a swipe up from the answer asks the next chat alone', async () => {
+    const { deps, events, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_sofia' }, scan: { [VENUE]: 0.95 }, words: ['The old boathouse on Rantatie.'] });
+    const turn = new Turn(deps, start());
+    await turn.final('What did Sofia say about the venue?');
+    const scans = scannedChats(jev).length;
+    expect(await turn.other()).toEqual({ kind: 'nothing' });
+    expect(scannedChats(jev).slice(scans)).toEqual(['Sofia Marin']);
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: { name: 'Sofia Marin', network: 'telegram', chat: 's_sofia', others: 1 } });
+  });
+
+  it('a line about one person with no namesake reads that chat alone, as before', async () => {
+    const { deps, events, jev } = rig({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_jonas' }, words: ['x'] });
+    await new Turn(deps, start()).final('What did Jonas say about the budget?');
+    expect(scannedChats(jev)).toEqual(['Jonas Berg']);
+    expect(steps(events)).toEqual(['reading', 'further']);
+    expect(events.at(-1)).toMatchObject({ t: 'notfound', person: { chat: 's_jonas' } });
+  });
+});
