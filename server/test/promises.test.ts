@@ -53,9 +53,10 @@ describe('a promise heard', () => {
     const [p] = of(s.events, 'pledge');
     expect(p.pledge).toMatchObject({ text: 'Call Mia back tonight.', mine: true, person: { chat: 's_mia' }, due: '2026-11-24T21:00:00+02:00', from: 'talk' });
     await s.clock.advance(5_000);
+    const before = s.events.length;
     await s.session.onText(heard("I'll call Mia back tonight, promise."));
     expect(of(s.events, 'pledge')).toHaveLength(1);
-    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+    expect(s.events.slice(before)).toEqual([]);   // the judge's reading came before its words: said again, it shows nothing
   });
 
   it('whether it is an open promise again is the judge\'s reading, asked beside the writer with the line and every open promise quoted', async () => {

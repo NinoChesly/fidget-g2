@@ -1172,8 +1172,16 @@ export function createController(deps: ControllerDeps): Controller {
     dark();
   }
 
-  function dismiss(why: Extract<ServerEvent, { t: 'dismiss' }>['why']): void {
+  function dismiss(why: Extract<ServerEvent, { t: 'dismiss' }>['why'], pledge = false): void {
     const c = card;
+    if (pledge) {
+      // A promise the server dropped once its words were out (one said again, or one it could not keep): its card, while it is
+      // still written, leaves at once, and nothing of it is kept; the words after it are another line's. Any other card stays.
+      const up = pledgeFlow === 'up' && c.k === 'pledge' && c.state === 'writing';
+      pledgeFlow = null;
+      if (up) dark();
+      return;
+    }
     if (why === 'not_for_fidget' && whisperFlow !== null) return whisperEnds();
     switch (why) {
       case 'not_for_fidget':
@@ -1337,7 +1345,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'failed':
         return failed(e);
       case 'dismiss':
-        return dismiss(e.why);
+        return dismiss(e.why, e.pledge === true);
       case 'offrecord':
         return goRecord(e.off);
       case 'error':

@@ -296,8 +296,8 @@ const PLEDGE_QUESTION: JevQuestion = {
   type: 'noul',
   instructions: 'Does the speaker, in this line, commit to do a particular thing later for someone, or tell of such a commitment someone made to them?',
   criteria: {
-    true: 'A promise to act later for someone, as in "I\'ll send you the deck by Friday", "Let me check and get back to you tomorrow" or "I\'ll pay you back"; a promise made to the speaker told of, as in "Alex will pay me back tomorrow" or "Leo said he\'d send the contract Monday"; or asking the assistant to remind them to do something later.',
-    false: 'Something done right now, as in "I\'ll get the door" or "I\'ll have the soup"; a plan nobody is owed, as in "I\'ll go for a run tomorrow"; a wish, a maybe, a refusal or a question; a promise between other people, as in "She\'ll call him"; or anything else.',
+    true: 'A promise to act later for someone, as in "I\'ll send you the deck by Friday", "Let me check and get back to you tomorrow" or "I\'ll pay you back"; the same promise said from the other person\'s side, with the speaker as the one who gives or does it, as in "Kim gets the van back from me by Monday"; a promise made to the speaker told of, as in "Alex will pay me back tomorrow" or "Leo said he\'d send the contract Monday"; or asking the assistant to remind them to do something later.',
+    false: 'Something done right now, as in "I\'ll get the door" or "I\'ll have the soup"; a plan nobody is owed, as in "I\'ll go for a run tomorrow"; something that happens to someone with nobody promising it, as in "Kim gets paid on Friday"; a wish, a maybe, a refusal or a question; a promise between other people, as in "She\'ll call him"; or anything else.',
   },
 };
 

@@ -11,7 +11,7 @@ import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scri
 import { createWriter, type AnthropicLike } from '../writer/claude';
 import { readCarry, writeCarry, type Handover } from './carry';
 import { Ear } from './ear';
-import { pledgeInMessage } from './keep';
+import { pledgeInMessage, type ReadMessage } from './keep';
 import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
 import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type TurnEnd } from './turn';
@@ -87,9 +87,13 @@ export const PRESS_GAP_MS = 2_000;
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 /**
  * The draft that waits: its minute runs from `at`. shown: the draft event the lens was given for it, as it was last shown; read: when
- * the newest message of the chat its writer read was written, null when it read none; turn: the line that wrote it, for `other`.
+ * the newest message of the chat its writer read was written, null when it read none; turn: the line that wrote it, for `other`;
+ * answers: the message of theirs it answers.
  */
-interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown; shown: DraftEvent | null; read: string | null; turn: Turn | null }
+interface Waiting {
+  id: string; person: InboxPerson; text: string; at: number; timer: unknown; shown: DraftEvent | null; read: string | null; turn: Turn | null;
+  answers: Bubble | null;
+}
 /** Words offered after a send: for whom, once the judge has read it (the people found for one name, the likeliest first). */
 interface Offering { people: InboxPerson[] | null; text: string; at: number }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
@@ -484,7 +488,7 @@ export class Session {
     return {
       talk: (said?.talk ?? []).filter((l) => this.hears(l.who)), shows: this.shows(), spokeAgoMs: lastSelf === null ? null : now - lastSelf,
       talk90: (said?.all ?? said?.talk ?? []).filter((l) => this.hears(l.who)),
-      hushed: now < this.hushedUntil, busy: this.inTheWay(turn),
+      hushed: now < this.hushedUntil, busy: this.inTheWay(turn), pledgeBusy: this.inTheWay(turn, true),
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
       incoming: this.shows() === 'incoming' ? this.came : null,
       draft: this.draft && { person: this.draft.person, text: this.draft.text, ...(this.draft.shown?.newer ? { newer: this.draft.shown.newer } : {}) },
@@ -521,11 +525,15 @@ export class Session {
     return sendable === undefined ? {} : { sendable };
   }
 
-  /** A line of the wearer's being worked on, a draft that waits or a send that is out: a whisper is never in the way of these. */
-  private inTheWay(but: Turn | null = null): boolean {
-    const working = (t: Turn | null) => t !== null && t !== but && !t.quiet && this.tookOver.has(t);
+  /**
+   * A line of the wearer's being worked on, a draft that waits or a send that is out: a whisper is never in the way of these. For a
+   * promise (pledge), which is kept with no card, his own suggestion for a new message, being written or waiting, is not in the way.
+   */
+  private inTheWay(but: Turn | null = null, pledge = false): boolean {
+    const unasked = pledge ? this.suggestion : null;
+    const working = (t: Turn | null) => t !== null && t !== but && t !== unasked?.turn && !t.quiet && this.tookOver.has(t);
     return [...this.running].some(working) || Object.values(this.stretches).some((x) => working(x.pending))
-      || this.draft !== null || this.sending > 0;
+      || (this.draft !== null && !(unasked !== null && this.arrivalWaits() !== null)) || this.sending > 0;
   }
 
   /**
@@ -600,9 +608,10 @@ export class Session {
       emit: (e) => {
         if (turn.keeps === 'quiet' || turn.keeps === 'silent') {
           // A promise overheard takes nothing over, and is dropped, as a whisper is, when something of the wearer's began while it
-          // was written; never from a line still being worked on when the wearer went off the record.
+          // was written (his own suggestion for a new message is not that); never from a line still being worked on when the wearer
+          // went off the record.
           const first = e.t === 'pledging' || (e.t === 'pledge' && turn.keeps === 'silent');
-          if (this.offRecord || (first && this.inTheWay())) {
+          if (this.offRecord || (first && this.inTheWay(null, true))) {
             this.kill(turn);
             return;
           }
@@ -742,23 +751,28 @@ export class Session {
   }
 
   /**
-   * A promise kept, held at once so the same one is not kept twice before the phone's list comes back, the newest 50 at most.
-   * shown: how its card is on the lens, or null when it has none.
+   * A promise kept, held at once so the same one is not kept twice before the phone's list comes back, the newest 50 at most. An
+   * open one brought up again (asked for once more) keeps its place. shown: how its card is on the lens, or null when it has none.
    */
   private kept(pledge: Pledge, shown: 'whisper' | 'answer' | null): void {
-    this.open = [...this.open, pledge].slice(-OPEN_MAX);
+    this.open = this.open.some((p) => p.id === pledge.id)
+      ? this.open.map((p) => (p.id === pledge.id ? pledge : p))
+      : [...this.open, pledge].slice(-OPEN_MAX);
     if (shown) this.show(shown, [pledge.text]);
   }
 
-  /** A message the wearer sent, or one that came in, read for a promise on the side: it holds nothing up, and a failure is silent. */
-  private readForPledge(from: 'sent' | 'message', person: InboxPerson, text: string, at: Date): void {
+  /**
+   * A message the wearer sent, or one that came in, read for a promise on the side: it holds nothing up, and a failure is silent.
+   * Its writer's request counts as any other, so once it is over a renewal that waits on the session's calls may go.
+   */
+  private readForPledge(m: ReadMessage): void {
     const deps = this.turnDeps;
     if (!deps || this.closed) return;
-    void pledgeInMessage({ ...deps, open: () => this.open }, from, person, text, at, this.life.signal).then((pledge) => {
+    void pledgeInMessage({ ...deps, open: () => this.open }, m, this.life.signal).then((pledge) => {
       if (!pledge || this.closed || this.stopped) return;
       this.kept(pledge, null);
       this.emit({ t: 'pledge', pledge, quiet: true });
-    }, () => {});
+    }, () => {}).finally(() => this.calm());
   }
 
   // the presses (a tap's `now`, a `nudge`): when the last one went to work, and one that came too soon, waiting for its gap
@@ -844,7 +858,7 @@ export class Session {
     // again, and when the line put up its card meanwhile, it is shown again as it was, and the line is back on its person.
     if (stash && (end.kind !== 'draft' || end.id === stash.id)) {
       if (!this.dead.has(turn) && !this.closed) {
-        this.keepDraft(stash.id, stash.person, stash.text, stash.at, { shown: stash.shown, read: stash.read, turn: stash.turn });
+        this.keepDraft(stash.id, stash.person, stash.text, stash.at, { shown: stash.shown, read: stash.read, turn: stash.turn, answers: stash.answers });
         if (end.kind !== 'draft') {
           this.reshow(stash);
           turn.restored(stash.id, stash.person, stash.text);
@@ -860,7 +874,7 @@ export class Session {
     if (this.dead.has(turn) || this.closed) return;
     switch (end.kind) {
       case 'draft': {
-        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime(), { shown: this.shownDraft.get(turn), read: turn.readUpTo, turn });
+        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime(), { shown: this.shownDraft.get(turn), read: turn.readUpTo, turn, answers: turn.answers });
         this.drafted = this.heardBy.get(turn) ?? null;
         // A change of the draft that waited keeps whom else its words go to.
         const kept = this.also !== null && this.also.heir === turn && turn.changed ? this.also.who : null;
@@ -1044,10 +1058,13 @@ export class Session {
   // ---- the draft and the send ----
 
   /**
-   * Keeps a draft as the one that waits, with the draft event the lens was given for it (the one just out, unless another is given)
-   * and the line that wrote it.
+   * Keeps a draft as the one that waits, with the draft event the lens was given for it (the one just out, unless another is given),
+   * the line that wrote it and the message of theirs it answers.
    */
-  private keepDraft(id: string, person: InboxPerson, text: string, at: number, given: { shown?: DraftEvent | null; read?: string | null; turn?: Turn | null } = {}): void {
+  private keepDraft(
+    id: string, person: InboxPerson, text: string, at: number,
+    given: { shown?: DraftEvent | null; read?: string | null; turn?: Turn | null; answers?: Bubble | null } = {},
+  ): void {
     const shown = given.shown !== undefined ? given.shown : this.lastDraft?.id === id ? this.lastDraft : null;
     this.forgetDraft();
     const left = Math.max(0, at + DRAFT_LIFE_MS - this.deps.now().getTime());
@@ -1058,7 +1075,7 @@ export class Session {
       else return;
       this.calm();
     }, left);
-    this.draft = { id, person, text, at, timer, shown, read: given.read ?? null, turn: given.turn ?? null };
+    this.draft = { id, person, text, at, timer, shown, read: given.read ?? null, turn: given.turn ?? null, answers: given.answers ?? null };
     // Once it has had its time to read, who wrote meanwhile goes on its card.
     this.timer(() => this.calm(), Math.max(0, at + readMs([text]) + LENS_SLACK_MS - this.deps.now().getTime()));
   }
@@ -1244,7 +1261,7 @@ export class Session {
       this.see(d.person);
       this.shown = null;
       this.emit({ t: 'sent', id: d.id, at: this.deps.now().toISOString(), sample: inbox.sample });
-      this.readForPledge('sent', d.person, d.text, this.deps.now());
+      this.readForPledge({ from: 'sent', other: d.person, text: d.text, at: this.deps.now(), id: sent.id, answers: d.answers });
       this.offerAfter(d);
     } else {
       this.emit({ t: 'failed', id: d.id, certain: status.status === 'failed' ? status.certain : false });
@@ -1333,7 +1350,7 @@ export class Session {
     if (!a.message.mine && this.isPicked(a.person.chat)) {
       this.arrivals.delete(a.person.chat);
       this.arrivals.set(a.person.chat, { person: a.person, message: a.message });
-      this.readForPledge('message', a.person, a.message.text, new Date(a.message.at));
+      this.readForPledge({ from: 'message', other: a.person, text: a.message.text, at: new Date(a.message.at), id: a.message.id });
     }
     this.calm();
   }

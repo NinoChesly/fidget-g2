@@ -13,7 +13,7 @@ import { quoted } from '../quote';
 import { headNumbers, type HeadKey, type WriteHooks, type WriteResult, type Writer } from '../writer/claude';
 import { when, type PromptHeard, type PromptMessage, type PromptPledge, type PromptTalk, type WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
-import { againOf, makePledge, wirePerson } from './keep';
+import { againOf, makePledge, wirePerson, type Again } from './keep';
 import { dueLine } from './pledges';
 import { decide, near, type Signals } from './world';
 import type { LiveNow } from '../live/live';
@@ -64,6 +64,7 @@ export interface Around {
   spokeAgoMs: number | null;       // since the wearer last said something
   hushed: boolean;
   busy: boolean;                   // a line of the wearer's is being worked on, a draft waits or a send is out
+  pledgeBusy?: boolean;            // the same for a promise: his own suggestion for a new message does not count (busy when left out)
   before: Before | null;           // an answer that went out in the last 15 seconds
   // The new message on the lens, while its card is up; message: that message, when the session knows it whole.
   incoming: { person: InboxPerson; text: string; message?: InboxMessage } | null;
@@ -143,7 +144,7 @@ const WRITER_DAYS = 14;
 const WRITER_CHARS = 6_000;
 const DAY_MS = 86_400_000;
 const READ_WAIT_MS = 400;            // the longest a message to send waits for its chat to be read
-const AGAIN_WAIT_MS = 400;           // the longest a promise heard waits, once written, for the judge's reading of whether it is an open one again
+const AGAIN_WAIT_MS = 400;           // the longest a promise heard waits for the judge's reading of whether it is an open one again: from its first words, and once written
 const SUMMARY_READ = 12;
 const RECENT_OFFERED = 8;            // the recent chats offered for a name nobody is spelled close to: as many as the phone lists
 const INBOX_CHATS = 6;
@@ -430,6 +431,11 @@ export class Turn {
   /** When the newest message of the chat its draft's writer read was written; null when it read none. */
   get readUpTo(): string | null {
     return this.shownChat.at(-1)?.at ?? null;
+  }
+
+  /** The newest message of theirs the draft this turn wrote last answers, as its draft event names it; null when it answers none. */
+  get answers(): Bubble | null {
+    return this.answering;
   }
 
   /** The words so far. May find the person and start reading their chat before the line ends. */
@@ -926,7 +932,7 @@ export class Turn {
   private signals(answers: Record<string, unknown>, around: Around, person: boolean, nameAlone = false, stranger = false): Signals {
     return {
       answers, voice: this.voice, held: this.start.held, nameAlone, saysName: saysName(this.line), person, stranger,
-      shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy,
+      shows: around.shows, spokeAgoMs: around.spokeAgoMs, hushed: around.hushed, busy: around.busy, pledgeBusy: around.pledgeBusy ?? around.busy,
       follow: around.before ? (around.before.quiet ? 'whisper' : 'card') : null,
       incoming: this.incomingFor(around) !== null,
       drafting: this.draftFor(around) !== null,
@@ -953,29 +959,80 @@ export class Turn {
   /**
    * A promise heard: written down by the writer, which may still say Skip., and kept. Overheard, its events are exactly
    * `pledging`, its `words`, then `pledge`; asked for, the same in his card; hushed, only the `pledge`, with no card of its own.
+   * While promises are open, whether it is one of them again is the judge's reading, asked beside the writer, and its words wait
+   * for it (againWords). One said again shows nothing when overheard; asked for, held or by his name, his card answers with the open
+   * promise it repeats: its own words, then that promise, which keeps its id.
    */
   private async pledge(quiet: boolean, around: Around, tie: boolean): Promise<TurnEnd> {
     this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
-    // Whether it is an open promise again is asked of the judge while the card types, and waited for at most AGAIN_WAIT_MS after.
     const open = this.deps.pledges?.() ?? [];
     const again = againOf(this.deps, open, { from: 'talk', wearer: this.voice === 'self', said: this.asked });
-    const result = await this.write({
-      kind: 'pledge', said: this.asked, voice: this.voice === 'self' ? 'wearer' : 'other', from: 'talk', to: null,
-      talk: around.talk.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text })), now: this.deps.now().toISOString(), names: this.deps.names,
-      ...(tie && this.voice !== 'self' ? { tie: true as const } : {}),
-    });
-    this.check();
-    if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);
-    const pledge = result.ok
-      ? await makePledge(
-        { ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() },
-        this.inTime(again, AGAIN_WAIT_MS),
-      )
-      : null;
-    this.check();
-    if (!pledge) return this.notForFidget();
-    this.emit({ t: 'pledge', pledge, quiet: this.keeping !== 'card' });
-    return { kind: 'pledge' };
+    const words = this.againWords(open.length > 0, again);
+    try {
+      const result = await this.deps.writer.write({
+        kind: 'pledge', said: this.asked, voice: this.voice === 'self' ? 'wearer' : 'other', from: 'talk', to: null,
+        talk: around.talk.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text })), now: this.deps.now().toISOString(), names: this.deps.names,
+        ...(tie && this.voice !== 'self' ? { tie: true as const } : {}),
+      }, words.say, this.ctrl.signal);
+      this.check();
+      if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);
+      // A reading still to come is waited for at most AGAIN_WAIT_MS more; one that fails, or comes later, keeps the promise.
+      const made = result.ok
+        ? await makePledge(
+          { ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() },
+          this.inTime(again, AGAIN_WAIT_MS),
+        )
+        : null;
+      this.check();
+      if (!made || (made.again && this.keeping !== 'card')) return this.notForFidget();
+      words.out(made.again ? made.pledge.text : null);   // words that waited come out whole, right before the promise
+      this.emit({ t: 'pledge', pledge: made.pledge, quiet: this.keeping !== 'card' });
+      return { kind: 'pledge' };
+    } finally {
+      words.stop();
+    }
+  }
+
+  /**
+   * A promise's words, and the `pledging` that comes before them, while it may be an open promise again: from the first of them they
+   * wait for the judge's reading, at most AGAIN_WAIT_MS. Read as none of the open promises, they go out, and the rest as they come;
+   * read as one of them, they wait for out(), which the promise kept calls, so a double overheard shows nothing; out(text) puts
+   * those words in place of the newest. A reading that fails, or comes later, lets them go. With no open promise there is nothing
+   * to wait for. stop() ends it: nothing more goes out.
+   */
+  private againWords(open: boolean, again: Again): { say: (soFar: string) => void; out: (text?: string | null) => void; stop: () => void } {
+    let state: 'out' | 'wait' | 'back' | 'stopped' = open ? 'wait' : 'out';
+    let newest: string | null = null;
+    let stopWait: (() => void) | null = null;
+    const out = (text: string | null = null) => {
+      if (state === 'stopped') return;
+      stopWait?.();
+      state = 'out';
+      const last = text ?? newest;
+      newest = null;
+      if (last !== null) this.emit({ t: 'words', text: last });
+    };
+    if (open) {
+      void again.then((same) => {
+        if (state !== 'wait') return;
+        if (same === null || same.size === 0) return out();
+        stopWait?.();
+        state = 'back';
+      });
+    }
+    return {
+      say: (soFar) => {
+        if (state === 'out') return this.emit({ t: 'words', text: soFar });
+        if (state === 'stopped') return;
+        newest = soFar;
+        if (state === 'wait' && stopWait === null) stopWait = this.later(AGAIN_WAIT_MS, () => { if (state === 'wait') out(); });
+      },
+      out,
+      stop: () => {
+        stopWait?.();
+        state = 'stopped';
+      },
+    };
   }
 
   /** A question about the open promises: answered from them alone, with nothing read. */
@@ -1365,11 +1422,17 @@ export class Turn {
 
   /** What a promise resolves to, or null when it takes longer than ms; its failure counts only while it is waited for. */
   private inTime<T>(p: Promise<T>, ms: number): Promise<T | null> {
-    const after = this.deps.after ?? ((wait: number, fn: () => void) => { const h = setTimeout(fn, wait); return () => clearTimeout(h); });
     return new Promise<T | null>((resolve, reject) => {
-      const stop = after(ms, () => resolve(null));
+      const stop = this.later(ms, () => resolve(null));
       p.then((v) => { stop(); resolve(v); }, (err: unknown) => { stop(); reject(err); });
     });
+  }
+
+  /** A timer on the session's clock: fn runs after ms unless what it returns is called first. */
+  private later(ms: number, fn: () => void): () => void {
+    if (this.deps.after) return this.deps.after(ms, fn);
+    const h = setTimeout(fn, ms);
+    return () => clearTimeout(h);
   }
 
   private promptTalk(talk: TalkLine[]): PromptTalk[] {
@@ -1671,13 +1734,21 @@ export class Turn {
   private notForFidget(): TurnEnd {
     if (this.caught) {
       this.whole = true;
-      this.emit({ t: 'dismiss', why: 'not_for_fidget' });
+      this.emit(this.closing());
     } else if (this.worded && !this.whole) {
       // A promise's words are out with no card before them: closed once, as a whisper's are.
       this.whole = true;
-      this.out({ t: 'dismiss', why: 'not_for_fidget' });
+      this.out(this.closing());
     }
     return NOTHING;
+  }
+
+  /**
+   * The dismiss that closes the line. A promise's, once its words are out, says so: another line's words may be out beside it (a
+   * whisper whose card it took), and the lens closes the promise's card for this one and leaves it be for theirs.
+   */
+  private closing(): Extract<ServerEvent, { t: 'dismiss' }> {
+    return this.keeping !== null && this.worded ? { t: 'dismiss', why: 'not_for_fidget', pledge: true } : { t: 'dismiss', why: 'not_for_fidget' };
   }
 
   /** A person for the wire: `others` counts only their namesakes, which the lens tells apart by full name and offers by a swipe up. */
@@ -1724,13 +1795,7 @@ export class Turn {
     if (this.holding) {
       // Held back until the writer has begun: then the catch, the line and the person come first, as one card.
       if (e.t !== 'words' && e.t !== 'draft' && e.t !== 'answer') return;
-      this.holding = false;
-      this.out({ t: 'catch', kind: this.verb === 'tell' ? 'tell' : 'ask' });
-      if (this.line) {
-        this.finalShown = true;
-        this.out({ t: 'heard', text: this.line, final: true });
-      }
-      if (this.current) this.out({ t: 'person', person: this.personEvent(this.current) });
+      this.release();
     }
     if ((e.t === 'words' || e.t === 'draft') && !this.replied && this.current) this.withArrived();
     if ((e.t === 'words' || e.t === 'draft') && this.answering && !this.replied && this.current) {
@@ -1816,10 +1881,10 @@ export class Turn {
       return this.caughtError(err);
     } finally {
       this.unweigh();
-      // A whisper whose words are out and that ends with no answer is closed, so the lens is not left holding them.
+      // A whisper or a promise whose words are out and that ends with nothing more is closed, so the lens is not left holding them.
       if (this.worded && !this.whole) {
         this.whole = true;
-        this.out({ t: 'dismiss', why: 'not_for_fidget' });
+        this.out(this.closing());
       }
     }
   }
