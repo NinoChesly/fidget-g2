@@ -1,6 +1,6 @@
 // The wearer's voice beside a waiting draft: a change confirm reads, a change that comes to nothing, and the draft as it comes back.
 import { describe, expect, it } from 'vitest';
-import type { ServerEvent } from '@fidget/shared';
+import { LIFE_MS, readMs, type ServerEvent } from '@fidget/shared';
 import { DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import { EDIT_SCREEN, Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { decide, type Signals } from '../src/engine/world';
@@ -143,7 +143,7 @@ const say = (text: string) => JSON.stringify({ t: 'say', text });
 const heard = (text: string) => JSON.stringify({ t: 'say', text, heard: true, who: 'self' });
 const send = (draft: string) => JSON.stringify({ t: 'send', draft });
 
-async function sample(given: Options) {
+async function sample(given: Options & { hello?: string; callBudget?: number }) {
   const script = { ...given };
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
@@ -154,12 +154,12 @@ async function sample(given: Options) {
   const deps: SessionDeps = {
     anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
     newId: () => { n += 1; return `d${n}`; },
-    sampleOff: false, callBudget: 1000, hedgeMs: 60_000, earlyCatch: false, jevAllowed: async () => true,
+    sampleOff: false, callBudget: script.callBudget ?? 1000, hedgeMs: 60_000, earlyCatch: false, jevAllowed: async () => true,
     makeInbox: () => { inbox = recordingInbox(clock.now, script); return inbox; },
     connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
   };
   const session = new Session(deps);
-  await session.onText(HELLO);
+  await session.onText(script.hello ?? HELLO);
   return { session, events, clock, fetch, anthropic, script, get sends() { return inbox?.sends ?? []; } };
 }
 
@@ -544,5 +544,138 @@ describe('a draft written again: a try thrown away leaves nothing to the next, o
     const back = drafts(s.events).at(-1)!;
     expect(back).toMatchObject({ id: first.id, text: "I'm running late." });
     expect(back).not.toHaveProperty('uses');
+  });
+});
+
+// ---- a second request puts the draft away, and it comes back ----
+
+const LATE = "I'm late.";
+const MEET = 'By the station clock, today at 17:40.';
+/** The answer's time on the lens, as the session counts it: its time to read, and the second the lens takes to show it whole. */
+const MEET_MS = readMs([MEET]) + 1_000;
+const JONAS_ASK: JevScript['judge'] = { for_fidget: 0.98, verb: 'ask', person: 's_jonas', sends: 0.05, drops: 0.05, edits: 0.05 };
+
+/** A session with "I'm late." to Mia waiting, then "What time did Jonas say to meet?" typed `after` ms later and answered. */
+async function askedAway(after = 3_000, over: Parameters<typeof sample>[0] = {}) {
+  const s = await sample({
+    judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: { 'Meet by the station clock at 17:40': 0.95 },
+    lines: [{ words: [`answers: 10\n${LATE}`] }, { words: [`from: 1\n${MEET}`] }], ...over,
+  });
+  await s.session.onText(say("Tell Mia I'm late."));
+  const d = drafts(s.events)[0];
+  await s.clock.advance(after);
+  s.script.judge = JONAS_ASK;
+  const mark = s.events.length;
+  await s.session.onText(say('What time did Jonas say to meet?'));
+  await flush();
+  expect(s.events.slice(mark).at(-1)).toMatchObject({ t: 'answer', text: MEET });
+  return { ...s, d, mark };
+}
+
+describe('a second request puts the waiting draft away: it comes back once the answer has had its time to read', () => {
+  it('nothing while the answer is up; then the same draft, as first shown, for the rest of its minute, and a tap sends it', async () => {
+    const s = await askedAway();
+    await s.clock.advance(MEET_MS - 1);
+    expect(drafts(s.events.slice(s.mark))).toEqual([]);
+    await s.clock.advance(1);
+    const back = drafts(s.events.slice(s.mark));
+    expect(back).toEqual([{ ...s.d, age: 3_000 + MEET_MS }]);
+    await s.session.onText(send(s.d.id));
+    expect(s.sends).toEqual([{ chat: 's_mia', text: LATE, key: s.d.id }]);
+  });
+
+  it('for the rest of its minute only: once its first minute is over a send is refused, and put away past it, it never comes back', async () => {
+    const late = await askedAway(3_000);
+    await late.clock.advance(MEET_MS);
+    await late.clock.advance(DRAFT_LIFE_MS - 3_000 - MEET_MS);
+    await late.session.onText(send(late.d.id));
+    expect(late.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    expect(late.sends).toEqual([]);
+
+    const gone = await askedAway(DRAFT_LIFE_MS - MEET_MS + 1_000);
+    await gone.clock.advance(MEET_MS + 5_000);
+    expect(drafts(gone.events.slice(gone.mark))).toEqual([]);
+  });
+
+  it('a card kept longer keeps it away longer', async () => {
+    const s = await askedAway();
+    await s.clock.advance(MEET_MS - 2_000);
+    await s.session.onText('{"t":"keep"}');
+    await s.clock.advance(MEET_MS - 1);
+    expect(drafts(s.events.slice(s.mark))).toEqual([]);
+    await s.clock.advance(1);
+    expect(drafts(s.events.slice(s.mark))).toHaveLength(1);
+  });
+
+  it('a scratch while it is away, or going off the record from the menu, lets it go: it never comes back', async () => {
+    const scratched = await askedAway();
+    scratched.script.judge = { for_fidget: 0.97, verb: 'scratch', person: 'none' };
+    await scratched.session.onText(say('Scratch that.'));
+    await scratched.clock.advance(MEET_MS + 5_000);
+    expect(drafts(scratched.events.slice(scratched.mark))).toEqual([]);
+
+    const off = await askedAway();
+    await off.session.onText('{"t":"record","off":true}');
+    await off.session.onText('{"t":"record","off":false}');
+    await off.clock.advance(MEET_MS + 5_000);
+    expect(drafts(off.events.slice(off.mark))).toEqual([]);
+  });
+
+  it('the wearer closing the question\'s card while it is written brings the draft back once the lens has said so', async () => {
+    const anthropic = fakeAnthropic([{ words: [`answers: 10\n${LATE}`] }, { words: [`from: 1\n${MEET}`], hold: true }]);
+    const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: { 'Meet by the station clock at 17:40': 0.95 }, anthropic });
+    await s.session.onText(say("Tell Mia I'm late."));
+    const d = drafts(s.events)[0];
+    s.script.judge = JONAS_ASK;
+    const mark = s.events.length;
+    void s.session.onText(say('What time did Jonas say to meet?'));
+    for (let i = 0; i < 50 && anthropic.calls.length < 2; i += 1) await flush();
+    expect(kinds(s.events.slice(mark))).toContain('catch');
+    await s.session.onText('{"t":"drop"}');
+    await s.clock.advance(LIFE_MS.gone - 1);
+    expect(drafts(s.events.slice(mark))).toEqual([]);
+    await s.clock.advance(1);
+    expect(drafts(s.events.slice(mark))).toEqual([{ ...d, age: LIFE_MS.gone }]);
+  });
+
+  it('a new draft in its place lets it go for good: "Ask Mia ..." beside Anna\'s draft', async () => {
+    const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' }, lines: [{ words: ["answers: none\nI'm at the pharmacy."] }, { words: ['answers: none\nCan you feed the cat tonight?'] }], confirm: 'Leave.' });
+    await s.session.onText(say("Tell Anna I'm at the pharmacy."));
+    s.script.judge = CAT;
+    const mark = s.events.length;
+    await s.session.onText(heard(CAT_LINE));
+    await flush();
+    await s.clock.advance(DRAFT_LIFE_MS);
+    expect(drafts(s.events.slice(mark)).map((d) => d.person.chat)).toEqual(['s_mia']);
+  });
+
+  it('a new message that comes while it is away waits until it is back and gone, as behind any draft', async () => {
+    // The sample inbox's own new message from Mia comes 20 s after ready: while the answer to the question asked at 15 s is up.
+    const all = HELLO.replace('"picked":[]', '"picked":"all"');
+    const s = await askedAway(15_000, { hello: all });
+    await s.clock.advance(MEET_MS);
+    expect(drafts(s.events.slice(s.mark))).toHaveLength(1);
+    await s.clock.advance(10_000);
+    expect(kinds(s.events.slice(s.mark))).not.toContain('incoming');
+    await s.session.onText(send(s.d.id));
+    await s.clock.advance(LIFE_MS.sent + 1_000);
+    expect(kinds(s.events.slice(s.mark))).toContain('incoming');
+  });
+
+  it('no new session is asked for while it is away', async () => {
+    const s = await askedAway(3_000, { callBudget: 3 });
+    await s.clock.advance(MEET_MS - 1);
+    expect(kinds(s.events)).not.toContain('renew');
+    await s.clock.advance(1);
+    expect(drafts(s.events.slice(s.mark))).toHaveLength(1);
+    expect(kinds(s.events)).not.toContain('renew');
+  });
+
+  it('a line that is not for him leaves it be, and its own line after it is what brings it back', async () => {
+    const s = await askedAway();
+    s.script.judge = { for_fidget: 0.1, verb: 'none', person: 'none' };
+    await s.session.onText(heard('Anyway, the weather is lovely today.'));
+    await s.clock.advance(MEET_MS);
+    expect(drafts(s.events.slice(s.mark))).toEqual([{ ...s.d, age: 3_000 + MEET_MS }]);
   });
 });
