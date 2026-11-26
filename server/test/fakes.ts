@@ -119,6 +119,8 @@ export function jevAnswers(script: JevScript, questions: Record<string, JevQuest
   }
   // Beside a waiting draft, a line asked on its own whether it asks for one more message: the judge's new_message, 0.9 when left out.
   if ('new_message' in questions && !('verb' in questions)) return { new_message: { noul: script.judge?.new_message ?? 0.9 } };
+  // A line whose judge picked none of the people the inbox matched, asked on its own whether it names someone else: the judge's unlisted.
+  if ('unlisted' in questions && !('verb' in questions)) return { unlisted: { noul: script.judge?.unlisted ?? 0.1 } };
   if ('verb' in questions) {
     const j: NonNullable<JevScript['judge']> = script.judge ?? { for_fidget: 0.1, verb: 'none', person: 'none' };
     const out: Record<string, unknown> = {
