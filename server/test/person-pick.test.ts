@@ -645,17 +645,24 @@ describe('a message meant for two people: after the send, the same words for the
     expect(t.alsoAsked).toHaveLength(1);
   });
 
-  it('a new message in the draft\'s place lets the offer go', async () => {
+  it('a new message in the draft\'s place puts it behind with its offer: none after that message\'s send, the words for Leo after its own', async () => {
     const script: SessionScript = { ...TWO, lines: [{ words: [`answers: none\n${LATE}`] }, { words: ["answers: none\nI'm on my way."] }] };
     const t = await session(script);
     await t.s.onText(say("Tell Jonas and Leo I'm running late."));
+    const [jonas] = drafts(t.events);
     script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
     await t.s.onText(say("Tell Mia I'm on my way."));
     const mia = drafts(t.events).at(-1)!;
     expect(mia.person.chat).toBe('s_mia');
     await t.s.onText(sendDraft(mia.id));
     await t.clock.advance(10_000);
-    expect(drafts(t.events).map((d) => d.person.chat)).toEqual(['s_jonas', 's_mia']);
+    // The draft to Jonas is back once Mia's sent card has stood, and nothing is offered to Leo for Mia's message.
+    expect(drafts(t.events).map((d) => d.person.chat)).toEqual(['s_jonas', 's_mia', 's_jonas']);
+    expect(drafts(t.events).at(-1)).toMatchObject({ id: jonas.id, age: expect.any(Number) });
+    await t.s.onText(sendDraft(jonas.id));
+    await t.clock.advance(2_500);
+    expect(drafts(t.events).at(-1)).toMatchObject({ person: { chat: 's_leo' }, text: LATE });
+    expect(t.sends.map((x) => x.chat)).toEqual(['s_mia', 's_jonas']);
   });
 
   it('a second person whose name has a namesake: the judge reads the name once, the one the split puts first is offered, and a swipe up gives the same words to the other', async () => {

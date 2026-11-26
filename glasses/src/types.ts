@@ -95,7 +95,9 @@ export type Card =
   // A promise that is due, up as a new message is: up, ticked off (done), or put off (later). asked: one he was asked to remember.
   | { k: 'due'; pledge: Pledge; asked: boolean; state: 'up' | 'done' | 'later'; leaving?: boolean }
   | { k: 'notfound'; person: Person | null; heard: string; name?: string }   // name: whom it named, whom the chats do not have
-  | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }   // person: whose draft or request it was, when known; answers, more: the messages of theirs the draft answered
+  // person: whose draft or request it was, when known; answers, more: the messages of theirs the draft answered. lapsed: a draft
+  // put away whose time ran out before it could come back, said in one line; its words wait in today's trail.
+  | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired' | 'lapsed'; person: Person | null; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'offrecord' }
   // starting: no session on the link has started yet, so the wearer has asked nothing, and the app opens a new one by itself.
   | { k: 'error'; kind: ErrorKind; retryIn?: number; starting?: true }

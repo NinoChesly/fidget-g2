@@ -548,7 +548,7 @@ describe('a new message beside a waiting draft, in a session', () => {
     return { ...s, d };
   }
 
-  it('Leave.: the new message to Mia takes the lens and Anna\'s draft goes, as a new message does', async () => {
+  it('Leave.: the new message to Mia takes the lens and Anna\'s draft waits behind it, not to be sent meanwhile', async () => {
     const s = await annaDraft('Leave.');
     s.script.judge = CAT;
     await s.session.onText(heard(CAT_LINE));
@@ -724,7 +724,7 @@ describe('a second request puts the waiting draft away: it comes back once the a
     expect(drafts(s.events.slice(mark))).toEqual([{ ...d, age: LIFE_MS.gone }]);
   });
 
-  it('a new draft in its place lets it go for good: "Ask Mia ..." beside Anna\'s draft', async () => {
+  it('a new draft in its place puts it behind that draft: "Ask Mia ..." beside Anna\'s draft, and while Mia\'s waits, Anna\'s never comes back', async () => {
     const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' }, lines: [{ words: ["answers: none\nI'm at the pharmacy."] }, { words: ['answers: none\nCan you feed the cat tonight?'] }], confirm: 'Leave.' });
     await s.session.onText(say("Tell Anna I'm at the pharmacy."));
     s.script.judge = CAT;
@@ -973,7 +973,7 @@ describe('a change that comes to nothing, with nothing put away for it before', 
     expect(drafts(s.events.slice(mark))).toEqual([]);
   });
 
-  it('past its minute while the change was written, nothing comes back: the card the line put up closes', async () => {
+  it('past its minute while the change was written, nothing comes back: the card the line put up closes, and the lens says once that it was not sent', async () => {
     const fake = fakeAnthropic([{ words: [`answers: 10\n${OLD}`] }, { words: ['Make it twenty.'], hold: true }, { words: ['Make it twenty.'] }], () => 'Change.');
     const s = await withDraft({ anthropic: fake, rewritten: { 'Make it twenty.': 0.05 } });
     s.script.judge = { ...TWENTY, for_fidget: 0.4 };
@@ -984,7 +984,7 @@ describe('a change that comes to nothing, with nothing put away for it before', 
     await s.clock.advance(DRAFT_LIFE_MS);
     fake.release();
     await flush();
-    expect(s.events.slice(mark).at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+    expect(s.events.slice(mark).slice(-2)).toEqual([{ t: 'dismiss', why: 'not_for_fidget' }, { t: 'lapsed', id: s.d.id, person: s.d.person, text: OLD }]);
     expect(drafts(s.events.slice(mark))).toEqual([]);
   });
 

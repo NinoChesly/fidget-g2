@@ -70,6 +70,10 @@ export type ServerEvent =
   | { t: 'whisper'; asked: string }               // an answer nobody asked him for is on its way: its `words` follow, then `answer` with quiet
   | { t: 'answer'; text: string; person: Person | null; source: Source | null; quiet?: boolean }   // both null when the answer is not about one chat; quiet: a whisper
   | { t: 'notfound'; person: Person | null; name?: string }   // null: no person could be told from the line; name: the one it named, whom the inbox does not have
+  // a draft put away while a line's card or another draft stood in its place, whose time on the lens ran out before it could come
+  // back: once what stood in front of it has gone and had its time, the lens says once that it was not sent, and today's trail
+  // keeps it with its words
+  | { t: 'lapsed'; id: string; person: Person; text: string }
   | { t: 'sending'; id: string }
   | { t: 'sent'; id: string; at: string; sample: boolean }
   | { t: 'failed'; id: string; certain: boolean }

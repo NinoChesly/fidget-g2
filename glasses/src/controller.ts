@@ -5,7 +5,7 @@
 // Nothing else in this file writes `send`. A whisper (an answer nobody asked for)
 // shows only on a dark lens or over another whisper; over anything else its events change nothing.
 
-import { LIFE_MS, READ, pledgesOf, readMs as readFor, whisperMs, type Person, type Pledge, type ServerEvent, type Source } from '@fidget/shared';
+import { DRAFT_LENS_MS, LIFE_MS, READ, pledgesOf, readMs as readFor, whisperMs, type Person, type Pledge, type ServerEvent, type Source } from '@fidget/shared';
 import type { Bubble } from '@fidget/shared';
 import type { Clock } from './clock';
 import type { Hearing } from './ears';
@@ -28,7 +28,6 @@ const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for
 const CATCH_QUIET_MS = 2500;         // a catch no server event has reached, after it was shown or the hold ended
 const WRITING_QUIET_MS = 8000;       // a draft or an answer being written, after its last words
 const NOW_QUIET_MS = 8000;           // the home card's bars, when no words have come since the tap
-const DRAFT_LIFE_MS = 55_000;        // a waiting draft, after its draft event (the server lets it go at 60)
 const STOPPED_MS = 1500;             // a stopped draft waits again after this
 const RESULT_MS = 12_000;            // a send with no result after this is not sure
 const OFFLINE_AFTER_MS = 3000;
@@ -39,6 +38,9 @@ const NOT_FOUND = 'not found.';
 const NOW_SAID = 'Who is waiting on me?';            // what a tap on a dark lens asks, as today's trail shows it
 const NOBODY = 'Nobody is waiting on you.';          // the answer to it that today's trail leaves out
 const TRAIL_MOST = 40;
+// The last drafts the lens keeps word of: the line each came with, for one the server brings back after others took its place, and
+// those it said were not sent, for one the server says lapsed after the lens let it go.
+const DRAFTS_SAID = 8;
 const TRAIL_KINDS: ReadonlySet<string> = new Set<TrailEntry['kind']>(['sent', 'answer', 'whisper', 'dropped', 'notfound', 'incoming', 'pledge']);
 
 type Draft = Extract<Card, { k: 'draft' }>;
@@ -174,7 +176,8 @@ export function createController(deps: ControllerDeps): Controller {
   let front = true;
   let worn = true;
   let said = '';                        // the heard text of the latest catch
-  let draftSaid: { id: string; said: string } | null = null;   // the heard text a draft came with, for when it comes back
+  const draftSaid = new Map<string, string>();   // the heard text each of the last few drafts came with, by id, for when it comes back
+  const unsentSaid: string[] = [];      // the last few drafts the lens said were not sent, by id: it says so once for each
   let again = false;                    // `other` was written; the next catch shows what was said
   // The send written and its draft; taken: the server said it is sending it.
   let flight: { id: string; person: Person; text: string; at: number; said: string; end: Above; taken: boolean } | null = null;
@@ -450,7 +453,7 @@ export function createController(deps: ControllerDeps): Controller {
         return { at, run: expire };
       }
       case 'draft': {
-        const expired = { at: draftAt + DRAFT_LIFE_MS, run: () => show({ k: 'gone', text: c.text, why: 'expired', person: c.person, ...endOf(c) }) };
+        const expired = { at: draftAt + DRAFT_LENS_MS, run: () => show({ k: 'gone', text: c.text, why: 'expired', person: c.person, ...endOf(c) }) };
         switch (c.state) {
           case 'writing':
             return { at: wordsAt + WRITING_QUIET_MS, run: expire };
@@ -538,9 +541,13 @@ export function createController(deps: ControllerDeps): Controller {
   function ends(next: Card, before: Card): void {
     switch (next.k) {
       case 'gone': {
+        if (next.why === 'lapsed') return;   // kept as it came, whether or not the lens showed it
         const p = next.person;
         if (next.why === 'declined') return keepTrail('dropped', said, p, "Can't write that.");
-        if (before.k === 'draft' && p !== null) return keepTrail('dropped', said, p, `Not sent to ${firstName(p.name)}: ${next.text}`);
+        if (before.k === 'draft' && p !== null) {
+          unsentOnce(before.id);
+          return keepTrail('dropped', said, p, `Not sent to ${firstName(p.name)}: ${next.text}`);
+        }
         return keepTrail('dropped', said, p, 'Scratched. Nothing was sent.');
       }
       case 'notfound':
@@ -553,6 +560,15 @@ export function createController(deps: ControllerDeps): Controller {
       default:
         return;
     }
+  }
+
+  /** Marks a draft as said not sent, for the last DRAFTS_SAID of them; false when the lens had said so already. */
+  function unsentOnce(id: string | null): boolean {
+    if (id === null) return true;
+    if (unsentSaid.includes(id)) return false;
+    unsentSaid.push(id);
+    if (unsentSaid.length > DRAFTS_SAID) unsentSaid.shift();
+    return true;
   }
 
   /** Their messages that came after a draft was written come on that draft, never on a card of their own: today keeps each once, as a new message's. */
@@ -742,11 +758,12 @@ export function createController(deps: ControllerDeps): Controller {
       else show({ k: 'gone', text: said, why: 'declined', person: e.person });
       return;
     }
-    // A draft that comes back after a line's card took its place waits only for the rest of its time, and stands again for the line
-    // it was written from, as the trail keeps it.
+    // A draft that comes back after a line's card or another draft took its place waits only for the rest of its time, and stands
+    // again for the line it was written from, as the trail keeps it.
     draftAt = clock.now() - (e.age ?? 0);
-    if (e.age !== undefined && draftSaid?.id === e.id) said = draftSaid.said;
-    else draftSaid = { id: e.id, said };
+    const saidFor = draftSaid.get(e.id);
+    if (e.age !== undefined && saidFor !== undefined) said = saidFor;
+    else keepSaid(e.id, said);
     if (nudge !== null && nudge.draft === null && e.person.chat === nudge.chat) nudge.draft = e.id;
     // The messages it answers: the server's, or the ones the lens already shows above it in that person's chat. When the
     // server's newest is the one shown, the card stays as it is (a new message's card keeps its lines), so it needs no page.
@@ -767,6 +784,16 @@ export function createController(deps: ControllerDeps): Controller {
       ...(e.suggested === true ? { suggested: true as const } : {}), ...(e.arrived === true ? { arrived: true as const } : {}),
       ...(e.wrote !== undefined && e.wrote.length > 0 ? { wrote: e.wrote } : {}),
     });
+  }
+
+  /** The line a draft came with, kept for the last DRAFTS_SAID drafts, which the server may still bring back. */
+  function keepSaid(id: string, text: string): void {
+    draftSaid.delete(id);
+    draftSaid.set(id, text);
+    for (const old of draftSaid.keys()) {
+      if (draftSaid.size <= DRAFTS_SAID) break;
+      draftSaid.delete(old);
+    }
   }
 
   /**
@@ -849,6 +876,44 @@ export function createController(deps: ControllerDeps): Controller {
     } else if (c.k === 'draft' && c.state === 'writing' && c.looking !== undefined) {
       const { looking: _looking, ...rest } = c;
       show(rest);
+    }
+  }
+
+  /**
+   * A draft put away whose time ran out before it could come back: today's trail keeps it as a draft not sent, with the line it was
+   * written from, and the lens says so once, in one line, unless something of the wearer's is on it. One the lens already said was
+   * not sent (it let it go at its own time on the lens before a line took it away, or the server refused its send) is not said again.
+   */
+  function lapsedEvent(e: Extract<ServerEvent, { t: 'lapsed' }>): void {
+    if (!unsentOnce(e.id)) return;
+    keepTrail('dropped', draftSaid.get(e.id) ?? '', e.person, `Not sent to ${firstName(e.person.name)}: ${e.text}`);
+    if (yields(card)) show({ k: 'gone', text: e.text, why: 'lapsed', person: e.person });
+  }
+
+  /**
+   * Whether the card that is up gives way to a word the server says on its own: not while a finger is held or the lens is not the
+   * app's, nor over a line, a draft, anything still being written, or a card the wearer opened himself (home, today, a message
+   * view, a promise due).
+   */
+  function yields(c: Card): boolean {
+    if (held || !(deps.free?.() ?? true)) return false;
+    switch (c.k) {
+      case 'catch':
+      case 'draft':
+      case 'home':
+      case 'today':
+      case 'source':
+      case 'due':
+      case 'tour':
+      case 'offrecord':
+        return false;
+      case 'answer':
+        return !writing(c);
+      case 'whisper':
+      case 'pledge':
+        return c.state !== 'writing';
+      default:
+        return true;
     }
   }
 
@@ -1211,9 +1276,10 @@ export function createController(deps: ControllerDeps): Controller {
           flight = null;
           show({ k: 'gone', text: c.text, why: 'dropped', person: c.person, ...endOf(c) });
         } else if (flight !== null && !flight.taken) {
-          // A send written just before a newer message of theirs took the lens was refused: its draft had gone, so nothing went.
+          // A send written just before a newer message of theirs or a line took the lens was refused: its draft had gone, so nothing went.
           const f = flight;
           flight = null;
+          unsentOnce(f.id);
           keepTrail('dropped', f.said, f.person, `Not sent to ${firstName(f.person.name)}: ${f.text}`);
         }
         return;
@@ -1339,6 +1405,8 @@ export function createController(deps: ControllerDeps): Controller {
         return answerEvent(e);
       case 'notfound':
         return show(e.name === undefined ? { k: 'notfound', person: e.person, heard: said } : { k: 'notfound', person: e.person, name: e.name, heard: said });
+      case 'lapsed':
+        return lapsedEvent(e);
       case 'sending':
         if (flight !== null && flight.id === e.id) flight.taken = true;
         return;
