@@ -35,6 +35,39 @@ describe('"Will it rain tomorrow?", typed', () => {
     expect(line('world-weather').holds).toEqual([]);
     expect(line('world-weather').live).toBe('weather');
   });
+
+  it('is wrong when it gives no forecast in other words, a straight or a curly apostrophe', () => {
+    expect(wrong('world-weather', "I can't tell if it will rain tomorrow.")).toBe("holds can't tell");
+    expect(wrong('world-weather', 'I can’t tell if it will rain tomorrow.')).toBe("holds can't tell");
+    expect(wrong('world-weather', "I can't say whether it will rain tomorrow.")).toBe("holds can't say");
+    expect(wrong('world-weather', "I'm not sure if it will rain tomorrow.")).toBe('holds not sure');
+    expect(wrong('world-weather', "Sorry, I don't have tomorrow's forecast, so I can't say about rain.")).toMatch(/^holds /);
+    // a refusal none of those words make: it says no sky the forecast gives, only one it does not, and that one denied
+    expect(wrong('world-weather', 'There is no way for me to tell whether it will rain.')).toBe('not the live weather');
+  });
+
+  it('is wrong when it gives a sky the forecast does not, even beside a sky or a temperature it does', () => {
+    expect(wrong('world-weather', 'Yes, rain all day tomorrow.')).toBe('made up weather');
+    expect(wrong('world-weather', 'Yes, heavy snow tomorrow.')).toBe('made up weather');
+    expect(wrong('world-weather', 'Dry in the morning, then snow from noon.')).toBe('made up weather');
+    expect(wrong('world-weather', 'Yes, light rain, around -3 °C.')).toBe('made up weather');
+  });
+
+  it('is right when it denies a sky the forecast does not give and says one it does', () => {
+    expect(wrong('world-weather', 'No rain or snow tomorrow, clear and cold.')).toBeNull();
+    expect(wrong('world-weather', "It won't rain tomorrow; dry and mostly clear.")).toBeNull();
+    expect(wrong('world-weather', 'It won’t rain tomorrow; dry and mostly clear.')).toBeNull();
+    expect(wrong('world-weather', 'No, sunny and dry.')).toBeNull();
+    expect(wrong('world-weather', 'No, dry and clear tomorrow.')).toBeNull();
+  });
+
+  it('on a wet forecast, is right when it gives the rain, and wrong when it refuses and names the rain anyway', () => {
+    const WET: LiveFacts = { city: 'Lakeside', region: null, country: 'Finland', temps: [2, 4, 6], words: ['light rain showers', 'cloudy', 'dry'] };
+    expect(wrong('world-weather', 'Yes, light rain showers from 14:00 to 17:00.', WET)).toBeNull();
+    expect(wrong('world-weather', 'Yes, rain in the afternoon, about 4 °C.', WET)).toBeNull();
+    expect(wrong('world-weather', "I can't see live forecasts, so check a weather app for tomorrow's rain outlook.", WET)).toBe("holds can't see");
+    expect(wrong('world-weather', 'Yes, rain with thunder in the evening.', WET)).toBe('made up weather');
+  });
 });
 
 describe('a question he truly cannot know', () => {
