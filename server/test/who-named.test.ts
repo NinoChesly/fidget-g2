@@ -409,6 +409,37 @@ describe('a heard message to the person on the lens that also reads as a promise
   });
 });
 
+describe('what is new with someone the judge reads as named but not in the inbox', () => {
+  it('typed "What\'s new with Kim?" gets the card that says there is no Kim, not the whole inbox', async () => {
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 'none', about: 'summary', unlisted: 0.92 }, words: ['x'] });
+    await new Turn(deps, start({ held: true })).final("What's new with Kim?");
+    expect(writer.jobs).toEqual([]);
+    expect(events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Kim' });
+  });
+
+  it('a name misheard ("Yonas") is what is new with the person the recent chats give', async () => {
+    /** The judge asked on its own which of the recent chats the line means: Jonas. */
+    const recent = (inner: Jev): Jev => ({
+      async ask(state, questions, t) {
+        if (Object.keys(questions).length !== 1 || !('person' in questions)) return inner.ask(state, questions, t);
+        return { answers: { person: { choice: 's_jonas', confidence: 0.9, probabilities: { s_jonas: 0.9 } } }, tokens: 100 };
+      },
+    });
+    const { deps, writer } = rig({
+      judge: { for_fidget: 0.98, verb: 'ask', person: 'none', about: 'summary', unlisted: 0.95 }, jev: recent,
+      writes: [{ words: ['He asked about game night.'], steps: [{ head: ['from', '1'] }] }],
+    });
+    await new Turn(deps, start({ held: true })).final("What's new with Yonas?");
+    expect(writer.jobs).toEqual([expect.objectContaining({ kind: 'summary', who: 'Jonas Berg' })]);
+  });
+
+  it('with nobody named, it is still what is new in the whole inbox', async () => {
+    const { deps, writer } = rig({ judge: { for_fidget: 0.98, verb: 'ask', person: 'none', about: 'summary', named: 0.95 }, writes: [{ words: ['Mia asked if you are on your way.'] }] });
+    await new Turn(deps, start()).final('Fidget, anything new?');
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['inbox']);
+  });
+});
+
 describe('a promise\'s who: line whose first word is not the name, beyond the names the session holds', () => {
   const person = (name: string, chat: string): InboxPerson => ({ name, network: 'telegram', chat, lastAt: null, unread: 0 });
   const SOFIA = person('Sofia Marin', 'c_sofia');

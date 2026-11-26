@@ -808,8 +808,9 @@ export class Turn {
     const person = redirect ? elsewhere : known ?? (unlisted ? (forOne ? await this.fromRecent(state) : null) : notLens ? null : lens);
     // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox; so is a question
     // about one thing that the judge read as naming nobody the inbox lacks, with nobody to ask it of: nobody on the lens ("Who asked
-    // me about Sunday?"), or someone other than the person on the lens ("What did the plumber say about Thursday?").
-    const askInbox = this.about === 'summary' || (this.about === 'fact' && !unlisted);
+    // me about Sunday?"), or someone other than the person on the lens ("What did the plumber say about Thursday?"). Either, read as
+    // naming someone the inbox lacks ("What's new with Kim?"), gets the card that says so.
+    const askInbox = (this.about === 'summary' || this.about === 'fact') && !unlisted;
     if (askInbox && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
     if (this.about === 'inbox') return this.inbox();
     // About promises, answered from them, unless the judge picked someone none of the open promises is with: then their messages
