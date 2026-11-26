@@ -1328,10 +1328,10 @@ describe('a message with nothing to send', () => {
     expect(next.writer.jobs[0]).toMatchObject({ kind: 'tell', to: 'Mia Korhonen', said: "That I'm running ten minutes late." });
   });
 
-  it('overheard: lights nothing at all, not even a catch', async () => {
-    const { deps, events, writer } = rig(TELL_MIA);
+  it('overheard, a plan to write later, which the judge reads as no request: lights nothing at all, not even a catch', async () => {
+    const { deps, events, writer } = rig({ ...TELL_MIA, judge: { ...TELL_MIA.judge, for_fidget: 0.2, verb: 'none' } });
     expect(await new Turn(deps, start()).final('I should text Mia later.')).toEqual({ kind: 'nothing' });
-    expect(writer.jobs[0]).toMatchObject({ kind: 'tell' });
+    expect(writer.jobs).toEqual([]);
     expect(events).toEqual([]);
   });
 
@@ -1896,9 +1896,10 @@ describe('replies in context', () => {
         judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: {},
         writes: [{ words: ['Nothing to send.'], steps: [{ look: ['Leo', 'When does his flight land?'] }] }],
       });
-      expect(await new Turn(empty.deps, start()).final("Tell Mia when Leo's flight lands.")).toEqual({ kind: 'nothing' });
-      expect(kinds(empty.events)).toEqual(['catch', 'heard', 'person', 'step', 'dismiss']);
-      expect(empty.events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+      // Asked for, with nothing found to say, he asks what to tell her in the same card.
+      expect(await new Turn(empty.deps, start()).final("Tell Mia when Leo's flight lands.")).toMatchObject({ kind: 'answer', person: { chat: 's_mia' } });
+      expect(kinds(empty.events)).toEqual(['catch', 'heard', 'person', 'step', 'answer']);
+      expect(empty.events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Mia?' });
     });
   });
 

@@ -245,6 +245,8 @@ export class Turn {
   private whole = false;                                   // a whisper's quiet answer has gone out
   private following: Before | null = null;                 // the answer this line follows on from
   private overheard = false;                               // nobody spoke to him: a message with nothing to send ends dark
+  // the judge read the line as a request to write a message ("Text Sophia."): with no words for it he asks for them, overheard too
+  private requested = false;
   private mayskip = false;                                 // a follow-up nobody asked him for: its writer may reply Skip.
   private holding = false;                                 // nothing goes out until the writer has begun: then the card comes whole
   private lastAnswer: Before | null = null;
@@ -583,6 +585,8 @@ export class Turn {
     if (act.act === 'command') return { kind: 'command', command: act.command };
     if (act.act === 'pledge') return this.pledge(act.quiet, around, act.tie === true);
     this.overheard = act.act === 'tell' || act.act === 'messages' || act.act === 'follow' ? act.overheard : false;
+    // A message the judge read as asked for: not the answer to a message on the lens, a change, or the draft for someone else.
+    this.requested = act.act === 'tell' && act.reply !== true && act.edit !== true && act.redirect !== true;
     // Just after an answer, the judge reads a remark of the wearer's in its light ("I finally booked the flights for March."
     // after "Fidget, what did I miss?"): an overheard question about his messages may then be no question at all.
     const lately = around.before !== null;
@@ -1232,12 +1236,13 @@ export class Turn {
   }
 
   /**
-   * The wearer gave no words to send. Spoken to him, he asks for them, in a card that cannot be sent, and the wearer's next
-   * words become the message. Overheard, nothing at all.
+   * The wearer gave no words to send. Spoken to him, or overheard when the judge read the line as a request to write ("Text
+   * Sophia."), he asks for them, in a card that cannot be sent, and the wearer's next words become the message. Otherwise overheard,
+   * nothing at all.
    */
   private nothingToSend(person: InboxPerson): TurnEnd {
     this.check();
-    if (this.overheard) return this.notForFidget();
+    if (this.overheard && !this.requested) return this.notForFidget();
     this.answer(`What should I tell ${firstName(person.name)}?`, this.personEvent(person), null, 'person', person);
     this.lastAnswer = { ...this.lastAnswer!, tell: true };
     return { kind: 'answer', person };

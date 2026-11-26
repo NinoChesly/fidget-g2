@@ -303,3 +303,58 @@ describe('"Send it to Anna instead." in a session', () => {
     expect(s.sends).toEqual([{ chat: 's_anna', text: OLD, key: anna[0].id }]);
   });
 });
+
+// ---- a request to write, with no words ----
+
+const TEXT_SOPHIA: JevScript['judge'] = { for_fidget: 0.98, verb: 'tell', person: 's_sophia' };
+
+describe('"Text Sophia.": he asks what to tell her, overheard too', () => {
+  it('the judge read a request to write and the writer has no words: the card asks, and the next words are the message', async () => {
+    const { deps, events } = turnRig({ judge: TEXT_SOPHIA, writes: [{ words: ['Nothing to send.'] }] });
+    const turn = new Turn(deps, start());
+    expect(await turn.final('Text Sophia.')).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
+    expect(kinds(events)).toEqual(['catch', 'heard', 'person', 'answer']);
+    expect(events[0]).toEqual({ t: 'catch', kind: 'tell' });
+    expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Sophia?', source: null });
+    expect(turn.answered).toMatchObject({ tell: true, person: { chat: 's_sophia' } });
+
+    // Said next, a promise in its words is the message he asked for, not a promise to keep.
+    const next = turnRig({ judge: { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9, pledge: 0.9 }, writes: [{ words: ["I'll bring the music on Saturday."] }] });
+    const around = (): Around => ({ talk: [], shows: 'answer', spokeAgoMs: 3_000, hushed: false, busy: false, before: turn.answered, incoming: null });
+    const end = await new Turn(next.deps, start({ around })).final("That I'll bring the music on Saturday.");
+    expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_sophia' }, text: "I'll bring the music on Saturday." });
+    expect(next.writer.jobs.map((j) => j.kind)).toEqual(['tell']);
+    expect(kinds(next.events)).not.toContain('pledge');
+  });
+
+  it('a plan to write later is no request in the judge\'s reading: nothing is written and nothing lights', async () => {
+    const { deps, events, writer } = turnRig({ judge: { for_fidget: 0.2, verb: 'none', person: 's_mia' }, writes: [{ words: ['Nothing to send.'] }] });
+    expect(await new Turn(deps, start()).final('I should text Mia later.')).toEqual({ kind: 'nothing' });
+    expect(writer.jobs).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it('only a request: overheard, the answer to a message on the lens with no words for it still ends dark', async () => {
+    const mia = await samplePerson('s_mia');
+    const around = (): Around => ({ talk: [], shows: 'incoming', spokeAgoMs: 2_000, hushed: false, busy: false, before: null, incoming: { person: mia, text: 'Are you on your way?' } });
+    const { deps, events } = turnRig({ judge: { for_fidget: 0.3, verb: 'none', person: 'none', replies: 0.9 }, writes: [{ words: ['Nothing to send.'] }] });
+    expect(await new Turn(deps, start({ around })).final('Hmm, let me think.')).toEqual({ kind: 'nothing' });
+    expect(events).toEqual([]);
+  });
+});
+
+describe('"Text Sophia." in a session', () => {
+  it('heard, then the words: a draft to Sophia, and no promise kept', async () => {
+    const s = await sample({ judge: TEXT_SOPHIA, lines: [{ words: ['answers: none\nNothing to send.'] }, { words: ["answers: none\nI'll bring the music on Saturday."] }] });
+    await s.session.onText(heard('Text Sophia.'));
+    await flush();
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Sophia?' });
+    await s.clock.advance(4_000);
+    s.script.judge = { for_fidget: 0.3, verb: 'none', person: 'none', follows: 0.9, pledge: 0.9 };
+    await s.session.onText(heard("That I'll bring the music on Saturday."));
+    await flush();
+    expect(drafts(s.events)).toEqual([expect.objectContaining({ person: expect.objectContaining({ chat: 's_sophia' }), text: "I'll bring the music on Saturday." })]);
+    expect(kinds(s.events)).not.toContain('pledge');
+    expect(kinds(s.events)).not.toContain('pledging');
+  });
+});
