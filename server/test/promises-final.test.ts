@@ -7,6 +7,7 @@ import { Session, type SessionDeps } from '../src/engine/session';
 import { Turn, bubble, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import type { Inbox } from '../src/inbox/types';
 import type { Jev } from '../src/jev/client';
+import { judgeQuestions } from '../src/jev/questions';
 import type { Writer, WriteResult } from '../src/writer/claude';
 import { systemFor, userFor, when, type WriteJob } from '../src/writer/prompts';
 import { NAMES, NOW, ZONE, fakeAnthropic, fakeClock, flush, jevAnswers, jevFetch, recorder, recordingInbox, scriptedWriter, type JevScript } from './fakes';
@@ -311,5 +312,17 @@ describe('what the promise writer is told', () => {
     const heard = userFor({ ...job, from: 'talk', to: null, answers: undefined }, 'UTC');
     expect(heard).not.toContain('It answers');
     expect(heard).not.toContain('The chat just before it');
+  });
+});
+
+describe('what the judge is asked of a promise', () => {
+  it('holds a promise worded from the other side, with the speaker the one who gives it, and leaves what happens to someone with nobody promising it', () => {
+    const q = judgeQuestions([], {}).pledge;
+    expect(q.type).toBe('noul');
+    const criteria = (q.type === 'noul' ? q.criteria : undefined) ?? { true: '', false: '' };
+    expect(criteria.true).toContain('the same promise said from the other person\'s side, with the speaker as the one who gives or does it, as in "Kim gets the van back from me by Monday"');
+    expect(criteria.false).toContain('something that happens to someone with nobody promising it, as in "Kim gets paid on Friday"');
+    for (const kept of ['"I\'ll send you the deck by Friday"', '"Alex will pay me back tomorrow"', 'asking the assistant to remind them']) expect(criteria.true).toContain(kept);
+    for (const left of ['"I\'ll get the door"', '"I\'ll go for a run tomorrow"', '"She\'ll call him"']) expect(criteria.false).toContain(left);
   });
 });
