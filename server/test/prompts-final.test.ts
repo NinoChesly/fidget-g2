@@ -23,7 +23,7 @@ describe('the reply writer answers what they asked', () => {
 
   it('keeps the rules it had: their open messages newest first, and the wearer\'s words passed on first', () => {
     expect(s).toContain('Answer what is still open in their messages: what they asked or told the wearer that the wearer has not answered yet, their newest first');
-    expect(s).toContain('When the wearer said something in the talk just before asking that is for them, the reply passes it on first, in their words.');
+    expect(s).toContain('What the wearer said in the talk just before asking you to reply is most often what they want them to hear, even when the chat shows nothing it is about: pass it on first, in their words, then answer what is still open.');
   });
 });
 
@@ -136,7 +136,7 @@ describe('a whisper answers a population', () => {
 });
 
 describe('a time a message gives is said as it stands now', () => {
-  const DAYS = 'a day it names counts from that day, so its "tomorrow" is the day after it was written. A time with no day is the next such time after it was written, unless the messages point to another day for it, as the day of an event they speak of does, or it is a standing time, as opening hours are: then give the time with no day. Say a today, tonight or tomorrow as it is from now, and keep a weekday or a date as the message gives it. When the time has already passed, say when it was, as in: Yesterday at 18:30.';
+  const DAYS = 'a day it names counts from that day, so its "tomorrow" is the day after it was written. A time with no day is the next such time after it was written, unless the messages point to another day for it, as the day of an event they speak of does, or it is a standing time, as opening hours are: then give the time with no day. A time today goes with no day, only its time, as in: At 18:30, also when the message called it tomorrow the day before; but a weekday or a date that the message itself gives stays as it gives it, even when it is today. Any other day is said as it is from now, as in: Tomorrow at 18:30. Or: Yesterday at 18:30. A time that has already passed is said as when it was.';
 
   it('an answer about one chat: each message carries the day it was written', () => {
     expect(systemFor('ask')).toContain(`Each message carries the day it was written, and ${DAYS}`);

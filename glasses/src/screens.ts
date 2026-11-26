@@ -66,6 +66,8 @@ const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> =
   off: ['Paused', 'The sample inbox is resting.', 'Try again later.'],
   offline: ['No connection', 'Fidget is waiting for the network.', 'It comes back by itself.'],
 };
+/** The line under an error that came before any session started: nothing was asked, and the app tries again by itself. */
+const STARTING_UNDER = 'Trying again.';
 
 /** `{ above }` for a card that shows the messages its words answer (the newest, and earlier ones oldest first), or nothing. */
 function answering(message: Bubble | undefined, more?: Bubble[], tall?: true): { above?: AboveCopy } {
@@ -418,8 +420,8 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       return { title: 'Off the record', mark: null, words: 'Not listening.', wordsLevel: 4, pace: 0, under: line('Tap to listen again.', 2) };
     case 'error': {
       const [title, words, later] = ERRORS[card.kind];
-      const under = card.kind === 'send_limit' && card.retryIn !== undefined
-        ? `Try again in ${Math.max(1, Math.ceil(card.retryIn / 60))} min.`
+      const under = card.starting === true ? STARTING_UNDER
+        : card.kind === 'send_limit' && card.retryIn !== undefined ? `Try again in ${Math.max(1, Math.ceil(card.retryIn / 60))} min.`
         : later;
       return { title, mark: null, words, wordsLevel: 4, pace: 0, under: line(under, 2) };
     }

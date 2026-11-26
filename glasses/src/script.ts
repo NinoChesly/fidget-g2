@@ -330,6 +330,7 @@ function gallery(): Step[] {
     { show: { k: 'notfound', person: sophia, heard: 'What did Sophia say about the boat?' } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
     { show: { k: 'error', kind: 'chesly_down' } }, { rest: 3000 },
+    { show: { k: 'error', kind: 'chesly_down', starting: true } }, { rest: 3000 },
     { show: { k: 'offrecord' } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
     // What the first round left unfilmed. A hold over a new message, which answers it, then a drop.

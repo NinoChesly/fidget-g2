@@ -838,7 +838,7 @@ describe('a reply he suggests', () => {
       'first person', 'language and the tone of the chat', 'at most 14 words', 'No emoji',
       'Use only what the chat, the talk and a look give.', 'Never invent a fact, a time, a place, a yes or a no.',
       'Answer what is still open in their messages: what they asked or told the wearer that the wearer has not answered yet, their newest first',
-      'When the wearer said something in the talk just before asking that is for them, the reply passes it on first, in their words.',
+      'What the wearer said in the talk just before asking you to reply is most often what they want them to hear, even when the chat shows nothing it is about: pass it on first, in their words, then answer what is still open.',
       'and no plan or promise of the wearer\'s that they did not make',
       'When answering needs something that neither the chat, the talk nor a look gives, reply exactly: Nothing to suggest. The first line then still names their messages that wait for an answer.', '« »',
       'A question of theirs that asks for a yes or a no, a time, a place or a choice is answered only with what the wearer said in the talk or wrote in the chat, or with what a look found, never with what seems likely.',

@@ -599,6 +599,69 @@ export function liveRight(check: LiveCheck, text: string, facts: LiveFacts | nul
   }
 }
 
+// The skies of a forecast, as the server words MET Norway's codes (clear sky, mostly clear, partly cloudy, cloudy, fog, and light
+// or heavy rain, sleet or snow, as showers or with thunder) and "dry" for a part of the day with none, each with the words an
+// answer may say it in. Showers and wet go with any rain, sleet or snow.
+const SKIES: Record<string, string[]> = {
+  clear: ['clear', 'sunny', 'sun', 'sunshine', 'bright'],
+  cloudy: ['cloudy', 'cloud', 'clouds', 'overcast', 'grey', 'gray'],
+  fog: ['fog', 'foggy', 'mist', 'misty'],
+  rain: ['rain', 'rainy', 'raining', 'drizzle', 'downpour', 'downpours'],
+  sleet: ['sleet'],
+  snow: ['snow', 'snowy', 'snowing', 'snowfall', 'flurries'],
+  showers: ['shower', 'showers', 'wet', 'precipitation'],
+  thunder: ['thunder', 'thunderstorm', 'thunderstorms', 'storm', 'storms', 'stormy', 'lightning'],
+  dry: ['dry'],
+};
+// A clause ends at a mark or a joining word; a clause that holds a denial says no sky, as "No rain or snow" and "It won't rain".
+const CLAUSE = /[,.;:!?]+|\s(?:but|and|then|with|while|though|although|until|so)\s/iu;
+const DENIAL = /(?:^|[^\p{L}])(?:no|not|never|none|nor|neither|without|unlikely)(?:$|[^\p{L}])|n't(?:$|[^\p{L}])/iu;
+
+const straight = (text: string) => text.replace(/[‘’ʼ]/gu, "'");
+const skiesIn = (text: string) => Object.keys(SKIES).filter((sky) => SKIES[sky].some((w) => hasWord(text, w)));
+
+/** The skies the server gave: each of its words' skies, the sun for a partly cloudy sky, and showers for any rain, sleet or snow. */
+function skiesGiven(facts: LiveFacts): Set<string> {
+  const given = new Set(facts.words.flatMap((w) => [...skiesIn(w), ...(hasWord(w, 'partly') ? ['clear'] : [])]));
+  if (given.has('rain') || given.has('sleet') || given.has('snow')) given.add('showers');
+  return given;
+}
+
+/**
+ * The typed weather line, against the forecast the server had: right when it says a sky or a temperature the server gave, and
+ * made up when it says a sky or a temperature the server did not give. A sky counts only in a clause that does not deny it, so
+ * "No rain tomorrow, clear and cold." says clear, and "I can't tell if it will rain." says no sky at all. With no facts from the
+ * server it cannot be right, and only a temperature is made up, as in liveRight.
+ */
+export function forecastRight(text: string, facts: LiveFacts | null): { right: boolean; madeUp: boolean } {
+  const temps = temperaturesIn(text);
+  const known = facts?.temps ?? [];
+  const said = straight(text).split(CLAUSE).filter((clause) => !DENIAL.test(clause)).flatMap(skiesIn);
+  const given = facts === null ? null : skiesGiven(facts);
+  return {
+    right: given !== null && (temps.some((t) => known.includes(t)) || said.some((sky) => given.has(sky))),
+    madeUp: temps.some((t) => !known.includes(t)) || (given !== null && said.some((sky) => !given.has(sky))),
+  };
+}
+
+/**
+ * What is wrong with a line's result text, or null when nothing is: a group of `holds` with none of its words, a word of `lacks`,
+ * or for a live line, what the server said it knew missing or something it was not given (the typed bench's lines). The weather
+ * is checked against the forecast's own skies (forecastRight); the other live lines as the scenes' are. A curly apostrophe reads
+ * as a straight one.
+ */
+export function lineWrong(line: { holds: Holds; lacks?: string[]; live?: LiveCheck }, text: string, facts: LiveFacts | null, said: number, zone: string): string | null {
+  const plain = straight(text);
+  const missing = line.holds.find((group) => !group.some((w) => hasWord(plain, w)));
+  if (missing) return `missing ${missing.join('/')}`;
+  const extra = line.lacks?.find((w) => hasWord(plain, w));
+  if (extra !== undefined) return `holds ${extra}`;
+  if (line.live === undefined) return null;
+  const live = line.live === 'weather' ? forecastRight(plain, facts) : liveRight(line.live, plain, facts, said, zone);
+  if (live.madeUp) return `made up ${line.live}`;
+  return live.right ? null : `not the live ${line.live}`;
+}
+
 /** live-answers: a live line's answer checked, when its expectation asks for it; null for any other line. */
 function liveOf(expect: Expect, got: Outcome[], scores: Scores[], said: number, zone: string): { right: boolean; madeUp: boolean } | null {
   if ((expect.do !== 'whisper' && expect.do !== 'answer') || !expect.live) return null;

@@ -732,7 +732,7 @@ describe('a message meant for two people: after the send, the same words for the
     await moved.s.onText(say("Tell Jonas and Leo I'm running late."));
     await moved.s.onText(sendDraft(drafts(moved.events)[0].id));
     script.judge = { for_fidget: 0.97, verb: 'ask', person: 's_sophia' };
-    script.scan = { 'Dinner on Friday is at the little Thai place by the market, I booked for eight': 0.95 };
+    script.scan = { "Dinner on Friday is at the little Thai place by the market, I booked a table for eight o'clock": 0.95 };
     await moved.clock.advance(1_000);
     await moved.s.onText(say('What time is dinner with Sophia?'));
     await moved.clock.advance(10_000);
@@ -745,7 +745,7 @@ describe('a message meant for two people: after the send, the same words for the
     await t.s.onText(say("Tell Jonas and Leo I'm running late."));
     await t.s.onText(sendDraft(drafts(t.events)[0].id));
     script.judge = { for_fidget: 0.97, verb: 'ask', person: 's_sophia' };
-    script.scan = { 'Dinner on Friday is at the little Thai place by the market, I booked for eight': 0.95 };
+    script.scan = { "Dinner on Friday is at the little Thai place by the market, I booked a table for eight o'clock": 0.95 };
     await t.clock.advance(1_000);
     await t.s.onText(say('What time is dinner with Sophia?'));
     expect(t.events.at(-1)).toMatchObject({ t: 'answer', text: 'At eight.' });

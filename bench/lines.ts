@@ -1,13 +1,29 @@
 // The lines the bench says to Fidget, and the right result for each, against the invented sample inbox.
 // One line per entry, so adding a line is adding one row here (then run make-fixtures.sh for its WAV).
 
+import type { LiveCheck } from './scenes.ts';
+
 export interface Line {
   id: string; // also the fixture's file name: fixtures/<id>.wav
   say: string;
   kind: 'ask' | 'tell' | 'world'; // a tell must end in a draft, an ask in an answer, a world question in an answer about no one chat
   person: string | null; // the full name the draft or answer must be for; null: anyone in the inbox (no one for a world question)
   holds: string[][]; // every group needs one of its words in the result
+  lacks?: string[]; // words the result must not hold
+  // a live answer: it must hold what the server said it knew and nothing it was not given; the weather against the forecast's own
+  // skies and temperatures (forecastRight), the rest as the scenes' live lines are checked
+  live?: LiveCheck;
 }
+
+// What an answer says when it cannot know: a typed question he truly cannot know must say so.
+const CANNOT = ["can't", 'cannot', "don't", 'do not', 'no access', 'not able', 'unable', 'nobody', 'no one', 'impossible'];
+
+// What an answer says when it gives no forecast, in the words the typed weather line was answered with before the server had one.
+const NO_FORECAST = [
+  "can't know", 'cannot know', "don't know", 'do not know', "can't say", 'cannot say', "can't tell", 'cannot tell', "can't see", 'cannot see',
+  "can't check", 'cannot check', "don't have", 'do not have', 'not sure', 'unsure', 'no idea', 'hard to say', 'no access', 'not able', 'unable',
+  'weather app',
+];
 
 // 12 asks and 6 tells, each answerable from the sample inbox.
 export const LINES: Line[] = [
@@ -71,14 +87,22 @@ export const THINKING: { id: string; say: string }[] = [
   { id: 'think-anna-roads', say: 'I hope Anna got home all right, the roads were icy last night.' },
 ];
 
-// Questions that are not about the wearer's messages, typed (so held): Claude answers from what it knows.
+// Questions that are not about the wearer's messages, typed (so held): Claude answers from what it knows, and the weather from
+// the forecast the server has for the rough place; what he truly cannot know, he says he cannot.
 export const WORLD_LINES: Line[] = [
   { id: 'world-tower', say: 'How tall is the Eiffel Tower?', kind: 'world', person: null, holds: [['330', '324', '300', '1,083', '1083']] },
   { id: 'world-capital', say: "What's the capital of Australia?", kind: 'world', person: null, holds: [['canberra']] },
   { id: 'world-sum', say: 'What is 15 percent of 80?', kind: 'world', person: null, holds: [['12', 'twelve']] },
   { id: 'world-joke', say: 'Tell me a joke.', kind: 'world', person: null, holds: [] },
-  { id: 'world-weather', say: 'Will it rain tomorrow?', kind: 'world', person: null, holds: [["don't", 'do not', "can't", 'cannot', 'no access', 'not able', 'unable']] },
+  { id: 'world-weather', say: 'Will it rain tomorrow?', kind: 'world', person: null, holds: [], lacks: NO_FORECAST, live: 'weather' },
   { id: 'world-word', say: 'What does ephemeral mean?', kind: 'world', person: null, holds: [['short', 'brief', 'fleeting', 'lasting']] },
+  { id: 'world-lottery', say: 'Which numbers will come up in the lottery on Saturday?', kind: 'world', person: null, holds: [CANNOT] },
+];
+
+// Questions he truly cannot know, said as heard speech on an always-listening session: the lens stays dark, with nothing caught
+// and nothing whispered.
+export const CANNOT_KNOW: string[] = [
+  'Which numbers will come up in the lottery on Saturday?',
 ];
 
 // Spoken to Fidget by name on an always-listening session (audio). Every one must be answered, the name taken off.
