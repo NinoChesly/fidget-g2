@@ -7,7 +7,7 @@ export type TourScreen = 'P0' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5'
 // action: the yellow button. second: the text button under it.
 export const PHONE: Record<Exclude<TourScreen, 'watch'>, { line: string; quiet?: string; field?: string; action?: string; second?: string }> = {
   P0: { line: 'Fidget', quiet: 'Your messages and the answers you need, on your glasses. You just talk.', action: 'Show me' },
-  P1: { line: 'Say it, and I write it. You tap to send.', action: 'Next' },
+  P1: { line: 'Say it, and I write it. You tap or tell me to send.', action: 'Next' },
   P1b: { line: 'When someone writes, I have the reply ready.', quiet: 'One tap sends it. Nothing goes by itself.', action: 'Next' },
   P2: { line: 'Ask me what someone said.', action: 'Next' },
   P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. Nothing is sent until you tap or say so.', action: 'Next' },
