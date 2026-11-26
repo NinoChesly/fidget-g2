@@ -219,6 +219,15 @@ describe('the docs', () => {
     expect(part(doc('bench/README.md'), '### Tuning `same_talk` again')).toContain(`at \`same_talk\` ${sameTalk} with \`follows\` ${follows} where the scores were kept`);
   });
 
+  it('say the quiz line the friend\'s follow-up is weighed against was read on the judge alone, at the scores the bench\'s README gives, and is in no scene', () => {
+    const alone = /read on the judge alone, in two checks of three readings each, a television's "And for two points, what is the capital of Chile\?" after the wearer's "What is the capital of Peru\?" is `same_talk` (\d\.\d\d to \d\.\d\d)/
+      .exec(part(doc('bench/README.md'), '### Tuning `same_talk` again'));
+    expect(alone).not.toBeNull();
+    expect(part(readme, '### The whole conversation, with no wake word (25 November 2026)'))
+      .toContain(`A television quiz's "And for two points, what is the capital of Chile?" after "What is the capital of Peru?", checked on the judge alone and not in scenes, reads ${alone?.[1]} on that same score`);
+    expect(doc('bench/scenes.ts')).not.toContain('capital of Chile');
+  });
+
   it('quote the phone page\'s lines on what he hears and keeps with no AI and no Claude in them', () => {
     const quoted = part(readme, '## What he hears and keeps').split('\n').filter((line) => line.startsWith('- '));
     expect(quoted).toContain("- Words go to a speech service, and to the services that read them and write his answers. Fidget's server stores none of them.");
