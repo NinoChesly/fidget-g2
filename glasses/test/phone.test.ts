@@ -155,11 +155,11 @@ describe('mountPhone', () => {
     const chips = () => [...tryIt.querySelectorAll<HTMLButtonElement>('.fp-chip')].filter(shown).map((b) => b.textContent);
     const sample = [
       "Tell Mia I'm ten minutes late.",
-      'Reply to Mia.',
+      'Reply to Jonas.',
+      "Tell Mia when Sophia's train gets in.",
       'What did Sophia say about the venue?',
       'Where did Jonas say to meet?',
-      'Who did I talk to last?',
-      "What's new with Anna?",
+      'Do I need a jacket?',
       'How far away is the moon?',
     ];
     expect(chips()).toEqual(sample);

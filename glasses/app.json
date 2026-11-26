@@ -7,8 +7,8 @@
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "supported_languages": ["en"],
-  "tagline": "No wake word. He whispers what he knows.",
-  "description": "A pixel squirrel in the corner of your lens who needs no wake word. He follows the conversation you are in and lights the lens only when he can help: your messages, or a question he knows the answer to, whoever asked it. Only your voice writes, and only you can send.",
+  "tagline": "No wake word. You just talk. One tap sends.",
+  "description": "A pixel squirrel in the corner of your lens who needs no wake word. He follows the conversation you are in and lights the lens only when he can help: your messages, or a question he knows the answer to, whoever asked it. A new message comes with its reply ready, written from what you just said. Only your voice writes, and only you can send.",
   "author": "Chesly",
   "permissions": [
     { "name": "g2-microphone", "desc": "Hear the conversation you are in, to answer what he can" },

@@ -345,7 +345,7 @@ describe('a card that is leaving', () => {
 
 describe('errors', () => {
   const cases: [ErrorKind, number | undefined, string, string, string][] = [
-    ['chesly_key', undefined, 'Not set up', "Fidget can't read your messages.", 'Open Fidget on your phone.'],
+    ['chesly_key', undefined, 'Not set up', "I can't read your messages.", 'Open Fidget on your phone.'],
     ['chesly_plan', undefined, 'Not set up', 'Your Chesly account needs an API plan.', 'Open Fidget on your phone.'],
     ['chesly_down', undefined, 'No answer', "Chesly isn't answering.", 'Say it again in a moment.'],
     ['send_limit', 1500, 'Too many', 'That account sent a lot this hour.', 'Try again in 25 min.'],
@@ -355,7 +355,7 @@ describe('errors', () => {
     ['speech', undefined, "Can't hear", 'Hearing is down for a moment.', 'Say it again in a moment.'],
     ['engine', undefined, 'Sorry', 'That one got away from me.', 'Say it again.'],
     ['off', undefined, 'Paused', 'The sample inbox is resting.', 'Try again later.'],
-    ['offline', undefined, 'No connection', 'Fidget is waiting for the network.', 'It comes back by itself.'],
+    ['offline', undefined, 'No connection', 'Waiting for the network.', 'It comes back by itself.'],
   ];
 
   it.each(cases)('%s (retry in %s s)', (kind, retryIn, title, words, under) => {

@@ -42,7 +42,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 describe('the lens card on the phone', () => {
   it('has the sample inbox\'s people in its sample cards, as the design draws them', () => {
     expect(sampleCard('P1', NOW, 'always')).toEqual({ k: 'draft', id: 'sample', person: { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 }, text: 'Running ten minutes late, sorry!', state: 'waiting' });
-    expect(sampleCard('P2', NOW, 'always')).toMatchObject({ k: 'answer', person: { name: 'Sophia Lind', network: 'telegram' }, text: 'They loved it. Stage on the east wall.' });
+    expect(sampleCard('P2', NOW, 'always')).toMatchObject({ k: 'answer', person: { name: 'Sophia Lind', network: 'telegram' }, text: 'The old boathouse on Rantatie, doors at seven.' });
     expect(sampleCard('P3', NOW, 'always')).toEqual({ k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' });
     expect(sampleCard('P4', NOW, 'always')).toMatchObject({ k: 'tour', title: 'Fidget', lead: 'Listening.', hint: 'up: today  ·  tap: close' });
     expect(sampleCard('P4', NOW, 'hold')).toMatchObject({ lead: 'Hold to talk.' });
@@ -81,11 +81,11 @@ describe('the lens card on the phone', () => {
     expect(sample.m.el.hidden).toBe(false);
   });
 
-  it('dates Sophia\'s message yesterday at 23:43', () => {
+  it('dates Sophia\'s message two days ago at 12:05, as the sample inbox sends it', () => {
     const c = sampleCard('P2', NOW, 'always');
     if (c.k !== 'answer' || c.source === null) throw new Error('no source');
     const at = new Date(c.source.at);
-    expect([at.getDate(), at.getHours(), at.getMinutes()]).toEqual([24, 23, 43]);
+    expect([at.getDate(), at.getHours(), at.getMinutes()]).toEqual([23, 12, 5]);
   });
 
   it('draws a screen\'s sample card on its own copy of the lens, never on the live one', async () => {

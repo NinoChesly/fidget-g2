@@ -57,14 +57,14 @@ interface Copy {
 interface AboveCopy { message: Bubble; more?: Bubble[]; tall?: true; level?: Level; border?: number }
 
 const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> = {
-  chesly_key: ['Not set up', "Fidget can't read your messages.", 'Open Fidget on your phone.'],
+  chesly_key: ['Not set up', "I can't read your messages.", 'Open Fidget on your phone.'],
   chesly_plan: ['Not set up', 'Your Chesly account needs an API plan.', 'Open Fidget on your phone.'],
   chesly_down: ['No answer', "Chesly isn't answering.", 'Say it again in a moment.'],
   send_limit: ['Too many', 'That account sent a lot this hour.', 'Try again later.'],
   speech: ["Can't hear", 'Hearing is down for a moment.', 'Say it again in a moment.'],
   engine: ['Sorry', 'That one got away from me.', 'Say it again.'],
   off: ['Paused', 'The sample inbox is resting.', 'Try again later.'],
-  offline: ['No connection', 'Fidget is waiting for the network.', 'It comes back by itself.'],
+  offline: ['No connection', 'Waiting for the network.', 'It comes back by itself.'],
 };
 /** The line under an error that came before any session started: nothing was asked, and the app tries again by itself. */
 const STARTING_UNDER = 'Trying again.';

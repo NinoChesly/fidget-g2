@@ -17,13 +17,13 @@ import type { Art, Card, Screen } from './types';
 const MIA: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };
 const SOPHIA: Person = { name: 'Sophia Lind', network: 'telegram', chat: 's_sophia', others: 0 };
 const HOUR_MS = 3_600_000;
-const VENUE = 'They loved the hall! But they want the stage on the east wall, and a plan for the coat room by Friday.';
+const VENUE = 'The venue is the old boathouse on Rantatie, doors at seven';   // the sample inbox's own message, as G9 then answers it
 
-/** Yesterday at 23:43, on the phone's own clock. */
-function lateYesterday(now: number): string {
+/** Two days ago at 12:05, on the phone's own clock, when the sample inbox has Sophia send it. */
+function twoDaysAgo(now: number): string {
   const at = new Date(now);
-  at.setDate(at.getDate() - 1);
-  at.setHours(23, 43, 0, 0);
+  at.setDate(at.getDate() - 2);
+  at.setHours(12, 5, 0, 0);
   return at.toISOString();
 }
 
@@ -33,9 +33,9 @@ export function sampleCard(what: 'P1' | 'P2' | 'P3' | 'P3b' | 'P4', now: number,
     case 'P1':
       return { k: 'draft', id: 'sample', person: MIA, text: 'Running ten minutes late, sorry!', state: 'waiting' };
     case 'P2': {
-      const at = lateYesterday(now);
+      const at = twoDaysAgo(now);
       const source: Source = { from: SOPHIA.name, network: SOPHIA.network, at, text: VENUE, mine: false, thread: [{ from: SOPHIA.name, mine: false, at, text: VENUE }], hit: 0 };
-      return { k: 'answer', person: SOPHIA, text: 'They loved it. Stage on the east wall.', source };
+      return { k: 'answer', person: SOPHIA, text: 'The old boathouse on Rantatie, doors at seven.', source };
     }
     case 'P3':
       return { k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' };

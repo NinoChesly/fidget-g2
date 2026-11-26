@@ -149,7 +149,7 @@ describe('the offline card', () => {
     const offline = l.ctl.card();
     expect(offline).toEqual({ k: 'error', kind: 'offline' });
     const s = screenFor(offline, LENS_AT);
-    expect([s.title.text, s.words.text, s.under.text]).toEqual(['No connection', 'Fidget is waiting for the network.', 'It comes back by itself.']);
+    expect([s.title.text, s.words.text, s.under.text]).toEqual(['No connection', 'Waiting for the network.', 'It comes back by itself.']);
     expect(pretextMeasure.width(s.under.text)).toBe(200);
     expect(l.written.filter((m) => m.t === 'send')).toEqual([]);
   });
