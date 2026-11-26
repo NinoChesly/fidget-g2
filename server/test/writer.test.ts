@@ -430,15 +430,15 @@ describe('the prompts', () => {
     const u = userFor(job, 'UTC');
     expect(u).toContain('The wearer said: «Make it " Thursday instead.»');
     expect(u).toContain('The message waiting to be sent: «The meeting moved to Friday.»');
-    expect(u).toContain('The wearer\'s words are a change to it, not the message: write the whole message again with the change made, and keep everything else it says.');
+    expect(u).toContain('The wearer\'s words are a change to it, not the message: write the whole message again with the change made.');
     expect(userFor({ ...job, draft: undefined }, 'UTC')).not.toContain('waiting to be sent');
   });
 
   it('tells the writer that an addition keeps the old draft, a change or a removal touches one thing, and only "instead" replaces it', () => {
     const u = userFor({ kind: 'tell', said: 'Oh, and say I need a lift home.', to: 'Anna Virtanen', network: 'slack', chat: [], draft: "I'll bring a salad." }, 'UTC');
     for (const part of [
-      'An addition, as in "and say", "add that", "also" or "oh, and", is added to it, and all it said stays.',
-      'A change to one thing (a number, a time, a word) changes only that. A removal takes out only that.',
+      'An addition, as in "and say", "add that", "also" or "oh, and", joins the message as a person would write it, in the same sentence where it fits, and all it said stays',
+      'A change to one thing (a number, a time, a word) changes only that, and a removal takes out only that: the rest stays as it is.',
       'Only "say ... instead", or a whole new message, replaces it.',
     ]) expect(u).toContain(part);
     expect(u).not.toMatch(/\bAI\b|\u2014/);

@@ -166,10 +166,16 @@ const REPLY_SYSTEM = [
 ].join('\n');
 
 // "Oh, and say I need a lift home." to "I'll bring a salad." came back as "I need a lift home." in 2 of 5: "say" read as the whole message.
+// Told only to keep everything else it says, a message asked to be shorter lost one word or none, and an addition was put after
+// it as it was said ("I'll bring the salad, and I'm bringing wine."): a change to the whole message is made plainly, with its
+// facts kept, and an addition joins its sentence.
 const CHANGE_RULE = [
-  'The wearer\'s words are a change to it, not the message: write the whole message again with the change made, and keep everything else it says.',
-  'An addition, as in "and say", "add that", "also" or "oh, and", is added to it, and all it said stays.',
-  'A change to one thing (a number, a time, a word) changes only that. A removal takes out only that.',
+  'The wearer\'s words are a change to it, not the message: write the whole message again with the change made.',
+  'A change to one thing (a number, a time, a word) changes only that, and a removal takes out only that: the rest stays as it is.',
+  'An addition, as in "and say", "add that", "also" or "oh, and", joins the message as a person would write it, in the same sentence where it fits, and all it said stays, as in: I\'ve got the banner. with "add that I\'ve got the balloons" becomes: I\'ve got the banner and the balloons.',
+  'A change to the whole message, as in shorter, warmer or more formal, is the one change that touches all of it: write it anew that way, so that the difference is plain at a glance, and so that it still tells them what it told them.',
+  'Shorter is the shortest way a person in a hurry would still type it, about half the words, unless they ask for less: each thing it tells in fewer words, with no filler, a reason cut down to its gist and a detail they can do without left out, and every time, number and name kept, and a sorry or a thanks kept in a word, as in: I\'m going to be about an hour late because I had a puncture just outside town and had to wait for the tow truck. becomes: An hour late, I had a puncture. A message that only loses a word or two is not what they asked for.',
+  'Warmer or more formal changes how it sounds, in a few words of that kind, and adds no fact.',
   'Only "say ... instead", or a whole new message, replaces it.',
 ].join(' ');
 
