@@ -689,3 +689,26 @@ describe('a second request puts the waiting draft away: it comes back once the a
     expect(drafts(s.events.slice(s.mark))).toEqual([{ ...s.d, age: 3_000 + MEET_MS }]);
   });
 });
+
+// ---- the words so far, while a draft waits ----
+
+describe('a half-said line that names someone, while the draft that waits may be sent or dropped by voice', () => {
+  it('shows no early card: the whole line is read for what it does with the draft first, and "Send it to Anna instead." goes to Anna', async () => {
+    const { deps, events } = turnRig({ partial: { for_fidget: 0.95, person: 's_anna' }, judge: TO_ANNA, writes: [{ words: ['Redirect.'] }, { words: [OLD] }] });
+    const turn = new Turn(deps, start({ around: await waitsFor() }));
+    turn.partial('Send it to Anna');
+    await flush();
+    expect(events).toEqual([]);
+    const end = await turn.final('Send it to Anna instead.');
+    expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_anna' }, text: OLD });
+  });
+
+  it('with no draft waiting, the card still comes early, as before', async () => {
+    const { deps, events } = turnRig({ partial: { for_fidget: 0.95, person: 's_anna' }, judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' }, writes: [{ words: ['On my way.'] }] });
+    const turn = new Turn(deps, start({ around: (): Around => ({ talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null }) }));
+    turn.partial('Tell Anna I am');
+    await flush();
+    expect(kinds(events)).toEqual(['catch', 'person']);
+    await turn.final('Tell Anna I am on my way.');
+  });
+});

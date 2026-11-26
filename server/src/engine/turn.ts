@@ -411,8 +411,11 @@ export class Turn {
     if (!person) return;
     this.picked = person;
     this.readOf(person.chat);
-    // Another voice never shows a catch.
-    if (this.start.held || (this.voice === 'self' && (noul(answers.for_fidget) ?? 0) >= BAR.early)) {
+    // Another voice never shows a catch. While the draft that waits may be sent or dropped by voice, nothing shows before the whole
+    // line is read for what it does with that draft ("Send it to Anna instead."): a catch would take the lens and put the draft away.
+    const around = this.start.around?.();
+    const deciding = around !== undefined && this.followFor(around) !== null;
+    if (!deciding && (this.start.held || (this.voice === 'self' && (noul(answers.for_fidget) ?? 0) >= BAR.early))) {
       this.emitCatch(null);
       this.emitPerson(person);
     }
