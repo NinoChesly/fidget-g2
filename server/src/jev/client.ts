@@ -8,6 +8,7 @@ export interface Jev {
   ask(state: Record<string, unknown>, questions: Record<string, JevQuestion>, timeoutMs?: number): Promise<{ answers: Record<string, unknown>; tokens: number }>;
 }
 
+/** credit: the key was refused or the credit is spent (401, 402, 403). */
 export class JevError extends Error {
   constructor(readonly kind: 'credit' | 'down' | 'timeout') { super(kind); }
 }
@@ -60,7 +61,7 @@ export function createJev(opts: { key: string; fetch: typeof fetch; onTokens?: (
             continue;
           }
 
-          if (res.status === 402) throw fail('credit');
+          if (res.status === 401 || res.status === 402 || res.status === 403) throw fail('credit');
           if (res.status === 429 || res.status >= 500) {
             if (attempt > 0) throw fail('down');
             await pause(RETRY_AFTER_MS, ctrl.signal);

@@ -14,6 +14,7 @@ export interface EarDeps {
   failed(): void;     // an open failed: the next one waits
   closed(): void;     // the socket closed: the stretch of speech it was hearing has ended
   counted(): void;    // an open is an outbound call
+  resting?(): boolean;   // the session rests after a refused key or a spent balance: frames meanwhile open nothing and are dropped
 }
 
 const IDLE_MS = 60_000;          // speech to text closes after a minute without audio
@@ -48,9 +49,9 @@ export class Ear {
       this.stt.audio(pcm);
     } else if (this.opening) {
       if (this.opening.length < BUFFER_MAX) this.opening.push(pcm);
-    } else if (this.deps.now() >= this.waitUntil) {
+    } else if (this.deps.now() >= this.waitUntil && this.deps.resting?.() !== true) {
       this.open(pcm);
-    }                                             // else: waiting after a failed open, the frame is dropped
+    }                                             // else: waiting after a failed open, or resting, the frame is dropped
   }
 
   /** Asks for the text of what was said so far. */

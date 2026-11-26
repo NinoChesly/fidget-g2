@@ -19,7 +19,7 @@ const connect: Connect = async (url, headers) => {
     headers: { ...headers, Upgrade: 'websocket' },
   });
   const ws = resp.webSocket;
-  if (!ws) throw new Error(`speech to text refused the socket (${resp.status})`);
+  if (!ws) throw Object.assign(new Error(`speech to text refused the socket (${resp.status})`), { status: resp.status });
   ws.accept();
   const socket: SocketLike = {
     // A socket that is closing throws on send; the adapter reads that as the socket going down.

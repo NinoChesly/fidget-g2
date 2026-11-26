@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { isRefused } from '../rest';
 import { LOOK_TOOL, WAITING_CHARS, WAITING_WORDS, clean, systemFor, userFor, type WriteJob } from './prompts';
 
 /**
@@ -329,7 +330,8 @@ export function createWriter(opts: {
 
   /**
    * One request, hedged: a second one starts after hedgeMs in which the first sent no event at all, or at once when the first
-   * fails before it writes (a rate limit aside, which it retries itself), and whichever writes first is read. The second is the
+   * fails before it writes (a rate limit aside, which it retries itself, and a refused key or balance, which ends it), and whichever
+   * writes first is read. The second is the
    * first at standard speed. onText gets the winner's text as it grows. A request that only calls a tool (a look) wins at its call.
    */
   const hedged = (first: Record<string, unknown>, onText: (text: string) => void, signal?: AbortSignal): Promise<Outcome> => new Promise<Outcome>((resolve) => {
@@ -391,6 +393,8 @@ export function createWriter(opts: {
           return { kind: 'done', text: text.trim(), stop: final.stop_reason, content: final.content ?? [{ type: 'text', text }] };
         } catch (e) {
           if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+          // A refused key or a spent balance is final: no second request.
+          if (isRefused(e)) return { kind: 'error' };
           if (i === 0 && !retried && text === '' && winner === null && isRateLimit(e)) {
             retried = true;
             params = atStandardSpeed(first);

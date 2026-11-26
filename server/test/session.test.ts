@@ -567,7 +567,7 @@ describe('a session', () => {
     const errors = () => s.events.filter((e) => e.t === 'error');
     s.session.onAudio(frame());
     await flush();
-    s.connect.opened[0].sock.message({ message_type: 'auth_error', error: 'bad key' });
+    s.connect.opened[0].sock.message({ message_type: 'error', error: 'server busy' });
     s.connect.opened[0].sock.fire('close');
     await flush();
     expect(errors()).toEqual([{ t: 'error', kind: 'speech' }]);
@@ -581,7 +581,7 @@ describe('a session', () => {
     s.session.onAudio(frame());
     await flush();
     expect(s.connect.opened).toHaveLength(2);                   // 2 s: opens again
-    s.connect.opened[1].sock.message({ message_type: 'auth_error', error: 'bad key' });
+    s.connect.opened[1].sock.message({ message_type: 'error', error: 'server busy' });
     await flush();
     expect(errors()).toHaveLength(2);
     await s.clock.advance(3_900);
@@ -597,7 +597,7 @@ describe('a session', () => {
 
   it('the wait starts over once speech to text has worked', async () => {
     const s = await sample(MIA_TELL);
-    const fail = (i: number) => s.connect.opened[i].sock.message({ message_type: 'auth_error', error: 'x' });
+    const fail = (i: number) => s.connect.opened[i].sock.message({ message_type: 'error', error: 'x' });
     s.session.onAudio(frame());
     await flush();
     fail(0);                                                    // wait 2 s, the next would be 4 s
@@ -869,13 +869,13 @@ describe('two voices', () => {
     await s.session.onText(voice('other'));
     s.session.onAudio(frame());
     await flush();
-    s.connect.opened[0].sock.message({ message_type: 'auth_error', error: 'x' });
+    s.connect.opened[0].sock.message({ message_type: 'error', error: 'x' });
     await flush();
     expect(s.events.filter((e) => e.t === 'error')).toEqual([]);
     await s.session.onText(voice('self'));
     s.session.onAudio(frame());
     await flush();
-    s.connect.opened[1].sock.message({ message_type: 'auth_error', error: 'x' });
+    s.connect.opened[1].sock.message({ message_type: 'error', error: 'x' });
     await flush();
     expect(s.events.filter((e) => e.t === 'error')).toEqual([{ t: 'error', kind: 'speech' }]);
   });

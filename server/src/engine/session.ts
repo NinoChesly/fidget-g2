@@ -19,6 +19,7 @@ import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
 import { Live } from '../live/live';
 import type { Place } from '../live/place';
 import { counted, unsent } from '../meter';
+import { REST_MS, isRefused, refusedStatus, restingStream, watchRefusal } from '../rest';
 
 export interface SessionDeps {
   anthropic: AnthropicLike; jevKey: string; fetch: typeof fetch;
@@ -134,6 +135,8 @@ export class Session {
   private calls = 0;
   private aged = false;                // the session has had its time: it lived SESSION_LIFE_MS, or on the wearer's own key it started more writer requests than streamsMax
   private audioBytes = 0;              // the sample inbox's audio not yet told to the meter
+  private refusedAt: number | null = null;   // when a provider last refused the key or the balance: the session rests REST_MS from then
+  private lastOut: ServerEvent | null = null;
 
   private readonly running = new Set<Turn>();   // lines that have ended, being judged or worked on
   private last: Turn | null = null;             // the last turn that took over, for `other`
@@ -416,7 +419,7 @@ export class Session {
       const names = await inbox.names();
       if (this.closed) return;
       const sample = m.mode === 'sample';
-      const jev = createJev({ key: this.deps.jevKey, fetch, ...(sample ? { onTokens: (t: number) => this.tokens(t) } : {}) });
+      const jev = createJev({ key: this.deps.jevKey, fetch: this.judgeFetch(fetch), ...(sample ? { onTokens: (t: number) => this.tokens(t) } : {}) });
       const writer = createWriter({ client: this.countedAnthropic(), zone: m.zone, hedgeMs: this.deps.hedgeMs });
       this.turnDeps = {
         inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId, pledges: () => this.open,
@@ -1059,8 +1062,11 @@ export class Session {
       open: (on) => openScribe(
         { ...this.deps.stt, ...(who === 'other' ? { silenceSecs: Math.max(this.deps.stt.silenceSecs, OTHER_SILENCE_SECS) } : {}), key: this.deps.sttKey, keyterms: keyterms(this.turnDeps?.names ?? []) },
         this.deps.connect,
-        { partial: on.partial, final: on.final, error: () => on.error() },
-      ),
+        { partial: on.partial, final: on.final, error: (kind) => { if (kind !== 'down') this.refused(); on.error(); } },
+      ).catch((err: unknown) => {
+        if (isRefused(err)) this.refused();
+        throw err;
+      }),
       now: () => this.deps.now().getTime(),
       timer: (fn, ms) => this.timer(fn, ms),
       untimer: (h) => this.untimer(h),
@@ -1068,6 +1074,7 @@ export class Session {
       failed: () => { if (who === 'self') this.emit({ t: 'error', kind: 'speech' }); },
       closed: () => this.earClosed(who),
       counted: () => { this.calls += 1; },             // the speech-to-text connect is an outbound call too
+      resting: () => this.atRest(),
     });
   }
 
@@ -1664,6 +1671,7 @@ export class Session {
       beta: {
         messages: {
           stream: (params, options) => {
+            if (this.atRest()) return restingStream();
             this.calls += 1;
             streams += 1;
             if (streams > (this.deps.streamsMax ?? Infinity)) {
@@ -1673,7 +1681,7 @@ export class Session {
               }
               this.aged = true;
             }
-            return counted(inner.beta.messages.stream(params, options), (tokens) => {
+            return counted(watchRefusal(inner.beta.messages.stream(params, options), () => this.refused()), (tokens) => {
               const allowed = this.deps.claudeAllowed;
               if (this.mode !== 'sample' || !allowed || tokens <= 0) return;
               this.calls += 1;                         // asking the meter is an outbound call too
@@ -1709,6 +1717,27 @@ export class Session {
     this.renewed = true;
     const carry = this.handover();
     this.emit(carry === null ? { t: 'renew' } : { t: 'renew', carry });
+  }
+
+  /** The judge's fetch: not sent while the session rests (it answers as a refusal would), and a refusal starts the rest. */
+  private judgeFetch(inner: typeof fetch): typeof fetch {
+    return (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (this.atRest()) return new Response(null, { status: 402 });
+      const res = await inner(input, init);
+      if (refusedStatus(res.status)) this.refused();
+      return res;
+    }) as typeof fetch;
+  }
+
+  private atRest(): boolean {
+    return this.refusedAt !== null && this.deps.now().getTime() < this.refusedAt + REST_MS;
+  }
+
+  /** A provider refused the key or the balance: the session rests from now, and the lens is told when the rest begins. */
+  private refused(): void {
+    const was = this.atRest();
+    this.refusedAt = this.deps.now().getTime();
+    if (!was) this.emit({ t: 'error', kind: 'resting' });
   }
 
   private tokens(t: number): void {
@@ -1768,6 +1797,13 @@ export class Session {
 
   private emit(e: ServerEvent): void {
     if (this.closed) return;
+    // While the session rests, a line that fails is told it rests (once in a row), and hearing that fails says nothing more.
+    if (e.t === 'error' && this.atRest()) {
+      if (e.kind === 'speech') return;
+      if (e.kind === 'engine') e = { t: 'error', kind: 'resting' };
+      if (e.kind === 'resting' && this.lastOut?.t === 'error' && this.lastOut.kind === 'resting') return;
+    }
+    this.lastOut = e;
     if (e.t === 'draft') this.lastDraft = e;
     this.standFor(e);
     this.deps.emit(e);

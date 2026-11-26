@@ -65,6 +65,7 @@ const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> =
   engine: ['Sorry', 'That one got away from me.', 'Say it again.'],
   off: ['Paused', 'The sample inbox is resting.', 'Try again later.'],
   busy: ['Busy', 'Too many people here are trying Fidget.', 'It tries again by itself.'],
+  resting: ['Paused', 'Fidget is resting.', 'Try again later.'],
   offline: ['No connection', 'Waiting for the network.', 'It comes back by itself.'],
 };
 /** The line under an error that came before any session started: nothing was asked, and the app tries again by itself. */

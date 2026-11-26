@@ -210,6 +210,7 @@ export function createController(deps: ControllerDeps): Controller {
   let offline = false;                  // the link has been down for 3 seconds
   let paused = false;                   // the sample inbox is resting
   let busy = false;                     // the server refused a session: too many people on this network use it
+  let resting = false;                  // the server rests: a provider refused its key or its balance
   let notSetup = false;
   let micRefused = false;
   let nohearUntil = -Infinity;
@@ -250,6 +251,7 @@ export function createController(deps: ControllerDeps): Controller {
     if (offline) return 'offline';
     if (busy) return 'busy';
     if (paused) return 'paused';
+    if (resting) return 'resting';
     if (notSetup) return 'notsetup';
     if (!ready) return 'starting';   // no session on the link has said ready: nothing hears him until one does
     if (micRefused) return 'nomic';
@@ -1318,6 +1320,7 @@ export function createController(deps: ControllerDeps): Controller {
       keyProblem = e.kind === 'chesly_key' ? 'refused' : 'plan';
     }
     if (e.kind === 'off') paused = true;
+    if (e.kind === 'resting') resting = true;
     if (e.kind === 'busy') {
       // The link tries again by itself: the card stays until a session is ready, and is not written again for each try.
       busy = true;
@@ -1336,6 +1339,7 @@ export function createController(deps: ControllerDeps): Controller {
     ready = true;
     paused = false;
     busy = false;
+    resting = false;
     notSetup = false;
     keyProblem = 'none';
     mode = e.mode;
@@ -1372,6 +1376,11 @@ export function createController(deps: ControllerDeps): Controller {
     if (LINE_EVENTS.has(e.t)) whisperFlow = null;
     // A new line, or a new session: a promise still coming is kept with no card, and the words after it are the line's.
     if (e.t === 'catch' || e.t === 'ready') pledgeFlow = null;
+    // Something written, or a person not found by the judge: the server's providers answer again after a rest.
+    if (resting && (e.t === 'words' || e.t === 'answer' || e.t === 'draft' || e.t === 'notfound')) {
+      resting = false;
+      changed();
+    }
     switch (e.t) {
       case 'ready':
         return readyEvent(e);
