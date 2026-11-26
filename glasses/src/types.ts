@@ -48,8 +48,10 @@ export interface Above { text: string; level: Level; border: number; more?: stri
 export type Glow = 'title' | 'right' | 'under' | 'step';
 
 // A message of theirs that a line answers, and the chat it is in. more: earlier ones of theirs it answers too, oldest first.
-// tall: shown as a new message's card shows it, up to three lines, so a reply under it keeps that card's page.
-export interface Reply { chat: string; message: Bubble; more?: Bubble[]; tall?: true }
+// tall: shown as a new message's card shows it, up to three lines, so a reply under it keeps that card's page. came: the new
+// message the card it came from showed: while the newest message the server says it answers is that one, it stays alone above
+// the words, and the earlier ones wait for a page of their own (a reply asked for), so the card keeps its page.
+export interface Reply { chat: string; message: Bubble; more?: Bubble[]; tall?: true; came?: true }
 
 export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'whisper' | 'dropped' | 'notfound' | 'incoming' | 'pledge' }   // one exchange of today, kept on the phone; whisper: an answer nobody asked him for, to a line that may be anyone's; pledge: a promise he heard and keeps
 
@@ -68,8 +70,9 @@ export type Card =
   // it answers too, oldest first. suggested: Fidget proposed the words; the wearer did not say them. arrived: proposed for a
   // new message that just came, on that message's card, nobody asked. tall: their message keeps up to three lines, as on its
   // new message's card. uses: what it took from other chats. unsure: the wearer said something about it that may mean send
-  // or drop, and the lens asks. looking: while it is written, he looks in this person's chat.
-  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; tall?: true; uses?: Used[]; unsure?: true; looking?: string }
+  // or drop, and the lens asks. looking: while it is written, he looks in this person's chat. came: their message above is the
+  // new one the card it came from showed, kept alone (as a Reply's came).
+  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; tall?: true; uses?: Used[]; unsure?: true; looking?: string; came?: true }
   | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'failed'; person: Person; text: string; certain: boolean; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean }   // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its time to read is nearly over

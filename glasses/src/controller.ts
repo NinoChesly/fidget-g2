@@ -55,8 +55,11 @@ type Listen = 'always' | 'hold';
 /** The events of a line of the wearer's, and a new session: a whisper's own words, answer and dismiss can no longer follow them. */
 const LINE_EVENTS: ReadonlySet<string> = new Set<ServerEvent['t']>(['ready', 'catch', 'heard', 'person', 'step', 'draft', 'notfound', 'wake']);
 
-/** What a draft shows besides its words, and its last card keeps so it does not blink: the messages it answers, and where its facts came from. */
-interface Above { answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
+/**
+ * What a draft shows besides its words, and its last card keeps so it does not blink: the messages it answers, and where its facts
+ * came from. came: their message is the new one the card before showed, kept alone above the words (a draft's own, never its last card's).
+ */
+interface Above { answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[]; came?: true }
 
 /** Input that script mode takes only from the script. */
 export const SCRIPTED: ReadonlySet<Input['t']> = new Set(['tap', 'double', 'up', 'down', 'hold', 'menu']);
@@ -308,9 +311,13 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** The messages of theirs that a card shows as the ones a line answers, and whose chat they are in. */
   function replyOf(c: Card): Reply | undefined {
-    if (c.k === 'incoming') return { chat: c.person.chat, message: c.message, ...(tallOn(c) ? { tall: true as const } : {}) };
+    // A new message's card: its message stays alone above the words, keeping its lines when the card is laid out as the reply look.
+    if (c.k === 'incoming') return { chat: c.person.chat, message: c.message, ...(tallOn(c) ? { tall: true as const } : { came: true as const }) };
     if (c.k === 'draft' && c.answers !== undefined) {
-      return { chat: c.person.chat, message: c.answers, ...(c.more === undefined ? {} : { more: c.more }), ...(c.tall === true ? { tall: true as const } : {}) };
+      return {
+        chat: c.person.chat, message: c.answers, ...(c.more === undefined ? {} : { more: c.more }), ...(c.tall === true ? { tall: true as const } : {}),
+        ...(c.came === true ? { came: true as const } : {}),
+      };
     }
     if (c.k === 'catch') return c.reply;
     return undefined;
@@ -334,7 +341,8 @@ export function createController(deps: ControllerDeps): Controller {
   /** What the draft a catch turns into shows above its words: the messages on the catch, when they are in that person's chat. */
   function catchAbove(c: Extract<Card, { k: 'catch' }>, person: Person): Above {
     const r = c.reply;
-    return r === undefined || r.chat !== person.chat ? {} : endOf({ answers: r.message, more: r.more, tall: r.tall });
+    if (r === undefined || r.chat !== person.chat) return {};
+    return { ...endOf({ answers: r.message, more: r.more, tall: r.tall }), ...(r.came === true ? { came: true as const } : {}) };
   }
 
   /**
@@ -671,12 +679,13 @@ export function createController(deps: ControllerDeps): Controller {
     if (nudge !== null && nudge.draft === null && e.person.chat === nudge.chat) nudge.draft = e.id;
     // The messages it answers: the server's, or the ones the lens already shows above it in that person's chat. When the
     // server's newest is the one shown, the card stays as it is (a new message's card keeps its lines), so it needs no page.
+    // A new message kept alone above the words (came) stays so while the server's newest is that one, as its lines do (tall).
     const shown: Above = c.k === 'catch' ? catchAbove(c, e.person)
-      : c.k === 'draft' && c.person.chat === e.person.chat ? endOf({ answers: c.answers, more: c.more, tall: c.tall })
+      : c.k === 'draft' && c.person.chat === e.person.chat ? { ...endOf({ answers: c.answers, more: c.more, tall: c.tall }), ...(c.came === true ? { came: true as const } : {}) }
       : c.k === 'incoming' && over ? endOf({ answers: c.message, tall: tallOn(c) ? true : undefined })
       : {};
     const kept = e.answers !== undefined && shown.answers !== undefined && same(shown.answers, e.answers)
-      && (shown.tall === true || JSON.stringify(shown.more ?? []) === JSON.stringify(e.more ?? []));
+      && (shown.tall === true || shown.came === true || JSON.stringify(shown.more ?? []) === JSON.stringify(e.more ?? []));
     const above = e.answers === undefined || kept ? shown : endOf({ answers: e.answers, more: e.more });
     show({
       k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting', ...above, ...endOf({ uses: e.uses }),
@@ -697,13 +706,14 @@ export function createController(deps: ControllerDeps): Controller {
     if (c.k === 'catch' && c.kind !== 'ask' && (c.person === null || c.person.chat === e.person.chat)) {
       catchEventAt = clock.now();
       const { guess: _guess, ...rest } = c;
-      // The message on the catch keeps its lines when the server names the same one, so the card keeps its page.
-      const tall = c.reply?.tall === true && same(c.reply.message, e.message);
-      show({ ...rest, person: e.person, reply: tall ? { ...c.reply!, tall: true } : reply });
+      // The message on the catch keeps its lines, and a new message stays alone, when the server names the same one as the
+      // newest the line answers: the card keeps its page.
+      const keep = c.reply !== undefined && (c.reply.tall === true || c.reply.came === true) && same(c.reply.message, e.message);
+      show({ ...rest, person: e.person, reply: keep ? c.reply! : reply });
     } else if (c.k === 'draft' && c.state === 'writing' && c.person.chat === e.person.chat) {
-      const tall = c.tall === true && c.answers !== undefined && same(c.answers, e.message);
-      if (!tall) {
-        const { more: _more, tall: _tall, ...rest } = c;
+      const keep = (c.tall === true || c.came === true) && c.answers !== undefined && same(c.answers, e.message);
+      if (!keep) {
+        const { more: _more, tall: _tall, came: _came, ...rest } = c;
         show({ ...rest, answers: e.message, ...more });
       }
     } else if (c.k === 'incoming' && c.asked !== true && c.person.chat === e.person.chat) {

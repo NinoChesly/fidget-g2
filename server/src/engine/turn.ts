@@ -64,13 +64,14 @@ export interface Around {
   hushed: boolean;
   busy: boolean;                   // a line of the wearer's is being worked on, a draft waits or a send is out
   before: Before | null;           // an answer that went out in the last 15 seconds
-  incoming: { person: InboxPerson; text: string } | null;   // the new message on the lens, while its card is up
+  // The new message on the lens, while its card is up; message: that message, when the session knows it whole.
+  incoming: { person: InboxPerson; text: string; message?: InboxMessage } | null;
   draft?: { person: InboxPerson; text: string } | null;     // the draft that waits on the lens
   // The draft that waits is written whole, not on its way and nothing rewrites it: true, it may be sent or dropped by voice; false, only
   // dropped (sending by voice is off); left out, neither.
   sendable?: boolean;
   // The new message the draft that waits is his suggestion for, while it waits: the wearer's own answer to it replaces it.
-  arrival?: { person: InboxPerson; text: string } | null;
+  arrival?: { person: InboxPerson; text: string; message?: InboxMessage } | null;
 }
 
 /** The judge's scan of messages for a question: the hits at the bar, and the best three at NEAR's floor or over, hits included. */
@@ -192,6 +193,16 @@ export function writerChat(read: InboxMessage[], now: Date): InboxMessage[] {
   return kept.reverse();
 }
 
+/**
+ * A chat read newest first, with a message it may not hold yet in its place by time; and that message as the read holds it, by its
+ * id, when it does.
+ */
+function holding(read: InboxMessage[], m: InboxMessage): { read: InboxMessage[]; message: InboxMessage } {
+  const held = read.find((x) => x.id === m.id);
+  if (held) return { read, message: held };
+  return { read: [...read, m].sort((a, b) => b.at.localeCompare(a.at)), message: m };
+}
+
 /** A message in someone else's chat that a draft took what it says from. */
 function usedOf(m: InboxMessage, network: string): Used {
   return { from: m.from, network, at: m.at, text: bubble(m).text };
@@ -249,7 +260,10 @@ export class Turn {
   private answering: Bubble | null = null;                 // the newest message of theirs the draft answers
   private more: Bubble[] = [];                             // the earlier ones it answers too, oldest first
   private theirs: InboxMessage[] = [];                     // all of them, oldest first: with nothing to suggest, the newest comes up
-  private arrivedMessage: InboxMessage | null = null;      // his reply to a new message: that message, which the reply answers whatever else it does
+  // The new message a draft answers whatever else it does: the one his reply nobody asked for was written for, or the one on the
+  // lens that the wearer's line answers.
+  private arrivedMessage: InboxMessage | null = null;
+  private replyTo: { chat: string; text: string; message?: InboxMessage } | null = null;   // the new message on the lens the wearer's line answers
   private replied = false;                                 // `replying` has gone out
   private shownChat: InboxMessage[] = [];                  // the chat as the writer read it, oldest first: line n is shownChat[n - 1]
   private found: { m: InboxMessage; network: string }[] = [];   // what his looks found, as he read it: L n is found[n - 1]
@@ -591,8 +605,10 @@ export class Turn {
 
     const verb = act.act === 'tell' ? 'tell' : 'ask';
     if (act.act === 'messages') this.about = act.about;
-    // The answer to the new message on the lens goes to its writer, whoever else the line may sound like.
-    const reply = act.act === 'tell' && act.reply === true ? around.incoming?.person ?? around.arrival?.person ?? null
+    // The answer to the new message on the lens goes to its writer, whoever else the line may sound like, and answers that message.
+    const answered = act.act === 'tell' && act.reply === true ? around.incoming ?? around.arrival ?? null : null;
+    if (answered) this.replyTo = { chat: answered.person.chat, text: answered.text, ...(answered.message ? { message: answered.message } : {}) };
+    const reply = answered ? answered.person
       : act.act === 'tell' && act.edit === true ? around.draft?.person ?? null : null;
     if (act.act === 'tell' && act.edit === true) this.changing = around.draft?.text ?? null;
     const person = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
@@ -873,15 +889,19 @@ export class Turn {
     this.freshWriting();
     this.emit({ t: 'step', step: 'writing' });
     const reading = kept(this.reads.get(person.chat) ?? this.deps.inbox.messages(person.chat, WRITER_READ));
+    this.arrivedMessage = null;
     // The judge read whether the line asks him to reply and leaves what to say to him ("Reply to Mia.", "Get back to Sophia.").
-    if (this.changing === null && this.openReply >= READS.open_reply) return this.suggest(person, await reading);
-    // The chat is read beside the writer: a read later than READ_WAIT_MS leaves the message without it, and so answering nothing.
+    if (this.changing === null && this.openReply >= READS.open_reply) return this.suggest(person, this.withReplyTo(person, await reading));
+    // The chat is read beside the writer: a read later than READ_WAIT_MS leaves the message without it, and so answering nothing
+    // but the new message on the lens that the line answers, when it does.
     const read = await this.inTime(reading, READ_WAIT_MS);
     this.check();
-    this.shownChat = read ? writerChat(read, this.deps.now()) : [];
+    this.shownChat = writerChat(this.withReplyTo(person, read ?? []), this.deps.now());
     const talk = this.talkHeard.length === 0 ? {} : { talk: this.promptTalk(this.talkHeard) };
+    const at = this.arrivedMessage === null ? -1 : this.shownChat.indexOf(this.arrivedMessage);
     const job: Extract<WriteJob, { kind: 'tell' }> = {
       kind: 'tell', said: this.asked, to: person.name, network: person.network, chat: this.shownChat.map(prompt), ...talk, ...this.around(person),
+      ...(at >= 0 ? { answering: at + 1 } : {}),
     };
     if (this.changing !== null) return this.change(person, { ...job, draft: this.changing }, this.changing);
     const result = await this.write(job, this.hooks());
@@ -1016,19 +1036,37 @@ export class Turn {
     return taken.map(({ m, network }) => usedOf(m, network));
   }
 
-  /** A draft, with the messages of theirs it answers, whether he proposed its words, and what it took from other chats. */
   /**
-   * His reply to a new message answers that message: when the writer's first line did not name it, it is added to what the draft
-   * answers, so that the new message's card turns into the reply look (the writer's other choices stand).
+   * The chat as read for a line that answers the new message on the lens, with that message in it: it is then the one the draft
+   * answers. A read that does not hold it yet (an account's chat can lag its live event) gets it in its place. A message known only
+   * by its words (handed over at a renewal) is the newest of theirs with those words, when the read holds one.
+   */
+  private withReplyTo(person: InboxPerson, read: InboxMessage[]): InboxMessage[] {
+    const to = this.replyTo;
+    if (to === null || to.chat !== person.chat) return read;
+    if (to.message === undefined) {
+      this.arrivedMessage = read.find((m) => !m.mine && m.text === to.text) ?? null;
+      return read;
+    }
+    const { read: chat, message } = holding(read, to.message);
+    this.arrivedMessage = message;
+    return chat;
+  }
+
+  /**
+   * A draft that answers a new message answers that message: his reply nobody asked for, written for it, or the wearer's own answer
+   * to it on the lens. When the writer's first line did not name it, it is added to what the draft answers, so the new message's card
+   * keeps it above the words (the writer's other choices stand).
    */
   private withArrived(): void {
     const m = this.arrivedMessage;
-    if (!this.unasked || m === null || this.theirs.includes(m)) return;
+    if (m === null || this.theirs.some((x) => x.id === m.id)) return;
     this.theirs = [...this.theirs, m].sort((a, b) => a.at.localeCompare(b.at));
     this.answering = bubble(this.theirs[this.theirs.length - 1]);
     this.more = this.theirs.slice(0, -1).map(bubble);
   }
 
+  /** A draft, with the messages of theirs it answers, whether he proposed its words, and what it took from other chats. */
   private draftEvent(id: string, person: InboxPerson, text: string): ServerEvent {
     this.withArrived();
     const uses = this.usedOnDraft();

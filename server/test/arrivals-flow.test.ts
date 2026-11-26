@@ -183,3 +183,67 @@ describe('the wearer\'s talk around a new message leaves the reply he suggests b
     expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ arrived: true })]);
   });
 });
+
+describe('the wearer\'s answer to the new message on the lens answers that message', () => {
+  const OWN = 'On my way, see you in ten!';
+  const ANSWERS = { for_fidget: 0.1, verb: 'none' as const, person: 'none', replies: 0.9 };
+  const told = (s: Awaited<ReturnType<typeof rig>>) => JSON.stringify(s.calls('tell').at(-1)?.params.messages);
+  const LINE = 'They said it as their answer to the new message from «Mia Korhonen», number 11 in the chat below.';
+
+  it('its writer is told which message it answers, and the draft answers it, even when the writer named only an older one', async () => {
+    const s = await rig({ suggest: false, lines: { tell: [{ words: [`answers: 10\n${OWN}`] }] }, judge: ANSWERS });
+    await s.clock.advance(20_000);
+    expect(of(s.events, 'incoming')).toHaveLength(1);
+    await s.session.onText(heard(OWN));
+    await flush();
+    expect(told(s)).toContain(LINE);
+    // her new message is the newest it answers, so the card over it keeps it; the older one it also answers comes after
+    expect(of(s.events, 'replying')).toEqual([expect.objectContaining({
+      message: expect.objectContaining({ text: ARRIVAL }), more: [expect.objectContaining({ text: 'Are you on your way?' })],
+    })]);
+    expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ text: OWN, answers: expect.objectContaining({ text: ARRIVAL }) })]);
+  });
+
+  it('while his suggestion for it waits, the wearer\'s own answer is told the same message, and answers it', async () => {
+    const own = 'Ha, you star, see you in five!';
+    const s = await rig({
+      lines: { reply: [{ words: [WRITTEN] }], tell: [{ words: [`answers: none\n${own}`] }] },
+      judge: { for_fidget: 0.1, verb: 'none', person: 'none', own_reply: 0.9 },
+    });
+    await s.clock.advance(20_000);
+    expect(of(s.events, 'draft')).toHaveLength(1);
+    await s.session.onText(heard(own));
+    await flush();
+    expect(told(s)).toContain(LINE);
+    expect(of(s.events, 'draft').at(-1)).toMatchObject({ text: own, answers: { text: ARRIVAL } });
+    expect(of(s.events, 'draft').at(-1)).not.toHaveProperty('more');
+  });
+
+  it('a chat read that does not hold her message yet gets it, so the writer still reads it and is told its number', async () => {
+    const s = await rig({
+      suggest: false, lines: { tell: [{ words: [`answers: none\n${OWN}`] }] }, judge: ANSWERS,
+      // an account's chat can lag its live event: the read leaves the new message out
+      wrapInbox: (base) => ({ ...base, sample: base.sample, messages: async (chat, limit, before) => (await base.messages(chat, limit, before)).filter((m) => m.text !== ARRIVAL) }),
+    });
+    await s.clock.advance(20_000);
+    await s.session.onText(heard(OWN));
+    await flush();
+    expect(told(s)).toContain(LINE);
+    expect(told(s)).toContain(`11. «Mia Korhonen»`);
+    expect(of(s.events, 'draft').at(-1)).toMatchObject({ text: OWN, answers: { text: ARRIVAL } });
+  });
+
+  it('a message to someone else said over it is told nothing of her message', async () => {
+    const s = await rig({
+      suggest: false, lines: { tell: [{ words: ["answers: none\nI'm on my way."] }] },
+      judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna', named: 0.9 },
+    });
+    await s.clock.advance(20_000);
+    await s.session.onText(heard("Fidget, tell Anna I'm on my way."));
+    await flush();
+    expect(s.calls('tell')).toHaveLength(1);
+    expect(told(s)).not.toContain('their answer to the new message');
+    expect(of(s.events, 'draft').at(-1)).toMatchObject({ person: expect.objectContaining({ chat: 's_anna' }) });
+    expect(of(s.events, 'draft').at(-1)).not.toHaveProperty('answers');
+  });
+});

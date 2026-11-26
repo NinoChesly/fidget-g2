@@ -4,7 +4,7 @@
 import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
-import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxPerson } from '../inbox/types';
+import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { createJev } from '../jev/client';
 import { onlyName, type Shows } from '../jev/questions';
 import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scribe';
@@ -89,7 +89,7 @@ interface Waiting { id: string; person: InboxPerson; text: string; at: number; t
 interface Stretch { pending: Turn | null; cut: { taken: string[]; question: string; turn: Turn } | null; cuts: number }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
 /** The reply he suggests for the new message on the lens: its turn while it is written (began: its first event is out), then its draft. */
-interface Suggesting { turn: Turn; person: InboxPerson; text: string; began: boolean; id: string | null }
+interface Suggesting { turn: Turn; person: InboxPerson; text: string; message: InboxMessage; began: boolean; id: string | null }
 
 function settled(d: Delivery): boolean {
   return d.status === 'sent' || d.status === 'delivered';
@@ -122,7 +122,7 @@ export class Session {
   private lens: { person: InboxPerson; at: number } | null = null;
   // What is on the lens, besides a draft: until its own time is up (a whisper's, or an answer's or a message's time to read).
   private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number; ms: number; texts: string[] } | null = null;
-  private came: { person: InboxPerson; text: string } | null = null;   // the last new message brought to the lens
+  private came: { person: InboxPerson; text: string; message?: InboxMessage } | null = null;   // the last new message brought to the lens
   private readonly timers = new Set<unknown>();
   private readonly stretches: Record<Voice, Stretch> = { self: { pending: null, cut: null, cuts: 0 }, other: { pending: null, cut: null, cuts: 0 } };
 
@@ -453,9 +453,9 @@ export class Session {
   }
 
   /** The new message the draft that waits is his suggestion for, while it waits: the wearer's own answer to it replaces it. */
-  private arrivalWaits(): { person: InboxPerson; text: string } | null {
+  private arrivalWaits(): { person: InboxPerson; text: string; message: InboxMessage } | null {
     const s = this.suggestion;
-    return s && s.id !== null && this.draft?.id === s.id ? { person: s.person, text: s.text } : null;
+    return s && s.id !== null && this.draft?.id === s.id ? { person: s.person, text: s.text, message: s.message } : null;
   }
 
   /**
@@ -802,7 +802,7 @@ export class Session {
         // Asked to reply with nothing to suggest: their message is up as a new message is, and the next words answer it.
         this.see(end.person);
         this.show('incoming', [end.message.text]);
-        this.came = { person: end.person, text: end.message.text };
+        this.came = { person: end.person, text: end.message.text, message: end.message };
         break;
       case 'sendit': {
         // Only for the draft it was judged for, and only while it may still be sent: one `sendit` for one line, and nothing else.
@@ -1097,9 +1097,9 @@ export class Session {
       }
       this.see(a.person);
       this.show('incoming', [a.message.text, gist ?? '']);
-      this.came = { person: a.person, text: a.message.text };
+      this.came = { person: a.person, text: a.message.text, message: a.message };
       this.emit({ t: 'incoming', person: toPerson(a.person, 0), message: bubble(a.message), gist });
-      if (this.deps.suggestOnArrival === true && this.suggests) this.suggestFor(a.person, a.message.text);
+      if (this.deps.suggestOnArrival === true && this.suggests) this.suggestFor(a.person, a.message);
     } finally {
       this.arriving = false;
     }
@@ -1111,10 +1111,10 @@ export class Session {
    * `replying`, `words` and `draft`, or nothing at all. It is one writer call, counted as every call is. It is kept as any draft
    * that waits, and only a tap or the wearer's own words send it.
    */
-  private suggestFor(person: InboxPerson, text: string): void {
+  private suggestFor(person: InboxPerson, message: InboxMessage): void {
     this.dropSuggestion(true);
     const turn = this.newTurn(false, null, 'self');
-    const s: Suggesting = { turn, person, text, began: false, id: null };
+    const s: Suggesting = { turn, person, text: message.text, message, began: false, id: null };
     this.suggestion = s;
     this.talkBefore.set(turn, { talk: this.talk.recent(), lastSelf: this.talk.lastSelf(), all: this.talk.all() });
     this.running.add(turn);
