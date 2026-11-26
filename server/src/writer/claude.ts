@@ -168,12 +168,10 @@ function paramsFor(job: WriteJob, zone: string): Record<string, unknown> {
 }
 
 /**
- * The kinds whose second request goes at standard speed: a one-word answer gains nothing from fast output, and when fast mode was
- * slow to answer at all, the same request sent again was slow beside it, while one at standard speed answered in its own time.
+ * A request's params at standard speed, as its second request goes: every answer the writer gives is one word, one line or a few
+ * short ones, which gain little from fast output, and when fast mode was slow to answer at all, the same request sent again was
+ * slow beside it, while one at standard speed answered in its own time.
  */
-const STANDARD_BACKUP = new Set<WriteJob['kind']>(['confirm']);
-
-/** A request's params at standard speed. */
 function atStandardSpeed(params: Record<string, unknown>): Record<string, unknown> {
   const { speed: _speed, ...standard } = params;
   return standard;
@@ -302,14 +300,12 @@ export function createWriter(opts: {
 
   /**
    * One request, hedged: a second one starts after hedgeMs in which the first sent no event at all, or at once when the first
-   * fails before it writes (a rate limit aside, which it retries itself), and whichever writes first is read. onText gets the
-   * winner's text as it grows. A request that only calls a tool (a look) wins at its call. backup: the second request, when it is
-   * not the first one sent again.
+   * fails before it writes (a rate limit aside, which it retries itself), and whichever writes first is read. The second is the
+   * first at standard speed. onText gets the winner's text as it grows. A request that only calls a tool (a look) wins at its call.
    */
-  const hedged = (first: Record<string, unknown>, onText: (text: string) => void, signal?: AbortSignal, backup?: Record<string, unknown>): Promise<Outcome> => new Promise<Outcome>((resolve) => {
+  const hedged = (first: Record<string, unknown>, onText: (text: string) => void, signal?: AbortSignal): Promise<Outcome> => new Promise<Outcome>((resolve) => {
     const controllers: AbortController[] = [];
     const hedge = new AbortController();   // the wait before the second request
-    let params = first;
     let winner: number | null = null;
     let running = 0;
     let second = false;   // the second request has started
@@ -344,11 +340,12 @@ export function createWriter(opts: {
       const ctrl = new AbortController();
       controllers[i] = ctrl;
       if (finished) ctrl.abort();
+      let params = i === 0 ? first : atStandardSpeed(first);
       let retried = false;
       for (;;) {
         let text = '';
         try {
-          const stream = opts.client.beta.messages.stream(i === 1 && backup ? backup : params, { signal: ctrl.signal });
+          const stream = opts.client.beta.messages.stream(params, { signal: ctrl.signal });
           for await (const ev of stream) {
             if (ctrl.signal.aborted || finished) return { kind: 'lost' };
             hedge.abort();   // any event, its start or a block of thinking, shows the request is alive: no second one after the wait
@@ -367,8 +364,7 @@ export function createWriter(opts: {
           if (ctrl.signal.aborted || finished) return { kind: 'lost' };
           if (i === 0 && !retried && text === '' && winner === null && isRateLimit(e)) {
             retried = true;
-            const { speed: _speed, ...standard } = params;
-            params = standard;
+            params = atStandardSpeed(first);
             continue;
           }
           return i === 0 && !retried && winner === null ? { kind: 'error', early: true } : { kind: 'error' };
@@ -462,7 +458,7 @@ export function createWriter(opts: {
         const params = looking
           ? { ...base, messages: [...messages], tools: [LOOK_TOOL], tool_choice: { type: looks >= MAX_LOOKS ? 'none' : 'auto' } }
           : { ...base, messages: [...messages] };
-        const o = await hedged(params, onText, signal, STANDARD_BACKUP.has(job.kind) ? atStandardSpeed(params) : undefined);
+        const o = await hedged(params, onText, signal);
         if (signal?.aborted || o.kind !== 'done') return FAILED;
         const view = headed ? parse(o.text, true, unasked) : { heads: [], body: o.text, lines: o.text.split('\n') };
         heads(view.heads);

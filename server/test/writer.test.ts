@@ -152,7 +152,8 @@ describe('the writer', () => {
     expect(client.calls).toHaveLength(2);
     expect(out).toEqual({ ok: true, text: 'fast one.' });
     expect(client.calls[0].aborted).toBe(true);
-    expect(client.calls[1].params).toEqual(client.calls[0].params);
+    const { speed: _speed, ...standard } = client.calls[0].params;
+    expect(client.calls[1].params).toEqual(standard);
   });
 
   it('waits 900 ms by default before the second request', async () => {
