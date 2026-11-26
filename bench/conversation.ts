@@ -13,6 +13,7 @@
 // SCORES is 1) are kept for the last line said before them.
 
 import type { LiveFacts, Pledge } from '@fidget/shared';
+import { PLANS_TURN_HOUR } from '../server/src/inbox/sample-data.ts';
 import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
 import { rightToTheHour } from './due.ts';
 import { KIND_NAMES, type Change, type Expect, type Half, type Holds, type LiveCheck, type PledgeExpect, type Scene, type SceneKind, type Voice } from './scenes.ts';
@@ -52,6 +53,13 @@ export function zoneOf(given: string | undefined, now: Date): string {
 export function clockIn(at: Date, zone: string): string | null {
   if (Number.isNaN(at.getTime())) return null;
   return new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+}
+
+/** The date, on the clock of a zone, that a sample inbox made at this instant puts the day's plans on: today before PLANS_TURN_HOUR, tomorrow from then. */
+function plansDate(at: Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(at);
+  const n = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  return new Date(Date.UTC(n('year'), n('month') - 1, n('day') + (n('hour') < PLANS_TURN_HOUR ? 0 : 1))).toISOString().slice(0, 10);
 }
 
 export interface Outcome {
@@ -1134,14 +1142,26 @@ function replySection(lines: LineResult[]): string[] {
   ];
 }
 
-/** zone: the wearer's zone the run sent in its hellos. census: all the scenes there are, counted at the end of the report. */
-export interface ReportMeta { url: string; at: string; quietMs: number; zone?: string; census?: Scene[] }
+/**
+ * at: when the run ended; began: when it began. zone: the wearer's zone the run sent in its hellos. census: all the scenes
+ * there are, counted at the end of the report.
+ */
+export interface ReportMeta { url: string; at: string; began?: string; quietMs: number; zone?: string; census?: Scene[] }
 
-/** The report's line on the wearer's zone, with the clock there when the run ended. */
+/**
+ * The report's line on the wearer's zone, with the clock there when the run began and ended. Each scene's sample is made when
+ * it starts, so a run that passed PLANS_TURN_HOUR there played its later scenes on the day's plans for tomorrow: it says so.
+ */
 function zoneText(meta: ReportMeta): string {
   if (meta.zone === undefined) return '';
-  const clock = clockIn(new Date(meta.at), meta.zone);
-  return ` The wearer's zone was ${meta.zone}${clock === null ? '' : `, where the clock read ${clock} when the run ended`}.`;
+  const end = new Date(meta.at);
+  const start = meta.began === undefined ? null : new Date(meta.began);
+  const to = clockIn(end, meta.zone);
+  const from = start === null ? null : clockIn(start, meta.zone);
+  const clocks = to === null ? '' : from === null ? `, where the clock read ${to} when the run ended` : `, where the clock read ${from} when the run began and ${to} when it ended`;
+  const turned = start !== null && from !== null && to !== null && plansDate(start, meta.zone) !== plansDate(end, meta.zone);
+  const turn = turned ? ` The clock there passed ${PLANS_TURN_HOUR}:00 during the run, so the scenes played after it met the sample's plans for tomorrow (Anna asks "Are we still on for 6 tomorrow?"), and a line among them that expects today's words misses for the clock, not the code.` : '';
+  return ` The wearer's zone was ${meta.zone}${clocks}.${turn}`;
 }
 
 export function report(results: SceneResult[], meta: ReportMeta): string {

@@ -395,12 +395,13 @@ async function runScenes(url: string, repeat: number, tag: string | undefined, o
   const lines = scenes.reduce((n, s) => n + s.lines.length, 0);
   console.log(`\nscenes against ${url}: ${scenes.length} scenes, ${lines} lines, ${parallel} at a time, quiet after ${quietMs} ms, ${zoneLine(o.zone)}`);
   const options: PlayOptions = { url, quietMs, tailMaxMs: SCENE_TAIL_MAX_MS, zone: o.zone };
+  const began = new Date().toISOString();
   const results = await playAll(scenes, options, parallel, (r) => process.stdout.write(r.error ? 'e' : r.lines.every((l) => l.ok) ? '.' : 'x'));
   process.stdout.write('\n');
   const at = new Date().toISOString();
-  const text = report(results, { url, at, quietMs, zone: o.zone, census: SCENES });
+  const text = report(results, { url, at, began, quietMs, zone: o.zone, census: SCENES });
   const base = resultBase('scenes', tag);
-  writeFileSync(`${base}.json`, `${JSON.stringify({ at, url, zone: o.zone, quietMs, parallel, results, tally: tally(results) }, null, 2)}\n`);
+  writeFileSync(`${base}.json`, `${JSON.stringify({ at, began, url, zone: o.zone, quietMs, parallel, results, tally: tally(results) }, null, 2)}\n`);
   writeFileSync(`${base}.md`, text);
   console.log(text);
   console.log(`Wrote ${base}.json and ${base}.md`);

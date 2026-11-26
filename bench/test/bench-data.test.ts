@@ -43,6 +43,20 @@ describe('the wearer\'s zone of a run', () => {
     expect(report([], { url: 'ws://x', at: 'x', quietMs: 5000, zone: 'UTC' })).toContain("The wearer's zone was UTC. ");
     expect(report([], { url: 'ws://x', at: 'x', quietMs: 5000 })).not.toContain('zone');
   });
+
+  it('is printed with the clock there when the run began too, and the report says when the run passed the hour from which a new sample has the day\'s plans tomorrow', () => {
+    const meta = { url: 'ws://x', quietMs: 5000, zone: 'Etc/GMT+8', began: '2026-11-25T23:40:00.000Z' };   // 15:40 there
+    const late = report([], { ...meta, at: '2026-11-26T01:05:00.000Z' });                                     // 17:05
+    expect(late).toContain("The wearer's zone was Etc/GMT+8, where the clock read 15:40 when the run began and 17:05 when it ended.");
+    expect(late).toContain('The clock there passed 17:00 during the run');
+    expect(late).toContain('Are we still on for 6 tomorrow?');
+    expect(late).not.toContain(EM_DASH);
+    const inTime = report([], { ...meta, at: '2026-11-26T00:59:00.000Z' });                                   // 16:59
+    expect(inTime).toContain('where the clock read 15:40 when the run began and 16:59 when it ended.');
+    expect(inTime).not.toContain('passed 17:00');
+    // from 23:10 to 00:20 there, a new sample's plans stay on the same day: the next one
+    expect(report([], { ...meta, began: '2026-11-26T07:10:00.000Z', at: '2026-11-26T08:20:00.000Z' })).not.toContain('passed 17:00');
+  });
 });
 
 describe('what the scenes expect of the sample inbox', () => {
