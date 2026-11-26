@@ -183,7 +183,7 @@ describe('what he knows of the here and now', () => {
     ]);
     expect(live.bench!.temps.sort((a, b) => a - b)).toEqual([10, 11, 13, 14, 15]);
     expect(live.bench!.words.sort()).toEqual(['cloudy', 'dry', 'light rain', 'partly cloudy']);
-    expect(`${live.judge}${live.writer}`).not.toMatch(/—/);
+    expect(`${live.judge}${live.writer}`).not.toMatch(/\u2014/);
   });
 });
 

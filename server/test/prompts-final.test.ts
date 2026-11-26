@@ -219,7 +219,7 @@ describe('what every writer is told', () => {
   it('holds no em dash for a writer to copy, and never names the model or its maker', () => {
     for (const kind of KINDS) {
       const s = systemFor(kind);
-      expect(s).not.toContain('—');
+      expect(s).not.toContain('\u2014');
       expect(s).not.toMatch(/Claude|Anthropic/);
     }
   });

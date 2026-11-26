@@ -440,7 +440,7 @@ describe('the prompts', () => {
       'A change to one thing (a number, a time, a word) changes only that. A removal takes out only that.',
       'Only "say ... instead", or a whole new message, replaces it.',
     ]) expect(u).toContain(part);
-    expect(u).not.toMatch(/\bAI\b|—/);
+    expect(u).not.toMatch(/\bAI\b|\u2014/);
   });
 
   it('quotes the spoken line, the chat and their marks', () => {
@@ -702,7 +702,7 @@ describe('a promise in another voice: the writer says whether it was said to the
       'Reply exactly Skip. when it is said to somebody else', 'one side of a phone call', 'a television, a radio, an advert or an announcement',
       'strangers nearby talking among themselves', "I'll call my mum tonight", "I'll tell Sam you said hi", 'When nothing shows that it is said to somebody else, it is said to the wearer.',
     ]) expect(u).toContain(part);
-    expect(u).not.toMatch(/\bAI\b|—/);
+    expect(u).not.toMatch(/\bAI\b|\u2014/);
   });
 
   it('when the code asks for it, keeps only a promise tied to the talk, and skips one out of nowhere however much it says "you"', () => {
@@ -726,7 +726,7 @@ describe('a promise in another voice: the writer says whether it was said to the
       expect(u).toContain(RELAY);
       expect(u).toContain('whatever it promises is owed to that person, not to the wearer, even when it is tied to the talk: reply exactly Skip.');
       expect(u).toContain("I'll tell Sam you said hi");
-      expect(u).not.toMatch(/\bAI\b|—/);
+      expect(u).not.toMatch(/\bAI\b|\u2014/);
     }
     expect(userFor({ ...HEARD, voice: 'wearer' }, 'UTC')).not.toContain(RELAY);
   });
@@ -783,7 +783,7 @@ describe('an answer about promises', () => {
     expect(one('2026-11-25T20:00:00+02:00')).toContain('Due Wed, 25 Nov 2026, 20:00.');
     const s = systemFor('promises');
     expect(s).toContain('With no hour, say the day, and the part of the day when it has one, as in: tonight, this afternoon, by the end of the day.');
-    expect(s).not.toMatch(/\bAI\b|—/);
+    expect(s).not.toMatch(/\bAI\b|\u2014/);
   });
 
   it('is cut at 16 words, at the last clause', async () => {
