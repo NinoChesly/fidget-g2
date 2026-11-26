@@ -239,12 +239,18 @@ function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
   };
 }
 
+/** Their messages above a draft: the ones it answers, oldest first, then those that came after it was written, the newest last. */
+function draftAbove(card: Extract<Card, { k: 'draft' }>): { above?: AboveCopy } {
+  const all = [...(card.more ?? []), ...(card.answers === undefined ? [] : [card.answers]), ...(card.newer ?? [])];
+  return answering(all.at(-1), all.slice(0, -1), card.tall);
+}
+
 function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
   const others = card.person.others > 0;
   // Where its facts came from stands on the row under the line under its words, so that line stays where it is on every draft.
   const base = {
     title: `To ${calledBy(card.person)}`, mark: 'bubble' as const, right: net(card.person), words: card.text, wordsLevel: 4 as const, pace: TYPED,
-    ...answering(card.answers, card.more, card.tall), step: fromLine(card.uses),
+    ...draftAbove(card), step: fromLine(card.uses),
   };
   // Words he suggested say so; the wearer's own say only that they are not sent yet.
   const mine = card.suggested === true ? SUGGESTED : 'Not sent yet.';

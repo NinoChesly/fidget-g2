@@ -463,3 +463,86 @@ describe('a newer message in the chat of the reply he suggests replaces it', () 
     expect(order(s.events)).toEqual([`incoming: ${ARRIVAL.slice(0, 12)}`, `draft d1: ${REPLY.slice(0, 12)}`]);
   });
 });
+
+describe('a newer message in the chat of the wearer\'s own draft never waits behind it', () => {
+  const CLOSE = 'Actually they close at 7, can you make it by 6:30?';
+  const TWENTY = "I'm about twenty minutes away.";
+  const ARRIVE = { arrived: true, arrive: { chat: 's_mia', text: CLOSE, afterMs: 6_000 } };
+  const TELL = { for_fidget: 0.97, verb: 'tell' as const, person: 's_mia', sends: 0.9 };
+  const DICTATED = { tell: [{ words: [`answers: 10\n${TWENTY}`] }] };
+
+  it('the same draft comes again at once with her message above it, never as what it answers, and no card of its own', async () => {
+    const s = await rig({ hello: ARRIVE, lines: DICTATED, judge: TELL });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await flush();
+    expect(of(s.events, 'draft')).toEqual([expect.objectContaining({ id: 'd1', text: TWENTY, answers: expect.objectContaining({ text: 'Are you on your way?' }) })]);
+    await s.clock.advance(6_000);
+    const drafts = of(s.events, 'draft');
+    expect(drafts).toHaveLength(2);
+    expect(drafts[1]).toEqual({ ...drafts[0], newer: [expect.objectContaining({ text: CLOSE, mine: false })] });
+    expect(of(s.events, 'incoming')).toEqual([]);
+    // its minute is the one it had: it still goes 60 s after it was written
+    await s.clock.advance(55_000);
+    await s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+  });
+
+  it('it goes into what decides a "Send it.": confirm reads her message, and may ask', async () => {
+    const s = await rig({ hello: ARRIVE, lines: { ...DICTATED, confirm: [{ words: ['Ask.'] }] }, judge: TELL });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await s.clock.advance(6_000);
+    await s.session.onText(heard('Send it.'));
+    await flush();
+    const read = JSON.stringify(s.calls('confirm')[0].params.messages);
+    expect(read).toContain('«Mia Korhonen» wrote again after it was written');
+    expect(read).toContain(CLOSE);
+    expect(of(s.events, 'unsure')).toEqual([{ t: 'unsure', id: 'd1' }]);
+    expect(of(s.events, 'sendit')).toEqual([]);
+  });
+
+  it('a "Send it." read before her message came asks instead of sending', async () => {
+    const s = await rig({ hello: ARRIVE, lines: { ...DICTATED, confirm: [{ words: ['Send.'], hold: true }] }, judge: TELL });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await s.clock.advance(5_500);
+    void s.session.onText(heard('Send it.'));
+    await flush();
+    expect(s.calls('confirm')).toHaveLength(1);
+    expect(JSON.stringify(s.calls('confirm')[0].params.messages)).not.toContain(CLOSE);
+    await s.clock.advance(500);   // her message goes on the draft while confirm still reads the line
+    expect(of(s.events, 'draft').at(-1)).toHaveProperty('newer');
+    s.anthropic.release();
+    await flush();
+    expect(of(s.events, 'sendit')).toEqual([]);
+    expect(of(s.events, 'unsure')).toEqual([{ t: 'unsure', id: 'd1' }]);
+  });
+
+  it('a "Send it." after it, read in its light, sends as any does', async () => {
+    const s = await rig({ hello: ARRIVE, lines: { ...DICTATED, confirm: [{ words: ['Send.'] }] }, judge: TELL });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await s.clock.advance(6_000);
+    await s.session.onText(heard('Send it.'));
+    await flush();
+    expect(of(s.events, 'sendit')).toEqual([{ t: 'sendit', id: 'd1' }]);
+  });
+
+  it('never while a send is out: her message comes after it, as a card of its own', async () => {
+    const queued = { status: 'queued' as const, certain: false };
+    const s = await rig({ hello: ARRIVE, inbox: { deliveries: [queued, queued, queued, { status: 'sent', certain: true }] }, lines: DICTATED, judge: TELL });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await s.clock.advance(5_500);
+    void s.session.onText(JSON.stringify({ t: 'send', draft: 'd1' }));
+    await s.clock.advance(1_000);
+    expect(of(s.events, 'draft')).toHaveLength(1);
+    await s.clock.advance(4_000);
+    expect(s.events.filter((e) => ['draft', 'sending', 'sent', 'incoming'].includes(e.t)).map((e) => e.t)).toEqual(['draft', 'sending', 'sent', 'incoming']);
+    expect(of(s.events, 'incoming')[0].message.text).toBe(CLOSE);
+  });
+
+  it('a new message of another chat does not go on it', async () => {
+    const s = await rig({ hello: { arrived: true, arrive: { chat: 's_leo', text: 'Are you still up for squash at five?', afterMs: 6_000 } }, lines: DICTATED, judge: TELL });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await s.clock.advance(7_000);
+    expect(of(s.events, 'draft')).toHaveLength(1);
+    expect(of(s.events, 'incoming')).toEqual([]);
+  });
+});

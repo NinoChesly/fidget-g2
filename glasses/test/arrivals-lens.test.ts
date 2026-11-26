@@ -311,3 +311,95 @@ describe('her newer message in place of the reply he suggested', () => {
     expect(h.card()).toMatchObject({ k: 'sent', text: SUGGESTION });
   });
 });
+
+const CLOSING: Bubble = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T14:31:00Z', text: 'Actually they close at 7, can you make it by 6:30?' };
+const TWENTY = "I'm about twenty minutes away.";
+const DICTATED: Extract<ServerEvent, { t: 'draft' }> = { t: 'draft', id: 'd1', person: mia, text: TWENTY, answers: ARE_YOU };
+const AGAIN: ServerEvent = { ...DICTATED, newer: [CLOSING] };
+
+/** "Tell Mia I'm about twenty minutes away.": its draft, written and waiting. */
+function dictated(h: Awaited<ReturnType<typeof ready>>): void {
+  h.c.event({ t: 'catch', kind: 'tell' });
+  h.c.event({ t: 'heard', text: "Tell Mia I'm about twenty minutes away.", final: true });
+  h.c.event({ t: 'person', person: mia });
+  h.c.event({ t: 'replying', person: mia, message: ARE_YOU });
+  h.c.event({ t: 'words', text: TWENTY });
+  h.c.event(DICTATED);
+}
+
+describe('her newer message on the wearer\'s own draft', () => {
+  it('the same draft, its card changed in place: her message above it after the one it answers, and its minute as it was', async () => {
+    const h = await ready();
+    dictated(h);
+    h.clock.advance(20_000);
+    h.c.event(AGAIN);
+    expect(h.card()).toEqual({ k: 'draft', id: 'd1', person: mia, text: TWENTY, state: 'waiting', answers: ARE_YOU, newer: [CLOSING] });
+    expect(screenFor(h.card(), AT).above).toMatchObject({ text: CLOSING.text, more: [ARE_YOU.text] });
+    // the lens lets it go 55 s after it first came, as before
+    h.clock.advance(35_100);
+    expect(h.card()).toMatchObject({ k: 'gone', why: 'expired', answers: CLOSING, more: [ARE_YOU] });
+    expect(h.sends()).toEqual([]);
+  });
+
+  it('a send window running on it stops: nothing is sent, and a tap with her message in view sends it', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.input({ t: 'tap' });
+    h.clock.advance(1_000);
+    h.c.event(AGAIN);
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'waiting', newer: [CLOSING] });
+    h.clock.advance(5_000);
+    expect(h.sends()).toEqual([]);
+    h.c.input({ t: 'tap' });
+    h.clock.advance(2_000);
+    expect(h.sends()).toEqual([{ t: 'send', draft: 'd1' }]);
+  });
+
+  it('a send already on its way goes on, and its sent card keeps her message above, with no page of its own', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.input({ t: 'tap' });
+    h.clock.advance(2_000);
+    const from = h.cards.length;
+    h.c.event(AGAIN);
+    expect(h.card()).toMatchObject({ k: 'draft', state: 'sending', newer: [CLOSING] });
+    h.c.event({ t: 'sending', id: 'd1' });
+    h.c.event({ t: 'sent', id: 'd1', at: '2026-11-24T14:31:30Z', sample: true });
+    expect(h.card()).toMatchObject({ k: 'sent', answers: CLOSING, more: [ARE_YOU] });
+    expect(await pagesFor(h.cards.slice(from))).toBe(1);
+  });
+
+  it('it asks nothing more: a question the lens put up ends', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.event({ t: 'unsure', id: 'd1' });
+    expect(h.card()).toMatchObject({ unsure: true });
+    h.c.event(AGAIN);
+    expect(h.card()).not.toHaveProperty('unsure');
+  });
+
+  it('a draft put away before it came stays away: swiped, sent or gone, it never comes back, and nothing is sent', async () => {
+    const d = await ready();
+    dictated(d);
+    d.c.input({ t: 'down' });
+    d.c.event(AGAIN);
+    expect(d.card()).toMatchObject({ k: 'gone', why: 'dropped' });
+    const o = await ready();
+    dictated(o);
+    o.c.event({ t: 'catch', kind: 'tell' });
+    o.c.event(AGAIN);
+    expect(o.card().k).toBe('catch');
+    for (const h of [d, o]) {
+      h.clock.advance(70_000);
+      expect(h.sends()).toEqual([]);
+    }
+  });
+
+  it('a line said over it most likely answers her newer message: the catch shows it as the one it answers', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.event(AGAIN);
+    h.c.event({ t: 'catch', kind: 'tell' });
+    expect(h.card()).toMatchObject({ k: 'catch', reply: { chat: 'c-mia', message: CLOSING, more: [ARE_YOU] } });
+  });
+});

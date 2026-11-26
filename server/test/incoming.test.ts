@@ -392,17 +392,16 @@ describe('a real account', () => {
 
   it('keeps only the newest message of each chat while it waits, in the order they came', async () => {
     const { stream, chesly } = account();
-    const s = await rig({ chesly, hello: { mode: 'account', cheslyKey: KEY, picked: 'all' }, judge: { for_fidget: 0.97, verb: 'tell', person: 'chat_leo' } });
-    await s.session.onText(say('Tell Leo I am on my way'));
-    expect(of(s.events, 'draft')).toHaveLength(1);
+    const s = await rig({ chesly, hello: { mode: 'account', cheslyKey: KEY, picked: 'all' } });
+    await s.session.onText('{"t":"hold","on":true}');   // a finger held: nothing new comes until the line it holds is over
     const c = stream.conns[0];
     c.push(sse('evt_1', 'message.received', said({ id: 'msg_1', text: 'One' })));
     c.push(sse('evt_2', 'message.received', said({ id: 'msg_2', chat: 'chat_leo', name: 'Leo Salminen', text: 'Hey' })));
     c.push(sse('evt_3', 'message.received', said({ id: 'msg_3', text: 'Two' })));
     await flush();
     expect(of(s.events, 'incoming')).toEqual([]);
-    await s.session.onText('{"t":"drop"}');
-    await s.clock.advance(2_300);
+    await s.session.onText('{"t":"hold","on":false}');
+    await s.clock.advance(5_000);   // nothing was heard: the hold's line is over once its tail is
     expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual(['Hey']);
     await s.clock.advance(7_999);                                        // 'Hey' is read for 8 s
     expect(of(s.events, 'incoming').map((e) => e.message.text)).toEqual(['Hey']);

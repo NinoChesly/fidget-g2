@@ -66,7 +66,8 @@ export interface Around {
   before: Before | null;           // an answer that went out in the last 15 seconds
   // The new message on the lens, while its card is up; message: that message, when the session knows it whole.
   incoming: { person: InboxPerson; text: string; message?: InboxMessage } | null;
-  draft?: { person: InboxPerson; text: string } | null;     // the draft that waits on the lens
+  // The draft that waits on the lens; newer: messages of theirs that came after it was written, oldest first, shown above it.
+  draft?: { person: InboxPerson; text: string; newer?: Bubble[] } | null;
   // The draft that waits is written whole, not on its way and nothing rewrites it: true, it may be sent or dropped by voice; false, only
   // dropped (sending by voice is off); left out, neither.
   sendable?: boolean;
@@ -680,6 +681,8 @@ export class Turn {
     const talk: PromptHeard[] = (around.talk90 ?? around.talk).map((l) => ({
       who: l.who === 'self' ? 'wearer' : 'other', text: l.text, secs: Math.max(0, Math.round((now.getTime() - l.at) / 1000)),
     }));
+    // Their messages that came after the draft was written: the line is read in their light.
+    const newer = (draft.newer ?? []).map((m) => ({ text: m.text, secs: Math.max(0, Math.round((now.getTime() - Date.parse(m.at)) / 1000)) }));
     const ctrl = new AbortController();
     const stop = () => ctrl.abort();
     this.ctrl.signal.addEventListener('abort', stop, { once: true });
@@ -690,6 +693,7 @@ export class Turn {
       const result = await Promise.race([
         this.deps.writer.write({
           kind: 'confirm', said: this.line, to: draft.person.name, network: draft.person.network, draft: draft.text, talk, now: now.toISOString(),
+          ...(newer.length > 0 ? { newer } : {}),
         }, () => {}, ctrl.signal),
         late,
       ]);

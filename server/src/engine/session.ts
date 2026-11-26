@@ -84,7 +84,9 @@ export const SESSION_LIFE_MS = 2 * 3_600_000;
 // A tap's `now` or a `nudge` goes to work at most once in this long: a person taps a few seconds apart at most.
 export const PRESS_GAP_MS = 2_000;
 
-interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown }
+type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
+/** The draft that waits; shown: the draft event the lens was given for it, as it was last shown. */
+interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown; shown: DraftEvent | null }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
 interface Stretch { pending: Turn | null; cut: { taken: string[]; question: string; turn: Turn } | null; cuts: number }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
@@ -118,7 +120,9 @@ export class Session {
   private draft: Waiting | null = null;
   private sending = 0;
   private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
-  private readonly sendsDraft = new WeakMap<Turn, string>();        // the draft a line was judged for sending
+  // The draft a line was judged for sending, and how many newer messages of theirs it showed then.
+  private readonly sendsDraft = new WeakMap<Turn, { id: string; newer: number }>();
+  private lastDraft: DraftEvent | null = null;                     // the last draft event that went out
   private lens: { person: InboxPerson; at: number } | null = null;
   // What is on the lens, besides a draft: until its own time is up (a whisper's, or an answer's or a message's time to read).
   private shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number; ms: number; texts: string[] } | null = null;
@@ -454,7 +458,7 @@ export class Session {
       hushed: now < this.hushedUntil, busy: this.inTheWay(turn),
       before: before && { question: before.question, answer: before.answer, quiet: before.quiet, topic: before.topic, person: before.person, ...(before.tell ? { tell: true } : {}) },
       incoming: this.shows() === 'incoming' ? this.came : null,
-      draft: this.draft && { person: this.draft.person, text: this.draft.text },
+      draft: this.draft && { person: this.draft.person, text: this.draft.text, ...(this.draft.shown?.newer ? { newer: this.draft.shown.newer } : {}) },
       arrival: this.arrivalWaits(),
       ...this.followable(turn),
     };
@@ -477,7 +481,7 @@ export class Session {
     const held = this.sentByVoice !== null && this.sentByVoice.id === d?.id && now - this.sentByVoice.at < SENDIT_HOLD_MS;
     const writing = [...this.running].some((t) => t !== turn && t.writing && !this.dead.has(t));
     if (!d || this.sending > 0 || this.offRecord || held || writing) return undefined;
-    this.sendsDraft.set(turn, d.id);
+    this.sendsDraft.set(turn, { id: d.id, newer: d.shown?.newer?.length ?? 0 });
     return this.deps.voiceSend !== false;
   }
 
@@ -775,7 +779,7 @@ export class Session {
     const end = await turn.other();
     this.running.delete(turn);
     if (stash && end.kind === 'draft' && end.id === stash.id) {
-      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at);
+      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at, stash.shown);
       this.calm();
       return;
     }
@@ -822,18 +826,24 @@ export class Session {
         break;
       case 'sendit': {
         // Only for the draft it was judged for, and only while it may still be sent: one `sendit` for one line, and nothing else.
-        const id = this.sendsDraft.get(turn);
-        if (id !== undefined && this.draft?.id === id && this.sendable(turn) === true) {
-          this.sentByVoice = { id, at: this.deps.now().getTime() };
-          this.emit({ t: 'sendit', id });
+        const judged = this.sendsDraft.get(turn);
+        const d = this.draft;
+        if (judged !== undefined && d?.id === judged.id && this.sendable(turn) === true) {
+          // A newer message of theirs went on it after the line was read, so the line was not read in its light: the lens asks.
+          if ((d.shown?.newer?.length ?? 0) !== judged.newer) {
+            this.emit({ t: 'unsure', id: judged.id });
+            break;
+          }
+          this.sentByVoice = { id: judged.id, at: this.deps.now().getTime() };
+          this.emit({ t: 'sendit', id: judged.id });
           this.timer(() => this.calm(), SENDIT_HOLD_MS);   // with no send by then, a new message held for it may come
         }
         break;
       }
       case 'unsure': {
         // The line may mean send as well as drop: the lens asks, for the draft it was judged for while it still waits, and nothing else.
-        const id = this.sendsDraft.get(turn);
-        if (id !== undefined && this.draft?.id === id) this.emit({ t: 'unsure', id });
+        const judged = this.sendsDraft.get(turn);
+        if (judged !== undefined && this.draft?.id === judged.id) this.emit({ t: 'unsure', id: judged.id });
         break;
       }
       case 'pledge':
@@ -943,7 +953,8 @@ export class Session {
 
   // ---- the draft and the send ----
 
-  private keepDraft(id: string, person: InboxPerson, text: string, at: number): void {
+  /** Keeps a draft as the one that waits, with the draft event the lens was given for it: the one just out, unless another is given. */
+  private keepDraft(id: string, person: InboxPerson, text: string, at: number, shown: DraftEvent | null = this.lastDraft?.id === id ? this.lastDraft : null): void {
     this.forgetDraft();
     const left = Math.max(0, at + DRAFT_LIFE_MS - this.deps.now().getTime());
     const timer = this.timer(() => {
@@ -951,7 +962,24 @@ export class Session {
       this.draft = null;
       this.calm();
     }, left);
-    this.draft = { id, person, text, at, timer };
+    this.draft = { id, person, text, at, timer, shown };
+  }
+
+  /**
+   * A new message in the chat of the draft the wearer asked for: it goes on that draft at once, the same draft shown again with
+   * the message above it, never as what it answers, and no card of its own. Never while a send is out. A send window that this
+   * stops on the lens is stopped on purpose: the wearer taps again, with her message in view.
+   */
+  private onDraft(): void {
+    const d = this.draft;
+    if (d === null || d.shown === null || this.sending > 0 || this.suggestion?.id === d.id) return;
+    const a = this.arrivals.get(d.person.chat);
+    if (a === undefined) return;
+    this.arrivals.delete(d.person.chat);
+    d.shown = { ...d.shown, newer: [...(d.shown.newer ?? []), bubble(a.message)] };
+    if (this.sentByVoice?.id === d.id) this.sentByVoice = null;
+    this.see(d.person);
+    this.emit(d.shown);
   }
 
   private forgetDraft(): void {
@@ -1109,7 +1137,9 @@ export class Session {
 
   /** Brings the new message that waits longest to the lens, with its gist, once nothing is going on. */
   private async nextArrival(): Promise<void> {
-    if (this.arriving || this.closed) return;
+    if (this.closed) return;
+    this.onDraft();
+    if (this.arriving) return;
     // A newer message in the chat of the reply he suggests comes first, before that reply's card has had its time: it replaces the
     // reply, which no longer answers what she wrote last.
     const s = this.suggestion;
@@ -1365,6 +1395,7 @@ export class Session {
 
   private emit(e: ServerEvent): void {
     if (this.closed) return;
+    if (e.t === 'draft') this.lastDraft = e;
     this.standFor(e);
     this.deps.emit(e);
   }

@@ -71,8 +71,9 @@ export type Card =
   // new message that just came, on that message's card, nobody asked. tall: their message keeps up to three lines, as on its
   // new message's card. uses: what it took from other chats. unsure: the wearer said something about it that may mean send
   // or drop, and the lens asks. looking: while it is written, he looks in this person's chat. came: their message above is the
-  // new one the card it came from showed, kept alone (as a Reply's came).
-  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; tall?: true; uses?: Used[]; unsure?: true; looking?: string; came?: true }
+  // new one the card it came from showed, kept alone (as a Reply's came). newer: their messages that came after it was written,
+  // oldest first, above it after the ones it answers.
+  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; tall?: true; uses?: Used[]; unsure?: true; looking?: string; came?: true; newer?: Bubble[] }
   | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'failed'; person: Person; text: string; certain: boolean; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean }   // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its time to read is nearly over

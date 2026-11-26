@@ -317,10 +317,13 @@ export function createController(deps: ControllerDeps): Controller {
   function replyOf(c: Card): Reply | undefined {
     // A new message's card: its message stays alone above the words, keeping its lines when the card is laid out as the reply look.
     if (c.k === 'incoming') return { chat: c.person.chat, message: c.message, ...(tallOn(c) ? { tall: true as const } : { came: true as const }) };
-    if (c.k === 'draft' && c.answers !== undefined) {
+    if (c.k === 'draft' && (c.answers !== undefined || c.newer !== undefined)) {
+      // Their messages above it, newest last: one that came after it is the likeliest to be answered.
+      const shown = endOf(c);
+      const alone = c.newer === undefined;
       return {
-        chat: c.person.chat, message: c.answers, ...(c.more === undefined ? {} : { more: c.more }), ...(c.tall === true ? { tall: true as const } : {}),
-        ...(c.came === true ? { came: true as const } : {}),
+        chat: c.person.chat, message: shown.answers!, ...(shown.more === undefined ? {} : { more: shown.more }), ...(alone && c.tall === true ? { tall: true as const } : {}),
+        ...(alone && c.came === true ? { came: true as const } : {}),
       };
     }
     if (c.k === 'catch') return c.reply;
@@ -332,11 +335,16 @@ export function createController(deps: ControllerDeps): Controller {
     return c.suggest === true && c.gist === null;
   }
 
-  /** What a draft's last card keeps of it, to spread into that card. */
-  function endOf(d: Above): Above {
+  /**
+   * What a draft's last card keeps of it, to spread into that card: their messages above it, the ones it answers and then those
+   * that came after it was written (the newest last), and where its facts came from.
+   */
+  function endOf(d: Above & { newer?: Bubble[] }): Above {
+    const all = [...(d.more ?? []), ...(d.answers === undefined ? [] : [d.answers]), ...(d.newer ?? [])];
+    const newest = all.at(-1);
     return {
-      ...(d.answers === undefined ? {} : { answers: d.answers }),
-      ...(d.more === undefined || d.more.length === 0 ? {} : { more: d.more }),
+      ...(newest === undefined ? {} : { answers: newest }),
+      ...(all.length < 2 ? {} : { more: all.slice(0, -1) }),
       ...(d.tall === true ? { tall: true as const } : {}),
       ...(d.uses === undefined || d.uses.length === 0 ? {} : { uses: d.uses }),
     };
@@ -669,6 +677,12 @@ export function createController(deps: ControllerDeps): Controller {
   /** A finished draft waits for a tap, unless the lens would cut it: nothing is sent that the wearer could not read. */
   function draftEvent(e: Extract<ServerEvent, { t: 'draft' }>): void {
     const c = card;
+    // The draft that waits shown again, with newer messages of theirs (a first one never has them): only its own card changes.
+    // Put away since, it does not come back.
+    if (e.newer !== undefined) {
+      if (c.k === 'draft' && c.id === e.id) shownAgain(c, e);
+      return;
+    }
     // A reply he suggests for a new message shows only over that message, or over its own reply look: swiped away, gone, or
     // under a line of the wearer's, it is not shown, and the server is told so: it lets that reply go.
     const over = (c.k === 'incoming' && c.asked !== true) || c.k === 'draft' ? c.person.chat === e.person.chat : false;
@@ -698,6 +712,19 @@ export function createController(deps: ControllerDeps): Controller {
       k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting', ...above, ...endOf({ uses: e.uses }),
       ...(e.suggested === true ? { suggested: true as const } : {}), ...(e.arrived === true ? { arrived: true as const } : {}),
     });
+  }
+
+  /**
+   * The draft that waits, shown again: with a newer message of theirs above it, it asks nothing more of the wearer and a send
+   * window running on it stops, so he taps again with her message in view; a send already on its way goes on.
+   */
+  function shownAgain(c: Draft, e: Extract<ServerEvent, { t: 'draft' }>): void {
+    const newer = (e.newer?.length ?? 0) > (c.newer?.length ?? 0);
+    const { unsure: _unsure, ...asked } = c;
+    const state = newer && (c.state === 'window' || c.state === 'stopped') ? 'waiting' : c.state;
+    const next: Draft = { ...(newer ? asked : c), state, ...(e.newer === undefined ? {} : { newer: e.newer }) };
+    if (flight !== null && flight.id === c.id) flight.end = endOf(next);   // its sent card keeps what it shows
+    show(next);
   }
 
   /**
