@@ -6,13 +6,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
-import { Session, type SessionDeps } from '../src/engine/session';
+import { BACK_MIN_MS, DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import { TALK_KEEP_MS } from '../src/engine/talk';
 import { CONFIRM_MS, writerChat } from '../src/engine/turn';
+import { HUSH_MS, WHISPER_GAP_MS } from '../src/engine/world';
 import type { InboxMessage } from '../src/inbox/types';
 import { BAR } from '../src/jev/questions';
+import { REFRESH_MS } from '../src/live/live';
 import { MET_URL } from '../src/live/weather';
 import { MAX_LOOKS } from '../src/writer/claude';
+import { systemFor } from '../src/writer/prompts';
 import { NOW, fakeAnthropic, fakeClock, jevFetch, recorder, recordingInbox, type JevScript, type RecordingInbox } from './fakes';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -60,6 +63,16 @@ interface Tallied {
 /** A scenes result of the bench, by its file's name without the ending. */
 function scenesRun(name: string): Tallied {
   return JSON.parse(doc(`bench/results/${name}.json`)) as Tallied;
+}
+
+/** The settings wrangler.jsonc gives the hosted server (it holds whole-line comments only). */
+function serverVars(): Record<string, string> {
+  return (JSON.parse(doc('server/wrangler.jsonc').replace(/^\s*\/\/.*$/gm, '')) as { vars: Record<string, string> }).vars;
+}
+
+/** Every stretch of a text that stands in code marks. */
+function marked(text: string): string[] {
+  return [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 }
 
 /** A time as the newer parts of the docs write it, in milliseconds: rounded, with a comma in the thousands. */
@@ -196,6 +209,74 @@ describe('the docs', () => {
     expect(part(howItWorks, '## How it works')).toContain(`or Claude has not answered within ${SPELLED[secs]} seconds, the lens asks "Send it, or drop it?"`);
     expect(doc('docs/safety.md')).toContain(`confirm silent for ${secs} s, or a newer message on the draft makes the lens ask "Send it, or drop it?"`);
     expect(part(measured, '## The model decides, never a phrase (25 November 2026)')).toContain(`has ${secs} s since 26 November`);
+  });
+
+  it('say what a whisper may answer as its writer is told: nothing that can have changed, but a population and what he was given of the here and now', () => {
+    const told = systemFor('whisper');
+    expect(told).toContain('only when it cannot have changed since your knowledge ends, or when the data under "What you know of the here and now" holds it.');
+    expect(told).toContain('A population, of a country or a city, is the one figure that changes that you still answer, as about its latest value.');
+    expect(part(howItWorks, '## How it works')).toContain(
+      'For a whisper it answers only when it is sure and the answer cannot have changed, apart from a population (said as about its latest value) and the time, the place and the weather it was given; otherwise it says `Skip.` and nothing reaches the lens.',
+    );
+  });
+
+  it('give a waiting draft its minute, one put aside the seconds it needs to come back, and the lens the words it says then', () => {
+    const drafts = part(howItWorks, '## How it works').split('\n').find((line) => line.startsWith('- **Drafts that wait.**')) ?? '';
+    expect(DRAFT_LIFE_MS).toBe(60_000);
+    expect(drafts).toContain('A draft waits a minute for your tap or your word.');
+    expect(drafts).toContain(`With under ${SPELLED[BACK_MIN_MS / 1_000]} seconds left it does not come back, and the lens says once that it was not sent ("Not sent to Mia.")`);
+    expect(drafts).toContain('he says so: "No Kim in your chats."');
+    const lens = doc('glasses/src/screens.ts');
+    expect(lens).toContain('words: `Not sent${to}.`');
+    expect(lens).toContain('`No ${card.name} in your chats.`');
+    expect(lens).toContain("const UNSURE = 'Send it, or drop it?';");
+  });
+
+  it('give a connection the bounds the server is set to, and no daily cap while the server sets none', () => {
+    const vars = serverVars();
+    const bounds = `${vars.OPEN_SESSIONS_PER_ADDRESS} sessions per address, ${vars.OPENS_PER_MINUTE} opens a minute, ${vars.TEXT_FRAMES_PER_MINUTE} typed lines a minute`;
+    const requests = `${Number(vars.CLAUDE_STREAMS_PER_SESSION).toLocaleString('en-US')} writer requests a session`;
+    const keeps = part(howItWorks, '## What he hears and keeps');
+    const safety = doc('docs/safety.md');
+    expect(keeps).toContain(`A connection stays within bounds no person meets: ${bounds} and ${requests}.`);
+    expect(safety).toContain(`A connection stays within bounds no person meets: ${bounds}, ${requests}.`);
+    // No daily cap: each of the sample inbox's is set beyond anything a day could use, so the meter only counts.
+    for (const spend of ['JEV_SAMPLE_TOKENS', 'CLAUDE_SAMPLE_TOKENS', 'SAMPLE_AUDIO_SECS']) {
+      for (const scope of ['PER_ADDRESS', 'PER_DAY']) expect(Number(vars[`${spend}_${scope}`]), `${spend}_${scope}`).toBeGreaterThanOrEqual(1e12);
+    }
+    expect(keeps).toContain('The one thing it writes down is three daily totals for the sample inbox (Jev\'s tokens, the writer\'s tokens and the seconds of sound sent to speech to text). The hosted app sets no daily cap on them.');
+    expect(safety).toContain('The hosted app sets no daily cap; the meter counts.');
+    for (const path of ['README.md', 'JUDGES.md', 'docs/try-it.md']) expect(doc(path), path).not.toMatch(/is resting|allowance is spent/);
+  });
+
+  it('give the gap between whispers, the hush after a swipe and how often the weather is asked for as the code has them', () => {
+    const how = part(howItWorks, '## How it works');
+    const hush = SPELLED[HUSH_MS / 60_000];
+    expect(how).toContain(`A whisper never cuts into a card of yours, and at most one starts every ${SPELLED[WHISPER_GAP_MS / 1_000]} seconds.`);
+    expect(how).toContain(`It asks again every ${REFRESH_MS / 60_000} minutes while the session lives`);
+    expect(part(howItWorks, '## What he hears and keeps')).toContain(`A swipe on a whisper keeps him quiet for ${hush} minutes`);
+    expect(doc('docs/safety.md')).toContain(`A swipe on a whisper hushes him for ${hush} minutes.`);
+    expect(doc('docs/try-it.md')).toContain(`a swipe keeps him quiet for ${hush} minutes`);
+  });
+
+  it('name, in the safety table, files that are there and that hold what the table says each holds', () => {
+    const rows = doc('docs/safety.md').split('\n').filter((line) => line.startsWith('| ') && !line.startsWith('| Rule '));
+    expect(rows.length).toBeGreaterThan(10);
+    for (const row of rows) {
+      const [rule, heldIn, provedBy] = row.split('|').slice(1, 4).map((cell) => cell.trim());
+      for (const where of heldIn.split(';')) {
+        const [path, ...names] = marked(where);
+        expect(path, rule).toMatch(/^(server|glasses|shared)\/[\w./-]+$/);
+        const text = doc(path);
+        for (const name of names) expect(text, `${path}: ${name}`).toContain(name.replace(/\(\)$/, ''));
+      }
+      const tests = marked(provedBy);
+      expect(tests.length, rule).toBeGreaterThan(0);
+      for (const path of tests) {
+        expect(path, rule).toMatch(/^(server|glasses)\/test\/[\w-]+\.test\.ts$/);
+        expect(doc(path).length, path).toBeGreaterThan(0);
+      }
+    }
   });
 
   it('give the held-back run of the time, the place and the weather as its result file has it, and the tuning runs around it', () => {
