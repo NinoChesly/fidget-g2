@@ -549,6 +549,7 @@ export function createRenderer(
   let grace: { since: number; cancel: () => void } | null = null;   // his old words, still up for a moment over a question with nothing heard yet
   let look: TourLook | null = null;   // the tour's box and yard, over whatever the stage wants
   let burst = false;   // a dark lens waits out the rest of a burst of cards before the lane starts
+  let dueFrom: number | null = null;   // when that wait began: the writes due once it is over fell due then
 
   const picture = async (name: Picture, key: string, stands: YardFrame | null): Promise<Uint8Array> => {
     if (name === 'fidget' && key.startsWith('yard ')) {
@@ -819,7 +820,7 @@ export function createRenderer(
 
   /** Notes when each box first differed from the glass, so the lane's log can tell how long words waited. */
   function stamp(names: string[]): void {
-    const t = now();
+    const t = dueFrom ?? now();
     for (const name of [...dueSince.keys()]) if (!names.includes(name)) dueSince.delete(name);
     for (const name of names) if (!dueSince.has(name)) dueSince.set(name, t);
   }
@@ -829,8 +830,9 @@ export function createRenderer(
     running = true;
     try {
       for (let job = next(); job !== null; job = next()) {
-        const due = dueSince.get(job.name) ?? now();
+        const due = dueSince.get(job.name) ?? dueFrom ?? now();
         dueSince.delete(job.name);
+        dueFrom = null;
         if (job.stalls === true) opts.freeze?.(true);
         flying = job.picture === true ? 'picture' : 'text';
         try {
@@ -846,6 +848,7 @@ export function createRenderer(
         opts.landed?.();
       }
     } finally {
+      dueFrom = null;
       running = false;
       const done = idle;
       idle = [];
@@ -862,8 +865,10 @@ export function createRenderer(
     if (burst) return settled;
     if (!running && dark()) {
       burst = true;
+      const since = now();
       clock.after(SETTLE, () => {
         burst = false;
+        dueFrom = since;
         void pump();
       });
       return settled;

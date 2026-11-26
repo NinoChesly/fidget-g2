@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Person, Pledge } from '@fidget/shared';
 import { createClock } from '../src/clock';
 import { createController } from '../src/controller';
+import { createLane } from '../src/lane';
 import { mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
 import { createRenderer, pretextMeasure, wordsShown } from '../src/renderer';
 import { DARK, motionFor, screenFor } from '../src/screens';
@@ -421,6 +422,29 @@ describe("a dark lens's wait, on the app's clock", () => {
     expect(l.writes).toEqual([]);
     await l.poke(30);
     expect(l.writes[0]).toBe('meter');
+  });
+
+  it("counts the wait in the lane's log: a card on a dark lens fell due when it came, 25 ms before its first write", async () => {
+    for (const [card, first] of [[whisper, 'text title'], [incoming, 'page page']] as const) {
+      const clock = fakeClock(0);
+      const lines: string[] = [];
+      const nothing = { page: async () => undefined, text: async () => undefined, picture: async () => undefined };
+      const lane = createLane(nothing, clock, (line) => lines.push(line));
+      const renderer = createRenderer(lane, art, pretextMeasure, { notes: lane, clock });
+      const run = async (ms: number) => {
+        for (let t = 0; t < ms; t++) {
+          clock.advance(1);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      };
+      void renderer.show(DARK);
+      await run(400);
+      expect(lines.filter((l) => l.includes(' page page '))).toHaveLength(1);
+      lines.length = 0;
+      void renderer.show(screenFor(card, LENS_AT));
+      await run(400);
+      expect(lines[0]).toMatch(new RegExp(`^fidget:lane \\d+ ${first} \\d+B wait 25ms `, 'u'));
+    }
   });
 });
 
