@@ -9,8 +9,11 @@ import { flush, type JevScript } from './fakes';
 import { ANNA_TELL, CAT, CAT_LINE, ONE_MORE, PHARMACY, SCARF, drafts, heard, kinds, rig, send, typed, type Script } from './c4-rig';
 
 const LINE = 'Scrap that and text Leo that I found his scarf.';
-/** That line beside Anna's draft, as the judge reads it: one more message, and a drop of the draft that waits. */
-const BOTH: JevScript['judge'] = { for_fidget: 0.9, verb: 'tell', person: 's_leo', sends: 0.1, drops: 0.72, edits: 0.1, new_message: 0.75 };
+// That line beside Anna's draft, as the judge read it in four recorded calls: a drop at 0.64 to 0.77, a send at 0.16 to 0.20, a
+// change at 0.36 to 0.42, and one more message at 0.72 to 0.81. Here with the lowest of each of the two readings the rule goes by.
+const BOTH: JevScript['judge'] = { for_fidget: 0.99, verb: 'tell', person: 's_leo', sends: 0.2, drops: 0.64, edits: 0.39, new_message: 0.72 };
+// "Send it, and ask Mia if she can feed the cat tonight.", as recorded: a send at 0.60 to 0.65, a drop at 0.01, one more message at 0.78 to 0.86.
+const SEND_AND_CAT: JevScript['judge'] = { for_fidget: 0.97, verb: 'tell', person: 's_mia', sends: 0.64, drops: 0.01, edits: 0.38, new_message: 0.78 };
 // More words than confirm may say: its writer reads the reply as failed, so confirm gives no answer.
 const NO_ANSWER = 'It could be either one.';
 const tells = (...texts: string[]): Script['lines'] => ({ tell: texts.map((text) => ({ words: [`answers: none\n${text}`] })) });
@@ -88,6 +91,18 @@ describe('what leaves the draft behind to come back', () => {
     const sent = s.events.length;
     await s.clock.advance(LIFE_MS.sent);
     expect(drafts(s.events.slice(sent))).toEqual([{ ...s.anna, age: 4_000 + LIFE_MS.sent }]);
+  });
+
+  it('a line that sends and asks for one more message, "Send it, and ask Mia ...", with no answer from confirm: Mia\'s draft, then Anna\'s back for a tap', async () => {
+    const s = await over(SEND_AND_CAT, NO_ANSWER, heard, `Send it, and ${CAT_LINE.toLowerCase()}`, tells(PHARMACY, CAT));
+    const mia = drafts(s.events).at(-1)!;
+    expect(mia).toMatchObject({ person: { chat: 's_mia' }, text: CAT });
+    expect(kinds(s.events.slice(s.mark))).not.toContain('sendit');
+    await s.session.onText(send(mia.id));
+    const sent = s.events.length;
+    await s.clock.advance(LIFE_MS.sent);
+    expect(drafts(s.events.slice(sent))).toEqual([{ ...s.anna, age: 4_000 + LIFE_MS.sent }]);
+    expect(s.sends.map((x) => x.chat)).toEqual(['s_mia']);
   });
 
   it('confirm\'s own answer: when it says Leave., the judge\'s reading of a drop takes nothing back', async () => {

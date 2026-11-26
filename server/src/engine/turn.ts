@@ -160,11 +160,12 @@ export const CONFIRM_MS = 4_000;     // confirm's answer later than this is no a
 // in a session, under the change's own bar and often under the send's screen too.
 export const EDIT_SCREEN = 0.2;
 // When confirm gives no answer, a line the judge read as one more message is that message. Read, at this or over, as taking back the
-// draft that waits too ("Scrap that and text Leo that I found his scarf."), it lets that draft go for good as its own message takes
-// the lens. The judge decides this alone, so the bar is over the drop's screen: said to him beside a draft, a drop in free words
-// read 0.56 to 0.97 and a line that is none 0.01 to 0.40, but for one that can mean a send as well ("Okay, let it go.", 0.64 to
-// 0.71) (bench/README.md, "The model decides: sends and drops").
-export const DROP_BAR = 0.6;
+// draft that waits too, it lets that draft go for good as its own message takes the lens. The judge decides this alone, so the bar
+// is over the drop's screen, and was found on its recorded readings: "Scrap that and text Leo that I found his scarf." read 0.64 to
+// 0.77 as a drop in four calls, and "Send it, and ask Mia if she can feed the cat tonight." 0.01. Of the lines said to him beside a
+// draft that are no drop, none read over 0.40 but one that can mean a send as well ("Okay, let it go.", 0.64 to 0.71)
+// (bench/README.md, "The model decides: sends and drops").
+export const DROP_BAR = 0.5;
 // Overheard, a request to write with no words for it is asked about only when the judge is this sure it is for him: "Text Sophia."
 // reads 0.97 to 0.98, "Write to Anna." 0.99, and a plan said aloud, "I need to tell Jonas about the folder.", 0.74, read as a tell
 // as surely as "Message Leo." (0.76), which then stays dark too. Advice to a friend reads as surely ("Just text Anna." after "Who
