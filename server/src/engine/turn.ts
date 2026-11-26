@@ -5,7 +5,7 @@ import type { Bubble, Person, Pledge, ServerEvent, Source, Used } from '@fidget/
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
+  ASKS_BAR, ASKS_QUESTION, BAR, NEW_MESSAGE_BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
   nearHits, rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -124,6 +124,15 @@ export const EDIT_SCREEN = 0.3;
 
 /** A turn was cancelled: unwinds the work without an event. */
 class Cancelled extends Error {}
+
+/** What confirm said a line does with the draft that waits. */
+type Followup = NonNullable<Signals['followup']>;
+
+/** A whole line as the judge read it, with what the turn found around it: what the line then does is read from these. */
+interface Judged {
+  answers: Record<string, unknown>; around: Around; follow: { name: string; text: string } | null; named: boolean; queries: string[];
+  options: InboxPerson[]; talkNames: string[]; talkPeople: Promise<InboxPerson[]> | null; lens: InboxPerson | null;
+}
 
 function wordsOf(text: string): string[] {
   return text.trim().split(/\s+/).filter(Boolean);
@@ -253,6 +262,9 @@ export class Turn {
   private changing: string | null = null;                  // the draft that waits, which this line changes
   private redirecting: string | null = null;               // the draft that waits, which this line has written to someone else instead
   private confirming = false;                              // confirm is deciding what this line does with the draft that waits
+  // The events of a new message worked on beside confirm, held back until confirm has answered; null when nothing is held.
+  private gate: ServerEvent[] | null = null;
+  private halted = false;                                  // confirm said the line sends, drops or asks: that work stops, and none of it goes out
   private talkJust: TalkLine[] = [];                       // the heard lines just before this one, for a question that points at them
   private keeping: 'quiet' | 'card' | 'silent' | null = null;   // the line is a promise: overheard, asked for, or kept with no card
   private talkHeard: TalkLine[] = [];                      // the talk of the last 90 seconds before this line, for a message to send
@@ -563,8 +575,33 @@ export class Turn {
     // a screen the large model decides, with the talk in front of it. Whatever it says, nothing else is shown first.
     const screened = follow !== null && ((noul(answers.sends) ?? 0) >= SCREEN.sends || (noul(answers.drops) ?? 0) >= SCREEN.drops
       || (noul(answers.edits) ?? 0) >= EDIT_SCREEN);
-    const said = screened ? await this.confirm(around) : undefined;
+    const judged: Judged = { answers, around, follow, named, queries, options, talkNames, talkPeople, lens };
+    if (!screened) return this.onward(judged, undefined);
+    if ((noul(answers.new_message) ?? 0) < NEW_MESSAGE_BAR) {
+      const said = await this.confirm(around);
+      this.check();
+      return this.onward(judged, said);
+    }
+    // A line the judge reads as one more message is worked on beside confirm, so it waits only for the longer of the two: nothing
+    // of that work goes out until confirm has answered. A send, a drop or the lens asking stops it unseen, and is what the line
+    // does; anything else lets it out, in order, and the line is that message.
+    this.gate = [];
+    const confirming = this.confirm(around);
+    const work = kept(this.onward(judged, 'leave'));
+    const said = await confirming;
     this.check();
+    if (said !== 'drop' && said !== 'ask' && !(said === 'send' && around.sendable === true)) {
+      this.ungate();
+      return work;
+    }
+    const end = await this.onward(judged, said);
+    this.halt();
+    return end;
+  }
+
+  /** What a whole line does, once confirm's answer is in (none when confirm was not asked). */
+  private async onward(judged: Judged, said: Followup | undefined): Promise<TurnEnd> {
+    const { answers, around, follow, named, queries, options, talkNames, talkPeople, lens } = judged;
     const followup = said === 'send' && around.sendable !== true ? 'leave' : said;   // 'ask' goes on: the lens asks, and a tap still sends
 
     const chosen = talkPeople ? await this.fromTalk(answers.person, talkNames, talkPeople) : this.choose(options, answers.person);
@@ -673,7 +710,7 @@ export class Turn {
    * seconds by voice and the time: send it, drop it, ask (it may mean either), change what it says, have it go to someone else
    * instead, or leave it. A failed answer, or one later than CONFIRM_MS, leaves it.
    */
-  private async confirm(around: Around): Promise<NonNullable<Signals['followup']>> {
+  private async confirm(around: Around): Promise<Followup> {
     const draft = around.draft;
     if (!draft || this.voice !== 'self') return 'leave';
     const now = this.deps.now();
@@ -1383,6 +1420,10 @@ export class Turn {
   /** Every event leaves through here, and none once the turn is stopped: the session may stop it at its first. */
   private out(e: ServerEvent): void {
     if (this.cancelled) return;
+    if (this.gate !== null) {
+      if (!this.halted) this.gate.push(e);
+      return;
+    }
     if (this.unasked) {
       // His reply to a new message nobody asked about: the message it answers, its words and the draft, and, while he looks in
       // someone else's chat for it, that he looks (the lens says so under the new message); nothing else.
@@ -1394,7 +1435,20 @@ export class Turn {
   }
 
   private check(): void {
-    if (this.cancelled) throw new Cancelled();
+    if (this.cancelled || this.halted) throw new Cancelled();
+  }
+
+  /** confirm left the draft that waits be: what the new message's work held back goes out, in order, and the rest as it comes. */
+  private ungate(): void {
+    const held = this.gate ?? [];
+    this.gate = null;
+    for (const e of held) this.out(e);
+  }
+
+  /** confirm said the line sends, drops or asks about the draft that waits: the new message's work stops at its next step, unseen. */
+  private halt(): void {
+    this.halted = true;
+    this.ctrl.abort();
   }
 
   /** Runs a step, turns what it throws into one event and an end of nothing, and closes a whisper left without its answer. */

@@ -5,7 +5,8 @@ import { DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/engine/session'
 import { EDIT_SCREEN, Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { decide, type Signals } from '../src/engine/world';
 import { BAR } from '../src/jev/questions';
-import { systemFor } from '../src/writer/prompts';
+import type { Writer } from '../src/writer/claude';
+import { systemFor, type WriteJob } from '../src/writer/prompts';
 import {
   NAMES, NOW, ZONE, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter,
   type InboxScript, type JevScript, type RecordingInbox, type WriteScript,
@@ -356,5 +357,140 @@ describe('"Text Sophia." in a session', () => {
     expect(drafts(s.events)).toEqual([expect.objectContaining({ person: expect.objectContaining({ chat: 's_sophia' }), text: "I'll bring the music on Saturday." })]);
     expect(kinds(s.events)).not.toContain('pledge');
     expect(kinds(s.events)).not.toContain('pledging');
+  });
+});
+
+// ---- a new message said while a draft waits ----
+
+/** A writer whose confirm answers only once released; every other job writes its words at once. It keeps each job's signal. */
+function confirmHeld(word: string, words: string[]) {
+  const jobs: WriteJob[] = [];
+  const signals: (AbortSignal | undefined)[] = [];
+  let open: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { open = resolve; });
+  const writer: Writer = {
+    async write(job, onWords, signal) {
+      jobs.push(job);
+      signals.push(signal);
+      if (job.kind === 'confirm') {
+        await gate;
+        return { ok: true, text: word };
+      }
+      for (const w of words) onWords(w);
+      return { ok: true, text: words.at(-1)! };
+    },
+  };
+  return { writer, jobs, signals, release: () => open() };
+}
+
+/** "Ask Mia if she can feed the cat tonight." beside Anna's draft, as the judge reads it: one more message, over the send screen. */
+const CAT: JevScript['judge'] = { for_fidget: 0.95, verb: 'tell', person: 's_mia', sends: 0.49, drops: 0.05, edits: 0.1, new_message: 0.97 };
+const CAT_LINE = 'Ask Mia if she can feed the cat tonight.';
+
+/** Anna's draft "I'm at the pharmacy." waits, written whole, and may be sent or dropped by voice. */
+async function annaWaits(): Promise<() => Around> {
+  const anna = await samplePerson('s_anna');
+  return () => ({ talk: [], talk90: [], shows: 'draft', spokeAgoMs: 4_000, hushed: false, busy: true, before: null, incoming: null, draft: { person: anna, text: "I'm at the pharmacy." }, sendable: true });
+}
+
+describe('a new message beside a waiting draft is written beside confirm, and held until it answers', () => {
+  async function play(word: string, over: Partial<Around> = {}) {
+    const { deps, events } = turnRig({ judge: CAT });
+    const held = confirmHeld(word, ['Can you feed', 'Can you feed the cat tonight?']);
+    const around = await annaWaits();
+    const turn = new Turn({ ...deps, writer: held.writer }, start({ around: () => ({ ...around(), ...over }) }));
+    let end: unknown = null;
+    void turn.final(CAT_LINE).then((e) => { end = e; });
+    for (let i = 0; i < 50 && held.jobs.length < 2; i += 1) await flush();
+    return { events, held, turn, end: () => end };
+  }
+
+  it('its writer starts before confirm answers, and nothing of it goes out until then; on Leave. the card comes whole, in order', async () => {
+    const p = await play('Leave.');
+    expect(p.held.jobs.map((j) => j.kind)).toEqual(['confirm', 'tell']);
+    await flush();
+    expect(p.events).toEqual([]);
+    expect(p.end()).toBeNull();
+    p.held.release();
+    await flush();
+    expect(kinds(p.events)).toEqual(['catch', 'heard', 'person', 'words', 'words', 'draft']);
+    expect(p.events.at(-1)).toMatchObject({ t: 'draft', person: { chat: 's_mia' }, text: 'Can you feed the cat tonight?' });
+    expect(p.end()).toMatchObject({ kind: 'draft', person: { chat: 's_mia' } });
+  });
+
+  for (const [word, kind] of [['Send.', { kind: 'sendit' }], ['Drop.', { kind: 'command', command: 'scratch' }], ['Ask.', { kind: 'unsure' }]] as const) {
+    it(`on ${word} the line does that, its new message is stopped and none of it ever goes out`, async () => {
+      const p = await play(word);
+      p.held.release();
+      await flush();
+      expect(p.end()).toEqual(kind);
+      expect(p.events).toEqual([]);
+      expect(p.held.signals[1]?.aborted).toBe(true);
+    });
+  }
+
+  it('confirm\'s Send. with sending by voice off, or its Change., lets the new message out: the judge read one more message', async () => {
+    for (const [word, over] of [['Send.', { sendable: false }], ['Change.', {}]] as const) {
+      const p = await play(word, over);
+      p.held.release();
+      await flush();
+      expect(p.end(), word).toMatchObject({ kind: 'draft', person: { chat: 's_mia' } });
+      expect(kinds(p.events).at(-1), word).toBe('draft');
+    }
+  });
+
+  it('a line under the new message\'s bar is not worked on before confirm has answered', async () => {
+    const { deps, events } = turnRig({ judge: { ...CAT, new_message: 0.2 } });
+    const held = confirmHeld('Leave.', ['Can you feed the cat tonight?']);
+    const turn = new Turn({ ...deps, writer: held.writer }, start({ around: await annaWaits() }));
+    const done = turn.final(CAT_LINE);
+    for (let i = 0; i < 10; i += 1) await flush();
+    expect(held.jobs.map((j) => j.kind)).toEqual(['confirm']);
+    held.release();
+    await done;
+    expect(events).toEqual([]);
+  });
+});
+
+describe('a new message beside a waiting draft, in a session', () => {
+  async function annaDraft(confirm: string) {
+    const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_anna' }, lines: [{ words: ["answers: none\nI'm at the pharmacy."] }, { words: ['answers: none\nCan you feed the cat tonight?'] }, { words: ['answers: none\nI found your scarf.'] }], confirm });
+    await s.session.onText(say("Tell Anna I'm at the pharmacy."));
+    const d = drafts(s.events)[0];
+    await s.clock.advance(4_000);
+    return { ...s, d };
+  }
+
+  it('Leave.: the new message to Mia takes the lens and Anna\'s draft goes, as a new message does', async () => {
+    const s = await annaDraft('Leave.');
+    s.script.judge = CAT;
+    await s.session.onText(heard(CAT_LINE));
+    await flush();
+    expect(drafts(s.events).at(-1)).toMatchObject({ person: { chat: 's_mia' }, text: 'Can you feed the cat tonight?' });
+    await s.session.onText(send(s.d.id));
+    expect(s.events.at(-1)).toEqual({ t: 'dismiss', why: 'dropped' });
+    expect(s.sends).toEqual([]);
+  });
+
+  it('"Send it, and ask Mia ..." still sends Anna\'s draft, and nothing of the message to Mia comes', async () => {
+    const s = await annaDraft('Send.');
+    s.script.judge = { ...CAT, sends: 0.7, new_message: 0.82 };
+    const mark = s.events.length;
+    await s.session.onText(heard(`Send it, and ${CAT_LINE.toLowerCase()}`));
+    await flush();
+    expect(s.events.slice(mark)).toEqual([{ t: 'sendit', id: s.d.id }]);
+    await s.session.onText(send(s.d.id));
+    expect(s.sends).toEqual([{ chat: 's_anna', text: "I'm at the pharmacy.", key: s.d.id }]);
+  });
+
+  it('"Scrap that and text Leo ..." still drops Anna\'s draft, and nothing of the message to Leo comes', async () => {
+    const s = await annaDraft('Drop.');
+    s.script.judge = { for_fidget: 0.9, verb: 'tell', person: 's_leo', sends: 0.1, drops: 0.6, edits: 0.1, new_message: 0.75 };
+    const mark = s.events.length;
+    await s.session.onText(heard('Scrap that and text Leo that I found his scarf.'));
+    await flush();
+    expect(s.events.slice(mark)).toEqual([{ t: 'dismiss', why: 'scratched' }]);
+    await s.session.onText(send(s.d.id));
+    expect(s.sends).toEqual([]);
   });
 });
