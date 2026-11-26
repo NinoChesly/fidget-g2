@@ -738,6 +738,68 @@ describe('who wrote while a draft waits is named on its card, after its time to 
   });
 });
 
+describe('her newer message on the wearer\'s draft stays with it when a line of his writes that draft again', () => {
+  const CLOSE = 'Actually they close at 7, can you make it by 6:30?';
+  const TWENTY = "I'm about twenty minutes away.";
+  const WINE = "I'm about twenty minutes away, I'll bring the wine.";
+  const ARRIVE = { arrived: true, arrive: { chat: 's_mia', text: CLOSE, afterMs: 6_000 } };
+  const TELL = { for_fidget: 0.97, verb: 'tell' as const, person: 's_mia' };
+  const SENDS = { for_fidget: 0.9, verb: 'none' as const, person: 'none', sends: 0.9 };
+  type Draft = Extract<ServerEvent, { t: 'draft' }>;
+  const newer = (d: Draft) => d.newer?.map((m) => m.text) ?? null;
+  const shown = (s: Awaited<ReturnType<typeof rig>>) => of(s.events, 'draft').map((d) => [d.id, d.text, newer(d)]);
+
+  /** "Tell Mia I'm about twenty minutes away.", her newer message on its draft, then a line the judge reads with this. */
+  async function again(written: string, judge: Options['judge'], given: Options = {}, line = "Also say I'll bring the wine.") {
+    const s = await rig({
+      hello: ARRIVE, judge: TELL, ...given,
+      lines: { tell: [{ words: [`answers: 10\n${TWENTY}`] }, { words: [written] }], confirm: [{ words: ['Send.'] }] },
+    });
+    await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
+    await s.clock.advance(6_000);
+    expect(shown(s)).toEqual([['d1', TWENTY, null], ['d1', TWENTY, [CLOSE]]]);
+    s.script.judge = judge;
+    await s.session.onText(typed(line));
+    await flush();
+    return s;
+  }
+
+  it('a change: the changed draft comes again at once with her message above it, and a "Send it." is read in its light', async () => {
+    const s = await again(`answers: 10\n${WINE}`, { ...TELL, edits: 0.92 });
+    expect(shown(s).slice(2)).toEqual([['d2', WINE, null], ['d2', WINE, [CLOSE]]]);
+    expect(of(s.events, 'draft').at(-1)).toMatchObject({ answers: { text: 'Are you on your way?' } });
+    expect(of(s.events, 'incoming')).toEqual([]);
+    s.script.judge = SENDS;
+    await s.session.onText(heard('Send it.'));
+    await flush();
+    expect(JSON.stringify(s.calls('confirm').at(-1)?.params.messages)).toContain(CLOSE);
+    expect(of(s.events, 'sendit')).toEqual([{ t: 'sendit', id: 'd2' }]);
+  });
+
+  it('a change the judge does not take: the old words come back with her message still above them', async () => {
+    const s = await again(`answers: 10\n${WINE}`, { ...TELL, edits: 0.92 }, { rewritten: { [WINE]: 0.1 } });
+    expect(shown(s).slice(2)).toEqual([['d2', TWENTY, null], ['d2', TWENTY, [CLOSE]]]);
+  });
+
+  it('a change that names nothing it answers carries her message all the same', async () => {
+    const s = await again(`answers: none\n${WINE}`, { ...TELL, edits: 0.92 });
+    expect(shown(s).slice(2)).toEqual([['d2', WINE, null], ['d2', WINE, [CLOSE]]]);
+  });
+
+  it('a new message to her in its place carries it too; one that answers it carries nothing, since it is what that draft answers', async () => {
+    const s = await again(`answers: 10\n${WINE}`, TELL);
+    expect(shown(s).slice(2)).toEqual([['d2', WINE, null], ['d2', WINE, [CLOSE]]]);
+    const t = await again(`answers: 10 11\nI can make it by 6:30, and I'll bring the wine.`, { ...TELL, edits: 0.92 });
+    expect(of(t.events, 'draft').slice(2)).toEqual([expect.objectContaining({ id: 'd2', answers: expect.objectContaining({ text: CLOSE }) })]);
+    expect(of(t.events, 'draft').at(-1)).not.toHaveProperty('newer');
+  });
+
+  it('a draft to someone else in its place carries nothing of hers', async () => {
+    const s = await again(`answers: none\nI'll bring the wine.`, { for_fidget: 0.97, verb: 'tell', person: 's_anna' }, {}, "Tell Anna I'll bring the wine.");
+    expect(shown(s).slice(2)).toEqual([['d2', "I'll bring the wine.", null]]);
+  });
+});
+
 describe('a line begun before the reply he suggests was on the lens never sends it by voice', () => {
   const SENDS = { for_fidget: 0.9, verb: 'none' as const, person: 'none', sends: 0.9 };
   const HELD_REPLY = { reply: [{ words: [WRITTEN], hold: true }], confirm: [{ words: ['Send.'] }] };

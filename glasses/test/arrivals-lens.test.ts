@@ -529,6 +529,7 @@ async function stepOnLens(card: Card): Promise<string> {
   return step.split('\n').at(-1) ?? '';
 }
 
+const WINE = "I'm about twenty minutes away, I'll bring the wine.";
 const incomingLines = (h: Awaited<ReturnType<typeof ready>>) => h.trail().filter((e) => e.kind === 'incoming').map((e) => e.text);
 
 describe('her newer message on the wearer\'s draft in today\'s trail', () => {
@@ -562,5 +563,54 @@ describe('her newer message on the wearer\'s draft in today\'s trail', () => {
     h.c.event(AGAIN);
     h.c.event({ ...DICTATED, newer: [CLOSING, LATE] });
     expect(incomingLines(h)).toEqual([`Mia: ${LATE.text}`, `Mia: ${CLOSING.text}`]);
+  });
+});
+
+describe('her newer message stays above the wearer\'s draft when a line of his writes it again', () => {
+  /** "Also say I'll bring the wine." over the draft with her message: its catch, and the changed draft as the server sends it. */
+  function changed(h: Awaited<ReturnType<typeof ready>>, answers: Bubble | undefined): void {
+    h.c.event({ t: 'catch', kind: 'tell' });
+    h.c.event({ t: 'heard', text: "Also say I'll bring the wine.", final: true });
+    h.c.event({ t: 'person', person: mia });
+    if (answers) h.c.event({ t: 'replying', person: mia, message: answers });
+    h.c.event({ t: 'words', text: WINE });
+    const d2: Extract<ServerEvent, { t: 'draft' }> = { t: 'draft', id: 'd2', person: mia, text: WINE, ...(answers ? { answers } : {}) };
+    h.c.event(d2);
+    h.c.event({ ...d2, newer: [CLOSING] });
+  }
+
+  it('the changed draft, shown again with her message, has it above after the one it answers, and today keeps it once', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.event(AGAIN);
+    changed(h, ARE_YOU);
+    expect(h.card()).toMatchObject({ k: 'draft', id: 'd2', text: WINE, state: 'waiting', answers: ARE_YOU, newer: [CLOSING] });
+    expect(screenFor(h.card(), AT).above).toMatchObject({ text: CLOSING.text, more: [ARE_YOU.text] });
+    expect(incomingLines(h)).toEqual([`Mia: ${CLOSING.text}`]);
+  });
+
+  it('from the catch to the changed draft shown again her message stays above, after the one it answers, and the lens writes no page of its own', async () => {
+    for (const answers of [ARE_YOU, undefined]) {
+      const h = await ready();
+      dictated(h);
+      h.c.event(AGAIN);
+      const from = h.cards.length - 1;
+      changed(h, answers);
+      const shown = h.cards.slice(from);
+      // every card of the change shows "Are you on your way?" and then her message, the newest last
+      const lines = shown.map((c) => (c.k === 'draft' ? [...(c.more ?? []), ...(c.answers ? [c.answers] : []), ...(c.newer ?? [])] : c.k === 'catch' && c.reply ? [...(c.reply.more ?? []), c.reply.message] : []).map((b) => b.text));
+      expect(lines.filter((l) => l.length > 0)).toEqual(lines.filter((l) => l.length > 0).map(() => [ARE_YOU.text, CLOSING.text]));
+      expect([answers?.text, await pagesFor(shown)]).toEqual([answers?.text, 1]);
+    }
+  });
+
+  it('when the server names nothing it answers, the card keeps what the catch showed, and her message is above it once', async () => {
+    const h = await ready();
+    dictated(h);
+    h.c.event(AGAIN);
+    changed(h, undefined);
+    expect(h.card()).toMatchObject({ k: 'draft', id: 'd2', answers: ARE_YOU, newer: [CLOSING] });
+    expect(h.card()).not.toHaveProperty('more');
+    expect(screenFor(h.card(), AT).above).toMatchObject({ text: CLOSING.text, more: [ARE_YOU.text] });
   });
 });

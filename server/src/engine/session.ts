@@ -1,7 +1,7 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
+import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type Bubble, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
@@ -128,6 +128,9 @@ export class Session {
   // The draft that waited when each line began, by its id (null for none): a reply he suggests that came after the line's first
   // words was not on the lens when he began it.
   private readonly begunOver = new WeakMap<Turn, string | null>();
+  // Their messages that stood above the draft a line put away when it took over (newer), by that line, for the draft of the same
+  // chat the line may write in its place.
+  private readonly replaced = new WeakMap<Turn, { chat: string; newer: Bubble[] }>();
   private lastDraft: DraftEvent | null = null;                     // the last draft event that went out
   private lens: { person: InboxPerson; at: number } | null = null;
   // What is on the lens, besides a draft: until its own time is up (a whisper's, or an answer's or a message's time to read).
@@ -658,6 +661,9 @@ export class Session {
 
   private takeOver(turn: Turn): void {
     this.tookOver.add(turn);
+    const d = this.draft;
+    const newer = d?.shown?.newer ?? [];
+    if (d !== null && newer.length > 0) this.replaced.set(turn, { chat: d.person.chat, newer });
     for (const stretch of Object.values(this.stretches)) {
       if (stretch.pending && stretch.pending !== turn) {
         this.kill(stretch.pending);
@@ -802,6 +808,7 @@ export class Session {
         this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime(), { read: turn.readUpTo });
         this.drafted = this.heardBy.get(turn) ?? null;
         this.see(end.person);
+        this.carry(turn);
         break;
       case 'answer': {
         if (end.person) this.see(end.person);
@@ -1012,6 +1019,23 @@ export class Session {
     d.shown = { ...d.shown, newer: [...(d.shown.newer ?? []), bubble(a.message)] };
     if (this.sentByVoice?.id === d.id) this.sentByVoice = null;
     this.see(d.person);
+    this.emit(d.shown);
+  }
+
+  /**
+   * The draft a line wrote in place of the one it put away, in the same chat (that draft changed, or a new message to them): their
+   * messages that stood above the old one and that it does not answer stand above it too, the same draft shown again at once. Her
+   * message stays in view, and in what decides a "Send it.".
+   */
+  private carry(turn: Turn): void {
+    const was = this.replaced.get(turn);
+    this.replaced.delete(turn);
+    const d = this.draft;
+    if (was === undefined || d === null || d.shown === null || d.person.chat !== was.chat) return;
+    const answered = [...(d.shown.more ?? []), ...(d.shown.answers === undefined ? [] : [d.shown.answers])];
+    const left = was.newer.filter((m) => !answered.some((a) => a.at === m.at && a.text === m.text));
+    if (left.length === 0) return;
+    d.shown = { ...d.shown, newer: left };
     this.emit(d.shown);
   }
 

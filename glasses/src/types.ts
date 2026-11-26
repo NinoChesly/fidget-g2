@@ -51,8 +51,10 @@ export type Glow = 'title' | 'right' | 'under' | 'step';
 // A message of theirs that a line answers, and the chat it is in. more: earlier ones of theirs it answers too, oldest first.
 // tall: shown as a new message's card shows it, up to three lines, so a reply under it keeps that card's page. came: the new
 // message the card it came from showed: while the newest message the server says it answers is that one, it stays alone above
-// the words, and the earlier ones wait for a page of their own (a reply asked for), so the card keeps its page.
-export interface Reply { chat: string; message: Bubble; more?: Bubble[]; tall?: true; came?: true }
+// the words, and the earlier ones wait for a page of their own (a reply asked for), so the card keeps its page. newer: those of
+// them that came after the draft it was taken from was written: they stay above a draft written in its place that does not
+// answer them, as the server shows them there.
+export interface Reply { chat: string; message: Bubble; more?: Bubble[]; tall?: true; came?: true; newer?: Bubble[] }
 
 export interface TrailEntry { at: string; said: string; who: string | null; net: string | null; text: string; kind: 'sent' | 'answer' | 'whisper' | 'dropped' | 'notfound' | 'incoming' | 'pledge' }   // one exchange of today, kept on the phone; whisper: an answer nobody asked him for, to a line that may be anyone's; pledge: a promise he heard and keeps
 

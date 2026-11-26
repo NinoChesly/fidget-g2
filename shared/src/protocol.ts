@@ -56,7 +56,8 @@ export type ServerEvent =
   // answers: the newest message of theirs it answers; more: the earlier ones it answers too, oldest first. suggested: he proposed the
   // words, the wearer did not say them. arrived: he proposed them for a new message that just came, and nobody asked. uses: what it
   // took from other chats. newer: messages of theirs that came after it was written, oldest first, shown above it and never what it
-  // answers. wrote: other people whose new messages wait for it to go, oldest first: its card names them, and their messages come
+  // answers; a draft a line writes in place of the one that waited, in the same chat, keeps those of the old one it does not
+  // answer. wrote: other people whose new messages wait for it to go, oldest first: its card names them, and their messages come
   // once it has gone. The same draft (its id) comes again when either changes.
   | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; uses?: Used[]; newer?: Bubble[]; wrote?: Person[] }
   // the draft being written answers these messages of theirs (message: the newest; more: earlier ones, oldest first): after `person`,

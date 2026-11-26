@@ -324,7 +324,7 @@ export function createController(deps: ControllerDeps): Controller {
       const alone = c.newer === undefined;
       return {
         chat: c.person.chat, message: shown.answers!, ...(shown.more === undefined ? {} : { more: shown.more }), ...(alone && c.tall === true ? { tall: true as const } : {}),
-        ...(alone && c.came === true ? { came: true as const } : {}),
+        ...(alone && c.came === true ? { came: true as const } : {}), ...(alone ? {} : { newer: c.newer }),
       };
     }
     if (c.k === 'catch') return c.reply;
@@ -351,11 +351,43 @@ export function createController(deps: ControllerDeps): Controller {
     };
   }
 
-  /** What the draft a catch turns into shows above its words: the messages on the catch, when they are in that person's chat. */
+  /**
+   * What the draft a catch turns into shows above its words: the messages on the catch, when they are in that person's chat. Those
+   * that came after the draft the catch was taken from was written stay apart from the ones it answers (newerOn), as on that draft.
+   */
   function catchAbove(c: Extract<Card, { k: 'catch' }>, person: Person): Above {
     const r = c.reply;
     if (r === undefined || r.chat !== person.chat) return {};
+    const newer = r.newer ?? [];
+    if (newer.length > 0) {
+      const named = [...(r.more ?? []), r.message].filter((m) => !newer.some((n) => same(n, m)));
+      return endOf({ answers: named.at(-1), more: named.slice(0, -1) });
+    }
     return { ...endOf({ answers: r.message, more: r.more, tall: r.tall }), ...(r.came === true ? { came: true as const } : {}) };
+  }
+
+  /**
+   * Their messages on a catch, or on a draft being written, that came after the draft the catch was taken from was written: a draft
+   * written in its place shows them above it, after the ones it answers, until the server names them as answered.
+   */
+  function newerOn(c: Card, person: Person): Bubble[] {
+    if (c.k === 'catch') return c.reply !== undefined && c.reply.chat === person.chat ? c.reply.newer ?? [] : [];
+    return c.k === 'draft' && c.state === 'writing' && c.person.chat === person.chat ? c.newer ?? [] : [];
+  }
+
+  /** The messages the server names on a catch, then those of `newer` it does not name (the newest last), marked as such. */
+  function staying(reply: Reply, newer: Bubble[]): Reply {
+    const named = [...(reply.more ?? []), reply.message];
+    const left = newer.filter((n) => !named.some((m) => same(m, n)));
+    if (left.length === 0) return reply;
+    const all = [...named, ...left];
+    return { chat: reply.chat, message: all[all.length - 1], more: all.slice(0, -1), newer: left };
+  }
+
+  /** Those of `newer` that are none of these messages, as a draft card's field. */
+  function newerBut(newer: Bubble[], named: Bubble[]): { newer?: Bubble[] } {
+    const left = newer.filter((n) => !named.some((m) => same(m, n)));
+    return left.length === 0 ? {} : { newer: left };
   }
 
   /**
@@ -670,7 +702,7 @@ export function createController(deps: ControllerDeps): Controller {
       }
       wordsAt = clock.now();
       show(c.kind === 'tell' && c.person !== null
-        ? { k: 'draft', id: null, person: c.person, text, state: 'writing', ...catchAbove(c, c.person) }
+        ? { k: 'draft', id: null, person: c.person, text, state: 'writing', ...catchAbove(c, c.person), ...newerBut(newerOn(c, c.person), []) }
         : { k: 'answer', person: c.person, text, source: null });
       return;
     }
@@ -720,8 +752,11 @@ export function createController(deps: ControllerDeps): Controller {
     const kept = e.answers !== undefined && shown.answers !== undefined && same(shown.answers, e.answers)
       && (shown.tall === true || shown.came === true || JSON.stringify(shown.more ?? []) === JSON.stringify(e.more ?? []));
     const above = e.answers === undefined || kept ? shown : endOf({ answers: e.answers, more: e.more });
+    // Their messages that came after the draft this one is written in place of stay above it, less any it answers: the server
+    // shows them on it once it is kept, so the card does not drop them in between.
+    const newer = newerBut(newerOn(c, e.person), [...(e.more ?? []), ...(e.answers === undefined ? [] : [e.answers])]);
     show({
-      k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting', ...above, ...endOf({ uses: e.uses }),
+      k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting', ...above, ...newer, ...endOf({ uses: e.uses }),
       ...(e.suggested === true ? { suggested: true as const } : {}), ...(e.arrived === true ? { arrived: true as const } : {}),
     });
   }
@@ -758,12 +793,14 @@ export function createController(deps: ControllerDeps): Controller {
       // The message on the catch keeps its lines, and a new message stays alone, when the server names the same one as the
       // newest the line answers: the card keeps its page.
       const keep = c.reply !== undefined && (c.reply.tall === true || c.reply.came === true) && same(c.reply.message, e.message);
-      show({ ...rest, person: e.person, reply: keep ? c.reply! : reply });
+      // Those that came after the draft the catch was taken from stay above, after the ones the server names: the draft written in
+      // its place does not answer them, so the card keeps them and its page.
+      show({ ...rest, person: e.person, reply: keep ? c.reply! : staying(reply, newerOn(c, e.person)) });
     } else if (c.k === 'draft' && c.state === 'writing' && c.person.chat === e.person.chat) {
       const keep = (c.tall === true || c.came === true) && c.answers !== undefined && same(c.answers, e.message);
       if (!keep) {
-        const { more: _more, tall: _tall, came: _came, ...rest } = c;
-        show({ ...rest, answers: e.message, ...more });
+        const { more: _more, tall: _tall, came: _came, newer: _newer, ...rest } = c;
+        show({ ...rest, answers: e.message, ...more, ...newerBut(c.newer ?? [], [...(e.more ?? []), e.message]) });
       }
     } else if (c.k === 'incoming' && c.asked !== true && c.person.chat === e.person.chat) {
       const keep = tallOn(c) && same(c.message, e.message);
