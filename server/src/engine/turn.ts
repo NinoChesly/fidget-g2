@@ -1002,10 +1002,12 @@ export class Turn {
     this.shownChat = read ? writerChat(read, this.deps.now()) : [];
     const talk = this.talkHeard.length === 0 ? {} : { talk: this.promptTalk(this.talkHeard) };
     // A message for someone else instead is the draft that waited, written to them: its words are what the wearer said. Overheard, a
-    // request with no words would be asked about: its writer first reads whether it was said to someone with the wearer instead.
+    // request with no words would be asked about: when someone else's voice is in the talk, its writer first reads whether the line
+    // was said to them instead.
+    const toSomeone = this.overheard && this.requested && this.talkHeard.some((l) => l.who === 'other');
     const job: Extract<WriteJob, { kind: 'tell' }> = {
       kind: 'tell', said: this.redirecting ?? this.asked, to: person.name, network: person.network, chat: this.shownChat.map(prompt), ...talk, ...this.around(person),
-      ...(this.overheard && this.requested ? { overheard: true as const } : {}),
+      ...(toSomeone ? { overheard: true as const } : {}),
     };
     if (this.changing !== null) return this.change(person, { ...job, draft: this.changing }, this.changing);
     const result = await this.write(job, this.hooks());

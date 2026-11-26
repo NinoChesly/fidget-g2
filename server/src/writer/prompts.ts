@@ -24,8 +24,8 @@ export type WriteJob =
   // A message the wearer dictates, or the draft that waits changed. chat: the chat as it stands, oldest first, numbered from 1; draft: the
   // message that waits, which the wearer changes; talk: the talk of the last 90 seconds, oldest first; promises: the open promises with
   // that person; others: the wearer's other chats it may look in. The answer starts with a line the lens never sees, `answers: 7 9`.
-  // overheard: nobody spoke to him, and the judge read a request to write: a line with no words to pass on may have been said to
-  // someone with the wearer, and the writer may then reply Skip.
+  // overheard: nobody spoke to him, the judge read a request to write, and someone else's voice is in the talk: a line with no words
+  // to pass on may have been said to them, and the writer may then reply Skip.
   | { kind: 'tell'; said: string; to: string; network: string; chat: PromptMessage[]; draft?: string; talk?: PromptTalk[]; promises?: PromptPledge[]; now?: string; others?: string[]; overheard?: true }
   // A reply left to him, or the reply to a new message. chat, talk, promises and others as for a tell, and the same first line.
   // arrived: their new message just came in and nobody asked (decides-more): `said` is then empty, and the reply only when it is wanted.

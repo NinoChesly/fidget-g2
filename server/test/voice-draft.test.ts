@@ -75,7 +75,7 @@ describe('a change confirm reads: "Make it twenty."', () => {
     }
   });
 
-  it('typed, it changes the draft and never becomes a new message: no new message is asked of a held line, and the tell rewrites the draft', async () => {
+  it('typed, with confirm\'s Change., it changes the draft: no new message is asked of a held line, and the tell rewrites the draft', async () => {
     const { deps, writer, jev } = turnRig({ judge: { ...TWENTY, for_fidget: 0.4 }, writes: [{ words: ['Change.'] }, { words: ["I'm twenty minutes late."] }] });
     const end = await new Turn(deps, start({ held: true, around: await waitsFor() })).final('Make it twenty.');
     expect(jev.calls[0].questions).not.toHaveProperty('new_message');
@@ -403,22 +403,29 @@ describe('"Just text Anna." said to a friend: its writer reads who a request wit
     expect(events).toEqual([]);
   });
 
-  it('read as asked of him, "Nothing to send." still asks: "Text Sophia." overheard', async () => {
+  it('read as asked of him, "Nothing to send." still asks: "Text Sophia." overheard just after a friend\'s remark', async () => {
+    const remark = [{ who: 'other' as const, text: 'Nice weather today.', at: NOW.getTime() - 3_000 }];
+    const around = (): Around => ({ ...afterFriend(), talk: remark, talk90: remark });
     const { deps, events, writer } = turnRig({ judge: TEXT_SOPHIA, writes: [{ words: ['Nothing to send.'] }] });
-    expect(await new Turn(deps, start()).final('Text Sophia.')).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
+    expect(await new Turn(deps, start({ around })).final('Text Sophia.')).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
     expect(writer.jobs[0]).toMatchObject({ kind: 'tell', overheard: true });
     expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Sophia?' });
   });
 
-  it('only where a line with no words would be asked about: typed, or overheard under the bar, it is not written as overheard', async () => {
-    const typed = turnRig({ judge: JUST_TEXT, writes: [{ words: ['Nothing to send.'] }] });
-    await new Turn(typed.deps, start({ held: true, around: afterFriend })).final('Just text Anna.');
-    expect(typed.writer.jobs[0]).toMatchObject({ kind: 'tell' });
-    expect(typed.writer.jobs[0]).not.toHaveProperty('overheard');
-    const under = turnRig({ judge: { ...JUST_TEXT, for_fidget: ASK_WORDS_BAR - 0.01 }, writes: [{ words: ['Nothing to send.'] }] });
-    await new Turn(under.deps, start({ around: afterFriend })).final('Just text Anna.');
-    expect(under.writer.jobs[0]).toMatchObject({ kind: 'tell' });
-    expect(under.writer.jobs[0]).not.toHaveProperty('overheard');
+  it('only where a line with no words would be asked about and someone else spoke: alone, typed, or under the bar, it is not written as overheard', async () => {
+    const mine = [{ who: 'self' as const, text: 'Right, the party.', at: NOW.getTime() - 3_000 }];
+    const cases: [string, TurnStart, number][] = [
+      ['nothing said before', start(), 0.92],
+      ['only the wearer spoke', start({ around: () => ({ ...afterFriend(), talk: mine, talk90: mine }) }), 0.92],
+      ['typed', start({ held: true, around: afterFriend }), 0.92],
+      ['under the bar', start({ around: afterFriend }), ASK_WORDS_BAR - 0.01],
+    ];
+    for (const [what, how, forFidget] of cases) {
+      const r = turnRig({ judge: { ...JUST_TEXT, for_fidget: forFidget }, writes: [{ words: ['Nothing to send.'] }] });
+      await new Turn(r.deps, how).final('Just text Anna.');
+      expect(r.writer.jobs[0], what).toMatchObject({ kind: 'tell' });
+      expect(r.writer.jobs[0], what).not.toHaveProperty('overheard');
+    }
   });
 
   it('its writer is told so after the talk, and only then', () => {
@@ -785,13 +792,14 @@ describe('a half-said line that names someone, while the draft that waits may be
 // ---- a send said while confirm still reads the line before it ----
 
 /**
- * An Anthropic client whose confirm answers by the line it reads, held until release() when the answer says so; every other request
- * writes the given lines in order, as fakeAnthropic does. confirmed: the lines confirm was asked about, in order.
+ * An Anthropic client whose confirm answers by the line it reads, held until release() when the answer says so (release(line): only
+ * that line's); every other request writes the given lines in order, as fakeAnthropic does. confirmed: the lines confirm was asked
+ * about, in order.
  */
 function confirmsByLine(lines: { words: string[] }[], answer: (line: string) => { word: string; hold?: boolean }) {
   const inner = fakeAnthropic(lines);
   const confirmed: string[] = [];
-  let waiting: (() => void)[] = [];
+  let waiting: { line: string; go: () => void }[] = [];
   const anthropic: AnthropicLike = {
     beta: {
       messages: {
@@ -803,7 +811,7 @@ function confirmsByLine(lines: { words: string[] }[], answer: (line: string) => 
           const a = answer(line);
           return {
             async *[Symbol.asyncIterator]() {
-              if (a.hold) await new Promise<void>((resolve) => waiting.push(resolve));
+              if (a.hold) await new Promise<void>((resolve) => waiting.push({ line, go: resolve }));
               yield { type: 'content_block_delta', delta: { type: 'text_delta', text: a.word } };
             },
             finalMessage: async () => ({ stop_reason: 'end_turn' }),
@@ -812,7 +820,12 @@ function confirmsByLine(lines: { words: string[] }[], answer: (line: string) => 
       },
     },
   };
-  return { anthropic, confirmed, release: () => { const w = waiting; waiting = []; w.forEach((go) => go()); } };
+  const release = (line?: string) => {
+    const now = waiting.filter((w) => line === undefined || w.line === line);
+    waiting = waiting.filter((w) => !now.includes(w));
+    now.forEach((w) => w.go());
+  };
+  return { anthropic, confirmed, release };
 }
 
 const REMARK = 'Yeah, the traffic is terrible today.';
@@ -859,6 +872,28 @@ describe('a send said while confirm still reads the line before it', () => {
     expect(drafts(after).at(-1)).toMatchObject({ text: "I'm twenty minutes late.", person: { chat: 's_mia' } });
     await s.session.onText(send(s.d.id));
     expect(s.sends).toEqual([]);
+  });
+
+  it('"Okay, send it." whose confirm answers first waits for a "Make it twenty." said after it, and then sends nothing', async () => {
+    const c = confirmsByLine([{ words: [`answers: 10\n${OLD}`] }, { words: ["answers: 10\nI'm twenty minutes late."] }], (line) => (line === SEND_IT ? { word: 'Send.', hold: true } : { word: 'Change.', hold: true }));
+    const s = await withDraft({ anthropic: c.anthropic });
+    await s.clock.advance(4_000);
+    s.script.judge = SEND_READ;
+    const mark = s.events.length;
+    void s.session.onText(heard(SEND_IT));
+    for (let i = 0; i < 50 && c.confirmed.length < 1; i += 1) await flush();
+    s.script.judge = TWENTY;
+    void s.session.onText(heard('Make it twenty.'));
+    for (let i = 0; i < 50 && c.confirmed.length < 2; i += 1) await flush();
+    expect(c.confirmed).toEqual([SEND_IT, 'Make it twenty.']);
+    c.release(SEND_IT);
+    await flush();
+    expect(kinds(s.events.slice(mark))).not.toContain('sendit');
+    c.release('Make it twenty.');
+    await flush();
+    const after = s.events.slice(mark);
+    expect(kinds(after)).not.toContain('sendit');
+    expect(drafts(after).at(-1)).toMatchObject({ text: "I'm twenty minutes late.", person: { chat: 's_mia' } });
   });
 });
 
