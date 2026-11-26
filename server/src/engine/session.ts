@@ -1169,8 +1169,8 @@ export class Session {
 
   /**
    * The writer's client, counted: each request is an outbound call, and one past streamsMax is not sent but ends the session.
-   * On the sample inbox, what each request spent is told to the meter once it is over, never waited for: past its caps, the
-   * session stops.
+   * On the sample inbox, what each request spent is told to the meter once it is over, never waited for, also when the socket
+   * closed while it ran: past its caps, the session stops.
    */
   private countedAnthropic(): AnthropicLike {
     const inner = this.deps.anthropic;
@@ -1187,7 +1187,7 @@ export class Session {
             }
             return counted(inner.beta.messages.stream(params, options), (tokens) => {
               const allowed = this.deps.claudeAllowed;
-              if (this.mode !== 'sample' || !allowed || tokens <= 0 || this.closed) return;
+              if (this.mode !== 'sample' || !allowed || tokens <= 0) return;
               this.calls += 1;                         // asking the meter is an outbound call too
               allowed(tokens).then((ok) => { if (!ok) this.stop(); }, () => {});
             });

@@ -1,6 +1,6 @@
 // The session's own bounds on the hosted server: how many writer requests one session may start, what each one spent, told to
-// the sample inbox's meter once it is over, a sample hello on a day already spent, and taps and nudges spaced. And one socket's
-// bound on its text frames, and its close once its session's renewal has had its time.
+// the sample inbox's meter once it is over (also when the socket closed while it ran), a sample hello on a day already spent,
+// and taps and nudges spaced. And one socket's bound on its text frames, and its close once its session's renewal has had its time.
 
 import { describe, expect, it } from 'vitest';
 import type { Pledge, ServerEvent } from '@fidget/shared';
@@ -16,6 +16,8 @@ const WORLD: JevScript['judge'] = { for_fidget: 0.2, verb: 'ask', person: 'none'
 const say = (text: string) => JSON.stringify({ t: 'say', text });
 const errors = (events: ServerEvent[]) => events.filter((e) => e.t === 'error');
 const answers = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'answer' ? [e.text] : []));
+// A new message long enough to get a gist: from Leo, one of the sample's invented people.
+const LONG = 'Hey, quick one before tonight: are we still on for dinner at eight, and should I bring the wine or the dessert? Let me know.';
 
 /** A writer whose every request writes `text`, reporting `input` tokens as its message starts and `output` tokens as it ends. */
 function spendingAnthropic(text: string, input: number, output: number): AnthropicLike & { calls: Record<string, unknown>[] } {
@@ -42,12 +44,43 @@ function spendingAnthropic(text: string, input: number, output: number): Anthrop
   };
 }
 
-async function rig(o: { hello?: Record<string, unknown>; streamsMax?: number; claudeAllowed?: (tokens: number) => Promise<boolean> } = {}) {
+/** A writer whose every request reports `input` tokens as its message starts, then writes nothing until it is stopped. */
+function holdingAnthropic(input: number): AnthropicLike & { calls: Record<string, unknown>[] } {
+  const calls: Record<string, unknown>[] = [];
+  return {
+    calls,
+    beta: {
+      messages: {
+        stream(params, options): StreamLike {
+          calls.push(params);
+          const signal = options?.signal;
+          return {
+            async *[Symbol.asyncIterator]() {
+              const start = { type: 'message_start', message: { usage: { input_tokens: input, output_tokens: 1 } } };
+              yield start;
+              await new Promise<void>((resolve) => {
+                if (signal?.aborted) resolve();
+                else signal?.addEventListener('abort', () => resolve(), { once: true });
+              });
+              throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+            },
+            finalMessage: async () => ({ stop_reason: 'end_turn' }),
+          };
+        },
+      },
+    },
+  };
+}
+
+async function rig(o: {
+  hello?: Record<string, unknown>; streamsMax?: number; claudeAllowed?: (tokens: number) => Promise<boolean>;
+  anthropic?: AnthropicLike & { calls: Record<string, unknown>[] };
+} = {}) {
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
   const script: JevScript = { judge: WORLD };
   const fetch = jevFetch(script);
-  const anthropic = spendingAnthropic('About 330 metres tall.', 780, 40);
+  const anthropic = o.anthropic ?? spendingAnthropic('About 330 metres tall.', 780, 40);
   const told: number[] = [];
   let n = 0;
   const deps: SessionDeps = {
@@ -56,7 +89,7 @@ async function rig(o: { hello?: Record<string, unknown>; streamsMax?: number; cl
     sampleOff: false, callBudget: 9000, hedgeMs: 60_000, jevAllowed: async () => true,
     claudeAllowed: o.claudeAllowed ?? (async (tokens) => { told.push(tokens); return true; }),
     ...(o.streamsMax !== undefined ? { streamsMax: o.streamsMax } : {}),
-    makeInbox: () => recordingInbox(clock.now),
+    makeInbox: (h) => recordingInbox(clock.now, {}, { ...(h.arrived ? { arrived: true } : {}), ...(h.arrive ? { arrive: h.arrive } : {}) }),
     connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: STT,
   };
   const session = new Session(deps);
@@ -128,11 +161,59 @@ describe('what each writer request spent', () => {
     expect(s.anthropic.calls).toHaveLength(1);
   });
 
+  it('is told for a request still running when the socket closes: what it had reported by then', async () => {
+    const anthropic = holdingAnthropic(780);
+    const s = await rig({ anthropic });
+    void s.session.onText('{"t":"now"}');
+    await flush();
+    expect(anthropic.calls).toHaveLength(1);
+    expect(s.told).toEqual([]);
+    s.session.close();   // what the session's object does once the socket ends
+    await flush();
+    expect(s.told).toEqual([780 + 5 * 1]);
+  });
+
+  it('is told for each request a hello\'s new message started, when the socket closes while they run', async () => {
+    const anthropic = holdingAnthropic(780);
+    const arrive = { chat: 's_leo', text: LONG, afterMs: 0 };
+    const s = await rig({ anthropic, hello: { ...HELLO, picked: 'all', arrived: true, arrive } });
+    await s.clock.advance(0);
+    expect(anthropic.calls).toHaveLength(2);   // the promise reading of Leo's message, and its gist
+    s.session.close();
+    await flush();
+    expect(s.told).toEqual([785, 785]);
+    expect(s.events.filter((e) => e.t === 'error')).toEqual([]);
+  });
+
+  it('is told after the socket closed even when the meter then refuses, and the closed session says nothing more', async () => {
+    const anthropic = holdingAnthropic(780);
+    const asked: number[] = [];
+    const s = await rig({ anthropic, claudeAllowed: async (tokens) => { asked.push(tokens); return false; } });
+    void s.session.onText('{"t":"now"}');
+    await flush();
+    const said = s.events.length;
+    s.session.close();
+    await flush();
+    expect(asked).toEqual([785]);
+    expect(s.events).toHaveLength(said);
+  });
+
   it('is never told on the wearer\'s own key', async () => {
     const s = await rig({ hello: ACCOUNT });
     await s.session.onText(say('How tall is the Eiffel Tower?'));
     await flush();
     expect(answers(s.events)).toEqual(['About 330 metres tall.']);
+    expect(s.told).toEqual([]);
+  });
+
+  it('is never told on the wearer\'s own key, also for a request the socket\'s close stopped', async () => {
+    const anthropic = holdingAnthropic(780);
+    const s = await rig({ hello: ACCOUNT, anthropic });
+    void s.session.onText('{"t":"now"}');
+    await flush();
+    expect(anthropic.calls).toHaveLength(1);
+    s.session.close();
+    await flush();
     expect(s.told).toEqual([]);
   });
 });
