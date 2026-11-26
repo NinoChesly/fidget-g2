@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from './engine/session';
 import { numberVar, type Env } from './env';
-import { FrameGate, RenewGrace, guardedCap } from './meter';
+import { FrameGate, RenewGrace, SoundGate, guardedCap } from './meter';
 import { PLACE_HEADER, readPlace } from './live/place';
 import type { Connect, SocketLike, SttOptions } from './stt/scribe';
 import { anthropicClient } from './writer/claude';
@@ -96,9 +96,10 @@ export class SessionDO extends DurableObject<Env> {
       place: readPlace(request.headers.get(PLACE_HEADER)),   // live-answers: set by the Worker from request.cf
     });
 
-    // Never awaited one after another: a `send` or `drop` must not wait behind a running turn. Text frames past the socket's
-    // bound are dropped.
+    // Never awaited one after another: a `send` or `drop` must not wait behind a running turn. Text frames and sound past the
+    // socket's bounds are dropped.
     const frames = new FrameGate(numberVar(env.TEXT_FRAMES_PER_MINUTE, 120));
+    const sound = new SoundGate(numberVar(env.AUDIO_BYTES_PER_SECOND, 64_000), numberVar(env.AUDIO_BURST_SECS, 4));
     server.addEventListener('message', (e: MessageEvent) => {
       if (typeof e.data === 'string') {
         if (!frames.allow(e.data, Date.now())) return;
@@ -106,7 +107,7 @@ export class SessionDO extends DurableObject<Env> {
         return;
       }
       const pcm = toBytes(e.data);
-      if (!pcm) return;
+      if (!pcm || !sound.allow(pcm.byteLength, Date.now())) return;
       try { session.onAudio(pcm); } catch { emit({ t: 'error', kind: 'speech' }); }
     });
     // Once, however the socket ends: the session closes, and the meter lets go of the place the Worker held for it.

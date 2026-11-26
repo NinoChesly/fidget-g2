@@ -240,6 +240,10 @@ describe('the docs', () => {
     const safety = doc('docs/safety.md');
     expect(keeps).toContain(`A connection stays within bounds no person meets: ${bounds} and ${requests}.`);
     expect(safety).toContain(`A connection stays within bounds no person meets: ${bounds}, ${requests}.`);
+    expect(Number(vars.AUDIO_BYTES_PER_SECOND)).toBe(2 * 32_000);
+    const sound = ` Sound is held to twice real time on each connection, with ${SPELLED[Number(vars.AUDIO_BURST_SECS)]} seconds of it at once; what is over is dropped.`;
+    expect(keeps).toContain(`${requests}.${sound}`);
+    expect(safety).toContain(`${requests}.${sound}`);
     const hours = SPELLED[Number(vars.SAMPLE_AUDIO_SECS_PER_ADDRESS) / 3_600];
     const share = `${Number(vars.JEV_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of the writer's and ${hours} hours of sound; past it the sample inbox rests for that address until the next day (UTC).`;
     expect(keeps).toContain(`The one thing it writes down is three daily totals for the sample inbox (Jev's tokens, the writer's tokens and the seconds of sound sent to speech to text). Each address has a daily share of them: ${share}`);

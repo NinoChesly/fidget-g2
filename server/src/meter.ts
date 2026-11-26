@@ -209,6 +209,30 @@ export class FrameGate {
   }
 }
 
+/**
+ * One socket's bound on the sound it sends: a bucket of bytes that fills at bytesPerSec up to burstSecs of it, and starts
+ * full. A binary frame larger than what the bucket holds is dropped whole. Sound at real time (32,000 bytes a second, 16 kHz
+ * 16-bit mono) never meets it; a lens that sends a few seconds late in one go fits in the burst.
+ */
+export class SoundGate {
+  private readonly cap: number;
+  private bytes: number;
+  private at: number | null = null;
+
+  constructor(private readonly bytesPerSec: number, burstSecs: number) {
+    this.cap = bytesPerSec * burstSecs;
+    this.bytes = this.cap;
+  }
+
+  allow(size: number, nowMs: number): boolean {
+    if (this.at !== null) this.bytes = Math.min(this.cap, this.bytes + ((nowMs - this.at) * this.bytesPerSec) / 1000);
+    this.at = nowMs;
+    if (size > this.bytes) return false;
+    this.bytes -= size;
+    return true;
+  }
+}
+
 const VOICE_FRAME_MAX = 64;   // {"t":"voice","who":"other"} and a little room
 
 function namesVoice(raw: string): boolean {
