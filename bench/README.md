@@ -1305,3 +1305,25 @@ Five commits came after the last run (d58c999 to 070c80c), and no bench run has 
 - the app: after the tour the sample's first new message still comes, the phone page's examples are the main README's, and two lines of the lens read as he speaks elsewhere.
 
 The unit tests pass on all of it. The one live check was a single take of the film's lines, played once after these changes: each of the fifteen came back as in the takes of the third join. One take is a check, not a measurement.
+
+## Result files the parts above do not name
+
+Every result file is in `results/`. Most are named where their run is told; these are not.
+
+Told in a part, without the file's whole name:
+
+- "The three speech settings": `2026-11-24-audio-vad05` and `2026-11-24-audio-turn-v3`, beside the chosen `2026-11-24-audio-vad03`.
+- "Typed, and the hedge": `2026-11-24-typed-hedge900` and `2026-11-24-typed-hedge0`.
+- "After the finders", the tuning of `after`: `2026-11-25-scenes-fix-after-tune2` and `2026-11-25-scenes-fix-after-tune3`, after `-fix-after-tune1`.
+- "After the onboarding's critics": `2026-11-25-scenes-replies-tune2`, after `-replies-tune1`.
+- "Follow-ups by voice": `2026-11-25-scenes-tune-sends-1`, `2026-11-25-scenes-tune-sends-2` and, held back, `2026-11-25-scenes-held-sends`.
+- "The model decides: sends and drops": `2026-11-25-scenes-tune-decides-1`, `2026-11-25-scenes-tune-decides-2` and, held back, `2026-11-25-scenes-held-decides`.
+- "The last word rules": `2026-11-25-scenes-alone-promise-misses`, the two promise scenes played again alone. The friend's "By the way, I'll return your umbrella tomorrow." was kept, and "Yes, Leo gets his drill back from me on Friday." brought nothing again.
+- "A new message with its reply ready": `2026-11-25-scenes-tune-more-3` and `2026-11-25-scenes-tune-more-3b`, the two runs of `arrives` after `-tune-more-2`.
+- "Reads the conversation": `2026-11-25-scenes-reads-before`, `2026-11-25-scenes-reads-tune-1`, `2026-11-25-scenes-reads-tune-2`, `2026-11-25-scenes-reads-tune-3`, `2026-11-25-scenes-reads-tune-4-latency` and, held back, `2026-11-25-scenes-reads-held`.
+
+In no part at all:
+
+- `2026-11-24-typed-polish-before`, `2026-11-24-typed-polish-after` and `2026-11-24-typed-polish2`: the 18 lines typed, one pass each, late on 24 November. By their names and times they stand before and after the first of two changes to how he words what he writes (dc80907), and after the second (a1927ef). Each was right 18 of 18, with the first word after 979, 1,044 and 1,082 ms at the median, and none of the 40 lines not for him caught.
+- `2026-11-25-scenes-fix-summary-tune` and `2026-11-25-typed-fix-typed`: the runs before `-fix-summary-tune2` and `-fix-typed2` of "After the finders", which gives only the later of each pair. The scenes run: 106 of its 107 lines as expected, 13 of 13 whispered, 0 of 41 lit and 52 of 53 messages handled; the miss is "Let Sophia know I'm outside", the line that part quotes for the wording it dropped, and here it brought nothing before its scene ended. The typed run: 31 of 31 right, the first word after 899 ms at the median and 1,134 ms for the slowest in ten, and none of the 40 lines not for him caught.
+- `2026-11-25-scenes-tune-person-pick`: the tuning half of F, F2, context, edits and reply, after the judge's question on whom a line means came to say how (6a99b8a: for a message the person it goes to, for a question about messages the person whose messages it asks about). 136 of its 137 lines as expected, 0 of 49 lit, 80 of 80 messages handled and 87 of 88 shown answers right; the miss is "Answer Mia for me.", a line the final rounds missed too.

@@ -798,3 +798,118 @@ describe('the docs, on the final rounds', () => {
     expect(part(doc('docs/how-it-works.md'), '## How it works')).toContain(`one stream for each voice, with the model \`${model}\`. The newer \`scribe_v3_live\` was played beside it on 26 November and not taken`);
   });
 });
+
+// ---- every result file: named in the bench's README, and what its last part says of the ones no part names ----
+
+describe('the docs, on every result file', () => {
+  const readme = doc('bench/README.md');
+  const last = part(readme, '## Result files the parts above do not name');
+  const all = [...resultsOf('scenes'), ...resultsOf('typed'), ...resultsOf('audio')];
+
+  /**
+   * Whether a text names a result file: by its name from the mode on ("scenes-tune6"), or by what follows the mode behind
+   * a code mark and a dash ("`-tune7`"), with no longer name going on after it.
+   */
+  function names(text: string, name: string): boolean {
+    const [, mode, rest] = /^\d{4}-\d\d-\d\d-(scenes|typed|audio)-(.+)$/.exec(name) ?? ['', '', name];
+    return new RegExp(`(?:\`|${mode})-${rest.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(text);
+  }
+
+  /** The halves a scenes result played, and its kinds. */
+  function played(name: string): { halves: string[]; kinds: string[] } {
+    const scenes = scenesRun(name).results;
+    return { halves: [...new Set(scenes.map((scene) => scene.half))], kinds: [...new Set(scenes.map((scene) => scene.kind))] };
+  }
+
+  /** The one line of a scenes result that was not as expected, with what came for it. */
+  function miss(name: string) {
+    const lines = (JSON.parse(doc(`bench/results/${name}.json`)) as SceneRun).results.flatMap((scene) => scene.lines);
+    const missed = lines.filter((line) => !line.ok);
+    expect(missed.length, name).toBe(1);
+    return { lines: lines.length, say: missed[0].say, got: missed[0].got };
+  }
+
+  it('name every result file of the bench in its README, and keep each report of a run beside its result', () => {
+    const files = readdirSync(RESULTS);
+    expect(files.filter((file) => file.endsWith('.json')).length).toBe(all.length);
+    for (const report of files.filter((file) => file.endsWith('.md'))) expect(all, report).toContain(report.replace(/\.md$/, ''));
+    for (const name of all) expect(names(readme, name), `${name} is in bench/results and bench/README.md does not name it`).toBe(true);
+  });
+
+  it('list, in the README\'s last part, just the result files that the parts above it do not name', () => {
+    const above = readme.slice(0, readme.indexOf(last));
+    const unnamed = all.filter((name) => !names(above, name));
+    const given = marked(last).filter((name) => all.includes(name));
+    expect(unnamed.length).toBeGreaterThan(0);
+    expect(unnamed.filter((name) => !given.includes(name))).toEqual([]);
+    // The one file it gives that a part names too is the chosen speech setting, which the two other settings stand beside.
+    expect(given.filter((name) => !unnamed.includes(name))).toEqual(['2026-11-24-audio-vad03']);
+  });
+
+  it('give, for the speech settings and the hedge of 24 November, the files whose numbers their rows hold', () => {
+    const row = (run: LineBench, times: number[]) => [`${run.totals.right} of ${run.totals.runs}`, ...times.map((time) => Math.round(time))].join(' | ');
+    const spoken = (name: string) => { const run = lineBench(name); return row(run, [run.totals.heard.p50, run.totals.firstWords.p50, run.totals.firstWords.p90]); };
+    const typed = (name: string) => { const run = lineBench(name); return row(run, [run.totals.firstWords.p50, run.totals.firstWords.p90, run.totals.firstWords.max]); };
+    const settings = part(readme, '### The three speech settings');
+    expect(settings).toContain(`| \`vad\`, 0.5 s | ${spoken('2026-11-24-audio-vad05')} |`);
+    expect(settings).toContain(`| \`vad\`, 0.3 s (chosen) | ${spoken('2026-11-24-audio-vad03')} |`);
+    expect(settings).toContain(`| \`turn_prediction\`, \`scribe_v3_live\` | ${spoken('2026-11-24-audio-turn-v3')} |`);
+    const hedge = part(readme, '### Typed, and the hedge');
+    expect(hedge).toContain(`| Hedge at 900 ms | ${typed('2026-11-24-typed-hedge900')} |`);
+    expect(hedge).toContain(`| Hedge off (\`HEDGE_MS\` 0) | ${typed('2026-11-24-typed-hedge0')} |`);
+    expect(last).toContain('"The three speech settings": `2026-11-24-audio-vad05` and `2026-11-24-audio-turn-v3`, beside the chosen `2026-11-24-audio-vad03`.');
+    expect(last).toContain('"Typed, and the hedge": `2026-11-24-typed-hedge900` and `2026-11-24-typed-hedge0`.');
+  });
+
+  it('say which half each scenes run it lists played, and give the tuning of the kind after as its three runs have it', () => {
+    const scenes = marked(last).filter((name) => resultsOf('scenes').includes(name));
+    const held = ['2026-11-25-scenes-held-sends', '2026-11-25-scenes-held-decides', '2026-11-25-scenes-reads-held'];
+    for (const name of held) expect(last).toContain(`and, held back, \`${name}\``);
+    for (const name of scenes) expect(played(name).halves, name).toEqual([held.includes(name) ? 'held' : 'tune']);
+    expect(last).toContain('`2026-11-25-scenes-tune-more-3` and `2026-11-25-scenes-tune-more-3b`, the two runs of `arrives` after `-tune-more-2`');
+    for (const name of ['2026-11-25-scenes-tune-more-3', '2026-11-25-scenes-tune-more-3b']) expect(played(name).kinds, name).toEqual(['arrives']);
+    expect(played('2026-11-25-scenes-tune-more-2').kinds).toContain('arrives');
+    const after = [1, 2, 3].map((n) => scenesRun(`2026-11-25-scenes-fix-after-tune${n}`).tally.tune.all);
+    for (const tally of after) expect([tally.toLeave, of(tally.whispered, tally.toWhisper), of(tally.handled, tally.aboutMessages)]).toEqual([after[0].toLeave, '5 of 5', '9 of 9']);
+    expect(part(readme, '### Tuning, and one rejected change')).toContain(
+      `(\`scenes-fix-after-tune1\` to \`3\`): ${of(after[0].lit, after[0].toLeave)} lines that should stay dark lit before the name rule, ${after[1].lit} after it, ${after[2].lit} after the hold on overheard questions just after an answer; 5 of 5 whispered and 9 of 9 messages handled throughout.`,
+    );
+  });
+
+  it('say of the two promise scenes played again alone what that run kept and what it did not', () => {
+    const lines = (JSON.parse(doc('bench/results/2026-11-25-scenes-alone-promise-misses.json')) as SceneRun).results.flatMap((scene) => scene.lines);
+    const kept = lines.filter((line) => line.got.some((o) => o.type === 'pledge' && o.end === 'kept'));
+    expect(kept.map((line) => line.say)).toEqual(["By the way, I'll return your umbrella tomorrow."]);
+    const missed = lines.filter((line) => !line.ok);
+    expect(missed.map((line) => [line.say, line.got.length])).toEqual([['Yes, Leo gets his drill back from me on Friday.', 0]]);
+    expect(last).toContain(`The friend's "${kept[0].say}" was kept, and "${missed[0].say}" brought nothing again.`);
+    expect(part(readme, '## The last word rules (25 November 2026)')).toContain(`"${missed[0].say}" brought nothing, twice`);
+  });
+
+  it('give the runs no part tells as their result files have them', () => {
+    const none = (run: LineBench) => { expect(run.notForFidget).toMatchObject({ caught: 0, of: 40 }); return 'none of the 40 lines not for him caught'; };
+    const polish = ['2026-11-24-typed-polish-before', '2026-11-24-typed-polish-after', '2026-11-24-typed-polish2'].map(lineBench);
+    for (const run of polish) expect([run.totals.right, run.totals.runs]).toEqual([18, 18]);
+    const [before, after, second] = polish.map((run) => ms(run.totals.firstWords.p50));
+    const [caught] = polish.map(none);
+    expect(last).toContain(`Each was right 18 of 18, with the first word after ${before}, ${after} and ${second} ms at the median, and ${caught}.`);
+
+    const typed = lineBench('2026-11-25-typed-fix-typed');
+    expect(last).toContain(`The typed run: ${typed.totals.right} of ${typed.totals.runs} right, the first word after ${ms(typed.totals.firstWords.p50)} ms at the median and ${ms(typed.totals.firstWords.p90)} ms for the slowest in ten, and ${none(typed)}.`);
+    const summary = scenesRun('2026-11-25-scenes-fix-summary-tune').tally.tune.all;
+    const outside = miss('2026-11-25-scenes-fix-summary-tune');
+    expect(outside.got).toEqual([]);
+    expect(last).toContain(
+      `The scenes run: ${outside.lines - 1} of its ${outside.lines} lines as expected, ${of(summary.whispered, summary.toWhisper)} whispered, ${of(summary.lit, summary.toLeave)} lit and ${of(summary.handled, summary.aboutMessages)} messages handled; the miss is "${outside.say}", the line that part quotes for the wording it dropped`,
+    );
+    expect(part(readme, '## After the finders, 25 November 2026')).toContain(`("${outside.say}" took 4.4 s to the first word against 1.2 s); it was dropped.`);
+
+    const pick = scenesRun('2026-11-25-scenes-tune-person-pick').tally.tune.all;
+    const mia = miss('2026-11-25-scenes-tune-person-pick');
+    expect(played('2026-11-25-scenes-tune-person-pick').kinds).toEqual(['F', 'F2', 'context', 'edits', 'reply']);
+    expect(last).toContain(
+      `${mia.lines - 1} of its ${mia.lines} lines as expected, ${of(pick.lit, pick.toLeave)} lit, ${of(pick.handled, pick.aboutMessages)} messages handled and ${of(pick.right, pick.shown)} shown answers right; the miss is "${mia.say}", a line the final rounds missed too.`,
+    );
+    expect(part(readme, '### The lines that missed most')).toContain(`"${mia.say}"`);
+  });
+});
