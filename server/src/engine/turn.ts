@@ -744,8 +744,11 @@ export class Turn {
     const chosen = talkPeople ? await this.fromTalk(answers.person, talkNames, talkPeople) : this.choose(options, answers.person);
     this.check();
     const stranger = unlisted && chosen === null;
+    // The person on the lens, offered alone, is the judge's likeliest pick for whom the line means, under its bar too, and the judge
+    // read the line as meaning nobody else: for decide, a heard message to write that is also a promise is then a message to them.
+    const lensFirst = lens !== null && this.matched.length === 0 && !unlisted && !notLens && choice(answers.person)?.choice === personKey(lens);
     const act = decide({
-      ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger),
+      ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), ...(lensFirst ? { lensFirst } : {}),
       ...(follow !== null ? { sendable: around.sendable === true } : {}), ...(followup ? { followup } : {}),
       ...(this.ownFor(around) ? { arrival: true } : {}),
     });

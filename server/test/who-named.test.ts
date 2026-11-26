@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
 import { personFor } from '../src/engine/keep';
 import { Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { decide, type Signals } from '../src/engine/world';
 import { InboxError, type Inbox, type InboxPerson } from '../src/inbox/types';
 import type { Jev } from '../src/jev/client';
 import { SOMEONE_ELSE_BAR, UNLISTED_BAR, someoneElseQuestion, unlistedQuestion } from '../src/jev/questions';
@@ -355,3 +356,55 @@ describe('a line that means someone other than the person on the lens, by a name
   });
 });
 
+describe('a heard message to the person on the lens that also reads as a promise', () => {
+  /** The main judge call's person pick as the judge's likeliest, at this score. */
+  const leaning = (key: string, p: number) => (inner: Jev): Jev => ({
+    async ask(state, questions, t) {
+      const out = await inner.ask(state, questions, t);
+      if (!('verb' in questions)) return out;
+      return { ...out, answers: { ...out.answers, person: { choice: key, confidence: p, probabilities: { [key]: p, ...(key === 'none' ? {} : { none: 1 - p }) } } } };
+    },
+  });
+
+  it('"Tell her I\'ll be there on Friday." with Mia\'s card up, Mia the judge\'s likeliest pick under its bar and a promise reading of 0.71, is a draft to Mia', async () => {
+    const mia = await samplePerson('s_mia');
+    const { deps, events, writer } = rig({ judge: { for_fidget: 0.98, verb: 'tell', person: 'none', pledge: 0.71 }, words: ["I'll be there on Friday."], jev: leaning('s_mia', 0.55) });
+    const end = await new Turn(deps, start({ lens: mia, around: around('answer') })).final("Tell her I'll be there on Friday.");
+    expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_mia' }, text: "I'll be there on Friday." });
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['tell']);
+    expect(drafts(events)).toHaveLength(1);
+  });
+
+  it('"Sure, I\'ll send them tonight." with Mia\'s card up, nobody the judge\'s likeliest pick, is kept as a promise', async () => {
+    const mia = await samplePerson('s_mia');
+    const { deps, writer } = rig({
+      judge: { for_fidget: 0.62, verb: 'tell', person: 'none', pledge: 0.99 }, words: ['Send them the slides tonight.\nwho: none\ndue: none\nowed: them'], jev: leaning('none', 0.78),
+    });
+    const end = await new Turn(deps, start({ lens: mia, around: around('answer', [['other', 'Can you send me the slides?']]) })).final("Sure, I'll send them tonight.");
+    expect(end.kind).not.toBe('draft');
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['pledge']);
+  });
+
+  it('decide: a heard message to write that is also a promise, with nobody named, is a message only when the judge leans to the person on the lens', () => {
+    const pick = (choice: string, p: number) => ({ choice, confidence: p, probabilities: { [choice]: p } });
+    const answers = {
+      for_fidget: { noul: 0.98 }, named: { noul: 0.1 }, verb: pick('tell', 0.99), about: pick('fact', 0.8), person: pick('none', 0.55), answerable: { noul: 0.1 }, pledge: { noul: 0.71 },
+    };
+    const heard: Signals = {
+      answers, voice: 'self', held: false, nameAlone: false, saysName: false, person: false, stranger: false, shows: 'answer', spokeAgoMs: 2_000,
+      hushed: false, busy: false, follow: null, incoming: false, drafting: false,
+    };
+    expect(decide(heard)).toEqual({ act: 'pledge', quiet: true });
+    expect(decide({ ...heard, lensFirst: true })).toEqual({ act: 'tell', overheard: true });
+    expect(decide({ ...heard, lensFirst: false })).toEqual({ act: 'pledge', quiet: true });
+  });
+
+  it('with Mia the likeliest pick but the line read as meaning someone else, it is kept as a promise', async () => {
+    const mia = await samplePerson('s_mia');
+    const { deps, writer } = rig({
+      judge: { for_fidget: 0.98, verb: 'tell', person: 'none', pledge: 0.9, someone_else: 0.9 }, words: ['Call your brother on Sunday.\nwho: none\ndue: none\nowed: them'], jev: leaning('s_mia', 0.55),
+    });
+    await new Turn(deps, start({ lens: mia, around: around('answer') })).final("Tell my brother I'll call him on Sunday.");
+    expect(writer.jobs.map((j) => j.kind)).toEqual(['pledge']);
+  });
+});
