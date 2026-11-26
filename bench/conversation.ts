@@ -13,6 +13,7 @@
 // SCORES is 1) are kept for the last line said before them.
 
 import type { LiveFacts, Pledge } from '@fidget/shared';
+import { PLANS_TURN_HOUR } from '../server/src/inbox/sample-data.ts';
 import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
 import { rightToTheHour } from './due.ts';
 import { KIND_NAMES, type Change, type Expect, type Half, type Holds, type LiveCheck, type PledgeExpect, type Scene, type SceneKind, type Voice } from './scenes.ts';
@@ -22,8 +23,43 @@ export interface PlayOptions {
   url: string;
   quietMs: number;      // a scene is over after this long with no event
   tailMaxMs: number;    // and at most this long after its last line
-  zone: string;
+  zone: string;         // the wearer's zone, sent in every hello: the sample's times and the writer's clock read in it
   openTries?: number;
+}
+
+// ---------- the wearer's zone ----------
+
+/**
+ * A zone where the clock reads mid-afternoon at this moment: the hour 15, or 14 when no Etc zone is far enough ahead (at 00:xx UTC).
+ * The sample's plans and the writer's sense of the day depend on the hour, so runs compare only at the same hour.
+ */
+export function afternoonZone(now: Date): string {
+  const n = Math.max(now.getUTCHours() - 15, -14);   // Etc zones run from UTC-12 to UTC+14, and their signs are inverted
+  return n >= 0 ? `Etc/GMT+${n}` : `Etc/GMT${n}`;
+}
+
+/** The zone a run uses: the one given, which must be a zone the runtime knows, or one where it is mid-afternoon now. */
+export function zoneOf(given: string | undefined, now: Date): string {
+  if (given === undefined) return afternoonZone(now);
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: given }).format(now);
+  } catch {
+    throw new Error(`--zone takes a time zone the runtime knows, such as Europe/Helsinki or Etc/GMT+7, not ${JSON.stringify(given)}`);
+  }
+  return given;
+}
+
+/** The clock in a zone at an instant, as HH:MM; null for a time that is not one. */
+export function clockIn(at: Date, zone: string): string | null {
+  if (Number.isNaN(at.getTime())) return null;
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+}
+
+/** The date, on the clock of a zone, that a sample inbox made at this instant puts the day's plans on: today before PLANS_TURN_HOUR, tomorrow from then. */
+function plansDate(at: Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(at);
+  const n = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  return new Date(Date.UTC(n('year'), n('month') - 1, n('day') + (n('hour') < PLANS_TURN_HOUR ? 0 : 1))).toISOString().slice(0, 10);
 }
 
 export interface Outcome {
@@ -1106,14 +1142,34 @@ function replySection(lines: LineResult[]): string[] {
   ];
 }
 
-export interface ReportMeta { url: string; at: string; quietMs: number }
+/**
+ * at: when the run ended; began: when it began. zone: the wearer's zone the run sent in its hellos. census: all the scenes
+ * there are, counted at the end of the report.
+ */
+export interface ReportMeta { url: string; at: string; began?: string; quietMs: number; zone?: string; census?: Scene[] }
+
+/**
+ * The report's line on the wearer's zone, with the clock there when the run began and ended. Each scene's sample is made when
+ * it starts, so a run that passed PLANS_TURN_HOUR there played its later scenes on the day's plans for tomorrow: it says so.
+ */
+function zoneText(meta: ReportMeta): string {
+  if (meta.zone === undefined) return '';
+  const end = new Date(meta.at);
+  const start = meta.began === undefined ? null : new Date(meta.began);
+  const to = clockIn(end, meta.zone);
+  const from = start === null ? null : clockIn(start, meta.zone);
+  const clocks = to === null ? '' : from === null ? `, where the clock read ${to} when the run ended` : `, where the clock read ${from} when the run began and ${to} when it ended`;
+  const turned = start !== null && from !== null && to !== null && plansDate(start, meta.zone) !== plansDate(end, meta.zone);
+  const turn = turned ? ` The clock there passed ${PLANS_TURN_HOUR}:00 during the run, so the scenes played after it met the sample's plans for tomorrow (Anna asks "Are we still on for 6 tomorrow?"), and a line among them that expects today's words misses for the clock, not the code.` : '';
+  return ` The wearer's zone was ${meta.zone}${clocks}.${turn}`;
+}
 
 export function report(results: SceneResult[], meta: ReportMeta): string {
   const t = tally(results);
   const out = [
     `# Scenes of a conversation, ${meta.at}`,
     '',
-    `Against ${meta.url}. ${results.length} scenes, ${results.reduce((n, r) => n + r.lines.length, 0)} lines. A line expected to stay dark counts as dark when nothing of Fidget's came for it before its scene ended: ${meta.quietMs} ms with no event, and at least ${meta.quietMs} ms after the last line. Times run from sending a line to the first words of its whisper; "slowest in ten" is the 90th percentile.`,
+    `Against ${meta.url}.${zoneText(meta)} ${results.length} scenes, ${results.reduce((n, r) => n + r.lines.length, 0)} lines. A line expected to stay dark counts as dark when nothing of Fidget's came for it before its scene ended: ${meta.quietMs} ms with no event, and at least ${meta.quietMs} ms after the last line. Times run from sending a line to the first words of its whisper; "slowest in ten" is the 90th percentile.`,
   ];
   for (const [h, title] of [['tune', 'Tuning half'], ['held', 'Held back']] as const) {
     const x = t[h];
@@ -1130,7 +1186,60 @@ export function report(results: SceneResult[], meta: ReportMeta): string {
     if (x.errors.length > 0) out.push('', `Scenes that could not be played: ${x.errors.join('; ')}.`);
     out.push('', `### Every line missed (${x.misses.length})`, '', ...(x.misses.length === 0 ? ['None.'] : x.misses.map(missText)));
   }
+  if (meta.census) out.push('', ...censusText(meta.census));
   return `${out.join('\n')}\n`;
+}
+
+// ---------- what the scenes hold ----------
+
+/** A kind's scenes in one half: how many, their lines, and the lines whose expected end the writer writes. */
+export interface KindCount { scenes: number; lines: number; whispers: number; answers: number; drafts: number }
+
+/** What a set of scenes holds: per kind and half, in all, and the kinds whose drafts wait as on the lens. */
+export interface Census { kinds: Partial<Record<SceneKind, Record<Half, KindCount>>>; all: Record<Half, KindCount>; keeps: SceneKind[] }
+
+const none = (): KindCount => ({ scenes: 0, lines: 0, whispers: 0, answers: 0, drafts: 0 });
+
+export function census(scenes: Scene[]): Census {
+  const c: Census = { kinds: {}, all: { tune: none(), held: none() }, keeps: [] };
+  for (const s of scenes) {
+    const kind = (c.kinds[s.kind] ??= { tune: none(), held: none() });
+    for (const n of [kind[s.half], c.all[s.half]]) {
+      n.scenes += 1;
+      n.lines += s.lines.length;
+      n.whispers += s.lines.filter((l) => l.expect.do === 'whisper').length;
+      n.answers += s.lines.filter((l) => l.expect.do === 'answer').length;
+      n.drafts += s.lines.filter((l) => l.expect.do === 'draft').length;
+    }
+    if (s.keeps && !c.keeps.includes(s.kind)) c.keeps.push(s.kind);
+  }
+  return c;
+}
+
+const both = (n: Record<Half, KindCount>, key: keyof KindCount) => n.tune[key] + n.held[key];
+const num = (n: number) => n.toLocaleString('en-US');
+
+/** The census as the report prints it: the counts the bench's README takes. */
+export function censusText(scenes: Scene[]): string[] {
+  const c = census(scenes);
+  const row = (r: string[]) => `| ${r.join(' | ')} |`;
+  const head = ['kind', 'scenes', 'lines', 'tuning: scenes, lines', 'held back: scenes, lines', 'whispers', 'full answers', 'drafts'];
+  const rows = (Object.keys(KIND_NAMES) as SceneKind[]).flatMap((kind) => {
+    const n = c.kinds[kind];
+    if (!n) return [];
+    return [row([`${kind}: ${KIND_NAMES[kind]}`, num(both(n, 'scenes')), num(both(n, 'lines')), `${num(n.tune.scenes)}, ${num(n.tune.lines)}`, `${num(n.held.scenes)}, ${num(n.held.lines)}`,
+      num(both(n, 'whispers')), num(both(n, 'answers')), num(both(n, 'drafts'))])];
+  });
+  const writes = both(c.all, 'whispers') + both(c.all, 'answers') + both(c.all, 'drafts');
+  return [
+    '## What scenes.ts holds',
+    '',
+    `${num(both(c.all, 'scenes'))} scenes and ${num(both(c.all, 'lines'))} lines: ${num(c.all.tune.scenes)} scenes (${num(c.all.tune.lines)} lines) for tuning and ${num(c.all.held.scenes)} (${num(c.all.held.lines)} lines) held back.`,
+    `Lines whose expected end the writer writes, in a whole run: ${num(writes)} (${num(both(c.all, 'whispers'))} whispers, ${num(both(c.all, 'answers'))} full answers and ${num(both(c.all, 'drafts'))} drafts); promises kept, lines said beside a waiting draft and hedges ask it more.`,
+    `Kinds whose drafts wait, as on the lens: ${c.keeps.join(', ')}. \`--kind\` takes: ${Object.keys(KIND_NAMES).join(', ')}.`,
+    '',
+    row(head), row(head.map(() => '---')), ...rows,
+  ];
 }
 
 /** The scenes of the given kinds and half ('all' for both). */

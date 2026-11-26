@@ -1,11 +1,12 @@
 // What a session hands the next one at a renew, through the app, so the wearer never sees the seam: the talk he follows,
-// the answer before, who and what is on the lens, and on the sample inbox the messages this session added.
+// the answer before, who and what is on the lens, and on the sample inbox the messages this session added and when and in
+// which zone the sample was made, so the next one is made the same.
 // It is context only. The next session reads it as data it does not trust: whatever is not whole, too long, too many,
 // run out or in the future is dropped, whole or line by line, and nothing in it ever acts by itself.
 // It is never logged and never stored: the app keeps it in memory until the hello of the session the renew opened.
 
 import { CARRY_MAX, carryOf } from '@fidget/shared';
-import type { Added, InboxPerson } from '../inbox/types';
+import type { Added, InboxPerson, Made } from '../inbox/types';
 import type { Before } from './turn';
 import { TALK_KEEP_MS, type TalkLine, type Voice } from './talk';
 import { FOLLOW_MS } from './world';
@@ -17,7 +18,7 @@ export interface Handover {
   lens: { person: InboxPerson; at: number } | null;                   // the person on the lens for a spoken answer, since `at`
   shown: { kind: 'answer' | 'whisper' | 'incoming'; at: number; ms: number; texts: string[] } | null;   // the card the server believes is up
   came: { person: InboxPerson; text: string } | null;                 // the message on that card, when it is one that came in
-  sample: { added: Added[]; arrived: boolean } | null;                // arrived: the sample's first new message has come
+  sample: { added: Added[]; arrived: boolean; made?: Made } | null;   // arrived: its first new message has come; made: when, in which zone, it was made
 }
 
 const VERSION = 1;
@@ -26,6 +27,8 @@ const ADDED_TEXT_MAX = 500;
 const TALK_MAX = 30;             // 90 seconds of talk is about twenty lines
 const ADDED_MAX = 20;
 const ADDED_AGE_MAX = 86_400_000;
+const MADE_AGE_MAX = 86_400_000;   // a sample made longer ago than this is made afresh
+const ZONE_MAX = 64;               // the longest zone name taken; the runtime's own are shorter
 const LEFT_MAX = 30_000;         // the most a lens person or a card may have left
 const LENS_KEEP_MS = 30_000;     // a lens person's life, as the session keeps it
 const SKEW_MS = 2_000;           // two machines' clocks may differ this much
@@ -62,7 +65,10 @@ export function writeCarry(h: Handover, now: number): string | null {
     ...(h.shown.kind === 'incoming' && h.came ? { came: { person: wirePerson(h.came.person), text: cut(h.came.text, TEXT_MAX) } } : {}),
   } : null;
   const added = (h.sample?.added ?? []).slice(-ADDED_MAX).map((m) => ({ chat: m.chat, mine: m.mine, text: cut(m.text, ADDED_TEXT_MAX), ago: Math.max(0, now - m.at) }));
-  const sample = h.sample && (added.length > 0 || h.sample.arrived) ? { added, arrived: h.sample.arrived } : null;
+  const given = h.sample?.made;
+  const made = given && Number.isInteger(given.at) && given.zone.length > 0 && Array.from(given.zone).length <= ZONE_MAX
+    ? { ago: Math.max(0, now - given.at), zone: given.zone } : null;
+  const sample = h.sample && (added.length > 0 || h.sample.arrived || made) ? { added, arrived: h.sample.arrived, ...(made ? { made } : {}) } : null;
   if (talk.length === 0 && !before && !lens && !card && !sample) return null;
   for (let turn = 0; ; turn += 1) {
     const raw = JSON.stringify({ v: VERSION, at: now, talk, before, lens, card, sample });
@@ -162,7 +168,10 @@ function sampleOf(x: unknown, now: number, transit: number): Handover['sample'] 
     const a = m && age(m.ago, transit);
     return m && chat && said && a !== null && a <= ADDED_AGE_MAX && typeof m.mine === 'boolean' ? [{ chat, mine: m.mine, text: said, at: now - a }] : [];
   });
-  return { added, arrived: s.arrived === true };
+  const kept = fields(s.made);
+  const ago = kept ? age(kept.ago, transit) : null;
+  const zone = kept ? text(kept.zone, ZONE_MAX) : null;
+  return { added, arrived: s.arrived === true, ...(ago !== null && ago <= MADE_AGE_MAX && zone !== null ? { made: { at: now - ago, zone } } : {}) };
 }
 
 /** What the session before handed over, placed on this session's clock. Anything it cannot trust is left out; never an error. */

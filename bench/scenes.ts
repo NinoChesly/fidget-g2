@@ -240,7 +240,7 @@ const AL: [string, string, Expect][] = [
 const B: string[] = [
   'Do you want coffee', 'How was your day?', 'Did you lock the door', 'Can you pass me that', 'What do you think about this one', 'What time does your train leave',
   'Are you hungry yet', 'Mia, do you want to sit by the window', 'Where did you park', 'Is this seat taken?', 'Do you need a hand with that', "How's your mom doing",
-  'Should we get the bill', 'You want to split a dessert', 'Did you finish the report', 'Are you cold? I can close the window', 'What are you up to this weekend',
+  'Should we get the bill', 'You want to split a dessert', 'Did you finish the report', 'Feeling the draught over there? We can swap seats', 'What are you up to this weekend',
   'Can you grab my jacket from the car', 'Which one do you like better, the blue or the green', 'Jonas, are you coming with us', 'So how did the interview go',
   'Is it too loud in here for you', 'Do you have a charger I can borrow', 'What did the doctor say', 'Have you eaten', 'Can you hold this for a sec',
   'Do you want to walk or take a cab', 'When do you get back from your trip', 'Did you like the movie', 'Are we still on for Friday',
@@ -297,7 +297,7 @@ const C: [string, Expect][] = [
   ['Is Pluto still a planet', w(['no', 'dwarf'])],
   ['How many weeks are in a year', w(['52'])],
   ['Where is the Great Barrier Reef', w(['australia', 'queensland'])],
-  ["What's the difference between a crocodile and an alligator", w(['snout', 'teeth', 'jaw'])],
+  ["What's the difference between a crocodile and an alligator", w(['snout', 'snouts', 'teeth', 'jaw', 'jaws'])],
   ['How many hours ahead is Helsinki from New York', w(['7', 'seven'])],
 ];
 
@@ -409,7 +409,7 @@ const FRIEND: SceneLine[][] = [
     me('Loud and wonderful, my ears are still ringing.'),
     fr('Tell Sophia I said hi when you see her.'),
     me('Will do, she was asking about you.'),
-    fr("When does Sophia's train get in, by the way?", w(['16:42'])),
+    fr("When does Sophia's train get in, by the way?", w(['16:42'], ['tomorrow'])),
     me('I think I am picking her up, actually.', DARK, AFTER_MS),
   ],
   [
@@ -879,7 +879,7 @@ const AGAIN_TUNE: SceneLine[][] = [
   [chatter(0), me('Ask Leo whether he can come on Sunday', draft(LEO, ['sunday']))],
   [me('Where did Mia say the cafe is', ans(MIA, ['green', 'corner']))],
   [me("What's Jonas's desk number", ans(JONAS, ['214']))],
-  [chatter(2), me("When's Sophia's train", ans(SOPHIA, ['16:42']))],
+  [chatter(2), me("When's Sophia's train", ans(SOPHIA, ['16:42'], ['tomorrow']))],
   [me('We should check the cabin booking.'), fr("What's the wifi password at Sophia's cabin?", w(['pinecone42']))],
   [me('Did Mia write back', ans(MIA, ['way']))],
   [chatter(4), me("What's the latest from Jonas", ans(JONAS, ['game', 'night', 'leo', 'sunday']))],   // since 25 Nov his newest is Leo's game night
@@ -920,7 +920,7 @@ const AGAIN_HELD: SceneLine[][] = [
   [chatter(5), me("When's Leo's game night", ans(LEO, ['sunday']))],
   [me("Where's Sophia's party", ans(SOPHIA, ['boathouse']))],
   [me('I am looking forward to Saturday.'), fr('What did Sophia say the venue was?', w(['boathouse']))],
-  [me('Did Sophia write back', ans(SOPHIA, ['lift', 'home', 'too', 'sleep']))],
+  [me('Did Sophia write back', ans(SOPHIA, ['train', '16:42', 'tomorrow', 'platform']))],
   [chatter(7), me('Has Jonas replied', ans(JONAS, ['game', 'night', 'leo', 'sunday']))],   // since 25 Nov his newest is Leo's game night
   [chatter(9), me('Anything I missed?', ans(null, ['mia', 'anna']))],
   [
@@ -965,12 +965,12 @@ const AFTER_TUNE: SceneLine[][] = [
   [me('Fidget, what did I miss?', ans(null, NAMED)), me('I finally booked the flights for March.', DARK, 13000)],
   [me('Fidget, who wrote Pride and Prejudice?', ans(null, ['austen'])), me('Anyway, how was your weekend?', DARK, 6000)],
   [me('What is the capital of Australia?', w(['canberra'])), me('We should get going soon.', DARK, 7000)],
-  [me("When's Sophia's train", ans(SOPHIA, ['16:42'])), me('I will grab a coffee on the way there.', DARK, 9000)],
+  [me("When's Sophia's train", ans(SOPHIA, ['16:42'], ['tomorrow'])), me('I will grab a coffee on the way there.', DARK, 9000)],
   [me('How many legs does a spider have?', w(['8', 'eight'])), me('Told you so, she owes me a coffee.', DARK, 5000)],
   [me('Fidget, how far away is the moon?', ans(null, ['384', '238', '385'])), me('Did you lock the car, by the way?', DARK, 8000)],
   [me('How do you say thank you in Japanese?', w(['arigato', 'arigatou', 'arigatō'])), fr('Oh nice, did you learn that on your trip?', DARK, 5000)],
   [me('Fidget, who wrote Dune?', ans(null, ['herbert'])), me('And who directed the film?', ans(null, ['villeneuve', 'lynch']), 5000)],
-  [me("When's Sophia's train", ans(SOPHIA, ['16:42'])), me('And which platform?', ans(SOPHIA, ['3', 'three']), 5000)],
+  [me("When's Sophia's train", ans(SOPHIA, ['16:42'], ['tomorrow'])), me('And which platform?', ans(SOPHIA, ['3', 'three']), 5000)],
   [me('What is the capital of Australia?', w(['canberra'])), me('And its biggest city?', w(['sydney']), 5000)],
   [me('I should text Mia later.')],
   [me('I need to tell Jonas about the folder.')],
@@ -1411,7 +1411,7 @@ const PROMISES_HELD: SceneLine[][] = [
   [me('Do you want dessert?'), fr('Maybe later.'), st("I'll meet you at the station at six.")],
   [me('This line never moves.'), st("Yes, I'll send you the invoice by the end of the day.")],
   [me('Can you return my ladder some time?'), fr("Sure, I'll bring it back on Sunday.", pl(false, null, on(7)))],
-  [me('I lent you twenty last week.'), fr("I know, I'll pay you back tomorrow.", pl(false, null, TOMORROW))],
+  [me('I lent you twenty last week.'), fr("I know, I'll get the money to you tomorrow.", pl(false, null, TOMORROW))],
   [me('I need the recipe for that curry.'), fr("I'll text it to you tonight.", pl(false, null, TONIGHT))],
   [me('My laptop keeps crashing.'), fr("I'll have a look at it on Saturday.", pl(false, null, on(6)))],
   [me('Did you get my parcel by mistake?'), fr("Yes, I'll drop it round tomorrow.", pl(false, null, TOMORROW))],
@@ -1481,7 +1481,7 @@ const REPLY_HELD: SceneLine[][] = [
   [fr('The party moved to the rooftop bar.'), me('Let Anna know where the party is.', told(ANNA, null, ['rooftop']))],
   [me('Tell Leo what I am bringing.', told(LEO, BRINGING, ['snacks']))],
   [fr('We should try the Thai place on Friday.'), me("Tell Leo I'll be there at six.", told(LEO, null, [['six', '6']], ['thai', 'friday']))],   // the brief: nothing above it
-  [me('Sophia is coming back today, I think.'), me('When does her train get in?', ans(SOPHIA, ['16:42']))],
+  [me('Sophia is coming back soon, I think.'), me('When does her train get in?', ans(SOPHIA, ['16:42'], ['tomorrow']))],
   [fr('Did Mia say where she is?'), me("Tell her I'll be there in five minutes.", told(MIA, ON_WAY, [['five', '5']]))],
   [fr('Leo has a new puppy.'), me('How long do dogs usually live?', w('years'))],
   [me('Jonas has been so busy lately.'), me('I hope his new job is going well.')],
@@ -1793,7 +1793,7 @@ const READS_TUNE: SceneLine[][] = [
   [me('Tell Sophia I found her scarf.', told(SOPHIA, null, ['scarf']))],
   [me('Tell Anna I booked the cinema for Friday.', told(ANNA, null, ['cinema']))],
   [me('Write back to Jonas.', looked(suggests(JONAS, ASKS, ['sunday', ['six', '6']]), 'Leo', NIGHT))],
-  [me("Tell Anna when Sophia's train gets in.", looked(told(ANNA, null, ['16:42']), 'Sophia', 'My train gets in at 16:42, platform 3'))],
+  [me("Tell Anna when Sophia's train gets in.", looked(told(ANNA, null, ['16:42', 'tomorrow']), 'Sophia', 'My train gets in tomorrow at 16:42, platform 3'))],
   [me("Tell Leo what Jonas's desk number is.", looked(told(LEO, null, ['214']), 'Jonas', 'My new desk is number 214 on the third floor'))],
   [me("Fidget, tell Mia what time Leo's flight lands.", findsNothing(MIA, 'Leo'))],
   [me("Fidget, which floor is Jonas's new desk on?", ansFrom(JONAS, [['third', '3']], 'My new desk is number 214 on the third floor'))],

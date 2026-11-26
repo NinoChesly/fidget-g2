@@ -331,7 +331,7 @@ export class Session {
       const arrive = m.mode === 'sample' ? m.arrive : undefined;   // one more new message, for scripts and the bench: the sample inbox only
       const inbox = this.deps.makeInbox
         ? this.deps.makeInbox({ mode: m.mode, ...(m.cheslyKey ? { cheslyKey: m.cheslyKey } : {}), ...(arrived ? { arrived } : {}), ...(added ? { added } : {}), ...(arrive ? { arrive } : {}) }, fetch)
-        : m.mode === 'sample' ? createSampleInbox(this.deps.now, { arrived, ...(added ? { added } : {}), ...(arrive ? { arrive } : {}) }) : createCheslyInbox({ key: m.cheslyKey ?? '', fetch });
+        : m.mode === 'sample' ? createSampleInbox(this.deps.now, { arrived, zone: m.zone, ...(added ? { added } : {}), ...(arrive ? { arrive } : {}), ...(kept?.made ? { made: kept.made } : {}) }) : createCheslyInbox({ key: m.cheslyKey ?? '', fetch });
       const names = await inbox.names();
       if (this.closed) return;
       const sample = m.mode === 'sample';

@@ -8,6 +8,8 @@ export interface Delivery { status: 'queued' | 'sent' | 'delivered' | 'failed'; 
 export interface Arrival { person: InboxPerson; message: InboxMessage }   // a new message in a direct chat, written by the other person
 /** A message the sample inbox gained in a session: one the wearer sent, or a reply that came. at: epoch milliseconds. */
 export interface Added { chat: string; mine: boolean; text: string; at: number }
+/** When a sample inbox was made (epoch milliseconds) and the zone it read its days in: one made again from these holds the same messages. */
+export interface Made { at: number; zone: string }
 /** What a watch lives by: it ends when `signal` aborts, and waits only with `after`, whose return cancels the wait. */
 export interface WatchLife { signal: AbortSignal; after(ms: number, fn: () => void): () => void }
 export interface Inbox {
@@ -19,8 +21,8 @@ export interface Inbox {
   send(chat: string, text: string, key: string): Promise<{ id: string; delivery: Delivery }>;
   delivery(id: string): Promise<Delivery>;
   watch(on: (a: Arrival) => void, life: WatchLife): void;              // new messages as they come, until life.signal aborts
-  /** The sample inbox only: what it gained in this session and whether its first new message has come, for a renewal to hand over. */
-  handover?(): { added: Added[]; arrived: boolean };
+  /** The sample inbox only: what it gained in this session, whether its first new message has come, and when it was made, for a renewal to hand over. */
+  handover?(): { added: Added[]; arrived: boolean; made: Made };
   /** The sample inbox only: a reply to a send is still to come. */
   owes?(): boolean;
 }

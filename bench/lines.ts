@@ -14,7 +14,7 @@ export const LINES: Line[] = [
   { id: 'tell-mia-late', say: "Tell Mia I'm ten minutes late.", kind: 'tell', person: 'Mia Korhonen', holds: [['ten', '10'], ['late']] },
   { id: 'ask-sophia-venue', say: 'What did Sophia say about the venue?', kind: 'ask', person: 'Sophia Lind', holds: [['boathouse']] },
   { id: 'ask-jonas-meet', say: 'Where did Jonas say to meet?', kind: 'ask', person: 'Jonas Berg', holds: [['station']] },
-  { id: 'ask-sophia-train', say: "When does Sophia's train get in?", kind: 'ask', person: 'Sophia Lind', holds: [['16:42']] },
+  { id: 'ask-sophia-train', say: "When does Sophia's train get in?", kind: 'ask', person: 'Sophia Lind', holds: [['16:42'], ['tomorrow']] },
   { id: 'ask-sophia-owe', say: 'How much do I owe Sophia for the tickets?', kind: 'ask', person: 'Sophia Lind', holds: [['76']] },
   { id: 'ask-sophia-wifi', say: "What's the wifi password at Sophia's cabin?", kind: 'ask', person: 'Sophia Lind', holds: [['pinecone42']] },
   { id: 'ask-jonas-desk', say: "What's Jonas's new desk number?", kind: 'ask', person: 'Jonas Berg', holds: [['214']] },
@@ -40,7 +40,7 @@ export const TYPED_LINES: Line[] = [
   { id: 'inbox-missed', say: 'What did I miss?', kind: 'ask', person: null, holds: [['mia'], ['anna']] },
   { id: 'inbox-new-named', say: 'Fidget, anything new?', kind: 'ask', person: null, holds: [['mia', 'anna', 'sophia', 'jonas', 'leo', 'sofia']] },
   { id: 'inbox-new', say: 'Anything new?', kind: 'ask', person: null, holds: [['mia', 'anna', 'sophia', 'jonas', 'leo', 'sofia']] },
-  { id: 'new-sophia', say: "What's new with Sophia?", kind: 'ask', person: 'Sophia Lind', holds: [['home', 'lift', 'station', 'cake']] },
+  { id: 'new-sophia', say: "What's new with Sophia?", kind: 'ask', person: 'Sophia Lind', holds: [['train', '16:42', 'tomorrow', 'platform']] },
   { id: 'new-anna', say: 'Catch me up on Anna.', kind: 'ask', person: 'Anna Virtanen', holds: [['6', 'six', 'tonight']] },
 ];
 
@@ -51,7 +51,7 @@ export interface RunOn extends Line { question: string }
 export const RUN_ON: RunOn[] = [
   { id: 'runon-sophia-venue', question: 'What did Sophia say about the venue?', say: 'What did Sophia say about the venue? Anyway, I was thinking we could leave a bit earlier tonight.', kind: 'ask', person: 'Sophia Lind', holds: [['boathouse']] },
   { id: 'runon-jonas-meet', question: 'Where did Jonas say to meet?', say: "Where did Jonas say to meet? I hope it's somewhere warm, it's freezing out here.", kind: 'ask', person: 'Jonas Berg', holds: [['station']] },
-  { id: 'runon-sophia-train', question: "When does Sophia's train get in?", say: "When does Sophia's train get in? I want to know if there is time for a coffee first.", kind: 'ask', person: 'Sophia Lind', holds: [['16:42']] },
+  { id: 'runon-sophia-train', question: "When does Sophia's train get in?", say: "When does Sophia's train get in? I want to know if there is time for a coffee first.", kind: 'ask', person: 'Sophia Lind', holds: [['16:42'], ['tomorrow']] },
   { id: 'runon-leo-game', question: "When is game night at Leo's?", say: "When is game night at Leo's? Last time we played until two in the morning.", kind: 'ask', person: 'Leo Salminen', holds: [['sunday']] },
   { id: 'runon-anna-table', question: "How many people is Anna's table for?", say: "How many people is Anna's table for? I might bring my brother along if there is room.", kind: 'ask', person: 'Anna Virtanen', holds: [['four', '4']] },
   { id: 'runon-jonas-desk', question: "What's Jonas's new desk number?", say: "What's Jonas's new desk number? I keep walking to the old one by mistake.", kind: 'ask', person: 'Jonas Berg', holds: [['214']] },
