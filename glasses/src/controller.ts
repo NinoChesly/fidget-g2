@@ -721,10 +721,10 @@ export function createController(deps: ControllerDeps): Controller {
    */
   function shownAgain(c: Draft, e: Extract<ServerEvent, { t: 'draft' }>): void {
     const newer = (e.newer?.length ?? 0) > (c.newer?.length ?? 0);
-    const { unsure: _unsure, ...asked } = c;
+    const { unsure: _unsure, ...unasked } = c;
     const state = newer && (c.state === 'window' || c.state === 'stopped') ? 'waiting' : c.state;
     const next: Draft = {
-      ...(newer ? asked : c), state, ...(e.newer === undefined ? {} : { newer: e.newer }), ...(e.wrote === undefined ? {} : { wrote: e.wrote }),
+      ...(newer ? unasked : c), state, ...(e.newer === undefined ? {} : { newer: e.newer }), ...(e.wrote === undefined ? {} : { wrote: e.wrote }),
     };
     if (flight !== null && flight.id === c.id) flight.end = endOf(next);   // its sent card keeps what it shows
     show(next);
@@ -1146,7 +1146,7 @@ export function createController(deps: ControllerDeps): Controller {
           flight = null;
           show({ k: 'gone', text: c.text, why: 'dropped', person: c.person, ...endOf(c) });
         } else if (flight !== null && !flight.taken) {
-          // A send written as a newer message of theirs took the lens was refused: its draft had gone, so nothing went.
+          // A send written just before a newer message of theirs took the lens was refused: its draft had gone, so nothing went.
           const f = flight;
           flight = null;
           keepTrail('dropped', f.said, f.person, `Not sent to ${firstName(f.person.name)}: ${f.text}`);
