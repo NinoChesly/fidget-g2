@@ -5,9 +5,9 @@ import { DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/engine/session'
 import { ASK_WORDS_BAR, EDIT_SCREEN, Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { decide, type Signals } from '../src/engine/world';
 import { BAR } from '../src/jev/questions';
-import type { AnthropicLike, StreamLike, Writer } from '../src/writer/claude';
+import { createWriter, type AnthropicLike, type StreamLike, type Writer } from '../src/writer/claude';
 import { claudeStreams, wrote, type ClaudeScript } from './fake-stream';
-import { systemFor, type WriteJob } from '../src/writer/prompts';
+import { systemFor, userFor, type WriteJob } from '../src/writer/prompts';
 import {
   NAMES, NOW, ZONE, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbox, samplePerson, scriptedJev, scriptedWriter,
   type InboxScript, type JevScript, type RecordingInbox, type WriteScript,
@@ -387,6 +387,56 @@ describe('"Text Sophia." in a session', () => {
     expect(drafts(s.events)).toEqual([expect.objectContaining({ person: expect.objectContaining({ chat: 's_sophia' }), text: "I'll bring the music on Saturday." })]);
     expect(kinds(s.events)).not.toContain('pledge');
     expect(kinds(s.events)).not.toContain('pledging');
+  });
+});
+
+describe('"Just text Anna." said to a friend: its writer reads who a request with no words was said to', () => {
+  const FRIEND_ASKS = [{ who: 'other' as const, text: 'Who should I ask about the party?', at: NOW.getTime() - 2_000 }];
+  /** As the judge read it live after the friend's question: surely for him, and a request to write. */
+  const JUST_TEXT: JevScript['judge'] = { for_fidget: 0.92, verb: 'tell', person: 's_anna' };
+  const afterFriend = (): Around => ({ talk: FRIEND_ASKS, talk90: FRIEND_ASKS, shows: 'nothing', spokeAgoMs: 30_000, hushed: false, busy: false, before: null, incoming: null });
+
+  it('overheard and read surely as a request, it is written as overheard, with the talk: its writer\'s Skip. ends dark, with nothing lit', async () => {
+    const { deps, events, writer } = turnRig({ judge: JUST_TEXT, writes: [{ words: ['Skip.'] }] });
+    expect(await new Turn(deps, start({ around: afterFriend })).final('Just text Anna.')).toEqual({ kind: 'nothing' });
+    expect(writer.jobs).toEqual([expect.objectContaining({ kind: 'tell', to: 'Anna Virtanen', overheard: true, talk: [{ who: 'other', text: 'Who should I ask about the party?' }] })]);
+    expect(events).toEqual([]);
+  });
+
+  it('read as asked of him, "Nothing to send." still asks: "Text Sophia." overheard', async () => {
+    const { deps, events, writer } = turnRig({ judge: TEXT_SOPHIA, writes: [{ words: ['Nothing to send.'] }] });
+    expect(await new Turn(deps, start()).final('Text Sophia.')).toMatchObject({ kind: 'answer', person: { chat: 's_sophia' } });
+    expect(writer.jobs[0]).toMatchObject({ kind: 'tell', overheard: true });
+    expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Sophia?' });
+  });
+
+  it('only where a line with no words would be asked about: typed, or overheard under the bar, it is not written as overheard', async () => {
+    const typed = turnRig({ judge: JUST_TEXT, writes: [{ words: ['Nothing to send.'] }] });
+    await new Turn(typed.deps, start({ held: true, around: afterFriend })).final('Just text Anna.');
+    expect(typed.writer.jobs[0]).toMatchObject({ kind: 'tell' });
+    expect(typed.writer.jobs[0]).not.toHaveProperty('overheard');
+    const under = turnRig({ judge: { ...JUST_TEXT, for_fidget: ASK_WORDS_BAR - 0.01 }, writes: [{ words: ['Nothing to send.'] }] });
+    await new Turn(under.deps, start({ around: afterFriend })).final('Just text Anna.');
+    expect(under.writer.jobs[0]).toMatchObject({ kind: 'tell' });
+    expect(under.writer.jobs[0]).not.toHaveProperty('overheard');
+  });
+
+  it('its writer is told so after the talk, and only then', () => {
+    const job: WriteJob = { kind: 'tell', said: 'Just text Anna.', to: 'Anna Virtanen', network: 'whatsapp', chat: [], talk: [{ who: 'other', text: 'Who should I ask about the party?' }] };
+    const told = userFor({ ...job, overheard: true }, 'UTC');
+    expect(told).toContain('This line was overheard: nobody said your name. When it gives no words to pass on and answers what someone with the wearer just asked or said');
+    expect(told).toContain('it was said to them, not to you: reply exactly Skip.');
+    expect(told.indexOf('Who should I ask about the party?')).toBeLessThan(told.indexOf('This line was overheard'));
+    expect(userFor(job, 'UTC')).not.toContain('overheard');
+    expect(told).not.toMatch(/\bAI\b|\u2014/u);
+  });
+
+  it('the writer reads its Skip. as skipped, and "Nothing to send." as before', async () => {
+    const job: WriteJob = { kind: 'tell', said: 'Just text Anna.', to: 'Anna Virtanen', network: 'whatsapp', chat: [], overheard: true };
+    for (const [text, why] of [['answers: none\nSkip.', 'skipped'], ['answers: none\nNothing to send.', 'empty']] as const) {
+      const writer = createWriter({ client: claudeStreams([wrote(text)]), zone: 'UTC', hedgeMs: 0 });
+      expect(await writer.write(job, () => {}), text).toEqual({ ok: false, why });
+    }
   });
 });
 

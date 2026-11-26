@@ -123,7 +123,8 @@ export const CONFIRM_MS = 5_000;     // confirm's answer later than this is Leav
 export const EDIT_SCREEN = 0.2;
 // Overheard, a request to write with no words for it is asked about only when the judge is this sure it is for him: "Text Sophia."
 // reads 0.97 to 0.98, "Write to Anna." 0.99, and a plan said aloud, "I need to tell Jonas about the folder.", 0.74, read as a tell
-// as surely as "Message Leo." (0.76), which then stays dark too.
+// as surely as "Message Leo." (0.76), which then stays dark too. Advice to a friend reads as surely ("Just text Anna." after "Who
+// should I ask about the party?", 0.92): its writer, which has the talk, reads that one as said to them and replies Skip.
 export const ASK_WORDS_BAR = 0.9;
 
 /** A turn was cancelled: unwinds the work without an event. */
@@ -1000,9 +1001,11 @@ export class Turn {
     this.check();
     this.shownChat = read ? writerChat(read, this.deps.now()) : [];
     const talk = this.talkHeard.length === 0 ? {} : { talk: this.promptTalk(this.talkHeard) };
-    // A message for someone else instead is the draft that waited, written to them: its words are what the wearer said.
+    // A message for someone else instead is the draft that waited, written to them: its words are what the wearer said. Overheard, a
+    // request with no words would be asked about: its writer first reads whether it was said to someone with the wearer instead.
     const job: Extract<WriteJob, { kind: 'tell' }> = {
       kind: 'tell', said: this.redirecting ?? this.asked, to: person.name, network: person.network, chat: this.shownChat.map(prompt), ...talk, ...this.around(person),
+      ...(this.overheard && this.requested ? { overheard: true as const } : {}),
     };
     if (this.changing !== null) return this.change(person, { ...job, draft: this.changing }, this.changing);
     const result = await this.write(job, this.hooks());

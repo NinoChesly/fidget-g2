@@ -24,7 +24,9 @@ export type WriteJob =
   // A message the wearer dictates, or the draft that waits changed. chat: the chat as it stands, oldest first, numbered from 1; draft: the
   // message that waits, which the wearer changes; talk: the talk of the last 90 seconds, oldest first; promises: the open promises with
   // that person; others: the wearer's other chats it may look in. The answer starts with a line the lens never sees, `answers: 7 9`.
-  | { kind: 'tell'; said: string; to: string; network: string; chat: PromptMessage[]; draft?: string; talk?: PromptTalk[]; promises?: PromptPledge[]; now?: string; others?: string[] }
+  // overheard: nobody spoke to him, and the judge read a request to write: a line with no words to pass on may have been said to
+  // someone with the wearer, and the writer may then reply Skip.
+  | { kind: 'tell'; said: string; to: string; network: string; chat: PromptMessage[]; draft?: string; talk?: PromptTalk[]; promises?: PromptPledge[]; now?: string; others?: string[]; overheard?: true }
   // A reply left to him, or the reply to a new message. chat, talk, promises and others as for a tell, and the same first line.
   // arrived: their new message just came in and nobody asked (decides-more): `said` is then empty, and the reply only when it is wanted.
   | { kind: 'reply'; said: string; to: string; network: string; chat: PromptMessage[]; talk: PromptTalk[]; now: string; promises?: PromptPledge[]; others?: string[]; arrived?: true }
@@ -57,6 +59,11 @@ const MESSAGE_DAYS = `Each message carries the day it was written, and ${DAYS}`;
 const FOUND_DAYS = `Each message, in the chat or found by a look, carries the day it was written, and ${DAYS}`;
 /** For a line nobody spoke to him, in the user turn. */
 const OVERHEARD = 'Nobody spoke to you: this was overheard. When it asks nothing of you, such as a remark, a reply to a person or a new subject, reply exactly: Skip.';
+/**
+ * For an overheard line read as a request to write, in the user turn: with no words to pass on, he would ask the wearer for them,
+ * so the writer first reads from the talk whether the line was said to someone with the wearer instead.
+ */
+const OVERHEARD_TELL = 'This line was overheard: nobody said your name. When it gives no words to pass on and answers what someone with the wearer just asked or said, as the wearer\'s advice to them (as in "Just ask Kim." after "Who has the keys?"), it was said to them, not to you: reply exactly Skip.';
 
 // The message under a tap is the one the answer came from: the writer names it, by its number, on a line the lens never sees.
 const FROM_LINE = [
@@ -582,6 +589,7 @@ export function userFor(job: WriteJob, zone: string): string {
     ...(job.draft === undefined ? [] : [`The message waiting to be sent: ${quoted(job.draft)}`, CHANGE_RULE]),
     ...(job.now === undefined ? [] : [`It is now ${today(job.now, zone)}.`]),
     ...aroundLines(job.talk),
+    ...(job.overheard === true ? ['', OVERHEARD_TELL] : []),
     ...promisesWith(job.to, job.promises, zone),
     '',
     `Write the message to ${quoted(job.to)} on ${job.network}. The chat as it stands, oldest first, numbered:`,
