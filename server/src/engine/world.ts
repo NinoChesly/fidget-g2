@@ -22,7 +22,10 @@ export interface Signals {
   nameAlone: boolean;                  // the line is only his name, and the judge is not asked
   saysName: boolean;                   // the line says his name: only then can it be spoken to him by name
   person: boolean;                     // the line names someone the inbox has, or the judge picked one
-  stranger: boolean;                   // the line names someone, as a name, whom the inbox does not have
+  stranger: boolean;                   // the judge read the line as naming someone the inbox does not have, and nobody was picked
+  // the judge's likeliest pick for whom the line means, under its bar too, is the person on the lens, and it did not read the line
+  // as meaning anyone else (no when left out)
+  lensFirst?: boolean;
   shows: Shows;                        // what is on the lens; a whisper is an answer
   spokeAgoMs: number | null;           // since the wearer last said something; null when nothing of theirs is in the talk
   hushed: boolean;
@@ -184,10 +187,12 @@ export function decide(s: Signals): Act {
     // 2: about the wearer's messages, overheard: as today, in the full card.
     if (forFidget) {
       if (verb === 'scratch' || verb === 'off_record') return { act: 'command', command: verb };
-      // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise. With a draft
+      // "Sure, I'll send them tonight" may read as a message to write, but with nobody named it can only be a promise, unless the
+      // judge leans to the person on the lens as the one it means ("Tell her I'll be there on Friday." with her card up). With a draft
       // waiting, a line is a new message only when the judge reads it as one more message besides that one (last-rules): "He said
       // just send it." would be written to the person on the lens in the draft's place.
-      if (verb === 'tell' && !(pledged && !s.person) && !(s.drafting && !at(a.new_message, NEW_MESSAGE_BAR))) return { act: 'tell', overheard: true };
+      const promiseOnly = pledged && !s.person && s.lensFirst !== true;
+      if (verb === 'tell' && !promiseOnly && !(s.drafting && !at(a.new_message, NEW_MESSAGE_BAR))) return { act: 'tell', overheard: true };
     }
     if (reply) return { act: 'tell', overheard: true, reply: true };
     if (forFidget) {

@@ -5,7 +5,7 @@ import type { Bubble, Person, Pledge, ServerEvent, Source, Used } from '@fidget/
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, NEW_MESSAGE_BAR, READS, SCREEN, alsoQuestion, alsoWhoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState, soundsLikeQuestion,
+  ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, NEW_MESSAGE_BAR, READS, SCREEN, SOMEONE_ELSE_BAR, UNLISTED_BAR, alsoQuestion, alsoWhoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState, soundsLikeQuestion,
   nearHits, newMessageQuestion, rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -181,10 +181,12 @@ function unanswered(answers: Record<string, unknown>): Followup {
 
 /**
  * A whole line as the judge read it, with what the turn found around it: what the line then does is read from these. state: what
- * the judge was shown, for a question asked of it on its own afterwards.
+ * the judge was shown, for a question asked of it on its own afterwards. unlisted: with nobody the inbox matched, the judge read the
+ * line as naming someone none of the people offered is. notLens: with nobody the inbox matched, the judge read the line as meaning
+ * someone other than the person on the lens, by a name or by who they are.
  */
 interface Judged {
-  answers: Record<string, unknown>; around: Around; follow: { name: string; text: string } | null; named: boolean; queries: string[];
+  answers: Record<string, unknown>; around: Around; follow: { name: string; text: string } | null; unlisted: boolean; notLens: boolean; queries: string[];
   options: InboxPerson[]; talkNames: string[]; talkPeople: Promise<InboxPerson[]> | null; lens: InboxPerson | null; state: Record<string, string>;
 }
 
@@ -192,7 +194,10 @@ function wordsOf(text: string): string[] {
   return text.trim().split(/\s+/).filter(Boolean);
 }
 
-/** Words after the first that start with a capital letter, as written: maybe a name the list does not hold. */
+/**
+ * Words after the first that start with a capital letter, as written: maybe a name the list does not hold, looked up in the inbox.
+ * Whether the line names anyone is the judge's reading; the first of them is only the name a card shows for a stranger.
+ */
 function capitalWords(text: string): string[] {
   return wordsOf(text).slice(1)
     .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''))
@@ -662,12 +667,10 @@ export class Turn {
       this.check();
       this.merge(more);
     }
-    // A line that names someone nobody in the inbox matches goes to the lens person only when the judge says it means them.
-    const named = queries.length > 0;
     const lens = this.start.lens;
     const options = this.matched.length === 0 && lens ? [lens] : this.matched;
-    // A line that names nobody, with nobody on the lens: the people named in the talk are offered, looked up beside the judge.
-    const talkNames = !named && options.length === 0 ? namesInTalk(this.talkHeard, this.deps.names) : [];
+    // With nobody the inbox matched and nobody on the lens: the people named in the talk are offered, looked up beside the judge.
+    const talkNames = options.length === 0 ? namesInTalk(this.talkHeard, this.deps.names) : [];
     const talkPeople = talkNames.length > 0 ? kept(this.lookup(talkNames.map(firstName))) : null;
 
     const after = this.after;
@@ -677,6 +680,10 @@ export class Turn {
         // Whether it speaks to him by name is read only for the wearer's voice, not held, saying his name; a held line is spoken to him.
         named: this.voice === 'self' && !this.start.held && saysName(line), held: this.start.held,
         ...(talkNames.length > 0 ? { talk: talkNames } : {}),
+        // With nobody the inbox matched, whether the line calls the person it means by a name none of those offered has.
+        ...(this.matched.length === 0 ? { unlisted: [...options.map((p) => p.name), ...talkNames] } : {}),
+        // With nobody the inbox matched and a card on the lens, whether the line means someone other than that card's person.
+        ...(this.matched.length === 0 && lens ? { someoneElse: lens.name } : {}),
         ...(this.ownFor(around) ? { own: this.ownFor(around) } : {}),   // decides-more: his suggestion for a new message waits
       }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
@@ -710,7 +717,13 @@ export class Turn {
     // a screen the large model decides, with the talk in front of it. Whatever it says, nothing else is shown first.
     const screened = follow !== null && ((noul(answers.sends) ?? 0) >= SCREEN.sends || (noul(answers.drops) ?? 0) >= SCREEN.drops
       || (noul(answers.edits) ?? 0) >= EDIT_SCREEN);
-    const judged: Judged = { answers, around, follow, named, queries, options, talkNames, talkPeople, lens, state };
+    // The judge read the line as naming someone none of those offered is: it goes to the lens person only when the judge says it
+    // means them, and with nobody it is held as a stranger.
+    const unlisted = this.matched.length === 0 && (noul(answers.unlisted) ?? 0) >= UNLISTED_BAR;
+    // The judge read the line as meaning someone other than the person on the lens, by a name or by who they are ("Text my mom that
+    // I'll be home."): it goes to the lens person only when the judge picks them.
+    const notLens = this.matched.length === 0 && lens !== null && (noul(answers.someone_else) ?? 0) >= SOMEONE_ELSE_BAR;
+    const judged: Judged = { answers, around, follow, unlisted, notLens, queries, options, talkNames, talkPeople, lens, state };
     if (!screened) return this.onward(judged, undefined);
     if ((noul(answers.new_message) ?? 0) < NEW_MESSAGE_BAR) {
       const said = await this.confirm(around);
@@ -748,14 +761,17 @@ export class Turn {
 
   /** What a whole line does, once confirm's answer is in (none when confirm was not asked). */
   private async onward(judged: Judged, said: Followup | undefined): Promise<TurnEnd> {
-    const { answers, around, follow, named, queries, options, talkNames, talkPeople, lens, state } = judged;
+    const { answers, around, follow, unlisted, notLens, queries, options, talkNames, talkPeople, lens, state } = judged;
     const followup = said === 'send' && around.sendable !== true ? 'leave' : said;   // 'ask' goes on: the lens asks, and a tap still sends
 
     const chosen = talkPeople ? await this.fromTalk(answers.person, talkNames, talkPeople) : this.choose(options, answers.person);
     this.check();
-    const stranger = named && this.matched.length === 0 && chosen === null;
+    const stranger = unlisted && chosen === null;
+    // The person on the lens, offered alone, is the judge's likeliest pick for whom the line means, under its bar too, and the judge
+    // read the line as meaning nobody else: for decide, a heard message to write that is also a promise is then a message to them.
+    const lensFirst = lens !== null && this.matched.length === 0 && !unlisted && !notLens && choice(answers.person)?.choice === personKey(lens);
     const act = decide({
-      ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger),
+      ...this.signals(answers, around, chosen !== null || this.matched.length > 0, false, stranger), ...(lensFirst ? { lensFirst } : {}),
       ...(follow !== null ? { sendable: around.sendable === true } : {}), ...(followup ? { followup } : {}),
       ...(this.ownFor(around) ? { arrival: true } : {}),
     });
@@ -807,12 +823,18 @@ export class Turn {
     if (redirect) this.redirecting = around.draft?.text ?? null;
     const elsewhere = chosen !== null && chosen.chat !== around.draft?.person.chat ? chosen : null;
     const known = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? null;
-    // A message, or a question about one chat, naming someone nobody in the inbox is spelled close to: the judge picks from the
-    // recent chats, by sound or by the name's form in another language ("Ana", "Yonas", Finnish "Mialle"); none, and it names a stranger.
+    // A message, or a question about one chat, that the judge read as naming someone none of those offered is: the judge picks from
+    // the recent chats, by sound or by the name's form in another language ("Ana", "Yonas", Finnish "Mialle"); none, and it names a
+    // stranger. A line it read as meaning someone other than the person on the lens, by who they are ("my mom", "the doctor"), has
+    // nobody; any other line goes to the person on the lens.
     const forOne = act.act === 'tell' || this.about === 'fact' || this.about === 'summary';
-    const person = redirect ? elsewhere : known ?? (!named ? lens : forOne ? await this.fromRecent(state) : null);
-    // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox.
-    if (this.about === 'summary' && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
+    const person = redirect ? elsewhere : known ?? (unlisted ? (forOne ? await this.fromRecent(state) : null) : notLens ? null : lens);
+    // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox; so is a question
+    // about one thing that the judge read as naming nobody the inbox lacks, with nobody to ask it of: nobody on the lens ("Who asked
+    // me about Sunday?"), or someone other than the person on the lens ("What did the plumber say about Thursday?"). Either, read as
+    // naming someone the inbox lacks ("What's new with Kim?"), gets the card that says so.
+    const askInbox = (this.about === 'summary' || this.about === 'fact') && !unlisted;
+    if (askInbox && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
     if (this.about === 'inbox') return this.inbox();
     // About promises, answered from them, unless the judge picked someone none of the open promises is with: then their messages
     // say ("How much do I owe Sophia?"). A line the judge reads as meaning nobody the inbox has goes to the promises, which also hold
@@ -825,7 +847,9 @@ export class Turn {
     if (!person) {
       if (act.overheard) return this.notForFidget();   // nobody to look in, and nobody spoke to him: dark, with no word
       this.emitCatch(verb);
-      this.emit(stranger ? { t: 'notfound', person: null, name: queries[0] } : { t: 'notfound', person: null });
+      // The card names the stranger by the first word of the line written as a name, when it has one: what it shows, not what it decides.
+      const name = stranger ? queries[0] : undefined;
+      this.emit(name !== undefined ? { t: 'notfound', person: null, name } : { t: 'notfound', person: null });
       return NOTHING;
     }
     // The whole line read as naming none of several people it may mean: a pick from its first words is only where to start.
