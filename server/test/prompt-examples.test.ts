@@ -1,5 +1,6 @@
-// The examples a writer is given for who is waiting and for a change to the draft that waits are neutral: none is a message
-// of the sample inbox, an answer the README or the docs quote, or a line of the bench, and none names anyone of the sample inbox.
+// The examples a writer is given for who is waiting, for a change to the draft that waits and for a promise with no name said
+// are neutral: none is a message of the sample inbox, an answer the README or the docs quote, or a line of the bench, and none
+// names anyone of the sample inbox.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,7 @@ const GIVEN: { where: string; told: string; examples: string[] }[] = [
       "I'm going to be about an hour late because I had a puncture just outside town and had to wait for the tow truck.", 'An hour late, I had a puncture.',
     ],
   },
+  { where: 'a promise with no name said', told: systemFor('pledge'), examples: ['Your coach sends you the plan on Monday.'] },
 ];
 
 const EXAMPLES = GIVEN.flatMap((g) => g.examples.map((example) => ({ where: g.where, example })));
