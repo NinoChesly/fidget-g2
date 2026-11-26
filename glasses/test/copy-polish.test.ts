@@ -405,9 +405,9 @@ describe("a dark lens's wait, on the app's clock", () => {
   const whisper: Card = { k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' };
 
   /**
-   * The lens as main.ts puts it together: the app's own clock, the stage, and a renderer given that clock. The dark page
+   * The lens as app.ts puts it together: the app's own clock, the stage, and a renderer given that clock. The dark page
    * lands while the page's timers run; from then on they stall, as in a hidden or throttled page. Time still moves, and
-   * what comes from the glasses or the server pokes the clock (`poke`), as main.ts does.
+   * what comes from the glasses or the server pokes the clock (`poke`), as app.ts does.
    */
   async function stalledLens() {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });

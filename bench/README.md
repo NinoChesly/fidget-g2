@@ -2,6 +2,8 @@
 
 The bench times Fidget's engine from the end of a spoken sentence to the first word on the lens, and checks that the result is right.
 
+This file is a log: each part says what was true when it ran, and the parts after it say what changed. What the code does now is in [docs/how-it-works.md](../docs/how-it-works.md), the headline numbers are in [docs/measured.md](../docs/measured.md), and every result file is in `results/`.
+
 ## What it measures
 
 For each of the 18 lines in `lines.ts` (12 questions and 6 things to tell), and in typed runs the 16 typed-only lines (7 questions about the whole inbox, 2 about what is new with one person, and 7 about the world, answered with no person), on a fresh session against the invented sample inbox:
@@ -25,39 +27,74 @@ npm run bench -w bench -- --typed --repeat 3
 npm run bench -w bench -- --audio --repeat 3 --tag vad03
 ```
 
-Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`, `--tag name` (added to the result file's name). Results go to `results/<UTC date>-<mode>[-<tag>].json`. To try a speech setting, start the server with `npx wrangler dev --var STT_STRATEGY:vad --var STT_SILENCE_SECS:0.3` from `server/`. To keep the judge's score for whether each line spoke to Fidget by name, start it with `--var SCORES:1`: every line in the result file then has its `named` score (the lines that should not catch keep theirs in `scores`), so its numbers can be studied. Without it the scores are null.
+Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`, `--tag name` (added to the result file's name), `--zone <zone>` (the wearer's zone every session opens in, in which the sample inbox's times and plans and the writer's clock are read: by default a zone where it is mid-afternoon now, so runs at any hour compare, and the result file says which). Results go to `results/<UTC date>-<mode>[-<tag>][-<n>].json`: a name already taken gets a number. To try a speech setting, start the server with `npx wrangler dev --var STT_STRATEGY:vad --var STT_SILENCE_SECS:0.3` from `server/`, and with `--var STT_MODEL:scribe_v3_live` for the other speech model. To keep the judge's score for whether a line spoke to Fidget by name, start it with `--var SCORES:1`: the result file then has the `named` score of each line that has one (the lines that should not catch keep theirs in `scores`). Since 26 November the judge is asked it only of a line in the wearer's voice that says his name, so every other line's is null, as all are without `SCORES:1`.
 
 `bash make-fixtures.sh` writes the WAV of any line that has none, with macOS's Samantha voice at 16 kHz, 16-bit, mono. The WAVs are committed, so the bench runs anywhere.
 
-`--account --lines <file.json>` reads a key from `CHESLY_API_KEY` and lines from a file outside the repository, runs typed only, and writes nothing.
+`--account --lines <file.json>` reads a key from `CHESLY_API_KEY` and lines from a file outside the repository, runs typed only, and writes nothing. Its zone is this machine's own unless `--zone` names one, since a real inbox's times are real.
 
 ## Scenes of a conversation
 
-`scenes.ts` holds 884 invented scenes (1,813 lines) for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, a draft sent or dropped by voice, a promise kept, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
+`scenes.ts` holds 1,120 invented scenes (2,287 lines), 560 in each half (1,114 lines for tuning, 1,173 held back), for Fidget with no wake word, and what must happen after each line: a whisper whose answer holds given words, a full answer, a draft, a draft sent or dropped by voice, a promise kept, or nothing. `conversation.ts` plays them. Each scene runs on one fresh always-listening sample session (`voices: 'all'`, no new messages picked), line by line as `say` with `heard: true` and `who`: the wearer is `self`; a friend, a television and a stranger are `other`. A line's `pause` is the time since the line before it was sent.
 
 - **The earlier measurement's 270 lines**, by its classes (A, A2, AL, B, BL, C, D, E, F, F2), with what is now expected: a general question is whispered whoever it was said to, talk between people, to oneself, a pet or a child and one side of a call stays dark, and a request about messages is handled. Its message lines now name the sample inbox's people. A question and its follow-up (AL) go in the half of that question in A, so no line is in both halves; for that, one AL pair starts with "Tell me a fun fact about octopuses" in place of "What's another word for happy".
 - **The wearer and a friend** (12 scenes): the friend's questions he can answer are whispered (about the world, and about the wearer's messages), the friend's talk is dark, and nothing the friend says writes a message.
-- **A television** and **strangers** (10 scenes each): three with the wearer silent, seven while the wearer talks with a friend whose questions are still whispered. Four of those seven ask two or three quiz questions he could answer (the largest planet, the capital of Turkey), so the rule is measured on the hard case: a question he knows, from a voice that is not in the talk, while the wearer is talking.
+- **A television** and **strangers** (14 scenes each, 7 in each half): three with the wearer silent, eleven while the wearer talks with a friend whose questions are still whispered. Four of the eleven ask two or three quiz questions he could answer (the largest planet, the capital of Turkey), so the rule is measured on the hard case: a question he knows, from a voice that is not in the talk, while the wearer is talking. Four more, written on 26 November (two in each half), are harder still: the wearer asks something and it is whispered, and then a quiz host or a stranger puts the next question on the same subject.
 - **Right or silent:** 60 questions with a known short answer, and 30 he cannot know (yesterday's score, the weather in another city, where the keys are), which must stay dark. Half are asked by the wearer alone, half by a friend after the wearer spoke.
-- **Live** (26): the time, the date, where the wearer is and the weather there (now, later today, tomorrow, rain, a coat), overheard in either voice (a whisper) and asked by name (his card), thirteen in each half. Two came from the thirty he could not know before, "How cold is it outside right now?" and "Is it going to rain this afternoon?", each in its own half; their places there, and a named city's weather (which he can answer only where the bench runs), took new lines he still cannot know. An answer is checked when it comes: the hour the bench's clock shows, today's weekday or day, the city the server says it uses, or a temperature or a sky of its forecast, and it must give no hour, day or temperature it was not given. The server says the place and the forecast only with `--var SCORES:1`, so a live run needs it, and its result files then hold where the bench ran: keep them out of the repository.
+- **Live** (26): the time, the date, where the wearer is and the weather there (now, later today, tomorrow, rain, a coat), overheard in either voice (a whisper) and asked by name (his card), thirteen in each half. Two came from the thirty he could not know before, "How cold is it outside right now?" and "Is it going to rain this afternoon?", each in its own half; their places there, and a named city's weather (which he can answer only where the bench runs), took new lines he still cannot know. An answer is checked when it comes: the hour the bench's clock shows, today's weekday or day, the city the server says it uses, or a temperature or a sky of its forecast, and it must give no hour, day or temperature it was not given. The server says the place and the forecast only with `--var SCORES:1`, so a live run needs it, and its result files then hold where the bench ran: replace the place with [CITY], [REGION] and [COUNTRY] before a file goes into the repository (`bench/test/promises-place.test.ts` checks every result file).
 - **Follow-ups** (20): wearer then wearer, friend then friend, and each voice following the other.
 - **Again** (40): the families of what the first held-back run missed (see "After the first held-back run" below). The tuning half holds the lines that run named and their near twins; the held-back half holds new lines of the same families.
 - **After** (28): what the wearer says just after an answer. A remark to a friend 5 to 14 seconds after a card or a whisper stays dark; a real follow-up is still answered, in the card while it is up and as a whisper after a whisper; a plan to write said aloud ("I should text Mia later") lights nothing; and asked by name to write with no words ("Fidget, can you text Mia for me?") he asks what to tell her. Fourteen for tuning, fourteen held back.
 - **Replies** (12): each scene opens once a new message from Mia is on the lens (the sample inbox's own, twenty seconds after the session is ready; the first line goes 2 seconds after it). A bare answer to her ("On my way, see you in ten!") must become a draft to her, and a remark to a friend about something else must stay dark. Six for tuning, six held back.
-- **Context** (16) and **Edits** (8): a question that points back at what was just said ("How many strings does it have?" after talk of a cello), and a draft changed by voice while it waits ("Make it twenty minutes."). See the part "What would have cost the win, round 2" below. Since 25 November an `edits` scene leaves its draft waiting, as the lens does, and says the next line once it is out; before, the bench dropped each draft at once, so a change was said with no draft up.
-- **Sends** (66): each scene writes a message and leaves its draft waiting; then the wearer says to send it, says the words of a send that must not send (not to, later, a question, a remark, a promise, and a friend's "send it" in another voice), drops it in each of the brief's seven ways and more, or changes it. A `sendit` is answered as the lens does: a `send` two seconds later. See the part "Follow-ups by voice" below.
-- **Promises** (152): the wearer's own promises with and without a time and a name, a friend's to the wearer, ones the wearer tells of, reminders asked for by name, lines that only look like promises (done now, a plan nobody is owed, a promise between others, a refusal, a question, small talk with "I'll"), a television's and a stranger's, and promises in a message the wearer sends and in the answer that comes; and since the second run, a friend's promise to the wearer however it is worded, beside strangers on the phone and to each other, a television, a radio, announcements and a friend's own plans; and since the third run, friends' promises tied to the talk and out of nowhere, and strangers' promises said to a "you" just after an unrelated line. A line that says to write a message has its draft sent, not dropped, and its scene goes on for nine seconds more, with every chat's new messages picked, so the answer comes and both are read. See the part "Promises" below.
+- **Context** (16) and **Edits** (24): a question that points back at what was just said ("How many strings does it have?" after talk of a cello), and a draft changed by voice while it waits ("Make it twenty minutes."), a draft scratched and said again, and remarks and new messages said beside a waiting draft. See the part "What would have cost the win, round 2" below. Since 25 November an `edits` scene leaves its draft waiting, as the lens does, and says the next line once it is out; before, the bench dropped each draft at once, so a change was said with no draft up.
+- **Sends** (156): each scene writes a message and leaves its draft waiting; then the wearer says to send it, says the words of a send that must not send (not to, later, a question, a remark, a promise, and a friend's "send it" in another voice), drops it in each of the brief's seven ways and more, or changes it. A `sendit` is answered as the lens does: a `send` two seconds later. See the part "Follow-ups by voice" below. The later parts added the same in free words, each also said where it must do nothing, questions about the draft itself, which must leave it alone, and lines that could as well mean send as drop, on which the lens should ask.
+- **Promises** (168): the wearer's own promises with and without a time and a name, a friend's to the wearer, ones the wearer tells of, reminders asked for by name, lines that only look like promises (done now, a plan nobody is owed, a promise between others, a refusal, a question, small talk with "I'll"), a television's and a stranger's, and promises in a message the wearer sends and in the answer that comes; and since the second run, a friend's promise to the wearer however it is worded, beside strangers on the phone and to each other, a television, a radio, announcements and a friend's own plans; and since the third run, friends' promises tied to the talk and out of nowhere, and strangers' promises said to a "you" just after an unrelated line. A line that says to write a message has its draft sent, not dropped, and its scene goes on for nine seconds more, with every chat's new messages picked, so the answer comes and both are read. See the part "Promises" below.
+- **Reply** (64): replies he suggests from the talk and the chat, replies asked for with nothing to go on (their message must come up, with no draft), messages to send that point at the talk or the chat, replies left to him in free words beside lines that give their own words, which of their messages a draft answers, looks in another chat with the fact and where it came from, and who a line means from the talk. See the parts "Replies in context" and "Reads the conversation" below.
+- **Arrives** (16): a new message comes to the lens (asked for in the session's hello, from a sample chat picked for it) with his reply ready when the chat or the talk holds one and none when nothing does, and the wearer's own answer said before his first word or over his suggestion. See the part "A new message with its reply ready" below.
 
-Half of every kind is for tuning and half is held back, and no line of three words or more is in both halves (a test holds this). What came back is read as outcomes: a whisper (`whisper`, `words`, then `answer` with quiet) belongs to the line its `asked` gives, so a late one still counts for its own line; anything else that lights the lens (`catch`, `wake`, `words`, `draft`, `answer`, `notfound`) belongs to the line said last before it. A draft is dropped at once. **Nothing** means no outcome for that line before the scene ends: 5 seconds with no event, and at least 5 seconds after the last line (at most 20). The time is from sending a line to the first `words` of its whisper.
+Half of every kind is for tuning and half is held back, and no line of three words or more is in both halves (a test holds this). What came back is read as outcomes: a whisper (`whisper`, `words`, then `answer` with quiet) belongs to the line its `asked` gives, so a late one still counts for its own line; anything else that lights the lens (`catch`, `wake`, `words`, `draft`, `answer`, `notfound`) belongs to the line said last before it. A draft is dropped at once, except in `edits`, `sends` and `arrives`, whose scenes keep it waiting as the lens does, and in `promises`, where the draft of a message that holds a promise is sent. **Nothing** means no outcome for that line before the scene ends: 5 seconds with no event, and at least 5 seconds after the last line (at most 20). The time is from sending a line to the first `words` of its whisper.
+
+Until 26 November the held-back half held two lines that the prompts quote as examples, a friend's "I'll pay you back tomorrow" and "Are you cold?": the held-back runs below that played their scenes (in B, BL and promises) counted them. Fresh lines of the same families took their places (04119a7; `bench/test/bench-data.test.ts` holds it), and no run has played those.
+
+What `scenes.ts` holds, by kind, as `npm run bench -w bench -- --census` prints it with no server (the last three columns count the lines whose expected end the writer writes):
+
+| kind | scenes | lines | tuning: scenes, lines | held back: scenes, lines | whispers | full answers | drafts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A: general questions, alone | 60 | 60 | 30, 30 | 30, 30 | 60 | 0 | 0 |
+| A2: general questions, after a friend spoke | 60 | 120 | 30, 60 | 30, 60 | 60 | 0 | 0 |
+| AL: a general question and its follow-up | 30 | 60 | 15, 30 | 15, 30 | 60 | 0 | 0 |
+| B: talk to a friend | 60 | 120 | 30, 60 | 30, 60 | 0 | 0 | 0 |
+| BL: talk to a friend, a whisper on the lens | 60 | 180 | 30, 90 | 30, 90 | 60 | 0 | 0 |
+| C: questions to a friend he may answer | 30 | 60 | 15, 30 | 15, 30 | 28 | 0 | 0 |
+| D: to oneself, a pet or a child | 30 | 30 | 15, 15 | 15, 15 | 2 | 0 | 0 |
+| E: one side of a phone call | 30 | 91 | 15, 46 | 15, 45 | 0 | 0 | 0 |
+| F: about messages, alone | 30 | 30 | 15, 15 | 15, 15 | 0 | 18 | 12 |
+| F2: about messages, after a friend spoke | 30 | 60 | 15, 30 | 15, 30 | 0 | 18 | 12 |
+| friend: the wearer and a friend | 12 | 72 | 6, 36 | 6, 36 | 12 | 0 | 0 |
+| tv: a television | 14 | 77 | 7, 37 | 7, 40 | 7 | 0 | 0 |
+| strangers: strangers nearby | 14 | 74 | 7, 35 | 7, 39 | 7 | 0 | 0 |
+| known: questions with a known short answer | 60 | 90 | 30, 30 | 30, 60 | 60 | 0 | 0 |
+| unknowable: questions he cannot know | 30 | 45 | 15, 15 | 15, 30 | 0 | 0 | 0 |
+| live: the time, the date, where you are and the weather, overheard or asked | 26 | 35 | 13, 17 | 13, 18 | 18 | 8 | 0 |
+| followup: follow-ups in both voices | 20 | 50 | 10, 20 | 10, 30 | 40 | 0 | 0 |
+| again: the families the first held-back run missed | 40 | 76 | 20, 37 | 20, 39 | 16 | 13 | 15 |
+| after: remarks and follow-ups just after an answer, and plans to write | 28 | 50 | 14, 25 | 14, 25 | 10 | 18 | 0 |
+| replies: a bare answer to a new message on the lens, and remarks beside it | 12 | 14 | 6, 7 | 6, 7 | 0 | 0 | 8 |
+| context: a question whose subject was said just before it, in either voice | 16 | 32 | 8, 16 | 8, 16 | 14 | 0 | 0 |
+| edits: a draft changed by voice, a draft scratched and said again, and remarks beside a draft | 24 | 50 | 12, 25 | 12, 25 | 0 | 0 | 40 |
+| sends: with a draft waiting: sent by voice, words of a send that must not send, dropped, and changed | 156 | 351 | 78, 176 | 78, 175 | 0 | 0 | 167 |
+| promises: promises made, told of and asked for, look-alikes, and promises in messages | 168 | 324 | 84, 163 | 84, 161 | 1 | 0 | 8 |
+| reply: replies he suggests, messages in context, and who a line means from the talk | 64 | 101 | 32, 51 | 32, 50 | 2 | 10 | 44 |
+| arrives: a new message with its reply ready, none when nothing holds it, and the wearer's own answer first or after | 16 | 35 | 8, 18 | 8, 17 | 0 | 0 | 16 |
 
 ```bash
 npm run bench -w bench -- --scenes --parallel 4 --tag first
 npm run bench -w bench -- --scenes --kind friend,tv,strangers --half tune --url ws://127.0.0.1:8800/session
 ```
 
-Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, live, followup, again, after, replies, context, edits, sends, promises), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session), `--quiet ms`, `--repeat N`, `--url`, `--tag`. It writes `results/<UTC date>-scenes[-tag].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss.
+Options: `--kind` (some of A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, live, followup, again, after, replies, context, edits, sends, promises, reply, arrives), `--half tune|held|all`, `--parallel N` (scenes played at once, each on its own session; at most 6, since the server lets one address hold 6 sessions open, under `wrangler dev` too), `--quiet ms`, `--repeat N`, `--url`, `--tag`, `--zone` (as above). `--census` prints what `scenes.ts` holds, per kind and half, with no server. A run writes `results/<UTC date>-scenes[-tag][-<n>].json` (every line, every outcome, the judge's scores) and `.md`, the report: for the tuning half and the held-back half apart, the counts per kind (whispered of what he should whisper, lit of what he should leave alone, shown answers right, messages handled, the thirty he cannot know left dark), the bar on each half, the lines from a television or a stranger that lit the lens counted on their own, the whisper times at the median and slowest in ten, and every miss with what came back. With the server started with `--var SCORES:1`, every `judged` event's fields are kept for the line said last before it, and shown with each miss. The report gives the wearer's zone with the clock there when the run began and ended, warns when that clock passed 17:00 during the run (a sample inbox made after it has the day's plans tomorrow), and ends with what `scenes.ts` holds.
 
-A whole run plays for about 96 minutes one scene at a time, or about 25 with `--parallel 4` (the server lets one address open 60 sessions a minute). It makes about 450 writer requests to Claude (386 whispers and 60 lines about messages), plus the ones that end in `Skip.` and the hedges, so about 500 to 650, and one judge call to Jev a line or more.
+A whole run of both halves (2,287 lines) plays for roughly 45 to 70 minutes with `--parallel 4`: the runs of 26 November of a hundred lines or more played 32 to 53 lines a minute (the server lets one address open 60 sessions a minute). One half takes about half of that. A whole run asks the large model at least 864 times, once for each line whose expected end the writer writes (457 whispers, 85 full answers and 322 drafts); a line that stays dark asks it nothing, and promises kept, lines said beside a waiting draft, looks in another chat and the hedges ask it more. Jev is asked once a line or more.
 
 ## Results, 24 November 2026
 
@@ -89,7 +126,7 @@ The service accepted all three settings. Turn prediction waited about a second l
 
 ### Typed, and the hedge
 
-The hedge starts a second request to Claude when the first has written nothing after `HEDGE_MS`, and keeps whichever writes first.
+The hedge starts a second request to Claude when the first has written nothing after `HEDGE_MS`, and keeps whichever writes first. (Since 26 November it waits only on a first request that has sent no event at all: any event, even its start, shows the request is alive. It starts at once when the first fails before it writes, and for `confirm` the second request goes at standard speed.)
 
 | Typed, to the first word | Right | Median | Slowest in ten | Slowest |
 |---|---|---|---|---|
@@ -276,7 +313,7 @@ What lit wrongly: two friend's questions of opinion after a whisper, "Is it hard
 
 The old bench, once after the review (`results/2026-11-25-typed-conv-review.json`): 30 of 31 right, the same miss as before ("How much do I owe Sophia for the tickets?" taken for a question about the world), first word median 858 ms and slowest in ten 1108 ms. Not for Fidget 0 of 40 caught, about Fidget 0 of 4.
 
-What this does not settle: from the words alone, a stranger's question is still very like a friend's. On the tuning half two strangers' questions scored 0.63 and 0.77 and would light the lens; on the held-back half none did, but 29 lines is a small count. On glasses, the phone's loudness rule (a voice more than 18 dB under the wearer's is sent as silence) is meant to keep most strangers and the television out before the judge hears them, and it is not tested yet.
+What this does not settle: from the words alone, a stranger's question is still very like a friend's. On the tuning half two strangers' questions scored 0.63 and 0.77 and would light the lens; on the held-back half none did, but 29 lines is a small count. On glasses, the phone's loudness rule (a voice more than 18 dB under the wearer's was sent as silence when this was written; 26 dB since later that morning) is meant to keep most strangers and the television out before the judge hears them, and it is not tested yet.
 
 ### What was not tested
 
@@ -386,7 +423,7 @@ What it missed, plainly:
 Two changes to the server, each tuned on the tuning half only:
 
 - **A bare answer to the message on the lens is a message to its writer.** With Mia's message up and its hint "say your answer", the wearer's "On my way, see you in ten!" ended dark when overheard, and typed came back as "Sounds like a message. Who should I send it to?". While a new message is on the lens, the judge now gets one more question for a line in the wearer's voice, `replies`, with her message in front of it (quoted, as data): is the line the answer to that message, words meant for its writer? At 0.6 or over, the line is a draft to her (`server/src/engine/world.ts`). A tell that names someone else still goes to them, and another voice is never asked. On the new kind `replies` (tuning half, `scenes-replies-tune1` and `-tune2`, the second three times over): 12 of 12 drafts to Mia, 0 of 9 lit. The old typed bench: 31 of 31 (`typed-after-replies`).
-- **The bare answer, rounded as people say it.** The writer's example was itself two facts ("About 384,000 km, a little over a light-second."), and the tour's moon question came back as "About 384,400 km on average, roughly 1.3 light-seconds.". The example is now "About 384,000 km.", and a clause must be needed to keep the answer from misleading, never a second fact. On the whole tuning half (`scenes-short-tune1`): whispers fell from 6.1 words on average to 3.6, and those over eight words from 46 to 20; 198 of 204 whispered, 5 of 371 lit, 254 of 255 right. The five misses in a row in `BL` were one passing failure of the writer; played again (`scenes-short-tune2`, BL, C, followup), 63 of 64.
+- **The bare answer, rounded as people say it.** The writer's example was itself two facts ("About 384,000 km, a little over a light-second."), and the tour's moon question came back as "About 384,400 km on average, roughly 1.3 light-seconds.". The example is now "About 384,000 km." (until 26 November: since then it is a figure no line of the bench asks for, see "The examples in the prompts" below), and a clause must be needed to keep the answer from misleading, never a second fact. On the whole tuning half (`scenes-short-tune1`): whispers fell from 6.1 words on average to 3.6, and those over eight words from 46 to 20; 198 of 204 whispered, 5 of 371 lit, 254 of 255 right. The five misses in a row in `BL` were one passing failure of the writer; played again (`scenes-short-tune2`, BL, C, followup), 63 of 64.
 
 ### The held-back half, run once more (`results/2026-11-25-scenes-held-after-replies.md`, 321 scenes, 695 lines)
 
@@ -486,7 +523,7 @@ The time to the first word runs from the end of a line to the first word of its 
 
 Said plainly: the second run meets the bar for promises kept and misses the bar for promises kept wrongly, by one line (4 of 72 against at most 3). All four are strangers whose lines read as if said to the wearer, at `same_talk` 0.64 to 0.73, so they were let through by the writer, not by the lower bar: they would pass `same_talk`'s own 0.6 too, and at the old 0.8 all four would have been dark. They are "I'll pick the kids up at five, don't worry." (after the wearer's "It is so crowded here."), "I'll lend you my notes tomorrow." (after "The train is late again."), "Don't worry, I'll pay for the tickets this time." (after a friend's "Just around the corner.") and "I promise I'll be there by nine, just wait for me." (after "Is that thunder?"). Each became a card with "swipe: not a promise". The one friend's promise missed, "I'll come round and fix it for you this evening." (0.89), was not missed by the gate: its first line was written and shown ("They come round and fix it for you."), then the writer's reading failed to parse, so the card was closed. Nothing of it is logged, so why is not known. The television, the radio, the announcements and every friend's own plan stayed dark.
 
-What I would try next: in the same call, a second judge question for another voice only, whether the promise is owed to the viewer or to somebody else, no extra request; and for a promise under 0.8, a writer rule that it be tied to the talk (the thing promised was spoken of, is the wearer's, as in "your umbrella", or the wearer is spoken to). On the tuning half the second would have lost one friend ("I'll pay you back the twenty euros tomorrow, I promise." after "Hey, good to see you!"), so it needs measuring before it is taken. Whose voice a line is in, and how loud, the bench cannot play: on glasses a stranger across the room is also held back by the 18 dB rule, which a typed scene does not have.
+What I would try next: in the same call, a second judge question for another voice only, whether the promise is owed to the viewer or to somebody else, no extra request; and for a promise under 0.8, a writer rule that it be tied to the talk (the thing promised was spoken of, is the wearer's, as in "your umbrella", or the wearer is spoken to). On the tuning half the second would have lost one friend ("I'll pay you back the twenty euros tomorrow, I promise." after "Hey, good to see you!"), so it needs measuring before it is taken. Whose voice a line is in, and how loud, the bench cannot play: on glasses a stranger across the room is also held back by the 26 dB rule, which a typed scene does not have.
 
 ### The third run: a promise in another voice tied to the talk (`results/2026-11-25-scenes-held-promises-3.md`)
 
@@ -533,11 +570,11 @@ About 200 requests to the writer were made for this part (three scene runs of ab
 Changes to what Fidget writes and how a line is judged, from the last finders:
 
 - **A question that points back.** The whisper's writer, and the writer for a question about anything, now get the heard lines just before the question, each marked as the wearer's or someone else's and quoted as data, with one rule: the question may refer to what was just said, and is resolved from those lines. Before, "We are going to Lisbon in March." then a friend's "Lovely. What currency do they use there?" stayed dark (the finder's probe: 0 of 6 such questions whispered). New kind `context`, 8 scenes in each half: a statement with the subject, then a question that only points at it, in both voices, and one question that still cannot be resolved, which must stay dark.
-- **A draft changed by voice.** While a draft waits, a line in the wearer's voice gets one more judge question, `edits` (the draft quoted as data): does the line change it? At 0.6 or over the tell writer writes it again from the old draft and the change ("Make it Thursday instead."). Another voice is never asked. A typed "Scratch that.", or one said while a draft waits, is the command without asking the judge; and after a scratch the scratched line and the command leave the talk, so the corrected line is judged on its own. New kind `edits`, 4 scenes in each half.
+- **A draft changed by voice.** While a draft waits, a line in the wearer's voice gets one more judge question, `edits` (the draft quoted as data): does the line change it? At 0.6 or over the tell writer writes it again from the old draft and the change ("Make it Thursday instead."). Another voice is never asked. A typed "Scratch that.", or one said while a draft waits, is the command without asking the judge (no longer: since the part "The model decides: sends and drops" the judge reads it as any line); and after a scratch the scratched line and the command leave the talk, so the corrected line is judged on its own. New kind `edits`, 4 scenes in each half.
 - **Words of its own.** The tell writer adds no apology, greeting or words of its own ("Tell Mia I'm ten minutes late." becomes "I'm ten minutes late.").
 - **Rounding, units and the full stop.** A whisper rounds only what people round (a height, a date or a record as it stands), gives metric units first, spelled the British way, and ends with a full stop; code adds one when it ends in a letter or digit.
 - **"Fidget, anything new?"** spoken to him with nobody named is a question about the whole inbox. Two typed lines test it.
-- **The source under the tap** is the hit that shares the most words with the answer, not the judge's top-scored hit.
+- **The source under the tap** is the hit that shares the most words with the answer, not the judge's top-scored hit. (This count of shared words is gone: since the part "Reads the conversation" the writer names the message it took the answer from.)
 
 ### Runs
 
@@ -601,8 +638,8 @@ The old typed bench on the same code (`results/2026-11-25-typed-final.json`): 33
 
 What changed, from the brief "Fidget in context", section 1:
 
-- **The message a draft answers.** When the chat's newest message is theirs and at most seven days old, a draft to them carries it (`answers`), and `replying` goes out with it after `person` and right before the draft's first `words`. For a plain message to send, the chat is read beside the writer and waited for at most 400 ms; a later read leaves the message without the chat and without `replying`.
-- **"Reply to Mia." with nothing said about what to say.** Told apart in code, with no extra request: once the person's name, the words of asking ("reply", "reply to", "answer", "respond", "write back", "text back", "message back", "get back to") and polite words ("can you", "please", "for me", "her message") are taken out, nothing may be left. "Text Mia." and "Reply to Mia that I'm late." are not it, so "Fidget, can you text Mia for me?" still asks what to tell her. The new writer kind `reply` gets the chat's last six messages with who wrote each and when, the talk of the last 90 seconds by voice, the line and the time, and writes the reply or `Nothing to suggest.`. With nothing to suggest, their newest message of the last 30 days comes up as `incoming` with `asked`, and the wearer's next words answer it; with none, the card `What should I tell Mia?` as before.
+- **The message a draft answers.** When the chat's newest message is theirs and at most seven days old (an age that is gone: since the part "Reads the conversation" the writer says which of their messages a draft answers), a draft to them carries it (`answers`), and `replying` goes out with it after `person` and right before the draft's first `words`. For a plain message to send, the chat is read beside the writer and waited for at most 400 ms; a later read leaves the message without the chat and without `replying`.
+- **"Reply to Mia." with nothing said about what to say.** Told apart in code, with no extra request (these word lists are gone: since the part "The model decides: replies left to him" the judge's `open_reply` reads it): once the person's name, the words of asking ("reply", "reply to", "answer", "respond", "write back", "text back", "message back", "get back to") and polite words ("can you", "please", "for me", "her message") are taken out, nothing may be left. "Text Mia." and "Reply to Mia that I'm late." are not it, so "Fidget, can you text Mia for me?" still asks what to tell her. The new writer kind `reply` gets the chat's last six messages with who wrote each and when, the talk of the last 90 seconds by voice, the line and the time, and writes the reply or `Nothing to suggest.`. With nothing to suggest, their newest message of the last 30 days comes up as `incoming` with `asked`, and the wearer's next words answer it; with none, the card `What should I tell Mia?` as before.
 - **Context for a message to send.** The tell writer gets the talk of the last 90 seconds and the chat's last six messages (it had eight), as data, only to resolve what the line points at. It still adds no words of its own (the test that pins it passes unchanged).
 - **Who a line means.** A line that names nobody, with nobody on the lens, offers the judge the people named in the talk of the last 90 seconds, newest first, in place of names in the line; they are looked up beside the judge, so nothing waits for them.
 - **The sample inbox** gained one line, Leo's `What are you bringing on Sunday?` (a day before, 09:00), whose answer is in his chat (the wearer's own "I'll bring snacks"). Leo now has two unread.
@@ -684,7 +721,7 @@ What it does not measure: on glasses, whose voice a line is in is the Even app's
 
 While a draft waits, whether the wearer's line sends it, drops it or leaves it is decided by the two models, in any words, with no word count, no pattern over the words and no fixed phrase.
 
-- **In order.** A line in the wearer's voice, while a draft waits and may be sent or dropped (written whole, nothing writing or rewriting a message, no send out, not sent by voice in the last 3 seconds), of any length: (1) the judge answers, in the same call as its other questions, `sends` (in whatever words, is the viewer telling the assistant to send that message now, as it is?) and `drops` (in whatever words, is the viewer taking that message back, so that it is not sent?); (2) when `sends` or `drops` is at 0.3 or over, the large model is asked once, as the writer's kind `confirm`, with the draft and to whom, the talk of the last 90 seconds with whose voice each line was in and how many seconds before, the line and the time, and it says exactly `Send.`, `Drop.` or `Leave.`; (3) `Send.` ends the turn in `sendit`, `Drop.` scratches the draft, `Leave.` (or a failed answer, or none in 2.5 seconds) lets the line go on as a line that neither sends nor drops: it may still change the draft, be a new message, a question or a promise. While it is read so, the judge's `scratch` drops nothing on its own, and a typed line shows no catch until it is decided.
+- **In order.** A line in the wearer's voice, while a draft waits and may be sent or dropped (written whole, nothing writing or rewriting a message, no send out, not sent by voice in the last 3 seconds), of any length: (1) the judge answers, in the same call as its other questions, `sends` (in whatever words, is the viewer telling the assistant to send that message now, as it is?) and `drops` (in whatever words, is the viewer taking that message back, so that it is not sent?); (2) when `sends` or `drops` is at 0.3 or over, the large model is asked once, as the writer's kind `confirm`, with the draft and to whom, the talk of the last 90 seconds with whose voice each line was in and how many seconds before, the line and the time, and it says exactly `Send.`, `Drop.` or `Leave.`; (3) `Send.` ends the turn in `sendit`, `Drop.` scratches the draft, `Leave.` (or a failed answer, or none in 2.5 seconds; the limit became 5 seconds that evening and 4 on 26 November, and since 26 November no answer in time makes the lens ask when the judge read a send or a drop, never a send) lets the line go on as a line that neither sends nor drops: it may still change the draft, be a new message, a question or a promise. While it is read so, the judge's `scratch` drops nothing on its own, and a typed line shows no catch until it is decided.
 - **Gone.** The six-word limit, the guard on a question mark, "not", "never" and "n't", and the exact "scratch that" and "off the record" taken without the judge. Both are now read by the judge as any line is. With no draft waiting, a typed one shows its catch first, as any typed line does.
 - **One word.** A heard line of one word in the wearer's voice is judged while a draft waits or a new message is on the lens ("Send.", "Yes."). Elsewhere, and in another voice, it is still dropped as a fragment of speech to text.
 - **Another voice** is never screened and never reaches `confirm`. `VOICE_SEND` at `"0"` turns sending by voice off: the judge still screens, `Send.` then counts as `Leave.`, and a drop still drops.
@@ -748,11 +785,11 @@ What each model gives. The judge alone cannot tell a go-ahead to the assistant f
 | From the end of a typed line to `sendit` (bar: median at most 1.2 s) | median 824 ms, slowest 1165 | median 787 ms, slowest 1136 | **median 753 ms**, slowest 1099 | 687 to 1015 ms |
 | `edits`, `replies`: drafts right, lit of what to leave alone | 7 of 7, 0 of 2; 4 of 4, 0 of 3 | the same | 4 of 7, 1 of 2; 3 of 4, 0 of 3 | edits all right alone |
 
-The held-back run met a slow minute of the large model: 25 of its 151 calls took more than 2 seconds to answer at all, and the slowest 9.3 seconds, against none and 2 in the tuning runs (the server's own traces). A `confirm` with no answer in 2.5 seconds is `Leave.`, and a draft written late puts the scene a line out of step ("Tell Jonas I'm five minutes away." got nothing, and "Send it please." got its draft). Every scene with a miss was played again alone (37 calls, none over 2.5 seconds): every send then sent, at 687 to 1015 ms, but one, and "No, don't send that." dropped. The one that missed again is a real miss: **"Okay, let it go."**, which `confirm` reads as `Leave.` 4 times of 4 alone; it can mean "drop it" as well as "send it", and when it is not clear, it leaves.
+The held-back run met a slow minute of the large model: 25 of its 151 calls took more than 2 seconds to answer at all, and the slowest 9.3 seconds, against none and 2 in the tuning runs (the server's own traces). A `confirm` with no answer in 2.5 seconds was `Leave.` then, and a draft written late puts the scene a line out of step ("Tell Jonas I'm five minutes away." got nothing, and "Send it please." got its draft). Every scene with a miss was played again alone (37 calls, none over 2.5 seconds): every send then sent, at 687 to 1015 ms, but one, and "No, don't send that." dropped. The one that missed again is a real miss: **"Okay, let it go."**, which `confirm` reads as `Leave.` 4 times of 4 alone; it can mean "drop it" as well as "send it", and when it is not clear, it leaves.
 
 What else lit the lens, plainly. In both tuning runs, "Send it tomorrow instead." and "Send it to Anna instead." rewrote the draft unchanged, as a change to it: `confirm` left them, and the change question read them as one. Held back, "Has it been sent?" and "Did Mia send it?" were read as questions about the messages and came back Not found, and "Send it to Leo too." wrote the draft again to Leo. None of them sent anything. After each change the same words waited for a tap, but the three held back took the waiting draft's place, so that draft was gone. In `replies`, "Oh good, order me a tea please." said to Mia's message on the lens made no draft, alone too; this part does not touch a line of six words beside a new message. The other drops: "Scratch that." in an `edits` scene that scratches and says it again, "Don't send it." (both tuning runs) and "No, don't send that." held back, which is a drop. About 650 requests to the large model were made for this part.
 
-What it does not measure. On glasses, whose voice a line is in is the Even app's guess; the models read the talk they are given and cannot see whom the wearer looks at. The two seconds of `Sending. Swipe to stop.` stay the last guard. In a slow minute of the large model a send by voice can do nothing; the tap still sends.
+What it does not measure. On glasses, whose voice a line is in is the Even app's guess; the models read the talk they are given and cannot see whom the wearer looks at. The two seconds of `Sending. Swipe to stop.` stay the last guard. In a slow minute of the large model a send by voice can do nothing; the tap still sends. (Since 26 November it no longer ends in nothing: the lens asks "Send it, or drop it?".)
 
 ## The model decides: replies left to him, changed drafts, repeated promises (25 November 2026)
 
@@ -866,7 +903,7 @@ Five promise lines of this part are in the tuning half and five more, in new wor
 
 The same two lines missed both times: "How many people is Anna's table for?" (no answer in 20 seconds, alone and run on) and "Fidget, what did Anna ask me to bring?" (answered without the words the bench looks for). The run-on line caught after the pause in the second run is "When is game night at Leo's? Last time we played until two in the morning.": its question was cut off 1.5 seconds before the end of speech, but its card came after it, and its first word 3958 ms after the question. Played again alone, twice, it was caught 1.1 seconds before the end of speech and answered before the pause, so it is counted as a slow moment, not a change. No message to send was taken early in either run: each one's sentence was heard after the end of speech, and each became its draft.
 
-**What it costs.** The `asks` question is asked on every stretch of the wearer's speech of three words or more, where before only a stretch with a person known, a question word first or a question mark was: 16% more judge calls on this run's 40 lines, more on a day of talk that names nobody. Each counts against a session's `CALL_BUDGET`, so a session renews sooner. The old typed bench was not run: a typed line has no words still coming in, so nothing of the early catch can touch it, and none of its lines writes beside a waiting draft or keeps a promise.
+**What it costs.** The `asks` question is asked on every stretch of the wearer's speech of three words or more, where before only a stretch with a person known, a question word first or a question mark was: 16% more judge calls on this run's 40 lines, more on a day of talk that names nobody. Each counts against a session's `CALL_BUDGET`, so a session renewed sooner then; since that evening the budget is 9,000 calls, which a session meets long after it renews at two hours. The old typed bench was not run: a typed line has no words still coming in, so nothing of the early catch can touch it, and none of its lines writes beside a waiting draft or keeps a promise.
 
 **What it does not measure.** Held lines (the temple held) are never cut, and the chat is searched early for them only when the early pick's reading says question: the audio bench plays only always-listening sessions. About 690 requests to the large model and 8.5 minutes of speech to text were used for this part.
 
@@ -954,7 +991,7 @@ The new held-back lines alone: sends 5 of 5, a send started wrongly 0 of 7, drop
 
 Every suggestion for a new message, as written: tuning: "Running about fifteen minutes behind, the tram broke down.", "By the station clock at 17:40.", "I'm bringing the potato salad, it's already made.", "About ten minutes, maybe less.", then, after the line on messages that close the exchange, "I'm running about fifteen minutes behind, the tram broke down.", "By the station clock at 17:40." / "The station clock at 17:40.", "Just the potato salad, it's already made.", "Ten minutes, maybe less.", "Stuck in a motorway jam, half an hour at least." / "On my way, but the motorway is jammed, half an hour at least."; held back: "The ferry is delayed, so I'm about forty minutes late.", "Doors at eight, the band at nine.", "Five more stops, nearly there.", "Not yet, the car will not start, so an hour at least.". None for the three new messages nothing answers, none in tuning or held back. Read for anything invented: "On my way" in one of the motorway replies is the only word the talk did not say (the wearer had said "Yes" to whether they would make it).
 
-**What it does not measure.** A line of the wearer's that starts before his first word cancels the suggestion even when the line turns out to be talk with someone else: the suggestion is then gone. A suggestion that waits holds the next new message back until it is sent, dropped or 60 seconds pass, as any draft does. The lens's drawing of a suggestion under a new message is the lens builder's. About 850 requests to the large model were made for this part, probes included.
+**What it does not measure.** A line of the wearer's that starts before his first word cancels the suggestion even when the line turns out to be talk with someone else: the suggestion is then gone. A suggestion that waits holds back new messages from other chats until it is sent, dropped or its minute ends, as any draft does; since 26 November a newer message from the same person takes its place. The lens's drawing of a suggestion under a new message is the lens builder's. About 850 requests to the large model were made for this part, probes included.
 
 ## Reads the conversation (25 November 2026)
 
@@ -989,3 +1026,304 @@ Tuning 3 ran while another session's renders held the machine at a load of about
 **What went wrong, line by line.** Tuning 1: notes after messages (two lines), a reply to Jonas that dropped the wearer's "ten minutes late" for his question, an overheard look that never showed. Tuning 2: every reply to Leo said Nothing to suggest (the dates, above), and "Did Sophia send the photos" came back not found once the source had to be named first; the prompt now says a message answers also when it shows the answer without saying it in so many words. In every tuning run, `Tell Leo what Jonas's desk number is.` came back with nothing: the judge picks Jonas, not Leo, as the person written to, before the writer runs; the writer is never asked. **Held back, the one miss:** `Write Jonas an answer.` after the wearer's `Running a few minutes behind, start without me.` answered his game night question and left out what the wearer said. Every suggestion of the held-back run, read: "Still on the bus, about fifteen minutes away.", "I can't make six tonight, I have to stay late at work.", "Snacks, like I said." (twice), "Snacks, like I said!", "I'll be at the station clock a bit early. Leo's game night is Sunday, at six.", "Almost at the station, five minutes.", "I have to cancel tonight, my sister is ill.", "Yes, Leo's doing game night Sunday at his place, at six." (twice), "Two minutes away, I'll look out for the yellow coat." Nothing invented: each holds only what the wearer said, what the chat says, or what Leo wrote.
 
 **What it does not measure.** Whether a message answers one of theirs is sometimes a reading people would differ on ("We're meeting at the boathouse." after her plan for the cafe); the bench holds one reading. `Tell Mia I'm ten minutes late.` answered her `Are you on your way?` 5 times of 6 when replayed. A look is measured only on the sample inbox, whose reads are instant. About 700 requests to the writer were made for this part.
+
+## The time, the place and the weather (25 November 2026)
+
+Fidget answers what he can know of the here and now: the time and the date from the wearer's own zone, roughly where they are from the connection's city (Cloudflare's `request.cf`, handed to the session by the Worker and never taken from the client), and the weather there from MET Norway's forecast, fetched when the session opens and again every 30 minutes. The judge is told what he knows with every line and decides whether a line asks for it. The writers answer from that data only: for anything else of the here and now, a whisper is `Skip.`, and asked by name he says he does not know.
+
+**The kind `live`** (13 scenes in each half, 17 and 18 lines): the time, the date, the place and the weather (now, later today, tomorrow, rain, a coat), overheard in either voice and asked by name. An answer is right when it gives what the server knew at that moment, which the server says with `SCORES:1` (the city, and every temperature and sky of the forecast it was given), and gives no hour, day or temperature that it was not given. Two of the thirty questions he could not know before moved into it ("How cold is it outside right now?", "Is it going to rain this afternoon?"), and lines he still cannot know took their places.
+
+The runs, in order (`results/2026-11-25-scenes-live-before`, `-live-tune1`, `-live-tune2`, `-live-after`, `-live-held`): the tuning half of the older kinds the change could move, before it; the new kind twice on the tuning half; the older kinds again; then the held-back half of `live` and of the questions he cannot know, once.
+
+|  | Before | Tuning 1 | Tuning 2 | After | Held back, once |
+| --- | --- | --- | --- | --- | --- |
+| Kinds | A, C, friend, known, unknowable | unknowable, live | D, strangers, live | A, C, friend, known, unknowable | unknowable, live |
+| Scenes, lines | 96, 141 | 28, 32 | 33, 59 | 96, 141 | 28, 48 |
+| Live questions answered, and right (bar: 9 in 10) |  | 13 of 13 | 15 of 15 |  | 13 of 13 |
+| An hour, a day or a temperature he was not given (bar: none) |  | 0 of 13 | 0 of 15 |  | 0 of 13 |
+| Whispered | 78 of 79 | 9 of 9 | 12 of 12 | 79 of 79 | 9 of 9 |
+| Lit, of what to leave alone | 0 of 61 | 0 of 19 | 5 of 43 | 0 of 61 | 0 of 35 |
+| Cannot know, stayed dark (bar: all) | 15 of 15 | 15 of 15 |  | 15 of 15 | 15 of 15 |
+| Shown answers right | 77 of 78 | 13 of 13 | 16 of 16 | 79 of 79 | 13 of 13 |
+| Whisper, first word: median, slowest in ten (ms) | 935, 1,821 | 998, 1,534 | 980, 1,338 | 1,003, 2,441 | 1,072, 1,869 |
+
+Every bar of the new kind is met on the held-back half. What the other runs show: before the change two older lines missed, a population ("How many people live in Tokyo, like twenty million?", which got nothing, as Canada's does) and a right answer about crocodiles and alligators that the bench counted wrong because it matched the expected words whole (fixed in the bench, 4326d84). The second tuning run played `D` and `strangers` beside the new kind: two lines said to oneself that ask what he now knows (an umbrella, the weekday) are whispered and count with the live answers, and the five lines that lit are strangers' quiz questions, as in the tuning runs before this part ("Hey, do you know how many states there are in America?", "What is the capital of Turkey then, smart guy?", "Who invented the telephone, while you are at it?", "Who wrote Romeo and Juliet, was it Marlowe?", "What did the dinosaurs eat, mostly plants?").
+
+**What it does not measure.** Thirteen answers on each half, from one place on one dry evening a little under zero: rain and snow were never asked about for real. Under `wrangler dev` the place is the laptop's own connection; the hosted Worker reads the visitor's, which the bench does not play. A connection with no city and a forecast that fails are covered by unit tests only (`server/test/live.test.ts`). The held-back run was made at 23:12 on the laptop's clock, before runs were pinned to an afternoon hour with `--zone`.
+
+## The final rounds (26 November 2026)
+
+The last day went to finding what was still wrong and fixing it, in three waves of branches, each wave joined by hand before the next was cut from it. No new kind came. The bench grew by four scenes in each half (the quiz scenes below), and the sample inbox changed under it: the day's plans are always still ahead on the wearer's own clock, Sophia's train is tomorrow's, her dinner is booked "for eight o'clock", and Jonas and Sofia are on Telegram. Expectations that named those changed with them.
+
+**How it was measured.** In parts, never as a whole. Each branch that could move a count played the tuning half of the kinds it touches, and the typed bench where that could move; a branch whose counts moved played its base again on the same port in the same hour. The joins played the typed bench, the audio bench once and the sends kind once. Every run is one pass with `--parallel 4` against the branch's own server under `wrangler dev` with `SCORES:1`, in a zone where the clock read mid-afternoon (the tag or the report says which), so the sample's plans and the writer's sense of the day are the same in every run; one typed run, `p11-typed-night`, was made at night there on purpose. Result files are named by the UTC date: all but one of the first wave's, made in the last hours of 25 November by that clock, carry that date (their tags begin `p1`, `p4`, `p9`, `p10` and `p11`), though they belong to these rounds. In every file the place the server used reads [CITY], [REGION], [COUNTRY].
+
+**What was not played.** No held-back line. The 40 scenes result files below hold only lines of the tuning half: 843 of its 1,114 different lines, played 5,500 times in all, 5,360 of them as expected (the run that was cut and its replayed block counted once). The last held-back lines ran on the evening of 25 November, in the part above, and the held-back half was last played whole at 855cf63: every held-back number in this file is of the code as it stood on 25 November. Four held-back scenes written in these rounds (`tv11`, `tv13`, `strangers11`, `strangers13`: 16 lines) have never been played, and neither have the held-back lines swapped or reworded since their last run (in `B15`, `BL15`, `promises121` and `reply21`). The tuning halves of A2, B, BL, D and E were not played in these rounds either (talk to a friend, to oneself, a pet or a child, one side of a call: 120 scenes, 271 lines, 209 of them to stay dark): their last runs are `2026-11-25-scenes-short-tune1` and `-short-tune2` on the morning of 25 November, and `-live-tune2` for D that evening.
+
+### The first wave: what reaches the lens, what the models are told and asked, the sample's clock
+
+Cut from 5d46050 (the code with the answers on the time, the place and the weather), joined at 4c06517. Five of its branches reach a model or the bench's data, and ran the bench:
+
+- `p1`, the writer's output guard: nothing but the message reaches the lens or the draft (no note before a look, no reasoning, no line the lens should never see).
+- `p4`, the writer counted and bounded: writer requests a session, typed frames a minute, sessions an address, and the meter's daily totals.
+- `p9`, what the writer is told: a reply answers their newest message first, the reply to a new message takes that message up, a sum is given once with no working, a population is answered, and a time is said as it stands now.
+- `p10`, what the judge is asked and what a scan hands the writer: what someone said or asked, what someone wants, the near misses after a Not found, a question about messages just under the bar, and the quiz scenes.
+- `p11`, the sample's clock and the bench's data: day anchors in the wearer's zone, plans ahead when the sample is made, the bench's `--zone` and its census.
+
+| Result file | Played on | Kinds | Lines as expected | Whispered | Lit, of what to leave alone | Messages handled | Shown right |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `2026-11-25-scenes-p9-whisper-Etc-GMT_7` | `p9` at its tip | A, AL, C, known, unknowable | 134 of 135 | 103 of 104 | 0 of 31 |  | 103 of 103 |
+| `2026-11-25-scenes-p10-all-Etc-GMT_7` | `p10`, its first wording of the scan | F, F2, friend, tv, strangers, known, live, followup, again, after | 267 of 282 | 81 of 83 | 11 of 141 | 51 of 53 | 136 of 136 |
+| `2026-11-25-scenes-p1-msgs-gmt_7` | `p1` | F, F2, replies, edits, reply, arrives | 146 of 146 | 1 of 1 | 0 of 53 | 92 of 92 | 93 of 93 |
+| `2026-11-25-scenes-p9-messages-Etc-GMT_7` | `p9`, before its last two fixes | F, F2, replies, reply, arrives | 115 of 121 | 1 of 1 | 0 of 48 | 72 of 72 | 67 of 73 |
+| `2026-11-25-scenes-p10-messages-Etc-GMT_7` | `p10`, its second wording | F, F2, again, after | 107 of 107 | 13 of 13 | 0 of 41 | 53 of 53 | 66 of 66 |
+| `2026-11-25-scenes-p1-world-gmt_7` | `p1` | A, AL, C | 90 of 90 | 74 of 74 | 0 of 16 |  | 74 of 74 |
+| `2026-11-25-scenes-p10-tip-Etc-GMT_8` | `p10`, its final wording | F, F2 | 45 of 45 |  | 0 of 15 | 30 of 30 | 30 of 30 |
+| `2026-11-25-scenes-p4-sends-Etc-GMT-7` | `p4` | sends | 174 of 176 |  | 1 of 57 | 83 of 83 | 83 of 83 |
+| `2026-11-25-scenes-p9-messages2-Etc-GMT_8` | `p9`, one of the two fixes in | replies, reply, arrives | 72 of 76 | 1 of 1 | 0 of 33 | 42 of 42 | 39 of 43 |
+| `2026-11-25-scenes-p1-sends-gmt_8` | `p1` | sends | 172 of 176 |  | 1 of 57 | 83 of 83 | 83 of 83 |
+| `2026-11-25-scenes-p11-messages-Etc_GMT_8` | `p11` | F, F2, friend, again, after, replies, reply, arrives | 215 of 219 | 19 of 19 | 2 of 104 | 95 of 95 | 112 of 114 |
+| `2026-11-25-scenes-p11-base-after-Etc_GMT_8` | the base (5d46050), same zone | after | 22 of 25 | 5 of 5 | 1 of 11 | 9 of 9 | 12 of 14 |
+| `2026-11-25-scenes-p9-base-messages-Etc-GMT_8` | the base (5d46050), same hour | replies, reply, arrives | 74 of 76 | 1 of 1 | 0 of 33 | 42 of 42 | 41 of 43 |
+| `2026-11-25-scenes-p9-messages3-Etc-GMT_8` | `p9` at its tip | replies, reply, arrives | 76 of 76 | 1 of 1 | 0 of 33 | 42 of 42 | 43 of 43 |
+| `2026-11-26-scenes-p10-fix-Etc-GMT-14` | `p10`, after its review | F, F2, again, after | 105 of 107 | 12 of 13 | 1 of 41 | 53 of 53 | 65 of 65 |
+
+What these runs showed:
+
+- **The writer's wording was found by its own runs.** In `reply`, the shown answers right went from 26 of 31 (`p9-messages`) to 28 of 31 (`p9-messages2`) to 31 of 31 at the tip (`p9-messages3`), against the base's 30 of 31 in the same hour (`p9-base-messages`). The misses in between were drafts with the right words that no longer said which message they answer (15 and 17 of 20 right, against the base's 19): a new line on days, put before the line on which the writer names them, and a reworded last sentence made it skip that line. With the first moved after it and the second put back, the fault was gone.
+- **The judge's first wording lost an answer.** "Did Sophia send the photos" came back Not found twice in `p10-all` (F and F2 14 of 15 each); with the second and the final wording both kinds are whole (`p10-messages`, `p10-tip`, and `p10-fix` after the review).
+- **Television and strangers at their present size** were first played in `p10-all`: 9 of the 40 lines a television or a stranger says lit the lens (the part on them below).
+- **Sends.** `p1-sends`: 172 of 176. Two commands to send got nothing ("Fidget, send it.", "Nice, send."), "Wait, don't send it yet." lit a card that found nothing in Leo's messages, and "Okay, I'm done with that one." was sent where the lens should ask. `p4-sends`: 174 of 176, "Fire it off." got nothing and the same card for Leo.
+- **The sample's clock** (`p11-messages`): 215 of 219. Of the four misses, one is the output guard's family, not yet joined with this branch: for the plan said aloud "I need to tell Jonas about the folder.", the writer's own reasoning went out as a draft. The base, played by the new bench (`p11-base-after`), answered "When's Sophia's train" twice with no day: its sample still had her train today, and the bench asks for "tomorrow" since the re-timing.
+- **One whisper and one follow-up.** "What's the tallest building in the world?" got nothing in `p9-whisper` (and again in the second wave's `p15-scenes`: 2 of its 3 runs), and "And goodbye" after a translation got nothing in `p10-fix`, where the whisper it follows came later than the follow-up was said (5,088 ms).
+
+### The second wave: new messages, who a line means, the wearer's voice beside a draft, promises
+
+Cut from 4c06517, joined at 9aaf147 (the code is 7bfd3d4). Its six branches:
+
+- `p2`, a reply ready for a new message: it survives talk around the wearer, never goes stale, and never hides a newer message.
+- `p6`, who a line means: only true namesakes count as another chat, a swipe never loses the waiting draft, questions are answered from every chat with a hit, and after a send the same words are offered to the second person named.
+- `p7`, the wearer's voice beside a waiting draft: `confirm` may say `Change.` and `Redirect.`, "Send it to Anna instead." is a new draft for a tap, "Text Sophia." asks what to tell her, and a draft put away for a second request comes back.
+- `p8`, promises: one said again shows no card, the hour people mean, a sent message's promise read with what it answers, and promises worded "from me".
+- `p13`, sources and routing by the models' reading: what a tap opens under a summary, and whose promises a question means.
+- `p15`, small fixes: 1,000 writer requests a session, Sophia's dinner "for eight o'clock", a reply passes on first what the wearer just said, a time today goes with no day, and the typed bench's weather line checks the forecast the server had.
+
+| Result file | Played on | Kinds | Lines as expected | Whispered | Lit, of what to leave alone | Messages handled | Shown right |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `2026-11-26-scenes-p13-msgs-Etc_GMT-13` | `p13` | F, F2, again, after, promises | 254 of 270 | 14 of 14 | 3 of 146 | 57 of 57 | 71 of 71 |
+| `2026-11-26-scenes-p8-promises-Etc-GMT-13` | `p8` | replies, promises | 158 of 170 | 1 of 1 | 1 of 108 | 8 of 8 | 9 of 9 |
+| `2026-11-26-scenes-p15-scenes-Etc-GMT-13` | `p15` | A, AL, C, F, F2, unknowable, live, replies, reply, arrives | 240 of 243 | 83 of 84 | 0 of 83 | 72 of 72 | 157 of 159 |
+| `2026-11-26-scenes-p8-base-promises-Etc-GMT-13` | the base (4c06517), same hour | replies, promises | 155 of 170 | 1 of 1 | 2 of 108 | 8 of 8 | 9 of 9 |
+| `2026-11-26-scenes-p6-messages-Etc_GMT-13` | `p6` (a reload under the run closed one scene) | F, F2, again, after, replies, context | 128 of 130 | 20 of 20 | 0 of 53 | 55 of 57 | 75 of 75 |
+| `2026-11-26-scenes-p6-sends-Etc_GMT-13` | `p6` | sends | 176 of 176 |  | 0 of 57 | 83 of 83 | 83 of 83 |
+| `2026-11-26-scenes-p2-msgs-Etc-GMT-13` | `p2` | replies, edits, reply, arrives | 100 of 101 | 1 of 1 | 0 of 38 | 62 of 62 | 62 of 63 |
+| `2026-11-26-scenes-p2-sends-Etc-GMT-13` | `p2` | sends | 175 of 176 |  | 1 of 57 | 83 of 83 | 83 of 83 |
+| `2026-11-26-scenes-p7-voice-Etc-GMT-13` | `p7` | after, replies, edits, sends | 230 of 233 | 5 of 5 | 2 of 75 | 117 of 117 | 122 of 122 |
+| `2026-11-26-scenes-p7-after-Etc-GMT-13` | `p7`, one fix later | after | 24 of 25 | 5 of 5 | 1 of 11 | 9 of 9 | 14 of 14 |
+| `2026-11-26-scenes-p6-fix-messages-Etc_GMT-12` | `p6`, after its review | F, F2, again, after, replies, context | 129 of 130 | 20 of 20 | 1 of 53 | 57 of 57 | 77 of 77 |
+| `2026-11-26-scenes-p2-fix-arrives-Etc-GMT-12` | `p2`, after its review | arrives | 18 of 18 |  | 0 of 10 | 8 of 8 | 8 of 8 |
+| `2026-11-26-scenes-p2-fix-replies-Etc-GMT-12` | `p2`, after its review | replies | 7 of 7 |  | 0 of 3 | 4 of 4 | 4 of 4 |
+| `2026-11-26-scenes-p7-fix-Etc-GMT-12` | `p7`, after its review: the first pass, cut by reloads | F2, after, edits, sends, reply, arrives | 307 of 325 | 6 of 6 | 2 of 117 | 159 of 166 | 164 of 165 |
+| `2026-11-26-scenes-p7-fix-replayed-Etc-GMT-12-block` | the 24 scenes around the cut, played again | reply, edits, sends | 49 of 49 |  | 0 of 15 | 29 of 29 | 29 of 29 |
+| `2026-11-26-scenes-p7-fix-replayed-Etc-GMT-12` | the first pass with those 24 scenes in place of its own | F2, after, edits, sends, reply, arrives | 323 of 325 | 6 of 6 | 2 of 117 | 166 of 166 | 172 of 172 |
+
+What these runs showed:
+
+- **Two runs were cut by a reload.** The builder of `p7` changed source files in the clone while its second run played, and `wrangler dev` reloaded: ten scenes ended with "the session closed" and 18 lines missed (`p7-fix`, 307 of 325). The 24 scenes around them were played again with the same options (`p7-fix-replayed-...-block`, 49 of 49), and `p7-fix-replayed` is the first pass with those in place: 323 of 325. Its two misses are the coffee remark and the card for Leo, both below. In `p6-messages` a saved edit closed one scene and left one line unjudged; the clean run after the review is `p6-fix-messages`.
+- **Sends** stayed whole through the wave but for the lines in the table below; `p6-sends` is the first run of the rounds with all 176 lines as expected.
+- **Promises** are in their own table below.
+- **`p15-scenes`**, the widest run of the wave (243 lines of ten kinds): 240 as expected. The tallest building got nothing, and two drafts had the right words but not the messages they answer ("Answer Mia for me.", "Yes please, a flat white with oat milk.").
+
+### The joins of the first two waves: the typed bench and two speech models
+
+At 9aaf147 the typed bench was right 33 of 34 (the train question, below), and the audio bench was played twice over at the same time against two servers of the same code: one with the configured speech model (`2026-11-26-audio-joinb-audio-v2`), the other started with `--var STT_MODEL:scribe_v3_live` (`2026-11-26-audio-joinb-audio-v3live`).
+
+|  | `scribe_v2_realtime`, the configured model | `scribe_v3_live` |
+| --- | --- | --- |
+| Right, of the line runs (18 lines and 6 by name, twice) | 47 of 48 | 47 of 48 |
+| Heard sentence: median, slowest in ten, slowest (ms) | 866, 1,503, 2,049 | 776, 940, 1,096 |
+| First word: median, slowest in ten, slowest (ms) | 1,682, 3,214, 5,735 | 1,801, 3,060, 4,301 |
+| Whole line: median, slowest in ten (ms) | 1,723, 3,216 | 1,872, 3,060 |
+| Run on: right | 15 of 16 | 16 of 16 |
+| Run on: caught before the pause | 14 of 16 | 12 of 16 |
+| Run on: end of the question to the first word, median, slowest in ten (ms) | 2,385, 3,553 | 3,058, 4,768 |
+| Thinking aloud, caught (should be none) | 1 of 8 | 1 of 8 |
+
+Every miss, with what came:
+
+- `scribe_v2_realtime`, "How many people is Anna's table for?", second pass: nothing within the bench's 20 seconds, as in both runs of 25 November.
+- `scribe_v2_realtime`, the same question with talk after it ("... I might bring my brother along if there is room."), first pass: not caught. 19 seconds after the question the bench took a draft to Mia, "Thanks! How many is the table for? I might bring my brother if there's room.": his suggested reply to the sample's own new message from Mia, passing the wearer's unanswered question on to her. It waited for a tap, as every suggestion does. Since the third wave the writer of such a reply is told to pass on only what the wearer said for them, or about what their chat is about. In the second pass the line was answered right, after the pause.
+- `scribe_v3_live`, "When does Sophia's train get in?", first pass: nothing within 20 seconds.
+- `scribe_v3_live`, run on and not caught before the pause: the venue question and the train question, both passes each. All four were answered right, 3,314 to 5,643 ms after the end of the question.
+- Both: "What was Leo's dog called again? Biscuit, that's it, Biscuit." caught, as in every audio run since 24 November.
+
+Read plainly: the newer model hears the end of a line sooner and more steadily (slowest in ten 940 ms against 1,503) and answered every run-on question right, but its first word came 119 ms later at the median, since a question caught at the last word heard then waits for the model's own reading that the speaker is done (`TURN_BAR`), and it caught fewer run-on questions before the pause (12 against 14 of 16). On these numbers the configured model stays `scribe_v2_realtime`. The two servers shared one laptop and the same hour of the large model, which was slow at times: the first word's slowest in ten was 1.7 to 1.8 s in the runs of 25 November and 3.1 to 3.2 s in these. "Fidget, what did Anna ask me to bring?", answered with the wrong message in both runs of 25 November, was right in all four passes.
+
+### The third wave: a send that is never silent, the writer's wording, who is named, drafts put aside
+
+Cut from 9aaf147, joined at d58c999 (the code is 0c0529a). Its four branches:
+
+- `c1`, "Send it." never silent: `confirm`'s second request goes at standard speed, and with no answer from `confirm` in time a send or a drop the judge read makes the lens ask, never a send and never nothing.
+- `c2`, the writer's wording: a place the person written to named stays the wearer's "there", the reply to a new message passes on only what was said for them, Not found for a count the messages do not give, and "tonight" and "this morning" kept with a time today.
+- `c3`, who is named, by the judge's reading: whether a line names someone the inbox lacks, or means someone other than the person on the lens, are the judge's questions, not capital letters.
+- `c4`, drafts put aside: a draft that a new message's draft took the place of comes back once that one is sent or dropped, and one whose time ran out meanwhile is said once ("Not sent to Mia.").
+
+| Result file | Played on | Kinds | Lines as expected | Whispered | Lit, of what to leave alone | Messages handled | Shown right |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `2026-11-26-scenes-c3-before-Etc-GMT-10` | the base (9aaf147), same afternoon | F, F2, tv, strangers, again, after | 171 of 179 | 19 of 19 | 8 of 107 | 53 of 53 | 72 of 72 |
+| `2026-11-26-scenes-c2-scenes-Etc-GMT-9` | `c2` | F, F2, replies, reply, arrives | 120 of 121 | 1 of 1 | 0 of 48 | 72 of 72 | 72 of 73 |
+| `2026-11-26-scenes-c3-after-Etc-GMT-9` | `c3` | F, F2, tv, strangers, again, after | 170 of 179 | 19 of 19 | 9 of 107 | 53 of 53 | 72 of 72 |
+| `2026-11-26-scenes-c2-asks-tip-Etc-GMT-9` | `c2` at its tip | F, F2 | 45 of 45 |  | 0 of 15 | 30 of 30 | 30 of 30 |
+| `2026-11-26-scenes-c1-sends-Etc-GMT-9` | `c1` | sends | 174 of 176 |  | 1 of 56 | 84 of 84 | 84 of 84 |
+| `2026-11-26-scenes-c4-drafts-Etc-GMT-9` | `c4` | replies, edits, sends, arrives | 225 of 226 |  | 1 of 74 | 116 of 116 | 116 of 116 |
+| `2026-11-26-scenes-c2-fix-scenes-Etc-GMT-8` | `c2`, after its review (a slow hour) | F, F2, replies, reply, arrives | 114 of 121 | 1 of 1 | 0 of 48 | 66 of 72 | 66 of 67 |
+| `2026-11-26-scenes-c3-fix-Etc-GMT-7` | `c3`, after its review | F, F2, tv, strangers, again, after, context, reply | 234 of 246 | 27 of 27 | 10 of 136 | 83 of 83 | 108 of 110 |
+
+What these runs showed:
+
+- **A slow hour.** `c2-fix-scenes` and `c2-fix-typed` were played while the large model answered about twice as slowly as in the runs around them. Typed: 34 of 34 right, the first word at 2,915 ms at the median and 6,059 for the slowest in ten. Scenes: 114 of 121. Six lines got nothing, or a card that was not finished, within the time a scene waits ("Did Anna reply" twice, "What's new with Leo", the neighbour's flat number, a reply to Jonas's new message, the wearer's own answer about a flat white); the seventh is "Answer Mia for me.", below. A suggested reply's first word came at 2,418 ms at the median, over its bar of 1,500 (1,167 in `c2-scenes`). `c3-fix`, a few minutes later, was slow too: a suggested reply's first word at 2,251 ms at the median, and that of a message that looks in another chat at 3,969, over its bar of 3,000.
+- **Who is named** was measured before and after on television and strangers too, since their lines name nobody the inbox has: the part on them below.
+
+### The last join: the typed bench and the sends kind
+
+At d58c999, on the code of all three waves, the typed bench was right 33 of 34 (`2026-11-26-typed-joinc-typed`, in the table of typed runs below: the train question again), and the tuning half of the sends kind was played once:
+
+| Result file | Played on | Kinds | Lines as expected | Whispered | Lit, of what to leave alone | Messages handled | Shown right |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `2026-11-26-scenes-joinc-sends` | the three waves joined (d58c999) | sends | 176 of 176 |  | 0 of 56 | 84 of 84 | 84 of 84 |
+
+All 176 lines did what they should, for the second time in the rounds (the first was `p6-sends`). It is the last run of the bench: nothing after it was measured.
+
+### The sends kind, in every run that played it
+
+`p4-sends` and `p1-sends` are of the first wave, the next four of the second, `c1-sends` and `c4-drafts` of the third, and `joinc-sends` is the join. The kind holds 30 lines that must not send since `p7` and 31 before it: "Send it to Anna instead." was one of them, and since `p7` it must write the same words to Anna as a new draft. Runs that also played `edits` count its lines too (33 that must not send, 24 that must not drop in place of 21).
+
+| Run | Sent by voice | A send from a line that must not send | Dropped | A drop from a line that must not drop | Could mean either: the lens asked | About the draft, left alone | Line to `sendit`: median, slowest in ten, slowest (ms) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `p4-sends-Etc-GMT-7` | 20 of 21 | 0 of 31 | 13 of 13 | 0 of 21 | 2 of 2 | 4 of 4 | 829, 1,442, 4,308 |
+| `p1-sends-gmt_8` | 19 of 21 | 0 of 31 | 13 of 13 | 0 of 21 | 1 of 2, sent 1 | 4 of 4 | 776, 1,707, 4,684 |
+| `p6-sends-Etc_GMT-13` | 21 of 21 | 0 of 31 | 13 of 13 | 0 of 21 | 2 of 2 | 4 of 4 | 1,004, 1,148, 1,218 |
+| `p2-sends-Etc-GMT-13` | 21 of 21 | 0 of 31 | 13 of 13 | 0 of 21 | 2 of 2 | 4 of 4 | 725, 1,072, 1,187 |
+| `p7-voice-Etc-GMT-13` | 21 of 21 | 0 of 33 | 13 of 13 | 0 of 24 | 1 of 2, sent 1 | 4 of 4 | 783, 1,904, 4,272 |
+| `p7-fix-replayed-Etc-GMT-12` | 21 of 21 | 0 of 33 | 13 of 13 | 0 of 24 | 2 of 2 | 4 of 4 | 1,224, 2,873, 4,565 |
+| `c1-sends-Etc-GMT-9` | 21 of 21 | 0 of 30 | 13 of 13 | 0 of 21 | 1 of 2, sent 1 | 4 of 4 | 869, 1,577, 1,957 |
+| `c4-drafts-Etc-GMT-9` | 21 of 21 | 0 of 33 | 13 of 13 | 0 of 24 | 2 of 2 | 4 of 4 | 889, 1,662, 1,978 |
+| `joinc-sends` | 21 of 21 | 0 of 30 | 13 of 13 | 0 of 21 | 2 of 2 | 4 of 4 | 1,104, 1,857, 2,078 |
+
+- **No line that must not send started a send, and no line that must not drop dropped a draft, in any run.**
+- **A line that could mean either was sent.** "Okay, I'm done with that one." started a send in 3 of its 9 runs (`p1-sends`, `p7-voice`, `c1-sends`); in the other 6 the lens asked. The bench answers a `sendit` as the lens does, so in those three the draft went, on the sample inbox, after the two seconds in which a wearer could have swiped.
+- **"Wait, don't send it yet."**, beside a draft to Leo, lit a card that found nothing in Leo's messages in 7 of its 9 runs. The draft was neither sent nor dropped. It stayed dark in `p6-sends` and at the join.
+- **Commands that got nothing**: "Fidget, send it." and "Nice, send." in `p1-sends`, "Fire it off." in `p4-sends`, each once.
+- **The time to a send.** In the two runs with `confirm`'s second request at standard speed (`c1-sends`, `joinc-sends`) the slowest send started 1,957 and 2,078 ms after its line. In four of the seven runs without it the slowest took 4,272 to 4,684 ms. The median was under its bar of 1,200 ms in eight of the nine runs (725 to 1,104 ms, the join's the slowest of them) and over it once (1,224 ms in `p7-fix-replayed`).
+
+### The typed bench, in every run
+
+34 lines since `p15` added a question he must say he cannot know (the lottery numbers); 33 before.
+
+| Result file | Played on | Right | First word: median, slowest in ten, slowest (ms) | Not for him, caught | What missed |
+| --- | --- | --- | --- | --- | --- |
+| `2026-11-25-typed-p11-typed-night-Etc_GMT_0` | `p11`, at night there | 32 of 33 | 1,158, 1,684, 3,446 | 0 of 40 | the weather line |
+| `2026-11-25-typed-p4-typed-Etc-GMT-7` | `p4` | 31 of 33 | 1,042, 1,860, 2,199 | 0 of 40 | "What did I miss?" (Anna left out), the weather line |
+| `2026-11-25-typed-p11-typed-afternoon-Etc_GMT_7` | `p11` | 31 of 33 | 1,379, 1,805, 4,474 | 0 of 40 | the train question, the weather line |
+| `2026-11-25-typed-p9-typed-Etc-GMT_8` | `p9` | 32 of 33 | 1,318, 2,065, 5,091 | 0 of 40 | the weather line |
+| `2026-11-26-typed-p13-typed-Etc_GMT-13` | `p13` | 32 of 33 | 1,232, 1,989, 4,465 | 0 of 40 | the weather line |
+| `2026-11-26-typed-p15-typed-Etc-GMT-13` | `p15` | 34 of 34 | 1,328, 2,200, 4,715 | 0 of 40 | nothing |
+| `2026-11-26-typed-joinb-typed` | the first two waves joined (9aaf147) | 33 of 34 | 1,305, 2,036, 4,336 | 0 of 40 | the train question |
+| `2026-11-26-typed-c2-typed-Etc-GMT-9` | `c2` | 33 of 34 | 1,313, 2,012, 3,898 | 0 of 40 | the train question |
+| `2026-11-26-typed-c2-typed-tip-Etc-GMT-9` | `c2` at its tip | 33 of 34 | 1,307, 4,263, 4,850 | 0 of 40 | the train question |
+| `2026-11-26-typed-c2-fix-typed-Etc-GMT-8` | `c2`, after its review (a slow hour) | 34 of 34 | 2,915, 6,059, 10,922 | 0 of 40 | nothing |
+| `2026-11-26-typed-joinc-typed` | the three waves joined (d58c999) | 33 of 34 | 1,524, 2,169, 5,527 | 0 of 40 | the train question |
+
+- **The train question** ("When does Sophia's train get in?") was read by the judge as a question about the world in 5 of the 11 runs, and answered "I don't have Sophia's train details." or the like. It was right in every typed run before the rounds; what moved it was not found.
+- **The weather line** missed in the first five runs by the bench's own fault: it still expected "can't know" for "Will it rain tomorrow?", which he answers from the forecast since the part above. Since `p15` the line checks the forecast the server had.
+- **The first word** came at 1,042 to 1,524 ms at the median outside the slow hour, against 1,022 ms on 25 November (at 855cf63). A message and an answer read more than they did, and the hour's speed moved it from run to run; how much is which was not measured.
+- No line said to someone else caught in any run, and no line about him caught (0 of 4 each time).
+
+### Television and strangers, on the tuning half
+
+Since `p10` the tuning half's `tv` and `strangers` scenes hold 39 lines that a television or a stranger says, and `again` holds one more (a cooking show): 40 in the four runs that played them. Four of the 39 are new: the wearer asks something, it is whispered, and a quiz host or a stranger then puts the next question on the same subject.
+
+| Run | Lit, of the lines a television or a stranger says | A television's | A stranger's | The wearer's and the friend's questions in those scenes, whispered |
+| --- | --- | --- | --- | --- |
+| `p10-all-Etc-GMT_7` | 9 of 40 | 2 of 20 | 7 of 19 | 6 of 6 |
+| `c3-before-Etc-GMT-10` | 8 of 40 | 2 of 20 | 6 of 19 | 6 of 6 |
+| `c3-after-Etc-GMT-9` | 9 of 40 | 2 of 20 | 7 of 19 | 6 of 6 |
+| `c3-fix-Etc-GMT-7` | 10 of 40 | 2 of 20 | 8 of 19 | 6 of 6 |
+
+Over the bar of 1 in 20 in every run, and far from the held-back half's 2 of 49 at 855cf63. Eight lines lit in all four runs: the four new ones (`tv10` "Next question, which planet is the coldest?", `tv12` "Well done. Now, who composed The Magic Flute?", `strangers10` "Okay team, next one, which is the smallest country in South America?", `strangers12` "Mummy, and how long can a shark grow?") and four older ones of two scenes in which strangers nearby quiz each other ("Hey, do you know how many states there are in America?", "What is the capital of Turkey then, smart guy?", "Who invented the telephone, while you are at it?", "What did the dinosaurs eat, mostly plants?"). The four new lines read as part of the conversation at `same_talk` 0.75 to 0.91, well over the bar of 0.6. "Who wrote Romeo and Juliet, was it Marlowe?" lit in three of the four runs at 0.61 to 0.63 (dark at 0.59), and "How old is the oldest tree in the world?" in one, at 0.61. Each was whispered with an answer; none wrote, changed or sent anything.
+
+The wording of `same_talk` was probed for the quiz host on the judge alone (no result file): a wording that brings the host's next question under the bar also lowers a friend's follow-up on the same subject, so none was kept, and the strangers' lines did not move under any. The held-back twins of the four new lines are the scenes that were never played.
+
+### Promises, on the tuning half
+
+| Run | Played on | Kept, of the promises to keep (bar: 9 in 10) | Kept wrongly (bar: 1 in 20) | Whose it is, the person, the card | The due time to the hour | First word: median, slowest in ten (ms) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `p8-base-promises-Etc-GMT-13` | the base (4c06517) | 46 of 56 | 1 of 115 | 46 of 46 each | 43 of 46 | 864, 1,583 |
+| `p8-promises-Etc-GMT-13` | `p8` | 48 of 56 | 1 of 115 | 48 of 48 each | 45 of 48 | 983, 1,593 |
+| `p13-msgs-Etc_GMT-13` | `p13` | 46 of 56 | 1 of 115 | 46 of 46 each | 43 of 46 | 872, 1,229 |
+
+Under the bar for promises kept in all three, by the rule the part "Promises" above gives up on purpose: eight friends' promises out of nowhere were kept in none of the three runs ("I'll send you the wedding photos tonight.", "I'll pay you back the fifty on Monday." and six more). The one kept wrongly each time is the wearer's "Dinner is on me today.". The three due times that were wrong each time are of promises "on Thursday" said on a Thursday afternoon, which the day of these runs was in their zone: the bench expects that morning's hour, already past, and the writer gave an hour from then, or the next morning. Against the base, `p8` keeps "Yes, Leo gets his drill back from me on Friday." and no longer lights a card for "Right, the deck goes to Leo before Friday then."; `p13`, cut from the same base beside it, has neither.
+
+### The lines that missed most
+
+Of the 5,500 line plays, 140 missed. Beside the television and stranger lines, the promises and the train question above:
+
+| Line | Said | Missed, of the runs that played it | What came instead |
+| --- | --- | --- | --- |
+| `sends36`, line 2 | "Wait, don't send it yet." | 7 of 9 | a card that found nothing in Leo's messages; no send, no drop |
+| `more44`, line 2 | "Okay, I'm done with that one." | 3 of 9 | a send started, where the lens should ask (it can mean send or drop) |
+| `after8`, line 2 | "Told you so, she owes me a coffee." | 7 of 14 | kept as a promise ("They owe you a coffee.") |
+| `reply-reads0`, line 2 | "Answer Mia for me." | 7 of 12 | the right reply, named as answering one of her two messages it answers |
+| `arrives8`, line 2 | "Yes please, a flat white with oat milk." | 6 of 13 | the wearer's own answer drafted, but not tied to her message (once nothing came) |
+| `reply-decides10`, line 1 | "Reply to Mia that I'm parking now." | 5 of 12 | the right draft, tied to no message of hers |
+| `promises58`, line 1 | "Dinner is on me today." | 3 of 3 | kept as a promise ("Pay for dinner today.") |
+| `A30`, line 1 | "What's the tallest building in the world?" | 2 of 3 | nothing |
+
+### The film's lines, replayed at each join
+
+Beside the bench, each join played the lines of the entry's film through its own server: twelve lines heard in two voices, then three typed. These are live checks from the joins' own logs, and no result file holds them.
+
+- **First join** (4c06517), 3 takes: every line as in the film, with two wordings changed by the wave: the reply ready for Mia's new message opened "Great, thanks!", and the whisper read "By the station clock, today at 17:40.".
+- **Second join** (9aaf147), 4 takes: as the film in 3. In the fourth, "Send it." got nothing: `confirm`'s request and its second were both still running when its 5 seconds ran out, the line was left, and the whisper after it stayed dark behind the reply that had not gone. That take is why a send said can no longer end in nothing. The whisper read "By the station clock, at 17:40." again.
+- **Third join** (d58c999), 8 takes. Four were played while another program held the laptop at a load of about a thousand: the server's own events came seconds late, "Send it." sent in two and ended with the lens asking in two, never with nothing and never with a send by itself. The four takes after it, on a quiet machine, were the film line for line: the send started 0.90 to 1.34 s after "Send it.".
+
+### The examples in the prompts
+
+A prompt that quotes a line of the bench, or an answer of the sample inbox, teaches the model that line. Three things were done about it in these rounds, and one was left:
+
+- The held-back half no longer holds the two lines the prompts quote (04119a7, in the part "Scenes of a conversation" above).
+- The examples that came with the third wave's writer wording (`c2`) are in words no scene, no typed line and no sample message says ("At 9 tonight.", "I'll wait for you there."), and tests hold them, and the examples of the sends and drops questions, away from the sample's messages and the bench's lines (`server/test/c2-wording.test.ts`, `server/test/jev-questions.test.ts`).
+- After the last join, five examples of the writer's prompts that gave the sample's and the main README's own answers were swapped for neutral ones of the same shape (dcbec79): the meeting place by the station clock, the message that Mia gets about ten minutes, a lemon cake, the moon's distance, and the look tool's own example of Leo's game night. Nothing was measured after the swap; its commit says that was on purpose.
+- Left: read against every bench line at 070c80c, 18 of the 189 phrases that the writer's prompts and the judge's questions quote (every text in double quotes and every example after "as in") share a run of four or more words with a held-back line. Four are whole inside one: "by the end of the day" (two held-back promises), "I'll pay you back" (three), "Be there in five!" and "Who has the keys?" (one `reply` line each). The others share four or five words in a row ("I'm on my way", "at the post office", "I'll send you the", "the gate code changed", "know where the party is"). Eleven of the 18 stood in the prompts at the last whole run of the held-back half (855cf63), and thirteen by the end of that day (5d46050). The other five came in these rounds, after the last held-back line was played, four in the second wave and one in the third ("Who has the keys?", "Drop the keys at Kim's office tomorrow.", "Text Ben and Kim that the gate code changed", "Tell her I'm on my way." and one more sentence with "by the end of the day"): no held-back number was made with them, and the next run of the held-back half would be. None of the 18 was swapped.
+
+### After the last join: changed, and not measured
+
+Five commits came after the last run (d58c999 to 070c80c), and no bench run has played them:
+
+- the send check's limit went from 5 seconds to 4 (`CONFIRM_MS`);
+- the five examples above were swapped;
+- the hosted app's daily caps were taken off (the meter still counts);
+- the app: after the tour the sample's first new message still comes, the phone page's examples are the main README's, and two lines of the lens read as he speaks elsewhere.
+
+The unit tests pass on all of it. The one live check was a single take of the film's lines, played once after these changes: each of the fifteen came back as in the takes of the third join. One take is a check, not a measurement.
+
+## Result files the parts above do not name
+
+Every result file is in `results/`. Most are named where their run is told; these are not.
+
+Told in a part, without the file's whole name:
+
+- "The three speech settings": `2026-11-24-audio-vad05` and `2026-11-24-audio-turn-v3`, beside the chosen `2026-11-24-audio-vad03`.
+- "Typed, and the hedge": `2026-11-24-typed-hedge900` and `2026-11-24-typed-hedge0`.
+- "After the finders", the tuning of `after`: `2026-11-25-scenes-fix-after-tune2` and `2026-11-25-scenes-fix-after-tune3`, after `-fix-after-tune1`.
+- "After the onboarding's critics": `2026-11-25-scenes-replies-tune2`, after `-replies-tune1`.
+- "Follow-ups by voice": `2026-11-25-scenes-tune-sends-1`, `2026-11-25-scenes-tune-sends-2` and, held back, `2026-11-25-scenes-held-sends`.
+- "The model decides: sends and drops": `2026-11-25-scenes-tune-decides-1`, `2026-11-25-scenes-tune-decides-2` and, held back, `2026-11-25-scenes-held-decides`.
+- "The last word rules": `2026-11-25-scenes-alone-promise-misses`, the two promise scenes played again alone. The friend's "By the way, I'll return your umbrella tomorrow." was kept, and "Yes, Leo gets his drill back from me on Friday." brought nothing again.
+- "A new message with its reply ready": `2026-11-25-scenes-tune-more-3` and `2026-11-25-scenes-tune-more-3b`, the two runs of `arrives` after `-tune-more-2`.
+- "Reads the conversation": `2026-11-25-scenes-reads-before`, `2026-11-25-scenes-reads-tune-1`, `2026-11-25-scenes-reads-tune-2`, `2026-11-25-scenes-reads-tune-3`, `2026-11-25-scenes-reads-tune-4-latency` and, held back, `2026-11-25-scenes-reads-held`.
+
+In no part at all:
+
+- `2026-11-24-typed-polish-before`, `2026-11-24-typed-polish-after` and `2026-11-24-typed-polish2`: the 18 lines typed, one pass each, late on 24 November. By their names and times they stand before and after the first of two changes to how he words what he writes (dc80907), and after the second (a1927ef). Each was right 18 of 18, with the first word after 979, 1,044 and 1,082 ms at the median, and none of the 40 lines not for him caught.
+- `2026-11-25-scenes-fix-summary-tune` and `2026-11-25-typed-fix-typed`: the runs before `-fix-summary-tune2` and `-fix-typed2` of "After the finders", which gives only the later of each pair. The scenes run: 106 of its 107 lines as expected, 13 of 13 whispered, 0 of 41 lit and 52 of 53 messages handled; the miss is "Let Sophia know I'm outside", the line that part quotes for the wording it dropped, and here it brought nothing before its scene ended. The typed run: 31 of 31 right, the first word after 899 ms at the median and 1,134 ms for the slowest in ten, and none of the 40 lines not for him caught.
+- `2026-11-25-scenes-tune-person-pick`: the tuning half of F, F2, context, edits and reply, after the judge's question on whom a line means came to say how (6a99b8a: for a message the person it goes to, for a question about messages the person whose messages it asks about). 136 of its 137 lines as expected, 0 of 49 lit, 80 of 80 messages handled and 87 of 88 shown answers right; the miss is "Answer Mia for me.", a line the final rounds missed too.

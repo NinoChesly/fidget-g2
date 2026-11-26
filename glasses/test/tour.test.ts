@@ -22,7 +22,7 @@ const REPLY = { from: 'Mia', mine: false, at: '2026-11-25T10:00:00Z', text: 'Oka
 const TABLE = { from: 'Mia', mine: false, at: '2026-11-25T09:59:00Z', text: 'I got us the table by the window.' };
 const SETTLE = 400;   // a step that waits for its card to be whole looks again every 100 ms
 
-/** The app with a fake server behind its session, as main.ts puts it together: events and input reach the tour first. */
+/** The app with a fake server behind its session, as app.ts puts it together: events and input reach the tour first. */
 // deaf: the server leaves every overheard line dark, as it now and then does.
 function world(opts: { stored?: Record<string, string>; replies?: boolean; whispers?: boolean; holdSplash?: boolean; deaf?: boolean } = {}) {
   const clock = fakeClock(0);
