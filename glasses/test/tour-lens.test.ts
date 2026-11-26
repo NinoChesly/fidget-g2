@@ -42,7 +42,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 describe('the lens card on the phone', () => {
   it('has the sample inbox\'s people in its sample cards, as the design draws them', () => {
     expect(sampleCard('P1', NOW, 'always')).toEqual({ k: 'draft', id: 'sample', person: { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 }, text: 'Running ten minutes late, sorry!', state: 'waiting' });
-    expect(sampleCard('P2', NOW, 'always')).toMatchObject({ k: 'answer', person: { name: 'Sophia Lind', network: 'slack' }, text: 'They loved it. Stage on the east wall.' });
+    expect(sampleCard('P2', NOW, 'always')).toMatchObject({ k: 'answer', person: { name: 'Sophia Lind', network: 'telegram' }, text: 'They loved it. Stage on the east wall.' });
     expect(sampleCard('P3', NOW, 'always')).toEqual({ k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' });
     expect(sampleCard('P4', NOW, 'always')).toMatchObject({ k: 'tour', title: 'Fidget', lead: 'Listening.', hint: 'up: today  ·  tap: close' });
     expect(sampleCard('P4', NOW, 'hold')).toMatchObject({ lead: 'Hold to talk.' });

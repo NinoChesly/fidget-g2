@@ -128,7 +128,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
   },
   {
     name: 'Jonas Berg',
-    network: 'slack',
+    network: 'telegram',
     chat: 's_jonas',
     reply: 'Sounds good.',
     lines: [
@@ -168,7 +168,7 @@ export const SAMPLE_CHATS: readonly SampleChat[] = [
   },
   {
     name: 'Sofia Marin',
-    network: 'slack',
+    network: 'telegram',
     chat: 's_sofia',
     reply: 'Thanks.',
     lines: [
