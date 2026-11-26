@@ -1,14 +1,18 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { LOOK_TOOL, clean, systemFor, userFor, type WriteJob } from './prompts';
 
-/** skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no words to send, or a reply nothing to suggest. */
+/**
+ * skipped: a whisper's writer was not sure, or an overheard line asked nothing, and it said so with "Skip.". empty: a tell had no
+ * words to send, or a reply nothing to suggest; a reply to a new message nobody asked about, with no line naming what it answers,
+ * is none too.
+ */
 export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' | 'skipped' | 'empty' };
 
 /** A line the lens never sees, at the head of an answer: which of their messages a draft answers, what it took from a look, the message an answer came from. */
 export type HeadKey = 'answers' | 'uses' | 'from';
 
 export interface WriteHooks {
-  /** A head line, as soon as it is whole: its key and what follows the colon, as written. */
+  /** A head line, as soon as it is whole (from a request read whole, once it has ended): its key and what follows the colon, as written. */
   head?: (key: HeadKey, value: string) => void;
   /** The writer looks in another chat of the wearer's: what it found, as the tool's answer. Offered only to a message to send or a reply. */
   look?: (name: string, what: string) => Promise<string>;
@@ -16,7 +20,8 @@ export interface WriteHooks {
 
 export interface Writer { write(job: WriteJob, onWords: (soFar: string) => void, signal?: AbortSignal, hooks?: WriteHooks): Promise<WriteResult> }
 
-export interface StreamLike extends AsyncIterable<{ type: string; delta?: { type: string; text?: string }; content_block?: { type: string } }> {
+/** A stream's events: a block's start (text, thinking or a tool call), its deltas, and message_delta, whose delta has no type but the stop reason. */
+export interface StreamLike extends AsyncIterable<{ type: string; delta?: { type?: string; text?: string; stop_reason?: string | null }; content_block?: { type: string } }> {
   finalMessage(): Promise<{ stop_reason: string | null; content?: unknown[] }>;
 }
 
@@ -30,8 +35,8 @@ export function anthropicClient(apiKey: string): AnthropicLike {
   return {
     beta: {
       messages: {
-        // The SDK's stream() is generic over its params, and a message_delta event's delta has no `type`,
-        // so the real stream is adapted here; the writer checks `delta?.type` at run time.
+        // The SDK's stream() is generic over its params, so the real stream is adapted here; the writer checks
+        // `delta?.type` at run time.
         stream: (params, options) =>
           client.beta.messages.stream(params as unknown as Parameters<typeof client.beta.messages.stream>[0], options) as unknown as StreamLike,
       },
@@ -44,16 +49,33 @@ const FAILED: WriteResult = { ok: false, why: 'failed' };
 // A gist sits above a message: a longer one shows the message alone. A whisper that runs on is not one he is sure of.
 // A promise is never failed for its length (last-rules): the prompt asks for a short one, and pledges.ts fits a runaway to the wire.
 export const MAX_WORDS = { tell: 40, reply: 30, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20, promises: 40, nudge: 30, confirm: 3 } as const;
-const NOT_FOUND = 'not found.';
-const SKIP = 'skip.';
-const NOTHING_TO_SEND = 'nothing to send.';
-const NOTHING_TO_SUGGEST = 'nothing to suggest.';
 /** The kinds of job whose "Not found." means nothing was found. */
 const FINDS = new Set<WriteJob['kind']>(['ask', 'summary']);
 
 /** A job that may end in "Skip.": a whisper, a promise, or a line nobody spoke to him. */
 function skippable(job: WriteJob): boolean {
   return job.kind === 'whisper' || job.kind === 'pledge' || ('overheard' in job && job.overheard === true);
+}
+
+/** A reply the writer gives in place of an answer, on a line of its own: what it means, and the jobs it is asked of. */
+interface SetReply { text: string; why: 'notfound' | 'skipped' | 'empty'; asked: (job: WriteJob) => boolean }
+const SET_REPLIES: SetReply[] = [
+  { text: 'not found.', why: 'notfound', asked: (job) => FINDS.has(job.kind) },
+  { text: 'skip.', why: 'skipped', asked: skippable },
+  { text: 'nothing to send.', why: 'empty', asked: (job) => job.kind === 'tell' },
+  { text: 'nothing to suggest.', why: 'empty', asked: (job) => job.kind === 'reply' },
+];
+
+/** The set reply a whole line is, in any case, with or without its full stop. */
+function setIn(line: string, sets: SetReply[]): SetReply | undefined {
+  const l = clean(line).toLowerCase();
+  return l === '' ? undefined : sets.find((s) => l === s.text || l === s.text.slice(0, -1));
+}
+
+/** Whether a line still being written may yet become a set reply. */
+function maySet(line: string, sets: SetReply[]): boolean {
+  const l = clean(line).toLowerCase();
+  return sets.some((s) => s.text.startsWith(l));
 }
 
 /** The kinds whose shown text is one line: a promise (its two lines after it are never shown), and a message or reply (a note after it is never sent). */
@@ -83,45 +105,36 @@ function capped(job: WriteJob, text: string): string {
   return text;
 }
 
-/** A whisper or an answer about anything ends with a full stop: one that ends in a letter or a digit gets one. */
-function stopped(job: WriteJob, text: string): string {
-  return (job.kind === 'whisper' || job.kind === 'chat') && /[\p{L}\p{N}]$/u.test(text) ? `${text}.` : text;
-}
-
-// ---- an answer of his own that corrects itself ----
-
-/** His own answers: to a question about anything, a whisper, and a follow-up to either (which is one of the two). */
-const OWN = new Set<WriteJob['kind']>(['chat', 'whisper']);
-const OPENERS = ['wait', 'correction', 'sorry', 'actually', 'oops', 'let me'];
-const OPENS = new RegExp(`^(?:${OPENERS.join('|')})(?![\\p{L}])[\\s,:;.!-]*`, 'iu');
-/** What is left of a correcting sentence that only says it corrects: "fix typo", "let me check". */
-const ONLY_FIXING = /^(?:fix|fixing|typo|check|checking|correct|correcting|rephrase|again|one moment|i mean)\b/iu;
-
-function sentencesOf(text: string): string[] {
-  return text.trim().split(/(?<=[.!?])\s+/u).filter((x) => x !== '');
+/**
+ * For a capped kind, a text still being written up to its last clause end within the cap: all that capped() could keep of it, so
+ * the answer is never shorter than what the lens typed. whole: whether its last word is whole (more text came after it).
+ */
+function clauses(job: WriteJob, text: string, whole: boolean): string {
+  const cap = CAPPED[job.kind];
+  if (cap === undefined) return text;
+  const words = text.split(/\s+/).filter(Boolean);
+  for (let i = Math.min(cap, whole ? words.length : words.length - 1) - 1; i >= 0; i--) {
+    if (/[.;:!?]$/u.test(words[i])) return words.slice(0, i + 1).join(' ');
+  }
+  return '';
 }
 
 /**
- * Seen live: "14 June 1946. Wait, fix typo. 14 June 1946.". When a sentence after the first opens by correcting itself (Wait,
- * Correction, Sorry, Actually, Oops, Let me), only what follows it is kept. When nothing follows it, what it says after its
- * opening (after a colon, when it has one) is the answer, unless it only says it corrects: then the answer before it stands.
+ * What of a text still being written may be shown: nothing more once a whole line is a set reply, never a last line that may yet
+ * become one, and for a capped kind only whole clauses within the cap.
  */
-export function selfCorrected(text: string): string {
-  const sentences = sentencesOf(text);
-  const at = sentences.findLastIndex((x, i) => i > 0 && OPENS.test(x));
-  if (at < 0) return text;
-  if (at < sentences.length - 1) return sentences.slice(at + 1).join(' ');
-  let rest = sentences[at].replace(OPENS, '');
-  if (rest.includes(':')) rest = rest.slice(rest.lastIndexOf(':') + 1).trim();
-  if (rest === '' || ONLY_FIXING.test(rest)) return sentences.slice(0, at).join(' ');
-  return rest.charAt(0).toUpperCase() + rest.slice(1);
+function streamed(job: WriteJob, body: string, sets: SetReply[]): string {
+  const lines = body.split('\n');
+  const held = maySet(lines[lines.length - 1], sets);
+  if (held) lines.pop();
+  if (lines.some((l) => setIn(l, sets) !== undefined)) return '';
+  const kept = lines.join('\n');
+  return clauses(job, shownOf(job, kept), held || /\s$/u.test(kept));
 }
 
-/** Whether words still coming may be a correction of his own answer: a sentence after the first that opens with one, or may yet. */
-function mayCorrect(text: string): boolean {
-  const sentences = sentencesOf(text);
-  const last = sentences.at(-1)?.toLowerCase() ?? '';
-  return sentences.some((x, i) => i > 0 && OPENS.test(x)) || (sentences.length > 1 && OPENERS.some((o) => o.startsWith(last)));
+/** A whisper or an answer about anything ends with a full stop: one that ends in a letter or a digit gets one. */
+function stopped(job: WriteJob, text: string): string {
+  return (job.kind === 'whisper' || job.kind === 'chat') && /[\p{L}\p{N}]$/u.test(text) ? `${text}.` : text;
 }
 
 function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -153,12 +166,12 @@ function paramsFor(job: WriteJob, zone: string): Record<string, unknown> {
 
 type Outcome =
   | { kind: 'done'; text: string; stop: string | null; content: unknown[] }
-  | { kind: 'error' }
+  | { kind: 'error'; early?: true }   // early: the first request failed before it wrote, and not for a rate limit
   | { kind: 'lost' };   // another request wrote first, or everything was stopped
 
 // ---- the lines the lens never sees, and the looks ----
 
-/** The kinds whose answer starts with head lines: a message to send and a reply (answers, uses), an answer about one chat (from). */
+/** The kinds whose answer carries head lines: a message to send and a reply (answers, uses), an answer about one chat (from). */
 const HEADED = new Set<WriteJob['kind']>(['tell', 'reply', 'ask']);
 /** The kinds that may look in another chat. */
 const LOOKING = new Set<WriteJob['kind']>(['tell', 'reply']);
@@ -168,35 +181,74 @@ const HEAD_START = /^[ \t]*(answers|uses|from)[ \t]*:[ \t]*/i;
 /** What a head line holds: numbers (L2 for a look's), or none. */
 const HEAD_VALUE = /^(?:none|L?\d+(?:[ \t]*(?:,|and|&)?[ \t]*L?\d+)*)\.?/i;
 
+/** A writer's text read for its head lines. */
+interface Parsed {
+  heads: [HeadKey, string][];
+  /** The message: what follows the head lines, or, with nothing after them, what came before them. */
+  body: string;
+  /** Every line that is not a head line, with the words a head line runs on into after its value. */
+  lines: string[];
+  /** While the text still comes: a line that may yet be a head line, or words after a head value that may yet be a note. */
+  pending: boolean;
+}
+
+type Piece = { head: [HeadKey, string] } | { text: string; tail?: true };
+
+const textOf = (pieces: Piece[]): string[] => pieces.flatMap((p) => ('text' in p ? [p.text] : []));
+const blank = (lines: string[]): boolean => lines.every((l) => l.trim() === '');
+
 /**
- * The head lines at the start of a text, and the rest, which is what the lens shows. While the text is still coming (done false), a
- * start that may yet be a head line is pending, so nothing of it is shown. A head line that runs on into words on the same line
- * keeps only its numbers; the words after them are the message.
+ * Reads the head lines of a writer's text wherever they sit, one whole line each, and takes them out. A head line that runs on
+ * into words on the same line keeps only its numbers: the words are a note when the message follows on the next line, and the
+ * message when nothing does. The message is what follows the last head line, and text before it is a note; with nothing after
+ * the head lines, it is what came between them, else what came before the first (an answer written before its from: line).
+ * after: only what follows the head lines is ever the message. While the text is still coming (done false), its last line may
+ * still grow: one that may yet be a head line is pending, and nothing of it is read; only what follows the head lines is shown.
  */
-export function splitHead(text: string, done: boolean): { heads: [HeadKey, string][]; body: string; pending: boolean } {
+function parse(text: string, done: boolean, after = false): Parsed {
+  const all = text.split('\n');
+  const open = done ? null : all.pop()!;
   const heads: [HeadKey, string][] = [];
-  let rest = text.replace(/^\s+/u, '');
-  for (;;) {
-    const start = HEAD_START.exec(rest);
-    if (!start) break;
-    const after = rest.slice(start[0].length);
-    const end = after.indexOf('\n');
-    if (end < 0 && !done) return { heads, body: '', pending: true };
-    const line = end < 0 ? after : after.slice(0, end);
-    const value = HEAD_VALUE.exec(line.trim());
-    const key = start[1].toLowerCase() as HeadKey;
-    if (!value) {
-      heads.push([key, line.trim()]);
-      rest = end < 0 ? '' : after.slice(end + 1).replace(/^\s+/u, '');
+  const pieces: Piece[] = [];
+  for (const line of all) {
+    const start = HEAD_START.exec(line);
+    if (!start) {
+      pieces.push({ text: line });
       continue;
     }
-    heads.push([key, value[0]]);
-    const tail = line.trim().slice(value[0].length).trim();
-    rest = `${tail}${end < 0 ? '' : `${tail ? '\n' : ''}${after.slice(end + 1)}`}`.replace(/^\s+/u, '');
+    const rest = line.slice(start[0].length).trim();
+    const value = HEAD_VALUE.exec(rest);
+    const head: [HeadKey, string] = [start[1].toLowerCase() as HeadKey, value ? value[0] : rest];
+    heads.push(head);
+    pieces.push({ head });
+    const tail = value ? rest.slice(value[0].length).trim() : '';
+    if (tail) pieces.push({ text: tail, tail: true });
   }
-  const lower = rest.toLowerCase();
-  if (!done && !rest.includes('\n') && lower.length > 0 && HEAD_WORDS.some((w) => w.startsWith(lower))) return { heads, body: '', pending: true };
-  return { heads, body: rest, pending: false };
+  let pending = false;
+  if (open !== null) {
+    const lower = open.trimStart().toLowerCase();
+    if (HEAD_START.test(open) || (lower !== '' && HEAD_WORDS.some((w) => w.startsWith(lower)))) pending = true;
+    else pieces.push({ text: open });
+  }
+  const lines = textOf(pieces);
+  const at = pieces.flatMap((p, i) => ('head' in p ? [i] : []));
+  if (at.length === 0) return { heads, body: lines.join('\n'), lines, pending };
+  const first = at[0];
+  const last = at[at.length - 1];
+  const next = pieces[last + 1];
+  const tail = next && 'tail' in next ? next.text : null;
+  const below = textOf(pieces.slice(tail === null ? last + 1 : last + 2));
+  if (!blank(below)) return { heads, body: below.join('\n'), lines, pending };
+  if (tail !== null) return done ? { heads, body: tail, lines, pending } : { heads, body: '', lines, pending: true };
+  if (!done || after) return { heads, body: '', lines, pending };
+  const between = textOf(pieces.slice(first + 1, last));
+  return { heads, body: (blank(between) ? textOf(pieces.slice(0, first)) : between).join('\n'), lines, pending };
+}
+
+/** The head lines of a text, wherever they sit, and the message, which is what the lens shows; see parse(). */
+export function splitHead(text: string, done: boolean): { heads: [HeadKey, string][]; body: string; pending: boolean } {
+  const { heads, body, pending } = parse(text, done);
+  return { heads, body, pending };
 }
 
 /** The numbers a head line names: 7 and 9 for "answers: 7 9", 2 for "uses: L2"; none for "none" or anything unreadable. */
@@ -231,15 +283,17 @@ export function createWriter(opts: {
   const sleep = opts.sleep ?? defaultSleep;
 
   /**
-   * One request, hedged: a second one starts after hedgeMs of nothing, and whichever writes first is read. onText gets the winner's
-   * text as it grows. A request that only calls a tool (a look) wins at its call.
+   * One request, hedged: a second one starts after hedgeMs in which the first sent no event at all, or at once when the first
+   * fails before it writes (a rate limit aside, which it retries itself), and whichever writes first is read. onText gets the
+   * winner's text as it grows. A request that only calls a tool (a look) wins at its call.
    */
   const hedged = (first: Record<string, unknown>, onText: (text: string) => void, signal?: AbortSignal): Promise<Outcome> => new Promise<Outcome>((resolve) => {
     const controllers: AbortController[] = [];
-    const hedge = new AbortController();
+    const hedge = new AbortController();   // the wait before the second request
     let params = first;
     let winner: number | null = null;
     let running = 0;
+    let second = false;   // the second request has started
     let finished = false;
 
     const finish = (o: Outcome) => {
@@ -278,6 +332,7 @@ export function createWriter(opts: {
           const stream = opts.client.beta.messages.stream(params, { signal: ctrl.signal });
           for await (const ev of stream) {
             if (ctrl.signal.aborted || finished) return { kind: 'lost' };
+            hedge.abort();   // any event, its start or a block of thinking, shows the request is alive: no second one after the wait
             const calls = ev.type === 'content_block_start' && ev.content_block?.type === 'tool_use';
             const words = ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && Boolean(ev.delta.text);
             if (!calls && !words) continue;
@@ -297,9 +352,16 @@ export function createWriter(opts: {
             params = standard;
             continue;
           }
-          return { kind: 'error' };
+          return i === 0 && !retried && winner === null ? { kind: 'error', early: true } : { kind: 'error' };
         }
       }
+    };
+
+    const startSecond = () => {
+      if (second || finished) return;
+      second = true;
+      hedge.abort();
+      start(1);
     };
 
     const start = (i: number) => {
@@ -309,6 +371,8 @@ export function createWriter(opts: {
         if (finished) return;
         if (o.kind === 'done' && (o.stop === 'refusal' || o.text || winner === i)) return finish(o);
         if (winner === i) return finish({ kind: 'error' });
+        // The first failed before it wrote, and nothing else runs: the second request starts at once.
+        if (o.kind === 'error' && o.early && hedgeMs > 0 && !second && running === 0) return startSecond();
         if (running === 0) finish(o.kind === 'done' ? o : { kind: 'error' });
       });
     };
@@ -316,7 +380,7 @@ export function createWriter(opts: {
     start(0);
     if (hedgeMs > 0) {
       sleep(hedgeMs, hedge.signal).then(
-        () => { if (!finished && !hedge.signal.aborted && winner === null && running > 0) start(1); },
+        () => { if (!finished && !hedge.signal.aborted && winner === null && running > 0) startSecond(); },
         () => {},
       );
     }
@@ -329,40 +393,49 @@ export function createWriter(opts: {
       const looking = hooks?.look !== undefined && LOOKING.has(job.kind);
       const base = paramsFor(job, opts.zone);
       const messages: unknown[] = [...(base.messages as unknown[])];
+      // A reply to a new message nobody asked about: its message comes only after the line that names what it answers.
+      const unasked = job.kind === 'reply' && job.arrived === true;
+      // Read once it has ended: a request offered the look tool may still end in a look, and its words then go; a reply nobody
+      // asked for shows nothing that is not its message.
+      const whole = looking || unasked;
+      const sets = SET_REPLIES.filter((s) => s.asked(job));
       let shown = '';
       let looks = 0;
+      let answered = false;   // a line naming what the message answers came, in any request of this write
 
-      const read = (o: Extract<Outcome, { kind: 'done' }>, body: string): WriteResult => {
+      const read = (o: Extract<Outcome, { kind: 'done' }>, view: { body: string; lines: string[] }): WriteResult => {
         if (o.stop === 'refusal') return { ok: false, why: 'declined' };
-        const shownText = shownOf(job, body);
+        // A set reply on any line of its own is the writer's answer, whatever else it wrote around it.
+        const set = view.lines.map((l) => setIn(l, sets)).find((s) => s !== undefined);
+        if (set) return { ok: false, why: set.why };
+        // With no such line, an unasked reply is no suggestion: their message comes alone.
+        if (unasked && !answered) return { ok: false, why: 'empty' };
+        const shownText = shownOf(job, view.body);
         if (!shownText) return FAILED;
-        if (FINDS.has(job.kind) && /^not found\.?$/i.test(shownText)) return { ok: false, why: 'notfound' };
-        if (skippable(job) && /^skip\.?$/i.test(shownText)) return { ok: false, why: 'skipped' };
-        if (job.kind === 'tell' && /^nothing to send\.?$/i.test(shownText)) return { ok: false, why: 'empty' };
-        if (job.kind === 'reply' && /^nothing to suggest\.?$/i.test(shownText)) return { ok: false, why: 'empty' };
         if (job.kind !== 'pledge' && wordCount(shownText) > MAX_WORDS[job.kind]) return FAILED;   // last-rules: a promise is never failed for its length
         // A promise comes back with its lines, for the caller to read; anything else as the one line shown.
-        return { ok: true, text: job.kind === 'pledge' ? body : stopped(job, capped(job, OWN.has(job.kind) ? selfCorrected(shownText) : shownText)) };
+        return { ok: true, text: job.kind === 'pledge' ? view.body : stopped(job, capped(job, shownText)) };
       };
 
       for (;;) {
         let told = 0;   // the head lines of this request already handed to the caller
         const heads = (list: [HeadKey, string][]) => {
-          for (; told < list.length; told++) hooks?.head?.(list[told][0], list[told][1]);
+          for (; told < list.length; told++) {
+            const [key, value] = list[told];
+            if (key === 'answers') answered = true;
+            hooks?.head?.(key, value);
+          }
         };
         const onText = (text: string) => {
-          const view = headed ? splitHead(text, false) : { heads: [], body: text, pending: false };
+          if (whole) return;
+          // What may still be a head line, or a note after a head value, is never in the body.
+          const view = headed ? parse(text, false) : { heads: [], body: text };
           heads(view.heads);
-          if (view.pending) return;
-          const now = shownOf(job, view.body);
+          // Nothing of a request before its first head line: what comes before one is never the message.
+          if (headed && view.heads.length === 0) return;
           // An answer that may still turn out to be "Not found.", "Skip." or "Nothing to send." is held back until it cannot.
-          const lower = now.toLowerCase();
-          const maybeNotFound = FINDS.has(job.kind) && NOT_FOUND.startsWith(lower);
-          const maybeSkip = skippable(job) && SKIP.startsWith(lower);
-          const maybeEmpty = (job.kind === 'tell' && NOTHING_TO_SEND.startsWith(lower)) || (job.kind === 'reply' && NOTHING_TO_SUGGEST.startsWith(lower));
-          // A correction of his own is never shown as it streams: the answer comes whole, corrected.
-          const correcting = OWN.has(job.kind) && mayCorrect(now);
-          if (now && now !== shown && !maybeNotFound && !maybeSkip && !maybeEmpty && !correcting) {
+          const now = streamed(job, view.body, sets);
+          if (now && now !== shown) {
             shown = now;
             onWords(now);
           }
@@ -372,11 +445,21 @@ export function createWriter(opts: {
           : { ...base, messages: [...messages] };
         const o = await hedged(params, onText, signal);
         if (signal?.aborted || o.kind !== 'done') return FAILED;
-        const view = headed ? splitHead(o.text, true) : { heads: [], body: o.text, pending: false };
+        const view = headed ? parse(o.text, true, unasked) : { heads: [], body: o.text, lines: o.text.split('\n') };
         heads(view.heads);
         const calls = o.stop === 'tool_use' && looking ? toolUses(o.content) : [];
-        if (calls.length === 0) return read(o, view.body);
-        // He looks: each call runs today's search of one chat, at most MAX_LOOKS for a message, and he goes on with what came back.
+        if (calls.length === 0) {
+          const result = read(o, view);
+          // Its words, once they are known to be the message, right before it: for a request read whole, and for a capped
+          // answer, whose last clause is shown only once it has ended.
+          if ((whole || CAPPED[job.kind] !== undefined) && result.ok && result.text !== shown) {
+            shown = result.text;
+            onWords(result.text);
+          }
+          return result;
+        }
+        // A request that ends in a look shows none of its words: the message is written after the looks. Each call searches one
+        // chat as a question about one chat does, at most MAX_LOOKS for a message, and he goes on with what came back.
         const results = await Promise.all(calls.map(async (call) => {
           const input = lookInput(call.input);
           if (looks >= MAX_LOOKS) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'No more looks for this message.' };
