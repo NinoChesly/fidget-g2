@@ -90,6 +90,8 @@ type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
  * the chat its writer read was written, null when it read none.
  */
 interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown; shown: DraftEvent | null; read: string | null }
+/** Words offered after a send: for whom, once the judge has read it (the people found for one name, the likeliest first). */
+interface Offering { people: InboxPerson[] | null; text: string; at: number }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
 interface Stretch { pending: Turn | null; cut: { taken: string[]; question: string; turn: Turn } | null; cuts: number }
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
@@ -121,6 +123,12 @@ export class Session {
   private readonly dead = new WeakSet<Turn>();
   private readonly tookOver = new WeakSet<Turn>();
   private draft: Waiting | null = null;
+  // Whom else the line of a draft has its words go to, by the draft's id; after its send, those words, offered to them as a new draft.
+  // heir: the line that took the lens from that draft; when it changes the draft, its own draft keeps them.
+  private also: { id: string; who: Promise<InboxPerson[]>; heir?: Turn } | null = null;
+  // The words offered after a send, from the send on. A line that takes the lens, or going off the record, lets them go.
+  private offering: Offering | null = null;
+  private offered: { id: string; people: InboxPerson[] } | null = null;   // the offered draft, while it waits: a swipe up goes to the next
   private sending = 0;
   private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
   // The draft a line was judged for sending, and how many newer messages of theirs it showed then.
@@ -664,6 +672,7 @@ export class Session {
     const d = this.draft;
     const newer = d?.shown?.newer ?? [];
     if (d !== null && newer.length > 0) this.replaced.set(turn, { chat: d.person.chat, newer });
+    this.offering = null;   // a line that takes the lens wins over the words offered after a send
     for (const stretch of Object.values(this.stretches)) {
       if (stretch.pending && stretch.pending !== turn) {
         this.kill(stretch.pending);
@@ -675,6 +684,7 @@ export class Session {
       this.kill(t);
       this.running.delete(t);
     }
+    if (this.also !== null && this.also.id === this.draft?.id) this.also = { ...this.also, heir: turn };
     this.forgetDraft();
     this.last = turn;
   }
@@ -784,17 +794,38 @@ export class Session {
     return true;
   }
 
+  /**
+   * The same line for the next of the namesakes. The draft that waits is put by meanwhile, and comes back, with its minute, when
+   * the next chat gives no draft of its own: a swipe never loses it. A line or a drop that stops the turn meanwhile lets it go.
+   * Words offered after a send go, the same words, to the next of the people found for that name, with no writer.
+   */
   private async other(): Promise<void> {
+    const waiting = this.draft;
+    if (waiting !== null && this.offered?.id === waiting.id) {
+      const { people } = this.offered;
+      const at = people.findIndex((p) => p.chat === waiting.person.chat);
+      if (people.length > 1) this.offer([...people.slice(at + 1), ...people.slice(0, at + 1)], waiting.text);
+      return;
+    }
     const turn = this.last;
     if (!turn || this.running.has(turn) || this.isPending(turn) || this.dead.has(turn)) return;
     const stash = this.draft;
-    if (stash) this.deps.clearTimer(stash.timer);
+    const shown = stash ? turn.shownDraft(stash.id) : null;
+    if (stash) this.untimer(stash.timer);
     this.draft = null;
     this.running.add(turn);
     const end = await turn.other();
     this.running.delete(turn);
-    if (stash && end.kind === 'draft' && end.id === stash.id) {
-      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at, { shown: stash.shown, read: stash.read });
+    if (stash && (end.kind !== 'draft' || end.id === stash.id)) {
+      if (!this.dead.has(turn) && !this.closed) {
+        if (end.kind !== 'draft') {
+          this.emit(shown ?? { t: 'draft', id: stash.id, person: toPerson(stash.person, 0), text: stash.text });
+          turn.restored(stash.id, stash.person, stash.text);
+        }
+        this.keepDraft(stash.id, stash.person, stash.text, stash.at, { shown: stash.shown, read: stash.read });
+        // Their newer messages, and who wrote, that stood on it when it was put by stand on it again: the same draft shown again.
+        if (end.kind !== 'draft' && (stash.shown?.newer !== undefined || stash.shown?.wrote !== undefined)) this.emit(stash.shown!);
+      }
       this.calm();
       return;
     }
@@ -804,12 +835,16 @@ export class Session {
   private ended(turn: Turn, end: TurnEnd): void {
     if (this.dead.has(turn) || this.closed) return;
     switch (end.kind) {
-      case 'draft':
+      case 'draft': {
         this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime(), { read: turn.readUpTo });
         this.drafted = this.heardBy.get(turn) ?? null;
+        // A change of the draft that waited keeps whom else its words go to.
+        const kept = this.also !== null && this.also.heir === turn && turn.changed ? this.also.who : null;
+        this.also = end.also ? { id: end.id, who: end.also } : kept ? { id: end.id, who: kept } : null;
         this.see(end.person);
         this.carry(turn);
         break;
+      }
       case 'answer': {
         if (end.person) this.see(end.person);
         this.show(turn.quiet ? 'whisper' : 'answer', [turn.answered?.answer ?? '']);
@@ -875,6 +910,9 @@ export class Session {
       this.closeEars();
       this.talk.clear();
       this.forgetBefore();
+      // Nothing said before comes back as words offered to someone else, as the spoken command lets it go by taking the lens.
+      this.also = null;
+      this.offering = null;
       for (const stretch of Object.values(this.stretches)) {
         if (stretch.pending) this.kill(stretch.pending);
         stretch.pending = null;
@@ -1097,9 +1135,53 @@ export class Session {
       this.shown = null;
       this.emit({ t: 'sent', id: d.id, at: this.deps.now().toISOString(), sample: inbox.sample });
       this.readForPledge('sent', d.person, d.text, this.deps.now());
+      this.offerAfter(d);
     } else {
       this.emit({ t: 'failed', id: d.id, certain: status.status === 'failed' ? status.certain : false });
     }
+  }
+
+  /**
+   * After a send, the same words for whom else the wearer's line had them go to, when the judge read someone: a new draft for a
+   * tap, once the sent card has stood. Only a tap or the wearer's own words send it.
+   */
+  private offerAfter(d: Waiting): void {
+    const also = this.also;
+    if (also?.id !== d.id) return;
+    this.also = null;
+    const o: Offering = { people: null, text: d.text, at: this.deps.now().getTime() };
+    this.offering = o;
+    void also.who.then((people) => {
+      if (this.offering !== o) return;
+      if (people.length === 0 || this.closed || this.stopped) {
+        this.offering = null;
+        return;
+      }
+      o.people = people;
+      this.calm();
+    }, () => {
+      if (this.offering === o) this.offering = null;
+    });
+  }
+
+  /** The words offered after a send, once nothing else goes on and the sent card has stood: let go when that takes longer than LENS_LIFE_MS. */
+  private offerNext(): void {
+    const o = this.offering;
+    if (o === null || o.people === null || this.closed || this.stopped || this.busy() || this.resting()) return;
+    this.offering = null;
+    if (this.deps.now().getTime() - o.at > LENS_LIFE_MS) return;
+    this.offer(o.people, o.text);
+  }
+
+  /** The words, as a new draft to the first of these people, for a tap: the others, its namesakes, are a swipe up away. */
+  private offer(people: InboxPerson[], text: string): void {
+    const [person] = people;
+    if (person === undefined) return;
+    const id = this.deps.newId();
+    this.see(person);
+    this.emit({ t: 'draft', id, person: toPerson(person, people.length - 1), text });
+    this.keepDraft(id, person, text, this.deps.now().getTime());
+    this.offered = { id, people };
   }
 
   // ---- new messages ----
@@ -1388,8 +1470,9 @@ export class Session {
     };
   }
 
-  /** Something has ended: a new message that waits may come now, and the session may ask to be renewed. */
+  /** Something has ended: the words offered after a send, or a new message that waits, may come now, and the session may ask to be renewed. */
   private calm(): void {
+    this.offerNext();
     void this.nextArrival();
     this.maybeRenew();
   }

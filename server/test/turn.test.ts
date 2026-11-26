@@ -1378,7 +1378,7 @@ describe('a question about the world caught while the wearer keeps talking', () 
   it('searches the chat beside the judge only when the judge read the words as a question while they came in', async () => {
     // A message to send that names someone is never searched for early: the judge read it as no question.
     const scans = (jev: { calls: { questions: Record<string, unknown> }[] }) => jev.calls.filter((c) => 'm0' in c.questions).length;
-    const asked = rig({ partial: { for_fidget: 0.9, person: 's_sophia', asks: 0.9 }, judge: { for_fidget: 0.95, verb: 'ask', person: 's_sophia' }, words: ['Tomorrow at 16:42.'] });
+    const asked = rig({ partial: { for_fidget: 0.9, person: 's_sophia', asks: 0.9 }, judge: { for_fidget: 0.95, verb: 'ask', person: 's_sophia' }, scan: { 'My train gets in tomorrow at 16:42, platform 3': 0.95 }, words: ['Tomorrow at 16:42.'] });
     const q = new Turn(asked.deps, start());
     q.partial("When does Sophia's train");
     for (let i = 0; i < 5; i += 1) await settle();

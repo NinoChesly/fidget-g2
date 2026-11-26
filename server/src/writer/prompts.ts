@@ -16,11 +16,14 @@ export interface PromptHeard { who: 'wearer' | 'other'; text: string; secs: numb
 /** An open promise, for an answer about them. due and at: ISO times. */
 export interface PromptPledge { text: string; mine: boolean; name: string | null; due: string | null; at: string }
 
+/** Another chat a question about one chat is answered from: whose it is, and its messages, oldest first. */
+export interface PromptAskChat { who: string; network: string; messages: PromptMessage[] }
+
 // overheard: nobody spoke to him (a follow-up he was not asked), so the writer may reply Skip. to a line that asks nothing of him.
 export type WriteJob =
   // messages: oldest first, numbered from 1; now: the time now, so a time a message gives is said as it stands; the answer starts with
-  // a line the lens never sees, `from: 4`, the message it came from
-  | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; now?: string; before?: PromptBefore; overheard?: boolean }
+  // a line the lens never sees, `from: 4`, the message it came from. more: other chats the question may be about, numbered on.
+  | { kind: 'ask'; question: string; who: string; network: string; messages: PromptMessage[]; now?: string; before?: PromptBefore; overheard?: boolean; more?: PromptAskChat[] }
   // A message the wearer dictates, or the draft that waits changed. chat: the chat as it stands, oldest first, numbered from 1; draft: the
   // message that waits, which the wearer changes; talk: the talk of the last 90 seconds, oldest first; promises: the open promises with
   // that person; others: the wearer's other chats it may look in; answering: the number in the chat of their new message on the lens,
@@ -424,10 +427,25 @@ function lines(messages: PromptMessage[], zone: string): string {
     .join('\n');
 }
 
-/** The chat as it stands, oldest first, each line numbered from 1, for a writer that names lines by their numbers. */
-function numbered(messages: PromptMessage[], zone: string): string {
+/** The chat as it stands, oldest first, each line numbered from `from` (1), for a writer that names lines by their numbers. */
+function numbered(messages: PromptMessage[], zone: string, from = 1): string {
   if (messages.length === 0) return '(no messages)';
-  return messages.map((m, i) => `${i + 1}. ${m.mine ? 'The wearer' : quoted(m.from)}, ${when(m.at, zone)}: ${quoted(m.text)}`).join('\n');
+  return messages.map((m, i) => `${from + i}. ${m.mine ? 'The wearer' : quoted(m.from)}, ${when(m.at, zone)}: ${quoted(m.text)}`).join('\n');
+}
+
+// A question the judge could not tell whose chat it is about ("What did Leo and Jonas say about Sunday?") is answered from each chat
+// with a hit: the writer answers from those the question is about and names whose message each part is, since the lens shows one.
+const SEVERAL_CHATS = 'These messages come from more than one chat. Answer from each chat the question is about, and name whose message each part of your answer comes from: only the message your from line names is shown under it.';
+
+/** An ask job's chats: its own, then the others, each under its own heading, numbered on across them. */
+function askChats(job: Extract<WriteJob, { kind: 'ask' }>, zone: string): string[] {
+  const out = [`Messages from the chat with ${quoted(job.who)} on ${job.network}, oldest first, numbered:`, numbered(job.messages, zone)];
+  let from = job.messages.length + 1;
+  for (const c of job.more ?? []) {
+    out.push('', `Messages from the chat with ${quoted(c.who)} on ${c.network}, oldest first, numbered on:`, numbered(c.messages, zone, from));
+    from += c.messages.length;
+  }
+  return out;
 }
 
 /** The open promises between the wearer and the person written to; nothing when there are none. */
@@ -575,9 +593,9 @@ export function userFor(job: WriteJob, zone: string): string {
       ...beforeLine(job.before),
       ...overheardLine(job),
       ...(job.now === undefined ? [] : [`It is now ${today(job.now, zone)}.`]),
+      ...((job.more ?? []).length > 0 ? [SEVERAL_CHATS] : []),
       '',
-      `Messages from the chat with ${quoted(job.who)} on ${job.network}, oldest first, numbered:`,
-      numbered(job.messages, zone),
+      ...askChats(job, zone),
     ].join('\n');
   }
   if (job.kind === 'reply') return replyUser(job, zone);

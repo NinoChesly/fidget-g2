@@ -5,7 +5,7 @@ import type { Bubble, Person, Pledge, ServerEvent, Source, Used } from '@fidget/
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
-  ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState,
+  ALSO_BAR, ASKS_BAR, ASKS_QUESTION, BAR, READS, SCREEN, alsoQuestion, alsoWhoQuestion, candidateNames, continuesQuestion, cutOf, cutQuestion, judgeQuestions, lineState, namesInTalk, onlyName, partialQuestions, personKey, saysName, scanQuestions, scanState, soundsLikeQuestion,
   nearHits, rewriteCheck, talkKey, topHits, withoutName,
   type About, type Shows,
 } from '../jev/questions';
@@ -22,6 +22,7 @@ import type { LiveNow } from '../live/live';
 
 /** The judge's scores for a line judged whole, for the bench. */
 export type Scores = Omit<Extract<ServerEvent, { t: 'judged' }>, 't'>;
+type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 
 export interface TurnDeps {
   inbox: Inbox; jev: Jev; writer: Writer; emit: (e: ServerEvent) => void; now: () => Date; zone: string; names: string[]; newId: () => string;
@@ -75,14 +76,45 @@ export interface Around {
   arrival?: { person: InboxPerson; text: string; message?: InboxMessage } | null;
 }
 
-/** The judge's scan of messages for a question: the hits at the bar, and the best three at NEAR's floor or over, hits included. */
-interface Scanned { hits: InboxMessage[]; near: InboxMessage[] }
+/**
+ * The judge's scan of messages for a question: the hits at the bar, the best three at NEAR's floor or over (hits included), and the
+ * best hit's score (0 with none).
+ */
+interface Scanned { hits: InboxMessage[]; near: InboxMessage[]; top: number }
+/** A chat scanned for a question: whose it is, its messages as read (newest first), and the scan. */
+interface Searched extends Scanned { person: InboxPerson; read: InboxMessage[] }
+
+/** Of chats scanned for one question, those with a hit, the one whose best hit scores highest first (in their order on a tie). */
+function withHits(chats: (Searched | null)[]): Searched[] {
+  return chats.filter((c): c is Searched => c !== null && c.hits.length > 0).sort((a, b) => b.top - a.top);
+}
+
+/** The message numbered n (from 1) across the chats' messages as the writer was given them, with its chat; null for no such number. */
+function messageAt(chats: Searched[], parts: InboxMessage[][], n: number): { m: InboxMessage; c: Searched } | null {
+  let i = n - 1;
+  if (i < 0) return null;
+  for (let k = 0; k < parts.length; k += 1) {
+    if (i < parts[k].length) return { m: parts[k][i], c: chats[k] };
+    i -= parts[k].length;
+  }
+  return null;
+}
+
+/** A choice answer's probability for each option it gives one for; none when it is no choice answer. */
+function shares(answer: unknown): Map<string, number> {
+  const out = new Map<string, number>();
+  if (choice(answer) === null) return out;
+  for (const [key, p] of Object.entries((answer as { probabilities: Record<string, unknown> }).probabilities)) if (typeof p === 'number') out.set(key, p);
+  return out;
+}
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
 const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null };
 
 export type TurnEnd =
-  | { kind: 'draft'; id: string; person: InboxPerson; text: string }
+  // also: whom else the line has the same words go to, once the judge has read it: the people found for the name it reads, the
+  // likeliest first (none when it reads nobody); offered after this draft is sent
+  | { kind: 'draft'; id: string; person: InboxPerson; text: string; also?: Promise<InboxPerson[]> }
   | { kind: 'answer'; person: InboxPerson | null }   // null: the answer is not about one chat
   | { kind: 'command'; command: 'scratch' | 'off_record' }
   | { kind: 'sendit' }                               // the wearer said to send the draft that waits
@@ -111,6 +143,7 @@ const DAY_MS = 86_400_000;
 const READ_WAIT_MS = 400;            // the longest a message to send waits for its chat to be read
 const AGAIN_WAIT_MS = 400;           // the longest a promise heard waits, once written, for the judge's reading of whether it is an open one again
 const SUMMARY_READ = 12;
+const RECENT_OFFERED = 8;            // the recent chats offered for a name nobody is spelled close to: as many as the phone lists
 const INBOX_CHATS = 6;
 const INBOX_READ = 3;
 const THREAD_BEFORE = 2;
@@ -146,6 +179,20 @@ function askingSentence(line: string): string {
 
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? '';
+}
+
+/**
+ * The names a line says, each as the queries it is looked up by: for each word the spelling gate hears as known names, the first
+ * names of those, so the people found for one word are each other's namesakes; with no such word, each word written as a name.
+ */
+function heardNames(line: string, names: string[]): string[][] {
+  const heard = new Map<string, string[]>();
+  for (const word of line.split(/[^\p{L}\p{M}]+/u)) {
+    const queries = [...new Set(candidateNames(word, names).map(firstName))];
+    if (queries.length > 0) heard.set(queries.join('\n'), queries);
+  }
+  if (heard.size > 0) return [...heard.values()];
+  return [...new Set(capitalWords(line))].map((w) => [w]);
 }
 
 /** Whether a word is in a text as a whole word, in any letter case. */
@@ -224,6 +271,8 @@ export class Turn {
   private picked: InboxPerson | null = null;
   private matched: InboxPerson[] = [];                     // everyone the line may mean, newest first
   private readonly queried = new Set<string>();            // the queries already looked up
+  private readonly foundBy = new Map<string, InboxPerson[]>();   // the people each query found
+  private readonly heard = new Map<string, string[]>();    // the names the line says, each as its queries (heardNames)
   private reads = new Map<string, Promise<InboxMessage[]>>();   // newest 100 of a chat, read once
   private early: { chat: string; question: string; hits: Promise<Scanned & { read: InboxMessage[] }> } | null = null;
   private ended = false;                                   // final() has been called: partial lines no longer count
@@ -276,6 +325,9 @@ export class Turn {
   private openReply = 0;                                   // the judge's reading that the line asks him to reply and leaves the words to him
   private unasked = false;                                 // his reply to a new message that just came: nobody asked, so only its draft goes out
   private onLens = false;                                  // something of that reply is on the lens: its message, its words or a look
+  private drafted: DraftEvent | null = null;               // the last draft this turn put on the lens
+  private undecided = false;                               // the judge could not tell which of the people the line names it means
+  private soundsLike = false;                              // the person was picked from the recent chats: the line names them otherwise
   private liveNow: LiveNow | null = null;                  // live-answers: what he knew of the here and now when the line was judged
 
   readonly voice: Voice;                                   // whose voice the line is in
@@ -293,6 +345,11 @@ export class Turn {
   /** A message is being written or rewritten for this line: the draft that waits may not be sent by voice meanwhile. */
   get writing(): boolean {
     return this.verb === 'tell' || this.changing !== null;
+  }
+
+  /** The line changes the draft that waited: its draft is that one, written again with the change, or as it was. */
+  get changed(): boolean {
+    return this.changing !== null;
   }
 
   /** The line became a whisper. */
@@ -325,9 +382,8 @@ export class Turn {
     this.checkCut();
     // Another voice never shows a catch, so nothing is asked of its words before they end.
     if (this.voice === 'other' || this.picking || this.picked) return;
-    const candidates = candidateNames(text, this.deps.names);
-    if (candidates.length === 0) return;
-    this.picking = this.pickEarly(text, candidates).catch(() => {}).finally(() => { this.picking = null; });
+    if (candidateNames(text, this.deps.names).length === 0) return;
+    this.picking = this.pickEarly(text).catch(() => {}).finally(() => { this.picking = null; });
   }
 
   async final(text: string): Promise<TurnEnd> {
@@ -384,11 +440,13 @@ export class Turn {
     return end.kind === 'draft' ? end : NOTHING;
   }
 
-  /** The same line, for the next person who matched, wrapping around. */
+  /** The same line, for the next of the namesakes of the person it went to, wrapping around. */
   async other(): Promise<TurnEnd> {
-    if (this.cancelled || !this.verb || !this.current || this.matched.length < 2) return this.last;
-    const at = this.matched.findIndex((p) => p.chat === this.current!.chat);
-    const next = this.matched[(at + 1) % this.matched.length];
+    if (this.cancelled || !this.verb || !this.current) return this.last;
+    const ring = this.namesakes(this.current);
+    if (ring.length < 2) return this.last;
+    const at = ring.findIndex((p) => p.chat === this.current!.chat);
+    const next = ring[(at + 1) % ring.length];
     const verb = this.verb;
     const end = await this.guard(() => this.deliver(next, verb));
     this.last = end;
@@ -402,8 +460,8 @@ export class Turn {
 
   // ---- the steps ----
 
-  private async pickEarly(text: string, candidates: string[]): Promise<void> {
-    const people = await this.lookup(candidates.map((n) => n.split(/\s+/)[0]));
+  private async pickEarly(text: string): Promise<void> {
+    const people = await this.lookup(this.hear(text));
     if (this.cancelled || people.length === 0 || this.picked) return;
     this.merge(people);
     const { answers } = await this.deps.jev.ask(lineState(text, this.deps.now(), this.deps.zone, this.start.lens), partialQuestions(people));
@@ -523,8 +581,8 @@ export class Turn {
     }
 
     // The whole line is always looked up: a half-said line's pick is only a head start, and the name may have changed.
-    const queries = candidates.length > 0 ? candidates.map((n) => n.split(/\s+/)[0]) : capitalWords(this.asked);
-    const fresh = [...new Set(queries)].filter((q) => !this.queried.has(q));
+    const queries = this.hear(this.asked);
+    const fresh = queries.filter((q) => !this.queried.has(q));
     if (fresh.length > 0) {
       const more = await this.lookup(fresh);
       this.check();
@@ -558,10 +616,7 @@ export class Turn {
       return this.deps.jev.ask(state, questions);
     });
     // The judge read the words as a question while they came in: the chat is searched beside the judge's call.
-    if (this.picked && this.asking) {
-      const chat = this.picked.chat;
-      this.early = { chat, question: line, hits: kept(this.scan(chat, line)) };
-    }
+    if (this.picked && this.asking) this.early = { chat: this.picked.chat, question: line, hits: kept(this.scan(this.picked, line)) };
     const { answers } = await judging;
     this.check();
     this.openReply = noul(answers.open_reply) ?? 0;
@@ -628,7 +683,11 @@ export class Turn {
     const reply = answered ? answered.person
       : act.act === 'tell' && act.edit === true ? around.draft?.person ?? null : null;
     if (act.act === 'tell' && act.edit === true) this.changing = around.draft?.text ?? null;
-    const person = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? (named ? null : lens);
+    const known = reply ?? chosen ?? this.picked ?? newestFirst(this.matched)[0] ?? null;
+    // A message, or a question about one chat, naming someone nobody in the inbox is spelled close to: the judge picks from the
+    // recent chats, by sound or by the name's form in another language ("Ana", "Yonas", Finnish "Mialle"); none, and it names a stranger.
+    const forOne = act.act === 'tell' || this.about === 'fact' || this.about === 'summary';
+    const person = known ?? (!named ? lens : forOne ? await this.fromRecent(state) : null);
     // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox.
     if (this.about === 'summary' && !person && act.act === 'messages' && !act.overheard) this.about = 'inbox';
     if (this.about === 'inbox') return this.inbox();
@@ -644,8 +703,10 @@ export class Turn {
       this.emit(stranger ? { t: 'notfound', person: null, name: queries[0] } : { t: 'notfound', person: null });
       return NOTHING;
     }
+    // The whole line read as naming none of several people it may mean: a pick from its first words is only where to start.
+    this.undecided = reply === null && chosen === null && this.matched.length > 1;
     this.verb = verb;
-    return this.deliver(person, verb);
+    return this.deliver(person, verb, true);
   }
 
   /** The person named in the talk whom the judge picked at the bar or over, as the inbox has them. */
@@ -655,6 +716,24 @@ export class Turn {
     if (name === undefined) return null;
     const found = await people;
     return found.find((p) => p.name === name) ?? found.find((p) => firstName(p.name) === firstName(name)) ?? null;
+  }
+
+  /**
+   * Whom a line means among the recent chats, asked of the judge on its own once the line is read as a message or a question about
+   * one chat: nobody when it picks none, or when the chats or the judge cannot be read.
+   */
+  private async fromRecent(state: Record<string, string>): Promise<InboxPerson | null> {
+    const recent = await this.deps.inbox.recent(RECENT_OFFERED).catch((): InboxPerson[] => []);
+    this.check();
+    if (recent.length === 0) return null;
+    const answer = await this.deps.jev.ask(state, { person: soundsLikeQuestion(recent) }).then(({ answers }) => answers.person, (err: unknown) => {
+      if (!(err instanceof JevError)) throw err;
+      return null;
+    });
+    this.check();
+    const picked = this.choose(recent, answer);
+    this.soundsLike = picked !== null;
+    return picked;
   }
 
   /** The new message on the lens, for the judge: only for a line in the wearer's voice, since no other voice may answer it. */
@@ -810,13 +889,16 @@ export class Turn {
     return { kind: 'draft', id, person, text: result.text };
   }
 
-  /** Steps 5 to 8: show the person, then write the draft or find and write the answer. */
-  private async deliver(person: InboxPerson, verb: 'ask' | 'tell'): Promise<TurnEnd> {
+  /**
+   * Steps 5 to 8: show the person, then write the draft or find and write the answer. alike: a question about one chat may be
+   * answered from another chat the line may mean (see ask); false for a follow-up or a swipe to the next chat, which ask that one.
+   */
+  private async deliver(person: InboxPerson, verb: 'ask' | 'tell', alike = false): Promise<TurnEnd> {
     this.current = person;
     this.emitCatch(verb);
     this.emitPerson(person);
     if (verb === 'tell') return this.tell(person);
-    return this.about === 'summary' ? this.summary(person) : this.ask(person);
+    return this.about === 'summary' ? this.summary(person) : this.ask(person, alike);
   }
 
   /** His name alone, or a tap on a dark lens: who is waiting on the wearer, answered as a question about the whole inbox, with no heard line. */
@@ -929,7 +1011,44 @@ export class Turn {
     if (!result.ok) return this.failed(result.why, person);
     const id = this.deps.newId();
     this.emit(this.draftEvent(id, person, result.text));
-    return { kind: 'draft', id, person, text: result.text };
+    const also = this.alsoFor(person);
+    return { kind: 'draft', id, person, text: result.text, ...(also ? { also } : {}) };
+  }
+
+  /**
+   * A message written from the wearer's words, when the line names others besides its person and their namesakes: whom else the
+   * judge reads the line as sending the same words to ("Tell Jonas and Leo I'm running late."), asked on its own while the draft
+   * waits, one option per name heard; nobody under ALSO_BAR, or when the judge fails. The people found for the name it reads come
+   * in the order of the judge's split between them, asked beside it when there are several; with no split, newest first.
+   */
+  private alsoFor(person: InboxPerson): Promise<InboxPerson[]> | null {
+    const ring = new Set(this.namesakes(person).map((p) => p.chat));
+    const names = this.byName(this.matched.filter((p) => !ring.has(p.chat)));
+    if (names.length === 0) return null;
+    const several = names.filter((people) => people.length > 1).flat();
+    const state = lineState(this.line, this.deps.now(), this.deps.zone, null);
+    const questions = { also: alsoQuestion(person.name, names), ...(several.length > 0 ? { also_who: alsoWhoQuestion(person.name, several) } : {}) };
+    return kept(this.deps.jev.ask(state, questions).then(({ answers }) => {
+      const c = choice(answers.also);
+      const people = c && c.p >= ALSO_BAR ? names.find((n) => personKey(n[0]) === c.choice) : undefined;
+      if (people === undefined) return [];
+      const split = shares(answers.also_who);
+      return [...people].sort((a, b) => (split.get(personKey(b)) ?? 0) - (split.get(personKey(a)) ?? 0));
+    }, (): InboxPerson[] => []));
+  }
+
+  /** These people, newest first, as one list for each name heard: a person and the namesakes found for the same name. */
+  private byName(people: InboxPerson[]): InboxPerson[][] {
+    const names: InboxPerson[][] = [];
+    const placed = new Set<string>();
+    for (const p of people) {
+      if (placed.has(p.chat)) continue;
+      const ring = new Set(this.namesakes(p).map((x) => x.chat));
+      const same = people.filter((x) => ring.has(x.chat));
+      for (const x of same) placed.add(x.chat);
+      names.push(same);
+    }
+    return names;
   }
 
   /**
@@ -1090,11 +1209,29 @@ export class Turn {
   private draftEvent(id: string, person: InboxPerson, text: string): ServerEvent {
     this.withArrived();
     const uses = this.usedOnDraft();
-    return {
+    const e: DraftEvent = {
       t: 'draft', id, person: this.personEvent(person), text,
       ...(this.answering ? { answers: this.answering } : {}), ...(this.answering && this.more.length > 0 ? { more: this.more } : {}),
       ...(this.suggesting ? { suggested: true as const } : {}), ...(uses.length > 0 ? { uses } : {}),
     };
+    this.drafted = e;
+    return e;
+  }
+
+  /** The draft this turn last put on the lens, when it is that one: as the lens needs it to show it again. */
+  shownDraft(id: string): DraftEvent | null {
+    return this.drafted?.id === id ? this.drafted : null;
+  }
+
+  /**
+   * The draft this turn last put on the lens is on it again, after a swipe up to the next chat gave none: the turn is back on its
+   * person, so the next swipe up goes on to the chat after it, and the draft is what the turn last gave.
+   */
+  restored(id: string, person: InboxPerson, text: string): void {
+    if (this.drafted?.id !== id) return;
+    this.current = person;
+    this.shown = person.chat;
+    this.last = { kind: 'draft', id, person, text };
   }
 
   /** What a promise resolves to, or null when it takes longer than ms; its failure counts only while it is waited for. */
@@ -1145,52 +1282,91 @@ export class Turn {
     return { kind: 'draft', id, person, text };
   }
 
-  private async ask(person: InboxPerson): Promise<TurnEnd> {
+  /**
+   * A question about one chat: the scan of its newest messages, then of its older ones. Who a line means is the judge's reading,
+   * and the scan's says where the answer is. With alike: when the judge could not tell which of the people the line names it
+   * means, their chats are scanned beside the first, and every one with a hit is read, the strongest first, since the question
+   * may be about more than one ("What did Leo and Jonas say about Sunday?"); when it picked one, its namesakes' chats (speech to
+   * text may spell Sophia as Sofia) are scanned beside its older messages, and the chat with the strongest hit is answered from.
+   */
+  private async ask(person: InboxPerson, alike = false): Promise<TurnEnd> {
     this.emit({ t: 'step', step: 'reading' });
     const early = this.early?.chat === person.chat && this.early.question === this.line ? this.early.hits : null;
-    let { hits, near, read } = await (early ?? this.scan(person.chat, this.line));
+    const own = (early ?? this.scan(person, this.line, this.soundsLike)).then((s): Searched => ({ ...s, person }));
+    const beside = alike && this.undecided ? this.matched.filter((p) => p.chat !== person.chat) : [];
+    const first = await Promise.all([own, ...beside.map((p) => this.scanBeside(p, false))]);
     this.check();
-    if (hits.length === 0) {
+    let found = withHits(first);
+    if (found.length === 0) {
       this.emit({ t: 'step', step: 'further' });
-      const oldest = read.at(-1);
-      const older = oldest ? await this.deps.inbox.messages(person.chat, READ, oldest.at) : [];
-      this.check();
-      read = older;
-      ({ hits, near } = await this.scanned(older, person));
+      const namesakes = alike && !this.undecided ? this.namesakes(person).filter((p) => p.chat !== person.chat) : [];
+      found = withHits(await Promise.all([this.scanOlder(person, first[0].read), ...namesakes.map((p) => this.scanBeside(p, true))])).slice(0, 1);
       this.check();
     }
-    if (hits.length === 0) {
+    if (found.length === 0) {
       this.emit({ t: 'notfound', person: this.personEvent(person) });
       return NOTHING;
     }
+    const from = found[0].person;
+    if (from.chat !== person.chat) {
+      this.current = from;
+      this.emitPerson(from);
+    }
 
     this.emit({ t: 'step', step: 'writing' });
-    let messages = this.withBefore(hits, read);
-    let result = await this.askWriter(person, messages);
-    let best = hits[0];
+    let parts = found.map((c) => this.withBefore(c.hits, c.read));
+    let result = await this.askWriter(found, parts);
+    let best = { m: found[0].hits[0], c: found[0] };
     // The writer found no answer in the hits: it reads them once more beside the scan's best messages just under the bar, when
     // there are any. Its "Not found." never reached the lens.
-    const under = near.filter((m) => !hits.includes(m));
-    if (!result.ok && result.why === 'notfound' && under.length > 0) {
+    const under = found.map((c) => c.near.filter((m) => !c.hits.includes(m)));
+    const nearest = under.findIndex((u) => u.length > 0);
+    if (!result.ok && result.why === 'notfound' && nearest >= 0) {
       this.check();
-      messages = this.withBefore([...hits, ...under], read);
-      result = await this.askWriter(person, messages);
-      best = under[0];   // the hits held no answer, so the best message under the bar is the likeliest source
+      parts = found.map((c, i) => this.withBefore([...c.hits, ...under[i]], c.read));
+      result = await this.askWriter(found, parts);
+      best = { m: under[nearest][0], c: found[nearest] };   // the hits held no answer, so the best message under the bar is the likeliest source
     }
-    if (!result.ok) return this.failed(result.why, person);
+    if (!result.ok) return this.failed(result.why, from);
 
-    // The message under the tap is the one the writer says the answer came from; when it names none, the judge's best message
-    // of those the answer can have come from.
-    const source = (this.from !== null ? messages[this.from - 1] : undefined) ?? best;
-    this.answer(result.text, this.personEvent(person), sourceOf(source, person.network, read), 'person', person);
-    return { kind: 'answer', person };
+    // The message under the tap is the one the writer says the answer came from, counted on across the chats; when it names none,
+    // the judge's best message of those the answer can have come from. The card is that message's chat.
+    const source = (this.from !== null ? messageAt(found, parts, this.from) : null) ?? best;
+    const who = source.c.person;
+    this.current = who;
+    this.answer(result.text, this.personEvent(who), sourceOf(source.m, who.network, source.c.read), 'person', who);
+    return { kind: 'answer', person: who };
   }
 
-  /** The ask writer, on messages of one chat oldest first: it names the one its answer came from, by its number. */
-  private askWriter(person: InboxPerson, messages: InboxMessage[]): Promise<WriteResult> {
+  /**
+   * Another chat a question may be about, its newest messages scanned for it: one that cannot be read or judged has no hit.
+   * heard: a namesake's, whose name the line may say otherwise.
+   */
+  private scanBeside(p: InboxPerson, heard: boolean): Promise<Searched | null> {
+    return this.scan(p, this.line, heard).then((s): Searched => ({ ...s, person: p }), () => null);
+  }
+
+  /** A person's messages older than those read, scanned for the question. */
+  private async scanOlder(person: InboxPerson, read: InboxMessage[]): Promise<Searched> {
+    const oldest = read.at(-1);
+    const older = oldest ? await this.deps.inbox.messages(person.chat, READ, oldest.at) : [];
+    this.check();
+    return { ...(await this.scanned(older, person, this.line, this.soundsLike)), person, read: older };
+  }
+
+  /**
+   * The ask writer, on the messages of each chat oldest first, the chat with the strongest hit first: it names the one its answer
+   * came from by its number, counted on across the chats.
+   */
+  private askWriter(chats: Searched[], parts: InboxMessage[][]): Promise<WriteResult> {
     this.from = null;
+    const [{ person }, ...rest] = chats;
+    const more = rest.map((c, i) => ({ who: c.person.name, network: c.person.network, messages: parts[i + 1].map(prompt) }));
     return this.write(
-      { kind: 'ask', question: this.asked, who: person.name, network: person.network, messages: messages.map(prompt), now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob() },
+      {
+        kind: 'ask', question: this.asked, who: person.name, network: person.network, messages: parts[0].map(prompt), ...(more.length > 0 ? { more } : {}),
+        now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(),
+      },
       { head: (key, value) => this.head(key, value) },
     );
   }
@@ -1208,13 +1384,53 @@ export class Turn {
 
   // ---- helpers ----
 
-  /** Looks the queries up in parallel; everyone found, once each, newest first. */
+  /** The names a text says, kept with the queries each is looked up by; those queries, once each, in order. */
+  private hear(text: string): string[] {
+    const said = heardNames(text, this.deps.names);
+    for (const queries of said) this.heard.set(queries.join('\n'), queries);
+    return [...new Set(said.flat())];
+  }
+
+  /**
+   * Looks the queries up in parallel, keeping whom each found; everyone found, once each, newest first. A call in which a lookup
+   * failed counts as not made: none of its queries counts as asked, so the whole line asks them all again and nobody one of them
+   * found is left out (a second failure is then the error it is).
+   */
   private async lookup(queries: string[]): Promise<InboxPerson[]> {
-    for (const q of queries) this.queried.add(q);
-    const found = await Promise.all([...new Set(queries)].map((q) => this.deps.inbox.people(q)));
+    const asked = [...new Set(queries)];
+    for (const q of asked) this.queried.add(q);
+    let found: InboxPerson[][];
+    try {
+      found = await Promise.all(asked.map((q) => this.deps.inbox.people(q)));
+    } catch (err) {
+      for (const q of asked) this.queried.delete(q);
+      throw err;
+    }
+    asked.forEach((q, i) => this.foundBy.set(q, found[i]));
     const byChat = new Map<string, InboxPerson>();
     for (const p of found.flat()) if (!byChat.has(p.chat)) byChat.set(p.chat, p);
     return newestFirst([...byChat.values()]);
+  }
+
+  /**
+   * A person and the people they may be taken for, newest first: everyone found for a name the line says that found them, and so
+   * on for those. Another person the line names is not one of them ("Tell Mia when Sophia's train gets in." has Mia alone).
+   */
+  private namesakes(p: InboxPerson): InboxPerson[] {
+    const ring = new Map<string, InboxPerson>([[p.chat, p]]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const queries of this.heard.values()) {
+        const people = queries.flatMap((q) => this.foundBy.get(q) ?? []);
+        if (!people.some((x) => ring.has(x.chat))) continue;
+        for (const x of people) {
+          if (ring.has(x.chat)) continue;
+          ring.set(x.chat, x);
+          grew = true;
+        }
+      }
+    }
+    return newestFirst([...ring.values()]);
   }
 
   /** Adds people to everyone the line may mean, once each, newest first. */
@@ -1240,21 +1456,28 @@ export class Turn {
     return read;
   }
 
-  private async scan(chat: string, question: string): Promise<Scanned & { read: InboxMessage[] }> {
-    const read = await this.readOf(chat);
-    const person = this.matched.find((p) => p.chat === chat) ?? this.picked ?? this.start.lens;
-    return { ...(await this.scanned(read, person, question)), read };
+  /** A person's newest messages, read once, scanned for the question; heard: the line may name them otherwise (see scanned). */
+  private async scan(person: InboxPerson, question: string, heard = false): Promise<Scanned & { read: InboxMessage[] }> {
+    const read = await this.readOf(person.chat);
+    return { ...(await this.scanned(read, person, question, heard)), read };
   }
 
   private async scanMessages(messages: InboxMessage[], person: InboxPerson | null, question = this.line): Promise<InboxMessage[]> {
     return (await this.scanned(messages, person, question)).hits;
   }
 
-  /** The judge's scan of messages for a question: its hits at the bar, and its best three at NEAR's floor or over. */
-  private async scanned(messages: InboxMessage[], person: InboxPerson | null, question = this.line): Promise<Scanned> {
-    if (messages.length === 0) return { hits: [], near: [] };
-    const { answers } = await this.deps.jev.ask(scanState(question, this.deps.now(), this.deps.zone), scanQuestions(messages, person?.name ?? '', this.deps.zone));
-    return { hits: topHits(answers, messages), near: nearHits(answers, messages) };
+  /**
+   * The judge's scan of messages for a question: its hits at the bar, its best three at NEAR's floor or over, and the best hit's
+   * score. heard: the line may name the person otherwise, so the scan is told whose chat it reads.
+   */
+  private async scanned(messages: InboxMessage[], person: InboxPerson | null, question = this.line, heard = false): Promise<Scanned> {
+    if (messages.length === 0) return { hits: [], near: [], top: 0 };
+    const state = scanState(question, this.deps.now(), this.deps.zone, heard && person ? person.name : undefined);
+    const { answers } = await this.deps.jev.ask(state, scanQuestions(messages, person?.name ?? '', this.deps.zone));
+    const hits = topHits(answers, messages);
+    // scanQuestions asks of message i as m{i}.
+    const top = hits.length > 0 ? noul(answers[`m${messages.indexOf(hits[0])}`]) ?? 0 : 0;
+    return { hits, near: nearHits(answers, messages), top };
   }
 
   private write(job: WriteJob, hooks?: WriteHooks): Promise<WriteResult> {
@@ -1324,8 +1547,9 @@ export class Turn {
     return NOTHING;
   }
 
+  /** A person for the wire: `others` counts only their namesakes, which the lens tells apart by full name and offers by a swipe up. */
   private personEvent(p: InboxPerson): Person {
-    return toPerson(p, this.matched.filter((m) => m.chat !== p.chat).length);
+    return toPerson(p, this.namesakes(p).length - 1);
   }
 
   private emitCatch(kind: 'tell' | 'ask' | null): void {
