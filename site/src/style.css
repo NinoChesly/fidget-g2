@@ -340,104 +340,117 @@ code {
   }
 }
 
-/* ---------- The hero ---------- */
+/* ---------- The lens on the page ---------- */
 
-.hero {
-  padding-top: clamp(8px, 1.4vw, 24px);
-  overflow-x: clip;
+/* The mirror draws the lens in its own pixels; the glow is the page's. */
+.fm > svg {
+  filter: url('#glow');
 }
 
-/* The owner's render with the real lens composited into it, as the film does: each lens lit inside its rim (its
-   mask), the display in its upper part, added to the glass as light. */
-/* Large enough that the lens reads: on a tall window the temples run off both edges and the lenses stay whole; on a short
-   one the whole render is smaller, so the line and the button still show under it. */
-.glasses {
-  --gw: clamp(min(100vw, 900px), (100svh - 350px) * 3.14, min(1720px, 120vw));
+.fm {
+  background: transparent;
+}
+
+/* ---------- The first two rooms: the hero held, the white room rising over it ---------- */
+
+/* What the first screen holds besides the lens: the bar, the strip of the film's frame that stands in the black, the
+   title card (measured by the page once it is laid out) and the air between them. */
+:root {
+  --bar-h: 64px;
+  --strip: clamp(96px, 14svh, 140px);
+  --shoulder: 36px;
+}
+
+.stage {
   position: relative;
-  width: var(--gw);
-  margin-inline: calc((100% - var(--gw)) / 2);
-  aspect-ratio: 2017 / 642;
 }
 
-.glasses-frame {
+/* The hero is the first screen under the bar. While the white room rises over it, it is held (motion only: see the end
+   of this file) and steps back a little as it is covered (--p, 0 to 1, set on scroll). */
+.hero {
+  --card-h: 180px;
+  --rest: calc(var(--bar-h) + var(--strip) + var(--card-h) + 40px);
+  /* the lens's width from the window's height: the lens and its rim stand 1.114 times the lens's height, and the lens
+     is 441 by 369, so each pixel of height left over gives 1.073 of width */
+  --lens-w: clamp(340px, (100svh - var(--rest)) * 1.073, 613px);
+  position: relative;
+  z-index: 1;
+  min-height: calc(100svh - var(--bar-h));
+  overflow-x: clip;
+  background: var(--bg);
+  transform-origin: 50% 30%;
+  transform: scale(calc(1 - 0.05 * var(--p, 0)));
+  opacity: calc(1 - 0.62 * var(--p, 0));
+}
+
+.hero-in {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100svh - var(--bar-h));
+  padding-top: 8px;
+  padding-bottom: calc(var(--strip) + 16px);
+}
+
+/* One lens, close. The box is the lens itself; the frame picture is laid around it so its right lens lies on the box
+   (on the frame the lens stands at left 56.424 %, top 5.839 %, 34.133 % by 89.781 %). The rim stands 6.5 % of the
+   lens's height above the box and 4.9 % under it. */
+.lensbox {
+  position: relative;
+  flex: none;
+  width: var(--lens-w);
+  aspect-ratio: 441 / 369;
+  margin: calc(var(--lens-w) * 0.0545) auto calc(var(--lens-w) * 0.041 + 16px);
+}
+
+.lens-frame {
+  position: absolute;
+  left: -165.31%;
+  top: -6.504%;
+  width: 292.97%;
+  max-width: none;
+  height: 111.38%;
+  pointer-events: none;
+}
+
+/* The lens's light: kept inside the lens by its mask, and light only, so the display's black adds nothing and the temple
+   shows through behind the card. */
+.lens-light {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.lens {
-  position: absolute;
-  top: 5.839%;
-  height: 89.781%;
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-}
-
-.lens-l {
-  left: 9.598%;
-  width: 34.056%;
-  -webkit-mask-image: url('/media/g2/mask-l.png');
-  mask-image: url('/media/g2/mask-l.png');
-}
-
-.lens-r {
-  left: 56.424%;
-  width: 34.133%;
-  -webkit-mask-image: url('/media/g2/mask-r.png');
-  mask-image: url('/media/g2/mask-r.png');
-}
-
-.lens-display {
-  position: absolute;
-  top: 12%;
-  left: 11%;
-  right: 14%;
-  bottom: 40%;
-}
-
-.lens-r .lens-display {
-  transform: translateX(2.6%);
-}
-
-.lens-light {
+  -webkit-mask: url('/media/g2/lens-r.png') 0 0 / 100% 100% no-repeat;
+  mask: url('/media/g2/lens-r.png') 0 0 / 100% 100% no-repeat;
   mix-blend-mode: screen;
 }
 
-/* Behind the display, the glass a little darker, as a lens's coating reads against a bright arm behind it. */
-.lens-shade .lens-display {
-  background: rgba(0, 0, 0, 0.5);
-  filter: blur(14px);
-  inset: 8% 9% 36% 7%;
-}
-
-.lens-alone {
-  display: none;
-}
-
-/* With no render in this copy: the lens alone, on black. */
-html[data-glasses='off'] .glasses {
-  --gw: min(720px, 100vw - 2 * var(--gutter));
+/* The display stands high in the lens, three quarters of the lens wide, 2:1: as high as it goes with all four corners
+   inside the rim (13.5 % in, 17 % down, measured on the lens's mask), so no line of a card is ever cut by it. */
+.lens-display {
+  position: absolute;
+  left: 13.5%;
+  top: 17%;
+  width: 75%;
   aspect-ratio: 2 / 1;
 }
 
-html[data-glasses='off'] .glasses-frame,
-html[data-glasses='off'] .lens {
-  display: none;
-}
-
-html[data-glasses='off'] .lens-alone {
-  display: block;
+/* With no render in this copy: the display alone, on black, where the lens would be. */
+html[data-lens='off'] .lens-light {
+  -webkit-mask: none;
+  mask: none;
+  mix-blend-mode: normal;
 }
 
 .hero-copy {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 32px clamp(32px, 6vw, 96px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px clamp(32px, 5vw, 80px);
   align-items: end;
-  margin-top: clamp(24px, 3vw, 48px);
+}
+
+.hero-title {
+  margin-left: -0.04em;
+  font-size: clamp(2.75rem, 0.9rem + 4.2vw, 4.5rem);
+  line-height: 1.02;
 }
 
 .hero-title .line {
@@ -452,20 +465,17 @@ html[data-glasses='off'] .lens-alone {
   white-space: nowrap;
 }
 
-.hero-title {
-  font-size: clamp(2.75rem, 0.9rem + 6.2vw, 6rem);
-}
-
 .hero-side .lead {
-  color: var(--text-2);
+  max-width: 34em;
+  font-size: clamp(1.0625rem, 0.98rem + 0.25vw, 1.1875rem);
 }
 
 .hero-side .actions {
-  margin-top: 28px;
+  margin-top: 22px;
 }
 
 .hero-side .note {
-  margin-top: 16px;
+  margin-top: 14px;
 }
 
 @media (max-width: 900px) {
@@ -475,37 +485,66 @@ html[data-glasses='off'] .lens-alone {
   }
 }
 
-/* On a phone the render is shown close, its left lens's display filling the width, so the lens can be read. */
+/* On a phone, closer than the wide page: the lens a little wider than the screen, its rim off both sides, so the display
+   is 78 % of the screen wide; its empty lower part sinks into the black under the title card. The display itself is
+   never covered. */
 @media (max-width: 640px) {
-  html[data-glasses='on'] .glasses {
-    --gw: 370vw;
-    margin-left: -46.5vw;
-    margin-right: 0;
-    margin-bottom: -26vw;
-    clip-path: inset(0 0 22% 0);
+  :root {
+    --strip: 84px;
+    --shoulder: 24px;
+  }
+
+  /* the black is as tall as what it holds, so the white sheet already shows at the foot of a phone's first screen */
+  .hero {
+    --lens-w: 104vw;
+    min-height: 0;
+  }
+
+  .hero-in {
+    justify-content: flex-start;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: calc(var(--strip) + 40px);
+  }
+
+  .lensbox {
+    margin: calc(var(--lens-w) * 0.0545) 0 calc(var(--lens-w) * -0.2845);
+    margin-left: calc((100% - var(--lens-w)) / 2);
+  }
+
+  .lens-frame {
+    -webkit-mask-image: linear-gradient(to bottom, #000 62.5%, transparent 80%);
+    mask-image: linear-gradient(to bottom, #000 62.5%, transparent 80%);
+  }
+
+  .hero-copy {
+    position: relative;
   }
 }
 
-/* ---------- The lens on the page ---------- */
-
-/* The mirror draws the lens in its own pixels; the glow is the page's. */
-.fm > svg {
-  filter: url('#glow');
+/* The cut: from here down a white sheet with rounded shoulders rises over the hero; the film's frame stands across its
+   edge, its top strip in the black. */
+.white {
+  position: relative;
+  z-index: 2;
+  margin-top: calc(-1 * var(--strip));
+  padding-bottom: calc(var(--gap) + var(--shoulder));
+  color: var(--ink);
 }
 
-.fm {
-  background: transparent;
-}
-
-.band-lens .fm,
-.lens-alone .fm {
-  border-radius: 14px;
+.white::before {
+  content: '';
+  position: absolute;
+  inset: var(--strip) 0 0;
+  z-index: -1;
+  border-radius: var(--shoulder) var(--shoulder) 0 0;
+  background: #fff;
 }
 
 /* ---------- The film ---------- */
 
 .film-section {
-  margin-top: var(--gap);
+  max-width: calc(1120px + 2 * var(--gutter));
 }
 
 .film-frame {
@@ -513,8 +552,14 @@ html[data-glasses='off'] .lens-alone {
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: clamp(14px, 1.6vw, 24px);
-  background: #050505;
-  box-shadow: 0 0 0 1px var(--line);
+  background: #000;
+  cursor: pointer;
+  /* a hairline keeps its black edge on the black; on the white it stands on a soft shadow */
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 28px 64px -18px rgba(0, 0, 0, 0.32);
+}
+
+.film-frame.playing {
+  cursor: auto;
 }
 
 .film-poster,
@@ -524,6 +569,10 @@ html[data-glasses='off'] .lens-alone {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.film-frame video {
+  background: #000;
 }
 
 .film-play {
@@ -566,8 +615,17 @@ html[data-glasses='off'] .lens-alone {
   font-variant-numeric: tabular-nums;
 }
 
-.film-play:hover {
+.film-frame:hover .film-play {
   background: #fff;
+}
+
+.film-play:active {
+  transform: scale(0.98);
+}
+
+.film-play:focus-visible {
+  outline-offset: 4px;
+  border-radius: 999px;
 }
 
 /* On a phone the pill is the button and the length, so the poster's words stay clear. */
@@ -586,15 +644,6 @@ html[data-glasses='off'] .lens-alone {
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
-}
-
-.film-play:active {
-  transform: scale(0.98);
-}
-
-.film-play:focus-visible {
-  outline-offset: 4px;
-  border-radius: 999px;
 }
 
 .film-missing {
@@ -619,6 +668,10 @@ html[data-film='off'] .film-missing {
   display: block;
 }
 
+html[data-film='off'] .film-frame {
+  cursor: auto;
+}
+
 .film-frame.playing .film-play,
 .film-frame.playing .film-poster {
   display: none;
@@ -626,14 +679,111 @@ html[data-film='off'] .film-missing {
 
 .film figcaption {
   margin-top: 18px;
+  color: var(--ink-2);
+}
+
+/* ---------- Try him now (on the white) ---------- */
+
+.try {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+  gap: 56px clamp(40px, 5vw, 80px);
+  align-items: center;
+  margin-top: var(--gap);
+}
+
+.try .display {
+  font-size: clamp(2.75rem, 1.4rem + 4.4vw, 5.25rem);
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.try .lead {
+  margin-top: 28px;
+  color: var(--ink-2);
+}
+
+.try .actions {
+  margin-top: 36px;
+}
+
+.tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 40px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+  transition: color 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+
+.chip:hover {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+/* The demo as it looks in a browser: its dark capture on the white, on a soft shadow; one more way in. */
+.try-shot {
+  display: block;
+  overflow: hidden;
+  border-radius: clamp(12px, 1.2vw, 18px);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 30px 70px -22px rgba(0, 0, 0, 0.38);
+  transition: box-shadow 250ms var(--ease);
+}
+
+.try-shot img {
+  width: 100%;
+  height: auto;
+  transition: transform 600ms var(--ease);
+}
+
+.try-shot:hover {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 34px 80px -22px rgba(0, 0, 0, 0.46);
+}
+
+.try-shot:hover img {
+  transform: scale(1.01);
+}
+
+.white :focus-visible {
+  outline-color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .try {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Room three: a black sheet rising over the white room's end ---------- */
+
+.black {
+  position: relative;
+  z-index: 3;
+  margin-top: calc(-1 * var(--shoulder));
+  padding-top: var(--gap);
+  border-radius: var(--shoulder) var(--shoulder) 0 0;
+  background: var(--bg);
 }
 
 /* ---------- What he does ---------- */
 
 .does {
+  display: block;
+}
+
+.says {
   display: grid;
   gap: clamp(96px, 12vw, 180px);
-  margin-top: var(--gap);
 }
 
 .band {
@@ -650,9 +800,12 @@ html[data-film='off'] .film-missing {
 }
 
 /* Before the lens code loads, an empty lens of the right shape. */
-.band-lens:empty,
-.lens-alone:empty {
+.band-lens:empty {
   aspect-ratio: 2 / 1;
+}
+
+.rail {
+  display: none;
 }
 
 @media (max-width: 900px) {
@@ -665,84 +818,70 @@ html[data-film='off'] .film-missing {
   }
 }
 
-/* ---------- Try him now ---------- */
-
-.try {
+/* On a wide screen with motion (the page sets .held): one lens view is held on the right while the five statements pass
+   on the left, and it plays the card of the statement nearest the reading line. Without it, each statement keeps its
+   own card, as above. */
+html.held .does {
+  --held-w: min(576px, (min(var(--wrap), 100vw - 2 * var(--gutter)) - 96px) / 2);
+  --held-h: calc(var(--held-w) / 2);
+  --step: clamp(420px, 62svh, 620px);
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
-  gap: 56px clamp(40px, 5vw, 80px);
-  align-items: center;
-  margin-top: var(--gap);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 96px;
 }
 
-.try .display {
-  font-size: clamp(2.75rem, 1.4rem + 4.4vw, 5.25rem);
-  white-space: nowrap;
+html.held .says {
+  grid-column: 1;
+  grid-row: 1;
+  gap: 0;
 }
 
-.try .lead {
-  margin-top: 28px;
+html.held .band {
+  grid-template-columns: 1fr;
+  min-height: var(--step);
+  align-content: center;
 }
 
-.try .actions {
-  margin-top: 36px;
+html.held .band-lens {
+  display: none;
 }
 
-.tries {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 40px;
+html.held .band .say,
+html.held .band .say strong,
+html.held .band .foot {
+  transition: color 200ms var(--ease);
 }
 
-/* The demo itself, as it looks in a browser, in a thin frame: one more way in. */
-.try-shot {
+html.held .band:not(.on) .say {
+  color: #3a3a3e;
+}
+
+html.held .band:not(.on) .say strong {
+  color: var(--text-3);
+}
+
+html.held .band:not(.on) .foot {
+  color: #3a3a3e;
+}
+
+html.held .rail {
   display: block;
-  overflow: hidden;
-  border-radius: clamp(12px, 1.2vw, 18px);
-  box-shadow: 0 0 0 1px var(--line-2);
-  transition: box-shadow 250ms var(--ease);
+  grid-column: 2;
+  grid-row: 1;
+  padding-top: calc((var(--step) - var(--held-h)) / 2);
+  padding-bottom: calc((var(--step) - var(--held-h)) / 2);
 }
 
-.try-shot img {
-  width: 100%;
-  height: auto;
-  transition: transform 600ms var(--ease);
+html.held .rail-hold {
+  position: sticky;
+  top: max(calc(var(--bar-h) + 24px), calc(50svh - var(--held-h) / 2));
+  display: flex;
+  justify-content: flex-end;
 }
 
-.try-shot:hover {
-  box-shadow: 0 0 0 1px var(--text-3);
-}
-
-.try-shot:hover img {
-  transform: scale(1.01);
-}
-
-.try-shot:focus-visible {
-  border-radius: clamp(12px, 1.2vw, 18px);
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 46px;
-  padding: 0 18px;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--line-2);
-  font-size: 0.9375rem;
-  color: var(--text-2);
-  transition: color 200ms var(--ease), box-shadow 200ms var(--ease);
-}
-
-.chip:hover {
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--text-2);
-}
-
-@media (max-width: 900px) {
-  .try {
-    grid-template-columns: 1fr;
-  }
+html.held .held {
+  width: var(--held-w);
+  aspect-ratio: 2 / 1;
 }
 
 /* ---------- How it works ---------- */
@@ -963,121 +1102,80 @@ html[data-film='off'] .film-missing {
   margin-top: 24px;
 }
 
-/* ---------- The closing sheet ---------- */
+/* ---------- The close: Fidget as the lens draws him on every start ---------- */
 
-.sheet {
+.close {
   margin-top: var(--gap);
-  overflow-x: clip;
-  border-radius: clamp(24px, 3vw, 44px) clamp(24px, 3vw, 44px) 0 0;
-  background: var(--sheet);
-  color: var(--ink);
 }
 
-.sheet-in {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 48px;
+.close-in {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  padding-top: clamp(80px, 10vw, 160px);
-  padding-bottom: clamp(80px, 10vw, 140px);
+  padding-bottom: clamp(96px, 11vw, 160px);
+  text-align: center;
 }
 
-.sheet .display {
+/* The splash's part of the lens (its squirrel, his name and the line), shown large: the mirror is the whole lens, set so
+   that lens pixels 96 to 512 across and 64 to 212 down fill the box. */
+.splash {
+  position: relative;
+  width: min(720px, 100%);
+  aspect-ratio: 416 / 148;
+  margin-bottom: clamp(48px, 6vw, 80px);
+  overflow: hidden;
+}
+
+.splash .fm {
+  position: absolute;
+  left: -23.08%;
+  top: -43.24%;
+  width: 138.46%;
+}
+
+.close .display {
   font-size: var(--display-2);
-  color: var(--ink);
 }
 
-.sheet .lead {
+.close .lead {
   margin-top: 24px;
-  color: var(--ink-2);
 }
 
-.sheet .actions {
+.close .actions {
+  justify-content: center;
   margin-top: 36px;
 }
 
-.sheet .text-link {
-  color: var(--ink-2);
-  text-decoration-color: rgba(0, 0, 0, 0.25);
-}
-
-.sheet .text-link:hover {
-  color: var(--ink);
-  text-decoration-color: currentColor;
-}
-
-.sheet .note {
-  margin-top: 28px;
+.close .note {
   max-width: 34em;
-  color: #6e6e73;
-}
-
-.sheet :focus-visible {
-  outline-color: var(--ink);
-}
-
-.sheet-glasses {
-  width: 100%;
-  max-width: none;
-  height: auto;
-  justify-self: start;
-}
-
-/* On a wide page the render may be a little larger than its column: there is room for it inside the page. */
-@media (min-width: 1420px) {
-  .sheet-glasses {
-    width: 112%;
-  }
-}
-
-html[data-side='off'] .sheet-glasses {
-  display: none;
-}
-
-html[data-side='off'] .sheet-in {
-  grid-template-columns: 1fr;
-}
-
-@media (max-width: 900px) {
-  .sheet-in {
-    grid-template-columns: 1fr;
-  }
-
-  .sheet-glasses {
-    width: 100%;
-  }
+  margin-top: 28px;
 }
 
 .foot-bar {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 32px;
   padding-top: 28px;
   padding-bottom: 40px;
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
   font-size: 14px;
-  color: var(--ink-2);
+  color: var(--text-3);
 }
 
-.foot-bar.wrap {
-  border-top: 0;
-  position: relative;
-}
-
-.foot-bar.wrap::before {
+.foot-bar::before {
   content: '';
   position: absolute;
   top: 0;
   left: var(--gutter);
   right: var(--gutter);
   height: 1px;
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--line);
 }
 
 .foot-name {
   font-weight: 600;
-  color: var(--ink);
+  color: var(--text-2);
 }
 
 .foot-links {
@@ -1090,10 +1188,11 @@ html[data-side='off'] .sheet-in {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
+  transition: color 200ms var(--ease);
 }
 
 .foot-links a:hover {
-  color: var(--ink);
+  color: var(--text);
 }
 
 .foot-copy {
@@ -1111,9 +1210,16 @@ html[data-side='off'] .sheet-in {
   }
 }
 
-/* ---------- Motion: lines rise into place once ---------- */
+/* ---------- Motion: the hero held, lines that rise into place once ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Held under the bar while the white room rises over it; a hero taller than the window first scrolls until its foot
+     is on screen (--hero-top, set by the page). */
+  html.js:not(.still):not(.og) .hero {
+    position: sticky;
+    top: var(--hero-top, var(--bar-h));
+  }
+
   html.js:not(.still) .hero-title .line > span {
     animation: rise-line 1100ms var(--ease) both;
   }
@@ -1138,6 +1244,19 @@ html[data-side='off'] .sheet-in {
   }
 }
 
+/* With reduced motion or ?still=1 the hero never steps back. */
+html.still .hero {
+  transform: none;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 @keyframes rise-line {
   from {
     transform: translateY(105%);
@@ -1151,7 +1270,7 @@ html[data-side='off'] .sheet-in {
   }
 }
 
-/* ---------- The social picture (?og=1): the hero alone, at 1200 x 630 ---------- */
+/* ---------- The social picture (?og=1): the lens and the line, at 1200 x 630 ---------- */
 
 html.og,
 html.og body {
@@ -1161,37 +1280,35 @@ html.og body {
 html.og .bar,
 html.og .skip,
 html.og .hero-side,
-html.og main > :not(.hero) {
+html.og .white,
+html.og .black {
   display: none;
 }
 
 html.og .hero {
-  padding-top: 40px;
+  --lens-w: 440px;
+  min-height: 630px;
 }
 
-html.og .glasses {
-  --gw: 1300px;
+html.og .hero-in {
+  flex-direction: row;
+  align-items: center;
+  /* the frame reaches 28 % of the lens's width past its right edge: the line starts beyond it */
+  gap: 160px;
+  min-height: 630px;
+  padding: 0 64px 0 72px;
+}
+
+html.og .lensbox {
+  margin: 0;
 }
 
 html.og .hero-copy {
   display: block;
-  margin-top: 36px;
-  padding-inline: 0;
-  text-align: center;
+  width: auto;
+  padding: 0;
 }
 
 html.og .hero-title {
-  font-size: 84px;
-}
-
-html.og .hero-title .line {
-  display: inline;
-}
-
-html.og .hero-title .line > span {
-  display: inline;
-}
-
-html.og .hero-title .line + .line::before {
-  content: ' ';
+  font-size: 68px;
 }

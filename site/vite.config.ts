@@ -15,13 +15,12 @@ const TYPES: Record<string, string> = {
 };
 
 /** Which of the owner's media files this copy has: the page is built for what is there, and looks deliberate without it. */
-function mediaOn(): { glasses: boolean; film: boolean; poster: boolean; side: boolean; og: boolean } {
+function mediaOn(): { lens: boolean; film: boolean; poster: boolean; og: boolean } {
   const has = (path: string) => existsSync(join(MEDIA, path));
   return {
-    glasses: has('g2/frame.webp') && has('g2/mask-l.png') && has('g2/mask-r.png'),
+    lens: has('g2/frame-hd.webp') && has('g2/lens-r.png'),
     film: has('film.mp4'),
     poster: has('poster.jpg'),
-    side: has('g2/side.webp'),
     og: has('og.png'),
   };
 }
@@ -66,9 +65,8 @@ function media(): Plugin {
       let out = html.replace('<html lang="en">', `<html lang="en" ${flags}>`);
       // a picture this copy does not have is left out, so nothing asks for it
       const drop = (cls: string) => (out = out.replace(new RegExp(`\\s*<img class="${cls}"[^>]*>`), ''));
-      if (!on.glasses) drop('glasses-frame');
+      if (!on.lens) drop('lens-frame');
       if (!on.poster) drop('film-poster');
-      if (!on.side) drop('sheet-glasses');
       // the social picture is made from the hero by scripts/og.mjs; without it the page names none
       // where the site is served, so the social picture's address is whole: the hosted Worker unless SITE_URL names another
       const site = (process.env.SITE_URL ?? 'https://fidget-g2.fidget-server.workers.dev').replace(/\/$/, '');
