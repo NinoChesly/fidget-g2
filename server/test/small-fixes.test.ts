@@ -155,6 +155,14 @@ describe('when a time is, in every writer that says it', () => {
     }
   });
 
+  it('the promises writer says a promise due today by its hour or its part of the day alone, and any other day from now', () => {
+    const s = systemFor('promises');
+    expect(s).toContain('A time today goes with no day: a promise due today is said by its hour or its part of the day alone, as in: By 18:30. Or: By the end of the day. Any other day is said as it is from now, as in: Tomorrow at 18:30.');
+    // a promise with no hour still gets its day and its part of the day
+    expect(s).toContain('With no hour, say the day, and the part of the day when it has one, as in: tonight, this afternoon, by the end of the day.');
+    expect(s.indexOf('A time today goes with no day')).toBeGreaterThan(s.indexOf('With no hour, say the day'));
+  });
+
   it('the writers that say no time of a message are not told it', () => {
     for (const kind of ['gist', 'chat', 'whisper', 'nudge', 'confirm'] as const) expect(systemFor(kind)).not.toContain('A time today goes with no day');
   });

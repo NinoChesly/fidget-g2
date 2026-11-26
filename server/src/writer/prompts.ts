@@ -296,6 +296,7 @@ const PROMISES_SYSTEM = [
   'Name people by their first names, and say when a promise is due when it has a time.',
   'Say an hour only when the promise gives one, and never an hour it does not give.',
   'With no hour, say the day, and the part of the day when it has one, as in: tonight, this afternoon, by the end of the day.',
+  'A time today goes with no day: a promise due today is said by its hour or its part of the day alone, as in: By 18:30. Or: By the end of the day. Any other day is said as it is from now, as in: Tomorrow at 18:30.',
   'Use only the promises given. When none fits the question, say so in plain words, such as: You have promised Leo nothing.',
   NO_OFFERS,
   QUOTE_RULE,
