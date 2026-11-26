@@ -84,7 +84,7 @@ export class SessionDO extends DurableObject<Env> {
       audioAllowed: guardedCap((secs) => meter.audio(address, secs)),
       claudeAllowed: guardedCap((tokens) => meter.claude(address, tokens)),
       sampleSpent: () => meter.spent(address),
-      streamsMax: numberVar(env.CLAUDE_STREAMS_PER_SESSION, 400),
+      streamsMax: numberVar(env.CLAUDE_STREAMS_PER_SESSION, 1000),
       connect,
       sttKey: env.ELEVENLABS_API_KEY,
       stt: sttFrom(env),

@@ -45,7 +45,7 @@
     // (the bench's most was 11). Past it, a sample session ends as the sample inbox resting. On the wearer's own key each new
     // message from a picked chat starts two or three requests, so a busy inbox can reach it: past it, that session asks to be
     // renewed once nothing is going on, as at its two hours, and the wearer sees nothing of it.
-    "CLAUDE_STREAMS_PER_SESSION": "400",
+    "CLAUDE_STREAMS_PER_SESSION": "1000",
     // The most text frames one socket may send in any minute, in either mode: far above what a lens sends. The rest are
     // dropped, except the frames that say whose voice the audio is in, which are never dropped.
     "TEXT_FRAMES_PER_MINUTE": "120",
