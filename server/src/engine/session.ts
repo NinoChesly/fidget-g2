@@ -420,7 +420,7 @@ export class Session {
       this.turnDeps = {
         inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId, pledges: () => this.open,
         after: (ms, fn) => { const h = this.timer(fn, ms); return () => this.untimer(h); },
-        live: () => live.now(m.zone),   // live-answers
+        live: (wait) => live.now(m.zone, wait === false ? 0 : undefined),   // live-answers
       };
       this.inbox = inbox;
       this.mode = m.mode;

@@ -29,7 +29,9 @@ export interface TurnDeps {
   judged?: (scores: Scores) => void;   // the judge's scores, for each line judged whole
   pledges?: () => Pledge[];            // the open promises: for no doubles, the answers about them and the home card
   after?: (ms: number, fn: () => void) => () => void;   // a timer: fn runs after ms unless what it returns is called first
-  live?: () => Promise<LiveNow>;       // live-answers: what he knows of the here and now (the rough place, its weather), for the judge and the writer
+  // live-answers: what he knows of the here and now (the rough place, its weather), for the judge and the writer. It waits for a
+  // session's first weather, at most 1.5 s; with wait false it is what he knows at once.
+  live?: (wait?: boolean) => Promise<LiveNow>;
 }
 
 /**
@@ -380,7 +382,10 @@ export class Turn {
   private drafted: DraftEvent | null = null;               // the last draft this turn put on the lens
   private undecided = false;                               // the judge could not tell which of the people the line names it means
   private soundsLike = false;                              // the person was picked from the recent chats: the line names them otherwise
-  private liveNow: LiveNow | null = null;                  // live-answers: what he knew of the here and now when the line was judged
+  private liveNow: LiveNow | null = null;                  // live-answers: what he knows of the here and now, as the line's judge was told and its writer is
+  // A held or typed line judged while a session's first weather was still out: what he knows once it is in, for a writer that tells it.
+  private living: Promise<LiveNow> | null = null;
+  private untold: Scores | null = null;                    // that line's scores, told with no live facts: told again with what its writer is given
 
   readonly voice: Voice;                                   // whose voice the line is in
 
@@ -693,8 +698,15 @@ export class Turn {
       }),
       ...(after ? { continues: continuesQuestion(after) } : {}),
     };
-    this.liveNow = (await this.deps.live?.()) ?? null;   // live-answers: waits only for a session's first weather, at most 1.5 s
+    // live-answers: what he knows of the here and now. Overheard, whether he can answer a line from it is the judge's reading, so
+    // the line waits for a session's first weather, at most 1.5 s. Held or typed he answers whatever the judge reads: its judge is
+    // told what he knows at once, and only a writer that tells the weather waits for the rest, fetched beside the judge's call.
+    const held = this.start.held;
+    const whole = held && this.deps.live ? kept(this.deps.live()) : null;
+    this.liveNow = (await this.deps.live?.(!held)) ?? null;
     this.check();
+    // Still out: he knows the place, and no forecast for it yet.
+    this.living = whole !== null && this.liveNow?.bench?.temps.length === 0 ? whole : null;
     const state = lineState(line, this.deps.now(), this.deps.zone, lens, around, this.liveNow?.judge);
     // A judge call can fail (seen twice in about a thousand lines). The wearer's line is asked once more; another voice's ends dark.
     const judging = this.deps.jev.ask(state, questions).catch((err: unknown) => {
@@ -706,11 +718,14 @@ export class Turn {
     const { answers } = await judging;
     this.check();
     this.openReply = noul(answers.open_reply) ?? 0;
-    this.deps.judged?.({
+    const scores: Scores = {
       named: noul(answers.named), for_fidget: noul(answers.for_fidget), answerable: noul(answers.answerable),
       same_talk: noul(answers.same_talk), follows: noul(answers.follows),
-      ...(this.liveNow?.bench ? { live: this.liveNow.bench } : {}),   // live-answers: for the bench only (SCORES)
-    });
+    };
+    // live-answers, for the bench only (SCORES): what a writer is given of the here and now. With the weather still out, that is
+    // told once a writer has it (weatherIn).
+    this.untold = this.living === null ? null : scores;
+    this.deps.judged?.(this.living === null && this.liveNow?.bench ? { ...scores, live: this.liveNow.bench } : scores);
     if (after && (noul(answers.continues) ?? 0) >= BAR.judge) {
       // The line carries on the question taken just before it: the whole stretch is asked again.
       this.after = null;
@@ -1219,6 +1234,7 @@ export class Turn {
   private async chat(): Promise<TurnEnd> {
     this.emitCatch('ask');
     this.emit({ t: 'step', step: 'writing' });
+    await this.weatherIn();
     const kind = this.whispering ? 'whisper' : 'chat';
     const live = this.liveNow ? { live: this.liveNow.writer } : {};   // live-answers: the time, the rough place and its weather, as data
     const result = await this.write(kind === 'whisper'
@@ -1227,6 +1243,20 @@ export class Turn {
     if (!result.ok) return this.failed(result.why, null);
     this.answer(result.text, null, null, 'world', null);
     return { kind: 'answer', person: null };
+  }
+
+  /**
+   * live-answers: before a writer that tells the weather, a held or typed line judged while a session's first weather was still
+   * out waits for it, for what is left of 1.5 s from when its judge was asked. Its scores are told again with what the writer is given.
+   */
+  private async weatherIn(): Promise<void> {
+    const living = this.living;
+    if (living === null) return;
+    this.living = null;
+    this.liveNow = await living;
+    this.check();
+    if (this.untold !== null && this.liveNow.bench) this.deps.judged?.({ ...this.untold, live: this.liveNow.bench });
+    this.untold = null;
   }
 
   /** What is new with one person: their newest messages, with no scan. */
