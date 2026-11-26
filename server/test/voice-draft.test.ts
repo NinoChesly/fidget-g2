@@ -5,7 +5,7 @@ import { DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/engine/session'
 import { ASK_WORDS_BAR, EDIT_SCREEN, Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
 import { decide, type Signals } from '../src/engine/world';
 import { BAR } from '../src/jev/questions';
-import type { AnthropicLike, Writer } from '../src/writer/claude';
+import type { AnthropicLike, StreamLike, Writer } from '../src/writer/claude';
 import { claudeStreams, wrote, type ClaudeScript } from './fake-stream';
 import { systemFor, type WriteJob } from '../src/writer/prompts';
 import {
@@ -93,13 +93,32 @@ describe('a change confirm reads: "Make it twenty."', () => {
     expect(events).toEqual([]);
   });
 
-  it('while confirm decides, the line counts as writing: the draft may not be sent by another line meanwhile', async () => {
-    const { deps, writer } = turnRig({ judge: TWENTY, writes: [{ words: ['Change.'], hold: true }, { words: ["I'm twenty minutes late."] }] });
+  it('while confirm decides, the line is weighing, not writing: another line is still read for a send; Change. makes it writing by the time it is weighed', async () => {
+    for (const [word, writes] of [['Change.', true], ['Leave.', false]] as const) {
+      const { deps, writer } = turnRig({ judge: TWENTY, writes: [{ words: [word], hold: true }, { words: ["I'm twenty minutes late."] }] });
+      const turn = new Turn(deps, start({ around: await waitsFor() }));
+      const done = turn.final('Make it twenty.');
+      while (writer.jobs.length === 0) await flush();
+      expect(turn.weighing, word).toBe(true);
+      expect(turn.writing, word).toBe(false);
+      let then: boolean | null = null;
+      void turn.weighed.then(() => { then = turn.writing; });
+      await flush();
+      expect(then, word).toBeNull();
+      writer.release();
+      await done;
+      expect(then, word).toBe(writes);
+      expect(turn.weighing, word).toBe(false);
+    }
+  });
+
+  it('a line confirm is not asked about is never weighing', async () => {
+    const { deps, writer } = turnRig({ judge: { ...TWENTY, edits: EDIT_SCREEN - 0.01 }, writes: [{ words: ['Change.'], hold: true }] });
     const turn = new Turn(deps, start({ around: await waitsFor() }));
     const done = turn.final('Make it twenty.');
-    while (writer.jobs.length === 0) await flush();
-    expect(turn.writing).toBe(true);
-    writer.release();
+    await flush();
+    expect(confirms(writer)).toEqual([]);
+    expect(turn.weighing).toBe(false);
     await done;
   });
 
@@ -710,5 +729,85 @@ describe('a half-said line that names someone, while the draft that waits may be
     await flush();
     expect(kinds(events)).toEqual(['catch', 'person']);
     await turn.final('Tell Anna I am on my way.');
+  });
+});
+
+// ---- a send said while confirm still reads the line before it ----
+
+/**
+ * An Anthropic client whose confirm answers by the line it reads, held until release() when the answer says so; every other request
+ * writes the given lines in order, as fakeAnthropic does. confirmed: the lines confirm was asked about, in order.
+ */
+function confirmsByLine(lines: { words: string[] }[], answer: (line: string) => { word: string; hold?: boolean }) {
+  const inner = fakeAnthropic(lines);
+  const confirmed: string[] = [];
+  let waiting: (() => void)[] = [];
+  const anthropic: AnthropicLike = {
+    beta: {
+      messages: {
+        stream(params, options): StreamLike {
+          if (params.system !== systemFor('confirm')) return inner.beta.messages.stream(params, options);
+          const user = String((params.messages as { content: unknown }[])[0]?.content ?? '');
+          const line = /The line the wearer just said: «([^»]*)»/u.exec(user)?.[1] ?? '';
+          confirmed.push(line);
+          const a = answer(line);
+          return {
+            async *[Symbol.asyncIterator]() {
+              if (a.hold) await new Promise<void>((resolve) => waiting.push(resolve));
+              yield { type: 'content_block_delta', delta: { type: 'text_delta', text: a.word } };
+            },
+            finalMessage: async () => ({ stop_reason: 'end_turn' }),
+          };
+        },
+      },
+    },
+  };
+  return { anthropic, confirmed, release: () => { const w = waiting; waiting = []; w.forEach((go) => go()); } };
+}
+
+const REMARK = 'Yeah, the traffic is terrible today.';
+const SEND_IT = 'Okay, send it.';
+/** A remark beside the draft to Mia, as the judge read it live: over the send's screen, under the change's, and no new message. */
+const REMARK_READ: JevScript['judge'] = { for_fidget: 0.42, verb: 'tell', person: 'none', sends: 0.42, drops: 0.01, edits: 0.19, new_message: 0.05 };
+const SEND_READ: JevScript['judge'] = { for_fidget: 0.95, verb: 'tell', person: 'none', sends: 0.97, drops: 0.02, edits: 0.03, new_message: 0.02 };
+
+describe('a send said while confirm still reads the line before it', () => {
+  /** The draft to Mia waits; `first` is heard with its confirm held, then "Okay, send it." while it is held (confirm says Send. to it). */
+  async function sendAfter(first: string, read: JevScript['judge'], word: string, lines: { words: string[] }[] = [{ words: [`answers: 10\n${OLD}`] }]) {
+    const c = confirmsByLine(lines, (line) => (line === first ? { word, hold: true } : { word: 'Send.' }));
+    const s = await withDraft({ anthropic: c.anthropic });
+    await s.clock.advance(4_000);
+    s.script.judge = read;
+    const mark = s.events.length;
+    void s.session.onText(heard(first));
+    for (let i = 0; i < 50 && c.confirmed.length < 1; i += 1) await flush();
+    expect(c.confirmed).toEqual([first]);
+    s.script.judge = SEND_READ;
+    void s.session.onText(heard(SEND_IT));
+    for (let i = 0; i < 50 && c.confirmed.length < 2; i += 1) await flush();
+    await flush();
+    return { ...s, c, mark };
+  }
+
+  it('after a remark, the send line is still read for a send, and its send goes once confirm has left the remark be', async () => {
+    const s = await sendAfter(REMARK, REMARK_READ, 'Leave.');
+    expect(s.c.confirmed).toEqual([REMARK, SEND_IT]);
+    expect(kinds(s.events.slice(s.mark))).not.toContain('sendit');
+    s.c.release();
+    await flush();
+    expect(s.events.slice(s.mark)).toEqual([{ t: 'sendit', id: s.d.id }]);
+    await s.session.onText(send(s.d.id));
+    expect(s.sends).toEqual([{ chat: 's_mia', text: OLD, key: s.d.id }]);
+  });
+
+  it('after "Make it twenty.", whose confirm then says Change., nothing is sent: the draft is written again, and the old one can no longer be sent', async () => {
+    const s = await sendAfter('Make it twenty.', TWENTY, 'Change.', [{ words: [`answers: 10\n${OLD}`] }, { words: ["answers: 10\nI'm twenty minutes late."] }]);
+    s.c.release();
+    await flush();
+    const after = s.events.slice(s.mark);
+    expect(kinds(after)).not.toContain('sendit');
+    expect(drafts(after).at(-1)).toMatchObject({ text: "I'm twenty minutes late.", person: { chat: 's_mia' } });
+    await s.session.onText(send(s.d.id));
+    expect(s.sends).toEqual([]);
   });
 });

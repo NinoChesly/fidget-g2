@@ -678,9 +678,21 @@ export class Session {
     if (heard && who === 'self') this.heardBy.set(turn, text.trim());
     this.running.add(turn);
     const end = await turn.final(text);
+    // A send waits while confirm still weighs another line said around it: that line may change the draft or write a message in its
+    // place, and then nothing is sent.
+    if (end.kind === 'sendit') await this.weighed(turn);
     this.talkBefore.delete(turn);
     this.running.delete(turn);
     this.ended(turn, end);
+  }
+
+  /** Until no other line is weighing what it does with the draft that waits, or this one is stopped. */
+  private async weighed(turn: Turn): Promise<void> {
+    for (;;) {
+      const others = [...this.running].filter((t) => t !== turn && t.weighing && !this.dead.has(t));
+      if (others.length === 0 || this.dead.has(turn) || this.closed) return;
+      await Promise.all(others.map((t) => t.weighed));
+    }
   }
 
   /**

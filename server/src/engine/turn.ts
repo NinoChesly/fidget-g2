@@ -222,6 +222,13 @@ function kept<T>(p: Promise<T>): Promise<T> {
   return p;
 }
 
+/** A promise, and the call that resolves it. */
+function deferred(): { done: Promise<void>; end: () => void } {
+  let end: () => void = () => {};
+  const done = new Promise<void>((resolve) => { end = resolve; });
+  return { done, end };
+}
+
 export class Turn {
   private readonly ctrl = new AbortController();
   private cancelled = false;
@@ -266,6 +273,11 @@ export class Turn {
   private changing: string | null = null;                  // the draft that waits, which this line changes
   private redirecting: string | null = null;               // the draft that waits, which this line has written to someone else instead
   private confirming = false;                              // confirm is deciding what this line does with the draft that waits
+  private taken = false;                                   // the line has taken what it does (its act), once confirm's answer was in
+  private writes = false;                                  // the line was taken as a message to write or rewrite
+  // From confirm's start until its answer is in and the line has taken what it does: a send said in another line meanwhile waits for
+  // it (`weighed`), and then finds this line writing when it changes the draft or writes a message of its own.
+  private weigh: { done: Promise<void>; end: () => void } | null = null;
   // The events of a new message worked on beside confirm, held back until confirm has answered; null when nothing is held.
   private gate: ServerEvent[] | null = null;
   private halted = false;                                  // confirm said the line sends, drops or asks: that work stops, and none of it goes out
@@ -300,12 +312,27 @@ export class Turn {
     return this.gaveBack;
   }
 
-  /**
-   * A message is being written or rewritten for this line, or confirm is deciding what the line does with the draft that waits (it
-   * may change it): the draft that waits may not be sent by voice meanwhile.
-   */
+  /** A message is being written or rewritten for this line, or the line was taken as one: the draft that waits may not be sent by voice meanwhile. */
   get writing(): boolean {
-    return this.verb === 'tell' || this.changing !== null || this.confirming;
+    return this.verb === 'tell' || this.changing !== null || this.writes;
+  }
+
+  /**
+   * confirm is reading what this line does with the draft that waits, or has answered and the line has not yet taken what it does: it
+   * may change the draft. Another line is still read for a send meanwhile, and its send waits for `weighed`.
+   */
+  get weighing(): boolean {
+    return this.weigh !== null;
+  }
+
+  /** Resolves once the line is no longer weighing: confirm has answered and the line has taken what it does, or the line is over. */
+  get weighed(): Promise<void> {
+    return this.weigh?.done ?? Promise.resolve();
+  }
+
+  /** The line writes the draft that waits again. */
+  get changes(): boolean {
+    return this.changing !== null;
   }
 
   /** The line became a whisper. */
@@ -396,6 +423,7 @@ export class Turn {
   cancel(): void {
     this.cancelled = true;
     this.ctrl.abort();
+    this.unweigh();
   }
 
   // ---- the steps ----
@@ -623,6 +651,9 @@ export class Turn {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
       return NOTHING;
     }
+    // What the line does with the draft that waits is taken: a message to write, a change or the words he asked for make it writing
+    // before a send said in another line meanwhile goes on.
+    this.take(act.act === 'tell' || (act.act === 'follow' && around.before?.tell === true));
     if (act.act === 'sendit') return { kind: 'sendit' };   // the session sends `sendit` for the draft, and nothing else goes out
     if (act.act === 'unsure') return { kind: 'unsure' };   // the session sends `unsure` for the draft: the lens asks, nothing else
     if (act.act === 'dark' || act.act === 'wake') return this.notForFidget();
@@ -733,6 +764,7 @@ export class Turn {
     let cancel: () => void = () => {};
     const late = new Promise<null>((resolve) => { cancel = after(CONFIRM_MS, () => resolve(null)); });
     this.confirming = true;
+    this.weigh ??= deferred();
     try {
       const result = await Promise.race([
         this.deps.writer.write({
@@ -745,10 +777,30 @@ export class Turn {
       return word === 'send' || word === 'drop' || word === 'ask' || word === 'change' || word === 'redirect' ? word : 'leave';
     } finally {
       this.confirming = false;
+      this.weighs();
       cancel();
       ctrl.abort();
       this.ctrl.signal.removeEventListener('abort', stop);
     }
+  }
+
+  /** The line has taken what it does with the draft that waits; writes: a message to write or rewrite, which makes it writing. */
+  private take(writes: boolean): void {
+    if (writes) this.writes = true;
+    this.taken = true;
+    this.weighs();
+  }
+
+  /** Once confirm has answered and the line has taken what it does, a send said in another line meanwhile goes on. */
+  private weighs(): void {
+    if (this.weigh === null || this.confirming || !this.taken) return;
+    this.unweigh();
+  }
+
+  /** Nothing waits on this line any more: it was weighed, it is over, or it was stopped. */
+  private unweigh(): void {
+    this.weigh?.end();
+    this.weigh = null;
   }
 
   /** The judge's answers and what the code knows, as the rule takes them. */
@@ -1475,6 +1527,7 @@ export class Turn {
     } catch (err) {
       return this.caughtError(err);
     } finally {
+      this.unweigh();
       // A whisper whose words are out and that ends with no answer is closed, so the lens is not left holding them.
       if (this.worded && !this.whole) {
         this.whole = true;
