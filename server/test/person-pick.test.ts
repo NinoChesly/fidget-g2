@@ -262,6 +262,35 @@ describe('a lookup that failed while the line came in', () => {
     expect(events.some((e) => e.t === 'notfound')).toBe(false);
   });
 
+  /** The inbox's first people() call for this query fails as the Chesly API does when it is down for a moment; every other call works. */
+  const failsOnceFor = (query: string) => (inner: Inbox): Inbox => {
+    let failed = false;
+    return {
+      ...inner,
+      async people(q) {
+        if (q === query && !failed) {
+          failed = true;
+          throw new InboxError('down');
+        }
+        return inner.people(q);
+      },
+    };
+  };
+
+  it('one of two lookups failing leaves out neither person: the whole line asks both again, and the draft goes to whom the judge picks', async () => {
+    for (const failing of ['Leo', 'Mia']) {
+      const { deps, events, jev } = rig({
+        partial: { for_fidget: 0.9, person: 's_mia' }, judge: { for_fidget: 0.9, verb: 'tell', person: 's_mia' }, words: ['Leo is running late.'], wrap: failsOnceFor(failing),
+      });
+      const turn = new Turn(deps, start({ held: true }));
+      turn.partial('Tell Mia that Leo is');
+      const end = await turn.final('Tell Mia that Leo is running late');
+      expect(personOptions(jev)).toEqual(['s_mia', 's_leo', 'none']);
+      expect(end).toMatchObject({ kind: 'draft', person: { chat: 's_mia' }, text: 'Leo is running late.' });
+      expect(drafts(events).map((d) => d.person.chat)).toEqual(['s_mia']);
+    }
+  });
+
   it('on the lens: a held line whose early lookup failed once becomes a draft to Mia', async () => {
     const t = await session({
       partial: { for_fidget: 0.9, person: 's_mia' }, judge: { for_fidget: 0.9, verb: 'tell', person: 's_mia' },

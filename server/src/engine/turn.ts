@@ -1267,22 +1267,21 @@ export class Turn {
   }
 
   /**
-   * Looks the queries up in parallel, keeping whom each found; everyone found, once each, newest first. A query whose lookup
-   * failed counts as not asked, so the whole line asks it again (a second failure is then the error it is).
+   * Looks the queries up in parallel, keeping whom each found; everyone found, once each, newest first. A call in which a lookup
+   * failed counts as not made: none of its queries counts as asked, so the whole line asks them all again and nobody one of them
+   * found is left out (a second failure is then the error it is).
    */
   private async lookup(queries: string[]): Promise<InboxPerson[]> {
     const asked = [...new Set(queries)];
     for (const q of asked) this.queried.add(q);
-    const found = await Promise.all(asked.map(async (q) => {
-      try {
-        const people = await this.deps.inbox.people(q);
-        this.foundBy.set(q, people);
-        return people;
-      } catch (err) {
-        this.queried.delete(q);
-        throw err;
-      }
-    }));
+    let found: InboxPerson[][];
+    try {
+      found = await Promise.all(asked.map((q) => this.deps.inbox.people(q)));
+    } catch (err) {
+      for (const q of asked) this.queried.delete(q);
+      throw err;
+    }
+    asked.forEach((q, i) => this.foundBy.set(q, found[i]));
     const byChat = new Map<string, InboxPerson>();
     for (const p of found.flat()) if (!byChat.has(p.chat)) byChat.set(p.chat, p);
     return newestFirst([...byChat.values()]);
