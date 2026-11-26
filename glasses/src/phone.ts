@@ -85,6 +85,11 @@ const PLAY = 'Play a conversation';
 const SAY_NOTE = { always: 'Or just say it with your glasses on.', hold: 'Or hold your temple and say it.' } as const;
 /** The line under "Try it" for a way of listening, where the host words it its own way. */
 export type TryNote = Partial<Record<'always' | 'hold', string>>;
+/**
+ * The status line where the host words it its own way: `words` gives the host's line for a status, or nothing to keep the
+ * phone's own; `watch` is handed the phone's redraw, for the host to call when what its words depend on changes.
+ */
+export interface StatusNote { words?: (status: PhoneStatus) => string | undefined; watch?: (redraw: () => void) => void }
 const PLAYING = 'Playing…';
 
 const PICTURE = { w: 192, h: 64 };
@@ -159,6 +164,7 @@ export function mountPhone(
   zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   now: () => Date = () => new Date(),
   tryNote: TryNote = {},
+  statusNote: StatusNote = {},
 ): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void } {
   const sayNoteFor = (listen: 'always' | 'hold'): string => tryNote[listen] ?? SAY_NOTE[listen];
   let state: PhoneState | null = null;
@@ -472,11 +478,12 @@ export function mountPhone(
   // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
   root.addEventListener('touchstart', () => undefined, { passive: true });
 
+  statusNote.watch?.(() => render());
   function render(): void {
     const s = state;
     const problem = s && s.keyProblem !== 'none' ? KEY_PROBLEM[s.keyProblem] : '';
     const inAccount = s?.mode === 'account';
-    if (s) status.textContent = s.status === 'notsetup' && s.keyProblem !== 'none' ? NOT_SET_UP[s.keyProblem] : STATUS[s.status];
+    if (s) status.textContent = s.status === 'notsetup' && s.keyProblem !== 'none' ? NOT_SET_UP[s.keyProblem] : statusNote.words?.(s.status) ?? STATUS[s.status];
 
     sampleChips.hidden = inAccount;
     accountChips.hidden = !inAccount;

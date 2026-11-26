@@ -3,6 +3,7 @@
 // lens is all there is.
 
 import squirrel from '../tour-art/fidget.svg';
+import type { StatusNote, TryNote } from '../phone';
 import type { MicState } from './mic';
 
 export const COPY = {
@@ -17,12 +18,37 @@ export const COPY = {
   hold: 'Hold to talk',
   talk: 'Talk to him',
   tryNote: 'Or click Talk to him and say it.',
+  tryNoteHold: 'Or press Hold to talk and say it.',
+  notHearing: 'Type a line, or click Talk to him.',
   stop: 'Stop listening',
   asking: 'Asking for the microphone…',
   keys: 'Space or enter taps. The up and down arrows swipe.',
   refused: 'The browser did not allow the microphone. You can still type in Try it.',
   unsupported: 'This browser cannot share its microphone here. You can still type in Try it.',
 } as const;
+
+/** The line under "Try it" in the browser: its own microphone button, or Hold to talk; never a temple. */
+export const TRY_NOTE: TryNote = { always: COPY.tryNote, hold: COPY.tryNoteHold };
+
+/**
+ * The phone card's status in the browser. Until the page's microphone is on nothing is heard, so where the glasses would say
+ * "Listening" it says how to reach him; once the microphone is on, the glasses' words. `mic` is told each state of the
+ * microphone and redraws the card.
+ */
+export function micStatus(): { note: StatusNote; mic(state: MicState): void } {
+  let on = false;
+  let redraw = (): void => undefined;
+  return {
+    note: {
+      words: (status) => (status === 'listening' && !on ? COPY.notHearing : undefined),
+      watch: (fn) => { redraw = fn; },
+    },
+    mic(state) {
+      on = state === 'on';
+      redraw();
+    },
+  };
+}
 
 export interface DemoPage {
   lensSlot: HTMLElement;   // the lens's copy goes in here
