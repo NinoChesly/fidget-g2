@@ -1,7 +1,7 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type Bubble, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
+import { DRAFT_LENS_MS, LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type Bubble, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
@@ -64,6 +64,9 @@ export const DRAFT_LIFE_MS = 60_000;
 // is over and no `send` came, the window was stopped and the draft waits again.
 export const SENDIT_HOLD_MS = 3_000;
 export const LENS_LIFE_MS = 30_000;
+// A draft put away comes back only with this long or more of its time on the lens left, to be read and tapped; with less, the lens
+// says once that it was not sent, in its place.
+export const BACK_MIN_MS = 3_000;
 const POLL_MS = 500;
 const POLL_FOR_MS = 5_000;
 const HOLD_TAIL_MS = 5_000;         // a committed line this soon after a hold ends still counts as held
@@ -950,14 +953,18 @@ export class Session {
       case 'nothing':
         break;
     }
-    // The draft put away for this line (a command puts it away just now) comes back at once when the line changed nothing of it. It
-    // goes when the line wrote it again or had it go to someone else instead (the new draft takes its place), for a scratch, and,
-    // with every other put away, for going off the record. After anything else, a new message's draft included, it comes back
-    // once what stands in front of it has gone and had its time on the lens (calm).
+    // The draft put away for this line (a command puts it away just now) comes back at once when the line changed nothing of it, or
+    // with its time over is said not sent. It goes when the line wrote it again or had it go to someone else instead (the new draft
+    // takes its place), for a scratch, and, with every other put away, for going off the record. After anything else, a new
+    // message's draft included, it comes back once what stands in front of it has gone and had its time on the lens (calm).
     const top = this.away.at(-1);
     if (top !== undefined && top.by === turn) {
-      if (end.kind === 'unchanged') this.comeBack();
-      else if ((end.kind === 'draft' && (turn.changes || turn.redirects)) || (end.kind === 'command' && end.command === 'scratch')) this.dropAway();
+      if (end.kind === 'unchanged' && !this.lapsed(top)) this.comeBack();
+      else if (end.kind === 'unchanged') {
+        // Its time ran out while the line wrote it again: the card the line put up closes, and the lens says it was not sent.
+        top.by = null;
+        this.emit({ t: 'dismiss', why: 'not_for_fidget' });
+      } else if ((end.kind === 'draft' && (turn.changes || turn.redirects)) || (end.kind === 'command' && end.command === 'scratch')) this.dropAway();
       else if (end.kind === 'command') this.forgetAway();
       else top.by = null;
     } else if (end.kind === 'unchanged' && this.tookOver.has(turn)) {
@@ -1082,11 +1089,10 @@ export class Session {
     this.forgetDraft();
     const left = Math.max(0, at + DRAFT_LIFE_MS - this.deps.now().getTime());
     const timer = this.timer(() => {
-      // Its minute is over, whether it waits on the lens or is put away: a new message that waits behind it may come.
-      const away = this.away.findIndex((a) => a.id === id);
-      if (away >= 0) this.away.splice(away, 1);
-      else if (this.draft?.id === id) this.draft = null;
-      else return;
+      // Its minute is over. On the lens it goes, and a new message that waits behind it may come; put away, the lens says once in
+      // its turn that it was not sent.
+      if (this.draft?.id === id) this.draft = null;
+      else if (!this.away.some((a) => a.id === id)) return;
       this.calm();
     }, left);
     this.draft = { id, person, text, at, timer, shown, read: given.read ?? null, turn: given.turn ?? null, answers: given.answers ?? null };
@@ -1218,9 +1224,30 @@ export class Session {
   }
 
   /**
+   * The newest draft put away whose time on the lens ran out while it was away (it could come back for less than BACK_MIN_MS): the
+   * lens says once, in its place, that it was not sent. The next put away behind it waits for that card's time.
+   */
+  private notSent(): void {
+    const a = this.away.pop();
+    if (!a) return;
+    if (this.backTimer !== null) this.untimer(this.backTimer);
+    this.backTimer = null;
+    this.untimer(a.timer);
+    this.see(a.person);
+    this.emit({ t: 'lapsed', id: a.id, person: toPerson(a.person, 0), text: a.text });
+    this.bringBack();
+  }
+
+  /** Whether a draft put away could come back only for less than BACK_MIN_MS of its time on the lens, or none of it. */
+  private lapsed(a: Waiting): boolean {
+    return this.deps.now().getTime() + BACK_MIN_MS > a.at + DRAFT_LENS_MS;
+  }
+
+  /**
    * The newest draft put away comes back, for the rest of its minute, once the line that put it away is over, no draft stands in
    * front of it, and what was last on the lens (an answer, a card that says it found nothing, a promise, the card of a send or a
-   * drop) has had its time: when nothing of the wearer's is going on and he is on the record. A new message that waits comes after it.
+   * drop) has had its time: when nothing of the wearer's is going on and he is on the record. One whose time ran out meanwhile is
+   * said not sent, in its place. A new message that waits comes after it.
    */
   private bringBack(): void {
     const a = this.away.at(-1);
@@ -1233,7 +1260,8 @@ export class Session {
       if (this.backTimer === null) this.backTimer = this.timer(() => { this.backTimer = null; this.calm(); }, left);
       return;
     }
-    this.comeBack();
+    if (this.lapsed(a)) this.notSent();
+    else this.comeBack();
   }
 
   private async send(id: string): Promise<void> {
@@ -1421,7 +1449,7 @@ export class Session {
       : e.t === 'failed' ? LIFE_MS.failed
       : e.t === 'notfound' ? LIFE_MS.notfound
       : e.t === 'error' ? LIFE_MS.error
-      : e.t === 'dismiss' && e.why !== 'not_for_fidget' ? LIFE_MS.gone
+      : (e.t === 'dismiss' && e.why !== 'not_for_fidget') || e.t === 'lapsed' ? LIFE_MS.gone
       : e.t === 'answer' ? (e.quiet === true ? whisperMs(e.text) : readMs([e.text]))
       : e.t === 'incoming' ? readMs([e.message.text, e.gist ?? ''])
       : 0;

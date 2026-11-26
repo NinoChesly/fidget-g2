@@ -1,8 +1,11 @@
-// The lens, for drafts put away: one that comes back after a new message's draft was sent stands for its own line.
+// The lens, for drafts put away: one that comes back after a new message's draft was sent stands for its own line, and one whose
+// time ran out while it was away is said once, in one line that fits the lens.
 import { describe, expect, it } from 'vitest';
-import type { ClientMessage, Person, ServerEvent } from '@fidget/shared';
+import { LIFE_MS, type ClientMessage, type Person, type ServerEvent } from '@fidget/shared';
 import { createController, WINDOW_MS } from '../src/controller';
 import type { PhoneState } from '../src/phone';
+import { pretextMeasure, wordsShown } from '../src/renderer';
+import { motionFor, screenFor } from '../src/screens';
 import type { Card } from '../src/types';
 import { fakeClock } from './fake-clock';
 
@@ -91,3 +94,90 @@ describe('a draft put away behind a new message\'s draft', () => {
     expect(l.trail()[0]).toMatchObject({ kind: 'dropped', said: ANNA_SAID, text: `Not sent to Anna: ${PHARMACY}` });
   });
 });
+
+describe('a draft put away whose time ran out before it could come back', () => {
+  const LAPSED: Extract<ServerEvent, { t: 'lapsed' }> = { t: 'lapsed', id: 'd1', person: anna, text: PHARMACY };
+  const AT = { now: new Date('2026-11-24T16:01:00Z'), zone: 'Europe/Helsinki', listen: 'always' as const, record: false };
+
+  /** Anna's draft, put away for a question whose answer has had its time and gone, leaving the lens dark. */
+  async function answered(): Promise<Lens> {
+    const l = await lens();
+    dictated(l, ANNA_SAID, anna, ANNA);
+    l.clock.advance(50_000);
+    l.c.event({ t: 'catch', kind: 'ask' });
+    l.c.event({ t: 'heard', text: 'What time did Jonas say to meet?', final: true });
+    l.c.event({ t: 'answer', text: 'By the station clock, today at 17:40.', person: null, source: null });
+    l.c.shown();
+    l.clock.advance(15_000);
+    expect(l.c.card()).toEqual({ k: 'dark' });
+    return l;
+  }
+
+  it('on a dark lens: one line, who it was not sent to, for the time of a card that says a draft went, then dark', async () => {
+    const l = await answered();
+    l.c.event(LAPSED);
+    const card = l.c.card();
+    expect(card).toEqual({ k: 'gone', text: PHARMACY, why: 'lapsed', person: anna });
+    const screen = screenFor(card, AT);
+    expect(screen.title).toMatchObject({ text: '      Dropped', mark: 'bubble', markLevel: 1 });
+    expect(screen.right.text).toBe('WhatsApp');
+    expect(screen.words).toMatchObject({ text: 'Not sent to Anna.', full: 'Not sent to Anna.', level: 4, pace: 0 });
+    expect([screen.under.text, screen.step.text, screen.hint]).toEqual(['', '', '']);
+    expect(screen).not.toHaveProperty('above');
+    expect(motionFor(card)?.pose).toBe('sleep');
+    l.clock.advance(LIFE_MS.gone - 1);
+    expect(l.c.card()).toMatchObject({ k: 'gone', why: 'lapsed' });
+    l.clock.advance(1);
+    expect(l.c.card()).toEqual({ k: 'dark' });
+  });
+
+  it('today\'s trail keeps it once, as a draft not sent, with its words and the line it was written from', async () => {
+    const l = await answered();
+    l.c.event(LAPSED);
+    expect(l.trail().filter((e) => e.kind === 'dropped')).toEqual([expect.objectContaining({ said: ANNA_SAID, who: 'Anna Virtanen', text: `Not sent to Anna: ${PHARMACY}` })]);
+    l.clock.advance(LIFE_MS.gone);
+    expect(l.trail().filter((e) => e.kind === 'dropped')).toHaveLength(1);
+  });
+
+  it('over an answer whose time to read is nearly over, it takes the lens', async () => {
+    const l = await lens();
+    dictated(l, ANNA_SAID, anna, ANNA);
+    l.clock.advance(50_000);
+    l.c.event({ t: 'catch', kind: 'ask' });
+    l.c.event({ t: 'answer', text: 'By the station clock, today at 17:40.', person: null, source: null });
+    l.c.shown();
+    l.clock.advance(7_000);
+    expect(l.c.card()).toMatchObject({ k: 'answer', leaving: true });
+    l.c.event(LAPSED);
+    expect(l.c.card()).toMatchObject({ k: 'gone', why: 'lapsed' });
+  });
+
+  it('never over a line, a draft, a held finger or a card the wearer opened: the trail keeps it all the same', async () => {
+    const over: [string, (l: Lens) => void][] = [
+      ['a catch', (l) => l.c.event({ t: 'catch', kind: 'tell' })],
+      ['a draft', (l) => dictated(l, CAT_SAID, mia, MIA)],
+      ['a held finger', (l) => l.c.input({ t: 'hold', on: true })],
+      ['the home card', (l) => l.c.input({ t: 'tap' })],
+      ['an answer still written', (l) => { l.c.event({ t: 'catch', kind: 'ask' }); l.c.event({ t: 'words', text: 'By the station' }); }],
+    ];
+    for (const [name, put] of over) {
+      const l = await answered();
+      put(l);
+      const before = l.c.card();
+      l.c.event(LAPSED);
+      expect(l.c.card(), name).toBe(before);
+      expect(l.trail()[0], name).toMatchObject({ kind: 'dropped', text: `Not sent to Anna: ${PHARMACY}` });
+    }
+  });
+
+  it('its line fits one row of the words by the lens\'s own measure, for every person of the sample inbox', () => {
+    for (const name of ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin']) {
+      const screen = screenFor({ k: 'gone', text: PHARMACY, why: 'lapsed', person: { ...anna, name } }, AT);
+      const words = screen.words.full;
+      expect(words).toBe(`Not sent to ${name.split(' ')[0]}.`);
+      expect(wordsShown(pretextMeasure, words), name).toBe(words.length);
+      expect(pretextMeasure.width(words), name).toBeLessThanOrEqual(556);
+    }
+  });
+});
+

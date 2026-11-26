@@ -11,6 +11,12 @@ export const LIFE_MS = {
   offrecord: 4000,
 } as const;
 
+/**
+ * A waiting draft stays on the lens this long after its draft event, less its age when it comes back. The server keeps it 5 s
+ * more, so a send begun in its last seconds still goes; it reads what the lens still shows from this.
+ */
+export const DRAFT_LENS_MS = 55_000;
+
 /** An answer, a message view, a new message or the home card: 6 s and 60 ms a character, from 8 to 25 s, the last 2 s of it leaving. */
 export const READ = { base: 6000, letter: 60, least: 8000, most: 25_000, leaving: 2000 } as const;
 

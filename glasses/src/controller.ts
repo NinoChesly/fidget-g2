@@ -5,7 +5,7 @@
 // Nothing else in this file writes `send`. A whisper (an answer nobody asked for)
 // shows only on a dark lens or over another whisper; over anything else its events change nothing.
 
-import { LIFE_MS, READ, pledgesOf, readMs as readFor, whisperMs, type Person, type Pledge, type ServerEvent, type Source } from '@fidget/shared';
+import { DRAFT_LENS_MS, LIFE_MS, READ, pledgesOf, readMs as readFor, whisperMs, type Person, type Pledge, type ServerEvent, type Source } from '@fidget/shared';
 import type { Bubble } from '@fidget/shared';
 import type { Clock } from './clock';
 import type { Hearing } from './ears';
@@ -28,7 +28,6 @@ const CATCH_AFTER_EVENT_MS = 8000;   // a catch, after the last server event for
 const CATCH_QUIET_MS = 2500;         // a catch no server event has reached, after it was shown or the hold ended
 const WRITING_QUIET_MS = 8000;       // a draft or an answer being written, after its last words
 const NOW_QUIET_MS = 8000;           // the home card's bars, when no words have come since the tap
-const DRAFT_LIFE_MS = 55_000;        // a waiting draft, after its draft event (the server lets it go at 60)
 const STOPPED_MS = 1500;             // a stopped draft waits again after this
 const RESULT_MS = 12_000;            // a send with no result after this is not sure
 const OFFLINE_AFTER_MS = 3000;
@@ -451,7 +450,7 @@ export function createController(deps: ControllerDeps): Controller {
         return { at, run: expire };
       }
       case 'draft': {
-        const expired = { at: draftAt + DRAFT_LIFE_MS, run: () => show({ k: 'gone', text: c.text, why: 'expired', person: c.person, ...endOf(c) }) };
+        const expired = { at: draftAt + DRAFT_LENS_MS, run: () => show({ k: 'gone', text: c.text, why: 'expired', person: c.person, ...endOf(c) }) };
         switch (c.state) {
           case 'writing':
             return { at: wordsAt + WRITING_QUIET_MS, run: expire };
@@ -539,6 +538,7 @@ export function createController(deps: ControllerDeps): Controller {
   function ends(next: Card, before: Card): void {
     switch (next.k) {
       case 'gone': {
+        if (next.why === 'lapsed') return;   // kept as it came, whether or not the lens showed it
         const p = next.person;
         if (next.why === 'declined') return keepTrail('dropped', said, p, "Can't write that.");
         if (before.k === 'draft' && p !== null) return keepTrail('dropped', said, p, `Not sent to ${firstName(p.name)}: ${next.text}`);
@@ -861,6 +861,40 @@ export function createController(deps: ControllerDeps): Controller {
     } else if (c.k === 'draft' && c.state === 'writing' && c.looking !== undefined) {
       const { looking: _looking, ...rest } = c;
       show(rest);
+    }
+  }
+
+  /**
+   * A draft put away whose time ran out before it could come back: today's trail keeps it as a draft not sent, with the line it was
+   * written from, and the lens says so once, in one line, unless something of the wearer's is on it.
+   */
+  function lapsedEvent(e: Extract<ServerEvent, { t: 'lapsed' }>): void {
+    keepTrail('dropped', draftSaid.get(e.id) ?? '', e.person, `Not sent to ${firstName(e.person.name)}: ${e.text}`);
+    if (yields(card)) show({ k: 'gone', text: e.text, why: 'lapsed', person: e.person });
+  }
+
+  /**
+   * Whether the card that is up gives way to a word the server says on its own: not while a finger is held or the lens is not the
+   * app's, nor over a line, a draft, anything still being written, or a card the wearer opened himself (home, today, a promise due).
+   */
+  function yields(c: Card): boolean {
+    if (held || !(deps.free?.() ?? true)) return false;
+    switch (c.k) {
+      case 'catch':
+      case 'draft':
+      case 'home':
+      case 'today':
+      case 'due':
+      case 'tour':
+      case 'offrecord':
+        return false;
+      case 'answer':
+        return !writing(c);
+      case 'whisper':
+      case 'pledge':
+        return c.state !== 'writing';
+      default:
+        return true;
     }
   }
 
@@ -1351,6 +1385,8 @@ export function createController(deps: ControllerDeps): Controller {
         return answerEvent(e);
       case 'notfound':
         return show(e.name === undefined ? { k: 'notfound', person: e.person, heard: said } : { k: 'notfound', person: e.person, name: e.name, heard: said });
+      case 'lapsed':
+        return lapsedEvent(e);
       case 'sending':
         if (flight !== null && flight.id === e.id) flight.taken = true;
         return;

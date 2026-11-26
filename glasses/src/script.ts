@@ -360,6 +360,9 @@ function gallery(): Step[] {
     { show: { k: 'dark' } }, { rest: 1500 },
     { show: { k: 'gone', text: "I'll be there at seven.", why: 'expired', person: mia } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },
+    // A draft put away for a question, whose time ran out before the answer had had its own.
+    { show: { k: 'gone', text: "I'll be there at seven.", why: 'lapsed', person: mia } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
     // A long message with its gist, leaving.
     { show: { k: 'incoming', person: sophia, message: theirs('Sophia Lind', 0, VENUE_CALLED), gist: 'She needs the headcount by noon tomorrow to keep Saturday.', leaving: true } }, { rest: 3000 },
     { show: { k: 'dark' } }, { rest: 1500 },

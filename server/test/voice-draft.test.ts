@@ -973,7 +973,7 @@ describe('a change that comes to nothing, with nothing put away for it before', 
     expect(drafts(s.events.slice(mark))).toEqual([]);
   });
 
-  it('past its minute while the change was written, nothing comes back: the card the line put up closes', async () => {
+  it('past its minute while the change was written, nothing comes back: the card the line put up closes, and the lens says once that it was not sent', async () => {
     const fake = fakeAnthropic([{ words: [`answers: 10\n${OLD}`] }, { words: ['Make it twenty.'], hold: true }, { words: ['Make it twenty.'] }], () => 'Change.');
     const s = await withDraft({ anthropic: fake, rewritten: { 'Make it twenty.': 0.05 } });
     s.script.judge = { ...TWENTY, for_fidget: 0.4 };
@@ -984,7 +984,7 @@ describe('a change that comes to nothing, with nothing put away for it before', 
     await s.clock.advance(DRAFT_LIFE_MS);
     fake.release();
     await flush();
-    expect(s.events.slice(mark).at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+    expect(s.events.slice(mark).slice(-2)).toEqual([{ t: 'dismiss', why: 'not_for_fidget' }, { t: 'lapsed', id: s.d.id, person: s.d.person, text: OLD }]);
     expect(drafts(s.events.slice(mark))).toEqual([]);
   });
 

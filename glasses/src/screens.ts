@@ -343,6 +343,11 @@ function dueCopy(card: Extract<Card, { k: 'due' }>, at: At): Copy {
 }
 
 function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
+  if (card.why === 'lapsed') {
+    // A draft put away whose time ran out while something else stood in its place: who it was not sent to, in one line.
+    const to = card.person === null ? '' : ` to ${firstName(card.person.name)}`;
+    return { title: 'Dropped', mark: 'bubble', markLevel: 1, right: card.person === null ? line('', 0) : net(card.person), words: `Not sent${to}.`, wordsLevel: 4, pace: 0 };
+  }
   const base = { words: card.text, wordsLevel: 2 as const, pace: 0, right: card.person === null ? line('', 0) : net(card.person), ...answering(card.answers, card.more, card.tall), step: fromLine(card.uses) };
   switch (card.why) {
     case 'scratched':
@@ -563,7 +568,7 @@ export function motionFor(card: Card): Motion | null {
       return card.k === 'today' && card.entry === null ? move('idle', [0], 430, false) : move('read', [0], 430, false);
     case 'gone':
       if (card.why === 'scratched' || card.why === 'dropped') return move('toss', [0, 1], 360, false);
-      if (card.why === 'expired') return move('sleep', [0, 1], 430, false);
+      if (card.why === 'expired' || card.why === 'lapsed') return move('sleep', [0, 1], 430, false);
       return move('lost', [0, 1], 430, false);
     case 'notfound':
     case 'failed':
