@@ -72,7 +72,7 @@ npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=arrive
 
 ## Your real messages, through the Chesly API
 
-Fidget reads and sends your actual messages through the **[Chesly API](https://agents.chesly.app)**: one hosted API for your own chats on 17 networks and email, from WhatsApp, Telegram and Signal to Instagram, Messenger, Slack, Discord, LinkedIn and X.
+Fidget reads and sends your actual messages through the **[Chesly API](https://agents.chesly.app)**: one hosted API for your own chats on 17 networks and email, from Telegram, WhatsApp and Signal to Instagram, Messenger, Slack, Discord, LinkedIn and X. On Telegram that means your own account and every chat you have, not a bot: Fidget reads your real conversations and sends as you.
 
 - **Nothing to set up.** The Chesly API is hosted and always on: no desktop app to keep open, no server, nothing to self-host. Speech to text, Jev and Claude run on Fidget's own server, on its own keys. On your real messages, the one thing you add is your Chesly key, pasted on the phone page.
 - **Safe by design.** It sends only to chats you already have, with send limits for every account, and Fidget adds its own rule on top: nothing goes out without your tap or your words.
