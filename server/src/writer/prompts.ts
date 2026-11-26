@@ -88,6 +88,7 @@ const ASK_SYSTEM = [
   MESSAGE_DAYS,
   'Use only the quoted messages. Do not guess and do not add anything they do not say.',
   'When the messages do not answer the question, reply exactly: Not found. That holds also when they speak of the thing asked about without giving what is asked, and when another message gives the like of it for something else: never answer with that in its place, and never with a hedge such as Unclear.',
+  'You are given only the chats below, and in them only the messages found for the question. Say that someone wrote nothing about it only of a chat given here; of anyone else the question names, say nothing at all, since their chat was not read.',
   FROM_LINE,
   NO_OFFERS,
   QUOTE_RULE,

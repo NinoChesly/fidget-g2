@@ -1,5 +1,6 @@
 // The writers' wording: what a message to send writes out and what it leaves as the wearer said it; what of the talk a reply
-// passes on; an answer about one chat that its messages do not give; tonight and this morning as parts of today.
+// passes on; an answer about one chat that its messages do not give; tonight and this morning as parts of today; what an answer
+// about two people may say of a chat its writer was not given.
 
 import { describe, expect, it } from 'vitest';
 import { Turn, type Around, type TurnDeps } from '../src/engine/turn';
@@ -140,5 +141,34 @@ describe('tonight and this morning, as parts of today', () => {
 
   it('are told to no writer that says no time of a message', () => {
     for (const kind of ['gist', 'chat', 'whisper', 'nudge', 'confirm', 'pledge', 'promises'] as const) expect(systemFor(kind)).not.toContain('as tonight or this morning');
+  });
+});
+
+describe('a question about two people, and what the writer may say of a chat it was not given', () => {
+  const ONLY_GIVEN = 'You are given only the chats below, and in them only the messages found for the question. Say that someone wrote nothing about it only of a chat given here; of anyone else the question names, say nothing at all, since their chat was not read.';
+
+  it('says someone wrote nothing only of a chat it was given, and nothing at all of a person whose chat it was not given', () => {
+    const s = systemFor('ask');
+    expect(s).toContain(ONLY_GIVEN);
+    // after when to say Not found, before the from line
+    expect(s.indexOf(ONLY_GIVEN)).toBeGreaterThan(s.indexOf('reply exactly: Not found.'));
+    expect(s.indexOf(ONLY_GIVEN)).toBeLessThan(s.indexOf('Start with one line that names the message your answer is taken from'));
+    for (const kind of KINDS) if (kind !== 'ask') expect(systemFor(kind)).not.toContain('since their chat was not read');
+  });
+
+  it('"What did Jonas and Leo say about Sunday?" with a hit in Leo\'s chat alone: the writer is given his chat only, none of Jonas\'s messages', async () => {
+    const { events, emit } = recorder();
+    const writer = scriptedWriter({ words: ["Game night moved to Sunday, at Leo's place at six."], steps: [{ head: ['from', '2'] }] });
+    const deps: TurnDeps = {
+      inbox: recordingInbox(() => NOW), jev: scriptedJev({ judge: { for_fidget: 0.97, verb: 'ask', person: 'none' }, scan: { 'Game night moved to Sunday, my place at six': 0.95 } }),
+      writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId: () => 'd1',
+    };
+    await new Turn(deps, { held: true, lens: null }).final('What did Jonas and Leo say about Sunday?');
+    const job = writer.jobs[0];
+    if (job?.kind !== 'ask') throw new Error('no answer was asked for');
+    expect(job).toMatchObject({ question: 'What did Jonas and Leo say about Sunday?', who: 'Leo Salminen' });
+    expect('more' in job).toBe(false);
+    expect(job.messages.every((m) => m.mine || m.from === 'Leo Salminen')).toBe(true);
+    expect(events.at(-1)).toMatchObject({ t: 'answer', person: { chat: 's_leo' }, source: { text: 'Game night moved to Sunday, my place at six' } });
   });
 });
