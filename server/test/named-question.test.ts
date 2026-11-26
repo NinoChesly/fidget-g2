@@ -157,6 +157,14 @@ describe('what the rule leaves to him', () => {
     expect(decide(typed(PLAY_WORLD, { person: false }))).toEqual(HIS);
   });
 
+  it('beside a new message on the lens, a held question about someone is still answered, and a remark that fits nothing is still left alone', () => {
+    const up = { shows: 'incoming' as const, incoming: true };
+    expect(decide(typed(PLAY_UNSURE, up))).toEqual(THEIRS);
+    expect(decide(typed(PLAY_WORLD, up))).toEqual(THEIRS);
+    // Not read as a request about messages, with no verb and nothing he can answer: most likely meant for the message's writer.
+    expect(decide(typed({ ...PLAY_UNSURE, for_fidget: 0.2 }, up))).toEqual({ act: 'dark' });
+  });
+
   it('a message to write, a promise and a follow-up still come first', () => {
     const tell = { ...PLAY_WORLD, verb: { ask: 0.05, tell: 0.9, scratch: 0, off_record: 0, none: 0.05 } };
     expect(decide(typed(tell))).toEqual({ act: 'tell', overheard: false });
