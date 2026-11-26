@@ -106,6 +106,21 @@ describe('a question about one chat whose answer scored just under the bar', () 
     await new Turn(deps, start()).final('What time did Sophia say dinner was?');
     expect(writer.jobs).toHaveLength(1);
   });
+  it('shows the best message under the bar when the second read answers without naming its source', async () => {
+    const answered = { words: ['At eight, at the little Thai place by the market.'] };
+    for (const second of [answered, { ...answered, steps: [{ head: ['from', 'none'] }] }] as WriteScript[]) {
+      const { deps, events, writer } = rig({ ...ASKED, scan: { [BOATHOUSE]: 0.62, [DINNER]: 0.45 } }, [{ result: { ok: false, why: 'notfound' } }, second]);
+      await new Turn(deps, start()).final('What time did Sophia say dinner was?');
+      expect(writer.jobs).toHaveLength(2);
+      expect(events.at(-1), JSON.stringify(second.steps ?? null)).toMatchObject({ t: 'answer', source: { text: DINNER } });
+    }
+  });
+
+  it('shows the best hit when the first read answers without naming its source', async () => {
+    const { deps, events } = rig({ ...ASKED, scan: { [DINNER]: 0.8, [BOATHOUSE]: 0.45 } }, [{ words: ['At eight, at the little Thai place by the market.'] }]);
+    await new Turn(deps, start()).final('What time did Sophia say dinner was?');
+    expect(events.at(-1)).toMatchObject({ t: 'answer', source: { text: DINNER } });
+  });
 });
 
 describe('a card already out when the writer of an overheard line replies Skip', () => {

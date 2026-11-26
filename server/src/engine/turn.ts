@@ -1072,6 +1072,7 @@ export class Turn {
     this.emit({ t: 'step', step: 'writing' });
     let messages = this.withBefore(hits, read);
     let result = await this.askWriter(person, messages);
+    let best = hits[0];
     // The writer found no answer in the hits: it reads them once more beside the scan's best messages just under the bar, when
     // there are any. Its "Not found." never reached the lens.
     const under = near.filter((m) => !hits.includes(m));
@@ -1079,11 +1080,13 @@ export class Turn {
       this.check();
       messages = this.withBefore([...hits, ...under], read);
       result = await this.askWriter(person, messages);
+      best = under[0];   // the hits held no answer, so the best message under the bar is the likeliest source
     }
     if (!result.ok) return this.failed(result.why, person);
 
-    // The message under the tap is the one the writer says the answer came from; when it names none, the judge's best hit.
-    const source = (this.from !== null ? messages[this.from - 1] : undefined) ?? hits[0];
+    // The message under the tap is the one the writer says the answer came from; when it names none, the judge's best message
+    // of those the answer can have come from.
+    const source = (this.from !== null ? messages[this.from - 1] : undefined) ?? best;
     this.answer(result.text, this.personEvent(person), sourceOf(source, person.network, read), 'person', person);
     return { kind: 'answer', person };
   }
