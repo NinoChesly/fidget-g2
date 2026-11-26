@@ -1,5 +1,5 @@
 // The lines the bench says to Fidget, and the right result for each, against the invented sample inbox.
-// One line per entry, so adding a line is adding one row here (then run make-fixtures.sh for its WAV).
+// One line per entry, so adding a line is adding one row here (then run make-fixtures.ts for its WAV).
 
 import type { LiveCheck } from './scenes.ts';
 

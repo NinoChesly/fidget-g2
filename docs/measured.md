@@ -143,7 +143,7 @@ Typed, the first word comes later than it did: 1,022 ms at the median on 25 Nove
 
 ## Spoken, end to end (24 to 26 November 2026)
 
-18 lines (12 questions and 6 things to tell), each spoken from its WAV at real time, 3 times over, through live speech to text. 54 of 54 runs were right. Times are in milliseconds from the end of speech; "slowest in ten" is the 90th percentile.
+18 lines (12 questions and 6 things to tell), each spoken from its WAV at real time, 3 times over, through live speech to text. 54 of 54 runs were right. (The recordings in `bench/fixtures/` are a later set of the same lines in another synthetic voice; the spoken numbers here were measured on the earlier set.) Times are in milliseconds from the end of speech; "slowest in ten" is the 90th percentile.
 
 | From the end of speech to | Questions, median | Questions, slowest in ten | Tells, median | Tells, slowest in ten |
 |---|---|---|---|---|
