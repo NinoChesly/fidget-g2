@@ -1,0 +1,37 @@
+// The app in a plain browser: the same app as on the glasses, on a stand-in for Even's bridge that draws the lens on the
+// page. ?script= and ?gallery= work as in the simulator; ?say= puts a line in the Try it field, ready to send.
+
+import '../phone.css';
+import './web.css';
+import { start } from '../app';
+import { createMirror } from '../mirror';
+import { pretextMeasure } from '../renderer';
+import { browserStorage, webBridge } from './bridge';
+import { wireInput } from './input';
+import { browserCapture, createMic } from './mic';
+import { COPY, mountDemo, mountGallery } from './page';
+import { sessionUrl } from './url';
+
+const root = document.getElementById('app') ?? document.body;
+const params = new URLSearchParams(location.search);
+const url = sessionUrl(location, import.meta.env.VITE_FIDGET_URL);
+const lens = createMirror(pretextMeasure);
+const bridge = webBridge({ mirror: lens, storage: browserStorage() });
+const gallery = params.get('gallery');
+
+if (gallery !== null && gallery !== '') {
+  mountGallery(root).append(lens.el);
+  start({ bridge: async () => bridge, url, phone: root, tour: root });
+} else {
+  const page = mountDemo(root);
+  page.lensSlot.append(lens.el);
+  wireInput(page, document, (input) => bridge.input(input));
+  const mic = createMic({ open: () => browserCapture(), feed: (frame) => bridge.audio(frame), onState: page.mic });
+  page.talk.addEventListener('click', () => void mic.toggle());
+  addEventListener('pagehide', () => mic.stop());
+  start({ bridge: async () => bridge, url, phone: page.phone, tour: page.tour, tryNote: { always: COPY.tryNote } });
+  // The phone page is up once start() returns: a line from the address waits in its field, never sent by itself.
+  const say = params.get('say')?.trim() ?? '';
+  const field = page.phone.querySelector<HTMLInputElement>('[data-section="try"] .fp-field');
+  if (say !== '' && field !== null) field.value = say.slice(0, 200);
+}

@@ -1,5 +1,5 @@
 // The Fidget server: a Worker that hands each glasses session to its own Durable Object,
-// and one meter object that guards the sample inbox.
+// and one meter object that guards the sample inbox; beside them, the site and the app in a browser as static files.
 // Secrets are never in this file. Locally they come from .dev.vars (see .dev.vars.example):
 // ANTHROPIC_API_KEY, TYPESAFE_API_KEY, ELEVENLABS_API_KEY.
 {
@@ -17,6 +17,15 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["SessionDO", "MeterDO"] }
   ],
+  // The site and the app in a browser, as static files: the folder that `npm run assets -w server` assembles (the app's
+  // build at /app/, the site's at / when it was built). /session and /health always reach the Worker first, never a file;
+  // a path with no file reaches it too, and it answers that with a 404.
+  "assets": {
+    "directory": "./assets",
+    "run_worker_first": ["/session", "/health"],
+    "not_found_handling": "none",
+    "html_handling": "auto-trailing-slash"
+  },
   "vars": {
     "SAMPLE_OFF": "0",
     // Counts every outbound call a session makes: Jev, the Chesly inbox, Claude (hedges included),
@@ -30,12 +39,13 @@
     "OPEN_SESSIONS_PER_ADDRESS": "6",
     // The sample inbox's daily caps, by address (an IPv6 address by its /64) and for everyone together: Jev's tokens, the
     // writer's tokens (an output token counted as five, as it is priced) and the seconds of sound sent to speech to text.
-    // The hosted app runs with no cap: each is set far above any use, and the meter only counts. A server that wants one sets
-    // a number here; past it, the session ends as the sample inbox resting.
-    "JEV_SAMPLE_TOKENS_PER_ADDRESS": "1000000000000",
+    // Each address has a share of the day: 5,000,000 of Jev's tokens, 5,000,000 of the writer's and three hours of sound.
+    // The totals for everyone are set far above any use, so the meter only counts them. Past a cap, the session ends as the
+    // sample inbox resting.
+    "JEV_SAMPLE_TOKENS_PER_ADDRESS": "5000000",
     "JEV_SAMPLE_TOKENS_PER_DAY": "1000000000000",
     "CLAUDE_SAMPLE_TOKENS_PER_DAY": "1000000000000",
-    "CLAUDE_SAMPLE_TOKENS_PER_ADDRESS": "1000000000000",
+    "CLAUDE_SAMPLE_TOKENS_PER_ADDRESS": "5000000",
     // The most writer requests one session may start, hedges included, in either mode: far above what a sample session uses
     // (the bench's most was 11). Past it, a sample session ends as the sample inbox resting. On the wearer's own key each new
     // message from a picked chat starts two or three requests, so a busy inbox can reach it: past it, that session asks to be
@@ -48,7 +58,7 @@
     // and lets the old one go. Nothing is refused meanwhile. Past it the server closes the socket, so a client that never
     // renews keeps no session for ever.
     "RENEW_GRACE_SECS": "45",
-    "SAMPLE_AUDIO_SECS_PER_ADDRESS": "1000000000000",
+    "SAMPLE_AUDIO_SECS_PER_ADDRESS": "10800",
     "SAMPLE_AUDIO_SECS_PER_DAY": "1000000000000",
     "STT_STRATEGY": "vad",
     "STT_MODEL": "scribe_v2_realtime",

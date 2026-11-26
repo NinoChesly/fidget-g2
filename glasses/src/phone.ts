@@ -83,6 +83,8 @@ const PLAY_ACCOUNT: Played[] = [
 const PLAY_LAST_MS = 7000;   // the last whisper's time on the lens, before the button can play again
 const PLAY = 'Play a conversation';
 const SAY_NOTE = { always: 'Or just say it with your glasses on.', hold: 'Or hold your temple and say it.' } as const;
+/** The line under "Try it" for a way of listening, where the host words it its own way. */
+export type TryNote = Partial<Record<'always' | 'hold', string>>;
 const PLAYING = 'Playing…';
 
 const PICTURE = { w: 192, h: 64 };
@@ -156,7 +158,9 @@ export function mountPhone(
   art: Art,
   zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   now: () => Date = () => new Date(),
+  tryNote: TryNote = {},
 ): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void } {
+  const sayNoteFor = (listen: 'always' | 'hold'): string => tryNote[listen] ?? SAY_NOTE[listen];
   let state: PhoneState | null = null;
 
   // Fidget's card
@@ -205,7 +209,7 @@ export function mountPhone(
     }, at + PLAY_LAST_MS);
   });
   // A conversation can only be followed while he hears the whole of it, so the button shows only then.
-  const sayNote = el('p', { class: 'fp-note' }, SAY_NOTE.always);
+  const sayNote = el('p', { class: 'fp-note' }, sayNoteFor('always'));
   const playNote = el('p', { class: 'fp-note' }, 'You and a friend talk. Fidget whispers what he knows and catches a promise, just to show you.');
   const tryIt = el(
     'section',
@@ -304,7 +308,7 @@ export function mountPhone(
     voiceChoices.hidden = listen === 'hold';
     hearsNote.textContent = HEARS_NOTE[listen === 'hold' ? 'hold' : voices];
     hears.textContent = HEARS[listen === 'hold' ? 'hold' : voices];
-    sayNote.textContent = SAY_NOTE[listen];
+    sayNote.textContent = sayNoteFor(listen);
     const plays = listen === 'always' && voices === 'all';
     playButton.hidden = !plays;
     playNote.hidden = !plays;

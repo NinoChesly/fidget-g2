@@ -2,9 +2,19 @@
 
 The whole guide: the sample inbox, the scripts, talking instead of typing, your own messages and your own server. The short version is in the [README](../README.md).
 
+## In your browser
+
+https://fidget-g2.fidget-server.workers.dev/app/ is the same app as on the glasses, in a plain browser, on the same hosted server and the same invented sample inbox. There is nothing to install and nothing to sign in to. The lens is drawn on the page, with the phone page beside it (under it on a phone), and the first time the same tour plays.
+
+- A click on the lens is a tap. The buttons under it tap, swipe up, swipe down, and hold to talk for as long as you press it.
+- On the keyboard, space or enter taps, and the up and down arrows swipe, except while you are typing in a field.
+- Type a line under "Try it" and press "Say it", as in the simulator below.
+- "Talk to him" asks for the browser's microphone, and he listens until you click it again ("Stop listening"). Nothing is heard before that click, and typing works without it. While the page is hidden behind another tab, he does not listen.
+- What the app keeps on the phone stays in the browser's own storage.
+
 ## Try it
 
-You need Node 22.18 or later, and no keys: the app talks to Fidget's hosted server, `wss://fidget-g2.fidget-server.workers.dev/session`, and starts on an invented sample inbox, so there is nothing to sign in to.
+The second way, in Even's simulator. You need Node 22.18 or later, and no keys: the app talks to Fidget's hosted server, `wss://fidget-g2.fidget-server.workers.dev/session`, and starts on an invented sample inbox, so there is nothing to sign in to.
 
 In a first terminal, from the repository's root:
 
@@ -86,7 +96,7 @@ This is the second way, for changing the server. It is a Cloudflare Worker. Runn
    npm run dev -w server   # serves http://127.0.0.1:8787
    ```
 
-   `GET /health` answers `ok`; a server deployed with `npm run deploy -w server` adds the commit it was deployed from. The glasses connect to `ws://127.0.0.1:8787/session`.
+   `GET /health` answers `ok`; a server deployed with `npm run deploy -w server` adds the commit it was deployed from. The glasses connect to `ws://127.0.0.1:8787/session`. The same server serves the app in a browser at http://127.0.0.1:8787/app/ (see below).
 3. Start the app pointed at it, in place of `npm run dev -w glasses` above:
 
    ```bash
@@ -101,6 +111,12 @@ This is the second way, for changing the server. It is a Cloudflare Worker. Runn
    ```
 
    It asks for a message to Mia on the sample inbox, sends the draft, and prints `PASS` once the sample inbox says it was sent. This makes one request to the writer and a few to Jev on your keys. `node scripts/smoke.mjs wss://fidget-g2.fidget-server.workers.dev/session` checks the hosted server the same way.
+
+### The app in a browser
+
+The server's Worker also serves static files: the app in a plain browser at `/app/`, and the site at `/` once it has been built. `/session` and `/health` always reach the Worker itself, and a path with no file is a plain 404. `npm run assets -w server` builds the app for the browser (`npm run build:web -w @fidget/glasses`, into `glasses/dist-web/`) and the site when there is one, and assembles both in `server/assets/`, which git ignores; `npm run dev -w server` and `npm run deploy -w server` run it first.
+
+What the page does is in [In your browser](#in-your-browser). `?script=` and `?gallery=` work as in the simulator (a script's spoken sentences only from `npm run dev:web -w @fidget/glasses`, which serves the app alone on port 5341: start it with `VITE_FIDGET_URL=ws://127.0.0.1:8787/session`), and `?say=` puts a line in the "Try it" field, ready to send.
 
 The settings (the speech-to-text mode, the call budget per session, the sample inbox's limits) are the `vars` in `server/wrangler.jsonc`. Change one for a single run with `npx wrangler dev --var NAME:value` from `server/`.
 

@@ -39,7 +39,11 @@ There is no inbox on the lens. A tap wakes it and shows who is waiting on you.
 
 ## Try it in two minutes
 
-No keys and no sign-in. Speech to text (ElevenLabs), Jev (TypeSafe) and Claude (Anthropic) all run on Fidget's hosted server, on its own keys, and the app starts on an invented sample inbox with Mia, Anna, Sophia, Jonas, Leo and Sofia. You need Node 22.18 or later.
+**In your browser:** https://fidget-g2.fidget-server.workers.dev/app/ (no install: type a line or click Talk to him).
+
+No keys and no sign-in. Speech to text (ElevenLabs), Jev (TypeSafe) and Claude (Anthropic) all run on Fidget's hosted server, on its own keys, and the app starts on an invented sample inbox with Mia, Anna, Sophia, Jonas, Leo and Sofia.
+
+**In Even's simulator**, the second way. You need Node 22.18 or later.
 
 ```bash
 npm install
