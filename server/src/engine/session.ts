@@ -766,7 +766,10 @@ export class Session {
     this.running.delete(turn);
     if (stash && (end.kind !== 'draft' || end.id === stash.id)) {
       if (!this.dead.has(turn) && !this.closed) {
-        if (end.kind !== 'draft') this.emit(shown ?? { t: 'draft', id: stash.id, person: toPerson(stash.person, 0), text: stash.text });
+        if (end.kind !== 'draft') {
+          this.emit(shown ?? { t: 'draft', id: stash.id, person: toPerson(stash.person, 0), text: stash.text });
+          turn.restored(stash.id, stash.person, stash.text);
+        }
         this.keepDraft(stash.id, stash.person, stash.text, stash.at);
       }
       this.calm();

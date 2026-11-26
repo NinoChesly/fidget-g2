@@ -194,8 +194,27 @@ describe('a swipe up never loses the draft that waits', () => {
     const after = t.events.slice(mark);
     expect(after.some((e) => e.t === 'answer' && e.text === 'What should I tell Sofia?')).toBe(true);
     expect(after.at(-1)).toEqual(first);
-    await t.s.onText(JSON.stringify({ t: 'send', draft: first.id }));
-    expect(t.sends.map((x) => x.chat)).toEqual(['s_sophia']);
+    // The question back left the lens with the draft's return: the words said next, a message naming nobody, go to the person on
+    // the lens, Sophia, never to Sofia.
+    await t.s.onText(say('On my way.'));
+    expect(drafts(t.events.slice(mark)).filter((d) => d.person.chat === 's_sofia')).toEqual([]);
+    expect(drafts(t.events).at(-1)).toMatchObject({ person: { chat: 's_sophia' }, text: 'On my way.' });
+  });
+
+  it('after the draft came back, the next swipe up goes on to the other chat, and the draft that waited is not written again', async () => {
+    const t = await session({ ...SOFIA_LATE, lines: [{ words: ['answers: none\nRunning late, sorry!'] }, { words: ['Nothing to send.'] }, { words: ['answers: none\nLate, sorry!'] }] });
+    await t.s.onText(JSON.stringify({ t: 'say', text: 'Tell Sofia I am late', heard: true }));
+    const [first] = drafts(t.events);
+    await t.s.onText('{"t":"other"}');
+    expect(t.events.at(-1)).toEqual(first);
+    const mark = t.events.length;
+    await t.s.onText('{"t":"other"}');
+    const after = t.events.slice(mark);
+    expect(after.flatMap((e) => (e.t === 'person' ? [e.person.chat] : []))).toEqual(['s_sofia']);
+    expect(drafts(after)).toEqual([expect.objectContaining({ person: { name: 'Sofia Marin', network: 'telegram', chat: 's_sofia', others: 1 }, text: 'Late, sorry!' })]);
+    // From Sofia's draft, a swipe goes back to Sophia: the ring goes on from where the lens is.
+    await t.s.onText('{"t":"other"}');
+    expect(t.events.filter((e) => e.t === 'person').at(-1)).toMatchObject({ person: { chat: 's_sophia' } });
   });
 
   it('the draft that comes back keeps its minute', async () => {

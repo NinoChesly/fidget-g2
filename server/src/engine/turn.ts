@@ -1121,6 +1121,17 @@ export class Turn {
     return this.drafted?.id === id ? this.drafted : null;
   }
 
+  /**
+   * That draft is on the lens again, after the next chat gave none: the turn is back on its person, so the next swipe up goes on
+   * to the chat after it, and the draft is what the turn last gave.
+   */
+  restored(id: string, person: InboxPerson, text: string): void {
+    if (this.drafted?.id !== id) return;
+    this.current = person;
+    this.shown = person.chat;
+    this.last = { kind: 'draft', id, person, text };
+  }
+
   /** What a promise resolves to, or null when it takes longer than ms; its failure counts only while it is waited for. */
   private inTime<T>(p: Promise<T>, ms: number): Promise<T | null> {
     const after = this.deps.after ?? ((wait: number, fn: () => void) => { const h = setTimeout(fn, wait); return () => clearTimeout(h); });
