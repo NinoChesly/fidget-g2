@@ -782,8 +782,13 @@ export class Session {
     this.running.add(turn);
     const end = await turn.other();
     this.running.delete(turn);
-    if (stash && end.kind === 'draft' && end.id === stash.id) {
-      if (!this.dead.has(turn)) this.keepDraft(stash.id, stash.person, stash.text, stash.at, stash.shown, stash.turn);
+    // Nothing new for the next person: the draft that waited waits again, and when the line put up its card meanwhile (a change for
+    // them that came to nothing), it is shown again as it was.
+    if (stash && ((end.kind === 'draft' && end.id === stash.id) || end.kind === 'unchanged')) {
+      if (!this.dead.has(turn)) {
+        this.keepDraft(stash.id, stash.person, stash.text, stash.at, stash.shown, stash.turn);
+        if (end.kind === 'unchanged') this.reshow(stash);
+      }
       this.calm();
       return;
     }
@@ -855,6 +860,9 @@ export class Session {
       if (end.kind === 'unchanged') this.comeBack();
       else if (end.kind === 'draft' || end.kind === 'command') this.forgetAway();
       else this.away.by = null;
+    } else if (end.kind === 'unchanged' && this.tookOver.has(turn)) {
+      // The draft it wrote again is gone (its minute ran out meanwhile): the card the line put up closes.
+      this.emit({ t: 'dismiss', why: 'not_for_fidget' });
     }
     this.calm();
   }
@@ -981,17 +989,17 @@ export class Session {
 
   /**
    * A line of the wearer's takes over the lens: the draft that waits leaves it, put away for that line, and its minute runs on. One
-   * put away already is now that line's. His suggestion for a new message is shown only over that message, so it goes.
+   * put away already is now that line's. His suggestion for a new message is shown only over that message, so it goes, unless the
+   * line writes it again: then it comes back if the change comes to nothing.
    */
   private putAway(turn: Turn): void {
     const d = this.draft;
-    if (d && d.shown?.arrived !== true) {
+    if (d) {
       this.draft = null;
       this.forgetAway();
       this.away = { ...d, by: turn };
-    } else {
-      this.forgetDraft();
     }
+    if (this.away?.shown?.arrived === true && !turn.changes) this.forgetAway();
     if (this.away) this.away.by = turn;
   }
 
@@ -1013,13 +1021,20 @@ export class Session {
     this.away = null;
     if (this.backTimer !== null) this.untimer(this.backTimer);
     this.backTimer = null;
-    const now = this.deps.now().getTime();
     const { by: _by, ...waiting } = a;
     this.draft = waiting;
     if (a.turn) this.last = a.turn;
     this.see(a.person);
-    const shown: DraftShown = a.shown ?? { t: 'draft', id: a.id, person: toPerson(a.person, 0), text: a.text };
-    this.emit({ ...shown, age: now - a.at });
+    this.reshow(a);
+  }
+
+  /**
+   * The draft that waits, shown again as it was first shown, after a line's card took its place: `age` tells the lens how long ago
+   * it was first shown. His suggestion for a new message comes back as a draft of its own, since that card stands where her message was.
+   */
+  private reshow(w: Waiting): void {
+    const { arrived: _arrived, ...shown }: DraftShown = w.shown ?? { t: 'draft', id: w.id, person: toPerson(w.person, 0), text: w.text };
+    this.emit({ ...shown, age: this.deps.now().getTime() - w.at });
   }
 
   /**

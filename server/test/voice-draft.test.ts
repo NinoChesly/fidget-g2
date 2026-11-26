@@ -811,3 +811,111 @@ describe('a send said while confirm still reads the line before it', () => {
     expect(s.sends).toEqual([]);
   });
 });
+
+// ---- a change that comes to nothing: his suggestion, a draft past its minute, and `other` ----
+
+const SUGGESTION = 'Perfect, thank you! Stuck in traffic, twenty minutes at least.';
+/** A typed line the judge reads surely as a change to the draft that waits, and as nothing else. */
+const SHORTER: JevScript['judge'] = { for_fidget: 0.9, verb: 'tell', person: 'none', edits: 0.9, sends: 0.05, drops: 0.05, new_message: 0.05 };
+
+/** The writer's client, with a promise read in a message always skipped, so the lines go to the jobs a test is about. */
+function skippingPledges(inner: AnthropicLike): AnthropicLike {
+  const skip: StreamLike = {
+    async *[Symbol.asyncIterator]() { yield { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Skip.' } }; },
+    finalMessage: async () => ({ stop_reason: 'end_turn' }),
+  };
+  return { beta: { messages: { stream: (params, options) => (params.system === systemFor('pledge') ? skip : inner.beta.messages.stream(params, options)) } } };
+}
+
+/** Mia's new message (the sample inbox's own, 20 s after ready) comes with his suggestion for it, which waits; `lines` come after it. */
+async function suggested(lines: { words: string[]; hold?: boolean }[], script: JevScript) {
+  const clock = fakeClock(NOW);
+  const { events, emit } = recorder();
+  const fake = fakeAnthropic([{ words: [`answers: none\n${SUGGESTION}`] }, ...lines], () => 'Change.');
+  let inbox: RecordingInbox | null = null;
+  let n = 0;
+  const deps: SessionDeps = {
+    anthropic: skippingPledges(fake), jevKey: 'jk_test', fetch: jevFetch(script), emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+    newId: () => { n += 1; return `d${n}`; },
+    sampleOff: false, callBudget: 1000, hedgeMs: 60_000, earlyCatch: false, jevAllowed: async () => true, suggestOnArrival: true,
+    makeInbox: () => { inbox = recordingInbox(clock.now); return inbox; },
+    connect: async () => { throw new Error('no speech in these tests'); }, sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+  };
+  const session = new Session(deps);
+  await session.onText(HELLO.replace('"picked":[]', '"picked":["s_mia"]'));
+  await clock.advance(20_000);
+  const suggestion = drafts(events)[0];
+  expect(suggestion).toMatchObject({ text: SUGGESTION, arrived: true, person: { chat: 's_mia' } });
+  return { session, events, clock, fake, suggestion, get sends() { return inbox?.sends ?? []; } };
+}
+
+describe('a change that comes to nothing, with nothing put away for it before', () => {
+  it('his suggestion for a new message, written again and refused twice, comes back as it was, as a draft of its own, and a tap sends it', async () => {
+    const script: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, rewritten: { 'Make it shorter.': 0.05 } };
+    const s = await suggested([{ words: ['Make it shorter.'] }, { words: ['Make it shorter.'] }], script);
+    await s.clock.advance(5_000);
+    script.judge = SHORTER;
+    const mark = s.events.length;
+    await s.session.onText(say('Make it shorter.'));
+    await flush();
+    const after = s.events.slice(mark);
+    expect(kinds(after)).toEqual(['catch', 'heard', 'person', 'step', 'draft']);
+    const { arrived: _arrived, ...plain } = s.suggestion;
+    expect(after.at(-1)).toEqual({ ...plain, age: 5_000 });
+    await s.session.onText(send(s.suggestion.id));
+    expect(s.sends).toEqual([{ chat: 's_mia', text: SUGGESTION, key: s.suggestion.id }]);
+  });
+
+  it('put away for the line that writes it again, his suggestion goes when another line takes over meanwhile, and never comes back', async () => {
+    const script: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: { 'Meet by the station clock at 17:40': 0.95 } };
+    const s = await suggested([{ words: ['Make it shorter.'], hold: true }, { words: [`from: 1\n${MEET}`] }], script);
+    script.judge = SHORTER;
+    const mark = s.events.length;
+    void s.session.onText(say('Make it shorter.'));
+    // His suggestion, confirm, then the change's writer, held.
+    for (let i = 0; i < 50 && s.fake.calls.length < 3; i += 1) await flush();
+    expect(s.fake.calls.map((p) => p.system)).toEqual([systemFor('reply'), systemFor('confirm'), systemFor('tell')]);
+    script.judge = JONAS_ASK;
+    await s.session.onText(say('What time did Jonas say to meet?'));
+    await flush();
+    expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: MEET });
+    await s.clock.advance(MEET_MS + 5_000);
+    expect(drafts(s.events.slice(mark))).toEqual([]);
+  });
+
+  it('past its minute while the change was written, nothing comes back: the card the line put up closes', async () => {
+    const fake = fakeAnthropic([{ words: [`answers: 10\n${OLD}`] }, { words: ['Make it twenty.'], hold: true }, { words: ['Make it twenty.'] }], () => 'Change.');
+    const s = await withDraft({ anthropic: fake, rewritten: { 'Make it twenty.': 0.05 } });
+    s.script.judge = { ...TWENTY, for_fidget: 0.4 };
+    const mark = s.events.length;
+    void s.session.onText(say('Make it twenty.'));
+    for (let i = 0; i < 50 && fake.calls.length < 3; i += 1) await flush();
+    expect(kinds(s.events.slice(mark))).toEqual(['catch', 'heard', 'person', 'step']);
+    await s.clock.advance(DRAFT_LIFE_MS);
+    fake.release();
+    await flush();
+    expect(s.events.slice(mark).at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+    expect(drafts(s.events.slice(mark))).toEqual([]);
+  });
+
+  it('"other" on a changed draft, with the change for the next person refused: the changed draft waits again, shown as it was', async () => {
+    const fake = fakeAnthropic([
+      { words: ["answers: none\nI'll be there at six."] }, { words: ["answers: none\nI'll be there at seven."] }, { words: ['Seven.'] }, { words: ['Seven.'] },
+    ], () => 'Change.');
+    const s = await sample({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_sophia' }, rewritten: { 'Seven.': 0.05 }, anthropic: fake });
+    await s.session.onText(say("Tell Sophia I'll be there at six."));
+    s.script.judge = { ...SHORTER, person: 's_sophia' };
+    await s.session.onText(say('Tell Sofia seven, not six.'));
+    const changed = drafts(s.events).at(-1)!;
+    expect(changed).toMatchObject({ text: "I'll be there at seven.", person: { chat: 's_sophia', others: 1 } });
+    await s.clock.advance(3_000);
+    const mark = s.events.length;
+    await s.session.onText('{"t":"other"}');
+    await flush();
+    const after = s.events.slice(mark);
+    expect(after).toContainEqual(expect.objectContaining({ t: 'person', person: expect.objectContaining({ chat: 's_sofia' }) }));
+    expect(after.at(-1)).toEqual({ ...changed, age: 3_000 });
+    await s.session.onText(send(changed.id));
+    expect(s.sends).toEqual([{ chat: 's_sophia', text: "I'll be there at seven.", key: changed.id }]);
+  });
+});

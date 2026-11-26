@@ -89,4 +89,28 @@ describe('a draft that comes back', () => {
     l.clock.advance(1);
     expect(l.c.card()).toMatchObject({ k: 'gone', why: 'expired' });
   });
+
+  it('his suggestion for a new message, after a change to it came to nothing, comes back over the change\'s card as a draft of its own, and a tap sends it', async () => {
+    const TABLE = { from: 'Mia Korhonen', mine: false, at: '2026-11-24T16:00:20Z', text: 'I got us the table by the window.' };
+    const SUGGESTION = 'Perfect, thank you! Stuck in traffic, twenty minutes at least.';
+    const l = await lens();
+    l.c.event({ t: 'incoming', person: mia, message: TABLE, gist: null });
+    l.c.event({ t: 'replying', person: mia, message: TABLE });
+    const first: Extract<ServerEvent, { t: 'draft' }> = { t: 'draft', id: 'd1', person: mia, text: SUGGESTION, answers: TABLE, suggested: true, arrived: true };
+    l.c.event({ t: 'words', text: SUGGESTION });
+    l.c.event(first);
+    expect(l.c.card()).toMatchObject({ k: 'draft', id: 'd1', state: 'waiting', arrived: true });
+    l.clock.advance(5_000);
+    l.c.event({ t: 'catch', kind: 'tell' });
+    l.c.event({ t: 'heard', text: 'Make it shorter.', final: true });
+    l.c.event({ t: 'person', person: mia });
+    l.c.event({ t: 'step', step: 'writing' });
+    const { arrived: _arrived, ...plain } = first;
+    l.c.event({ ...plain, age: 5_000 });
+    expect(l.c.card()).toMatchObject({ k: 'draft', id: 'd1', text: SUGGESTION, state: 'waiting', answers: TABLE, suggested: true });
+    expect(l.c.card()).not.toHaveProperty('arrived');
+    l.c.input({ t: 'tap' });
+    l.clock.advance(WINDOW_MS);
+    expect(l.written).toEqual([{ t: 'send', draft: 'd1' }]);
+  });
 });
