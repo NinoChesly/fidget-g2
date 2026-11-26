@@ -237,7 +237,7 @@ describe('what the phone says while no session is ready', () => {
     h.c.link(true);
     expect(h.status()).toBe('starting');
     h.c.event(DOWN);
-    expect(h.cards.at(-1)).toEqual({ k: 'error', kind: 'chesly_down' });
+    expect(h.cards.at(-1)).toEqual({ k: 'error', kind: 'chesly_down', starting: true });
     expect(h.status()).toBe('starting');
     h.c.link(false);                                    // the link opens a new session after its wait
     h.c.link(true);

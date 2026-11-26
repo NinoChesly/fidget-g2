@@ -1112,7 +1112,9 @@ export function createController(deps: ControllerDeps): Controller {
     if (e.kind === 'off') paused = true;
     if (e.kind === 'send_limit' || e.kind === 'chesly_key' || e.kind === 'chesly_plan') flight = null;
     changed();
-    show(e.retryIn === undefined ? { k: 'error', kind: e.kind } : { k: 'error', kind: e.kind, retryIn: e.retryIn });
+    // Chesly not answering before any session said ready: the session could not start, and the link opens another by itself.
+    const starting = e.kind === 'chesly_down' && !ready;
+    show({ k: 'error', kind: e.kind, ...(e.retryIn === undefined ? {} : { retryIn: e.retryIn }), ...(starting ? { starting } : {}) });
   }
 
   function readyEvent(e: Extract<ServerEvent, { t: 'ready' }>): void {

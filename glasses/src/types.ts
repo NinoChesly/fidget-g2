@@ -90,7 +90,8 @@ export type Card =
   | { k: 'notfound'; person: Person | null; heard: string; name?: string }   // name: whom it named, whom the chats do not have
   | { k: 'gone'; text: string; why: 'scratched' | 'dropped' | 'declined' | 'expired'; person: Person | null; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }   // person: whose draft or request it was, when known; answers, more: the messages of theirs the draft answered
   | { k: 'offrecord' }
-  | { k: 'error'; kind: ErrorKind; retryIn?: number }
+  // starting: no session on the link has started yet, so the wearer has asked nothing, and the app opens a new one by itself.
+  | { k: 'error'; kind: ErrorKind; retryIn?: number; starting?: true }
   // The tour's own card on the shared page: a prompt where the wearer's words will land, a hint alone, or the home card as
   // the tour shows it (lead: its state line). whispers: a whisper may take its place, as on a dark lens.
   | { k: 'tour'; title: string; titleLevel: Level; words: string; wordsLevel: Level; hint: string; lead?: string; whispers?: true };
