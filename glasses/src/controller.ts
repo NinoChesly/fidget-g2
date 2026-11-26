@@ -1421,8 +1421,9 @@ export function createController(deps: ControllerDeps): Controller {
       case 'error':
         return error(e);
       case 'incoming':
-        // One the wearer asked to answer did not arrive: the sample inbox's first new message is still to come.
-        if (mode === 'sample' && e.asked !== true) arrived = true;
+        // One the wearer asked to answer did not arrive, and the tour's own answers are the tour's: the sample inbox's first new
+        // message is still to come after them.
+        if (mode === 'sample' && e.asked !== true && !touring) arrived = true;
         if (deps.arrive !== undefined && e.person.chat === deps.arrive.chat && e.message.text === deps.arrive.text) arriveCame = true;
         // Outside the tour, which asks for no suggestions, a reply may come under it: it is laid out for one.
         return show({ k: 'incoming', person: e.person, message: e.message, gist: e.gist, ...(e.asked === true ? { asked: true as const } : {}), ...(touring ? {} : { suggest: true as const }) });

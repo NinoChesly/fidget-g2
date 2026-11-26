@@ -776,6 +776,7 @@ export function createTour(host: TourHost): Tour {
 
   /** Skip, or End tour: the lens dark at once, the phone page back, and fidget.tour skipped. Once the tour is over, it is Done. */
   function end(): void {
+    const onPhone = !glasses;   // skipped from the phone screens
     if (lens === 'off' && glasses) {
       glasses = false;
       phoneShown = '';
@@ -800,6 +801,8 @@ export function createTour(host: TourHost): Tour {
     host.look(null);
     host.put({ k: 'dark' });
     host.touring(false);
+    // Skipped from the phone screens: a new message held while they showed goes on to the controller, as with no tour.
+    if (onPhone) for (const e of held.values()) host.pass(e);
     held.clear();
   }
 
