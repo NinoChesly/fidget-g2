@@ -86,10 +86,10 @@ export const PRESS_GAP_MS = 2_000;
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 /**
- * The draft that waits. shown: the draft event the lens was given for it, as it was last shown; read: when the newest message of
- * the chat its writer read was written, null when it read none.
+ * The draft that waits: its minute runs from `at`. shown: the draft event the lens was given for it, as it was last shown; read: when
+ * the newest message of the chat its writer read was written, null when it read none; turn: the line that wrote it, for `other`.
  */
-interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown; shown: DraftEvent | null; read: string | null }
+interface Waiting { id: string; person: InboxPerson; text: string; at: number; timer: unknown; shown: DraftEvent | null; read: string | null; turn: Turn | null }
 /** Words offered after a send: for whom, once the judge has read it (the people found for one name, the likeliest first). */
 interface Offering { people: InboxPerson[] | null; text: string; at: number }
 /** One voice's stretch of speech: the line still coming in, and the questions caught early in it. */
@@ -129,6 +129,12 @@ export class Session {
   // The words offered after a send, from the send on. A line that takes the lens, or going off the record, lets them go.
   private offering: Offering | null = null;
   private offered: { id: string; people: InboxPerson[] } | null = null;   // the offered draft, while it waits: a swipe up goes to the next
+  // The draft that waited when a line of the wearer's took over the lens, put away for that line (`by`; null once that line is over).
+  // It comes back as it was, at once when the line changed nothing of it, or once what the line brought has had its time on the lens;
+  // a new draft, a scratch or going off the record lets it go.
+  private away: (Waiting & { by: Turn | null }) | null = null;
+  private backTimer: unknown = null;                     // the draft put away comes back once the card that took its place has had its time
+  private readonly shownDraft = new WeakMap<Turn, DraftEvent>();   // the last draft each line showed, as it went out
   private sending = 0;
   private sentByVoice: { id: string; at: number } | null = null;   // the last `sendit`, for SENDIT_HOLD_MS
   // The draft a line was judged for sending, and how many newer messages of theirs it showed then.
@@ -214,6 +220,7 @@ export class Session {
       case 'send':
         return this.send(m.draft);
       case 'drop':
+        // A draft put away for the line whose card was closed comes back: the wearer closed that card, not the draft.
         this.cancelAll();
         this.forgetDraft();
         this.shown = null;
@@ -223,8 +230,12 @@ export class Session {
       case 'other':
         return this.other();
       case 'record':
-        // Going off the record from the menu stops what is being worked on, as the spoken command does; said again, it stops nothing.
-        if (m.off && !this.offRecord) this.cancelAll();
+        // Going off the record from the menu stops what is being worked on, as the spoken command does, and a draft put away for it
+        // goes; said again, it stops nothing.
+        if (m.off && !this.offRecord) {
+          this.cancelAll();
+          this.forgetAway();
+        }
         this.setOffRecord(m.off);
         return;
       case 'listen':
@@ -311,6 +322,7 @@ export class Session {
     this.forgetBefore();
     this.cancelAll();
     this.forgetDraft();
+    this.forgetAway();
     for (const h of this.timers) this.deps.clearTimer(h);
     this.timers.clear();
     this.closed = true;
@@ -623,6 +635,7 @@ export class Session {
           this.takeOver(turn);
         }
         if (e.t === 'pledge') this.kept(e.pledge, turn.keeps === 'silent' ? null : turn.keeps === 'quiet' ? 'whisper' : 'answer');
+        if (e.t === 'draft') this.shownDraft.set(turn, e);
         this.emit(e);
       },
       // A score is no event of the turn's own: it takes nothing over.
@@ -685,7 +698,7 @@ export class Session {
       this.running.delete(t);
     }
     if (this.also !== null && this.also.id === this.draft?.id) this.also = { ...this.also, heir: turn };
-    this.forgetDraft();
+    this.putAway(turn);
     this.last = turn;
   }
 
@@ -711,9 +724,21 @@ export class Session {
     if (heard && who === 'self') this.heardBy.set(turn, text.trim());
     this.running.add(turn);
     const end = await turn.final(text);
+    // A send waits while confirm still weighs another line said around it: that line may change the draft or write a message in its
+    // place, and then nothing is sent.
+    if (end.kind === 'sendit') await this.weighed(turn);
     this.talkBefore.delete(turn);
     this.running.delete(turn);
     this.ended(turn, end);
+  }
+
+  /** Until no other line is weighing what it does with the draft that waits, or this one is stopped. */
+  private async weighed(turn: Turn): Promise<void> {
+    for (;;) {
+      const others = [...this.running].filter((t) => t !== turn && t.weighing && !this.dead.has(t));
+      if (others.length === 0 || this.dead.has(turn) || this.closed) return;
+      await Promise.all(others.map((t) => t.weighed));
+    }
   }
 
   /**
@@ -810,21 +835,20 @@ export class Session {
     const turn = this.last;
     if (!turn || this.running.has(turn) || this.isPending(turn) || this.dead.has(turn)) return;
     const stash = this.draft;
-    const shown = stash ? turn.shownDraft(stash.id) : null;
     if (stash) this.untimer(stash.timer);
     this.draft = null;
     this.running.add(turn);
     const end = await turn.other();
     this.running.delete(turn);
+    // Nothing new for the next person (no draft of its own, or a change for them that came to nothing): the draft that waited waits
+    // again, and when the line put up its card meanwhile, it is shown again as it was, and the line is back on its person.
     if (stash && (end.kind !== 'draft' || end.id === stash.id)) {
       if (!this.dead.has(turn) && !this.closed) {
+        this.keepDraft(stash.id, stash.person, stash.text, stash.at, { shown: stash.shown, read: stash.read, turn: stash.turn });
         if (end.kind !== 'draft') {
-          this.emit(shown ?? { t: 'draft', id: stash.id, person: toPerson(stash.person, 0), text: stash.text });
+          this.reshow(stash);
           turn.restored(stash.id, stash.person, stash.text);
         }
-        this.keepDraft(stash.id, stash.person, stash.text, stash.at, { shown: stash.shown, read: stash.read });
-        // Their newer messages, and who wrote, that stood on it when it was put by stand on it again: the same draft shown again.
-        if (end.kind !== 'draft' && (stash.shown?.newer !== undefined || stash.shown?.wrote !== undefined)) this.emit(stash.shown!);
       }
       this.calm();
       return;
@@ -836,7 +860,7 @@ export class Session {
     if (this.dead.has(turn) || this.closed) return;
     switch (end.kind) {
       case 'draft': {
-        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime(), { read: turn.readUpTo });
+        this.keepDraft(end.id, end.person, end.text, this.deps.now().getTime(), { shown: this.shownDraft.get(turn), read: turn.readUpTo, turn });
         this.drafted = this.heardBy.get(turn) ?? null;
         // A change of the draft that waited keeps whom else its words go to.
         const kept = this.also !== null && this.also.heir === turn && turn.changed ? this.also.who : null;
@@ -898,8 +922,20 @@ export class Session {
         break;
       }
       case 'pledge':
+      case 'unchanged':
       case 'nothing':
         break;
+    }
+    // The draft put away for this line (a command puts it away just now) comes back at once when the line changed nothing of it, and
+    // goes for a new draft in its place, a scratch or going off the record; after anything else it comes back once what the line
+    // brought has had its time on the lens (calm).
+    if (this.away?.by === turn) {
+      if (end.kind === 'unchanged') this.comeBack();
+      else if (end.kind === 'draft' || end.kind === 'command') this.forgetAway();
+      else this.away.by = null;
+    } else if (end.kind === 'unchanged' && this.tookOver.has(turn)) {
+      // The draft it wrote again is gone (its minute ran out meanwhile): the card the line put up closes.
+      this.emit({ t: 'dismiss', why: 'not_for_fidget' });
     }
     this.calm();
   }
@@ -1007,17 +1043,22 @@ export class Session {
 
   // ---- the draft and the send ----
 
-  /** Keeps a draft as the one that waits, with the draft event the lens was given for it (the one just out, unless another is given). */
-  private keepDraft(id: string, person: InboxPerson, text: string, at: number, given: { shown?: DraftEvent | null; read?: string | null } = {}): void {
+  /**
+   * Keeps a draft as the one that waits, with the draft event the lens was given for it (the one just out, unless another is given)
+   * and the line that wrote it.
+   */
+  private keepDraft(id: string, person: InboxPerson, text: string, at: number, given: { shown?: DraftEvent | null; read?: string | null; turn?: Turn | null } = {}): void {
     const shown = given.shown !== undefined ? given.shown : this.lastDraft?.id === id ? this.lastDraft : null;
     this.forgetDraft();
     const left = Math.max(0, at + DRAFT_LIFE_MS - this.deps.now().getTime());
     const timer = this.timer(() => {
-      if (this.draft?.id !== id) return;
-      this.draft = null;
+      // Its minute is over, whether it waits on the lens or is put away: a new message that waits behind it may come.
+      if (this.away?.id === id) this.forgetAway();
+      else if (this.draft?.id === id) this.draft = null;
+      else return;
       this.calm();
     }, left);
-    this.draft = { id, person, text, at, timer, shown, read: given.read ?? null };
+    this.draft = { id, person, text, at, timer, shown, read: given.read ?? null, turn: given.turn ?? null };
     // Once it has had its time to read, who wrote meanwhile goes on its card.
     this.timer(() => this.calm(), Math.max(0, at + readMs([text]) + LENS_SLACK_MS - this.deps.now().getTime()));
   }
@@ -1082,6 +1123,75 @@ export class Session {
     this.deps.clearTimer(this.draft.timer);
     this.timers.delete(this.draft.timer);
     this.draft = null;
+  }
+
+  /**
+   * A line of the wearer's takes over the lens: the draft that waits leaves it, put away for that line, and its minute runs on. One
+   * put away already is now that line's. His suggestion for a new message is shown only over that message, so it goes, unless the
+   * line writes it again: then it comes back if the change comes to nothing.
+   */
+  private putAway(turn: Turn): void {
+    const d = this.draft;
+    if (d) {
+      this.draft = null;
+      this.forgetAway();
+      this.away = { ...d, by: turn };
+    }
+    if (this.away?.shown?.arrived === true && !turn.changes) this.forgetAway();
+    if (this.away) this.away.by = turn;
+  }
+
+  private forgetAway(): void {
+    if (this.backTimer !== null) this.untimer(this.backTimer);
+    this.backTimer = null;
+    if (!this.away) return;
+    this.untimer(this.away.timer);
+    this.away = null;
+  }
+
+  /**
+   * The draft put away comes back to the lens as it was first shown, the same id and words, for the rest of its minute: `age` tells
+   * the lens how long ago that was. The line that wrote it is the one `other` moves on again.
+   */
+  private comeBack(): void {
+    const a = this.away;
+    if (!a) return;
+    this.away = null;
+    if (this.backTimer !== null) this.untimer(this.backTimer);
+    this.backTimer = null;
+    const { by: _by, ...waiting } = a;
+    this.draft = waiting;
+    if (a.turn) this.last = a.turn;
+    this.see(a.person);
+    this.reshow(a);
+  }
+
+  /**
+   * The draft that waits, shown again as it was first shown, after a line's card took its place: `age` tells the lens how long ago
+   * it was first shown. His suggestion for a new message comes back as a draft of its own, since that card stands where her message was.
+   */
+  private reshow(w: Waiting): void {
+    const { arrived: _arrived, ...shown }: DraftEvent = w.shown ?? { t: 'draft', id: w.id, person: toPerson(w.person, 0), text: w.text };
+    this.emit({ ...shown, age: this.deps.now().getTime() - w.at });
+  }
+
+  /**
+   * The draft put away comes back, for the rest of its minute, once the line that put it away is over and what it brought (an
+   * answer, a card that says it found nothing, a promise) has had its time on the lens: when nothing of the wearer's is going on and
+   * he is on the record. A new message that waits comes after it.
+   */
+  private bringBack(): void {
+    const a = this.away;
+    if (!a || this.closed || this.stopped || this.offRecord) return;
+    if (a.by !== null && !this.dead.has(a.by)) return;
+    if (this.draft !== null || this.sending > 0 || this.holding || this.holdTail !== null || this.stretches.self.pending !== null || this.running.size > 0) return;
+    const s = this.shown;
+    const left = Math.max(this.restUntil, s ? s.at + s.ms : 0) - this.deps.now().getTime();
+    if (left > 0) {
+      if (this.backTimer === null) this.backTimer = this.timer(() => { this.backTimer = null; this.calm(); }, left);
+      return;
+    }
+    this.comeBack();
   }
 
   private async send(id: string): Promise<void> {
@@ -1229,8 +1339,8 @@ export class Session {
   }
 
   /**
-   * While a finger is held, a line is still coming in or is worked on, a draft waits or a send is out, a new message
-   * waits; off the record too, since nothing would hear an answer.
+   * While a finger is held, a line is still coming in or is worked on, a draft waits (or is put away, to come back) or a send is
+   * out, a new message waits; off the record too, since nothing would hear an answer.
    */
   private busy(but: Suggesting | null = null): boolean {
     // A line of the wearer's that is still coming in counts from its first word. Another voice's counts only once it has taken over,
@@ -1240,7 +1350,7 @@ export class Session {
     const running = [...this.running].some((t) => t !== but?.turn);
     const draft = this.draft !== null && !(but !== null && but.id !== null && this.draft.id === but.id);
     return this.holding || this.holdTail !== null || this.stretches.self.pending !== null || (theirs !== null && this.tookOver.has(theirs))
-      || running || draft || this.sending > 0 || this.offRecord;
+      || running || draft || this.away !== null || this.sending > 0 || this.offRecord;
   }
 
   /**
@@ -1472,6 +1582,7 @@ export class Session {
 
   /** Something has ended: the words offered after a send, or a new message that waits, may come now, and the session may ask to be renewed. */
   private calm(): void {
+    this.bringBack();
     this.offerNext();
     void this.nextArrival();
     this.maybeRenew();
@@ -1485,7 +1596,7 @@ export class Session {
   private maybeRenew(): void {
     if (this.renewed || this.closed || (this.calls < this.deps.callBudget && !this.aged)) return;
     if (this.holding || this.holdTail !== null) return;
-    if (this.running.size > 0 || this.stretches.self.pending || this.stretches.other.pending || this.draft || this.sending > 0 || this.arriving || this.arrivals.size > 0) return;
+    if (this.running.size > 0 || this.stretches.self.pending || this.stretches.other.pending || this.draft || this.away || this.sending > 0 || this.arriving || this.arrivals.size > 0) return;
     if (this.inbox?.owes?.()) return;
     this.renewed = true;
     const carry = this.handover();
@@ -1508,6 +1619,7 @@ export class Session {
     this.clearWaits();
     this.cancelAll();
     this.forgetDraft();
+    this.forgetAway();
     this.emit({ t: 'error', kind: 'off' });
   }
 

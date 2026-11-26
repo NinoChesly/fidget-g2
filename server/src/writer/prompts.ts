@@ -28,7 +28,9 @@ export type WriteJob =
   // message that waits, which the wearer changes; talk: the talk of the last 90 seconds, oldest first; promises: the open promises with
   // that person; others: the wearer's other chats it may look in; answering: the number in the chat of their new message on the lens,
   // which the wearer's words answer. The answer starts with a line the lens never sees, `answers: 7 9`.
-  | { kind: 'tell'; said: string; to: string; network: string; chat: PromptMessage[]; draft?: string; talk?: PromptTalk[]; promises?: PromptPledge[]; now?: string; others?: string[]; answering?: number }
+  // overheard: nobody spoke to him, the judge read a request to write, and someone else's voice is in the talk: a line with no words
+  // to pass on may have been said to them, and the writer may then reply Skip.
+  | { kind: 'tell'; said: string; to: string; network: string; chat: PromptMessage[]; draft?: string; talk?: PromptTalk[]; promises?: PromptPledge[]; now?: string; others?: string[]; answering?: number; overheard?: true }
   // A reply left to him, or the reply to a new message. chat, talk, promises and others as for a tell, and the same first line.
   // arrived: their new message just came in and nobody asked (decides-more): `said` is then empty, and the reply only when it is wanted.
   | { kind: 'reply'; said: string; to: string; network: string; chat: PromptMessage[]; talk: PromptTalk[]; now: string; promises?: PromptPledge[]; others?: string[]; arrived?: true }
@@ -45,7 +47,7 @@ export type WriteJob =
   | { kind: 'pledge'; said: string; voice: 'wearer' | 'other'; from: 'talk' | 'sent' | 'message'; to: string | null; talk: PromptTalk[]; now: string; names: string[]; tie?: true }
   | { kind: 'promises'; question: string; now: string; open: PromptPledge[] }                     // a question about the open promises
   | { kind: 'nudge'; to: string; network: string; promise: string; said: string; now: string; recent: PromptMessage[] }   // asks for what was promised
-  // While a draft waits: what the wearer's line does with it, Send., Drop., Ask. or Leave. talk: the last 90 seconds before it, oldest first.
+  // While a draft waits: what the wearer's line does with it, Send., Drop., Ask., Change., Redirect. or Leave. talk: the last 90 seconds before it, oldest first.
   // newer: their messages that came after the draft was written, oldest first, and how many seconds ago each came.
   | { kind: 'confirm'; said: string; to: string; network: string; draft: string; talk: PromptHeard[]; now: string; newer?: { text: string; secs: number }[] };
 
@@ -62,6 +64,11 @@ const MESSAGE_DAYS = `Each message carries the day it was written, and ${DAYS}`;
 const FOUND_DAYS = `Each message, in the chat or found by a look, carries the day it was written, and ${DAYS}`;
 /** For a line nobody spoke to him, in the user turn. */
 const OVERHEARD = 'Nobody spoke to you: this was overheard. When it asks nothing of you, such as a remark, a reply to a person or a new subject, reply exactly: Skip.';
+/**
+ * For an overheard line read as a request to write, in the user turn: with no words to pass on, he would ask the wearer for them,
+ * so the writer first reads from the talk whether the line was said to someone with the wearer instead.
+ */
+const OVERHEARD_TELL = 'This line was overheard: nobody said your name. When it gives no words to pass on and answers what someone with the wearer just asked or said, as the wearer\'s advice to them (as in "Just ask Kim." after "Who has the keys?"), it was said to them, not to you: reply exactly Skip.';
 
 // The message under a tap is the one the answer came from: the writer names it, by its number, on a line the lens never sees.
 const FROM_LINE = [
@@ -318,14 +325,16 @@ const NUDGE_SYSTEM = [
 // Asked only after the judge's screen passed. It decides by what the line means, with the talk in front of it, never by its words.
 const CONFIRM_SYSTEM = [
   'A message the wearer of smart glasses had their assistant write waits on their lens, not sent yet. The wearer just said one more line out loud, maybe with people around them. You decide what that line does with the waiting message.',
-  'Reply with exactly one of: Send. Drop. Ask. Leave.',
-  'Send. when the wearer is telling the assistant to send this message now, as it is, in any words: a go-ahead, an approval or a yes meant for the assistant, however short.',
+  'Reply with exactly one of: Send. Drop. Ask. Change. Redirect. Leave.',
+  'Send. when the wearer is telling the assistant to send this message now, as it is, to the person it is written to, in any words: a go-ahead, an approval or a yes meant for the assistant, however short.',
   'Drop. when the wearer is taking this message back, so that it is not sent, in any words.',
   'Ask. only when the wearer is plainly speaking to the assistant about this message, and the line could as well mean send it as drop it, so that a person who heard it could not tell which. When one reading is clearly likelier, give that one instead.',
-  'Leave. for everything else, and whenever it is not clear that the wearer is speaking to the assistant about this message: an answer or a remark to someone with them, a question, sending it later or to someone else, a change to it, or what someone said.',
+  'Change. when the wearer is telling the assistant to change what this message says, in any words, however short: another number, time, day or word in it, something to add or to leave out, or the same message shorter or warmer, as in "Twelve, not ten", "Put in that I have the keys" or "Leave work out of it".',
+  'Redirect. when the wearer wants this same message to go to someone else instead of the person it is written to, not as well, in any words, as in "That one is for Kim" or "Give it to Kim, not Ben".',
+  'Leave. for everything else, and whenever it is not clear that the wearer is speaking to the assistant about this message: an answer or a remark to someone with them, a question, a new message to write, sending it later or to someone as well, or what someone said.',
   'Read the line in the talk: just after someone else asked or offered the wearer something, a short answer is most likely theirs. With nothing said since the message was asked for, a short line is most likely about it.',
   QUOTE_RULE,
-  'Reply with Send., Drop., Ask. or Leave. only.',
+  'Reply with Send., Drop., Ask., Change., Redirect. or Leave. only.',
 ].join('\n');
 
 /** The one tool a message's writer has: today's search of one other chat of the wearer's, by the inbox's own lookup of the name. */
@@ -606,6 +615,7 @@ export function userFor(job: WriteJob, zone: string): string {
     ...(job.draft === undefined ? [] : [`The message waiting to be sent: ${quoted(job.draft)}`, CHANGE_RULE]),
     ...(job.now === undefined ? [] : [`It is now ${today(job.now, zone)}.`]),
     ...aroundLines(job.talk),
+    ...(job.overheard === true ? ['', OVERHEARD_TELL] : []),
     ...promisesWith(job.to, job.promises, zone),
     '',
     `Write the message to ${quoted(job.to)} on ${job.network}. The chat as it stands, oldest first, numbered:`,

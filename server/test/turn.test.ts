@@ -479,26 +479,26 @@ describe('a turn', () => {
       expect(texts(lost.events)).not.toContain('I need a lift home.');
       const twice = await edit([{ words: ['I need a lift home.'] }], false, add, low);
       expect(twice.writer.jobs).toHaveLength(2);
-      expect(twice).toMatchObject({ end: { kind: 'nothing' }, events: [] });
+      expect(twice).toMatchObject({ end: { kind: 'unchanged' }, events: [] });
     });
 
     it('a judge that fails counts as under its bar: the old draft stays', async () => {
       const { end, events, writer } = await edit([{ words: ["I'm twenty minutes late."] }], false, 'Make it twenty minutes.', {}, true);
       expect(writer.jobs).toHaveLength(2);
-      expect(end).toEqual({ kind: 'nothing' });
+      expect(end).toEqual({ kind: 'unchanged' });
       expect(events).toEqual([]);
     });
 
-    it('held, puts the old draft back as it was when the second try fails too', async () => {
+    it('held, ends unchanged when the second try fails too: no draft of its own and none of the refused words (the session puts the old one back)', async () => {
       const { end, events } = await edit([{ words: ['Make it twenty minutes.'] }], true, 'Make it twenty minutes.', { 'Make it twenty minutes.': 0.03 });
-      expect(end).toMatchObject({ kind: 'draft', text: OLD, person: { chat: 's_mia' } });
-      expect(events.at(-1)).toMatchObject({ t: 'draft', text: OLD, person: { chat: 's_mia' } });
-      expect(texts(events).filter((t) => t !== OLD)).toEqual([]);
+      expect(end).toEqual({ kind: 'unchanged' });
+      expect(kinds(events).filter((k) => k === 'draft' || k === 'words')).toEqual([]);
+      expect(events.at(-1)).toEqual({ t: 'step', step: 'writing' });
     });
 
     it('a failed write leaves the old draft too, and the judge is not asked', async () => {
       const { end, events, jev } = await edit([{ result: { ok: false, why: 'failed' } }], true);
-      expect(end).toMatchObject({ kind: 'draft', text: OLD });
+      expect(end).toEqual({ kind: 'unchanged' });
       expect(events.some((e) => e.t === 'error')).toBe(false);
       expect(checks(jev)).toHaveLength(0);
     });
@@ -1328,10 +1328,10 @@ describe('a message with nothing to send', () => {
     expect(next.writer.jobs[0]).toMatchObject({ kind: 'tell', to: 'Mia Korhonen', said: "That I'm running ten minutes late." });
   });
 
-  it('overheard: lights nothing at all, not even a catch', async () => {
-    const { deps, events, writer } = rig(TELL_MIA);
+  it('overheard, a plan to write later, which the judge reads as no request: lights nothing at all, not even a catch', async () => {
+    const { deps, events, writer } = rig({ ...TELL_MIA, judge: { ...TELL_MIA.judge, for_fidget: 0.2, verb: 'none' } });
     expect(await new Turn(deps, start()).final('I should text Mia later.')).toEqual({ kind: 'nothing' });
-    expect(writer.jobs[0]).toMatchObject({ kind: 'tell' });
+    expect(writer.jobs).toEqual([]);
     expect(events).toEqual([]);
   });
 
@@ -1896,9 +1896,10 @@ describe('replies in context', () => {
         judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, scan: {},
         writes: [{ words: ['Nothing to send.'], steps: [{ look: ['Leo', 'When does his flight land?'] }] }],
       });
-      expect(await new Turn(empty.deps, start()).final("Tell Mia when Leo's flight lands.")).toEqual({ kind: 'nothing' });
-      expect(kinds(empty.events)).toEqual(['catch', 'heard', 'person', 'step', 'dismiss']);
-      expect(empty.events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+      // Asked for, with nothing found to say, he asks what to tell her in the same card.
+      expect(await new Turn(empty.deps, start()).final("Tell Mia when Leo's flight lands.")).toMatchObject({ kind: 'answer', person: { chat: 's_mia' } });
+      expect(kinds(empty.events)).toEqual(['catch', 'heard', 'person', 'step', 'answer']);
+      expect(empty.events.at(-1)).toMatchObject({ t: 'answer', text: 'What should I tell Mia?' });
     });
   });
 

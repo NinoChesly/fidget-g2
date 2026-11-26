@@ -1658,7 +1658,7 @@ describe('a draft sent by voice', () => {
       ['Make it twenty minutes.', { for_fidget: 0.9, verb: 'none', person: 'none', edits: 0.92 }],
     ];
     for (const [line, judge] of lines) {
-      const s = await sample({ ...MIA_TELL, lines: [{ words: ['Running ten minutes late, sorry!'] }, { words: ['Running twenty minutes late, sorry!'], hold: true }] });
+      const s = await sample({ ...MIA_TELL, confirm: 'Change.', lines: [{ words: ['Running ten minutes late, sorry!'] }, { words: ['Running twenty minutes late, sorry!'], hold: true }] });
       await s.session.onText(say('Tell Mia I am ten minutes late.'));
       s.script.judge = judge;
       const writing = s.session.onText(heardSay(line, 'self'));

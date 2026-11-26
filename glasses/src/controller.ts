@@ -174,6 +174,7 @@ export function createController(deps: ControllerDeps): Controller {
   let front = true;
   let worn = true;
   let said = '';                        // the heard text of the latest catch
+  let draftSaid: { id: string; said: string } | null = null;   // the heard text a draft came with, for when it comes back
   let again = false;                    // `other` was written; the next catch shows what was said
   // The send written and its draft; taken: the server said it is sending it.
   let flight: { id: string; person: Person; text: string; at: number; said: string; end: Above; taken: boolean } | null = null;
@@ -225,7 +226,7 @@ export function createController(deps: ControllerDeps): Controller {
   let shownAt = 0;
   let catchEventAt: number | null = null;   // the last server event for the catch; null when none reached it
   let wordsAt = 0;                          // the last words for a draft or an answer being written
-  let draftAt = 0;                          // the draft event of the draft that is up
+  let draftAt = 0;                          // when the draft that is up was first shown: its draft event, less its age
   let windowAt: number | null = null;       // when the window's line had landed on the glass; its two seconds run from here
   let stoppedAt = 0;
   let readAt: number | null = null;         // when the lens had shown an answer or a message view whole; its time to read runs from here
@@ -721,9 +722,10 @@ export function createController(deps: ControllerDeps): Controller {
   function draftEvent(e: Extract<ServerEvent, { t: 'draft' }>): void {
     const c = card;
     // The draft that waits shown again, with newer messages of theirs or who wrote (a first one never has them): only its own
-    // card changes. Put away since, it does not come back, but her messages on it are in today's trail all the same.
-    if (e.newer !== undefined || e.wrote !== undefined) {
-      if (e.newer !== undefined) cameOn(e.person, e.newer);
+    // card changes, and one put away since does not come back by it; her messages on it are in today's trail all the same. A draft
+    // that comes back after a line's card took its place (age) is shown as a draft, with those messages and who wrote on it.
+    if (e.newer !== undefined) cameOn(e.person, e.newer);
+    if (e.age === undefined && (e.newer !== undefined || e.wrote !== undefined)) {
       if (c.k === 'draft' && c.id === e.id) shownAgain(c, e);
       return;
     }
@@ -740,7 +742,11 @@ export function createController(deps: ControllerDeps): Controller {
       else show({ k: 'gone', text: said, why: 'declined', person: e.person });
       return;
     }
-    draftAt = clock.now();
+    // A draft that comes back after a line's card took its place waits only for the rest of its time, and stands again for the line
+    // it was written from, as the trail keeps it.
+    draftAt = clock.now() - (e.age ?? 0);
+    if (e.age !== undefined && draftSaid?.id === e.id) said = draftSaid.said;
+    else draftSaid = { id: e.id, said };
     if (nudge !== null && nudge.draft === null && e.person.chat === nudge.chat) nudge.draft = e.id;
     // The messages it answers: the server's, or the ones the lens already shows above it in that person's chat. When the
     // server's newest is the one shown, the card stays as it is (a new message's card keeps its lines), so it needs no page.
@@ -753,11 +759,13 @@ export function createController(deps: ControllerDeps): Controller {
       && (shown.tall === true || shown.came === true || JSON.stringify(shown.more ?? []) === JSON.stringify(e.more ?? []));
     const above = e.answers === undefined || kept ? shown : endOf({ answers: e.answers, more: e.more });
     // Their messages that came after the draft this one is written in place of stay above it, less any it answers: the server
-    // shows them on it once it is kept, so the card does not drop them in between.
-    const newer = newerBut(newerOn(c, e.person), [...(e.more ?? []), ...(e.answers === undefined ? [] : [e.answers])]);
+    // shows them on it once it is kept, so the card does not drop them in between. A draft that comes back brings its own.
+    const answered = [...(e.more ?? []), ...(e.answers === undefined ? [] : [e.answers])];
+    const newer = newerBut(e.newer ?? newerOn(c, e.person), answered);
     show({
       k: 'draft', id: e.id, person: e.person, text: e.text, state: 'waiting', ...above, ...newer, ...endOf({ uses: e.uses }),
       ...(e.suggested === true ? { suggested: true as const } : {}), ...(e.arrived === true ? { arrived: true as const } : {}),
+      ...(e.wrote !== undefined && e.wrote.length > 0 ? { wrote: e.wrote } : {}),
     });
   }
 

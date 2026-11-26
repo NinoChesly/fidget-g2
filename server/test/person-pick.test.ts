@@ -199,10 +199,11 @@ describe('a swipe up never loses the draft that waits', () => {
     const mark = t.events.length;
     await t.s.onText('{"t":"other"}');
     const after = t.events.slice(mark);
-    // Sofia's chat is tried and gives nothing: her card closes, and the draft to Sophia is on the lens again, whole.
+    // Sofia's chat is tried and gives no words: a line the judge is sure asks him to write gets the question what to tell her, and
+    // the draft to Sophia is on the lens again, whole, as it was first shown, with its age.
     expect(after.filter((e) => e.t === 'person')).toEqual([{ t: 'person', person: { name: 'Sofia Marin', network: 'telegram', chat: 's_sofia', others: 1 } }]);
-    expect(after.at(-2)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
-    expect(after.at(-1)).toEqual(first);
+    expect(after.at(-2)).toMatchObject({ t: 'answer', text: 'What should I tell Sofia?' });
+    expect(after.at(-1)).toEqual({ ...first, age: 0 });
     await t.s.onText(JSON.stringify({ t: 'send', draft: first.id }));
     expect(t.sends).toEqual([{ chat: 's_sophia', text: 'Running late, sorry!', key: first.id }]);
   });
@@ -215,7 +216,7 @@ describe('a swipe up never loses the draft that waits', () => {
     await t.s.onText('{"t":"other"}');
     const after = t.events.slice(mark);
     expect(after.some((e) => e.t === 'answer' && e.text === 'What should I tell Sofia?')).toBe(true);
-    expect(after.at(-1)).toEqual(first);
+    expect(after.at(-1)).toEqual({ ...first, age: 0 });
     // The question back left the lens with the draft's return: the words said next, a message naming nobody, go to the person on
     // the lens, Sophia, never to Sofia.
     await t.s.onText(say('On my way.'));
@@ -228,7 +229,7 @@ describe('a swipe up never loses the draft that waits', () => {
     await t.s.onText(JSON.stringify({ t: 'say', text: 'Tell Sofia I am late', heard: true }));
     const [first] = drafts(t.events);
     await t.s.onText('{"t":"other"}');
-    expect(t.events.at(-1)).toEqual(first);
+    expect(t.events.at(-1)).toEqual({ ...first, age: 0 });
     const mark = t.events.length;
     await t.s.onText('{"t":"other"}');
     const after = t.events.slice(mark);

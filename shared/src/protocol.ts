@@ -58,8 +58,10 @@ export type ServerEvent =
   // took from other chats. newer: messages of theirs that came after it was written, oldest first, shown above it and never what it
   // answers; a draft a line writes in place of the one that waited, in the same chat, keeps those of the old one it does not
   // answer. wrote: other people whose new messages wait for it to go, oldest first: its card names them, and their messages come
-  // once it has gone. The same draft (its id) comes again when either changes.
-  | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; uses?: Used[]; newer?: Bubble[]; wrote?: Person[] }
+  // once it has gone. The same draft (its id) comes again when either changes. age: the draft comes back to the lens, as it was
+  // shown, its newer messages with it, after a line's card took its place, this many ms after it was first shown; its time to wait
+  // runs from then
+  | { t: 'draft'; id: string; person: Person; text: string; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; uses?: Used[]; newer?: Bubble[]; wrote?: Person[]; age?: number }
   // the draft being written answers these messages of theirs (message: the newest; more: earlier ones, oldest first): after `person`,
   // before the draft's first `words`
   | { t: 'replying'; person: Person; message: Bubble; more?: Bubble[] }

@@ -753,7 +753,8 @@ describe('her newer message on the wearer\'s draft stays with it when a line of 
   async function again(written: string, judge: Options['judge'], given: Options = {}, line = "Also say I'll bring the wine.") {
     const s = await rig({
       hello: ARRIVE, judge: TELL, ...given,
-      lines: { tell: [{ words: [`answers: 10\n${TWENTY}`] }, { words: [written] }], confirm: [{ words: ['Send.'] }] },
+      // A line read as a change of the draft that waits goes to confirm first, which says Change.; a "Send it." after it, Send.
+      lines: { tell: [{ words: [`answers: 10\n${TWENTY}`] }, { words: [written] }], confirm: [{ words: ['Change.'] }, { words: ['Send.'] }] },
     });
     await s.session.onText(typed("Tell Mia I'm about twenty minutes away."));
     await s.clock.advance(6_000);
@@ -778,7 +779,9 @@ describe('her newer message on the wearer\'s draft stays with it when a line of 
 
   it('a change the judge does not take: the old words come back with her message still above them', async () => {
     const s = await again(`answers: 10\n${WINE}`, { ...TELL, edits: 0.92 }, { rewritten: { [WINE]: 0.1 } });
-    expect(shown(s).slice(2)).toEqual([['d2', TWENTY, null], ['d2', TWENTY, [CLOSE]]]);
+    // The old draft itself comes back, as it was shown: the same id and words, her message above them.
+    expect(shown(s).slice(2)).toEqual([['d1', TWENTY, [CLOSE]]]);
+    expect(of(s.events, 'draft').at(-1)).toHaveProperty('age');
   });
 
   it('a change that names nothing it answers carries her message all the same', async () => {

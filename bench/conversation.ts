@@ -348,6 +348,8 @@ export function readOutcomes(says: string[], sent: number[], log: Logged[]): { o
       }
       case 'draft': {
         waiting = e.id;
+        // A draft that comes back (age) is the one that waited, on the lens again once a line's card has had its time: no outcome.
+        if (e.age !== undefined) break;
         const o = full(at);
         o.end = 'draft';
         o.text = e.text;
