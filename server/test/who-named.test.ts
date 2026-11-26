@@ -3,7 +3,9 @@
 // offered.
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
+import { personFor } from '../src/engine/keep';
 import { Turn, type Around, type TurnDeps, type TurnStart } from '../src/engine/turn';
+import { InboxError, type Inbox, type InboxPerson } from '../src/inbox/types';
 import type { Jev } from '../src/jev/client';
 import { UNLISTED_BAR, unlistedQuestion } from '../src/jev/questions';
 import { quoted } from '../src/quote';
@@ -170,6 +172,68 @@ describe('the people named in the talk', () => {
     await new Turn(deps, start({ held: true, around: around('nothing', LEO_TALK) })).final('Fidget, what did Kim say about it?');
     expect(events.at(-1)).toEqual({ t: 'notfound', person: null, name: 'Kim' });
     expect(writer.jobs).toEqual([]);
+  });
+});
+
+describe('the person a promise\'s who: line names, beyond the names the session holds', () => {
+  const person = (name: string, chat: string): InboxPerson => ({ name, network: 'telegram', chat, lastAt: null, unread: 0 });
+  const SOFIA = person('Sofia Marin', 'c_sofia');
+  const SOPHIA = person('Sophia Lind', 'c_sophia');
+  const MIA = person('Mia Korhonen', 'c_mia');
+  /** An account's inbox holding more people than the session's names, the 50 most recent chats: here Sofia is not among them. */
+  function account(fails = false) {
+    const asked: string[] = [];
+    const all = [MIA, SOPHIA, SOFIA];
+    const inbox = {
+      async people(q: string) {
+        asked.push(q);
+        if (fails && q === 'Sofia') throw new InboxError('down');
+        return all.filter((p) => p.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q.toLowerCase())));
+      },
+    } as unknown as Inbox;
+    return { inbox, asked, names: [MIA.name, SOPHIA.name] };
+  }
+
+  it('a name the session\'s names hold only by sound is searched for as written: "Sofia Marin" and "Sofia" find Sofia, not Sophia', async () => {
+    for (const written of ['Sofia Marin', 'Sofia']) {
+      const a = account();
+      expect(await personFor(a.inbox, a.names, written), written).toBe(SOFIA);
+    }
+  });
+
+  it('a last name written alone finds its person beyond the names too', async () => {
+    const a = account();
+    expect(await personFor(a.inbox, a.names, 'Marin')).toBe(SOFIA);
+  });
+
+  it('a name written as closely as it can be among the names is not searched for again', async () => {
+    const one = account();
+    expect(await personFor(one.inbox, one.names, 'Sophia')).toBe(SOPHIA);
+    expect(one.asked).toEqual(['Sophia']);   // the known name's own lookup, and no search beside it
+    const whole = account();
+    expect(await personFor(whole.inbox, whole.names, 'Sophia Lind')).toBe(SOPHIA);
+    expect(whole.asked).toEqual(['Sophia']);
+  });
+
+  it('only a person written more closely than every known name comes from the search: a sound-alike written name still finds its sound-alike', async () => {
+    const a = account();
+    expect(await personFor(a.inbox, a.names, 'Sophie')).toBe(SOPHIA);
+  });
+
+  it('with no known name written so or sounding like it, a person found who sounds like the name is it, as a known one would be', async () => {
+    const a = account();
+    expect(await personFor(a.inbox, [MIA.name], 'Sofi')).toBe(SOFIA);
+    expect(await personFor(a.inbox, a.names, 'Sofi')).toBe(SOFIA);   // "Sofi" sounds like Sofia only, not Sophia
+  });
+
+  it('a search that fails leaves the names the session holds to decide, as before', async () => {
+    const a = account(true);
+    expect(await personFor(a.inbox, a.names, 'Sofia Marin')).toBe(SOPHIA);
+  });
+
+  it('a name the inbox does not have still has no person', async () => {
+    const a = account();
+    expect(await personFor(a.inbox, a.names, 'Alex')).toBeNull();
   });
 });
 
