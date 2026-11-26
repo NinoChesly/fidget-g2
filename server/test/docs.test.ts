@@ -5,12 +5,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import type { ServerEvent } from '@fidget/shared';
+import { Session, type SessionDeps } from '../src/engine/session';
 import { TALK_KEEP_MS } from '../src/engine/talk';
 import { writerChat } from '../src/engine/turn';
 import type { InboxMessage } from '../src/inbox/types';
 import { BAR } from '../src/jev/questions';
 import { MET_URL } from '../src/live/weather';
 import { MAX_LOOKS } from '../src/writer/claude';
+import { NOW, fakeAnthropic, fakeClock, jevFetch, recorder, recordingInbox, type JevScript, type RecordingInbox } from './fakes';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -37,11 +40,61 @@ function counted(report: string, label: string): string {
 }
 
 interface AudioTotals { runs: number; right: number; firstWords: { p50: number; p90: number } }
-interface SceneRun { results: { id: string; lines: { ok: boolean; scores?: (Record<string, number | null> | null)[] }[] }[] }
+/** What came for a line, as a scenes result file has it: a whisper, a full card and how it ended, a send, a drop or a promise. */
+interface Outcome { type: string; end: string | null; person: string | null; text: string | null }
+interface SceneRun {
+  results: {
+    id: string; half: 'tune' | 'held';
+    lines: { say: string; expect: { do: string }; ok: boolean; lit: boolean; got: Outcome[]; scores?: (Record<string, number | null> | null)[] }[];
+  }[];
+}
 
 /** The lowest and the highest of some scores, as the docs write them: "0.43 to 0.48". */
 function range(scores: number[]): string {
   return `${Math.min(...scores).toFixed(2)} to ${Math.max(...scores).toFixed(2)}`;
+}
+
+/**
+ * The lines of one half of a run that lit the lens where they should have stayed dark. For each: whether it started a send,
+ * whether a draft waited when it came (the last card, send or drop before it in its scene was a draft), and whether its own
+ * card was that draft again, the same words to the same person.
+ */
+function litBesideDraft(run: SceneRun, half: 'tune' | 'held') {
+  return run.results.filter((scene) => scene.half === half).flatMap((scene) => scene.lines.flatMap((line, i) => {
+    if (line.expect.do !== 'nothing' || !line.lit) return [];
+    const last = scene.lines.slice(0, i).flatMap((l) => l.got).filter((o) => o.type === 'full' || o.type === 'send' || o.type === 'drop').at(-1);
+    const waited = last?.type === 'full' && last.end === 'draft' ? last : null;
+    const card = line.got.find((o) => o.type === 'full');
+    const again = waited !== null && card?.end === 'draft' && card.person === waited.person && card.text === waited.text;
+    return [{ say: line.say, sent: line.got.some((o) => o.type === 'send'), waited: waited !== null, again }];
+  }));
+}
+
+const drafts = (events: ServerEvent[]) => events.flatMap((e) => (e.t === 'draft' ? [e] : []));
+
+/** A sample session on fakes: the wearer's lines heard in his voice, as the bench plays them, and the lens's tap on a draft. */
+async function sampleSession(script: JevScript, words: string) {
+  const clock = fakeClock(NOW);
+  const { events, emit } = recorder();
+  let inbox: RecordingInbox | null = null;
+  let n = 0;
+  const deps: SessionDeps = {
+    anthropic: fakeAnthropic([{ words: [words] }]), jevKey: 'jk_test', fetch: jevFetch(script), emit,
+    now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
+    newId: () => { n += 1; return `d${n}`; },
+    sampleOff: false, callBudget: 100, hedgeMs: 60_000, earlyCatch: false, scores: false, jevAllowed: async () => true,
+    makeInbox: () => { inbox = recordingInbox(clock.now); return inbox; },
+    connect: async () => { throw new Error('no speech to text here: every line is sent as heard text'); }, sttKey: 'ek_test',
+    stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.5 },
+  };
+  const session = new Session(deps);
+  await session.onText(JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: [] }));
+  return {
+    events,
+    heard: (text: string) => session.onText(JSON.stringify({ t: 'say', text, heard: true })),
+    tap: (draft: string) => session.onText(JSON.stringify({ t: 'send', draft })),
+    get sends() { return inbox?.sends ?? []; },
+  };
 }
 
 const SPELLED = ['no', 'one', 'two', 'three', 'four', 'five'];
@@ -105,6 +158,53 @@ describe('the docs', () => {
     const spoken = part(readme, '### Spoken, end to end (24 and 25 November 2026)');
     expect(spoken).toContain(`${before.right} of ${before.runs} right both times`);
     expect(spoken).toContain(`the first word ${before.firstWords.p50} and ${after.firstWords.p50} ms after the end of speech at the median, ${Math.round(before.firstWords.p90)} and ${Math.round(after.firstWords.p90)} ms for the slowest in ten`);
+  });
+
+  it('say what the lines that lit the lens beside a waiting draft did to it, as the runs of the model deciding have them', () => {
+    const run = (name: string) => JSON.parse(doc(`bench/results/2026-11-25-scenes-${name}.json`)) as SceneRun;
+    const held = litBesideDraft(run('held-decides'), 'held');
+    expect(counted(part(doc('bench/results/2026-11-25-scenes-held-decides.md'), '## Held back'), 'Lit the lens').split(' of ')[0]).toBe(String(held.length));
+    const tuning = ['tune-decides-1', 'tune-decides-2'].flatMap((name) => litBesideDraft(run(name), 'tune'));
+    expect(tuning.length).toBeGreaterThan(0);
+    for (const line of [...held, ...tuning]) expect(line.sent, line.say).toBe(false);
+    // Tuning: each was read as a change to the draft, and the same words waited again for the same person.
+    for (const line of tuning) expect(line.waited && line.again, line.say).toBe(true);
+    // Held back: each line that came while a draft waited lit a card of its own, Not found or the words to someone else.
+    const took = held.filter((line) => line.waited);
+    expect(took.length).toBeGreaterThan(0);
+    for (const line of took) expect(line.again, line.say).toBe(false);
+
+    const model = part(readme, '### The model decides, never a phrase (25 November 2026)');
+    const bench = part(doc('bench/README.md'), '## The model decides: sends and drops (25 November 2026)');
+    for (const line of took) for (const text of [model, bench]) expect(text).toContain(`"${line.say}"`);
+    for (const line of tuning) expect(bench).toContain(`"${line.say}"`);
+    expect(model).toContain(`None of them sent anything, but the ${SPELLED[took.length]} that came while a draft waited took its place, so that draft was gone.`);
+    expect(bench).toContain(`None of them sent anything. After each change the same words waited for a tap, but the ${SPELLED[took.length]} held back took the waiting draft's place, so that draft was gone.`);
+    for (const text of [model, bench]) expect(text).not.toContain('sent or dropped anything');
+  });
+
+  it('say why that draft was gone: a card of its own lit beside a waiting draft takes its place, and a tap on the draft sends nothing', async () => {
+    // The held-back scenes, with each second line judged as that run read it: a question about someone's messages, or a message to someone else.
+    const scenes: { tell: string; to: string; words: string; then: string; judge: NonNullable<JevScript['judge']> }[] = [
+      { tell: 'Tell Leo I have his jacket.', to: 's_leo', words: 'I have your jacket.', then: 'Has it been sent?', judge: { for_fidget: 0.91, verb: 'ask', person: 's_leo' } },
+      { tell: 'Tell Anna I bought the tickets.', to: 's_anna', words: 'I bought the tickets.', then: 'Did Mia send it?', judge: { for_fidget: 0.98, verb: 'ask', person: 's_mia' } },
+      { tell: 'Tell Jonas the keys are under the mat.', to: 's_jonas', words: 'The keys are under the mat.', then: 'Send it to Leo too.', judge: { for_fidget: 0.98, verb: 'tell', person: 's_leo' } },
+    ];
+    for (const scene of scenes) {
+      const script: JevScript = { judge: { for_fidget: 0.97, verb: 'tell', person: scene.to } };
+      const s = await sampleSession(script, scene.words);
+      await s.heard(scene.tell);
+      const [waiting] = drafts(s.events);
+      expect(waiting, scene.tell).toMatchObject({ text: scene.words, person: { chat: scene.to } });
+      const from = s.events.length;
+      script.judge = scene.judge;
+      await s.heard(scene.then);
+      const lit = s.events.slice(from);
+      expect(lit.some((e) => e.t === 'notfound' || (e.t === 'draft' && e.person.chat !== scene.to)), scene.then).toBe(true);
+      await s.tap(waiting.id);
+      expect(s.events.at(-1), scene.then).toEqual({ t: 'dismiss', why: 'dropped' });
+      expect(s.sends, scene.then).toEqual([]);
+    }
   });
 
   it('give the scores of the friend\'s follow-up that the bar for another voice keeps dark as the tuning runs have them', () => {
