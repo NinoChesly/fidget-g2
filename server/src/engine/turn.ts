@@ -13,7 +13,7 @@ import { quoted } from '../quote';
 import { headNumbers, type HeadKey, type WriteHooks, type WriteResult, type Writer } from '../writer/claude';
 import { when, type PromptHeard, type PromptMessage, type PromptPledge, type PromptTalk, type WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
-import { againOf, makePledge, wirePerson } from './keep';
+import { againOf, makePledge, wirePerson, type Again } from './keep';
 import { dueLine } from './pledges';
 import { decide, near, type Signals } from './world';
 import type { LiveNow } from '../live/live';
@@ -107,7 +107,7 @@ const WRITER_DAYS = 14;
 const WRITER_CHARS = 6_000;
 const DAY_MS = 86_400_000;
 const READ_WAIT_MS = 400;            // the longest a message to send waits for its chat to be read
-const AGAIN_WAIT_MS = 400;           // the longest a promise heard waits, once written, for the judge's reading of whether it is an open one again
+const AGAIN_WAIT_MS = 400;           // the longest a promise heard waits for the judge's reading of whether it is an open one again: from its first words, and once written
 const SUMMARY_READ = 12;
 const INBOX_CHATS = 6;
 const INBOX_READ = 3;
@@ -714,29 +714,77 @@ export class Turn {
   /**
    * A promise heard: written down by the writer, which may still say Skip., and kept. Overheard, its events are exactly
    * `pledging`, its `words`, then `pledge`; asked for, the same in his card; hushed, only the `pledge`, with no card of its own.
+   * While promises are open, whether it is one of them again is the judge's reading, asked beside the writer, and its words wait
+   * for it (againWords): one said again shows nothing.
    */
   private async pledge(quiet: boolean, around: Around, tie: boolean): Promise<TurnEnd> {
     this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
-    // Whether it is an open promise again is asked of the judge while the card types, and waited for at most AGAIN_WAIT_MS after.
     const open = this.deps.pledges?.() ?? [];
     const again = againOf(this.deps, open, { from: 'talk', wearer: this.voice === 'self', said: this.asked });
-    const result = await this.write({
-      kind: 'pledge', said: this.asked, voice: this.voice === 'self' ? 'wearer' : 'other', from: 'talk', to: null,
-      talk: around.talk.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text })), now: this.deps.now().toISOString(), names: this.deps.names,
-      ...(tie && this.voice !== 'self' ? { tie: true as const } : {}),
-    });
-    this.check();
-    if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);
-    const pledge = result.ok
-      ? await makePledge(
-        { ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() },
-        this.inTime(again, AGAIN_WAIT_MS),
-      )
-      : null;
-    this.check();
-    if (!pledge) return this.notForFidget();
-    this.emit({ t: 'pledge', pledge, quiet: this.keeping !== 'card' });
-    return { kind: 'pledge' };
+    const words = this.againWords(open.length > 0, again);
+    try {
+      const result = await this.deps.writer.write({
+        kind: 'pledge', said: this.asked, voice: this.voice === 'self' ? 'wearer' : 'other', from: 'talk', to: null,
+        talk: around.talk.map((l) => ({ who: l.who === 'self' ? 'wearer' : 'other', text: l.text })), now: this.deps.now().toISOString(), names: this.deps.names,
+        ...(tie && this.voice !== 'self' ? { tie: true as const } : {}),
+      }, words.say, this.ctrl.signal);
+      this.check();
+      if (!result.ok && result.why !== 'skipped' && this.keeping === 'card') return this.failed(result.why, null);
+      // A reading still to come is waited for at most AGAIN_WAIT_MS more; one that fails, or comes later, keeps the promise.
+      const pledge = result.ok
+        ? await makePledge(
+          { ...this.deps, open: () => this.deps.pledges?.() ?? [] }, result.text, { from: 'talk', wearer: this.voice === 'self', other: null, at: this.deps.now() },
+          this.inTime(again, AGAIN_WAIT_MS),
+        )
+        : null;
+      this.check();
+      if (!pledge) return this.notForFidget();
+      words.out();   // words that waited come out whole, right before the promise
+      this.emit({ t: 'pledge', pledge, quiet: this.keeping !== 'card' });
+      return { kind: 'pledge' };
+    } finally {
+      words.stop();
+    }
+  }
+
+  /**
+   * A promise's words, and the `pledging` that comes before them, while it may be an open promise again: from the first of them they
+   * wait for the judge's reading, at most AGAIN_WAIT_MS. Read as none of the open promises, they go out, and the rest as they come;
+   * read as one of them, they wait for out(), which the promise kept calls, so a double shows nothing. A reading that fails, or
+   * comes later, lets them go. With no open promise there is nothing to wait for. stop() ends it: nothing more goes out.
+   */
+  private againWords(open: boolean, again: Again): { say: (soFar: string) => void; out: () => void; stop: () => void } {
+    let state: 'out' | 'wait' | 'back' | 'stopped' = open ? 'wait' : 'out';
+    let newest: string | null = null;
+    let stopWait: (() => void) | null = null;
+    const out = () => {
+      if (state === 'stopped') return;
+      stopWait?.();
+      state = 'out';
+      if (newest !== null) this.emit({ t: 'words', text: newest });
+      newest = null;
+    };
+    if (open) {
+      void again.then((same) => {
+        if (state !== 'wait') return;
+        if (same === null || same.size === 0) return out();
+        stopWait?.();
+        state = 'back';
+      });
+    }
+    return {
+      say: (soFar) => {
+        if (state === 'out') return this.emit({ t: 'words', text: soFar });
+        if (state === 'stopped') return;
+        newest = soFar;
+        if (state === 'wait' && stopWait === null) stopWait = this.later(AGAIN_WAIT_MS, () => { if (state === 'wait') out(); });
+      },
+      out,
+      stop: () => {
+        stopWait?.();
+        state = 'stopped';
+      },
+    };
   }
 
   /** A question about the open promises: answered from them alone, with nothing read. */
@@ -1041,11 +1089,17 @@ export class Turn {
 
   /** What a promise resolves to, or null when it takes longer than ms; its failure counts only while it is waited for. */
   private inTime<T>(p: Promise<T>, ms: number): Promise<T | null> {
-    const after = this.deps.after ?? ((wait: number, fn: () => void) => { const h = setTimeout(fn, wait); return () => clearTimeout(h); });
     return new Promise<T | null>((resolve, reject) => {
-      const stop = after(ms, () => resolve(null));
+      const stop = this.later(ms, () => resolve(null));
       p.then((v) => { stop(); resolve(v); }, (err: unknown) => { stop(); reject(err); });
     });
+  }
+
+  /** A timer on the session's clock: fn runs after ms unless what it returns is called first. */
+  private later(ms: number, fn: () => void): () => void {
+    if (this.deps.after) return this.deps.after(ms, fn);
+    const h = setTimeout(fn, ms);
+    return () => clearTimeout(h);
   }
 
   private promptTalk(talk: TalkLine[]): PromptTalk[] {

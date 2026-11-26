@@ -1561,12 +1561,11 @@ describe('a promise', () => {
     expect(kinds(held.events)).toEqual(['catch', 'heard', 'step', 'pledging', 'words', 'dismiss']);
   });
 
-  it('a promise an open one already says is not kept again', async () => {
+  it('a promise an open one already says is not kept again, and shows nothing', async () => {
     const open = [{ id: 'p0', text: 'Send Leo the deck by Friday.', mine: true, name: 'Leo', person: { name: 'Leo Salminen', network: 'discord', chat: 's_leo', others: 0 }, due: null, at: '2026-11-24T17:00:00+02:00', from: 'talk' as const }];
     const { deps, events } = keepRig({ open, judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9 }, again: { 'Send Leo the deck by Friday.': 0.9 }, writes: [write('Send Leo the deck on Friday.', 'Leo', '2026-11-27T09:00')] });
     await new Turn(deps, start()).final("I'll get the deck to Leo on Friday.");
-    expect(kinds(events)).not.toContain('pledge');
-    expect(events.at(-1)).toEqual({ t: 'dismiss', why: 'not_for_fidget' });
+    expect(events).toEqual([]);
   });
 
   it('hushed: kept with no card of its own, and nothing streamed', async () => {
