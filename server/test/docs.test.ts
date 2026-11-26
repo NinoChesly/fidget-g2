@@ -10,6 +10,7 @@ import { BACK_MIN_MS, DRAFT_LIFE_MS, Session, type SessionDeps } from '../src/en
 import { TALK_KEEP_MS } from '../src/engine/talk';
 import { CONFIRM_MS, writerChat } from '../src/engine/turn';
 import { HUSH_MS, WHISPER_GAP_MS } from '../src/engine/world';
+import { PLANS_TURN_HOUR, SAMPLE_CHATS } from '../src/inbox/sample-data';
 import type { InboxMessage } from '../src/inbox/types';
 import { BAR } from '../src/jev/questions';
 import { REFRESH_MS } from '../src/live/live';
@@ -277,6 +278,34 @@ describe('the docs', () => {
         expect(doc(path).length, path).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('quote, for the script of drafts put aside, the lines that script says, and name only scripts the app has', () => {
+    const scripts = doc('glasses/src/script.ts');
+    const away = doc('docs/try-it.md').split('\n').find((line) => line.startsWith('`?script=away`')) ?? '';
+    for (const said of ["Tell Anna I'm at the pharmacy.", 'Ask Mia if she can feed the cat tonight.']) {
+      expect(away).toContain(`\`${said}\``);
+      expect(scripts).toContain(said);
+    }
+    expect(away).toContain('"Not sent to Leo."');
+    expect(scripts).toContain("me('Tell Leo I found his scarf.')");
+    const table = /export const SCRIPTS: Record<string, Step\[\]> = \{([\s\S]*?)\n\};/.exec(scripts)?.[1] ?? '';
+    const names = [...table.matchAll(/^ {2}(?:'([\w-]+)'|(\w+))[:,]/gm)].map((m) => m[1] ?? m[2]);
+    expect(names).toContain('away');
+    for (const path of ['README.md', 'JUDGES.md', 'docs/try-it.md']) {
+      const asked = [...doc(path).matchAll(/\?script=([\w-]+)/g)].map((m) => m[1]);
+      expect(asked.length, path).toBeGreaterThan(0);
+      for (const name of asked) expect(names, `${path}: ${name}`).toContain(name);
+    }
+  });
+
+  it('say from which hour the sample\'s plans are tomorrow\'s, in the words the sample has then', () => {
+    const planned = SAMPLE_CHATS.flatMap((chat) => chat.lines.flatMap((line) => ('plan' in line ? line.plan.map(([, [, , text]]) => text) : [])));
+    expect(planned).toContain('Are we still on for 6 tomorrow?');
+    expect(planned).toContain('Meet by the station clock tomorrow at 17:40');
+    expect(doc('docs/try-it.md')).toContain(
+      `From ${PLANS_TURN_HOUR}:00 on your clock the sample's plans are tomorrow's: Anna then asks "Are we still on for 6 tomorrow?", and Jonas says to meet tomorrow at 17:40.`,
+    );
   });
 
   it('give the held-back run of the time, the place and the weather as its result file has it, and the tuning runs around it', () => {

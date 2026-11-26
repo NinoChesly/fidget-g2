@@ -28,15 +28,18 @@ After that the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jo
 - `Reply to Jonas.` Jonas asks whether Leo's game night is still on. Fidget looks in Leo's chat on Discord and suggests the answer, with where it came from under it.
 - `Tell Mia when Sophia's train gets in.` He looks in Sophia's messages for the time.
 - `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person. Then tell him to send it in any words (`Go ahead.`, `Yep, off it goes.`), with the same two seconds to stop it as a tap, or take it back in any words (`Nah, leave it.`).
+- `Send it to Anna instead.` With a draft up, he writes the same words to Anna as a new draft for a tap. Nothing is sent by it.
 - `What did Sophia say about the venue?` Then tap to see the message the answer came from, as a small chat with the messages around it, and tap again to go back.
 - `Tell her I'll be there at seven.` With Sophia's answer still on the lens, "her" means Sophia.
 - `Where did Jonas say to meet?`
 - `Who did I talk to last?`, `What's in my inbox?`, `Who wrote to me today?` or `What did I miss?` These name nobody, so Fidget reads your most recent chats.
-- `What's new with Sophia?` or `Catch me up on Anna.` Fidget reads that person's newest messages and says what is new.
+- `What's new with Sophia?` or `Catch me up on Anna.` Fidget reads that person's newest messages and says what is new. Asked about someone the inbox does not have (`What's new with Kim?`), he says so: "No Kim in your chats."
 - `Ask Leo if he wants to come Saturday.` Fidget writes Leo the question.
 - `Scratch that.` drops what is on the lens. `Off the record.` stops the listening, and a tap starts it again.
 - `Fidget` or `Hey Fidget`, and nothing else, does what a tap on the dark lens does: it says who is waiting on you and what they want, or that nobody is.
 - `How far away is the moon?` No name needed: he follows the conversation you are in, and when anyone in it asks something he knows, the answer comes up quietly on the lens. A tap keeps it, and a swipe keeps him quiet for five minutes. A friend across the table asking "Where did Jonas say to meet?" gets a whisper from Jonas's message too.
+
+From 17:00 on your clock the sample's plans are tomorrow's: Anna then asks "Are we still on for 6 tomorrow?", and Jonas says to meet tomorrow at 17:40.
 
 To see a whisper without a second person, tap "Play a conversation" under "Try it": five lines of you and a friend play on the live session, and the friend's questions come back as whispers. Your last line is a promise: it is shown on the lens and under "Promises", but kept nowhere, since it is only a demonstration. To see the whole conversation, play the scene of two voices: the wearer and a friend talk, Fidget whispers what he can answer (the friend's questions too, and one from Jonas's messages), stays dark through the rest, and does nothing when the friend asks him to tell Mia something. Stop the simulator in the second terminal (Ctrl+C), then:
 
@@ -49,6 +52,8 @@ It plays by itself for about a minute, tapping and swiping for itself: your clic
 `?script=reply`, opened the same way, plays replies in context by itself: a friend asks if you are still coming, you say you are stuck in traffic, and `Reply to Mia.` brings a suggestion with her "Are you on your way?" above it. `Add that she should order for me.` changes it and `Send it.` sends it, on the sample inbox. Then `Tell Anna six works.` shows her "Are we still on for 6 tonight?" above the draft, and `Drop it.` drops it. Last, `Tell Mia when Sophia's train gets in.` looks in Sophia's messages, and the draft says where its time came from.
 
 `?script=arrives` plays new messages that come with their reply ready: you tell a friend you are stuck in traffic, Mia writes, and the reply is under her message; a tap sends it. Then Leo asks on Discord where you are meeting Jonas, and his reply is ready too, looked up in Jonas's Telegram. Open it as the first script, since its messages come by the clock.
+
+`?script=away` plays drafts put aside: `Tell Anna I'm at the pharmacy.` waits, `Ask Mia if she can feed the cat tonight.` takes its place, and a tap sends Mia's. Anna's then comes back as it was, for the rest of its minute, and a tap sends it too. Then a draft to Leo waits most of its minute while a question is answered: with too little of the minute left to come back, the lens says once "Not sent to Leo.", and it is never sent.
 
 Promises come the same way, with no button and no name. Say `I'll send you the photos tonight.`, typed under "Try it" or out loud with the glasses on, and a card shows the promise as Fidget wrote it down and when it comes back; a swipe says it was no promise. A friend's promise to you is kept as owed to you. When a promise is due it comes back to the lens: a tap says it is done and a swipe puts it off, and for one owed to you a tap writes that person a nudge, an ordinary draft that goes only when you tap it again or tell him to send it. A promise in a message you send through him, or in a new message from someone who can reach your lens, is kept too: on the sample inbox, Anna's answer to a message of yours holds one. The open promises are on the phone page under "Promises", where a tick says one is done. Asking about them ("What did I promise Leo?", "Who owes me?") needs his name, a hold or typing. `?script=promises`, opened in the simulator as above, plays a scene of promises by itself.
 
