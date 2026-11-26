@@ -212,10 +212,11 @@ const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000)
 const jonas: Person = { name: 'Jonas Berg', network: 'telegram', chat: 'gallery-jonas', others: 0 };
 const mia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 'gallery-mia', others: 0 };
 const sophia: Person = { name: 'Sophia Lind', network: 'telegram', chat: 'gallery-sophia', others: 0 };
-// One invented person on each network the gallery has not shown yet, to look at the right label.
+// One of the sample inbox's people on each network the gallery has not shown yet, to look at the right label: eight
+// networks and six people, so two of them stand on two.
 const NETWORKS: Person[] = [
-  ['Leo Virtanen', 'whatsapp'], ['Anna Berg', 'linkedin'], ['Sofia Ek', 'instagram'], ['Noah Laine', 'signal'],
-  ['Emma Saari', 'line'], ['Oskar Holm', 'tiktok'], ['Ida Lehto', 'messenger'], ['Eero Aalto', 'googlechat'],
+  ['Leo Salminen', 'whatsapp'], ['Anna Virtanen', 'linkedin'], ['Sofia Marin', 'instagram'], ['Jonas Berg', 'signal'],
+  ['Mia Korhonen', 'line'], ['Sophia Lind', 'tiktok'], ['Mia Korhonen', 'messenger'], ['Jonas Berg', 'googlechat'],
 ].map(([name, network]) => ({ name, network, chat: `gallery-${network}`, others: 0 }));
 const ahead = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
 // Today at 08:40, as the sample inbox has Sophia's train message, or a minute ago while it is earlier than that.
@@ -418,7 +419,7 @@ function gallery(): Step[] {
     { show: heard(DECK, 'whole', ahead(24 * 60)) }, { rest: 4000 },
     { show: heard(DECK, 'forgotten', ahead(24 * 60)) }, { rest: 1500 },
     { show: { k: 'dark' } }, { rest: 1500 },
-    { show: heard('Alex pays you back.', 'whole', null, false, "I'll pay you back, don't worry.") }, { rest: 3500 },
+    { show: heard('Jonas pays you back.', 'whole', null, false, "I'll pay you back, don't worry.") }, { rest: 3500 },
     { show: { k: 'dark' } }, { rest: 1500 },
     { show: heard('Call Leo back.', 'whole', ahead(60), false, "Let me check and I'll call you back in an hour.") }, { rest: 3500 },
     { show: { k: 'dark' } }, { rest: 1500 },
