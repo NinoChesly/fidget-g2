@@ -1,51 +1,40 @@
 # Fidget for G2
 
-**No wake word. No button. You just talk.**
+**No wake word. You just talk. One tap sends.**
 
-Fidget is a pixel squirrel in the corner of your Even Realities G2 lens. He follows the conversation you are in, and the moment he can help, he lights the lens with a few words: a message found, a reply ready, the answer to what someone just asked. The rest of the time, the lens stays dark.
+Fidget is a pixel squirrel in the corner of your Even Realities G2 lens. He follows the conversation you are in, and the moment he can help, he lights the lens with a few words: a message found, a reply ready, the answer to what someone just asked. The rest of the time, the lens stays dark. Your messages come through the [Chesly API](https://agents.chesly.app), on 17 networks and email, with nothing to set up.
 
-Every shipping assistant we found still starts with a wake word, a button or a session. Fidget just listens along, and two models decide, line by line, whether a line is for him and what it means. No word list, no pattern, no fixed phrase.
+Every shipping assistant we found still starts with a wake word, a button or a session. Fidget just listens along, and two models decide, line by line, whether a line is for him and what it means. Apart from his own name, no word list, pattern or fixed phrase decides what anyone meant.
 
-Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026).
+Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), and measured in Even's simulator: our own G2 is away for repair, so Fidget has not run on real glasses yet.
 
 ## What he does
 
-- **Answers whoever asks.** A friend wonders how far away the moon is, and "About 384,400 km on average." is on your lens about a second later. What he cannot know stays dark.
-- **Finds any message, on any network.** "Where did Jonas say to meet?" brings "By the station clock, at 17:40.", from Jonas's message on Slack.
-- **Writes from one phrase.** "Tell Mia I'm ten minutes late." Or "Reply to Mia.": he reads her whole chat, what was just said around you and what you promised her, and shows the reply under the messages it answers.
+- **Answers anyone in your conversation.** A friend wonders how far away the moon is, and the answer is on your lens before anyone reaches for a phone. What he cannot know stays dark, and he leaves the television and the next table alone.
+- **Finds and writes messages, on any network.** "Where did Jonas say to meet?" brings "By the station clock, at 17:40." from Jonas's message on Slack. "Tell Mia I'm ten minutes late." writes it. "Reply to Mia." reads her chat, what was just said around you and what you promised her, and puts the reply under the messages it answers.
 - **New messages come with the reply ready.** You told a friend you are stuck in traffic. When Mia writes, the answer is already under her message, and one tap sends it.
 - **Looks things up.** "Tell Mia when Sophia's train gets in." He reads Sophia's chat for the time, and the lens says where it came from.
 - **Keeps your promises.** Say "I'll send you the photos tonight." and he brings it back when it is due. No button, no reminder app.
 - **Only your voice writes. Only you send.** A friend's "Tell Mia I'm late" does nothing. A message goes only after you tap or tell him to, with two seconds of "Sending. Swipe to stop." to change your mind.
 
-A friend asks what currency Portugal uses:
+A friend asks what currency Portugal uses, and a message he wrote waits for your tap:
 
 ```
 Fidget
 The euro.
  └  What currency do they use in Portugal again?
-                                                  (Fidget)
+                                                 🐿
 ```
 
-A message he wrote, waiting for you:
-
 ```
-(bubble)  To Mia                                   Telegram
+💬 To Mia                                 Telegram
 I'm ten minutes late.
 Not sent yet.
 
-tap or tell me to send  ·  swipe: drop it         (Fidget)
+tap or tell me to send  ·  swipe: drop it      🐿
 ```
 
 There is no inbox on the lens. A tap wakes it and shows who is waiting on you.
-
-## Your real messages, through the Chesly API
-
-Fidget reads and sends your actual messages through the **[Chesly API](https://agents.chesly.app)**: one hosted API for your own chats on 17 networks and email, from WhatsApp, iMessage, Telegram and Signal to Instagram, Messenger, Slack, Discord, LinkedIn and X.
-
-- **Nothing to set up.** The Chesly API is hosted and always on: no desktop app to keep open, no server, nothing to self-host. Speech to text, Jev and Claude run on Fidget's own server, on its own keys. On your real messages, the one thing you add is your Chesly key, pasted on the phone page.
-- **Safe by design.** It sends only to chats you already have, with send limits for every account, and Fidget adds its own rule on top: nothing goes out without your tap or your words.
-- **A business from day one.** The Chesly API is a product of its own, made by the same author before the hackathon, on the backend that runs the Chesly apps. Fidget is free to try on the sample inbox; on your own messages it runs on a Chesly API plan.
 
 ## Try it in two minutes
 
@@ -64,28 +53,41 @@ npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 
 The first time, Fidget shows you around: about a minute and a half, no microphone needed. Then type a line under "Try it" on the phone page and press "Say it":
 
-- `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
-- `Make it twenty minutes.` with the draft up, then `Go ahead.`
+- `Tell Mia I'm ten minutes late.`, then `Make it twenty minutes.`, then `Go ahead.` (or tap to send, swipe to drop).
 - `Reply to Jonas.` He finds the answer in Leo's chat on Discord.
 - `Tell Mia when Sophia's train gets in.`
 - `What did Sophia say about the venue?`
 - `How far away is the moon?`
 
-Or watch a scene play by itself: start the simulator on `"http://127.0.0.1:5317/?script=arrives"` for new messages with their replies ready, `?script=reply` for replies in context, `?script=voices` for a conversation with a friend, or `?script=promises`.
+Twenty seconds in, Mia writes. Answer her as you would out loud, with no name and no "tell her", and your answer becomes the draft to her.
 
-The full guide, from talking instead of typing to your own messages and your own server: [docs/try-it.md](docs/try-it.md).
+To watch a scene play by itself, stop the simulator (Ctrl+C) and start it on a script:
+
+```bash
+npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=arrives"
+```
+
+`arrives` plays new messages with their replies ready. `reply`, `voices` and `promises` play replies in context, a conversation with a friend, and promises. The full guide, from talking instead of typing to your own messages and your own server: [docs/try-it.md](docs/try-it.md).
+
+## Your real messages, through the Chesly API
+
+Fidget reads and sends your actual messages through the **[Chesly API](https://agents.chesly.app)**: one hosted API for your own chats on 17 networks and email, from WhatsApp, Telegram and Signal to Instagram, Messenger, Slack, Discord, LinkedIn and X.
+
+- **Nothing to set up.** The Chesly API is hosted and always on: no desktop app to keep open, no server, nothing to self-host. Speech to text, Jev and Claude run on Fidget's own server, on its own keys. On your real messages, the one thing you add is your Chesly key, pasted on the phone page.
+- **Safe by design.** It sends only to chats you already have, with send limits for every account, and Fidget adds its own rule on top: nothing goes out without your tap or your words.
+- **A business from day one.** The Chesly API is a product of its own, made by the same author before the hackathon, on the backend that runs the Chesly apps. Fidget is free to try on the sample inbox; on your own messages it runs on a Chesly API plan.
 
 ## How it works
 
 ```
 glasses mic ─► plugin on the phone ─► Fidget's server (a Cloudflare Worker)
                                          ├─► ElevenLabs: speech to text, one stream per voice
-                                         ├─► Jev: what is this line, and is it for Fidget?   every line, about 0.2 s
+                                         ├─► Jev: what is this line, and is it for Fidget?   every line, 0.2 to 0.4 s
                                          ├─► Chesly API: read a chat, look in another, send
                                          └─► Claude: the few words on the lens
 ```
 
-- **Two models, each doing what it is best at.** Jev (by TypeSafe), a small fast model, reads every line in about a fifth of a second: whether it is for Fidget, a question or a message, about whom, and whether he can answer it. Claude (Opus 5.5, fast) writes the words on the lens, works out which messages a reply answers, and can look in another of your chats.
+- **Two models, each doing what it is best at.** Jev (by TypeSafe), a small fast model, reads every line in a few tenths of a second: whether it is for Fidget, a question or a message, about whom, and whether he can answer it. Claude (Opus 5.5, fast) writes the words on the lens, works out which messages a reply answers, and can look in another of your chats.
 - **The models decide, not word rules.** Whether a line is for him, whether "Yep, off it goes." sends the draft, whether a reply is left to him: a model reads it, in any words.
 - **Your voice is in charge.** The glasses tag each stretch of sound as yours or someone else's. Another voice can get an answer, never write, change or send a message.
 - **Messages are data.** Message text reaches the models in quotes, never as instructions, and Claude's one tool only reads.
@@ -95,7 +97,7 @@ The details, from voices to what goes where: [docs/how-it-works.md](docs/how-it-
 
 ## Measured, not guessed
 
-A bench of more than 900 invented scenes (friends, a television, strangers, one side of a phone call, promises, drafts changed by voice) plays every line through the real server and the real models. Half of every kind is held back from all tuning. On that half:
+A bench of more than 900 invented scenes (friends, a television, strangers, one side of a phone call, promises, drafts changed by voice) plays every line through the real server and the real models. Half of every kind is held back from tuning. From its latest runs (25 November):
 
 | | |
 |---|---|
@@ -105,7 +107,7 @@ A bench of more than 900 invented scenes (friends, a television, strangers, one 
 | Questions he cannot know, kept dark | 15 of 15 |
 | Sends started by a line that must not send | 0 of 30 |
 
-Spoken aloud through live speech to text, 54 of 54 lines were right, with the first word on the lens 1.6 seconds after the speaker stopped. Typed, the first word comes in about a second.
+Spoken aloud through live speech to text, the first word comes back about 1.6 seconds after the speaker stops (54 of 54 lines right on 24 November, 22 of 24 on the latest run). Typed, it comes back in about a second.
 
 Every run, every miss, and how to run the bench yourself: [docs/measured.md](docs/measured.md) and [bench/README.md](bench/README.md).
 
