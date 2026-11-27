@@ -660,8 +660,21 @@ function remembering(): Step[] {
   ];
 }
 
+/** He knows who is talking: answers from notes said by someone he knows by voice, by the wearer himself, and by a voice he did not know. */
+function knowing(): Step[] {
+  const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'gallery-leo', others: 0 };
+  return [
+    { show: { k: 'answer', person: leo, text: 'Monday, 14 December.', source: null, done: true, heard: ago(2 * 24 * 60 - 20), by: 'Leo' } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'answer', person: null, text: 'A board game, for Leo.', source: null, done: true, heard: ago(24 * 60 + 5), yours: true } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'answer', person: null, text: 'Someone at dinner is allergic to nuts.', source: null, done: true, heard: ago(26 * 60) } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+  ];
+}
+
 /** Parts of the gallery played alone (?gallery=<name>), to look at one build's cards without the rest. */
-export const GALLERY_PARTS: Record<string, () => Step[]> = { reads, whose, remembers: remembering };
+export const GALLERY_PARTS: Record<string, () => Step[]> = { reads, whose, remembers: remembering, knows: knowing };
 
 // The tour, from the first phone screen to the dark lens. The phone part can only be walked with the phone's buttons;
 // on the glasses `tour` does every step as a wearer would, by gesture and typed line (the last one overheard, so it is

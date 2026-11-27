@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "bench": "node run.ts",
-    "fixtures": "node make-fixtures.ts"
+    "fixtures": "node make-fixtures.ts",
+    "voices": "esbuild voices.ts --bundle --platform=node --format=esm --outfile=.voices.mjs --log-level=warning && node .voices.mjs"
   },
   "dependencies": {
     "@fidget/shared": "*"

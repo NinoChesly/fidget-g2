@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { LINES, NAMED, RUN_ON, THINKING, WORLD_LINES } from './lines.ts';
+import { BENCH_VOICES, PEOPLE_VOICES } from './voices-data.ts';
 
 /** The voice every line is spoken in, and the model that speaks it. */
 export const VOICE = { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica' };
@@ -107,6 +108,18 @@ async function main(): Promise<void> {
     const { pcm } = await speak(line.say, key, VOICES[line.voice]);
     writeFileSync(new URL(`${line.id}.wav`, out), wavOf(pcm));
     made += 1;
+  }
+  const voices = new URL('./voices/', out);
+  mkdirSync(voices, { recursive: true });
+  for (const v of BENCH_VOICES) {
+    const said = [...(v.intro === null ? [] : [['intro', v.intro]]), ...v.lines.map((text, i) => [String(i + 1), text])];
+    for (const [n, text] of said) {
+      const file = new URL(`${v.who}-${n}.wav`, voices);
+      if (!force && existsSync(file)) continue;
+      const { pcm } = await speak(text, key, PEOPLE_VOICES[v.who]);
+      writeFileSync(file, wavOf(pcm));
+      made += 1;
+    }
   }
   console.log(`make-fixtures: wrote ${made}, ${readdirSync(out).filter((name) => name.endsWith('.wav')).length} in ${fileURLToPath(out)}`);
 }
