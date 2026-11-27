@@ -146,7 +146,7 @@ async function lenses(): Promise<void> {
     return;
   }
 
-  // The hero: one lens, the whisper, Mia's reply and the promise in a slow loop; with reduced motion, the whisper, still.
+  // The hero: one lens, the whisper, Mia's reply, an answer he remembers and the promise in a slow loop; with reduced motion, the whisper, still.
   const slot = document.querySelector<HTMLElement>('[data-lens="hero"] [data-slot]');
   if (slot !== null) {
     const lens = createLens([mount(slot)], now);

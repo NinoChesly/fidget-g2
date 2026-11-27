@@ -73,12 +73,12 @@ describe("the site's lens cards", () => {
     expect(s.under.text).toBe('Sending. Swipe to stop.');
   });
 
-  it("loops the hero through the whisper, Mia's reply and the promise, each read a while and then dark", () => {
+  it("loops the hero through the whisper, Mia's reply, what he remembers and the promise, each read a while and then dark", () => {
     const kinds = cards.loop.map((b) => b.card.k);
-    expect(kinds.filter((k) => k === 'dark')).toHaveLength(3);
+    expect(kinds.filter((k) => k === 'dark')).toHaveLength(4);
     expect(kinds[kinds.length - 1]).toBe('dark');
     const resting = cards.loop.filter((b, i) => cards.loop[i + 1]?.card.k === 'dark');
-    expect(resting.map((b) => b.card.k)).toEqual(['whisper', 'draft', 'pledge']);
+    expect(resting.map((b) => b.card.k)).toEqual(['whisper', 'draft', 'answer', 'pledge']);
     for (const b of resting) expect(b.ms).toBeGreaterThanOrEqual(4000);
     for (const b of cards.loop) expect(b.ms).toBeGreaterThan(0);
   });

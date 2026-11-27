@@ -94,7 +94,7 @@ export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 
 
   // The hero's slow loop: each card typed as the lens types it, read for about four seconds, then the lens goes dark.
   const rest = (beats: Beat[]): Beat[] => [...beats.slice(0, -1), { ...beats[beats.length - 1], ms: REST }, { card: { k: 'dark' }, ms: DARK }];
-  const loop = [...rest(moon), ...rest(ready), ...rest(promise)];
+  const loop = [...rest(moon), ...rest(ready), ...rest(remember), ...rest(promise)];
 
   return { hero: moon, loop, moon, ready, find, remember, promise, send };
 }
