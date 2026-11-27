@@ -81,6 +81,10 @@
     "VOICE_SEND": "1",
     // "0" turns off the reply he suggests under a new message when the chat or the talk holds one (a session may also say
     // suggest: false on hello, as the tour does).
-    "SUGGEST_ON_ARRIVAL": "1"
+    "SUGGEST_ON_ARRIVAL": "1",
+    // "0" turns off asking "Was that you?" about another voice's line that sounds like the wearer's taught voice and would write,
+    // change, send or drop a message, or stop the listening. Only while he has taught his voice; asking about his own lines that do
+    // not sound like him stays on.
+    "VOICE_RESCUE": "1"
   }
 }

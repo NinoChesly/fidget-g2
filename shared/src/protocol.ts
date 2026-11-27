@@ -23,7 +23,14 @@ export type ClientMessage =
   | { t: 'unseen'; draft: string }                 // the reply he suggested for a new message came when the lens no longer showed that message: it was never shown
   | { t: 'pledges'; open: Pledge[] }               // the open promises the phone keeps, after every ready and on every change; the server holds them in memory only
   | { t: 'nudge'; id: string }                     // write the person a message about the promise they made
-  | { t: 'ping' };                                 // the link is alive: the server answers with pong
+  // The wearer's own voice, taught on the phone: 16 kHz 16-bit mono sound, 3 to 12 seconds, as base64, given to each session as it
+  // starts and held in its memory only, for the check of whose voice a line is in. With no sound, the session forgets it.
+  | { t: 'clip'; pcm?: string }
+  | { t: 'mine'; id: string; yes: boolean }        // the wearer's answer to `whose`: a tap (yes), a swipe or its time running out (no)
+  | { t: 'ping' };
+
+/** What only the wearer may cause, as the lens names it: write, change, send or drop a message, or stop the listening. */
+export type Does = 'write' | 'change' | 'send' | 'drop' | 'stop';                                 // the link is alive: the server answers with pong
 
 export interface Person { name: string; network: string; chat: string; others: number }
 export interface Bubble { from: string; mine: boolean; at: string; text: string }
@@ -97,6 +104,10 @@ export type ServerEvent =
   // open a new session; this one is near its limits. carry: what the next session needs to follow on, opaque to the app,
   // which keeps it in memory only and gives it back once, in the hello of the session it opens in answer
   | { t: 'renew'; carry?: string }
+  // A line in the wearer's voice that does not sound like him, or another voice's line that does, would write, change, send or drop a
+  // message, or stop the listening: the lens asks "Was that you?", and only a tap answers yes. heard: the line; draft: the draft the
+  // question is about, by id, when it is about one
+  | { t: 'whose'; id: string; heard: string; does: Does; draft?: string }
   | { t: 'pong' };                                 // the answer to the app's ping
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;
@@ -106,6 +117,11 @@ const CHAT_ID_MAX = 200;
 
 /** The most a carry may be, in bytes of UTF-8. */
 export const CARRY_MAX = 16_384;
+
+/** The shortest and longest clip of the wearer's voice, in bytes of 16 kHz 16-bit mono sound: 3 and 12 seconds. */
+export const CLIP_MIN_BYTES = 3 * 32_000;
+export const CLIP_MAX_BYTES = 12 * 32_000;
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
 const PLEDGES_MAX = 50;
 const PLEDGE_TEXT_MAX = 200;
@@ -174,6 +190,19 @@ export function pledgesOf(x: unknown): Pledge[] | null {
 export function carryOf(x: unknown): string | null {
   if (typeof x !== 'string' || x.length === 0 || x.length > CARRY_MAX) return null;
   return utf8Bytes(x) <= CARRY_MAX ? x : null;
+}
+
+/** The bytes a base64 string holds. */
+export function clipBytes(pcm: string): number {
+  const pad = pcm.endsWith('==') ? 2 : pcm.endsWith('=') ? 1 : 0;
+  return (pcm.length / 4) * 3 - pad;
+}
+
+/** A clip: base64 of whole 16-bit samples, 3 to 12 seconds of them. Anything else is null. */
+function clipOf(x: unknown): string | null {
+  if (typeof x !== 'string' || x.length === 0 || x.length % 4 !== 0 || x.length > (CLIP_MAX_BYTES / 3) * 4 + 4 || !BASE64.test(x)) return null;
+  const bytes = clipBytes(x);
+  return bytes >= CLIP_MIN_BYTES && bytes <= CLIP_MAX_BYTES && bytes % 2 === 0 ? x : null;
 }
 
 function utf8Bytes(x: string): number {
@@ -291,6 +320,15 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'ping':
       return { t: 'ping' };
+    case 'clip': {
+      if (f.pcm === undefined) return { t: 'clip' };
+      const pcm = clipOf(f.pcm);
+      return pcm === null ? null : { t: 'clip', pcm };
+    }
+    case 'mine': {
+      const id = stringOf(f.id, 1, 64);
+      return id === null || typeof f.yes !== 'boolean' ? null : { t: 'mine', id, yes: f.yes };
+    }
     case 'nudge': {
       const id = stringOf(f.id, 1, 64);
       return id === null ? null : { t: 'nudge', id };

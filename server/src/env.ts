@@ -30,6 +30,7 @@ export interface Env {
   SCORES: string;
   VOICE_SEND: string;
   SUGGEST_ON_ARRIVAL: string;
+  VOICE_RESCUE: string;
   VERSION?: string;   // the commit a deploy was made from; set by npm run deploy, absent in wrangler dev
   ANTHROPIC_API_KEY: string;
   TYPESAFE_API_KEY: string;

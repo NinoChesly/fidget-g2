@@ -1,7 +1,7 @@
 // One turn: a spoken or typed line becomes a draft, an answer, a command or nothing.
 // Every event goes through emit(), which goes quiet for good once cancel() is called.
 
-import type { Bubble, Person, Pledge, ServerEvent, Source, Used } from '@fidget/shared';
+import type { Bubble, Does, Person, Pledge, ServerEvent, Source, Used } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
@@ -15,7 +15,7 @@ import { when, type PromptHeard, type PromptMessage, type PromptPledge, type Pro
 import type { TalkLine, Voice } from './talk';
 import { againOf, makePledge, wirePerson, type Again, type Made } from './keep';
 import { dueLine, sameSides } from './pledges';
-import { decide, near, type Signals } from './world';
+import { decide, near, wearerOnly, type Signals } from './world';
 import type { LiveNow } from '../live/live';
 
 /** A message in someone else's chat that a draft took what it says from (the wire's `Used`). */
@@ -50,6 +50,12 @@ export interface TurnStart {
   voice?: Voice;              // whose voice the line is in: the wearer's when left out
   around?: () => Around;      // what the session knows around the line when it is judged
   whisper?: () => Promise<boolean>;   // the line is to become a whisper: whether the session lets one start, once it may
+  // The line is read as something only the wearer may cause: whether it goes on. The session may first ask the lens "Was that you?";
+  // false: the wearer said no, or the question's time ran out, and the line does nothing.
+  mine?: (does: Does) => Promise<boolean> | true;
+  // Another voice's line that sounds like the wearer's clip, read as his: only what only he may cause goes on, and only through
+  // `mine`; anything else it may be does nothing and shows nothing.
+  rescue?: boolean;
 }
 
 /**
@@ -667,7 +673,7 @@ export class Turn {
     this.talkJust = around.talk;
     this.talkHeard = around.talk90 ?? around.talk;
     if (onlyName(line)) {
-      if (decide(this.signals({}, around, false, true)).act !== 'wake') return NOTHING;
+      if (this.start.rescue === true || decide(this.signals({}, around, false, true)).act !== 'wake') return NOTHING;
       this.emit({ t: 'wake' });
       return this.whoIsWaiting();
     }
@@ -822,6 +828,15 @@ export class Turn {
       this.gaveBack = true;   // only a question is taken early: anything else waits for the pause
       return NOTHING;
     }
+    // What only the wearer may cause goes on only as the session says (it may ask the lens first); a line read as his from another
+    // voice does nothing else.
+    const does = wearerOnly(act, around.before?.tell === true);
+    const goes = does === null ? this.start.rescue !== true : this.start.mine?.(does) ?? true;
+    if (goes !== true && !(await goes)) {
+      this.take(false);
+      return NOTHING;
+    }
+    if (goes !== true) this.check();
     // What the line does with the draft that waits is taken: a message to write, a change or the words he asked for make it writing
     // before a send said in another line meanwhile goes on.
     this.take(act.act === 'tell' || (act.act === 'follow' && around.before?.tell === true));

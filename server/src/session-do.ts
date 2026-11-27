@@ -93,6 +93,7 @@ export class SessionDO extends DurableObject<Env> {
       scores: env.SCORES === '1',
       voiceSend: env.VOICE_SEND !== '0',
       suggestOnArrival: env.SUGGEST_ON_ARRIVAL !== '0',
+      voiceRescue: env.VOICE_RESCUE !== '0',
       place: readPlace(request.headers.get(PLACE_HEADER)),   // live-answers: set by the Worker from request.cf
     });
 

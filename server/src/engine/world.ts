@@ -2,6 +2,7 @@
 // What another voice may do is enforced here and nowhere else: at most, it leads to an answer.
 // Who is speaking is a fact the code holds; it is never handed to the model as truth.
 
+import type { Does } from '@fidget/shared';
 import { choice, noul } from '../jev/client';
 import { BAR, NEW_MESSAGE_BAR, aboutOf, type Shows, type Verb } from '../jev/questions';
 import type { Voice } from './talk';
@@ -70,6 +71,21 @@ export type Act =
   | { act: 'pledge'; quiet: boolean; tie?: true };
 
 const DARK: Act = { act: 'dark' };
+
+/**
+ * What only the wearer may cause, named for the lens; null for what anyone may cause. tellsBefore: the answer before asked the wearer
+ * what to tell someone, so the words that follow it are the message. A question, a whisper, a promise and his name alone are anyone's,
+ * and so is `unsure`, where the lens asks and only a tap acts.
+ */
+export function wearerOnly(act: Act, tellsBefore: boolean): Does | null {
+  switch (act.act) {
+    case 'tell': return act.edit === true || act.redirect === true ? 'change' : 'write';
+    case 'sendit': return 'send';
+    case 'command': return act.command === 'scratch' ? 'drop' : 'stop';
+    case 'follow': return tellsBefore ? 'write' : null;
+    default: return null;
+  }
+}
 const VERBS: readonly Verb[] = ['ask', 'tell', 'scratch', 'off_record', 'none'];
 
 /** 6: whether a line in another voice may be in the wearer's conversation at all: he spoke in the last 60 seconds, or one of his answers is on the lens. */

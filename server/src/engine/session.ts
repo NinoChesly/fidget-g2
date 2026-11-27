@@ -1,7 +1,7 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { DRAFT_LENS_MS, LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type Bubble, type ClientMessage, type Pledge, type ServerEvent } from '@fidget/shared';
+import { DRAFT_LENS_MS, LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type Bubble, type ClientMessage, type Does, type Pledge, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
@@ -15,6 +15,7 @@ import { pledgeInMessage, type ReadMessage } from './keep';
 import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
 import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type TurnEnd } from './turn';
+import { VoiceCheck, type Sounds } from './voice';
 import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
 import { Live } from '../live/live';
 import type { Place } from '../live/place';
@@ -60,6 +61,11 @@ export interface SessionDeps {
   writerLimits?: { firstEventMs: number; eventGapMs: number };
   /** live-answers: the wearer's rough place, from the connection the session opened on; the weather there is fetched for it. In memory only. */
   place?: Place | null;
+  /**
+   * While a voice is taught: whether another voice's line that sounds like the wearer's clip, and that would be something only he may
+   * cause, makes the lens ask "Was that you?" (true when left out; the server's VOICE_RESCUE, "1" by default).
+   */
+  voiceRescue?: boolean;
 }
 
 export const DRAFT_LIFE_MS = 60_000;
@@ -92,6 +98,10 @@ const AUDIO_REPORT_BYTES = AUDIO_REPORT_SECS * 32_000;   // 16 kHz, 16-bit mono
 export const SESSION_LIFE_MS = 2 * 3_600_000;
 // A tap's `now` or a `nudge` goes to work at most once in this long: a person taps a few seconds apart at most.
 export const PRESS_GAP_MS = 2_000;
+// A send, a drop, a change or a stop by voice waits this long after its line ended, at most, for the check of whose voice it is in.
+export const DOUBT_WAIT_MS = 2_500;
+// "Was that you?" waits this long for the wearer's tap; then it is a no. The lens answers no for itself a little sooner.
+export const WHOSE_MS = 8_000;
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 /**
@@ -117,6 +127,22 @@ interface Stretch { pending: Turn | null; cut: { taken: string[]; question: stri
 interface Arriving extends Arrival { gist?: string | null }   // gist: written, or null; left out until it is
 /** The reply he suggests for the new message on the lens: its turn while it is written (began: its first event is out), then its draft. */
 interface Suggesting { turn: Turn; person: InboxPerson; text: string; message: InboxMessage; began: boolean; id: string | null }
+/** The check of whose voice a line of the wearer's is in, started when the line ended (at): whether it sounds like him, or null. */
+interface Check { sounds: Promise<Sounds | null>; at: number; heard: string }
+/**
+ * "Was that you?", open on the lens: by its id, for the line it is about (null for a draft already written), the draft it is about, if
+ * any, and what the line would do. answer: the wearer's tap (yes), or a swipe, its time or anything that takes it off the lens (no).
+ */
+interface Question { id: string; turn: Turn | null; draft: string | null; does: Does; answer: (yes: boolean) => void }
+type Said = { talk: TalkLine[]; lastSelf: number | null; all: TalkLine[] };
+
+/** The bytes a base64 string holds. */
+function bytesOf(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
 
 function settled(d: Delivery): boolean {
   return d.status === 'sent' || d.status === 'delivered';
@@ -215,8 +241,21 @@ export class Session {
   private holdTail: unknown = null;                  // the hold just ended; its committed line is still coming
   private holdFinal = false;                         // a whole line was heard during the current hold
 
+  // The check of whose voice a line is in, while the wearer has taught his voice: his clip and the last seconds of sound, in memory
+  // only, never logged. It only ever adds a question: a line it doubts asks "Was that you?", and only his tap answers yes.
+  private readonly voiceCheck: VoiceCheck;
+  private readonly checks = new WeakMap<Turn, Check>();
+  private readonly answered = new WeakMap<Turn, boolean>();   // the wearer's answer for a line, the rest of its turn
+  private readonly doubtLater = new WeakMap<Turn, string>();  // a message whose voice was doubted before its draft went out: its line
+  private readonly doubted = new Set<string>();               // drafts whose question is open: neither a tap nor his voice sends them
+  private question: Question | null = null;
+
   constructor(private readonly deps: SessionDeps) {
     this.ears = { self: this.ear('self'), other: this.ear('other') };
+    this.voiceCheck = new VoiceCheck({
+      fetch: this.countedFetch(), key: deps.sttKey, now: () => this.deps.now().getTime(),
+      set: (fn, ms) => this.timer(fn, ms), clear: (h) => this.untimer(h), refused: () => this.refused(),
+    });
     this.talk = new Talk({ now: () => this.deps.now().getTime(), set: (fn, ms) => this.timer(fn, ms), clear: (h) => this.untimer(h) });
   }
 
@@ -230,6 +269,11 @@ export class Session {
     // The phone streams audio as soon as its hello is out: whose voice it is in counts while the hello is still handled.
     if (m.t === 'voice') {
       this.voice = m.who;
+      return;
+    }
+    // The wearer's clip comes as the session starts, beside the hello, and goes when he forgets his voice.
+    if (m.t === 'clip') {
+      this.voiceCheck.teach(m.pcm === undefined ? null : bytesOf(m.pcm));
       return;
     }
     if (!this.inbox || this.stopped) return;
@@ -251,6 +295,7 @@ export class Session {
       case 'drop':
         // A draft put away for the line whose card was closed comes back: the wearer closed that card, not the draft. A draft put
         // away behind the one he dropped comes back too: he dropped the one in front of it.
+        this.question?.answer(false);
         this.cancelAll();
         this.forgetDraft();
         this.shown = null;
@@ -312,6 +357,9 @@ export class Session {
         return;
       case 'nudge':
         return this.nudge(m.id);
+      case 'mine':
+        if (this.question?.id === m.id) this.question.answer(m.yes);
+        return;
       case 'people':
         this.picked = m.picked;
         for (const chat of [...this.arrivals.keys()]) if (!this.isPicked(chat)) this.arrivals.delete(chat);
@@ -325,6 +373,7 @@ export class Session {
     const who = this.voice;
     if (!this.hears(who)) return;
     if (this.listen === 'hold' && !this.holding) return;
+    this.voiceCheck.heard(who, pcm);
     this.ears[who].audio(pcm);
     if (this.mode === 'sample') this.heardAudio(pcm.length);
   }
@@ -353,6 +402,8 @@ export class Session {
     this.cancelAll();
     this.forgetDraft();
     this.forgetAway();
+    this.question?.answer(false);
+    this.voiceCheck.teach(null);
     for (const h of this.timers) this.deps.clearTimer(h);
     this.timers.clear();
     this.closed = true;
@@ -365,6 +416,8 @@ export class Session {
     const held = mine && (this.holding || this.holdTail !== null);
     if (final && mine) this.endHoldTail();
     if (final && mine && this.holding) this.holdFinal = true;
+    // The sound of a whole line, while a voice is taught; the next line in this voice starts after it.
+    const sound = final ? this.voiceCheck.cut(who) : null;
     const stretch = this.stretches[who];
     const said = this.uncut(text, who);
     if (final) this.endStretch(who);
@@ -386,7 +439,7 @@ export class Session {
     }
     const turn = stretch.pending ?? this.newTurn(held, said.after, who);
     stretch.pending = null;
-    return this.line(said.text, held, turn, who, true);
+    return this.line(said.text, held, turn, who, true, held ? null : sound);
   }
 
   // ---- hello ----
@@ -564,7 +617,7 @@ export class Session {
     const unasked = pledge ? this.suggestion : null;
     const working = (t: Turn | null) => t !== null && t !== but && t !== unasked?.turn && !t.quiet && this.tookOver.has(t);
     return [...this.running].some(working) || Object.values(this.stretches).some((x) => working(x.pending))
-      || (this.draft !== null && !(unasked !== null && this.arrivalWaits() !== null)) || this.sending > 0;
+      || (this.draft !== null && !(unasked !== null && this.arrivalWaits() !== null)) || this.sending > 0 || this.question !== null;
   }
 
   /**
@@ -631,9 +684,12 @@ export class Session {
     }
   }
 
-  /** A turn takes over at its first event: the other turns stop and the waiting draft goes, before the event is out. */
-  private newTurn(held: boolean, after: string | null = null, who: Voice = 'self'): Turn {
-    const early = !held && who === 'self' && this.deps.earlyCatch !== false && this.stretches.self.cuts < CUTS_MAX;
+  /**
+   * A turn takes over at its first event: the other turns stop and the waiting draft goes, before the event is out. rescued: another
+   * voice's line that sounds like the wearer's clip, read as his: it does only what only he may cause, after his tap.
+   */
+  private newTurn(held: boolean, after: string | null = null, who: Voice = 'self', rescued?: string): Turn {
+    const early = rescued === undefined && !held && who === 'self' && this.deps.earlyCatch !== false && this.stretches.self.cuts < CUTS_MAX;
     const turn: Turn = new Turn({
       ...this.turnDeps!,
       emit: (e) => {
@@ -677,6 +733,12 @@ export class Session {
         if (e.t === 'pledge') this.kept(e.pledge, turn.keeps === 'silent' ? null : turn.keeps === 'quiet' ? 'whisper' : 'answer');
         if (e.t === 'draft') this.shownDraft.set(turn, e);
         this.emit(e);
+        // A message whose voice was doubted before its draft went out: the lens asks over that draft.
+        const doubted = this.doubtLater.get(turn);
+        if (e.t === 'draft' && doubted !== undefined) {
+          this.doubtLater.delete(turn);
+          this.doubtDraft(e.id, doubted);
+        }
       },
       // A score is no event of the turn's own: it takes nothing over.
       ...(this.deps.scores ? { judged: (scores) => this.emit({ t: 'judged', ...scores }) } : {}),
@@ -684,6 +746,9 @@ export class Session {
       held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(turn, who),
       cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
       turnBar: this.deps.turnBar ?? 0.4,
+      // A held line is the wearer's by his finger, and another voice's line can cause nothing only he may; so only these are checked.
+      ...(rescued !== undefined ? { rescue: true, mine: (does: Does) => this.askOnce(turn, does, rescued) }
+        : !held && who === 'self' ? { mine: (does: Does) => this.mine(turn, does) } : {}),
     });
     this.begunOver.set(turn, this.draft?.id ?? null);
     return turn;
@@ -746,10 +811,10 @@ export class Session {
    * A line that has ended. It changes nothing until its turn takes over, so a line not for Fidget leaves everything be.
    * A heard line, in either voice, joins the talk he follows; a typed one does not.
    */
-  private async line(text: string, held: boolean, started: Turn | null = null, who: Voice = 'self', heard = false): Promise<void> {
+  private async line(text: string, held: boolean, started: Turn | null = null, who: Voice = 'self', heard = false, sound: Uint8Array | null = null): Promise<void> {
     // The wearer's held or typed line wins over a suggestion whose first word is not out; a spoken one, only when its turn takes over.
     if (who === 'self' && held) this.dropSuggestion(false);
-    const before = { talk: this.talk.recent(), lastSelf: this.talk.lastSelf(), all: this.talk.all() };
+    const before: Said = { talk: this.talk.recent(), lastSelf: this.talk.lastSelf(), all: this.talk.all() };
     if (heard && text.trim() !== '') this.talk.add(who, text.trim());
     const words = text.trim().split(/\s+/).filter(Boolean).length;
     // A heard line of one word is mostly a fragment: only the wearer's, while a draft waits or a new message is up, is judged.
@@ -762,6 +827,7 @@ export class Session {
     const turn = started ?? this.newTurn(held, null, who);
     this.talkBefore.set(turn, before);
     if (heard && who === 'self') this.heardBy.set(turn, text.trim());
+    if (sound !== null) this.listenFor(turn, who, text.trim(), sound, before);
     this.running.add(turn);
     const end = await turn.final(text);
     // A send waits while confirm still weighs another line said around it: that line may change the draft or write a message in its
@@ -948,7 +1014,7 @@ export class Session {
         // Only for the draft it was judged for, and only while it may still be sent: one `sendit` for one line, and nothing else.
         const judged = this.sendsDraft.get(turn);
         const d = this.draft;
-        if (judged !== undefined && d?.id === judged.id && this.sendable(turn) === true) {
+        if (judged !== undefined && d?.id === judged.id && this.sendable(turn) === true && !this.doubted.has(d.id)) {
           // A newer message of theirs went on it after the line was read, so the line was not read in its light: the lens asks.
           if ((d.shown?.newer?.length ?? 0) !== judged.newer) {
             this.emit({ t: 'unsure', id: judged.id });
@@ -1104,6 +1170,135 @@ export class Session {
   private clearWaits(): void {
     this.ears.self.clearWait();
     this.ears.other.clearWait();
+  }
+
+  // ---- whose voice ----
+
+  /**
+   * Starts the check of whose voice a whole line is in, beside its judge: for the wearer's line, kept for its turn; for another voice's
+   * (unless VOICE_RESCUE is "0"), a line that sounds like his clip is read once more as his (rescue). Not while the session rests.
+   */
+  private listenFor(turn: Turn, who: Voice, heard: string, sound: Uint8Array, before: Said): void {
+    if (!this.voiceCheck.taught || this.atRest() || (who === 'other' && this.deps.voiceRescue === false)) return;
+    if (this.mode === 'sample') this.heardAudio(this.voiceCheck.clipBytes + sound.length);
+    const sounds = this.voiceCheck.check(sound);
+    if (who === 'self') {
+      this.checks.set(turn, { sounds, at: this.deps.now().getTime(), heard });
+      return;
+    }
+    void sounds.then((s) => {
+      if (s === 'like') this.rescue(heard, before).catch(() => {});
+    });
+  }
+
+  /**
+   * Whether a line of the wearer's that would do something only he may cause goes on. With no check for it (no voice taught, typed,
+   * held), at once. A message shows at once, and when the check says it does not sound like him its draft gets the question and is
+   * not sent until he says yes. A send, a drop, a change or a stop waits for the check, DOUBT_WAIT_MS after the line at most: when it
+   * does not sound like him the lens asks, and with no answer from the check it goes on by the tag alone.
+   */
+  private mine(turn: Turn, does: Does): Promise<boolean> | true {
+    const known = this.answered.get(turn);
+    if (known !== undefined) return Promise.resolve(known);
+    const c = this.checks.get(turn);
+    if (c === undefined) return true;
+    if (does === 'write') {
+      void c.sounds.then((s) => {
+        if (s !== 'unlike' || this.closed) return;
+        const id = this.shownDraft.get(turn)?.id;
+        if (id !== undefined) this.doubtDraft(id, c.heard);
+        else if (!this.dead.has(turn)) this.doubtLater.set(turn, c.heard);
+      });
+      return true;
+    }
+    return this.within(c.sounds, c.at + DOUBT_WAIT_MS - this.deps.now().getTime()).then((s) => {
+      if (s !== 'unlike' || this.dead.has(turn) || this.closed) return true;
+      return this.askOnce(turn, does, c.heard);
+    });
+  }
+
+  /** What a promise gives within this long, or null. */
+  private within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+    return new Promise((resolve) => {
+      const h = this.timer(() => resolve(null), Math.max(0, ms));
+      p.then((v) => { this.untimer(h); resolve(v); }, () => { this.untimer(h); resolve(null); });
+    });
+  }
+
+  /** Asks the lens about a line once: the answer holds for the rest of its turn. */
+  private askOnce(turn: Turn, does: Does, heard: string): Promise<boolean> {
+    const known = this.answered.get(turn);
+    if (known !== undefined) return Promise.resolve(known);
+    if (this.dead.has(turn) || this.closed) return Promise.resolve(false);
+    // A send, a drop or a change is about the draft that waits: the question stands over it.
+    const over = does === 'send' ? this.sendsDraft.get(turn)?.id ?? this.draft?.id ?? null
+      : does === 'drop' || does === 'change' ? this.draft?.id ?? null : null;
+    return this.ask(turn, does, heard, over).then((yes) => {
+      this.answered.set(turn, yes);
+      return yes;
+    });
+  }
+
+  /**
+   * "Was that you?" on the lens. A newer question answers the one open "no"; WHOSE_MS without an answer is a no. While it is open,
+   * no whisper starts and no new message takes the lens.
+   */
+  private ask(turn: Turn | null, does: Does, heard: string, draft: string | null): Promise<boolean> {
+    this.question?.answer(false);
+    const id = this.deps.newId();
+    return new Promise<boolean>((resolve) => {
+      const q: Question = {
+        id, turn, draft, does,
+        answer: (yes) => {
+          if (this.question !== q) return;
+          this.question = null;
+          this.untimer(timer);
+          resolve(yes);
+          this.calm();
+        },
+      };
+      const timer = this.timer(() => q.answer(false), WHOSE_MS);
+      this.question = q;
+      this.emit({ t: 'whose', id, heard, does, ...(draft !== null ? { draft } : {}) });
+    });
+  }
+
+  /**
+   * A message written from a line that does not sound like the wearer: its draft is asked about, and until he says yes it cannot be
+   * sent, by a tap or by his voice. No: nothing was done, and the draft goes, on the lens or put away.
+   */
+  private doubtDraft(id: string, heard: string): void {
+    if (this.closed || (this.draft?.id !== id && this.lastDraft?.id !== id && !this.away.some((a) => a.id === id))) return;
+    this.doubted.add(id);
+    void this.ask(null, 'write', heard, id).then((yes) => {
+      this.doubted.delete(id);
+      if (yes || this.closed) return;
+      if (this.draft?.id === id) this.forgetDraft();
+      const away = this.away.find((a) => a.id === id);
+      if (away !== undefined) {
+        this.untimer(away.timer);
+        this.away = this.away.filter((a) => a !== away);
+      }
+      this.calm();
+    });
+  }
+
+  /**
+   * Another voice's line that sounds like the wearer's clip: read once more as his. When it would do something only he may cause, the
+   * lens asks "Was that you?" with its words, and only his tap makes it his: then it runs as his own line would. Anything else does
+   * nothing; the line in its own voice runs as it does without a voice taught.
+   */
+  private async rescue(text: string, before: Said): Promise<void> {
+    if (this.closed || !this.inbox || this.stopped || this.offRecord) return;
+    const turn = this.newTurn(false, null, 'self', text);
+    this.talkBefore.set(turn, before);
+    this.heardBy.set(turn, text);
+    this.running.add(turn);
+    const end = await turn.final(text);
+    if (end.kind === 'sendit') await this.weighed(turn);
+    this.talkBefore.delete(turn);
+    this.running.delete(turn);
+    this.ended(turn, end);
   }
 
   // ---- the draft and the send ----
@@ -1307,6 +1502,11 @@ export class Session {
   }
 
   private async send(id: string): Promise<void> {
+    // A draft whose question is open is not sent: the lens takes its tap as the answer, and a send that crossed the question fails.
+    if (this.doubted.has(id)) {
+      this.emit({ t: 'failed', id, certain: true });
+      return;
+    }
     const d = this.draft;
     if (!d || d.id !== id || this.deps.now().getTime() - d.at >= DRAFT_LIFE_MS) {
       this.emit({ t: 'dismiss', why: 'dropped' });
@@ -1470,7 +1670,7 @@ export class Session {
     const running = [...this.running].some((t) => t !== but?.turn);
     const draft = this.draft !== null && !(but !== null && but.id !== null && this.draft.id === but.id);
     return this.holding || this.holdTail !== null || this.stretches.self.pending !== null || (theirs !== null && this.tookOver.has(theirs))
-      || running || draft || this.sending > 0 || this.offRecord;
+      || running || draft || this.sending > 0 || this.offRecord || this.question !== null;
   }
 
   /**
@@ -1781,6 +1981,7 @@ export class Session {
 
   private kill(turn: Turn): void {
     this.dead.add(turn);
+    if (this.question !== null && this.question.turn === turn) this.question.answer(false);
     turn.cancel();
   }
 
