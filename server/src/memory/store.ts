@@ -88,6 +88,11 @@ export class NoteStore {
     this.setFact('on', on ? null : '0');
   }
 
+  /** Whether this memory has ever held a note, the sample's included: forgetting them all leaves it so. */
+  get held(): boolean {
+    return this.fact('held') === '1';
+  }
+
   get count(): number {
     return Number(this.sql.exec('SELECT COUNT(*) AS n FROM notes').toArray()[0]?.n ?? 0);
   }
@@ -107,6 +112,7 @@ export class NoteStore {
       about: note.about === null ? null : note.about.replace(/\s+/g, ' ').trim().slice(0, ABOUT_CHARS) || null,
     };
     this.sql.exec('INSERT OR REPLACE INTO notes (id, at, about, mine, text, vec) VALUES (?, ?, ?, ?, ?, ?)', kept.id, kept.at, kept.about, kept.mine ? 1 : 0, kept.text, blobOf(kept.vec));
+    this.setFact('held', '1');
     const over = this.count - NOTES_MAX;
     if (over > 0) this.sql.exec('DELETE FROM notes WHERE id IN (SELECT id FROM notes ORDER BY at ASC, id ASC LIMIT ?)', over);
     return kept;

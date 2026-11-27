@@ -12,11 +12,12 @@ const hello = (over: Record<string, unknown> = {}) => JSON.stringify({ t: 'hello
 const LEO: Note = { id: 'n1', at: '2026-11-24T12:00:00.000Z', about: 'Leo Salminen', mine: false, text: "Leo's birthday is on Saturday." };
 
 function fakeMemory(o: { notes?: Note[]; on?: boolean; name?: string | null; writes?: Note[][]; recall?: Note[] | 'hangs'; fails?: boolean } = {}) {
-  const log: { ids: string[]; passes: { lines: Heard[]; ctx: PassContext }[]; recalls: { line: string; names: string[] }[]; forgot: (string | undefined)[]; on: boolean[]; names: string[] } = { ids: [], passes: [], recalls: [], forgot: [], on: [], names: [] };
+  const log: { seeds: string[]; ids: string[]; passes: { lines: Heard[]; ctx: PassContext }[]; recalls: { line: string; names: string[] }[]; forgot: (string | undefined)[]; on: boolean[]; names: string[] } = { seeds: [], ids: [], passes: [], recalls: [], forgot: [], on: [], names: [] };
   const writes = [...(o.writes ?? [])];
   const open = (id: string): Memory => {
     log.ids.push(id);
     return {
+      seed: async (zone) => { log.seeds.push(zone); },
       state: async () => {
         if (o.fails) throw new Error('down');
         return { notes: o.notes ?? [], on: o.on ?? true, name: o.name ?? null };
@@ -71,6 +72,14 @@ describe('who the wearer is', () => {
       await s.clock.advance(NOTE_PAUSE_MS);
       expect(s.log.passes).toEqual([]);
     }
+  });
+
+  it('on the sample inbox the memory is asked to seed the sample notes first, in the wearer\'s zone; never on an account', async () => {
+    const sample = await start();
+    expect(sample.log.seeds).toEqual(['Europe/Helsinki']);
+    const account = await start({ hello: hello({ mode: 'account', cheslyKey: 'ck_live_abcdefghijklmnopqrstu' }) });
+    expect(account.log.seeds).toEqual([]);
+    expect(kinds(account.events)).toContain('notes');
   });
 
   it('the hello\'s name is the wearer\'s, and kept with his notes when it is new; the phone may change it', async () => {

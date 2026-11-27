@@ -6,6 +6,7 @@ import type { Heard, PassContext } from './notes';
 
 export interface Memory {
   state(): Promise<{ notes: Note[]; on: boolean; name: string | null }>;
+  seed(zone: string, now: number): Promise<void>;   // the sample memory, on the sample inbox, for a memory that never held a note
   note(lines: Heard[], ctx: PassContext): Promise<Note[]>;
   recall(line: string, names: string[], now: number): Promise<Note[]>;
   forget(id?: string): Promise<void>;

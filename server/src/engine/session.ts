@@ -1253,6 +1253,9 @@ export class Session {
     const memory = open(id);
     this.calls += 1;
     try {
+      // On the sample inbox, a memory that never held a note starts with the sample's; one that cannot be seeded now stays empty,
+      // and is tried again at the next session.
+      if (m.mode === 'sample') await memory.seed(m.zone, this.deps.now().getTime()).catch(() => {});
       const state = await memory.state();
       if (this.closed) return;
       this.memory = memory;

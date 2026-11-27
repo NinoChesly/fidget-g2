@@ -34,7 +34,10 @@ describe('What he remembers', () => {
     const { root } = mount();
     const titles = [...root.querySelectorAll('h2')].map((h) => h.textContent);
     expect(titles.indexOf('What he remembers')).toBe(titles.indexOf('Promises') + 1);
-    expect(texts(section(root), 'p')).toEqual(['He writes down what is worth keeping from the conversations you are in, and uses it when it helps.']);
+    expect(texts(section(root), 'p')).toEqual([
+      'He writes down what is worth keeping from the conversations you are in, and uses it when it helps.',
+      'With the sample inbox he starts with a few sample notes from this week.',
+    ]);
   });
 
   it('the notes newest first, under their day, each with whom it is about and when, and Forget', () => {
@@ -84,6 +87,12 @@ describe('What he remembers', () => {
     field.value = 'Nino K';
     [...section(root).querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click();
     expect(block.name).toHaveBeenCalledWith('Nino K');
+  });
+
+  it('on your own messages the line on sample notes goes', () => {
+    const { root, page } = mount();
+    page.update({ status: 'listening', mode: 'account', listen: 'always', voices: 'all', record: false, keyProblem: 'none', people: [], everyone: false, trail: [], scripted: false, pledges: [] });
+    expect(texts(section(root), 'p')).not.toContain('With the sample inbox he starts with a few sample notes from this week.');
   });
 
   it('without a host that keeps notes, the page has no such part', () => {

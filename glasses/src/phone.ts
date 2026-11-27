@@ -125,6 +125,7 @@ export interface MemoryBlock { forget(id?: string): void; remember(on: boolean):
 const NOTES_LEAD = 'He writes down what is worth keeping from the conversations you are in, and uses it when it helps.';
 const NOTES_NONE = 'Nothing yet. Talk as you do, and he writes down what is worth keeping.';
 const NOTES_OFF = 'He is not writing anything down. What he kept stays until you forget it.';
+const NOTES_SAMPLE = 'With the sample inbox he starts with a few sample notes from this week.';
 const NOTES_FOLDED = 8;   // the newest notes shown before the list folds
 
 /** The day a note was heard, as a heading: Today, Yesterday, or the weekday and the date. */
@@ -446,6 +447,7 @@ export function mountPhone(
   onEnter(nameField, saveName);
   const notesState = el('p', { class: 'fp-note' }, NOTES_LEAD);
   const notesNone = el('p', { class: 'fp-empty' }, NOTES_NONE);
+  const notesSample = el('p', { class: 'fp-note' }, NOTES_SAMPLE);
   const notesList = el('div', { class: 'fp-notes' });
   const notesMore = el('button', { class: 'fp-text-button', type: 'button', 'aria-expanded': 'false' });
   const switchButton = el('button', { class: 'fp-button', type: 'button' }, 'Stop remembering');
@@ -463,6 +465,7 @@ export function mountPhone(
     { class: 'fp-section', 'data-section': 'notes' },
     el('h2', {}, 'What he remembers'),
     notesState,
+    notesSample,
     el('div', { class: 'fp-row' }, nameField, nameButton),
     notesNone,
     notesList,
@@ -648,6 +651,7 @@ export function mountPhone(
     accountAlert.hidden = !problem;
 
     scriptNote.hidden = s?.scripted !== true;
+    notesSample.hidden = inAccount;
     showListen();
     recordButton.textContent = s?.record ? 'Listen again' : 'Go off the record';
     recordButton.classList.toggle('fp-ink', s?.record === true);
