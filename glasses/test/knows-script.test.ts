@@ -41,7 +41,8 @@ describe('the script', () => {
     expect(steps.flatMap((s) => ('travel' in s ? [s.travel] : []))).toEqual([{ day: 'Monday', time: '19:05' }, { day: 'Wednesday', time: '19:20' }, { day: 'Friday', time: '12:30' }]);
     expect(steps.filter((s) => 'until' in s)).toEqual([{ until: 'answer' }]);
     // Every line before the question must leave the lens dark.
-    const question = steps.findIndex((s) => 'hold' in s && s.hold);
+    const question = steps.findIndex((s) => 'speak' in s && s.speak === 'knows-when');
+    expect(steps.some((s) => 'hold' in s)).toBe(false);
     expect(steps.slice(0, question).filter((s) => 'speak' in s).length).toBe(5);
     for (let i = 0; i < question; i += 1) if ('speak' in steps[i]) expect('dark' in steps[i + 1], `after step ${i + 1}`).toBe(true);
   });

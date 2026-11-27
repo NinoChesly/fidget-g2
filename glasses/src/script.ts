@@ -136,7 +136,8 @@ const remembers: Step[] = [
 
 // He knows who is talking: Monday at dinner a new voice says who it is, and that voice is Leo from then on; on Wednesday the same
 // voice, with no name said, tells his birthday, and the note keeps that Leo said it; two days later the wearer asks, and the answer
-// says whose words it was. Three recorded voices: the wearer, Leo, and one more at the table. Nothing lights until the question.
+// says whose words it was. Three recorded voices: the wearer, Leo, and one more at the table. Nothing lights until the question,
+// which the wearer asks with no name and no hold: nobody else has spoken for two days.
 // The run gets an id of its own, kept nowhere, with the voices he knows on and no sample notes. Each part rests long enough for its
 // notes to be written before the clock moves on.
 const NOTED_MS = 32_000;
@@ -149,7 +150,7 @@ const knows: Step[] = [
   { travel: { day: 'Wednesday', time: '19:20' } }, { rest: 2000 },
   { speak: 'knows-leo-birthday', who: 'other' }, { dark: NOTED_MS },
   { travel: { day: 'Friday', time: '12:30' } }, { rest: 2000 },
-  { hold: true }, { speak: 'knows-when' }, { hold: false }, { until: 'answer' }, { rest: 6000 },
+  { speak: 'knows-when' }, { until: 'answer' }, { rest: 6000 },
 ];
 
 const voices: Step[] = [
