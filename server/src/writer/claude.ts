@@ -55,9 +55,9 @@ export const EVENT_GAP_MS = 6_000;
 /** A line a little over the prompt's limit is shown as written; only a runaway this long reads as failed. */
 // A gist sits above a message: a longer one shows the message alone. A whisper that runs on is not one he is sure of.
 // A promise is never failed for its length (last-rules): the prompt asks for a short one, and pledges.ts fits a runaway to the wire.
-export const MAX_WORDS = { tell: 40, reply: 30, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20, promises: 40, nudge: 30, confirm: 3 } as const;
+export const MAX_WORDS = { tell: 40, reply: 30, ask: 40, summary: 40, inbox: 40, gist: 20, chat: 40, whisper: 20, promises: 40, nudge: 30, confirm: 3, recall: 30 } as const;
 /** The kinds of job whose "Not found." means nothing was found. */
-const FINDS = new Set<WriteJob['kind']>(['ask', 'summary']);
+const FINDS = new Set<WriteJob['kind']>(['ask', 'summary', 'recall']);
 
 /** A job that may end in "Skip.": a whisper, a promise, or a line nobody spoke to him. */
 function skippable(job: WriteJob): boolean {
@@ -221,7 +221,7 @@ type Outcome =
  * The kinds whose answer carries head lines: a message to send and a reply (answers, uses), an answer about one chat, what is new
  * with one person and an answer about the inbox (from: the message or the chat the answer comes from, or leads with).
  */
-const HEADED = new Set<WriteJob['kind']>(['tell', 'reply', 'ask', 'summary', 'inbox']);
+const HEADED = new Set<WriteJob['kind']>(['tell', 'reply', 'ask', 'summary', 'inbox', 'recall']);
 /** The kinds that may look in another chat. */
 const LOOKING = new Set<WriteJob['kind']>(['tell', 'reply']);
 export const MAX_LOOKS = 2;

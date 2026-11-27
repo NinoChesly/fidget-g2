@@ -83,7 +83,9 @@ export type Card =
   | { k: 'whose'; id: string; heard: string; does: Does; under: Card }
   | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'failed'; person: Person; text: string; certain: boolean; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
-  | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean }   // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its time to read is nearly over
+  // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its
+  // time to read is nearly over; heard: it came from a note he kept, heard then
+  | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean; heard?: string }
   | { k: 'source'; person: Person; text: string; source: Source; leaving?: boolean }
   // asked: the wearer asked to answer it; it did not just arrive. suggest: a reply he suggests may come under it, so a short
   // one is laid out as the reply look's card (the reply then needs no page); in the tour, which asks for none, it is not.

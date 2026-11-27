@@ -31,6 +31,7 @@ const JOBS: { [K in WriteJob['kind']]: { job: Extract<WriteJob, { kind: K }>; wo
   promises: { job: { kind: 'promises', question: 'What did I promise?', now: AT, open: [{ text: 'Send the deck by Friday.', mine: true, name: null, due: null, at: AT }] }, words: 'You promised to send the deck by Friday.' },
   nudge: { job: { kind: 'nudge', to: 'Jonas Berg', network: 'telegram', promise: 'Jonas sends you the photos.', said: AT, now: AT, recent: JONAS }, words: 'Hey Jonas, any chance you could send the photos?' },
   confirm: { job: { kind: 'confirm', said: 'Send it.', to: 'Jonas Berg', network: 'telegram', draft: 'Yes, Sunday at six.', talk: [{ who: 'wearer', text: 'Send it.', secs: 0 }], now: AT }, words: 'Send.' },
+  recall: { job: { kind: 'recall', question: "When is Leo's birthday?", now: AT, notes: [{ about: 'Leo Salminen', mine: false, text: "Leo's birthday is on Saturday.", at: AT }] }, words: 'from: 1\nOn Saturday.' },
 };
 
 /** A request that writes `words` with its first event `at` ms after it is sent. */

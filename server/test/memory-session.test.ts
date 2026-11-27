@@ -4,7 +4,7 @@ import type { Note, ServerEvent } from '@fidget/shared';
 import { NOTE_EVERY_MS, NOTE_PAUSE_MS, RECALL_MS } from '../src/engine/session';
 import { keyId, type Memory } from '../src/memory/memory';
 import type { Heard, PassContext } from '../src/memory/notes';
-import { fakeAnthropic, flush } from './fakes';
+import { fakeAnthropic, flush, type JevScript } from './fakes';
 import { rig } from './session-rig';
 
 const ME = 'AbCdEfGhIjKlMnOpQrStUv12';
@@ -154,10 +154,46 @@ describe('the search beside a line\'s judge', () => {
     expect(s.log.recalls).toEqual([{ line: "When is Leo's birthday?", names: ['Leo Salminen'] }]);
   });
 
-  it(`a search not back in ${RECALL_MS} ms is none, and keeps nothing waiting`, async () => {
+  it(`a search not back in ${RECALL_MS} ms is none: the writer is asked then, with no notes`, async () => {
     const s = await start({ notes: [LEO], recall: 'hangs' });
-    await s.say("When is Leo's birthday?");
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
+    const line = s.say("Tell Mia I'm ten minutes late.");
+    await flush();
+    expect(s.events.some((e) => e.t === 'draft')).toBe(false);
     await s.clock.advance(RECALL_MS);
+    await line;
     expect(s.log.recalls).toHaveLength(1);
+    expect(s.events.some((e) => e.t === 'draft')).toBe(true);
+  });
+});
+
+describe('a session whose wearer has no notes', () => {
+  it('asks the writer exactly what a session with no memory asks, and says exactly the same to the lens', async () => {
+    const lines = ["Tell Mia I'm ten minutes late.", 'Where did Jonas say to meet?', 'How far away is the moon?'];
+    const judges: NonNullable<JevScript['judge']>[] = [
+      { for_fidget: 0.97, verb: 'tell', person: 's_mia' },
+      { for_fidget: 0.98, verb: 'ask', person: 's_jonas' },
+      { for_fidget: 0.95, verb: 'ask', person: 'none', about: 'world', answerable: 0.95 },
+    ];
+    const play = async (withMemory: boolean) => {
+      const m = fakeMemory();
+      const anthropic = fakeAnthropic([{ words: ['Running ten minutes late, sorry!'] }, { words: ['By the station clock.'] }, { words: ['About 384,400 km.'] }]);
+      const r = await rig({
+        anthropic, hello: hello(withMemory ? {} : { me: undefined }), jev: { judge: judges[0], scan: { 'Meet by the station clock at 17:40': 0.95 } },
+        deps: withMemory ? { memory: m.open } : {},
+      });
+      for (let i = 0; i < lines.length; i += 1) {
+        r.script.judge = judges[i];
+        await r.session.onText(JSON.stringify({ t: 'say', text: lines[i] }));
+        await r.clock.advance(70_000);
+      }
+      return { calls: anthropic.calls, events: r.events.filter((e) => e.t !== 'notes'), passes: m.log.passes.length };
+    };
+    const without = await play(false);
+    const withNone = await play(true);
+    expect(withNone.calls.length).toBeGreaterThanOrEqual(3);
+    expect(withNone.calls).toEqual(without.calls);
+    expect(withNone.events).toEqual(without.events);
+    expect(withNone.passes).toBeGreaterThan(0);   // the lines were still noted, beside everything else
   });
 });

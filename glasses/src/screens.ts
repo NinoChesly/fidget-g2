@@ -405,6 +405,12 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       };
     case 'answer': {
       const base = { title: 'Found it', mark: 'bulb' as const, words: card.text, wordsLevel: 4 as const, pace: TYPED };
+      // From a note he kept: when it was heard stands under it, as a message's sender and time do.
+      if (card.heard !== undefined) {
+        const said = when(card.heard, at.now, at.zone);
+        const under = line(said === '' ? `${CORNER}from what you heard` : `${CORNER}you heard it ${said}`, 2);
+        return card.person === null ? { ...base, title: 'Fidget', under } : { ...base, right: net(card.person), under };
+      }
       // Not about one chat (or its person is not known yet): Fidget's own words, with no network and nothing to open.
       if (card.person === null) return { ...base, title: 'Fidget' };
       if (card.source === null) return { ...base, right: net(card.person) };

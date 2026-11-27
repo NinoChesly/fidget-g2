@@ -11,7 +11,7 @@ import {
 } from '../jev/questions';
 import { quoted } from '../quote';
 import { headNumbers, type HeadKey, type WriteHooks, type WriteResult, type Writer } from '../writer/claude';
-import { when, type PromptHeard, type PromptMessage, type PromptPledge, type PromptTalk, type WriteJob } from '../writer/prompts';
+import { when, type PromptHeard, type PromptMessage, type PromptNote, type PromptPledge, type PromptTalk, type WriteJob } from '../writer/prompts';
 import type { TalkLine, Voice } from './talk';
 import { againOf, makePledge, wirePerson, type Again, type Made } from './keep';
 import { dueLine, sameSides } from './pledges';
@@ -119,6 +119,9 @@ function shares(answer: unknown): Map<string, number> {
   for (const [key, p] of Object.entries((answer as { probabilities: Record<string, unknown> }).probabilities)) if (typeof p === 'number') out.set(key, p);
   return out;
 }
+
+/** The writers handed the notes that bear on a line: every one that answers the wearer or writes for him. */
+const NOTED = new Set<WriteJob['kind']>(['ask', 'tell', 'reply', 'summary', 'inbox', 'chat', 'whisper']);
 
 /** A turn on its own: nothing heard before it, a dark lens, and nothing going on. */
 const ALONE: Around = { talk: [], shows: 'nothing', spokeAgoMs: null, hushed: false, busy: false, before: null, incoming: null };
@@ -1283,6 +1286,8 @@ export class Turn {
       return { kind: 'answer', person: null };
     }
     if (chats.length === 0) {
+      const noted = await this.fromNotes(null);
+      if (noted !== null) return noted;
       this.emit({ t: 'notfound', person: null });
       return NOTHING;
     }
@@ -1346,6 +1351,8 @@ export class Turn {
     const read = (await (early ?? this.deps.inbox.messages(person.chat, SUMMARY_READ))).slice(0, SUMMARY_READ);
     this.check();
     if (read.length === 0) {
+      const noted = await this.fromNotes(person);
+      if (noted !== null) return noted;
       this.emit({ t: 'notfound', person: this.personEvent(person) });
       return NOTHING;
     }
@@ -1702,6 +1709,8 @@ export class Turn {
       this.check();
     }
     if (found.length === 0) {
+      const noted = await this.fromNotes(person);
+      if (noted !== null) return noted;
       this.emit({ t: 'notfound', person: this.personEvent(person) });
       return NOTHING;
     }
@@ -1724,6 +1733,10 @@ export class Turn {
       parts = found.map((c, i) => this.withBefore([...c.hits, ...under[i]], c.read));
       result = await this.askWriter(found, parts, true);
       best = { m: under[nearest][0], c: found[nearest] };   // the hits held no answer, so the best message under the bar is the likeliest source
+    }
+    if (!result.ok && result.why === 'notfound') {
+      const noted = await this.fromNotes(person);
+      if (noted !== null) return noted;
     }
     if (!result.ok) return this.failed(result.why, from);
 
@@ -1891,12 +1904,49 @@ export class Turn {
   private write(job: WriteJob, hooks?: WriteHooks): Promise<WriteResult> {
     // decides-more: the reply he suggests for a new message nobody asked about says so to its writer.
     const told = this.unasked && job.kind === 'reply' ? { ...job, arrived: true as const } : job;
-    return this.deps.writer.write(told, (soFar) => this.emit({ t: 'words', text: soFar }), this.ctrl.signal, hooks);
+    const write = (j: WriteJob) => this.deps.writer.write(j, (soFar) => this.emit({ t: 'words', text: soFar }), this.ctrl.signal, hooks);
+    // In a session that keeps no notes nothing waits here: the writer is asked at once, as it always was.
+    if (this.start.notes === undefined || !NOTED.has(told.kind) || 'notes' in told) return write(told);
+    return this.noted().then((notes) => write(notes.length === 0 ? told : { ...told, notes, ...this.wearerJob() }));
   }
 
-  /** Sends an answer, and keeps it for a line that may follow on from it. */
-  private answer(text: string, person: Person | null, source: Source | null, topic: Before['topic'], about: InboxPerson | null): void {
-    this.emit({ t: 'answer', text, person, source });
+  /** The notes that bear on the line, as a writer is given them; none when the session keeps none, or its search came late. */
+  private async noted(): Promise<PromptNote[]> {
+    const find = this.start.notes;
+    if (find === undefined) return [];
+    const notes = await find();
+    this.check();
+    return notes.map((n) => ({ about: n.about, mine: n.mine, text: n.text, at: n.at }));
+  }
+
+  private wearerJob(): { wearer?: string } {
+    const name = this.start.wearer?.() ?? null;
+    return name === null ? {} : { wearer: name };
+  }
+
+  /**
+   * A question the messages hold no answer to, answered from the notes that bear on it when there are some: its writer names the note
+   * the answer came from, and the answer says when that was heard. null when there are none, or the notes hold no answer either.
+   */
+  private async fromNotes(person: InboxPerson | null): Promise<TurnEnd | null> {
+    const notes = await this.noted();
+    if (notes.length === 0) return null;
+    this.emit({ t: 'step', step: 'writing' });
+    this.from = null;
+    const result = await this.write(
+      { kind: 'recall', question: this.asked, now: this.deps.now().toISOString(), notes, ...this.wearerJob(), ...this.beforeJob(), ...this.skipJob() },
+      this.fromHooks(),
+    );
+    this.check();
+    if (!result.ok) return null;
+    const note = (this.from !== null ? notes[this.from - 1] : undefined) ?? notes[0];
+    this.answer(result.text, person === null ? null : this.personEvent(person), null, person === null ? 'world' : 'person', person, note.at);
+    return { kind: 'answer', person };
+  }
+
+  /** Sends an answer, and keeps it for a line that may follow on from it. heard: it came from a note heard then. */
+  private answer(text: string, person: Person | null, source: Source | null, topic: Before['topic'], about: InboxPerson | null, heard?: string): void {
+    this.emit({ t: 'answer', text, person, source, ...(heard === undefined ? {} : { heard }) });
     this.lastAnswer = { question: this.asked, answer: text, quiet: this.whispering, topic, person: about };
   }
 
