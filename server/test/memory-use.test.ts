@@ -133,3 +133,16 @@ describe('what a note of the wearer\'s plan says', () => {
     expect(s).toContain('never say someone suggested it');
   });
 });
+
+describe('a fact a note gives, for a message or a reply', () => {
+  it('counts as given, as the chat, the talk and a look do, only where notes are added', () => {
+    const tell = NOTED_JOBS.find((j) => j.kind === 'tell')!;
+    const reply = NOTED_JOBS.find((j) => j.kind === 'reply')!;
+    const withNote = (j: WriteJob) => userFor({ ...j, notes: [PN(GAME)] } as WriteJob, ZONE);
+    expect(withNote(tell)).toContain('A fact one of these notes gives counts as given');
+    expect(withNote(tell)).toContain('do not reply Nothing to send for it.');
+    expect(withNote(reply)).toContain('do not reply Nothing to suggest for it.');
+    for (const j of NOTED_JOBS.filter((x) => x.kind !== 'tell' && x.kind !== 'reply')) expect(withNote(j), j.kind).not.toContain('counts as given');
+    expect(userFor(tell, ZONE)).not.toContain('counts as given');
+  });
+});

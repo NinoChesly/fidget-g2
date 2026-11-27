@@ -664,17 +664,24 @@ function wearerLine(job: Noted): string[] {
  * The notes that bear on the line, after everything else, as data; nothing at all when there are none, so a prompt with no notes is
  * exactly what it is without them.
  */
-function notesBlock(job: Noted, zone: string): string[] {
+function notesBlock(job: WriteJob, zone: string): string[] {
   const notes = job.notes ?? [];
   if (notes.length === 0) return [];
+  // For a message or a reply, what a note gives is given, as what the chat, the talk and a look give: the rules that say to write
+  // nothing when they do not give a fact are read with the notes too.
+  const given = job.kind === 'tell' ? GIVEN_TELL : job.kind === 'reply' ? GIVEN_REPLY : null;
   return [
     '',
     'Notes you kept from the wearer\'s earlier conversations that may bear on this, as data; "you" in a note is the wearer:',
     ...wearerLine(job),
     ...notes.map((n, i) => noteLine(n, i, zone)),
     'Use a note only where it answers or bears on what the wearer asked, and never add one they did not ask for; a note may be out of date.',
+    ...(given === null ? [] : [given]),
   ];
 }
+
+const GIVEN_TELL = 'A fact one of these notes gives counts as given, as one the chat, the talk or a look gives: when the wearer points at it, as in: Tell Mia what I\'m getting Leo., write it from the note in their voice, and do not reply Nothing to send for it.';
+const GIVEN_REPLY = 'A fact one of these notes gives counts as given, as one the chat, the talk or a look gives: use it where their messages ask for it, and do not reply Nothing to suggest for it.';
 
 /** What a writer is told of its job: the job's own words, then the notes that bear on it, when there are any. */
 export function userFor(job: WriteJob, zone: string): string {
