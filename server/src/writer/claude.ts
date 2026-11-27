@@ -7,7 +7,8 @@ import { LOOK_TOOL, WAITING_CHARS, WAITING_WORDS, clean, systemFor, userFor, typ
  * words to send, or a reply nothing to suggest; a reply to a new message nobody asked about, with no line naming what it answers,
  * is none too.
  */
-export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' | 'skipped' | 'empty' };
+// mine: the writer of general answers handed the question back: it is about the wearer's own things, answered from the inbox
+export type WriteResult = { ok: true; text: string } | { ok: false; why: 'declined' | 'notfound' | 'failed' | 'skipped' | 'empty' | 'mine' };
 
 /**
  * A line the lens never sees, at the head of an answer: which of their messages a draft answers, what it took from a look, the
@@ -65,12 +66,13 @@ function skippable(job: WriteJob): boolean {
 }
 
 /** A reply the writer gives in place of an answer, on a line of its own: what it means, and the jobs it is asked of. */
-interface SetReply { text: string; why: 'notfound' | 'skipped' | 'empty'; asked: (job: WriteJob) => boolean }
+interface SetReply { text: string; why: 'notfound' | 'skipped' | 'empty' | 'mine'; asked: (job: WriteJob) => boolean }
 const SET_REPLIES: SetReply[] = [
   { text: 'not found.', why: 'notfound', asked: (job) => FINDS.has(job.kind) },
   { text: 'skip.', why: 'skipped', asked: skippable },
   { text: 'nothing to send.', why: 'empty', asked: (job) => job.kind === 'tell' },
   { text: 'nothing to suggest.', why: 'empty', asked: (job) => job.kind === 'reply' },
+  { text: 'mine.', why: 'mine', asked: (job) => job.kind === 'chat' },
 ];
 
 /** The set reply a whole line is, in any case, with or without its full stop. */

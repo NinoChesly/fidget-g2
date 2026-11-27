@@ -1331,6 +1331,8 @@ export class Turn {
     const result = await this.write(kind === 'whisper'
       ? { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.talkJob(), ...live, ...noted }
       : { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(), ...this.talkJob(), ...live, ...noted });
+    // The writer handed the question back: it is about the wearer's own messages, promises or plans, and is answered from the inbox.
+    if (!result.ok && result.why === 'mine') return this.inbox();
     if (!result.ok) return this.failed(result.why, null);
     this.answer(result.text, null, null, 'world', null);
     return { kind: 'answer', person: null };

@@ -200,6 +200,7 @@ function resultOf(job: WriteJob, s: WriteScript): WriteResult {
   if ((job.kind === 'whisper' || job.kind === 'pledge' || ('overheard' in job && job.overheard === true)) && /^skip\.?$/i.test(text.trim())) return { ok: false, why: 'skipped' };
   if (job.kind === 'tell' && /^nothing to send\.?$/i.test(text.trim())) return { ok: false, why: 'empty' };
   if (job.kind === 'reply' && /^nothing to suggest\.?$/i.test(text.trim())) return { ok: false, why: 'empty' };
+  if (job.kind === 'chat' && /^mine\.?$/i.test(text.trim())) return { ok: false, why: 'mine' };
   return { ok: true, text };
 }
 
@@ -222,8 +223,8 @@ export function scriptedWriter(scripts: WriteScript | WriteScript[] = {}): Write
         else looked.push(await (hooks?.look?.(...step.look) ?? Promise.resolve('(no look)')));
       }
       const result = resultOf(job, s);
-      // As the real writer does, words that end in "Skip.", "Nothing to send." or "Nothing to suggest." are never handed over.
-      const held = !result.ok && (result.why === 'skipped' || result.why === 'empty');
+      // As the real writer does, words that end in "Skip.", "Nothing to send.", "Nothing to suggest." or "Mine." are never handed over.
+      const held = !result.ok && (result.why === 'skipped' || result.why === 'empty' || result.why === 'mine');
       if (!held) for (const w of s.words ?? []) onWords(w);
       return result;
     },
