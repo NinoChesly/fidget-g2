@@ -491,7 +491,7 @@ describe('the docs', () => {
 
   it('reserve all rights, and let anyone read, clone, build and run the code to try it, in the licence and in the README alike', () => {
     const licence = doc('LICENSE');
-    expect(licence.split('\n')[0]).toBe('Copyright (c) 2026 NinoChesly. All rights reserved.');
+    expect(licence.split('\n')[0]).toBe('Copyright (c) 2026 Chesly, Inc. All rights reserved.');
     expect(licence).toContain('you may clone, build and run it to try Fidget or to evaluate it');
     const said = part(readme, '## Licence');
     expect(said).toContain('All rights reserved: see `LICENSE`.');
