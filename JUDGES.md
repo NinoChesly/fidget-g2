@@ -42,6 +42,8 @@ Click "Play a conversation" on the phone page: you and a friend talk on the live
 ## 4:30 What to look for
 
 - Safety: only your voice writes, changes, drops or sends. Only a click or your own words start the two seconds, and when he cannot tell whether you meant send or drop, the lens asks "Send it, or drop it?". Each rule, the code that holds it and the test that proves it: [docs/safety.md](docs/safety.md).
+- Your voice, opt-in: under "Your voice" on the phone page, click "Teach him my voice" and read the lines it shows for about eight seconds (in the browser, with "Talk to him" on).
+- Then have someone else say `Tell Mia I'm ten minutes late.`: the draft comes with "Was that you?" under it and cannot be sent until you click yes; a swipe or eight seconds drops it.
 - Privacy: "What Fidget hears and keeps" on the phone page. The server stores no sound, no transcript and no message.
 - The numbers: [docs/measured.md](docs/measured.md). On the held-back half: 200 of 215 questions whispered, 264 of 264 answers right, 6 of 543 lines that should stay dark lit, and no send started by a line that must not send.
 - The tests: `npm test` and `npm run typecheck` (no test calls the network).
