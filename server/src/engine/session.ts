@@ -11,7 +11,7 @@ import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scri
 import { createWriter, type AnthropicLike } from '../writer/claude';
 import { readCarry, writeCarry, type Handover } from './carry';
 import { Ear } from './ear';
-import { pledgeInMessage, type ReadMessage } from './keep';
+import { personFor, pledgeInMessage, type ReadMessage } from './keep';
 import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
 import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type TurnEnd } from './turn';
@@ -308,6 +308,7 @@ export class Session {
   private prints: Prints | null = null;
   private readonly voiced = new Map<Heard, Promise<Heard['voice'] | undefined>>();   // the voice each held line in another voice is being matched to
   private printLines = 0;
+  private readonly pledged = new WeakMap<Turn, Pledge>();   // the promise a line in another voice kept, for its voice's name once known
   private skew = 0;                                  // the sample inbox, for scripts: how far the session's clock has been moved on
   private readonly deps: SessionDeps;
 
@@ -822,7 +823,10 @@ export class Session {
         } else if (!this.tookOver.has(turn)) {
           this.takeOver(turn);
         }
-        if (e.t === 'pledge') this.kept(e.pledge, turn.keeps === 'silent' ? null : turn.keeps === 'quiet' ? 'whisper' : 'answer');
+        if (e.t === 'pledge') {
+          this.kept(e.pledge, turn.keeps === 'silent' ? null : turn.keeps === 'quiet' ? 'whisper' : 'answer');
+          this.pledged.set(turn, e.pledge);
+        }
         if (e.t === 'draft') this.shownDraft.set(turn, e);
         this.emit(e);
         // A message whose voice was doubted before its draft went out: the lens asks over that draft.
@@ -927,6 +931,7 @@ export class Session {
     if (sound !== null) this.listenFor(turn, who, text.trim(), sound, before);
     this.running.add(turn);
     const end = await turn.final(text);
+    if (voice !== null && end.kind === 'pledge') this.namePledge(turn, voice);
     // A send waits while confirm still weighs another line said around it: that line may change the draft or write a message in its
     // place, and then nothing is sent.
     if (end.kind === 'sendit') await this.weighed(turn);
@@ -1353,6 +1358,29 @@ export class Session {
     const memory = this.memory;
     if (memory === null || !memory.whois || !this.printing()) return;
     void memory.whois(id, name, this.turnDeps?.names ?? []).then(() => this.refreshPrints(), () => {});
+  }
+
+  /**
+   * A promise kept from a line in another voice, owed to the wearer and naming nobody: once that voice is known to be someone he
+   * knows, the promise is theirs ("Leo promised you"), its words written again with their name by the note model, with their chat
+   * when the inbox has them, kept and told to the phone with no card of its own. Nothing when the voice is not known, or the promise
+   * was forgotten meanwhile.
+   */
+  private namePledge(turn: Turn, voice: Promise<Heard['voice'] | undefined>): void {
+    const p = this.pledged.get(turn);
+    if (p === undefined || p.mine || p.name !== null) return;
+    void voice.then(async (v) => {
+      if (!v?.name || this.closed || this.offRecord || !this.open.some((o) => o.id === p.id)) return;
+      const about = this.prints?.known.find((k) => k.id === v.id)?.about ?? null;
+      const inbox = this.inbox;
+      const found = inbox !== null && about !== null ? await personFor(inbox, this.turnDeps?.names ?? [], about).catch(() => null) : null;
+      if (this.closed || !this.open.some((o) => o.id === p.id)) return;
+      const text = (await this.memory?.restate?.(p.text, v.name).catch(() => null)) ?? p.text;
+      if (this.closed || !this.open.some((o) => o.id === p.id)) return;
+      const named: Pledge = { ...p, text: text.trim() === '' ? p.text : text.trim().slice(0, 200), name: v.name, person: found === null ? null : toPerson(found, 0) };
+      this.kept(named, null);
+      this.emit({ t: 'pledge', pledge: named, quiet: true });
+    }, () => {});
   }
 
   /**

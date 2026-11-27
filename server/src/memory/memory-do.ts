@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Note } from '@fidget/shared';
 import type { Env } from '../env';
-import { recallNotes, writeNotes, type Heard, type PassContext } from './notes';
+import { recallNotes, restateNote, writeNotes, type Heard, type PassContext } from './notes';
 import { seedNotes } from './seed';
 import { NoteStore, wire, type Sql } from './store';
 import { learnVoice, printsOf, type Prints } from './prints';
@@ -59,6 +59,11 @@ export class MemoryDO extends DurableObject<Env> {
   /** The wearer's own name for a voice: it names it at once, and the notes said in it take the name. */
   async whois(id: string, name: string, people: string[]): Promise<void> {
     if (this.voices.on) await learnVoice(this.store, this.voices, this.env.AI, id, name, true, people, Date.now(), true);
+  }
+
+  /** A promise's words written again with the name of the voice that made it, by the note model; null when it gave none. */
+  async restate(text: string, name: string): Promise<string | null> {
+    return (await restateNote(this.env.AI, text, name).catch(() => null))?.text ?? null;
   }
 
   /** Forgets one voice, or every voice: its clip goes; notes said in it keep the name they have. */

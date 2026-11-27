@@ -48,6 +48,7 @@ function fakeMemory(o: { on?: boolean; known?: KnownVoice[]; prints?: boolean; w
         state = { ...state, known: [...state.known, { id, name, about: null, at: '2026-11-30T17:05:00.000Z' }] };
       },
       unprint: async (id?: string) => { log.unprint.push(id); },
+      restate: async (text: string, name: string) => text.replace(/^They pay/, `${name} pays`),
     }),
   });
   return { open, log, learn: (k: KnownVoice) => { state = { ...state, known: [...state.known, k] }; } };
@@ -57,11 +58,11 @@ function quietSocket(): SocketLike {
   return { send() {}, close() {}, addEventListener() {} };
 }
 
-async function start(o: Parameters<typeof fakeMemory>[0] & { hello?: string; matches?: Match[] } = {}) {
+async function start(o: Parameters<typeof fakeMemory>[0] & { hello?: string; matches?: Match[]; lines?: { words: string[] }[] } = {}) {
   const m = fakeMemory(o);
   const matches = [...(o.matches ?? [])];
   const asked: { bytes: number; candidates: string[] }[] = [];
-  const anthropic = fakeAnthropic([{ words: ['Running late, sorry!'] }]);
+  const anthropic = fakeAnthropic(o.lines ?? [{ words: ['Running late, sorry!'] }]);
   const r = await rig({
     anthropic, hello: o.hello ?? hello(),
     jev: { judge: QUIET },
@@ -173,6 +174,34 @@ describe('with voices on', () => {
     await s.clock.advance(5_000);
     expect(kinds(s.events)).not.toContain('draft');
     expect(kinds(s.events)).not.toContain('sending');
+  });
+});
+
+describe('a promise in a voice he knows', () => {
+  const PLEDGE: JevScript['judge'] = { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, same_talk: 0.85 };
+  const THEY = 'They pay you back tomorrow.';
+  it('is Leo\'s once his voice is known: his name, his chat and his words, kept with no card of its own', async () => {
+    const s = await start({ on: true, known: [LEO], matches: ['leo'], lines: [{ words: [THEY, `${THEY}\nwho: none\ndue: none\nowed: wearer`] }] });
+    await s.speak('Dinner was great.', 'self');
+    s.script.judge = PLEDGE;
+    await s.speak("Thanks, I'll pay you back tomorrow.");
+    await s.clock.advance(3_000);
+    await flush();
+    const pledges = s.events.filter((e): e is Extract<ServerEvent, { t: 'pledge' }> => e.t === 'pledge');
+    expect(pledges).toHaveLength(2);
+    expect(pledges[0].pledge).toMatchObject({ text: THEY, name: null, mine: false });
+    expect(pledges[1]).toEqual({ t: 'pledge', quiet: true, pledge: { ...pledges[0].pledge, text: 'Leo pays you back tomorrow.', name: 'Leo', person: { name: 'Leo Salminen', network: expect.any(String), chat: expect.any(String), others: 0 } } });
+    expect(kinds(s.events).filter((k) => k === 'pledging')).toHaveLength(1);
+  });
+
+  it('a voice he does not know: the promise stays as it was', async () => {
+    const s = await start({ on: true, known: [LEO], matches: [null], lines: [{ words: [THEY, `${THEY}\nwho: none\ndue: none\nowed: wearer`] }] });
+    await s.speak('Dinner was great.', 'self');
+    s.script.judge = PLEDGE;
+    await s.speak("Thanks, I'll pay you back tomorrow.");
+    await s.clock.advance(3_000);
+    await flush();
+    expect(s.events.filter((e) => e.t === 'pledge')).toHaveLength(1);
   });
 });
 

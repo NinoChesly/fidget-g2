@@ -170,7 +170,10 @@ async function run(app: AppHost): Promise<void> {
   };
   // His notes, from the server, once the bridge answers.
   let memory: Memory | null = null;
-  const remembering = { forget: (id?: string) => memory?.forget(id), remember: (on: boolean) => memory?.remember(on), name: (name: string) => memory?.setName(name) };
+  const remembering = {
+    forget: (id?: string) => memory?.forget(id), remember: (on: boolean) => memory?.remember(on), name: (name: string) => memory?.setName(name),
+    voices: (on: boolean) => memory?.voices(on), unvoice: (id?: string) => memory?.unvoice(id), whois: (id: string, name: string) => memory?.whois(id, name),
+  };
   const phone = mountPhone(app.phone, actions, art, undefined, undefined, app.tryNote, app.statusNote, teaching, remembering);
 
   // The phone's copy of the lens is fed every write the glasses are sent, in the order it is sent. The glasses refuse the

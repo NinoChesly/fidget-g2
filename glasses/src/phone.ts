@@ -122,12 +122,23 @@ const VOICE_MEMORY = 'This phone would not keep it, so he forgets it when Fidget
 const VOICE_QUIET = 'I heard too little. Is he listening? Try again somewhere quiet.';
 // What he remembers: his notes, newest first and by day, with a way to forget one or all and to stop him writing any.
 /** What the host gives the page for the wearer's notes. */
-export interface MemoryBlock { forget(id?: string): void; remember(on: boolean): void; name(name: string): void }
+export interface MemoryBlock {
+  forget(id?: string): void; remember(on: boolean): void; name(name: string): void;
+  // the voices he knows, where the host keeps them: the switch, forget one or all, and the wearer's name for a voice he heard
+  voices?(on: boolean): void; unvoice?(id?: string): void; whois?(id: string, name: string): void;
+}
 const NOTES_LEAD = 'He writes down what is worth keeping from the conversations you are in, and uses it when it helps.';
 const NOTES_NONE = 'Nothing yet. Talk as you do, and he writes down what is worth keeping.';
 const NOTES_OFF = 'He is not writing anything down. What he kept stays until you forget it.';
 const NOTES_SAMPLE = 'With the sample inbox he starts with a few sample notes from this week.';
 const NOTES_FOLDED = 8;   // the newest notes shown before the list folds
+// Voices he knows: off until the wearer turns them on; then the voices he knows, and those he heard and holds for a few days unnamed.
+export const VOICES_OFF = 'He can learn the voices of the people you talk with, from how they introduce themselves, and know them again. Then a note says who said it.';
+export const VOICES_ON = 'He knows these voices. Learning one and knowing it again lights nothing on the lens.';
+export const VOICES_NONE = 'None yet. When someone says who they are, he learns their voice.';
+export const VOICES_HOW = 'Each voice is kept as a short recording on Fidget\'s server, for you alone, until you forget it. Each line in another voice goes again, with those recordings, to the speech service, to tell whose it is. When he is not sure, it is someone.';
+export const VOICES_CONSENT = 'Knowing a person by their voice is personal data about them. Turn it on only where the people around you are fine with it.';
+export const VOICES_HEARD = 'Voices he heard but cannot name are held for three days, then forgotten.';
 
 /** The day a note was heard, as a heading: Today, Yesterday, or the weekday and the date. */
 function dayHeading(iso: string, now: Date, zone: string): string {
@@ -475,6 +486,7 @@ export function mountPhone(
   );
   function showMemory(view: MemoryView): void {
     memoryView = view;
+    if (memoryBlock?.voices) showVoices(view);
     if (document.activeElement !== nameField) nameField.value = view.name;
     const notes = view.notes ?? [];
     notesState.textContent = view.on ? NOTES_LEAD : NOTES_OFF;
@@ -503,6 +515,61 @@ export function mountPhone(
         return el('li', { class: 'fp-pledge fp-note-row' }, el('div', { class: 'fp-pledge-text' }, el('p', { class: 'fp-pledge-what' }, n.text), el('p', { class: 'fp-pledge-when' }, noteLine(n, zone))), forget);
       })),
     )));
+  }
+  // Voices he knows, where the host keeps them: the switch, each voice with Forget, each unnamed one with a field to name it.
+  const voicesLead = el('p', { class: 'fp-note' }, VOICES_OFF);
+  const voicesNew = el('p', { class: 'fp-note', 'data-voice-new': '' });
+  const voicesNone = el('p', { class: 'fp-empty' }, VOICES_NONE);
+  const voicesList = el('ul', { class: 'fp-pledges' });
+  const heardTitle = el('h3', {}, 'Who said it?');
+  const heardList = el('ul', { class: 'fp-pledges' });
+  const heardNote = el('p', { class: 'fp-note' }, VOICES_HEARD);
+  const voicesHow = el('p', { class: 'fp-note' }, VOICES_HOW);
+  const voicesConsent = el('p', { class: 'fp-note' }, VOICES_CONSENT);
+  const voicesSwitch = el('button', { class: 'fp-button', type: 'button' }, 'Learn voices');
+  const voicesForgetAll = el('button', { class: 'fp-text-button fp-clear', type: 'button' }, 'Forget all voices');
+  let voicesOn = false;
+  voicesSwitch.addEventListener('click', () => memoryBlock?.voices?.(!voicesOn));
+  voicesForgetAll.addEventListener('click', () => memoryBlock?.unvoice?.());
+  const voicesSection = el(
+    'section',
+    { class: 'fp-section', 'data-section': 'voices' },
+    el('h2', {}, 'Voices he knows'),
+    voicesLead, voicesNew, voicesNone, voicesList, heardTitle, heardList, heardNote,
+    el('div', { class: 'fp-today-actions' }, voicesForgetAll),
+    voicesHow, voicesConsent, voicesSwitch,
+  );
+  function showVoices(view: MemoryView): void {
+    const v = view.voices ?? { on: false, known: [], heard: [], learned: null };
+    voicesOn = v.on;
+    voicesLead.textContent = v.on ? VOICES_ON : VOICES_OFF;
+    voicesSwitch.textContent = v.on ? 'Stop learning voices' : 'Learn voices';
+    voicesNew.hidden = !v.on || v.learned === null;
+    voicesNew.textContent = v.learned === null ? '' : `New voice: ${v.learned}`;
+    voicesNone.hidden = !v.on || v.known.length > 0;
+    voicesList.hidden = v.known.length === 0;
+    voicesList.replaceChildren(...v.known.map((k) => {
+      const forget = el('button', { class: 'fp-text-button', type: 'button', 'aria-label': `Forget the voice of ${k.name}` }, 'Forget this voice');
+      forget.addEventListener('click', () => memoryBlock?.unvoice?.(k.id));
+      const line = k.about !== null && k.about !== k.name ? k.about : 'Not in your chats';
+      return el('li', { class: 'fp-pledge fp-note-row' }, el('div', { class: 'fp-pledge-text' }, el('p', { class: 'fp-pledge-what' }, k.name), el('p', { class: 'fp-pledge-when' }, line)), forget);
+    }));
+    const unnamed = v.on ? v.heard : [];
+    heardTitle.hidden = unnamed.length === 0;
+    heardNote.hidden = unnamed.length === 0;
+    heardList.replaceChildren(...unnamed.map((h) => {
+      const field = textField('Their name', 'text', 'done');
+      const save = el('button', { class: 'fp-button', type: 'button' }, 'Save');
+      const name = (): void => {
+        if (field.value.trim() === '') return;
+        memoryBlock?.whois?.(h.id, field.value);
+        field.blur();
+      };
+      save.addEventListener('click', name);
+      onEnter(field, name);
+      return el('li', { class: 'fp-pledge' }, el('div', { class: 'fp-pledge-text' }, el('p', { class: 'fp-pledge-what' }, `"${h.line}"`), el('div', { class: 'fp-row' }, field, save)));
+    }));
+    voicesForgetAll.hidden = v.known.length === 0 && unnamed.length === 0;
   }
   showMemory(memoryView);
 
@@ -630,7 +697,7 @@ export function mountPhone(
 
   // What he does comes first; what is set once sits lower, together; what he hears and keeps closes the page.
   const settings = el('div', { class: 'fp-settings' }, messages, listening, ...(voiceBlock ? [voiceSection] : []), reach);
-  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, promises, ...(memoryBlock ? [remembers] : []), settings, keeps, foot));
+  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, promises, ...(memoryBlock ? [remembers] : []), ...(memoryBlock?.voices ? [voicesSection] : []), settings, keeps, foot));
   // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
   root.addEventListener('touchstart', () => undefined, { passive: true });
 

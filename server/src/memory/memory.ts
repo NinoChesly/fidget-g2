@@ -21,6 +21,7 @@ export interface Memory {
   again?(id: string, line: string, at: number, sound: Uint8Array | null): Promise<void>;
   whois?(id: string, name: string, people: string[]): Promise<void>;
   unprint?(id?: string): Promise<void>;
+  restate?(text: string, name: string): Promise<string | null>;   // a promise's words with the name of the voice that made it
 }
 
 /** The memory's name for a wearer on an account: his Chesly key, hashed, so one person has one memory on every device. */
