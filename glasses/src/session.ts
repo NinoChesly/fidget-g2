@@ -26,7 +26,8 @@ export interface WebSocketLike {
 }
 
 // arrive: a script's one more new message on the sample inbox; suggest false: no reply suggested for a new message (the tour)
-export interface Hello { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; arrive?: Arrive; suggest?: false }
+// me: the wearer's secret id, whose notes the server keeps; name: what he is called
+export interface Hello { mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; arrive?: Arrive; suggest?: false; me?: string; name?: string }
 export type Voice = 'self' | 'other';
 export interface Session {
   send(msg: ClientMessage): boolean;
@@ -95,6 +96,8 @@ export function openSession(deps: {
       ...(h.arrived === true ? { arrived: true as const } : {}),
       ...(h.arrive === undefined ? {} : { arrive: h.arrive }),
       ...(h.suggest === false ? { suggest: false as const } : {}),
+      ...(h.me === undefined ? {} : { me: h.me }),
+      ...(h.name === undefined ? {} : { name: h.name }),
       ...(carry === null ? {} : { carry }),
     };
     return h.cheslyKey

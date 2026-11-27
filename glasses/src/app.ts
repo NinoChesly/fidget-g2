@@ -22,6 +22,7 @@ import { catchUp } from './stall';
 import { createStage } from './stage';
 import { createTour, sayBoxes, type Tour } from './tour';
 import { createVoice, type Voice } from './voice';
+import { createMemory, type Memory } from './memory';
 import { createLensCard } from './tour-lens';
 import { mountTourPhone } from './tour-phone';
 import { MENU, type Bridge, type Card } from './types';
@@ -167,7 +168,10 @@ async function run(app: AppHost): Promise<void> {
     teach: () => voice?.teach(), stop: () => voice?.stop(), forget: () => voice?.forget(),
     ...(app.voiceNote === undefined ? {} : { note: app.voiceNote }),
   };
-  const phone = mountPhone(app.phone, actions, art, undefined, undefined, app.tryNote, app.statusNote, teaching);
+  // His notes, from the server, once the bridge answers.
+  let memory: Memory | null = null;
+  const remembering = { forget: (id?: string) => memory?.forget(id), remember: (on: boolean) => memory?.remember(on), name: (name: string) => memory?.setName(name) };
+  const phone = mountPhone(app.phone, actions, art, undefined, undefined, app.tryNote, app.statusNote, teaching, remembering);
 
   // The phone's copy of the lens is fed every write the glasses are sent, in the order it is sent. The glasses refuse the
   // microphone until the lens has its first page, so the ears hear of the server being ready only once one has landed.
@@ -342,6 +346,14 @@ async function run(app: AppHost): Promise<void> {
     told: (pcm) => void session?.send(pcm === null ? { t: 'clip' } : { t: 'clip', pcm }),
   });
   voice = taught;
+  const notes = createMemory({
+    store: { get: bridge.get, set: bridge.set },
+    keeps: !scripted,
+    send: (msg) => session?.send(msg) ?? false,
+    show: (view) => phone.memory(view),
+    ...(bridge.user ? { account: () => bridge.user!() } : {}),
+  });
+  memory = notes;
 
   bridge.onAudio((pcm, role) => {
     clock.poke();
@@ -351,15 +363,21 @@ async function run(app: AppHost): Promise<void> {
 
   await ctl.start();
   await taught.start();
+  await notes.start();
 
   session = openSession({
     url: app.url,
-    hello: ctl.hello,
+    // Every hello names the wearer, so the server keeps his notes; the tour's own session (it asks for no suggestions) never does.
+    hello: () => {
+      const h = ctl.hello();
+      return h.suggest === false ? h : { ...h, ...notes.hello() };
+    },
     socket: (url) => new WebSocket(url),
     clock,
     onEvent(e) {
       clock.poke();
       if (e.t === 'ready') ready = true;
+      notes.event(e);
       if (!touring.event(e)) ctl.event(e);
     },
     onLink(up) {

@@ -235,6 +235,13 @@ export function openBridge(sdk: SdkLike): Bridge {
     onAudio(fn) {
       audio.push(fn);
     },
+
+    user() {
+      // The name on the Even account; empty where the app cannot read it.
+      const info = (sdk as Partial<{ getUserInfo(): Promise<{ name?: unknown } | null> }>).getUserInfo;
+      if (info === undefined) return Promise.resolve('');
+      return queued(() => info.call(sdk)).then((u) => (typeof u?.name === 'string' ? u.name : ''), () => '');
+    },
   };
 }
 

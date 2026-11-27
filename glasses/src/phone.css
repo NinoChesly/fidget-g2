@@ -631,6 +631,11 @@ body {
   line-height: 20px;
 }
 
+/* A note's row: its words, whom it is about and when, and Forget at the right. */
+.fp-note-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 /* The tick: a 44 px target, drawn as a quiet 22 px ring whose edge lines up with the page's right edge. */
 .fp-tick {
   position: relative;

@@ -132,6 +132,7 @@ export interface Bridge {
   exit(): Promise<void>;                                         // the glasses' own "close this app?" dialogue
   onInput(fn: (input: Input) => void): void;
   onAudio(fn: (pcm: Uint8Array, role: 'self' | 'other' | 'unknown') => void): void;
+  user?(): Promise<string>;                                      // the name on the Even account, empty when it cannot be read
 }
 export interface Art {
   frames(pose: PoseName): number;                                  // how many frames the pose has

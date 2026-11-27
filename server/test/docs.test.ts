@@ -447,7 +447,7 @@ describe('the docs', () => {
     const phone = doc('glasses/src/phone.ts');
     const keeps = part(howItWorks, '## What he hears and keeps');
     const quoted = keeps.split('\n').filter((line) => line.startsWith('- ')).map((line) => line.slice(2));
-    expect(quoted).toHaveLength(7);
+    expect(quoted).toHaveLength(8);
     for (const line of quoted) expect(phone, line).toContain(line);
     for (const line of ['He listens to your voice only. What the glasses hear as another voice never leaves the phone.', 'He listens only while you hold your temple.']) {
       expect(keeps).toContain(line);
@@ -467,7 +467,7 @@ describe('the docs', () => {
 
   it('quote the phone page\'s lines on what he hears and keeps with no AI and no Claude in them', () => {
     const quoted = part(howItWorks, '## What he hears and keeps').split('\n').filter((line) => line.startsWith('- '));
-    expect(quoted).toContain("- Words go to a speech service, and to the services that read them and write his answers. Fidget's server stores none of them.");
+    expect(quoted).toContain("- Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript.");
     for (const line of quoted) expect(line, line).not.toMatch(/\bAI\b|Claude|Anthropic/);
   });
 

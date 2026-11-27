@@ -1,5 +1,6 @@
 import './phone.css';
-import type { Pledge } from '@fidget/shared';
+import type { Note, Pledge } from '@fidget/shared';
+import type { MemoryView } from './memory';
 import type { Art, PoseName, TrailEntry } from './types';
 import type { VoiceView } from './voice';
 import { alike, calledBy, clock, dueWhen, firstName, networkName } from './words';
@@ -46,8 +47,9 @@ const HEARS = {
   mine: 'He listens to your voice only. What the glasses hear as another voice never leaves the phone.',
 } as const;
 const KEEPS = [
-  "Words go to a speech service, and to the services that read them and write his answers. Fidget's server stores none of them.",
+  "Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript.",
   'The last minute and a half stays in memory so he can follow, then it is gone.',
+  'He writes down short notes of what is worth keeping, and keeps them until you forget them under What he remembers.',
   "For the time, the weather and where you are, he uses your phone's clock, your connection's rough city and MET Norway's forecast, only to answer, and keeps none of it.",
   'Only your voice can write a message, and nothing is sent until you tap or tell him to send it.',
   'Promises stay on this phone until you tick them off.',
@@ -117,6 +119,30 @@ const VOICE_KEPT_NOTE = 'When a line does not sound like you, the draft asks: Wa
 const VOICE_HELD = 'A line that sounds like you but was not taken as yours lights nothing. Tap the dark lens within 15 seconds and he asks about it.';
 const VOICE_MEMORY = 'This phone would not keep it, so he forgets it when Fidget closes.';
 const VOICE_QUIET = 'I heard too little. Is he listening? Try again somewhere quiet.';
+// What he remembers: his notes, newest first and by day, with a way to forget one or all and to stop him writing any.
+/** What the host gives the page for the wearer's notes. */
+export interface MemoryBlock { forget(id?: string): void; remember(on: boolean): void; name(name: string): void }
+const NOTES_LEAD = 'He writes down what is worth keeping from the conversations you are in, and uses it when it helps.';
+const NOTES_NONE = 'Nothing yet. Talk as you do, and he writes down what is worth keeping.';
+const NOTES_OFF = 'He is not writing anything down. What he kept stays until you forget it.';
+const NOTES_FOLDED = 8;   // the newest notes shown before the list folds
+
+/** The day a note was heard, as a heading: Today, Yesterday, or the weekday and the date. */
+function dayHeading(iso: string, now: Date, zone: string): string {
+  const day = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  if (day(at) === day(now)) return 'Today';
+  if (day(at) === day(new Date(now.getTime() - 86_400_000))) return 'Yesterday';
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' }).format(at);
+}
+
+/** The quiet line under a note: whom it is about and the time it was heard. */
+function noteLine(n: Note, zone: string): string {
+  const who = n.mine ? 'You' : n.about === null ? '' : firstName(n.about);
+  return [who, clock(n.at, zone)].filter(Boolean).join(' \u00b7 ');
+}
+
 const VOICE_KEEPS = [
   "Your voice clip stays on this phone. Fidget's server holds it in memory only, while you talk.",
   'Each line he hears goes once more, with your clip, to the speech service, to check it sounds like you.',
@@ -185,7 +211,8 @@ export function mountPhone(
   tryNote: TryNote = {},
   statusNote: StatusNote = {},
   voiceBlock?: VoiceBlock,
-): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void; voice(view: VoiceView): void } {
+  memoryBlock?: MemoryBlock,
+): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void; voice(view: VoiceView): void; memory(view: MemoryView): void } {
   const sayNoteFor = (listen: 'always' | 'hold'): string => tryNote[listen] ?? SAY_NOTE[listen];
   let state: PhoneState | null = null;
 
@@ -408,6 +435,73 @@ export function mountPhone(
   let shownOrder: string[] = [];
   const promises = el('section', { class: 'fp-section', 'data-section': 'promises' }, promisesTitle, noPromises, owe, owed, promisesMore);
 
+  // What he remembers, where the host keeps notes: the newest first, by day, a note forgotten with its button, all with one more.
+  const nameField = textField('What he calls you', 'text', 'done');
+  const nameButton = el('button', { class: 'fp-button', type: 'button' }, 'Save');
+  const saveName = (): void => {
+    memoryBlock?.name(nameField.value);
+    nameField.blur();
+  };
+  nameButton.addEventListener('click', saveName);
+  onEnter(nameField, saveName);
+  const notesState = el('p', { class: 'fp-note' }, NOTES_LEAD);
+  const notesNone = el('p', { class: 'fp-empty' }, NOTES_NONE);
+  const notesList = el('div', { class: 'fp-notes' });
+  const notesMore = el('button', { class: 'fp-text-button', type: 'button', 'aria-expanded': 'false' });
+  const switchButton = el('button', { class: 'fp-button', type: 'button' }, 'Stop remembering');
+  const forgetAll = el('button', { class: 'fp-text-button fp-clear', type: 'button' }, 'Forget everything');
+  let memoryView: MemoryView = { notes: null, on: true, name: '' };
+  let notesUnfolded = false;
+  notesMore.addEventListener('click', () => {
+    notesUnfolded = !notesUnfolded;
+    showMemory(memoryView);
+  });
+  switchButton.addEventListener('click', () => memoryBlock?.remember(!memoryView.on));
+  forgetAll.addEventListener('click', () => memoryBlock?.forget());
+  const remembers = el(
+    'section',
+    { class: 'fp-section', 'data-section': 'notes' },
+    el('h2', {}, 'What he remembers'),
+    notesState,
+    el('div', { class: 'fp-row' }, nameField, nameButton),
+    notesNone,
+    notesList,
+    el('div', { class: 'fp-today-actions' }, notesMore, forgetAll),
+    switchButton,
+  );
+  function showMemory(view: MemoryView): void {
+    memoryView = view;
+    if (document.activeElement !== nameField) nameField.value = view.name;
+    const notes = view.notes ?? [];
+    notesState.textContent = view.on ? NOTES_LEAD : NOTES_OFF;
+    switchButton.textContent = view.on ? 'Stop remembering' : 'Start remembering';
+    notesNone.hidden = notes.length > 0 || view.notes === null;
+    forgetAll.hidden = notes.length === 0;
+    const folds = notes.length > NOTES_FOLDED;
+    if (!folds) notesUnfolded = false;
+    notesMore.hidden = !folds;
+    notesMore.textContent = notesUnfolded ? 'Show fewer' : `Show all ${notes.length}`;
+    notesMore.setAttribute('aria-expanded', String(notesUnfolded));
+    const shown = folds && !notesUnfolded ? notes.slice(0, NOTES_FOLDED) : notes;
+    const groups: { day: string; notes: Note[] }[] = [];
+    for (const n of shown) {
+      const day = dayHeading(n.at, now(), zone);
+      if (groups.at(-1)?.day !== day) groups.push({ day, notes: [] });
+      groups.at(-1)!.notes.push(n);
+    }
+    notesList.replaceChildren(...groups.map((g) => el(
+      'div',
+      { class: 'fp-pledge-group' },
+      el('h3', {}, g.day),
+      el('ul', { class: 'fp-pledges' }, ...g.notes.map((n) => {
+        const forget = el('button', { class: 'fp-text-button', type: 'button', 'aria-label': `Forget: ${n.text}` }, 'Forget');
+        forget.addEventListener('click', () => memoryBlock?.forget(n.id));
+        return el('li', { class: 'fp-pledge fp-note-row' }, el('div', { class: 'fp-pledge-text' }, el('p', { class: 'fp-pledge-what' }, n.text), el('p', { class: 'fp-pledge-when' }, noteLine(n, zone))), forget);
+      })),
+    )));
+  }
+  showMemory(memoryView);
+
   function tickOff(p: Pledge): void {
     if (ticking.has(p.id) || ticked.has(p.id)) return;
     ticking.set(p.id, p);
@@ -532,7 +626,7 @@ export function mountPhone(
 
   // What he does comes first; what is set once sits lower, together; what he hears and keeps closes the page.
   const settings = el('div', { class: 'fp-settings' }, messages, listening, ...(voiceBlock ? [voiceSection] : []), reach);
-  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, promises, settings, keeps, foot));
+  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, promises, ...(memoryBlock ? [remembers] : []), settings, keeps, foot));
   // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
   root.addEventListener('touchstart', () => undefined, { passive: true });
 
@@ -665,5 +759,6 @@ export function mountPhone(
     },
     fidget,
     voice: showVoice,
+    memory: showMemory,
   };
 }
