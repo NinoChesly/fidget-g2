@@ -1929,7 +1929,7 @@ export class Turn {
     this.check();
     // What the search found first, then the newest about the person that it did not.
     const notes = [...found, ...brief.filter((b) => !found.some((f) => f.id === b.id))];
-    return notes.map((n) => ({ about: n.about, mine: n.mine, text: n.text, at: n.at }));
+    return notes.map((n) => ({ about: n.about, mine: n.mine, text: n.text, at: n.at, ...(n.by ? { by: n.by } : {}), ...(n.yours ? { yours: true as const } : {}) }));
   }
 
   private wearerJob(): { wearer?: string } {
@@ -1954,13 +1954,15 @@ export class Turn {
     this.check();
     if (!result.ok) return null;
     const note = (this.from !== null ? notes[this.from - 1] : undefined) ?? notes[0];
-    this.answer(result.text, person === null ? null : this.personEvent(person), null, person === null ? 'inbox' : 'person', person, note.at);
+    this.answer(result.text, person === null ? null : this.personEvent(person), null, person === null ? 'inbox' : 'person', person, note.at, note);
     return { kind: 'answer', person };
   }
 
-  /** Sends an answer, and keeps it for a line that may follow on from it. heard: it came from a note heard then. */
-  private answer(text: string, person: Person | null, source: Source | null, topic: Before['topic'], about: InboxPerson | null, heard?: string): void {
-    this.emit({ t: 'answer', text, person, source, ...(heard === undefined ? {} : { heard }) });
+  /** Sends an answer, and keeps it for a line that may follow on from it. heard: it came from a note heard then; said: that note. */
+  private answer(text: string, person: Person | null, source: Source | null, topic: Before['topic'], about: InboxPerson | null, heard?: string, said?: PromptNote): void {
+    // From a note said in a voice he knows, the answer says whose; from the wearer's own words, that they were his.
+    const whose = said?.by ? { by: said.by } : said?.yours ? { yours: true as const } : {};
+    this.emit({ t: 'answer', text, person, source, ...(heard === undefined ? {} : { heard }), ...whose });
     this.lastAnswer = { question: this.asked, answer: text, quiet: this.whispering, topic, person: about };
   }
 

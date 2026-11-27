@@ -19,7 +19,12 @@ const NEW_LEAN = 0.03;                   // the most a note gains for being new,
 const NEW_DAYS = 30;
 
 /** A note as kept: the wire's note with the time as ms and its embedding. */
-export interface Kept { id: string; at: number; about: string | null; mine: boolean; text: string; vec: Float32Array | null }
+export interface Kept {
+  id: string; at: number; about: string | null; mine: boolean; text: string; vec: Float32Array | null;
+  voice?: string | null;   // the voice that said it, by its id, while he knows voices
+  by?: string | null;      // that voice's name
+  yours?: boolean;         // the wearer said it
+}
 
 export function cosine(a: Float32Array, b: Float32Array): number {
   let dot = 0;
@@ -45,7 +50,10 @@ function blobOf(vec: Float32Array | null): ArrayBuffer | null {
 }
 
 export function wire(k: Kept): Note {
-  return { id: k.id, at: new Date(k.at).toISOString(), about: k.about, mine: k.mine, text: k.text };
+  return {
+    id: k.id, at: new Date(k.at).toISOString(), about: k.about, mine: k.mine, text: k.text,
+    ...(k.by ? { by: k.by } : {}), ...(k.yours === true ? { yours: true as const } : {}),
+  };
 }
 
 /** Whether a note is about one of these first names (lower case), or names one of them in its words. */
@@ -63,6 +71,21 @@ export class NoteStore {
     sql.exec('CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, at INTEGER NOT NULL, about TEXT, mine INTEGER NOT NULL, text TEXT NOT NULL, vec BLOB)');
     sql.exec('CREATE INDEX IF NOT EXISTS notes_at ON notes (at)');
     sql.exec('CREATE TABLE IF NOT EXISTS facts (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    // Who said a note, kept only while he knows voices: the voice's id, the name it had, or the wearer.
+    let columns = new Set<string>();
+    try {
+      columns = new Set(sql.exec('SELECT name FROM pragma_table_info(?)', 'notes').toArray().map((r) => String(r.name)));
+    } catch {
+      // a store that cannot say its columns adds each one, and one it has already refuses
+    }
+    for (const [name, type] of [['voice', 'TEXT'], ['by', 'TEXT'], ['yours', 'INTEGER']]) {
+      if (columns.has(name)) continue;
+      try {
+        sql.exec(`ALTER TABLE notes ADD COLUMN ${name} ${type}`);
+      } catch {
+        // already there
+      }
+    }
   }
 
   private fact(key: string): string | null {
@@ -104,8 +127,9 @@ export class NoteStore {
 
   /** The notes, newest first, at most this many. */
   list(limit = NOTES_MAX): Kept[] {
-    return this.sql.exec('SELECT id, at, about, mine, text, vec FROM notes ORDER BY at DESC, id DESC LIMIT ?', limit).toArray().map((r) => ({
+    return this.sql.exec('SELECT id, at, about, mine, text, vec, voice, by, yours FROM notes ORDER BY at DESC, id DESC LIMIT ?', limit).toArray().map((r) => ({
       id: String(r.id), at: Number(r.at), about: typeof r.about === 'string' ? r.about : null, mine: Number(r.mine) === 1, text: String(r.text), vec: vecOf(r.vec),
+      ...(typeof r.voice === 'string' ? { voice: r.voice } : {}), ...(typeof r.by === 'string' ? { by: r.by } : {}), ...(Number(r.yours) === 1 ? { yours: true } : {}),
     }));
   }
 
@@ -116,7 +140,7 @@ export class NoteStore {
       text: note.text.replace(/\s+/g, ' ').trim().slice(0, NOTE_CHARS),
       about: note.about === null ? null : note.about.replace(/\s+/g, ' ').trim().slice(0, ABOUT_CHARS) || null,
     };
-    this.sql.exec('INSERT OR REPLACE INTO notes (id, at, about, mine, text, vec) VALUES (?, ?, ?, ?, ?, ?)', kept.id, kept.at, kept.about, kept.mine ? 1 : 0, kept.text, blobOf(kept.vec));
+    this.sql.exec('INSERT OR REPLACE INTO notes (id, at, about, mine, text, vec, voice, by, yours) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', kept.id, kept.at, kept.about, kept.mine ? 1 : 0, kept.text, blobOf(kept.vec), kept.voice ?? null, kept.by ?? null, kept.yours === true ? 1 : null);
     this.setFact('held', '1');
     const over = this.count - NOTES_MAX;
     if (over > 0) this.sql.exec('DELETE FROM notes WHERE id IN (SELECT id FROM notes ORDER BY at ASC, id ASC LIMIT ?)', over);
@@ -125,6 +149,22 @@ export class NoteStore {
 
   forget(id: string): void {
     this.sql.exec('DELETE FROM notes WHERE id = ?', id);
+  }
+
+  /** The notes said in this voice. */
+  byVoice(voice: string): Kept[] {
+    return this.list().filter((k) => k.voice === voice);
+  }
+
+  /** A note said in a voice that got its name: its words, and the name, as the voice is known now. */
+  restate(id: string, text: string, about: string | null, by: string, vec: Float32Array | null): void {
+    this.sql.exec('UPDATE notes SET text = ?, about = ?, by = ?, vec = COALESCE(?, vec) WHERE id = ?', text.replace(/\s+/g, ' ').trim().slice(0, NOTE_CHARS), about, by, blobOf(vec), id);
+  }
+
+  /** The voice that said these notes is forgotten: they keep the name they have, and no longer point at it. */
+  unvoice(voice?: string): void {
+    if (voice === undefined) this.sql.exec('UPDATE notes SET voice = NULL');
+    else this.sql.exec('UPDATE notes SET voice = NULL WHERE voice = ?', voice);
   }
 
   forgetAll(): void {

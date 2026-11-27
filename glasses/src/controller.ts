@@ -1051,7 +1051,7 @@ export function createController(deps: ControllerDeps): Controller {
     keepTrail(kind, said, e.person, e.text);
     show(e.person !== null && e.source !== null
       ? { k: 'answer', person: e.person, text: e.text, source: e.source }
-      : { k: 'answer', person: e.person, text: e.text, source: null, done: true, ...(e.heard === undefined ? {} : { heard: e.heard }) });
+      : { k: 'answer', person: e.person, text: e.text, source: null, done: true, ...(e.heard === undefined ? {} : { heard: e.heard }), ...(e.by === undefined ? {} : { by: e.by }), ...(e.yours ? { yours: true as const } : {}) });
   }
 
   // ---- whispers

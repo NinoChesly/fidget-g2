@@ -3,6 +3,7 @@
 
 import type { Note } from '@fidget/shared';
 import type { Heard, PassContext } from './notes';
+import type { Prints } from './prints';
 
 export interface Memory {
   state(): Promise<{ notes: Note[]; on: boolean; name: string | null }>;
@@ -13,6 +14,13 @@ export interface Memory {
   forget(id?: string): Promise<void>;
   remember(on: boolean): Promise<void>;
   rename(name: string): Promise<void>;   // not `name`: a Durable Object's stub has a `name` of its own
+  // The voices he knows, off until the wearer turns them on (a memory without them is one with them off).
+  prints?(): Promise<Prints>;
+  printsOn?(on: boolean): Promise<void>;
+  heardVoice?(id: string, clip: Uint8Array, line: string, at: number): Promise<void>;
+  again?(id: string, line: string, at: number, sound: Uint8Array | null): Promise<void>;
+  whois?(id: string, name: string, people: string[]): Promise<void>;
+  unprint?(id?: string): Promise<void>;
 }
 
 /** The memory's name for a wearer on an account: his Chesly key, hashed, so one person has one memory on every device. */

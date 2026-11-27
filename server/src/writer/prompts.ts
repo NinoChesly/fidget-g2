@@ -19,7 +19,8 @@ export interface PromptPledge { text: string; mine: boolean; name: string | null
 /** Another chat a question about one chat is answered from: whose it is, and its messages, oldest first. */
 export interface PromptAskChat { who: string; network: string; messages: PromptMessage[] }
 /** A note he kept from the wearer's earlier talk: about whom (null for nobody), whether it is about the wearer, and when it was heard. */
-export interface PromptNote { about: string | null; mine: boolean; text: string; at: string }
+// by, yours: who said it, while he knows voices; carried for the line under an answer, never put in a prompt
+export interface PromptNote { about: string | null; mine: boolean; text: string; at: string; by?: string; yours?: true }
 /** What a writer may be given of the wearer's notes: those that bear on the line, and what the wearer is called. */
 export interface Noted { notes?: PromptNote[]; wearer?: string }
 

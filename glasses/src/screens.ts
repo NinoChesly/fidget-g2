@@ -409,7 +409,9 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
       // and time do.
       if (card.heard !== undefined) {
         const said = when(card.heard, at.now, at.zone);
-        const under = line(said === '' ? `${CORNER}from what you heard` : `${CORNER}you heard it ${said}`, 2);
+        // Who said it, when he knew the voice: someone by name, or the wearer himself; else only that he heard it.
+        const who = card.by !== undefined ? `${firstName(card.by)} said it` : card.yours === true ? 'you said it' : 'you heard it';
+        const under = line(said === '' ? `${CORNER}from what you heard` : `${CORNER}${who} ${said}`, 2);
         return card.person === null ? { ...base, title: 'Fidget', under } : { ...base, under };
       }
       // Not about one chat (or its person is not known yet): Fidget's own words, with no network and nothing to open.

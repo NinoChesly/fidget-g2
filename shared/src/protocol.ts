@@ -33,6 +33,13 @@ export type ClientMessage =
   | { t: 'name'; name: string }                    // what the wearer is called; empty for no name
   // the lens shows that question now: under its draft, or on a card of its own once a tap on the dark lens brought it up
   | { t: 'asked'; id: string }
+  // The voices he knows: whether he learns and knows them (off until the wearer turns it on), forget one voice by its id or with none
+  // every voice, and the wearer's name for a voice he heard (an unnamed one, or a known one renamed)
+  | { t: 'prints'; on: boolean }
+  | { t: 'unprint'; id?: string }
+  | { t: 'whois'; id: string; name: string }
+  // the sample inbox only, for scripts: the session's clock moves on this many ms, as if that time had passed
+  | { t: 'clock'; ms: number }
   | { t: 'ping' };                                 // the link is alive: the server answers with pong
 
 /** What only the wearer may cause, as the lens names it: write, change, send or drop a message, or stop the listening. */
@@ -52,7 +59,13 @@ export interface Pledge {
   from: 'talk' | 'sent' | 'message';     // heard in the conversation, in a message the wearer sent, or in one that came in
 }
 /** A note he kept from the talk: about whom (a name, or null for nobody), whether it is about the wearer, and when it was heard. */
-export interface Note { id: string; at: string; about: string | null; mine: boolean; text: string }
+// by: the name of the voice that said it, when he knew that voice; yours: the wearer said it. Neither when voices were off, or for a
+// voice he did not know.
+export interface Note { id: string; at: string; about: string | null; mine: boolean; text: string; by?: string; yours?: true }
+/** A voice he knows: its name, the person in the chats it is linked to (null when none, or more than one, has that first name), and when he learned it. */
+export interface KnownVoice { id: string; name: string; about: string | null; at: string }
+/** A voice he heard and holds a few days for the wearer to name: one line it said, and when it was first heard. */
+export interface HeardVoice { id: string; line: string; at: string }
 export interface Source { from: string; network: string; at: string; text: string; mine: boolean; thread: Bubble[]; hit: number }   // thread: up to four messages of the chat in time order; the source message is thread[hit]
 /** A message in someone else's chat that a draft took what it says from: shown with the draft, so the wearer sees where it came from. */
 export interface Used { from: string; network: string; at: string; text: string }
@@ -85,7 +98,8 @@ export type ServerEvent =
   | { t: 'unsure'; id: string }                            // the wearer said something about the draft that waits that may mean send or drop: the lens asks
   | { t: 'whisper'; asked: string }               // an answer nobody asked him for is on its way: its `words` follow, then `answer` with quiet
   // both null when the answer is not about one chat; quiet: a whisper; heard: the answer came from a note, and when that was heard
-  | { t: 'answer'; text: string; person: Person | null; source: Source | null; quiet?: boolean; heard?: string }
+  // by: the note was said in the voice of someone he knows, by that name; yours: in the wearer's own voice
+  | { t: 'answer'; text: string; person: Person | null; source: Source | null; quiet?: boolean; heard?: string; by?: string; yours?: true }
   | { t: 'notfound'; person: Person | null; name?: string }   // null: no person could be told from the line; name: the one it named, whom the inbox does not have
   // a draft put away while a line's card or another draft stood in its place, whose time on the lens ran out before it could come
   // back: once what stood in front of it has gone and had its time, the lens says once that it was not sent, and today's trail
@@ -121,10 +135,14 @@ export type ServerEvent =
   // is called, as the notes keep it
   | { t: 'notes'; notes: Note[]; on: boolean; name?: string }
   | { t: 'noted'; note: Note }                     // a note he just wrote
+  // the voices he knows and those he holds unnamed, after a ready of a session that keeps notes and on every change; on: whether he
+  // learns and knows voices; learned: the name of a voice he just learned
+  | { t: 'prints'; on: boolean; known: KnownVoice[]; heard: HeardVoice[]; learned?: string }
   | { t: 'pong' };                                 // the answer to the app's ping
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;
 const SAY_MAX = 300;
+const CLOCK_MAX_MS = 30 * 86_400_000;   // a script moves the clock on at most a month at a time
 const PICKED_MAX = 50;
 const CHAT_ID_MAX = 200;
 
@@ -362,6 +380,20 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const name = nameOf(f.name);
       return name === null ? null : { t: 'name', name };
     }
+    case 'prints':
+      return typeof f.on === 'boolean' ? { t: 'prints', on: f.on } : null;
+    case 'unprint': {
+      if (f.id === undefined) return { t: 'unprint' };
+      const id = stringOf(f.id, 1, 64);
+      return id === null ? null : { t: 'unprint', id };
+    }
+    case 'whois': {
+      const id = stringOf(f.id, 1, 64);
+      const name = nameOf(f.name);
+      return id === null || name === null || name === '' ? null : { t: 'whois', id, name };
+    }
+    case 'clock':
+      return typeof f.ms === 'number' && Number.isInteger(f.ms) && f.ms > 0 && f.ms <= CLOCK_MAX_MS ? { t: 'clock', ms: f.ms } : null;
     case 'asked': {
       const id = stringOf(f.id, 1, 64);
       return id === null ? null : { t: 'asked', id };
