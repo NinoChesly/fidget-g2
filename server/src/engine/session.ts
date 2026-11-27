@@ -163,6 +163,16 @@ function bytesOf(b64: string): Uint8Array {
   return out;
 }
 
+/**
+ * Whether a line was a request to him, as the judge and the writers read it: it wrote, changed, sent or dropped a message, stopped
+ * the listening, brought up a message to answer, or was answered from the wearer's messages or his notes. What it asked is in a
+ * draft or an answer already, and is no note. Talk, a promise and a question about the world go to the next pass.
+ */
+function asked(turn: Turn, end: TurnEnd): boolean {
+  if (end.kind === 'answer') return turn.answered !== null && turn.answered.topic !== 'world';
+  return end.kind !== 'nothing' && end.kind !== 'pledge';
+}
+
 function settled(d: Delivery): boolean {
   return d.status === 'sent' || d.status === 'delivered';
 }
@@ -877,7 +887,7 @@ export class Session {
     const turn = started ?? this.newTurn(held, null, who);
     this.talkBefore.set(turn, before);
     if (heard && who === 'self') this.heardBy.set(turn, text.trim());
-    this.noteLine(who, text);
+    const said = this.deps.now().getTime();
     this.recallFor(turn, text);
     if (sound !== null) this.listenFor(turn, who, text.trim(), sound, before);
     this.running.add(turn);
@@ -888,6 +898,7 @@ export class Session {
     this.talkBefore.delete(turn);
     this.running.delete(turn);
     this.ended(turn, end);
+    if (!asked(turn, end)) this.noteLine(who, text, said);
   }
 
   /** Until no other line is weighing what it does with the draft that waits, or this one is stopped. */
@@ -1252,10 +1263,13 @@ export class Session {
     }
   }
 
-  /** A line heard, or typed (the wearer's), is held for the next pass: never off the record, and not while notes are off. */
-  private noteLine(who: Voice, text: string): void {
+  /**
+   * A line heard, or typed (the wearer's), once judged, is held for the next pass: never off the record, and not while notes are
+   * off. A line that was a request to him (asked()) is not.
+   */
+  private noteLine(who: Voice, text: string, at: number): void {
     if (this.memory === null || !this.remembering || this.offRecord || text.trim() === '') return;
-    this.toNote.push({ who, text: text.trim(), at: this.deps.now().getTime() });
+    this.toNote.push({ who, text: text.trim(), at });
     if (this.toNote.length > NOTE_LINES_MAX) this.toNote.shift();
     if (this.noteTimer !== null) this.untimer(this.noteTimer);
     const since = this.deps.now().getTime() - this.toNote[0].at;

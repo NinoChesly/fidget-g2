@@ -99,6 +99,20 @@ describe('the passes that write notes', () => {
     expect(s.events.at(-1)).toEqual({ t: 'noted', note });
   });
 
+  it('a line that was a request to him is no note: a message written, a question answered from the messages', async () => {
+    const s = await start({ notes: [LEO] });
+    s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
+    await s.say("Tell Mia I'm ten minutes late.");
+    s.script.judge = { for_fidget: 0.98, verb: 'ask', person: 's_jonas' };
+    s.script.scan = { 'Meet by the station clock at 17:40': 0.95 };
+    await s.say('Where did Jonas say to meet?');
+    s.script.judge = { for_fidget: 0.1, verb: 'none', person: 'none' };
+    await s.say('Jonas moved to Turku last week.', 'other');
+    await s.clock.advance(NOTE_PAUSE_MS);
+    expect(s.log.passes).toHaveLength(1);
+    expect(s.log.passes[0].lines.map((l) => l.text)).toEqual(['Jonas moved to Turku last week.']);
+  });
+
   it(`while the talk goes on, a pass at least every ${NOTE_EVERY_MS / 1000} s`, async () => {
     const s = await start();
     for (let i = 0; i < 8; i += 1) {

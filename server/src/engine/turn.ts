@@ -1940,7 +1940,7 @@ export class Turn {
     this.check();
     if (!result.ok) return null;
     const note = (this.from !== null ? notes[this.from - 1] : undefined) ?? notes[0];
-    this.answer(result.text, person === null ? null : this.personEvent(person), null, person === null ? 'world' : 'person', person, note.at);
+    this.answer(result.text, person === null ? null : this.personEvent(person), null, person === null ? 'inbox' : 'person', person, note.at);
     return { kind: 'answer', person };
   }
 
