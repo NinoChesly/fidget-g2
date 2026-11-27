@@ -41,7 +41,7 @@ Click "Play a conversation" on the phone page: you and a friend talk on the live
 
 ## 4:00 He remembers
 
-Type `Leo's birthday is on Saturday, I should get him a board game.` under "Try it". About twenty seconds later two notes stand under "What he remembers" on the phone page: his birthday, and the board game. Reload the page (a new session), then type `When is Leo's birthday?`: the answer comes from the note, with "you heard it today at" and the time under it. `Tell Mia what I'm getting Leo.` writes her a draft from it. Forget a note on the phone page and ask again: he no longer knows.
+Type `Leo's birthday is on Saturday, I should get him a board game.` under "Try it". A typed line is spoken to him, so the lens answers it first, as it would any remark (for instance "Saturday is tomorrow, 28 November."). About twenty seconds later two notes stand under "What he remembers" on the phone page: his birthday, and that you plan to get him a board game. Reload the page (a new session), then type `When is Leo's birthday?`: the answer comes from the note, with "you heard it today at" and the time under it. `Tell Mia what I'm getting Leo.` writes her a draft from it. Forget a note on the phone page and ask again: he no longer knows.
 
 ## 5:00 What to look for
 
