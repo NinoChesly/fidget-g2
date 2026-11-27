@@ -119,9 +119,10 @@ export const NOTE_EVERY_MS = 60_000;
 const NOTE_LINES_MAX = 60;           // lines held for the next pass; past it the oldest go
 export const PASSES_MAX = 400;       // passes one session may ask for
 // The search for notes that bear on a line starts as it ends, beside its judge, and gives up after RECALL_MAX_MS. A writer that asks
-// for the notes waits for them RECALL_WAIT_MS at most from when it asks; later, it writes with none.
+// for the notes waits for them RECALL_WAIT_MS at most from when it asks; later, it writes with none. The wait is only ever spent on
+// a search that is still out: a message that needs a note and is written without it asks the wearer for words he already gave.
 export const RECALL_MAX_MS = 2_000;
-export const RECALL_WAIT_MS = 300;
+export const RECALL_WAIT_MS = 900;
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 /**
