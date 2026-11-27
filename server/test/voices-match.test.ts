@@ -59,8 +59,10 @@ function deps(fetch: typeof globalThis.fetch, heard?: (b: number) => void): Prin
 
 describe('reading one answer', () => {
   const { spans, lineFrom } = layout([{ role: 'them', pcm: pcm(32_000, 5) }, { role: 'other', pcm: pcm(32_000, 6) }], LINE);
-  it('the line is them when most of its words are on their clip\'s speaker and on no other clip\'s', () => {
+  it('the line is them when every one of its words is on their clip\'s speaker and that speaker is no other clip\'s', () => {
     expect(isThem(answer(spans, lineFrom, 0).words, spans, lineFrom)).toBe(true);
+    const one = answer(spans, lineFrom, 0).words.map((w, i, all) => (i === all.length - 1 ? { ...w, speaker_id: 'speaker_1' } : w));
+    expect(isThem(one, spans, lineFrom)).toBe(false);
     expect(isThem(answer(spans, lineFrom, 1).words, spans, lineFrom)).toBe(false);
     expect(isThem(answer(spans, lineFrom, 7).words, spans, lineFrom)).toBe(false);
   });

@@ -1,15 +1,15 @@
 // Whose voice a line in another voice is, among the voices the wearer's memory keeps. The speech service tells speakers apart in one
 // recording but names none, so a line is matched against one kept voice at a time: that voice's clip, the wearer's own clip when he
-// taught it, the other kept voices it is heard against, and six stock voices, each followed by half a second of silence, then the line. The line is that voice when most of its
-// words fall on the speaker of that voice's clip, and on no other clip's. Each kept voice is heard twice, its clips in two orders,
-// and a voice is named only when both say yes and no other kept voice does: in any doubt, nobody. Measured on invented voices, that
-// gave about half a known voice's lines its name, and never a name to a voice that was not it. Runs beside everything else, never
-// on the lens's path; nothing of it is logged.
+// taught it, the other kept voices it is heard against, and six stock voices, each followed by half a second of silence, then the
+// line. The line is that voice when every one of its words falls on the speaker of that voice's clip, and that speaker is no other
+// clip's. Each kept voice is heard twice, its clips in two orders, and a voice is named only when both say yes and no other kept voice
+// does: in any doubt, nobody. docs/measured.md has how often that names a voice right, and how often wrong. Runs beside everything
+// else, never on the lens's path; nothing of it is logged.
 
 import { refusedStatus } from '../rest';
 import { COHORT } from './cohort';
 
-export const SHARE_BAR = 0.6;               // this share of the line's words on the clip's speaker, or more
+export const SHARE_BAR = 1;                 // the share of the line's words that must be on the clip's speaker: all of them
 export const MATCH_MS = 8_000;              // a call answered later than this is no answer
 export const CANDIDATES_MAX = 4;            // the kept voices one line is heard against, the latest heard first
 export const LINE_MIN_BYTES = 0.8 * 32_000; // a line shorter than this is too short to tell
@@ -62,7 +62,7 @@ interface Word { type?: unknown; start?: unknown; end?: unknown; speaker_id?: un
 /**
  * Reads one answer: true when the line is the voice whose clip has role 'them', false when it is not, null when there is nothing to
  * read (no words of the line, no speakers). Each clip's speaker is the one most of its words are on; the line's is the one most of
- * its words are on, at SHARE_BAR or more of them; it is that voice only when that speaker is that clip's and no other clip's.
+ * its words are on, when SHARE_BAR of them are (all); it is that voice only when that speaker is that clip's and no other clip's.
  */
 export function isThem(words: unknown, spans: { role: Clip['role']; from: number; to: number }[], lineFrom: number): boolean | null {
   if (!Array.isArray(words)) return null;
@@ -105,7 +105,7 @@ async function ask(deps: PrintDeps, clips: Clip[], line: Uint8Array): Promise<bo
   form.append('timestamps_granularity', 'word');
   form.append('file_format', 'pcm_s16le_16');
   form.append('tag_audio_events', 'false');
-  form.append('file', new Blob([file], { type: 'application/octet-stream' }), 'line.pcm');
+  form.append('file', new Blob([file as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), 'line.pcm');
   deps.heard?.(file.length);
   const ctrl = new AbortController();
   const limit = deps.set(() => ctrl.abort(), MATCH_MS);
