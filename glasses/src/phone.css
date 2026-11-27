@@ -131,6 +131,18 @@ body {
   color: var(--ink);
 }
 
+/* The lines the wearer reads out loud while Fidget learns his voice. */
+.fp-read {
+  margin-top: 8px;
+  color: var(--ink);
+  font-size: 19px;
+  line-height: 28px;
+}
+
+[data-section='voice'] .fp-button {
+  margin-top: 12px;
+}
+
 .fp-note,
 .fp-people,
 .fp-empty {

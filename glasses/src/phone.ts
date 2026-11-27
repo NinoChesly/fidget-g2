@@ -1,6 +1,7 @@
 import './phone.css';
 import type { Pledge } from '@fidget/shared';
 import type { Art, PoseName, TrailEntry } from './types';
+import type { VoiceView } from './voice';
 import { alike, calledBy, clock, dueWhen, firstName, networkName } from './words';
 
 export type PhoneStatus = 'starting' | 'listening' | 'hold' | 'offrecord' | 'offline' | 'notsetup' | 'paused' | 'busy' | 'resting' | 'nomic' | 'nohear';
@@ -104,6 +105,21 @@ const HEARS_NOTE = {
   hold: 'Hold your temple and say anything.',
 } as const;
 const SCRIPT_PLAYS = 'A script is playing, so Fidget uses the sample inbox, whatever key is saved.';
+
+// Your voice: teaching Fidget the wearer's voice, so the lens asks when a line does not sound like him.
+/** What the host gives the page for teaching his voice; note: the line under the button, where the host words it its own way. */
+export interface VoiceBlock { teach(): void; stop(): void; forget(): void; note?: string }
+const VOICE_LEAD = 'Teach Fidget your voice. When a line that would write, send, change or drop a message does not sound like you, the lens asks: Was that you?';
+const VOICE_NOTE = 'About eight seconds of reading out loud, with your glasses on.';
+const VOICE_READ = 'The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.';
+const VOICE_KEPT = 'He knows your voice.';
+const VOICE_KEPT_NOTE = 'When a line does not sound like you, the lens asks: Was that you? A tap says yes. A voice like yours can still pass.';
+const VOICE_MEMORY = 'This phone would not keep it, so he forgets it when Fidget closes.';
+const VOICE_QUIET = 'I heard too little. Is he listening? Try again somewhere quiet.';
+const VOICE_KEEPS = [
+  "Your voice clip stays on this phone. Fidget's server holds it in memory only, while you talk.",
+  'Each line he hears goes once more, with your clip, to the speech service, to check it sounds like you.',
+];
 const NOTHING_TODAY = 'Nothing yet today.';
 const TODAY_FOLDED = 3;   // the newest exchanges shown before Today folds, so it never pushes the settings away
 const NO_PROMISES = 'Nothing yet. Promise someone something out loud, and Fidget keeps it.';
@@ -167,7 +183,8 @@ export function mountPhone(
   now: () => Date = () => new Date(),
   tryNote: TryNote = {},
   statusNote: StatusNote = {},
-): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void } {
+  voiceBlock?: VoiceBlock,
+): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void; voice(view: VoiceView): void } {
   const sayNoteFor = (listen: 'always' | 'hold'): string => tryNote[listen] ?? SAY_NOTE[listen];
   let state: PhoneState | null = null;
 
@@ -461,12 +478,48 @@ export function mountPhone(
     promisesMore.setAttribute('aria-expanded', String(promisesUnfolded));
   }
 
+  // Your voice, where the host can teach it: the lead and a button, his reading while he reads, or that he knows it.
+  const voiceLead = el('p', { class: 'fp-lead' }, VOICE_LEAD);
+  const voiceRead = el('p', { class: 'fp-read' }, VOICE_READ);
+  const voiceHeard = el('p', { class: 'fp-note', 'aria-live': 'polite' });
+  const voiceNote = el('p', { class: 'fp-note' }, voiceBlock?.note ?? VOICE_NOTE);
+  const teachButton = el('button', { class: 'fp-button fp-primary', type: 'button' }, 'Teach him my voice');
+  const stopButton = el('button', { class: 'fp-button', type: 'button' }, 'Stop');
+  const forgetButton = el('button', { class: 'fp-button', type: 'button' }, 'Forget my voice');
+  teachButton.addEventListener('click', () => voiceBlock?.teach());
+  stopButton.addEventListener('click', () => voiceBlock?.stop());
+  forgetButton.addEventListener('click', () => voiceBlock?.forget());
+  const voiceSection = el(
+    'section',
+    { class: 'fp-section', 'data-section': 'voice' },
+    el('h2', {}, 'Your voice'),
+    voiceLead, voiceRead, voiceHeard, teachButton, stopButton, forgetButton, voiceNote,
+  );
+  const voiceKeeps = VOICE_KEEPS.map((line) => el('li', { hidden: '' }, line));
+  function showVoice(view: VoiceView): void {
+    const knows = view.state === 'kept' || view.state === 'memory';
+    const learning = view.state === 'learning';
+    voiceLead.textContent = knows ? VOICE_KEPT : learning ? 'Read this out loud:' : VOICE_LEAD;
+    voiceRead.hidden = !learning;
+    voiceHeard.hidden = !learning && view.state !== 'quiet' && !knows;
+    voiceHeard.textContent = learning
+      ? view.heard === 0 ? 'Start when you are ready.' : `Listening… ${Math.min(8, Math.floor(view.heard / 1000))} of 8 seconds`
+      : view.state === 'quiet' ? VOICE_QUIET : knows ? VOICE_KEPT_NOTE : '';
+    teachButton.hidden = learning || knows;
+    stopButton.hidden = !learning;
+    forgetButton.hidden = !knows;
+    voiceNote.textContent = view.state === 'memory' ? VOICE_MEMORY : voiceBlock?.note ?? VOICE_NOTE;
+    voiceNote.hidden = learning || view.state === 'kept';
+    for (const li of voiceKeeps) li.hidden = !knows;
+  }
+  showVoice({ state: 'none', heard: 0 });
+
   // What Fidget hears and keeps
   const keeps = el(
     'section',
     { class: 'fp-section', 'data-section': 'keeps' },
     el('h2', {}, 'What Fidget hears and keeps'),
-    el('ul', { class: 'fp-keeps' }, hears, ...KEEPS.map((line) => el('li', {}, line))),
+    el('ul', { class: 'fp-keeps' }, hears, ...KEEPS.map((line) => el('li', {}, line)), ...(voiceBlock ? voiceKeeps : [])),
   );
 
   // The tour, once more: a quiet line at the very foot, for whoever wants to see it again.
@@ -475,7 +528,7 @@ export function mountPhone(
   const foot = el('footer', { class: 'fp-foot' }, againButton);
 
   // What he does comes first; what is set once sits lower, together; what he hears and keeps closes the page.
-  const settings = el('div', { class: 'fp-settings' }, messages, listening, reach);
+  const settings = el('div', { class: 'fp-settings' }, messages, listening, ...(voiceBlock ? [voiceSection] : []), reach);
   root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, promises, settings, keeps, foot));
   // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
   root.addEventListener('touchstart', () => undefined, { passive: true });
@@ -608,5 +661,6 @@ export function mountPhone(
       render();
     },
     fidget,
+    voice: showVoice,
   };
 }

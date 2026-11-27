@@ -21,6 +21,7 @@ import { playSplash } from './splash';
 import { catchUp } from './stall';
 import { createStage } from './stage';
 import { createTour, sayBoxes, type Tour } from './tour';
+import { createVoice, type Voice } from './voice';
 import { createLensCard } from './tour-lens';
 import { mountTourPhone } from './tour-phone';
 import { MENU, type Bridge, type Card } from './types';
@@ -135,6 +136,7 @@ export interface AppHost {
   tour: HTMLElement;           // where the tour's phone screens go
   tryNote?: TryNote;           // the line under "Try it", where the host words it its own way
   statusNote?: StatusNote;     // the status on Fidget's card, where the host words it its own way
+  voiceNote?: string;          // the line under "Teach him my voice", where the host words it its own way
 }
 
 /** Starts the app, or the gallery when the address asks for it; a failure is logged. */
@@ -159,7 +161,13 @@ async function run(app: AppHost): Promise<void> {
     clearTrail: () => controller?.clearTrail(),
     again: () => tour?.again(),
   };
-  const phone = mountPhone(app.phone, actions, art, undefined, undefined, app.tryNote, app.statusNote);
+  // The wearer's voice, taught on the phone page once the bridge answers.
+  let voice: Voice | null = null;
+  const teaching = {
+    teach: () => voice?.teach(), stop: () => voice?.stop(), forget: () => voice?.forget(),
+    ...(app.voiceNote === undefined ? {} : { note: app.voiceNote }),
+  };
+  const phone = mountPhone(app.phone, actions, art, undefined, undefined, app.tryNote, app.statusNote, teaching);
 
   // The phone's copy of the lens is fed every write the glasses are sent, in the order it is sent. The glasses refuse the
   // microphone until the lens has its first page, so the ears hear of the server being ready only once one has landed.
@@ -326,12 +334,23 @@ async function run(app: AppHost): Promise<void> {
       }
     });
   });
+  const taught = createVoice({
+    store: { get: bridge.get, set: bridge.set },
+    clock,
+    keeps: !scripted,
+    show: (view) => phone.voice(view),
+    told: (pcm) => void session?.send(pcm === null ? { t: 'clip' } : { t: 'clip', pcm }),
+  });
+  voice = taught;
+
   bridge.onAudio((pcm, role) => {
     clock.poke();
+    if (taught.frame(pcm)) return;          // while he reads for his voice, nothing else hears it
     if (!scripted) ears.frame(pcm, role);   // in script mode the ears hear the script's sentences instead
   });
 
   await ctl.start();
+  await taught.start();
 
   session = openSession({
     url: app.url,
@@ -347,6 +366,7 @@ async function run(app: AppHost): Promise<void> {
       if (!up) ready = false;
       ctl.link(up);
     },
+    clip: taught.clip,
   });
 
   // The splash on every start, then the tour as fidget.tour says; a script plays the tour from its first screen when it
