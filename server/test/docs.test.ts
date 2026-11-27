@@ -246,7 +246,7 @@ describe('the docs', () => {
     expect(safety).toContain(`${requests}.${sound}`);
     const hours = SPELLED[Number(vars.SAMPLE_AUDIO_SECS_PER_ADDRESS) / 3_600];
     const share = `${Number(vars.JEV_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of the writer's and ${hours} hours of sound; past it the sample inbox rests for that address until the next day (UTC).`;
-    expect(keeps).toContain(`The one thing it writes down is three daily totals for the sample inbox (Jev's tokens, the writer's tokens and the seconds of sound sent to speech to text). Each address has a daily share of them: ${share}`);
+    expect(keeps).toContain(`Besides your notes (kept in your own object until you forget them, never logged, never sound or a transcript), the one thing it writes down is three daily totals for the sample inbox (Jev's tokens, the writer's tokens and the seconds of sound sent to speech to text). Each address has a daily share of them: ${share}`);
     expect(safety).toContain(`On the sample inbox each address has a daily share: ${share}`);
     const everyone = `For everyone together the day holds ${Number(vars.JEV_SAMPLE_TOKENS_PER_DAY).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_DAY).toLocaleString('en-US')} of the writer's and ${Number(vars.SAMPLE_AUDIO_SECS_PER_DAY) / 3_600} hours of sound; past that the sample inbox rests for everyone until the next day (UTC).`;
     for (const text of [keeps, safety]) expect(text).toContain(everyone);

@@ -39,12 +39,16 @@ About twenty seconds after the tour (or a Skip), Mia writes "I got us the table 
 
 Click "Play a conversation" on the phone page: you and a friend talk on the live session. Watch: the friend's questions come back as quiet whispers, the small talk stays dark, and your "I'll send you the photos tonight." is caught as a promise and shown under "Promises". For the whole scene (about a minute), open https://fidget-g2.fidget-server.workers.dev/app/?script=voices, or in the simulator stop it (Ctrl+C) and open "http://127.0.0.1:5317/?script=voices": the friend's "Tell Mia I'm running late, would you?" lights nothing, since only your voice writes. `?script=arrives` plays a new message that comes with its reply ready, and [glasses/e2e/README.md](glasses/e2e/README.md#the-scripts) lists every script.
 
-## 4:30 What to look for
+## 4:00 He remembers
+
+Type `Leo's birthday is on Saturday, I should get him a board game.` under "Try it". About twenty seconds later two notes stand under "What he remembers" on the phone page: his birthday, and the board game. Reload the page (a new session), then type `When is Leo's birthday?`: the answer comes from the note, with "you heard it today at" and the time under it. `Tell Mia what I'm getting Leo.` writes her a draft from it. Forget a note on the phone page and ask again: he no longer knows.
+
+## 5:00 What to look for
 
 - Safety: only your voice writes, changes, drops or sends. Only a click or your own words start the two seconds, and when he cannot tell whether you meant send or drop, the lens asks "Send it, or drop it?". Each rule, the code that holds it and the test that proves it: [docs/safety.md](docs/safety.md).
 - Your voice, opt-in: under "Your voice" on the phone page, click "Teach him my voice" and read the lines it shows for about eight seconds (in the browser, with "Talk to him" on).
 - Then have someone else say `Tell Mia I'm ten minutes late.`: the draft comes with "Was that you?" under it and cannot be sent until you click yes; a swipe or eight seconds drops it.
-- Privacy: "What Fidget hears and keeps" on the phone page. The server stores no sound, no transcript and no message.
+- Privacy: "What Fidget hears and keeps" on the phone page. The server keeps no sound, no transcript and no message; it keeps his notes for you until you forget them.
 - The numbers: [docs/measured.md](docs/measured.md). On the held-back half: 200 of 215 questions whispered, 264 of 264 answers right, 6 of 543 lines that should stay dark lit, and no send started by a line that must not send.
 - The tests: `npm test` and `npm run typecheck` (no test calls the network).
 - Your real messages: Fidget reads and sends through the [Chesly API](https://agents.chesly.app), hosted, on 17 networks and email; paste a Chesly key on the phone page.

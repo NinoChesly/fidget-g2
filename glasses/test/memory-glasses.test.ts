@@ -83,3 +83,14 @@ describe('the notes on the phone', () => {
     expect(r.last().notes).toEqual([]);
   });
 });
+
+describe('a script that shows the notes', () => {
+  it('gets an id of its own for the run, kept nowhere; any other script gets none', async () => {
+    const r = rig({ keeps: false });
+    const fresh = createMemory({ store: { get: async () => '', set: async () => { throw new Error('nothing is stored'); } }, keeps: false, fresh: true, send: () => true, show: () => {} });
+    await r.m.start();
+    await fresh.start();
+    expect(r.m.hello()).toEqual({});
+    expect(fresh.hello().me).toMatch(/^[A-Za-z0-9_-]{24}$/);
+  });
+});

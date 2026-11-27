@@ -95,6 +95,14 @@ const me = (say: string): Step => ({ say, heard: true, who: 'self' });
 const friend = (say: string): Step => ({ say, heard: true, who: 'other' });
 const TALK_MS = 3000;   // a line that should light nothing: the lens stays dark this long after it
 const whisperThen = (...then: Step[]): Step[] => [{ until: 'whisper' }, ...then];
+// He remembers: a line of the wearer's, heard, becomes a note on the phone page once the talk pauses; asked of him later, the answer
+// comes from that note, with when it was heard under it. The run gets an id of its own, kept nowhere, so it starts with no notes.
+const remembers: Step[] = [
+  { say: "Leo's birthday is on Saturday, I should get him a board game.", heard: true, who: 'self' }, { rest: 26_000 },
+  { say: "When is Leo's birthday?" }, { until: 'answer' }, { rest: 4000 },
+  { say: "Tell Mia what I'm getting Leo." }, { until: 'draft' }, { rest: 3000 }, { swipe: true }, { until: 'gone' }, { rest: 1500 },
+];
+
 const voices: Step[] = [
   me('I finally booked the flights for March.'), { dark: TALK_MS },
   friend('Oh nice, where are you flying into?'), { dark: TALK_MS },
@@ -592,8 +600,19 @@ function whose(): Step[] {
   ];
 }
 
+/** He remembers: an answer from a note he kept, about someone and about nobody, with when it was heard under it. */
+function remembering(): Step[] {
+  const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'gallery-leo', others: 0 };
+  return [
+    { show: { k: 'answer', person: leo, text: 'Tomorrow, Saturday 28 November.', source: null, done: true, heard: ago(26 * 60) } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: { k: 'answer', person: null, text: 'A board game, for Leo.', source: null, done: true, heard: ago(24 * 60 + 5) } }, { rest: 4000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+  ];
+}
+
 /** Parts of the gallery played alone (?gallery=<name>), to look at one build's cards without the rest. */
-export const GALLERY_PARTS: Record<string, () => Step[]> = { reads, whose };
+export const GALLERY_PARTS: Record<string, () => Step[]> = { reads, whose, remembers: remembering };
 
 // The tour, from the first phone screen to the dark lens. The phone part can only be walked with the phone's buttons;
 // on the glasses `tour` does every step as a wearer would, by gesture and typed line (the last one overheard, so it is
@@ -644,6 +663,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   reply,
   arrives,
   away,
+  remembers,
   gallery: gallery(),
 };
 

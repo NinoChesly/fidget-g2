@@ -349,6 +349,7 @@ async function run(app: AppHost): Promise<void> {
   const notes = createMemory({
     store: { get: bridge.get, set: bridge.set },
     keeps: !scripted,
+    fresh: names.includes('remembers'),
     send: (msg) => session?.send(msg) ?? false,
     show: (view) => phone.memory(view),
     ...(bridge.user ? { account: () => bridge.user!() } : {}),

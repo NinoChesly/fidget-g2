@@ -13,7 +13,9 @@ export interface MemoryView { notes: Note[] | null; on: boolean; name: string }
 
 export interface MemoryDeps {
   store: { get(key: string): Promise<string>; set(key: string, value: string): Promise<void> };
-  keeps: boolean;                               // false while a script plays: no id, nothing read or stored
+  keeps: boolean;                               // false while a script plays: nothing read or stored
+  // a script that shows the notes: an id of its own for this run, kept nowhere (with keeps false, no id at all otherwise)
+  fresh?: boolean;
   send: (msg: ClientMessage) => boolean;
   show: (view: MemoryView) => void;
   account?: () => Promise<string>;              // the name on the Even account, where the host can read it
@@ -40,6 +42,11 @@ export function createMemory(deps: MemoryDeps): Memory {
   let name = '';
   let view: MemoryView = { notes: null, on: true, name: '' };
 
+  function fresh(): string {
+    const bytes = new Uint8Array(ID_BYTES);
+    return base64url(deps.random ? deps.random(bytes) : crypto.getRandomValues(bytes));
+  }
+
   function show(next: Partial<MemoryView>): void {
     view = { ...view, ...next };
     deps.show(view);
@@ -47,12 +54,14 @@ export function createMemory(deps: MemoryDeps): Memory {
 
   return {
     async start() {
-      if (!deps.keeps) return show({ name });
+      if (!deps.keeps) {
+        if (deps.fresh === true) me = fresh();
+        return show({ name });
+      }
       const stored = await deps.store.get(ME).catch(() => '');
       if (ID.test(stored)) me = stored;
       else {
-        const bytes = new Uint8Array(ID_BYTES);
-        me = base64url(deps.random ? deps.random(bytes) : crypto.getRandomValues(bytes));
+        me = fresh();
         await deps.store.set(ME, me).catch(() => undefined);
       }
       name = (await deps.store.get(NAME).catch(() => '')).trim();
