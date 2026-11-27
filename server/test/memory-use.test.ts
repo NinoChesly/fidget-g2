@@ -122,3 +122,14 @@ describe('the notes in a turn', () => {
     expect(r.writer.jobs[0]).toMatchObject({ kind: 'chat', notes: [PN(GAME)] });
   });
 });
+
+describe('what a note of the wearer\'s plan says', () => {
+  it('the note writer writes his plan as his own, and the recall writer gives the bare answer and never calls it a suggestion', async () => {
+    const { NOTE_SYSTEM } = await import('../src/memory/notes');
+    expect(NOTE_SYSTEM).toContain('What the wearer says they will, want to, mean to or should do is their own plan: write it as theirs, as in: You plan to get Leo a board game.');
+    const s = systemFor('recall');
+    expect(s).toContain('Give the bare answer only');
+    expect(s).toContain('as in: A board game.');
+    expect(s).toContain('never say someone suggested it');
+  });
+});
