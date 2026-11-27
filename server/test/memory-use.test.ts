@@ -169,6 +169,18 @@ describe('a person in brief', () => {
     expect(none.events.at(-1)).toMatchObject({ t: 'notfound' });
   });
 
+  it('what is new with someone is written with the newest notes about them too; with none, the job is as it was', async () => {
+    const SUM: JevScript['judge'] = { for_fidget: 0.97, verb: 'ask', person: 's_leo', about: 'summary' };
+    const r = rig({ judge: SUM, notes: [], brief: [GAME, LEO], writes: [{ words: ['Game night is Sunday; his birthday is on 14 December.'] }] });
+    await new Turn(r.deps, r.start).final('What do I know about Leo?');
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'summary', notes: [PN(GAME), PN(LEO)], wearer: 'Nino' });
+    const plain = rig({ judge: SUM, writes: [{ words: ['Game night is Sunday.'] }] });
+    await new Turn(plain.deps, plain.start).final('What do I know about Leo?');
+    const empty = rig({ judge: SUM, notes: [], brief: [], writes: [{ words: ['Game night is Sunday.'] }] });
+    await new Turn(empty.deps, empty.start).final('What do I know about Leo?');
+    expect(empty.writer.jobs).toEqual(plain.writer.jobs);
+  });
+
   it('a message is written with only what the search found: the brief is never added to it', async () => {
     const r = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, notes: [GAME], brief: [GAME, LEO], writes: [{ words: ["I'm getting Leo a board game."] }] });
     await new Turn(r.deps, r.start).final("Tell Mia what I'm getting Leo.");

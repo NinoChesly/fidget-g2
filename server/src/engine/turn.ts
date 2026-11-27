@@ -1360,10 +1360,13 @@ export class Turn {
 
     this.emit({ t: 'step', step: 'writing' });
     const messages = [...read].reverse();   // oldest first, as the writer numbers them from 1
+    // What is known of one person: besides the notes that bear on the line, the newest about them, when the session keeps notes.
+    const known = this.start.notes === undefined ? [] : await this.noted(person);
+    this.check();
     this.from = null;
     const result = await this.write({
       kind: 'summary', question: this.asked, who: person.name, network: person.network, now: this.deps.now().toISOString(),
-      messages: messages.map(prompt), ...this.skipJob(),
+      messages: messages.map(prompt), ...this.skipJob(), ...(known.length > 0 ? { notes: known, ...this.wearerJob() } : {}),
     }, this.fromHooks());
     if (!result.ok) return this.failed(result.why, person);
 
