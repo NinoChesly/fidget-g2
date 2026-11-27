@@ -23,14 +23,14 @@ async function lens() {
 }
 
 describe('an answer from a note', () => {
-  it('about someone: their name and network as any answer, and when it was heard under it', async () => {
+  it('about someone: no network, since no chat was read, and when it was heard under it', async () => {
     const c = await lens();
     c.event({ t: 'answer', text: 'On Saturday, 28 November.', person: leo, source: null, heard: '2026-11-24T12:05:00.000Z' });
     expect(c.card()).toMatchObject({ k: 'answer', heard: '2026-11-24T12:05:00.000Z', done: true });
     const s = screenFor(c.card(), AT);
     expect(s.title.text).toContain('Found it');
     expect(s.under.text).toBe('└  you heard it yesterday at 14:05');
-    expect(s.right.text).not.toBe('');
+    expect(s.right.text).toBe('');
   });
 
   it('about nobody: his own card, with the same line', async () => {
