@@ -147,4 +147,4 @@ Our glasses are away for repair until December, so Fidget has run only in Even's
 
 ## Licence
 
-The code is under the MIT licence: see `LICENSE`. The pictures under `glasses/src/art/` and `glasses/src/tour-art/` and the recordings under `bench/fixtures/` are not covered by it, and all rights in them are reserved. Weather data: MET Norway ([api.met.no](https://api.met.no)), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Copyright 2026 Chesly, Inc. All rights reserved: see `LICENSE`. You are welcome to read the code, and to clone, build and run it to try Fidget or to evaluate it; any other use needs permission. The same goes for the pictures under `glasses/src/art/` and `glasses/src/tour-art/` and the recordings under `bench/fixtures/`. Weather data: MET Norway ([api.met.no](https://api.met.no)), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

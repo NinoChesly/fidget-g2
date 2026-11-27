@@ -479,7 +479,7 @@ describe('the docs', () => {
 
   it('reserve the same picture folders in the licence and in the README, and every picture of the app lies in one of them', () => {
     const folders = (text: string) => [...text.matchAll(/glasses\/src\/[\w-]+\//g)].map((m) => m[0]).sort();
-    const reserved = folders(doc('LICENSE').split('\n')[0]);
+    const reserved = folders(doc('LICENSE'));
     expect(reserved).toEqual(['glasses/src/art/', 'glasses/src/tour-art/']);
     expect(folders(part(readme, '## Licence'))).toEqual(reserved);
     const pictures = readdirSync(join(ROOT, 'glasses', 'src'), { recursive: true, encoding: 'utf8' })
@@ -487,6 +487,16 @@ describe('the docs', () => {
       .filter((path) => /\.(png|jpe?g|gif|webp|svg|bmp|ico)$/i.test(path));
     expect(pictures.length).toBeGreaterThan(0);
     for (const path of pictures) expect(reserved.some((folder) => path.startsWith(folder)), path).toBe(true);
+  });
+
+  it('reserve all rights, and let anyone read, clone, build and run the code to try it, in the licence and in the README alike', () => {
+    const licence = doc('LICENSE');
+    expect(licence.split('\n')[0]).toBe('Copyright (c) 2026 Chesly, Inc. All rights reserved.');
+    expect(licence).toContain('you may clone, build and run it to try Fidget or to evaluate it');
+    const said = part(readme, '## Licence');
+    expect(said).toContain('All rights reserved: see `LICENSE`.');
+    expect(said).toContain('to clone, build and run it to try Fidget or to evaluate it');
+    for (const text of [licence, said]) expect(text).not.toMatch(/\bMIT\b|Permission is hereby granted/);
   });
 });
 
