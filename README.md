@@ -4,6 +4,8 @@
 
 The site and the live demo: https://fidget.chesly.app
 
+![Four lens cards as Fidget draws them: a whispered answer, a reply ready under a new message, an answer he remembers from days ago, and a message being sent](docs/img/lens.png)
+
 Fidget is a pixel squirrel in the corner of your Even Realities G2 lens. He follows the conversation you are in, and the moment he can help, he lights the lens with a few words: a message found, a reply ready, the answer to what someone just asked. The rest of the time, the lens stays dark. Your messages come through the [Chesly API](https://agents.chesly.app), on 17 networks and email, with nothing to set up.
 
 Every shipping assistant we found still starts with a wake word, a button or a session. Fidget just listens along, and two models decide, line by line, whether a line is for him and what it means. Apart from his own name, no word list, pattern or fixed phrase decides what anyone meant.

@@ -39,12 +39,12 @@ describe("the site's lens cards", () => {
     const card = last(cards.remember);
     expect(card.k).toBe('answer');
     if (card.k !== 'answer') return;
-    expect(card.text).toBe('On Saturday.');
+    expect(card.text).toBe('14 December.');
     expect(card.source).toBeNull();
     expect(new Date(card.heard ?? 0).getTime()).toBe(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2, 19, 20).getTime());
     const s = shown(card);
     expect(s.right.text).toBe('');
-    expect(s.words.full).toBe('On Saturday.');
+    expect(s.words.full).toBe('14 December.');
     expect(JSON.stringify(s)).toContain('you heard it');
   });
 

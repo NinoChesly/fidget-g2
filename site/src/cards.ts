@@ -70,7 +70,7 @@ export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 
   heardAt.setHours(19, 20, 0, 0);
   const remember: Beat[] = [
     { card: { k: 'catch', kind: 'ask', heard: "When is Leo's birthday?", person: leo, step: 'reading' }, ms: 2000 },
-    { card: { k: 'answer', person: leo, text: 'On Saturday.', source: null, heard: heardAt.toISOString() }, ms: 0 },
+    { card: { k: 'answer', person: leo, text: '14 December.', source: null, heard: heardAt.toISOString() }, ms: 0 },
   ];
 
   // A promise heard in the talk, written down, and when it comes back.
