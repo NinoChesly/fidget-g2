@@ -38,7 +38,7 @@ npx vite --host 127.0.0.1 --port 5318 --strictPort   # in glasses/
 node glasses/e2e/run.mjs --gallery --plugin-port 5318 --automation-port 9943
 ```
 
-`--part <name>` with `--gallery` plays one part of the gallery alone (`?gallery=<name>`): `reads` is the cards of the build "Fidget reads the conversation". The whole gallery may take 15 minutes; a script run, 10.
+`--part <name>` with `--gallery` plays one part of the gallery alone (`?gallery=<name>`): `reads` is the cards of the build "Fidget reads the conversation"; `whose` is "Was that you?" over a draft (for a message, a send, a drop and a change) and on a card of its own (for a message, a drop and going off the record). The whole gallery may take 15 minutes; a script run, 10.
 
 ## What it does
 

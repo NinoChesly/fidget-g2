@@ -569,8 +569,28 @@ function reads(): Step[] {
   ];
 }
 
+/**
+ * "Was that you?": over a message written from a line that did not sound like the wearer, over his draft for a send, a drop and a
+ * change by voice, and on a card of its own for a line in another voice that sounds like his, for a drop and for going off the record.
+ */
+function whose(): Step[] {
+  const LATE = 'Running ten minutes late, sorry!';
+  const draft = (over: Partial<Extract<Card, { k: 'draft' }>> = {}): Card =>
+    ({ k: 'draft', id: 'gallery-whose', person: mia, text: LATE, state: 'waiting', ...over });
+  const own = (heard: string, does: Extract<Card, { k: 'whose' }>['does']): Card => ({ k: 'whose', id: 'gallery-q', heard, does, under: { k: 'dark' } });
+  return [
+    { show: draft() }, { rest: 2000 },
+    ...(['write', 'send', 'drop', 'change'] as const).flatMap((does): Step[] => [{ show: draft({ whose: { id: `gallery-${does}`, does } }) }, { rest: 3500 }]),
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: own("Tell Mia I'm ten minutes late.", 'write') }, { rest: 3500 },
+    { show: own('Scratch that.', 'drop') }, { rest: 3500 },
+    { show: own('Go off the record.', 'stop') }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+  ];
+}
+
 /** Parts of the gallery played alone (?gallery=<name>), to look at one build's cards without the rest. */
-export const GALLERY_PARTS: Record<string, () => Step[]> = { reads };
+export const GALLERY_PARTS: Record<string, () => Step[]> = { reads, whose };
 
 // The tour, from the first phone screen to the dark lens. The phone part can only be walked with the phone's buttons;
 // on the glasses `tour` does every step as a wearer would, by gesture and typed line (the last one overheard, so it is
