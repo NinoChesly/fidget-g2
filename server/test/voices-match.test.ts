@@ -1,7 +1,7 @@
 // Whose voice a line in another voice is: each kept voice heard twice, its clip in two orders among the stock voices, and a name only
 // when both say yes and no other kept voice does. In any doubt, nobody.
 import { describe, expect, it } from 'vitest';
-import { CANDIDATES_MAX, LINE_MIN_BYTES, MATCH_MS, isThem, layout, whoseVoice, type PrintDeps } from '../src/engine/prints';
+import { CANDIDATES_MAX, LINE_MIN_BYTES, MATCH_MS, isThem, layout, trimmed, whoseVoice, type PrintDeps } from '../src/engine/prints';
 import { COHORT } from '../src/engine/cohort';
 
 const SPEECH = 'https://api.elevenlabs.io/v1/speech-to-text';
@@ -81,6 +81,23 @@ describe('reading one answer', () => {
   });
 });
 
+describe('the silence around a line', () => {
+  /** Silence, then a tone of 0.5 s, then silence: 16-bit samples. */
+  function toneIn(before: number, after: number): Uint8Array {
+    const pcm = new Uint8Array((before + 16_000 + after) * 2);
+    const view = new DataView(pcm.buffer);
+    for (let i = 0; i < 16_000; i += 1) view.setInt16((before + i) * 2, Math.round(8000 * Math.sin(i / 5)), true);
+    return pcm;
+  }
+  it('goes before and after, all but a tenth of a second before and less than a fifth after; nothing voiced is cut', () => {
+    const cut = trimmed(toneIn(32_000, 40_000));
+    expect(cut.length).toBeGreaterThanOrEqual(32_000);
+    expect(cut.length).toBeLessThanOrEqual(32_000 + 640 * 15);
+    expect(trimmed(toneIn(0, 0)).length).toBe(32_000);
+    expect(trimmed(new Uint8Array(32_000)).length).toBe(0);
+  });
+});
+
 describe('whose voice a line is', () => {
   it('both orders say yes: that voice; each order is one request with the stock voices beside it', async () => {
     const s = service(() => 'them');
@@ -103,6 +120,12 @@ describe('whose voice a line is', () => {
       const s = service(() => how);
       expect(await whoseVoice(LINE, [{ id: 'leo', clip: pcm(96_000, 5) }], null, deps(s.fetch))).toBeUndefined();
     }
+  });
+
+  it('a line that is all silence cannot be told', async () => {
+    const s = service(() => 'them');
+    expect(await whoseVoice(new Uint8Array(96_000), [{ id: 'leo', clip: pcm(96_000, 5) }], null, deps(s.fetch))).toBeUndefined();
+    expect(s.calls).toEqual([]);
   });
 
   it('with no voices kept, a line long enough is a voice not kept; a short one cannot be told', async () => {

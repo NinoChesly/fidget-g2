@@ -18,6 +18,33 @@ const GAP_SECS = 0.5;
 const TAIL_SECS = 0.2;
 const EDGE_SECS = 0.25;                     // a word this close to a clip's ends still counts as the clip's
 const ENDPOINT = 'https://api.elevenlabs.io/v1/speech-to-text';
+const FRAME_BYTES = 640;                    // 20 ms
+const VOICED = 0.06;                        // a frame is voiced at this share of the loudest frame's level, or more
+const KEEP_BEFORE_BYTES = 5 * FRAME_BYTES;  // sound kept before the first voiced frame
+const KEEP_AFTER_BYTES = 8 * FRAME_BYTES;   // and after the last
+
+/**
+ * The sound without the silence before and after it: a cut line or clip carries the pause around it, and a second of silence after
+ * a line was measured to keep the speech service from putting it on its own voice at all. Nothing voiced is cut.
+ */
+export function trimmed(pcm: Uint8Array): Uint8Array {
+  const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength & ~1);
+  const frames = Math.floor(view.byteLength / FRAME_BYTES);
+  if (frames === 0) return pcm;
+  const levels: number[] = [];
+  for (let f = 0; f < frames; f += 1) {
+    let sum = 0;
+    for (let i = f * FRAME_BYTES; i < (f + 1) * FRAME_BYTES; i += 2) { const x = view.getInt16(i, true); sum += x * x; }
+    levels.push(Math.sqrt(sum / (FRAME_BYTES / 2)));
+  }
+  const loudest = Math.max(...levels);
+  if (loudest === 0) return pcm.subarray(0, 0);
+  const first = levels.findIndex((l) => l >= loudest * VOICED);
+  const last = levels.length - 1 - [...levels].reverse().findIndex((l) => l >= loudest * VOICED);
+  const from = Math.max(0, first * FRAME_BYTES - KEEP_BEFORE_BYTES);
+  const to = Math.min(view.byteLength, (last + 1) * FRAME_BYTES + KEEP_AFTER_BYTES);
+  return pcm.subarray(from, to);
+}
 
 /** A kept voice to match a line against: its id and its clip. */
 export interface Candidate { id: string; clip: Uint8Array }
@@ -129,11 +156,12 @@ async function ask(deps: PrintDeps, clips: Clip[], line: Uint8Array): Promise<bo
  * (a voice not kept); undefined when the line is too short to tell, an answer did not come, or more than one kept voice says yes, so
  * nothing can be said of it.
  */
-export async function whoseVoice(line: Uint8Array, candidates: Candidate[], wearer: Uint8Array | null, deps: PrintDeps): Promise<string | null | undefined> {
+export async function whoseVoice(sound: Uint8Array, candidates: Candidate[], wearer: Uint8Array | null, deps: PrintDeps): Promise<string | null | undefined> {
+  const line = trimmed(sound);
   if (line.length < LINE_MIN_BYTES) return undefined;
-  const kept = candidates.slice(0, CANDIDATES_MAX);
+  const kept = candidates.slice(0, CANDIDATES_MAX).map((c) => ({ id: c.id, clip: trimmed(c.clip) }));
   const heard = await Promise.all(kept.map(async (c) => {
-    const also = [...(wearer === null ? [] : [wearer]), ...kept.filter((k) => k !== c).map((k) => k.clip)];
+    const also = [...(wearer === null ? [] : [trimmed(wearer)]), ...kept.filter((k) => k !== c).map((k) => k.clip)];
     const [a, b] = await Promise.all(orders(c.clip, also).map((clips) => ask(deps, clips, line)));
     return { id: c.id, yes: a === true && b === true, unknown: a === null || b === null };
   }));
