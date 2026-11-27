@@ -39,6 +39,7 @@ The same in the browser and in the simulator. After the tour the phone page says
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
 - `Reply to Mia.` He reads her chat and the talk he has followed, and suggests the reply, with the messages it answers above it. When neither gives the answer, he does not guess: her message comes up, and what you say next becomes the draft to her.
 - `Reply to Jonas.` Jonas asks whether Leo's game night is still on. Fidget looks in Leo's chat on Discord and suggests the answer, with where it came from under it.
+- `When is Leo's birthday?` He answers from a note he kept this week, with "you heard it" and when under it: on the sample inbox he starts with a few sample notes, listed under "What he remembers" on the phone page. `What do I know about Leo?` gives what he has on Leo in brief, and `Tell Mia what I'm getting Leo.` writes her the board game from another note.
 - `Tell Mia when Sophia's train gets in.` He looks in Sophia's messages for the time.
 - `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person. Then tell him to send it in any words (`Go ahead.`, `Yep, off it goes.`), with the same two seconds to stop it as a tap, or take it back in any words (`Nah, leave it.`).
 - `Send it to Anna instead.` With a draft up, he writes the same words to Anna as a new draft for a tap. Nothing is sent by it.

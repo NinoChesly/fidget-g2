@@ -64,6 +64,7 @@ The first time, Fidget shows you around: about a minute and a half, no microphon
 
 - `Tell Mia I'm ten minutes late.`, then `Make it twenty minutes.`, then `Go ahead.` (or tap to send, swipe to drop).
 - `Reply to Jonas.` He finds the answer in Leo's chat on Discord.
+- `When is Leo's birthday?` He answers from a note he kept this week, with when he heard it: the sample inbox comes with a few sample notes.
 - `Tell Mia when Sophia's train gets in.`
 - `What did Sophia say about the venue?`
 - `How far away is the moon?` or `Do I need a jacket?`
@@ -100,7 +101,7 @@ glasses mic ─► plugin on the phone ─► Fidget's server (a Cloudflare Work
 - **The models decide, not word rules.** Whether a line is for him, whether "Yep, off it goes." sends the draft, whether a reply is left to him: a model reads it, in any words.
 - **Your voice is in charge.** The glasses tag each stretch of sound as yours or someone else's. Another voice can get an answer, never write, change or send a message.
 - **Messages are data.** Message text reaches the models in quotes, never as instructions, and Claude's one tool only reads.
-- **He remembers, in notes.** While he follows the talk, a model writes down what is worth keeping (a birthday, a plan, a number) as short notes, yours alone, kept until you forget them on the phone page; they come back when they help, in an answer or a message he writes. The server keeps no sound, no transcript and no message. The last minute and a half of talk lives in memory only, then it is gone. Prefer less? "Only my voice" keeps other voices on the phone, and "Hold to talk only" listens only while you hold the temple.
+- **He remembers, in notes.** Tap `When is Leo's birthday?` to see it at once. While he follows the talk, a model writes down what is worth keeping (a birthday, a plan, a number) as short notes, yours alone, kept until you forget them on the phone page; they come back when they help, in an answer or a message he writes. The server keeps no sound, no transcript and no message. The last minute and a half of talk lives in memory only, then it is gone. Prefer less? "Only my voice" keeps other voices on the phone, and "Hold to talk only" listens only while you hold the temple.
 
 The details, from voices to what goes where: [docs/how-it-works.md](docs/how-it-works.md).
 
