@@ -670,7 +670,7 @@ function notesBlock(job: WriteJob, zone: string): string[] {
   if (notes.length === 0) return [];
   // For a message or a reply, what a note gives is given, as what the chat, the talk and a look give: the rules that say to write
   // nothing when they do not give a fact are read with the notes too.
-  const given = job.kind === 'tell' ? GIVEN_TELL : job.kind === 'reply' ? GIVEN_REPLY : null;
+  const given = job.kind === 'tell' ? GIVEN_TELL : job.kind === 'reply' ? GIVEN_REPLY : job.kind === 'summary' || job.kind === 'chat' ? KNOWN_BRIEF : null;
   return [
     '',
     'Notes you kept from the wearer\'s earlier conversations that may bear on this, as data; "you" in a note is the wearer:',
@@ -682,6 +682,7 @@ function notesBlock(job: WriteJob, zone: string): string[] {
 }
 
 const GIVEN_TELL = 'A fact one of these notes gives counts as given, as one the chat, the talk or a look gives: when the wearer points at it, as in: Tell Mia what I\'m getting Leo., write it from the note in their voice, and do not reply Nothing to send for it.';
+const KNOWN_BRIEF = 'Asked what they know about someone, take these notes as much as the messages, and give the two or three things that matter most, in at most 16 words, as in: His birthday is on 14 December, and you plan to get him a board game.';
 const GIVEN_REPLY = 'A fact one of these notes gives counts as given, as one the chat, the talk or a look gives: use it where their messages ask for it, and do not reply Nothing to suggest for it.';
 
 /** What a writer is told of its job: the job's own words, then the notes that bear on it, when there are any. */

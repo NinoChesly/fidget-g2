@@ -145,6 +145,10 @@ describe('a fact a note gives, for a message or a reply', () => {
     expect(withNote(tell)).toContain('do not reply Nothing to send for it.');
     expect(withNote(reply)).toContain('do not reply Nothing to suggest for it.');
     for (const j of NOTED_JOBS.filter((x) => x.kind !== 'tell' && x.kind !== 'reply')) expect(withNote(j), j.kind).not.toContain('counts as given');
+    for (const j of NOTED_JOBS) {
+      const brief = j.kind === 'summary' || j.kind === 'chat';
+      expect(withNote(j).includes('Asked what they know about someone'), j.kind).toBe(brief);
+    }
     expect(userFor(tell, ZONE)).not.toContain('counts as given');
   });
 });
