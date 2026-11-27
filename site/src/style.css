@@ -829,7 +829,7 @@ html[data-film='off'] .film-frame {
   }
 }
 
-/* On a wide screen with motion (the page sets .held): one lens view is held on the right while the five statements pass
+/* On a wide screen with motion (the page sets .held): one lens view is held on the right while the six statements pass
    on the left, and it plays the card of the statement nearest the reading line. Without it, each statement keeps its
    own card, as above. */
 html.held .does {

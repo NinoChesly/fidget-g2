@@ -35,6 +35,19 @@ describe("the site's lens cards", () => {
     expect(shown(card).title.text).toContain('Mia');
   });
 
+  it('answers from a note of two evenings ago, with when he heard it under it and no network', () => {
+    const card = last(cards.remember);
+    expect(card.k).toBe('answer');
+    if (card.k !== 'answer') return;
+    expect(card.text).toBe('On Saturday.');
+    expect(card.source).toBeNull();
+    expect(new Date(card.heard ?? 0).getTime()).toBe(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2, 19, 20).getTime());
+    const s = shown(card);
+    expect(s.right.text).toBe('');
+    expect(s.words.full).toBe('On Saturday.');
+    expect(JSON.stringify(s)).toContain('you heard it');
+  });
+
   it("answers where Jonas said to meet from his own Telegram message, as the sample inbox has it", () => {
     const card = last(cards.find);
     expect(card.k).toBe('answer');

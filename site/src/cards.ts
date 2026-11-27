@@ -16,7 +16,7 @@ const MIN = 60_000;
 const REST = 4200;   // a whole card stays this long in the hero's loop
 const DARK = 1400;   // and the lens is dark this long before the next
 
-export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 'promise' | 'send', Beat[]> & { loop: Beat[] } {
+export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 'remember' | 'promise' | 'send', Beat[]> & { loop: Beat[] } {
   const ago = (minutes: number) => new Date(now.getTime() - minutes * MIN).toISOString();
   const theirs = (from: string, minutes: number, text: string): Bubble => ({ from, mine: false, at: ago(minutes), text });
 
@@ -63,6 +63,16 @@ export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 
     { card: { k: 'answer', person: jonas, text: 'By the station clock, at 17:40.', source }, ms: 0 },
   ];
 
+  // Something said at a table two evenings ago, kept as a note: asked now, he answers from it and says when he heard it.
+  const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'site-leo', others: 0 };
+  const heardAt = new Date(now);
+  heardAt.setDate(heardAt.getDate() - 2);
+  heardAt.setHours(19, 20, 0, 0);
+  const remember: Beat[] = [
+    { card: { k: 'catch', kind: 'ask', heard: "When is Leo's birthday?", person: leo, step: 'reading' }, ms: 2000 },
+    { card: { k: 'answer', person: leo, text: 'On Saturday.', source: null, heard: heardAt.toISOString() }, ms: 0 },
+  ];
+
   // A promise heard in the talk, written down, and when it comes back.
   const SAID = "I'll send you the photos tonight.";
   const PHOTOS = 'Send the photos tonight.';
@@ -86,5 +96,5 @@ export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 
   const rest = (beats: Beat[]): Beat[] => [...beats.slice(0, -1), { ...beats[beats.length - 1], ms: REST }, { card: { k: 'dark' }, ms: DARK }];
   const loop = [...rest(moon), ...rest(ready), ...rest(promise)];
 
-  return { hero: moon, loop, moon, ready, find, promise, send };
+  return { hero: moon, loop, moon, ready, find, remember, promise, send };
 }

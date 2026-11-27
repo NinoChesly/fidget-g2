@@ -1,5 +1,5 @@
 // The page's rooms as they are laid out: one lens in the hero, the film played from the hero and from its own frame, the
-// held lens beside the five statements, Fidget's own start in the close, and only the owner's media the page uses.
+// held lens beside the six statements, Fidget's own start in the close, and only the owner's media the page uses.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -57,9 +57,9 @@ describe('what he does', () => {
   const now = pageNow(new Date('2026-11-27T09:00:00'));
   const cards = cardsAt(now);
 
-  it('has five statements, each naming its card, and one held lens beside them', () => {
+  it('has six statements, each naming its card, and one held lens beside them', () => {
     const bands = [...doc.querySelectorAll('.says .band[data-card]')];
-    expect(bands.map((b) => b.getAttribute('data-card'))).toEqual(['moon', 'ready', 'find', 'promise', 'send']);
+    expect(bands.map((b) => b.getAttribute('data-card'))).toEqual(['moon', 'ready', 'find', 'remember', 'promise', 'send']);
     for (const b of bands) {
       const name = b.getAttribute('data-card') ?? '';
       expect(Object.hasOwn(cards, name)).toBe(true);
