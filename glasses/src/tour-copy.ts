@@ -108,7 +108,6 @@ export const CORNER = {
 export const PROMPT = {
   title: 'Say it',
   holdTitle: 'Hold and say it',
-  hint: 'no mic? your phone can say it',
   waiting: 'tap: start here',
   temple: 'tap your temple',
   home: 'Fidget',

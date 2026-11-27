@@ -268,7 +268,7 @@ export function createTour(host: TourHost): Tour {
   const card = (title: string, words: string, hint: string, more: Partial<Extract<Card, { k: 'tour' }>> = {}): Extract<Card, { k: 'tour' }> =>
     ({ k: 'tour', title, titleLevel: 2, words, wordsLevel: 2, hint, ...more });
   const blank = (hint = '') => card('', '', hint);
-  const prompt = (words: string, whispers = false) => card(host.listen() === 'hold' ? PROMPT.holdTitle : PROMPT.title, words, PROMPT.hint, whispers ? { whispers: true } : {});
+  const prompt = (words: string, whispers = false) => card(host.listen() === 'hold' ? PROMPT.holdTitle : PROMPT.title, words, '', whispers ? { whispers: true } : {});
   const promptFor = (step: LensStep) => (step === 'G5' ? prompt(FOR_ME.G5) : step === 'G9' ? prompt(FOR_ME.G9) : prompt(FOR_ME.G12, host.listen() === 'always'));
   const boxFor = (step: LensStep): Two => (step === 'G5' ? CORNER.tell[host.listen()] : step === 'G9' ? CORNER.ask : CORNER.anything[host.listen()]);
 

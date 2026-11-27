@@ -1902,7 +1902,7 @@ describe('the tour on the lens', () => {
   const make = (r: ReturnType<typeof recorder>, notes?: LaneNotes) => createRenderer(r.bridge, art, measure, { yard, boxes, ...(notes ? { notes } : {}) });
   const prompt = (over: Partial<Screen> = {}) => screen({
     title: { text: 'Say it', level: 2, mark: null, markLevel: 4 }, right: { text: '', level: 0 },
-    words: { text: "Tell Mia I'm ten minutes late.", full: "Tell Mia I'm ten minutes late.", level: 2, pace: 0 }, hint: 'no mic? your phone can say it', ...over,
+    words: { text: "Tell Mia I'm ten minutes late.", full: "Tell Mia I'm ten minutes late.", level: 2, pace: 0 }, hint: '', ...over,
   });
   const order = (r: ReturnType<typeof recorder>) => r.calls.map((c) => (c.c === 'page' ? 'page' : c.name));
   const YARD_BOX = { id: 23, name: 'yard', x: 288, y: 144, w: 288, h: 144, z: 0 };
@@ -1961,7 +1961,7 @@ describe('the tour on the lens', () => {
     const r = recorder();
     const lens = make(r);
     lens.tour(look());
-    await lens.show(prompt());
+    await lens.show(prompt({ hint: 'tap your temple' }));
     r.clear();
     await lens.show(DARK);
     expect(r.pages()).toEqual([]);

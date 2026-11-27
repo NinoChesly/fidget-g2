@@ -45,8 +45,8 @@ function screen(card: Card): Screen {
 
 describe('the copy, one case per row', () => {
   const cases: [string, Card, Row][] = [
-    ['the tour\'s prompt', { k: 'tour', title: 'Say it', titleLevel: 2, words: "Tell Mia I'm ten minutes late.", wordsLevel: 2, hint: 'no mic? your phone can say it' },
-      row({ title: ['Say it', 2], mark: null, markLevel: 4, words: ["Tell Mia I'm ten minutes late.", 2], hint: 'no mic? your phone can say it', pose: 'idle' })],
+    ['the tour\'s prompt', { k: 'tour', title: 'Say it', titleLevel: 2, words: "Tell Mia I'm ten minutes late.", wordsLevel: 2, hint: '' },
+      row({ title: ['Say it', 2], mark: null, markLevel: 4, words: ["Tell Mia I'm ten minutes late.", 2], hint: '', pose: 'idle' })],
     ['the tour\'s hint alone', { k: 'tour', title: '', titleLevel: 2, words: '', wordsLevel: 2, hint: 'tap your temple' },
       row({ title: ['', 2], mark: null, markLevel: 4, words: ['', 0], hint: 'tap your temple', pose: 'idle' })],
     ['catch, tell', { k: 'catch', kind: 'tell', heard: "Tell Mia I'm ten minutes late.", person: mia, step: null },

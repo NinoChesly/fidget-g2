@@ -161,7 +161,7 @@ async function flush(): Promise<void> {
 }
 
 const tourCard = (over: Partial<Extract<Card, { k: 'tour' }>>): Card => ({ k: 'tour', title: '', titleLevel: 2, words: '', wordsLevel: 2, hint: '', ...over });
-const prompt = (words: string, more: Partial<Extract<Card, { k: 'tour' }>> = {}) => tourCard({ title: PROMPT.title, words, hint: PROMPT.hint, ...more });
+const prompt = (words: string, more: Partial<Extract<Card, { k: 'tour' }>> = {}) => tourCard({ title: PROMPT.title, words, hint: '', ...more });
 
 /** A fresh first open, walked on the phone to P5 and on into G2. */
 async function glasses(opts: Parameters<typeof world>[0] = {}): Promise<W> {

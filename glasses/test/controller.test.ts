@@ -652,7 +652,7 @@ describe('only a tap or send it on a settled waiting draft sends', () => {
       h.c.link(false);
       h.clock.advance(3000);
     })],
-    ['tour', after((h) => h.c.put({ k: 'tour', title: 'Say it', titleLevel: 2, words: 'How far away is the moon?', wordsLevel: 2, hint: 'no mic? your phone can say it', whispers: true }))],
+    ['tour', after((h) => h.c.put({ k: 'tour', title: 'Say it', titleLevel: 2, words: 'How far away is the moon?', wordsLevel: 2, hint: '', whispers: true }))],
   ];
 
   // The settled waiting drafts with the id d1, on which a tap or send it starts the window.
@@ -3407,7 +3407,7 @@ describe('a whisper', () => {
 
 describe('the tour', () => {
   const KEY = 'ck_live_0123456789abcdef';
-  const PROMPT: Card = { k: 'tour', title: 'Say it', titleLevel: 2, words: "Tell Mia I'm ten minutes late.", wordsLevel: 2, hint: 'no mic? your phone can say it' };
+  const PROMPT: Card = { k: 'tour', title: 'Say it', titleLevel: 2, words: "Tell Mia I'm ten minutes late.", wordsLevel: 2, hint: '' };
   const OPEN: Card = { ...PROMPT, words: 'How far away is the moon?', whispers: true };
   const WHISPER: ServerEvent = { t: 'whisper', asked: 'How far away is the moon?' };
 
