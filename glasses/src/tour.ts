@@ -137,6 +137,7 @@ export function createTour(host: TourHost): Tour {
   let box: SayBox | null = null;
   let yard: YardFrame | null = null;
   let beats: (() => void)[] = [];
+  let moves: (() => void)[] = [];   // his frames still to come: a motion of his own, which the next one he starts ends
   const held = new Map<string, Extract<ServerEvent, { t: 'incoming' }>>();   // new messages that came outside G7, newest per chat
   let lastIncoming: Extract<ServerEvent, { t: 'incoming' }> | null = null;
   let drops = 0;                 // G6: drafts swiped away
@@ -220,18 +221,25 @@ export function createTour(host: TourHost): Tour {
   function clear(): void {
     for (const cancel of beats) cancel();
     beats = [];
+    still();
+  }
+
+  /** The frames of the motion under way that have not been shown yet are never shown. */
+  function still(): void {
+    for (const cancel of moves) cancel();
+    moves = [];
   }
 
   /** His frames one after another from `from` ms; returns when the last one is done. */
   function frames(list: readonly (YardFrame | null)[], ms: number, from = 0): number {
-    list.forEach((f, i) => at(from + i * ms, () => stand(f)));
+    list.forEach((f, i) => moves.push(clock.after(from + i * ms, () => stand(f))));
     return from + list.length * ms;
   }
 
   /** A motion that draws the eye: three passes at most, then he rests on `rest`. */
   function passes(list: readonly (YardFrame | null)[], ms: number, from: number, rest: YardFrame | null): number {
     const end = frames(twice(list), ms, from);
-    at(end, () => stand(rest));
+    moves.push(clock.after(end, () => stand(rest)));
     return end;
   }
 
@@ -427,8 +435,12 @@ export function createTour(host: TourHost): Tour {
     frames([...F.hears.slice(1), F.hears[1]], HEAR_MS, HEAR_MS);
   }
 
-  /** He hops to the point spot and points at the hint line: three passes, then he holds his point. */
+  /**
+   * He hops to the point spot and points at the hint line: three passes, then he holds his point. Whatever he was playing
+   * (G6 and G8b's reading while the draft is typed) ends here, so he never stands at home between the hops.
+   */
   function point(): void {
+    still();
     const end = frames(F.hopOut, BOUND_MS);
     passes(F.point, POINT_MS, end, F.point[0]);
   }
