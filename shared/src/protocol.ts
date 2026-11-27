@@ -27,6 +27,8 @@ export type ClientMessage =
   // starts and held in its memory only, for the check of whose voice a line is in. With no sound, the session forgets it.
   | { t: 'clip'; pcm?: string }
   | { t: 'mine'; id: string; yes: boolean }        // the wearer's answer to `whose`: a tap (yes), a swipe or its time running out (no)
+  // the lens shows that question now: under its draft, or on a card of its own once a tap on the dark lens brought it up
+  | { t: 'asked'; id: string }
   | { t: 'ping' };                                 // the link is alive: the server answers with pong
 
 /** What only the wearer may cause, as the lens names it: write, change, send or drop a message, or stop the listening. */
@@ -324,6 +326,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (f.pcm === undefined) return { t: 'clip' };
       const pcm = clipOf(f.pcm);
       return pcm === null ? null : { t: 'clip', pcm };
+    }
+    case 'asked': {
+      const id = stringOf(f.id, 1, 64);
+      return id === null ? null : { t: 'asked', id };
     }
     case 'mine': {
       const id = stringOf(f.id, 1, 64);

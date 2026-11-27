@@ -109,11 +109,12 @@ const SCRIPT_PLAYS = 'A script is playing, so Fidget uses the sample inbox, what
 // Your voice: teaching Fidget the wearer's voice, so the lens asks when a line does not sound like him.
 /** What the host gives the page for teaching his voice; note: the line under the button, where the host words it its own way. */
 export interface VoiceBlock { teach(): void; stop(): void; forget(): void; note?: string }
-const VOICE_LEAD = 'Teach Fidget your voice. When a line that would write, send, change or drop a message does not sound like you, the lens asks: Was that you?';
+const VOICE_LEAD = 'Teach Fidget your voice. When a line that would write, send, change or drop a message does not sound like you, the draft asks: Was that you?';
 const VOICE_NOTE = 'About eight seconds of reading out loud, with your glasses on.';
 const VOICE_READ = 'The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.';
 const VOICE_KEPT = 'He knows your voice.';
-const VOICE_KEPT_NOTE = 'When a line does not sound like you, the lens asks: Was that you? A tap says yes. A voice like yours can still pass.';
+const VOICE_KEPT_NOTE = 'When a line does not sound like you, the draft asks: Was that you? A tap says yes. A voice like yours can still pass.';
+const VOICE_HELD = 'A line that sounds like you but was not taken as yours lights nothing. Tap the dark lens within 15 seconds and he asks about it.';
 const VOICE_MEMORY = 'This phone would not keep it, so he forgets it when Fidget closes.';
 const VOICE_QUIET = 'I heard too little. Is he listening? Try again somewhere quiet.';
 const VOICE_KEEPS = [
@@ -482,6 +483,7 @@ export function mountPhone(
   const voiceLead = el('p', { class: 'fp-lead' }, VOICE_LEAD);
   const voiceRead = el('p', { class: 'fp-read' }, VOICE_READ);
   const voiceHeard = el('p', { class: 'fp-note', 'aria-live': 'polite' });
+  const voiceHeld = el('p', { class: 'fp-note' }, VOICE_HELD);
   const voiceNote = el('p', { class: 'fp-note' }, voiceBlock?.note ?? VOICE_NOTE);
   const teachButton = el('button', { class: 'fp-button fp-primary', type: 'button' }, 'Teach him my voice');
   const stopButton = el('button', { class: 'fp-button', type: 'button' }, 'Stop');
@@ -493,7 +495,7 @@ export function mountPhone(
     'section',
     { class: 'fp-section', 'data-section': 'voice' },
     el('h2', {}, 'Your voice'),
-    voiceLead, voiceRead, voiceHeard, teachButton, stopButton, forgetButton, voiceNote,
+    voiceLead, voiceRead, voiceHeard, voiceHeld, teachButton, stopButton, forgetButton, voiceNote,
   );
   const voiceKeeps = VOICE_KEEPS.map((line) => el('li', { hidden: '' }, line));
   function showVoice(view: VoiceView): void {
@@ -510,6 +512,7 @@ export function mountPhone(
     forgetButton.hidden = !knows;
     voiceNote.textContent = view.state === 'memory' ? VOICE_MEMORY : voiceBlock?.note ?? VOICE_NOTE;
     voiceNote.hidden = learning || view.state === 'kept';
+    voiceHeld.hidden = !knows;
     for (const li of voiceKeeps) li.hidden = !knows;
   }
   showVoice({ state: 'none', heard: 0 });

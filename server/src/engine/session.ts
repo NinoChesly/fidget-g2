@@ -100,8 +100,10 @@ export const SESSION_LIFE_MS = 2 * 3_600_000;
 export const PRESS_GAP_MS = 2_000;
 // A send, a drop, a change or a stop by voice waits this long after its line ended, at most, for the check of whose voice it is in.
 export const DOUBT_WAIT_MS = 2_500;
-// "Was that you?" waits this long for the wearer's tap; then it is a no. The lens answers no for itself a little sooner.
+// "Was that you?", once the lens shows it, waits this long for the wearer's tap; then it is a no. The lens answers no a little sooner.
 export const WHOSE_MS = 8_000;
+// Until then the lens holds it unseen: a tap on the dark lens within 15 s brings it up. The server waits a second more.
+export const WHOSE_HELD_MS = 16_000;
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 /**
@@ -130,10 +132,11 @@ interface Suggesting { turn: Turn; person: InboxPerson; text: string; message: I
 /** The check of whose voice a line of the wearer's is in, started when the line ended (at): whether it sounds like him, or null. */
 interface Check { sounds: Promise<Sounds | null>; at: number; heard: string }
 /**
- * "Was that you?", open on the lens: by its id, for the line it is about (null for a draft already written), the draft it is about, if
- * any, and what the line would do. answer: the wearer's tap (yes), or a swipe, its time or anything that takes it off the lens (no).
+ * "Was that you?", open: by its id, for the line it is about (null for a draft already written), the draft it is about, if any, and
+ * what the line would do. held: the lens has not shown it yet; it keeps nothing waiting until it does (shown). answer: the wearer's
+ * tap (yes), or a swipe, its time or anything that takes it off the lens (no).
  */
-interface Question { id: string; turn: Turn | null; draft: string | null; does: Does; answer: (yes: boolean) => void }
+interface Question { id: string; turn: Turn | null; draft: string | null; does: Does; held: boolean; shown: () => void; answer: (yes: boolean) => void }
 type Said = { talk: TalkLine[]; lastSelf: number | null; all: TalkLine[] };
 
 /** The bytes a base64 string holds. */
@@ -359,6 +362,9 @@ export class Session {
         return this.nudge(m.id);
       case 'mine':
         if (this.question?.id === m.id) this.question.answer(m.yes);
+        return;
+      case 'asked':
+        if (this.question?.id === m.id) this.question.shown();
         return;
       case 'people':
         this.picked = m.picked;
@@ -617,7 +623,7 @@ export class Session {
     const unasked = pledge ? this.suggestion : null;
     const working = (t: Turn | null) => t !== null && t !== but && t !== unasked?.turn && !t.quiet && this.tookOver.has(t);
     return [...this.running].some(working) || Object.values(this.stretches).some((x) => working(x.pending))
-      || (this.draft !== null && !(unasked !== null && this.arrivalWaits() !== null)) || this.sending > 0 || this.question !== null;
+      || (this.draft !== null && !(unasked !== null && this.arrivalWaits() !== null)) || this.sending > 0 || this.asking();
   }
 
   /**
@@ -1240,15 +1246,24 @@ export class Session {
   }
 
   /**
-   * "Was that you?" on the lens. A newer question answers the one open "no"; WHOSE_MS without an answer is a no. While it is open,
-   * no whisper starts and no new message takes the lens.
+   * "Was that you?", for the lens. It never lights the lens by itself: the lens shows it under the draft it is about when that draft
+   * is up, and otherwise holds it unseen until a tap on the dark lens. Until the lens says it shows it, it keeps nothing waiting, and
+   * WHOSE_HELD_MS is a no; once shown, no whisper starts and no new message takes the lens, and WHOSE_MS without an answer is a no. A
+   * newer question answers the one open "no".
    */
   private ask(turn: Turn | null, does: Does, heard: string, draft: string | null): Promise<boolean> {
     this.question?.answer(false);
     const id = this.deps.newId();
     return new Promise<boolean>((resolve) => {
+      let timer = this.timer(() => q.answer(false), WHOSE_HELD_MS);
       const q: Question = {
-        id, turn, draft, does,
+        id, turn, draft, does, held: true,
+        shown: () => {
+          if (this.question !== q || !q.held) return;
+          q.held = false;
+          this.untimer(timer);
+          timer = this.timer(() => q.answer(false), WHOSE_MS);
+        },
         answer: (yes) => {
           if (this.question !== q) return;
           this.question = null;
@@ -1257,10 +1272,20 @@ export class Session {
           this.calm();
         },
       };
-      const timer = this.timer(() => q.answer(false), WHOSE_MS);
       this.question = q;
       this.emit({ t: 'whose', id, heard, does, ...(draft !== null ? { draft } : {}) });
     });
+  }
+
+  /** A question is up on the lens. One the lens only holds keeps nothing waiting. */
+  private asking(): boolean {
+    return this.question !== null && !this.question.held;
+  }
+
+  /** The lines being worked on, but the one whose question the lens only holds: it keeps nothing waiting. */
+  private working(): Turn[] {
+    const held = this.question?.held === true ? this.question.turn : null;
+    return [...this.running].filter((t) => t !== held);
   }
 
   /**
@@ -1339,7 +1364,7 @@ export class Session {
     const theirs = this.stretches.other.pending;
     const voiced = this.sentByVoice !== null && this.sentByVoice.id === d.id && now - this.sentByVoice.at < SENDIT_HOLD_MS;
     if (now < d.at + readMs([d.text]) + LENS_SLACK_MS || voiced || this.holding || this.holdTail !== null || this.stretches.self.pending !== null
-      || (theirs !== null && this.tookOver.has(theirs)) || this.running.size > 0 || this.sending > 0 || this.offRecord) return;
+      || (theirs !== null && this.tookOver.has(theirs)) || this.working().length > 0 || this.sending > 0 || this.offRecord) return;
     const named = d.shown.wrote ?? [];
     const more = [...this.arrivals.values()].filter((a) => a.person.chat !== d.person.chat && !named.some((p) => p.chat === a.person.chat));
     if (more.length === 0) return;
@@ -1490,7 +1515,7 @@ export class Session {
     const a = this.away.at(-1);
     if (!a || this.closed || this.stopped || this.offRecord) return;
     if (a.by !== null && !this.dead.has(a.by)) return;
-    if (this.draft !== null || this.sending > 0 || this.holding || this.holdTail !== null || this.stretches.self.pending !== null || this.running.size > 0) return;
+    if (this.draft !== null || this.sending > 0 || this.holding || this.holdTail !== null || this.stretches.self.pending !== null || this.working().length > 0) return;
     const s = this.shown;
     const left = Math.max(this.restUntil, s ? s.at + s.ms : 0) - this.deps.now().getTime();
     if (left > 0) {
@@ -1667,10 +1692,10 @@ export class Session {
     // or the talk around the wearer would keep every new message waiting. With `but`, the reply he suggests, still written or
     // waiting, does not count.
     const theirs = this.stretches.other.pending;
-    const running = [...this.running].some((t) => t !== but?.turn);
+    const running = this.working().some((t) => t !== but?.turn);
     const draft = this.draft !== null && !(but !== null && but.id !== null && this.draft.id === but.id);
     return this.holding || this.holdTail !== null || this.stretches.self.pending !== null || (theirs !== null && this.tookOver.has(theirs))
-      || running || draft || this.sending > 0 || this.offRecord || this.question !== null;
+      || running || draft || this.sending > 0 || this.offRecord || this.asking();
   }
 
   /**

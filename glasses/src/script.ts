@@ -571,7 +571,8 @@ function reads(): Step[] {
 
 /**
  * "Was that you?": over a message written from a line that did not sound like the wearer, over his draft for a send, a drop and a
- * change by voice, and on a card of its own for a line in another voice that sounds like his, for a drop and for going off the record.
+ * change by voice, and on a card of its own, as a tap on the dark lens brings it up, for a line in another voice that sounds like his,
+ * for a drop and for going off the record.
  */
 function whose(): Step[] {
   const LATE = 'Running ten minutes late, sorry!';
@@ -583,7 +584,9 @@ function whose(): Step[] {
     ...(['write', 'send', 'drop', 'change'] as const).flatMap((does): Step[] => [{ show: draft({ whose: { id: `gallery-${does}`, does } }) }, { rest: 3500 }]),
     { show: { k: 'dark' } }, { rest: 1500 },
     { show: own("Tell Mia I'm ten minutes late.", 'write') }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
     { show: own('Scratch that.', 'drop') }, { rest: 3500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
     { show: own('Go off the record.', 'stop') }, { rest: 3500 },
     { show: { k: 'dark' } }, { rest: 1500 },
   ];

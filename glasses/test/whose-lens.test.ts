@@ -1,8 +1,9 @@
-// "Was that you?" on the lens: over the draft it is about, or on a card of its own. Only a tap says yes; a swipe, its time, or a card
-// that takes it off the lens says no; and a draft it is asked about is never sent while it is up.
+// "Was that you?" on the lens: over the draft it is about when it is up, or held unseen until a tap on the dark lens brings it up.
+// Only a tap says yes; a swipe, its time, or a card that takes it off the lens says no; and a draft it is asked about is never sent
+// while it is up.
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, Person, ServerEvent } from '@fidget/shared';
-import { createController, WHOSE_LENS_MS, WINDOW_MS } from '../src/controller';
+import { createController, WHOSE_HOLD_MS, WHOSE_LENS_MS, WINDOW_MS } from '../src/controller';
 import { pretextMeasure } from '../src/renderer';
 import { screenFor } from '../src/screens';
 import type { Card } from '../src/types';
@@ -161,56 +162,125 @@ describe('over a draft that waits, for a send, a drop or a change by voice', () 
   });
 });
 
-describe('on a card of its own', () => {
-  it('the line heard, what only he may do, and a tap or a swipe; then the card it covered comes back', async () => {
+describe('a question with no draft to stand under: held unseen, brought up by a tap on the dark lens', () => {
+  const OWN: Extract<ServerEvent, { t: 'whose' }> = { t: 'whose', id: 'q1', heard: "Tell Mia I'm ten minutes late.", does: 'write' };
+
+  it('lights nothing by itself; a tap on the dark lens brings the card up, tells the server, and a tap there says yes', async () => {
+    const l = await lens();
+    l.c.event(OWN);
+    expect(l.c.card()).toEqual({ k: 'dark' });
+    expect(l.written.filter((m) => m.t === 'asked' || m.t === 'mine')).toEqual([]);
+    l.clock.advance(WHOSE_HOLD_MS - 1);
+    l.c.input({ t: 'tap' });
+    expect(l.c.card()).toMatchObject({ k: 'whose', id: 'q1', does: 'write' });
+    expect(l.written.filter((m) => m.t === 'asked')).toEqual([{ t: 'asked', id: 'q1' }]);
+    expect(l.written.filter((m) => m.t === 'now')).toEqual([]);
+    l.c.input({ t: 'tap' });
+    expect(l.mines()).toEqual([{ t: 'mine', id: 'q1', yes: true }]);
+    expect(l.c.card()).toEqual({ k: 'dark' });
+  });
+
+  it('the card as built: the line heard, what only he may do, the hint, Fidget listening', async () => {
     for (const [does, under] of [['write', 'I only write for you.'], ['stop', 'I only stop listening for you.'], ['drop', 'I only drop it for you.']] as const) {
       const l = await lens();
-      l.c.event({ t: 'answer', text: 'By the station clock.', person: null, source: null });
-      const before = l.c.card();
-      l.c.event({ t: 'whose', id: 'q1', heard: 'Go off the record.', does });
+      l.c.event({ ...OWN, heard: 'Go off the record.', does });
+      l.c.input({ t: 'tap' });
       const s = screenFor(l.c.card(), AT);
       expect(s.title.text, does).toBe('Was that you?');
       expect(s.words.text, does).toBe('Go off the record.');
-      expect(s.under.text, does).toBe(`└  ${under}`);
-      expect(s.hint, does).toBe('tap: yes  ·  swipe: no');
+      expect(s.under.text, does).toBe(`\u2514  ${under}`);
+      expect(s.hint, does).toBe('tap: yes  \u00b7  swipe: no');
       expect(s.fidget?.pose, does).toBe('hears');
-      l.c.input({ t: 'tap' });
-      expect(l.mines(), does).toEqual([{ t: 'mine', id: 'q1', yes: true }]);
-      expect(l.c.card(), does).toEqual(before);
     }
   });
 
-  it(`a swipe or ${WHOSE_LENS_MS / 1000} s says no, and a dark lens goes dark again`, async () => {
+  it(`with no tap in ${WHOSE_HOLD_MS / 1000} s it is a no nobody saw, and a tap after it asks who is waiting, as on any dark lens`, async () => {
     const l = await lens();
-    l.c.event({ t: 'whose', id: 'q1', heard: "Tell Mia I'm ten minutes late.", does: 'write' });
-    l.c.input({ t: 'down' });
+    l.c.event(OWN);
+    l.clock.advance(WHOSE_HOLD_MS);
     expect(l.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);
-    expect(l.c.card()).toEqual({ k: 'dark' });
-    l.c.event({ t: 'whose', id: 'q2', heard: "Tell Mia I'm ten minutes late.", does: 'write' });
-    l.clock.advance(WHOSE_LENS_MS);
-    expect(l.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }, { t: 'mine', id: 'q2', yes: false }]);
-    expect(l.c.card()).toEqual({ k: 'dark' });
+    l.c.input({ t: 'tap' });
+    expect(l.c.card()).toMatchObject({ k: 'home' });
+    expect(l.written.filter((m) => m.t === 'now')).toHaveLength(1);
+    expect(l.written.filter((m) => m.t === 'asked')).toEqual([]);
   });
 
-  it('a question about a draft that is not up asks on a card of its own', async () => {
+  it('once up, a swipe or its time says no', async () => {
+    const swipe = await lens();
+    swipe.c.event(OWN);
+    swipe.c.input({ t: 'tap' });
+    swipe.c.input({ t: 'down' });
+    expect(swipe.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);
+    expect(swipe.c.card()).toEqual({ k: 'dark' });
+    const time = await lens();
+    time.c.event(OWN);
+    time.c.input({ t: 'tap' });
+    time.clock.advance(WHOSE_LENS_MS);
+    expect(time.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);
+    expect(time.c.card()).toEqual({ k: 'dark' });
+  });
+
+  it('a whisper or a new message that takes the lens meanwhile takes its place: a no, and the next tap is any tap', async () => {
+    const w = await lens();
+    w.c.event(OWN);
+    w.c.event({ t: 'whisper', asked: 'How far away is the moon?' });
+    expect(w.c.card()).toMatchObject({ k: 'whisper' });
+    expect(w.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);
+    const m = await lens();
+    m.c.event(OWN);
+    m.c.event({ t: 'incoming', person: mia, message: { from: 'Mia Korhonen', mine: false, at: '2026-11-24T16:00:10Z', text: 'Where are you?' }, gist: null });
+    expect(m.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);
+    m.c.input({ t: 'tap' });
+    expect(m.written.filter((x) => x.t === 'asked')).toEqual([]);
+  });
+
+  it('a tap on the dark lens with nothing held asks who is waiting, as it always has', async () => {
     const l = await lens();
-    l.c.event({ t: 'whose', id: 'q1', heard: "Tell Mia I'm ten minutes late.", does: 'write', draft: 'd9' });
+    l.c.input({ t: 'tap' });
+    expect(l.c.card()).toMatchObject({ k: 'home' });
+    expect(l.written.filter((m) => m.t === 'now')).toHaveLength(1);
+  });
+
+  it('a newer question takes the place of the one held', async () => {
+    const l = await lens();
+    l.c.event(OWN);
+    l.c.event({ ...OWN, id: 'q2', heard: 'Go off the record.', does: 'stop' });
+    expect(l.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);
+    l.c.input({ t: 'tap' });
+    expect(l.c.card()).toMatchObject({ k: 'whose', id: 'q2', does: 'stop' });
+  });
+
+  it('a question about a draft that is not up is held as well', async () => {
+    const l = await lens();
+    l.c.event({ ...OWN, draft: 'd9' });
+    expect(l.c.card()).toEqual({ k: 'dark' });
+    l.c.input({ t: 'tap' });
     expect(l.c.card()).toMatchObject({ k: 'whose', id: 'q1' });
   });
 
-  it('where it cannot show it is answered no at once: under a held finger, while a send is out, while the lens is not the app\'s', async () => {
-    const held = await lens();
-    held.c.input({ t: 'hold', on: true });
-    held.c.event({ t: 'whose', id: 'q1', heard: 'Send it.', does: 'send' });
-    expect(held.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);
-    const busy = await lens({ free: false });
-    busy.c.event({ t: 'whose', id: 'q1', heard: 'Send it.', does: 'send' });
-    expect(busy.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);
-    const sending = await lens();
-    draftUp(sending);
-    sending.c.input({ t: 'tap' });
-    sending.clock.advance(WINDOW_MS);
-    sending.c.event({ t: 'whose', id: 'q1', heard: 'Send it.', does: 'send', draft: 'd1' });
-    expect(sending.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);
+  it('under a held finger it is not brought up: the tap is the hold\'s, and the question waits its time', async () => {
+    const l = await lens();
+    l.c.event(OWN);
+    l.c.input({ t: 'hold', on: true });
+    expect(l.mines()).toEqual([{ t: 'mine', id: 'q1', yes: false }]);   // the hold's catch lit the lens
+  });
+});
+
+describe('over a draft that is up, the server is told at once', () => {
+  it('the draft asks, and the lens says it shows the question', async () => {
+    const l = await lens();
+    draftUp(l);
+    l.c.event(ask('write', 'd1'));
+    expect(l.written.filter((m) => m.t === 'asked')).toEqual([{ t: 'asked', id: 'q1' }]);
+  });
+
+  it('while a send is out the question is held, not put on the draft', async () => {
+    const l = await lens();
+    draftUp(l);
+    l.c.input({ t: 'tap' });
+    l.clock.advance(WINDOW_MS);
+    l.c.event({ t: 'whose', id: 'q1', heard: 'Send it.', does: 'send', draft: 'd1' });
+    expect(l.c.card()).toMatchObject({ k: 'draft', state: 'sending' });
+    expect(l.c.card()).not.toHaveProperty('whose');
   });
 });

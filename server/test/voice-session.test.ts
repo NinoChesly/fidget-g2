@@ -2,12 +2,15 @@
 // taught, or no answer from the check, every line does what it does without it.
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@fidget/shared';
-import { DOUBT_WAIT_MS, Session, WHOSE_MS, type SessionDeps } from '../src/engine/session';
+import { DOUBT_WAIT_MS, Session, WHOSE_HELD_MS, WHOSE_MS, type SessionDeps } from '../src/engine/session';
 import { CHECK_MS } from '../src/engine/voice';
 import type { SocketLike } from '../src/stt/scribe';
 import { NOW, fakeAnthropic, fakeClock, flush, jevFetch, recorder, recordingInbox, type JevScript, type RecordingInbox } from './fakes';
 
 const HELLO = JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: [], arrived: true });
+const HELLO_ALL = JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: 'all', arrived: true });
+// Anna writes 8 s after the session is ready.
+const NEWS = { chat: 's_anna', text: 'Are we still on for six?', afterMs: 8_000 };
 const SPEECH = 'https://api.elevenlabs.io/v1/speech-to-text';
 const CLIP = `${'AQEB'.repeat(85_333)}AQ==`;   // 256,000 bytes of 1: eight seconds
 
@@ -29,7 +32,7 @@ function quietSocket(): SocketLike {
   return { send() {}, close() {}, addEventListener() {} };
 }
 
-async function rig(o: { checks?: Answer[]; rescue?: boolean; confirm?: string; slow?: boolean } = {}) {
+async function rig(o: { checks?: Answer[]; rescue?: boolean; confirm?: string; slow?: boolean; news?: boolean } = {}) {
   const script: JevScript = { judge: TELL_MIA };
   const clock = fakeClock(NOW);
   const { events, emit } = recorder();
@@ -53,12 +56,12 @@ async function rig(o: { checks?: Answer[]; rescue?: boolean; confirm?: string; s
     anthropic, jevKey: 'jk_test', fetch, emit, now: clock.now, setTimer: clock.set, clearTimer: clock.clear,
     newId: () => { n += 1; return `d${n}`; },
     sampleOff: false, callBudget: 1000, hedgeMs: 60_000, earlyCatch: false, jevAllowed: async () => true,
-    makeInbox: () => { inbox = recordingInbox(clock.now, {}, { arrived: true }); return inbox; },
+    makeInbox: () => { inbox = recordingInbox(clock.now, {}, { arrived: true, ...(o.news ? { arrive: NEWS } : {}) }); return inbox; },
     connect: async () => quietSocket(), sttKey: 'ek_test', stt: { strategy: 'vad', model: 'scribe_v2_realtime', silenceSecs: 0.3 },
     ...(o.rescue !== undefined ? { voiceRescue: o.rescue } : {}),
   };
   const session = new Session(deps);
-  await session.onText(HELLO);
+  await session.onText(o.news ? HELLO_ALL : HELLO);
   /** A line spoken in this voice: a second of its sound, then speech to text's whole line. */
   const speak = async (text: string, who: 'self' | 'other' = 'self') => {
     await session.onText(JSON.stringify({ t: 'voice', who }));
@@ -74,6 +77,7 @@ async function rig(o: { checks?: Answer[]; rescue?: boolean; confirm?: string; s
     session, events, clock, script, asked, speak, judged, confirm, anthropic,
     teach: () => session.onText(JSON.stringify({ t: 'clip', pcm: CLIP })),
     mine: (id: string, yes: boolean) => session.onText(JSON.stringify({ t: 'mine', id, yes })),
+    shows: (id: string) => session.onText(JSON.stringify({ t: 'asked', id })),
     send: (id: string) => session.onText(JSON.stringify({ t: 'send', draft: id })),
     get sends() { return inbox?.sends ?? []; },
   };
@@ -142,6 +146,7 @@ describe('a line in the wearer\'s voice, with his voice taught', () => {
     await s.speak("Tell Mia I'm ten minutes late.");
     await s.clock.advance(500);
     const d = draftOf(s.events);
+    await s.shows(whoseOf(s.events)[0].id);   // the lens shows it under the draft at once
     await s.clock.advance(WHOSE_MS);
     await s.send(d.id);
     expect(s.sends).toEqual([]);
@@ -279,13 +284,49 @@ describe('another voice\'s line that sounds like the wearer\'s (rescue)', () => 
     expect(whoseOf(s.events)).toHaveLength(1);
   });
 
-  it('with no tap, nothing', async () => {
-    const s = await rig({ checks: ['like'] });
-    await s.teach();
-    await s.speak("Tell Mia I'm ten minutes late.", 'other');
-    await s.clock.advance(WHOSE_MS + 1_000);
-    expect(whoseOf(s.events)).toHaveLength(1);
-    expect(kinds(s.events)).not.toContain('draft');
+  it(`with no tap, nothing: held unseen ${WHOSE_HELD_MS / 1000} s at most, or ${WHOSE_MS / 1000} s once the lens shows it`, async () => {
+    const held = await rig({ checks: ['like'] });
+    await held.teach();
+    await held.speak("Tell Mia I'm ten minutes late.", 'other');
+    await held.clock.advance(WHOSE_HELD_MS - 1_000);
+    await held.mine(whoseOf(held.events)[0].id, true);   // still open: a tap on the dark lens may yet bring it up
+    await held.clock.advance(500);
+    expect(kinds(held.events)).toContain('draft');
+    const late = await rig({ checks: ['like'] });
+    await late.teach();
+    await late.speak("Tell Mia I'm ten minutes late.", 'other');
+    await late.clock.advance(WHOSE_HELD_MS + 100);
+    await late.mine(whoseOf(late.events)[0].id, true);
+    await late.clock.advance(500);
+    expect(kinds(late.events)).not.toContain('draft');
+    const shown = await rig({ checks: ['like'] });
+    await shown.teach();
+    await shown.speak("Tell Mia I'm ten minutes late.", 'other');
+    await shown.clock.advance(3_000);
+    await shown.shows(whoseOf(shown.events)[0].id);
+    await shown.clock.advance(WHOSE_MS);
+    await shown.mine(whoseOf(shown.events)[0].id, true);
+    await shown.clock.advance(500);
+    expect(kinds(shown.events)).not.toContain('draft');
+  });
+
+  it('held unseen, it keeps nothing waiting: a new message comes at its time; once shown, the new message waits for the answer', async () => {
+    const held = await rig({ checks: ['like'], news: true });
+    await held.teach();
+    await held.speak("Tell Mia I'm ten minutes late.", 'other');
+    await held.clock.advance(9_000);
+    expect(kinds(held.events)).toContain('incoming');
+    const shown = await rig({ checks: ['like'], news: true });
+    await shown.teach();
+    await shown.speak("Tell Mia I'm ten minutes late.", 'other');
+    await shown.clock.advance(500);
+    const [q] = whoseOf(shown.events);
+    await shown.shows(q.id);
+    await shown.clock.advance(7_000);   // Anna's message is in, the question is still up
+    expect(kinds(shown.events)).not.toContain('incoming');
+    await shown.mine(q.id, false);
+    await shown.clock.advance(1_000);
+    expect(kinds(shown.events)).toContain('incoming');
   });
 
   it('that does not sound like him: nothing, and the judge is asked nothing more', async () => {

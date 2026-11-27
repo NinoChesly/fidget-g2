@@ -30,7 +30,7 @@ describe('Your voice', () => {
     const settings = [...root.querySelectorAll('.fp-settings [data-section]')].map((s) => s.getAttribute('data-section'));
     expect(settings).toEqual(['messages', 'listening', 'voice', 'people']);
     expect(texts(voice(root))).toEqual([
-      'Teach Fidget your voice. When a line that would write, send, change or drop a message does not sound like you, the lens asks: Was that you?',
+      'Teach Fidget your voice. When a line that would write, send, change or drop a message does not sound like you, the draft asks: Was that you?',
       'Teach him my voice',
       'About eight seconds of reading out loud, with your glasses on.',
     ]);
@@ -58,7 +58,8 @@ describe('Your voice', () => {
     page.voice({ state: 'kept', heard: 0 });
     expect(texts(voice(root))).toEqual([
       'He knows your voice.',
-      'When a line does not sound like you, the lens asks: Was that you? A tap says yes. A voice like yours can still pass.',
+      'When a line does not sound like you, the draft asks: Was that you? A tap says yes. A voice like yours can still pass.',
+      'A line that sounds like you but was not taken as yours lights nothing. Tap the dark lens within 15 seconds and he asks about it.',
       'Forget my voice',
     ]);
     press(root, 'Forget my voice');

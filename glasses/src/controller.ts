@@ -38,6 +38,9 @@ const NOHEAR_MS = 30_000;
 const SPEECH_AFTER_HOLD_MS = 5000;   // a speech error is shown this long after a hold ended
 // "Was that you?" stays this long with no answer, then answers no for itself: a little before the server gives up at eight seconds.
 export const WHOSE_LENS_MS = 7500;
+// A question with no draft on the lens to stand under never lights the lens by itself: it is held unseen this long, and a tap on the
+// dark lens brings it up. With no tap it is a no, and nobody saw it.
+export const WHOSE_HOLD_MS = 15_000;
 
 const NOT_FOUND = 'not found.';
 const NOW_SAID = 'Who is waiting on me?';            // what a tap on a dark lens asks, as today's trail shows it
@@ -214,6 +217,7 @@ export function createController(deps: ControllerDeps): Controller {
   // "Was that you?": when the question that is up was put on the lens, and the last one the wearer (or its time) answered.
   let whoseAt = 0;
   let toldWhose: string | null = null;
+  let heldWhose: { e: Extract<ServerEvent, { t: 'whose' }>; cancel: () => void } | null = null;   // a question held unseen
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -293,6 +297,8 @@ export function createController(deps: ControllerDeps): Controller {
     // A change of card that takes "Was that you?" off the lens answers it no: only a tap says yes.
     const asking = questionOf(card);
     if (asking !== null && asking !== toldWhose && questionOf(next) !== asking) tellWhose(asking, false);
+    // Anything that lights the lens while a question is held unseen takes its place: it is a no.
+    if (heldWhose !== null && next.k !== 'dark') dropHeld(true);
     if (questionOf(next) !== null && questionOf(next) !== asking) whoseAt = clock.now();
     if (!keepRead) {
       readAt = null;
@@ -964,30 +970,52 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   /**
-   * A line that may not be the wearer's would write, change, send or drop a message, or stop the listening: the lens asks. Over the
-   * draft it is about, when that draft is up (a send window running on it stops); else on a card of its own over whatever is up. Where
-   * it cannot show (under a held finger, while a send is out, while the lens is not the app's), it is answered no at once.
+   * A line that may not be the wearer's would write, change, send or drop a message, or stop the listening. Over the draft it is
+   * about, when that draft is up and free to ask on (no finger held, no send out, the lens the app's), the draft asks at once: a line
+   * under a card that is there anyway (a send window running on it stops). Any other question never lights the lens by itself: it is
+   * held unseen for WHOSE_HOLD_MS, and only a tap on the dark lens brings it up (bringWhose). The server is told when it shows.
    */
   function whoseEvent(e: Extract<ServerEvent, { t: 'whose' }>): void {
     const c = card;
-    if (held || flight !== null || !(deps.free?.() ?? true)) {
-      console.info('fidget:whose unseen');
-      tellWhose(e.id, false);
-      return;
-    }
-    if (e.draft !== undefined && c.k === 'draft' && c.id === e.draft && c.state !== 'writing' && c.state !== 'sending') {
+    dropHeld(true);
+    const free = !held && flight === null && (deps.free?.() ?? true);
+    if (free && e.draft !== undefined && c.k === 'draft' && c.id === e.draft && c.state !== 'writing' && c.state !== 'sending') {
       const { unsure: _unsure, whose: _whose, ...rest } = c;
       show({ ...rest, state: 'waiting', whose: { id: e.id, does: e.does } });
+      session.send({ t: 'asked', id: e.id });
       return;
     }
-    show({ k: 'whose', id: e.id, heard: e.heard, does: e.does, under: c.k === 'whose' ? c.under : unasked(c) });
+    // A question shown before is answered: a newer one takes its place, held as any other.
+    if (c.k === 'whose') show(c.under.k === 'dark' ? c.under : { k: 'dark' });
+    heldWhose = {
+      e,
+      cancel: clock.after(WHOSE_HOLD_MS, () => {
+        if (heldWhose?.e.id === e.id) dropHeld(true);
+      }),
+    };
   }
 
-  /** A card with no question on it. */
-  function unasked(c: Card): Card {
-    if (c.k !== 'draft' || c.whose === undefined) return c;
-    const { whose: _whose, ...rest } = c;
-    return rest;
+  /** The question held unseen goes: told no, unless the link it came on is gone. */
+  function dropHeld(tell: boolean): void {
+    const h = heldWhose;
+    if (h === null) return;
+    heldWhose = null;
+    h.cancel();
+    if (tell) tellWhose(h.e.id, false);
+  }
+
+  /**
+   * A tap on the dark lens while a question is held: the card asks "Was that you?", and from then on a tap says yes and a swipe or its
+   * time says no. false: no question is held, and the tap does what it does on a dark lens.
+   */
+  function bringWhose(): boolean {
+    const h = heldWhose;
+    if (h === null || held || flight !== null || !(deps.free?.() ?? true)) return false;
+    heldWhose = null;
+    h.cancel();
+    show({ k: 'whose', id: h.e.id, heard: h.e.heard, does: h.e.does, under: { k: 'dark' } });
+    session.send({ t: 'asked', id: h.e.id });
+    return true;
   }
 
   /**
@@ -1567,6 +1595,7 @@ export function createController(deps: ControllerDeps): Controller {
     ready = false;
     whisperFlow = null;   // the old session's whisper can no longer go on
     pledgeFlow = null;
+    dropHeld(false);      // the old session's question can no longer be answered
     const saidText = flight?.said ?? said;
     flight = null;   // the old session's results can no longer arrive
     changed();
@@ -1676,7 +1705,8 @@ export function createController(deps: ControllerDeps): Controller {
         if (p === 'tap') setRecord(false);
         return;
       case 'dark':
-        if (p === 'tap') wake();
+        // A question held unseen comes up first; with none, who is waiting.
+        if (p === 'tap' && !bringWhose()) wake();
         return;
       case 'home':
         return pressHome(c, p);

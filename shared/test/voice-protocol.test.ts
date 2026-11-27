@@ -36,3 +36,10 @@ describe('mine', () => {
       expect(parseClientMessage(raw), raw).toBeNull();
   });
 });
+
+describe('asked', () => {
+  it('says the lens shows one question now, by its id', () => {
+    expect(parseClientMessage('{"t":"asked","id":"q1"}')).toEqual({ t: 'asked', id: 'q1' });
+    for (const raw of ['{"t":"asked"}', '{"t":"asked","id":""}', JSON.stringify({ t: 'asked', id: 'x'.repeat(65) })]) expect(parseClientMessage(raw), raw).toBeNull();
+  });
+});
