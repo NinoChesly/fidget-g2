@@ -8,6 +8,9 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
+  // The address people are given: Cloudflare makes its DNS record and certificate. The workers.dev address above stays, and is the
+  // one the glasses package talks to.
+  "routes": [{ "pattern": "fidget.chesly.app", "custom_domain": true }],
   "durable_objects": {
     "bindings": [
       { "name": "SESSION", "class_name": "SessionDO" },

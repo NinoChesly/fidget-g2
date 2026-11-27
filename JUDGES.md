@@ -4,7 +4,7 @@ Fidget is a squirrel in the corner of the G2 lens with no wake word. He follows 
 
 ## 0:00 Start
 
-**In your browser:** https://fidget-g2.fidget-server.workers.dev/app/ (no install; "Talk to him" turns on the microphone, and typing works without it). The site around it is at https://fidget-g2.fidget-server.workers.dev.
+**In your browser:** https://fidget.chesly.app/app/ (no install; "Talk to him" turns on the microphone, and typing works without it). The site around it is at https://fidget.chesly.app.
 
 **In Even's simulator**, the second way. You need Node 22.18 or later:
 
@@ -37,7 +37,7 @@ About twenty seconds after the tour (or a Skip), Mia writes "I got us the table 
 
 ## 3:30 No wake word
 
-Click "Play a conversation" on the phone page: you and a friend talk on the live session. Watch: the friend's questions come back as quiet whispers, the small talk stays dark, and your "I'll send you the photos tonight." is caught as a promise and shown under "Promises". For the whole scene (about a minute), open https://fidget-g2.fidget-server.workers.dev/app/?script=voices, or in the simulator stop it (Ctrl+C) and open "http://127.0.0.1:5317/?script=voices": the friend's "Tell Mia I'm running late, would you?" lights nothing, since only your voice writes. `?script=arrives` plays a new message that comes with its reply ready, and [glasses/e2e/README.md](glasses/e2e/README.md#the-scripts) lists every script.
+Click "Play a conversation" on the phone page: you and a friend talk on the live session. Watch: the friend's questions come back as quiet whispers, the small talk stays dark, and your "I'll send you the photos tonight." is caught as a promise and shown under "Promises". For the whole scene (about a minute), open https://fidget.chesly.app/app/?script=voices, or in the simulator stop it (Ctrl+C) and open "http://127.0.0.1:5317/?script=voices": the friend's "Tell Mia I'm running late, would you?" lights nothing, since only your voice writes. `?script=arrives` plays a new message that comes with its reply ready, and [glasses/e2e/README.md](glasses/e2e/README.md#the-scripts) lists every script.
 
 ## 4:00 He remembers
 

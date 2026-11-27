@@ -7,7 +7,7 @@
 import type { Place } from './place';
 
 export const MET_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
-export const USER_AGENT = 'Fidget-G2/1.0 https://fidget-g2.fidget-server.workers.dev';
+export const USER_AGENT = 'Fidget-G2/1.0 https://fidget.chesly.app';
 
 const HOUR_MS = 3_600_000;
 const STALE_MS = 3 * HOUR_MS;    // a forecast whose newest step is older than this says nothing of now

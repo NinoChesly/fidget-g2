@@ -2,7 +2,7 @@
 
 **No wake word. You just talk. One tap sends.**
 
-The site and the live demo: https://fidget-g2.fidget-server.workers.dev
+The site and the live demo: https://fidget.chesly.app
 
 Fidget is a pixel squirrel in the corner of your Even Realities G2 lens. He follows the conversation you are in, and the moment he can help, he lights the lens with a few words: a message found, a reply ready, the answer to what someone just asked. The rest of the time, the lens stays dark. Your messages come through the [Chesly API](https://agents.chesly.app), on 17 networks and email, with nothing to set up.
 
@@ -43,7 +43,7 @@ There is no inbox on the lens. A tap wakes it and shows who is waiting on you.
 
 No keys and no sign-in. Speech to text (ElevenLabs), Jev (TypeSafe) and Claude (Anthropic) all run on Fidget's hosted server, on its own keys, and the app starts on an invented sample inbox with Mia, Anna, Sophia, Jonas, Leo and Sofia.
 
-**In your browser:** https://fidget-g2.fidget-server.workers.dev/app/ (no install). A click on the lens is a tap, and the buttons under it swipe; "Talk to him" turns on the browser's microphone.
+**In your browser:** https://fidget.chesly.app/app/ (no install). A click on the lens is a tap, and the buttons under it swipe; "Talk to him" turns on the browser's microphone.
 
 **In Even's simulator**, the second way. You need Node 22.18 or later.
 
@@ -70,7 +70,7 @@ The first time, Fidget shows you around: about a minute and a half, no microphon
 
 About twenty seconds after the tour (or a Skip), Mia writes. Answer her as you would out loud, with no name and no "tell her", and your answer becomes the draft to her.
 
-To watch a scene play by itself, add `?script=` and its name to the address: https://fidget-g2.fidget-server.workers.dev/app/?script=arrives in the browser, or in the simulator (stop it with Ctrl+C first):
+To watch a scene play by itself, add `?script=` and its name to the address: https://fidget.chesly.app/app/?script=arrives in the browser, or in the simulator (stop it with Ctrl+C first):
 
 ```bash
 npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=arrives"

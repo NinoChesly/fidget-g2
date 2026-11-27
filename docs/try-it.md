@@ -1,17 +1,17 @@
 # Trying Fidget
 
-The whole guide: the sample inbox, the scripts, talking instead of typing, your own messages and your own server. The short version is in the [README](../README.md); the site is at https://fidget-g2.fidget-server.workers.dev.
+The whole guide: the sample inbox, the scripts, talking instead of typing, your own messages and your own server. The short version is in the [README](../README.md); the site is at https://fidget.chesly.app.
 
 ## In your browser
 
-https://fidget-g2.fidget-server.workers.dev/app/ is the same app as on the glasses, in a plain browser, on the same hosted server and the same invented sample inbox. There is nothing to install and nothing to sign in to. The lens is drawn on the page, with the phone page beside it (under it on a phone), and the first time the same tour plays.
+https://fidget.chesly.app/app/ is the same app as on the glasses, in a plain browser, on the same hosted server and the same invented sample inbox. There is nothing to install and nothing to sign in to. The lens is drawn on the page, with the phone page beside it (under it on a phone), and the first time the same tour plays.
 
 - A click on the lens is a tap. The buttons under it tap, swipe up, swipe down, and hold to talk for as long as you press it.
 - On the keyboard, space or enter taps, and the up and down arrows swipe, except while you are typing in a field.
 - Type a line under "Try it" and press "Say it". Every example under [The sample inbox](#the-sample-inbox) works here as in the simulator.
 - "Talk to him" asks for the browser's microphone, and he listens until you click it again ("Stop listening"). Nothing is heard before that click, and typing works without it. While the page is hidden behind another tab, he does not listen.
 - What the app keeps on the phone stays in the browser's own storage.
-- A scene plays by itself with `?script=` and its name, as in the simulator: https://fidget-g2.fidget-server.workers.dev/app/?script=arrives. The two whose lines are spoken from recordings (`voice` and `anything`) play only from `npm run dev:web -w @fidget/glasses`.
+- A scene plays by itself with `?script=` and its name, as in the simulator: https://fidget.chesly.app/app/?script=arrives. The two whose lines are spoken from recordings (`voice` and `anything`) play only from `npm run dev:web -w @fidget/glasses`.
 
 ## In Even's simulator
 
@@ -60,7 +60,7 @@ To see a whisper without a second person, tap "Play a conversation" under "Try i
 npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=voices"
 ```
 
-In the browser, open https://fidget-g2.fidget-server.workers.dev/app/?script=voices instead. It plays by itself for about a minute, tapping and swiping for itself: your clicks do nothing while it plays. Outside a script, a tap keeps a whisper as a card, and a swipe on a whisper keeps him quiet for five minutes.
+In the browser, open https://fidget.chesly.app/app/?script=voices instead. It plays by itself for about a minute, tapping and swiping for itself: your clicks do nothing while it plays. Outside a script, a tap keeps a whisper as a card, and a swipe on a whisper keeps him quiet for five minutes.
 
 `?script=reply`, opened the same way in either, plays replies in context by itself: a friend asks if you are still coming, you say you are stuck in traffic, and `Reply to Mia.` brings a suggestion with her "Are you on your way?" above it. `Add that she should order for me.` changes it and `Send it.` sends it, on the sample inbox. Then `Tell Anna six works.` shows her "Are we still on for 6 tonight?" above the draft, and `Drop it.` drops it. Last, `Tell Mia when Sophia's train gets in.` looks in Sophia's messages, and the draft says where its time came from.
 

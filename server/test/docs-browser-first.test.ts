@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 const root = join(import.meta.dirname, '..', '..');
 const doc = (path: string): string => readFileSync(join(root, path), 'utf8');
-const SITE = 'https://fidget-g2.fidget-server.workers.dev';
+const SITE = 'https://fidget.chesly.app';
 
 describe('the docs a visitor reads first', () => {
   it('name the site and the live demo near the README\'s top', () => {
