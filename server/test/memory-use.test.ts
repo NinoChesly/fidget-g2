@@ -63,7 +63,7 @@ describe('the notes in a writer\'s prompt', () => {
 
 // ---- a turn ----
 
-type Opts = JevScript & InboxScript & { writes?: WriteScript[]; notes?: Note[] | null; late?: boolean };
+type Opts = JevScript & InboxScript & { writes?: WriteScript[]; notes?: Note[] | null; late?: boolean; brief?: Note[] };
 
 function rig(o: Opts) {
   const { events, emit } = recorder();
@@ -73,6 +73,7 @@ function rig(o: Opts) {
   const start: TurnStart = {
     held: true, lens: null,
     ...(o.notes === null || o.notes === undefined ? {} : { notes: () => Promise.resolve(o.notes as Note[]), wearer: () => 'Nino' }),
+    ...(o.brief === undefined ? {} : { brief: (name: string) => Promise.resolve(name === 'Leo Salminen' ? o.brief! : []) }),
   };
   return { deps, start, events, writer };
 }
@@ -145,5 +146,36 @@ describe('a fact a note gives, for a message or a reply', () => {
     expect(withNote(reply)).toContain('do not reply Nothing to suggest for it.');
     for (const j of NOTED_JOBS.filter((x) => x.kind !== 'tell' && x.kind !== 'reply')) expect(withNote(j), j.kind).not.toContain('counts as given');
     expect(userFor(tell, ZONE)).not.toContain('counts as given');
+  });
+});
+
+describe('a person in brief', () => {
+  const ABOUT_LEO: JevScript['judge'] = { for_fidget: 0.97, verb: 'ask', person: 's_leo' };
+
+  it('a question about someone the messages cannot answer gets the newest notes about them too, after what the search found, once each', async () => {
+    const r = rig({ judge: ABOUT_LEO, scan: {}, notes: [GAME], brief: [GAME, LEO], writes: [{ words: ['His birthday is on 14 December, and you plan to get him a board game.'], steps: [{ head: ['from', '2'] }] }] });
+    await new Turn(r.deps, r.start).final('What do I know about Leo?');
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'recall', notes: [PN(GAME), PN(LEO)] });
+    expect(r.events.at(-1)).toMatchObject({ t: 'answer', text: 'His birthday is on 14 December, and you plan to get him a board game.', heard: LEO.at });
+  });
+
+  it('with nothing the search found, the notes about them alone; with none at all, not found as before', async () => {
+    const r = rig({ judge: ABOUT_LEO, scan: {}, notes: [], brief: [LEO], writes: [{ words: ['On 14 December.'] }] });
+    await new Turn(r.deps, r.start).final('Remind me about Leo.');
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'recall', notes: [PN(LEO)] });
+    const none = rig({ judge: ABOUT_LEO, scan: {}, notes: [], brief: [] });
+    await new Turn(none.deps, none.start).final('Remind me about Leo.');
+    expect(none.writer.jobs).toEqual([]);
+    expect(none.events.at(-1)).toMatchObject({ t: 'notfound' });
+  });
+
+  it('a message is written with only what the search found: the brief is never added to it', async () => {
+    const r = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, notes: [GAME], brief: [GAME, LEO], writes: [{ words: ["I'm getting Leo a board game."] }] });
+    await new Turn(r.deps, r.start).final("Tell Mia what I'm getting Leo.");
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'tell', notes: [PN(GAME)] });
+  });
+
+  it('the recall writer may give two or three things in brief when asked what is known about someone', () => {
+    expect(systemFor('recall')).toContain('When they ask what you know about someone, give the two or three things in the notes that matter most, in at most two short sentences');
   });
 });

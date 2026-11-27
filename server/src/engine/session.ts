@@ -123,6 +123,8 @@ export const PASSES_MAX = 400;       // passes one session may ask for
 // a search that is still out: a message that needs a note and is written without it asks the wearer for words he already gave.
 export const RECALL_MAX_MS = 2_000;
 export const RECALL_WAIT_MS = 900;
+// A question about one person whose messages hold no answer is also given the newest notes about them, this many at most.
+export const BRIEF_MAX = 6;
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 /**
@@ -811,7 +813,7 @@ export class Session {
       ...(rescued !== undefined ? { rescue: true, mine: (does: Does) => this.askOnce(turn, does, rescued) }
         : !held && who === 'self' ? { mine: (does: Does) => this.mine(turn, does) } : {}),
       // Only a session that keeps notes hands a turn its notes: with none, nothing of a turn waits for them.
-      ...(this.memory !== null ? { notes: () => this.notesFor(turn), wearer: () => this.wearer } : {}),
+      ...(this.memory !== null ? { notes: () => this.notesFor(turn), brief: (name: string) => this.briefOf(name), wearer: () => this.wearer } : {}),
     });
     this.begunOver.set(turn, this.draft?.id ?? null);
     return turn;
@@ -1313,6 +1315,14 @@ export class Session {
   private notesFor(turn: Turn): Promise<Note[]> {
     const found = this.recalls.get(turn);
     return found === undefined ? Promise.resolve([]) : this.within(found, RECALL_WAIT_MS).then((n) => n ?? []);
+  }
+
+  /** The newest notes about a person or naming them, at most BRIEF_MAX, for a question about that person; RECALL_WAIT_MS at most. */
+  private briefOf(name: string): Promise<Note[]> {
+    const memory = this.memory;
+    if (memory === null || this.noteCount === 0 || this.atRest()) return Promise.resolve([]);
+    this.calls += 1;
+    return this.within(memory.about([name], BRIEF_MAX), RECALL_WAIT_MS).then((n) => n ?? []);
   }
 
   /** The search for the notes that bear on a line, started as it ends, beside its judge; RECALL_MAX_MS at most, else none. */

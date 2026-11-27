@@ -48,6 +48,11 @@ export function wire(k: Kept): Note {
   return { id: k.id, at: new Date(k.at).toISOString(), about: k.about, mine: k.mine, text: k.text };
 }
 
+/** Whether a note is about one of these first names (lower case), or names one of them in its words. */
+function naming(k: Kept, firsts: string[]): boolean {
+  return firsts.some((n) => (k.about !== null && first(k.about) === n) || new RegExp(`(^|[^\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\p{L}]|$)`, 'iu').test(k.text));
+}
+
 /** The first name of a name, lower case, to tell whom a note is about from a name a line says. */
 function first(name: string): string {
   return name.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
@@ -126,6 +131,13 @@ export class NoteStore {
     this.sql.exec('DELETE FROM notes');
   }
 
+  /** The newest notes about any of these people, or that name them in their words, at most `most`, whatever their closeness to a line. */
+  about(names: string[], most: number): Kept[] {
+    const named = [...new Set(names.map(first).filter((n) => n !== ''))];
+    if (named.length === 0) return [];
+    return this.list().filter((k) => naming(k, named)).slice(0, most);
+  }
+
   /** Whether a note kept already says what this embedding says. */
   says(vec: Float32Array): boolean {
     return this.list().some((k) => k.vec !== null && cosine(k.vec, vec) >= SAME_BAR);
@@ -138,7 +150,7 @@ export class NoteStore {
    */
   search(vec: Float32Array, names: string[], now: number, most = 4): Kept[] {
     const named = [...new Set(names.map(first).filter((n) => n !== ''))];
-    const says = (k: Kept) => named.some((n) => (k.about !== null && first(k.about) === n) || new RegExp(`(^|[^\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\p{L}]|$)`, 'iu').test(k.text));
+    const says = (k: Kept) => naming(k, named);
     return this.list()
       .flatMap((k) => {
         if (k.vec === null) return [];

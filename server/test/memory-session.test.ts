@@ -27,6 +27,7 @@ function fakeMemory(o: { notes?: Note[]; on?: boolean; name?: string | null; wri
         log.recalls.push({ line, names });
         return o.recall === 'hangs' ? new Promise<Note[]>(() => {}) : Promise.resolve(o.recall ?? []);
       },
+      about: async () => o.notes ?? [],
       forget: async (id) => { log.forgot.push(id); },
       remember: async (on) => { log.on.push(on); },
       rename: async (name) => { log.names.push(name); },

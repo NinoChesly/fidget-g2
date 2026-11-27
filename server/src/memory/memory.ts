@@ -9,6 +9,7 @@ export interface Memory {
   seed(zone: string, now: number): Promise<void>;   // the sample memory, on the sample inbox, for a memory that never held a note
   note(lines: Heard[], ctx: PassContext): Promise<Note[]>;
   recall(line: string, names: string[], now: number): Promise<Note[]>;
+  about(names: string[], most: number): Promise<Note[]>;   // the newest notes about these people or naming them, however close
   forget(id?: string): Promise<void>;
   remember(on: boolean): Promise<void>;
   rename(name: string): Promise<void>;   // not `name`: a Durable Object's stub has a `name` of its own

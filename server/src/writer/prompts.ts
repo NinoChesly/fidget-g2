@@ -424,6 +424,7 @@ const RECALL_SYSTEM = [
   'Each note says when it was heard: a day it names counts from then (a Saturday heard on a Friday is the next day). Say a date when it helps, as in: Saturday, 28 November.',
   'Give the bare answer only, as it would be said across a table, in at most 12 words, with a full stop, as in: A board game. Or: Saturday, 28 November. Add nothing about the note or who said it.',
   'In a note, "you" is the wearer, and what the wearer plans is their own plan: never say someone suggested it.',
+  'When they ask what you know about someone, give the two or three things in the notes that matter most, in at most two short sentences of 24 words in all, as in: His birthday is on 14 December, and you plan to get him a board game.',
   NOT_AN_AI,
   NO_OFFERS,
   'No lists, no markdown and no emoji.',

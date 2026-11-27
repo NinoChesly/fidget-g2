@@ -35,6 +35,10 @@ export class MemoryDO extends DurableObject<Env> {
     return recallNotes(this.store, this.env.AI, line, names, now);
   }
 
+  about(names: string[], most: number): Note[] {
+    return this.store.about(names, most).map(wire);
+  }
+
   forget(id?: string): void {
     if (id === undefined) this.store.forgetAll();
     else this.store.forget(id);

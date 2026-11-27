@@ -58,6 +58,7 @@ export interface TurnStart {
   rescue?: boolean;
   // The notes that bear on the line, searched as it ended (none when the session keeps no notes), and what the wearer is called.
   notes?: () => Promise<Note[]>;
+  brief?: (person: string) => Promise<Note[]>;   // the newest notes about a person, or naming them, however close to the line
   wearer?: () => string | null;
 }
 
@@ -1911,11 +1912,13 @@ export class Turn {
   }
 
   /** The notes that bear on the line, as a writer is given them; none when the session keeps none, or its search came late. */
-  private async noted(): Promise<PromptNote[]> {
+  private async noted(person: InboxPerson | null = null): Promise<PromptNote[]> {
     const find = this.start.notes;
     if (find === undefined) return [];
-    const notes = await find();
+    const [found, brief] = await Promise.all([find(), person !== null && this.start.brief ? this.start.brief(person.name) : Promise.resolve([])]);
     this.check();
+    // What the search found first, then the newest about the person that it did not.
+    const notes = [...found, ...brief.filter((b) => !found.some((f) => f.id === b.id))];
     return notes.map((n) => ({ about: n.about, mine: n.mine, text: n.text, at: n.at }));
   }
 
@@ -1929,7 +1932,8 @@ export class Turn {
    * the answer came from, and the answer says when that was heard. null when there are none, or the notes hold no answer either.
    */
   private async fromNotes(person: InboxPerson | null): Promise<TurnEnd | null> {
-    const notes = await this.noted();
+    // A question about one person also gets the newest notes about them, so "What do I know about Leo?" finds all he has.
+    const notes = await this.noted(person);
     if (notes.length === 0) return null;
     this.emit({ t: 'step', step: 'writing' });
     this.from = null;

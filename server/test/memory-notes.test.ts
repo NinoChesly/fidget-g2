@@ -56,6 +56,17 @@ describe('NoteStore', () => {
     expect(s.search(vec('nothing alike at all here'), ['Leo Salminen'], NOW)).toEqual([]);
   });
 
+  it('the newest notes about a person or naming them, at most so many, whatever their closeness', () => {
+    const s = new NoteStore(memorySql());
+    s.add({ id: 'b', at: 2, about: 'Leo Salminen', mine: false, text: "Leo's birthday is on 14 December.", vec: null });
+    s.add({ id: 'g', at: 3, about: null, mine: true, text: 'You plan to get Leo a board game.', vec: null });
+    s.add({ id: 'a', at: 4, about: 'Anna Virtanen', mine: false, text: 'Anna is allergic to nuts.', vec: null });
+    s.add({ id: 'l', at: 1, about: null, mine: false, text: 'Leona moved away.', vec: null });
+    expect(s.about(['Leo Salminen'], 6).map((k) => k.id)).toEqual(['g', 'b']);
+    expect(s.about(['Leo'], 1).map((k) => k.id)).toEqual(['g']);
+    expect(s.about([], 6)).toEqual([]);
+  });
+
   it('finds the notes that bear on a line, the one about a person the line names first, and none that do not', () => {
     const s = new NoteStore(memorySql());
     s.add({ id: 'leo', at: NOW - 3_600_000, about: 'Leo Salminen', mine: false, text: "Leo's birthday is on Saturday.", vec: vec("Leo's birthday is on Saturday.") });
