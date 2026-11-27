@@ -10,14 +10,15 @@ import type { Arrive, Card, Input, TrailEntry, Used } from './types';
 
 export type Step =
   | { say: string; heard?: true; who?: 'self' | 'other' }   // a typed line; heard: as if heard in that voice, the wearer's or another's
-  | { speak: string } | { until: Card['k']; ms?: number } | { rest: number } | { show: Card }   // until: fails after 30 s, or after ms
+  | { speak: string; who?: 'self' | 'other' } | { until: Card['k']; ms?: number } | { rest: number } | { show: Card }   // until: fails after 30 s, or after ms; speak: a recording, in the wearer's voice or with who another's
   | { dark: number }                                                       // the lens stays dark this long, or the script fails
   | { tap: true } | { swipe: true } | { up: true } | { hold: boolean }   // input as the script; a swipe is a swipe down
   | { menu: number }                                                       // a menu item chosen, by its id
   | { pick: string[] | 'all' }                                             // whose new messages may reach the lens
   | { step: string }                                                       // the tour has reached this step, on the lens (G1 to G14, off) or on the phone (P0 to P5)
   | { phone: 'act' | 'second' | 'end' }                                    // a button of the tour's phone screens: the yellow one, the text one under it, Skip or End tour
-  | { later: number };                                                     // the clock moves on this many ms, as if that time had passed (play it on a dark lens)
+  | { later: number }                                                      // the clock moves on this many ms, as if that time had passed (play it on a dark lens)
+  | { travel: { day: Weekday; time: string } };                            // the clock, the server's too, moves on to the next such day and time in the wearer's zone
 
 /** What a script drives: the controller, the stage's settled() and the ears. */
 export interface ScriptHost {
@@ -27,7 +28,8 @@ export interface ScriptHost {
   input(i: Input, from: 'script'): void;
   card(): Card;
   settled(): boolean;
-  speak(id: string): Promise<void>;   // a fixture from bench/fixtures, played to the ears as the wearer's voice
+  speak(id: string, who?: 'self' | 'other'): Promise<void>;   // a fixture from bench/fixtures, played to the ears in the wearer's voice, or with who another's
+  travel?(ms: number): void;           // the clock moves on, the server's too; only a script with a session can
   tour?(): { lens: string; phone: string | null };   // where the tour is; only a script with a tour can wait for its steps
   press?(button: 'act' | 'second' | 'end'): void;   // a button of the tour's phone screens, pressed
   later?(ms: number): void;            // the clock moves on; only a script with a controller can
@@ -39,6 +41,35 @@ export interface ScriptsHost extends ScriptHost {
   record(): boolean;                   // true when off the record
   setRecord(off: boolean): void;
   fresh?(): Promise<void>;             // the tour from its first screen again, for a tour script after the first in one page
+}
+
+export type Weekday = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday';
+const WEEKDAYS: readonly Weekday[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/** How far the zone's clock is ahead of UTC at a moment, in ms; 0 for a zone that cannot be read. */
+function offsetMs(at: number, zone: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(at);
+    const n = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+    return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second')) - Math.floor(at / 1000) * 1000;
+  } catch {
+    return 0;
+  }
+}
+
+/** The ms from now to the next such weekday and time (HH:MM) on the zone's clock, always ahead, at most a week. */
+export function untilNext(now: number, zone: string, day: Weekday, time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  const local = new Date(now + offsetMs(now, zone));
+  for (let d = 0; d <= 7; d += 1) {
+    const wall = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + d, h, m);
+    const at = wall - offsetMs(wall - offsetMs(now, zone), zone);
+    const weekday = WEEKDAYS[(new Date(wall).getUTCDay() + 6) % 7];
+    if (weekday === day && at > now) return at - now;
+  }
+  return 7 * 86_400_000;
 }
 
 export const UNTIL_MS = 30_000;        // an until that has not come by then fails the script
@@ -101,6 +132,24 @@ const remembers: Step[] = [
   { say: "Leo's birthday is on Saturday, I should get him a board game.", heard: true, who: 'self' }, { rest: 26_000 },
   { say: "When is Leo's birthday?" }, { until: 'answer' }, { rest: 4000 },
   { say: "Tell Mia what I'm getting Leo." }, { until: 'draft' }, { rest: 3000 }, { swipe: true }, { until: 'gone' }, { rest: 1500 },
+];
+
+// He knows who is talking: Monday at dinner a new voice says who it is, and that voice is Leo from then on; on Wednesday the same
+// voice, with no name said, tells his birthday, and the note keeps that Leo said it; two days later the wearer asks, and the answer
+// says whose words it was. Three recorded voices: the wearer, Leo, and one more at the table. Nothing lights until the question.
+// The run gets an id of its own, kept nowhere, with the voices he knows on and no sample notes. Each part rests long enough for its
+// notes to be written before the clock moves on.
+const NOTED_MS = 32_000;
+const knows: Step[] = [
+  { travel: { day: 'Monday', time: '19:05' } }, { rest: 2000 },
+  { speak: 'knows-come-in' }, { dark: 1500 },
+  { speak: 'knows-leo-hi', who: 'other' }, { dark: 1500 },
+  { speak: 'knows-table-smells', who: 'other' }, { dark: 1500 },
+  { speak: 'knows-lasagne' }, { dark: NOTED_MS },
+  { travel: { day: 'Wednesday', time: '19:20' } }, { rest: 2000 },
+  { speak: 'knows-leo-birthday', who: 'other' }, { dark: NOTED_MS },
+  { travel: { day: 'Friday', time: '12:30' } }, { rest: 2000 },
+  { hold: true }, { speak: 'knows-when' }, { hold: false }, { until: 'answer' }, { rest: 6000 },
 ];
 
 const voices: Step[] = [
@@ -664,6 +713,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   arrives,
   away,
   remembers,
+  knows,
   gallery: gallery(),
 };
 
@@ -719,7 +769,7 @@ function inputOf(step: Step): Input | null {
 // ---- playing
 
 /** Plays one script. Logs `fidget:script done <name>`, or `fidget:script failed <name> <step>` with the step counted from 1. */
-export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log: (line: string) => void, name = ''): Promise<boolean> {
+export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log: (line: string) => void, name = '', zone?: string): Promise<boolean> {
   const named = (what: string, ...rest: (string | number)[]) => ['fidget:script', what, ...(name ? [name] : []), ...rest].join(' ');
   const untils = steps.flatMap((s) => ('until' in s ? [s.until] : []));
   log(named('start', untils.length > 0 ? untils.join(',') : '-'));
@@ -744,7 +794,7 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
       ok = await staysDark(clock, c, step.dark);
     } else if ('speak' in step) {
       before = c.card();
-      ok = await c.speak(step.speak).then(() => true, () => false);
+      ok = await c.speak(step.speak, step.who).then(() => true, () => false);
     } else if ('until' in step) {
       const mark = before;
       ok = await waitFor(clock, () => counts(step.until, c, mark), step.ms ?? UNTIL_MS);
@@ -767,6 +817,9 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
     } else if ('later' in step) {
       if (c.later === undefined) ok = false;
       else c.later(step.later);
+    } else if ('travel' in step) {
+      if (c.travel === undefined || zone === undefined) ok = false;
+      else c.travel(untilNext(clock.now(), zone, step.travel.day, step.travel.time));
     } else if ('rest' in step) {
       await pause(clock, step.rest);
     }
@@ -780,7 +833,7 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
 }
 
 /** Plays scripts one after another, once the server is ready, each after 2 seconds of a dark lens on the record. */
-export async function playScripts(names: string[], c: ScriptsHost, clock: Clock, log: (line: string) => void, scripts: Record<string, Step[]> = SCRIPTS): Promise<void> {
+export async function playScripts(names: string[], c: ScriptsHost, clock: Clock, log: (line: string) => void, scripts: Record<string, Step[]> = SCRIPTS, zone?: string): Promise<void> {
   const ready = await waitFor(clock, () => c.ready(), UNTIL_MS);
   let toured = false;   // the page starts the tour for the first tour script; each one after it starts it again
   for (const name of names) {
@@ -798,7 +851,7 @@ export async function playScripts(names: string[], c: ScriptsHost, clock: Clock,
       if (toured) await c.fresh?.();
       toured = true;
     }
-    await runScript(steps, c, clock, log, name);
+    await runScript(steps, c, clock, log, name, zone);
   }
   log('fidget:scripts over');
 }
