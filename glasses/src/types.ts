@@ -1,4 +1,4 @@
-import type { Arrive, Bubble, ClientMessage, Person, Pledge, ServerEvent, Source, Used } from '@fidget/shared';
+import type { Arrive, Bubble, ClientMessage, Does, Person, Pledge, ServerEvent, Source, Used } from '@fidget/shared';
 
 // The wire's own shapes that shared's index does not export by name: read off the events that carry them.
 /** A message in someone else's chat that a draft took what it says from. */
@@ -76,7 +76,11 @@ export type Card =
   // or drop, and the lens asks. looking: while it is written, he looks in this person's chat. came: their message above is the
   // new one the card it came from showed, kept alone (as a Reply's came). newer: their messages that came after it was written,
   // oldest first, above it after the ones it answers. wrote: other people whose new messages wait for it to go, named on it.
-  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; tall?: true; uses?: Used[]; unsure?: true; looking?: string; came?: true; newer?: Bubble[]; wrote?: Person[] }
+  // whose: the lens asks "Was that you?" about it (the question's id, and what the line would do): only a tap answers yes.
+  | { k: 'draft'; id: string | null; person: Person; text: string; state: 'writing' | 'waiting' | 'window' | 'stopped' | 'sending'; answers?: Bubble; more?: Bubble[]; suggested?: true; arrived?: true; tall?: true; uses?: Used[]; unsure?: true; looking?: string; came?: true; newer?: Bubble[]; wrote?: Person[]; whose?: { id: string; does: Does } }
+  // "Was that you?" on a card of its own, about a line heard (its words, and what it would do); under: the card it covered, to go
+  // back to when it is answered.
+  | { k: 'whose'; id: string; heard: string; does: Does; under: Card }
   | { k: 'sent'; person: Person; text: string; at: string; sample: boolean; count: number; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'failed'; person: Person; text: string; certain: boolean; answers?: Bubble; more?: Bubble[]; tall?: true; uses?: Used[] }
   | { k: 'answer'; person: Person | null; text: string; source: Source | null; done?: true; leaving?: boolean }   // person is null while it is not about one chat, or not yet; source is null while it is being written, unless done; leaving: its time to read is nearly over

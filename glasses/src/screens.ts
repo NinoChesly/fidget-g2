@@ -1,6 +1,6 @@
 // Every card as a screen: its exact words, their brightness, and how Fidget moves on it.
 
-import type { Bubble, Person, Source } from '@fidget/shared';
+import type { Bubble, Does, Person, Source } from '@fidget/shared';
 import { MENU } from './types';
 import type { Card, Chat, ChatCard, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen, Used } from './types';
 import { calledBy, clock, dueWhen, firstName, networkName, when } from './words';
@@ -25,6 +25,23 @@ const SUGGESTED = `${SUGGESTED_FROM} Not sent yet.`;
 // The wearer said something about the waiting draft that may mean send as well as drop: the lens asks, and a tap or a swipe answers.
 const UNSURE = 'Send it, or drop it?';
 const UNSURE_HINT = `tap: send${DOT}swipe: drop it`;
+// A line that may not be the wearer's: the lens asks, and only a tap says yes. Over a draft, the hint says what a yes lets happen.
+const WHOSE = 'Was that you?';
+const WHOSE_HINT: Record<Does, string> = {
+  write: `tap: yes${DOT}swipe: no`,
+  change: `tap: yes, change it${DOT}swipe: no`,
+  send: `tap: yes, send it${DOT}swipe: no`,
+  drop: `tap: yes, drop it${DOT}swipe: no`,
+  stop: `tap: yes${DOT}swipe: no`,
+};
+// On a card of its own, under the line heard: what only the wearer may have done.
+const ONLY_FOR_YOU: Record<Does, string> = {
+  write: 'I only write for you.',
+  change: 'I only change it for you.',
+  send: 'I only send for you.',
+  drop: 'I only drop it for you.',
+  stop: 'I only stop listening for you.',
+};
 const ABOVE_LEVEL: Level = 2;   // their message above a draft: a card at rest, as the chat look's other cards
 const FROM_ROOM = 360;          // the line that says where a draft's facts came from never reaches Fidget's corner (x 376)
 const WROTE_FLASH = 2000;       // the line naming who wrote while a draft waits draws the eye once, this long, when it comes
@@ -278,6 +295,7 @@ function draftCopy(card: Extract<Card, { k: 'draft' }>): Copy {
     case 'waiting': {
       // Who wrote while it waits stands on its corner row; their messages come once it has gone.
       const waiting = card.wrote !== undefined && card.wrote.length > 0 ? { ...base, step: wroteLine(card.uses, card.wrote) } : base;
+      if (card.whose !== undefined) return { ...waiting, under: line(WHOSE, 4), hint: WHOSE_HINT[card.whose.does] };
       if (card.unsure === true) return { ...waiting, under: line(UNSURE, 4), hint: UNSURE_HINT };
       return others
         ? { ...waiting, under: line(`${card.suggested === true ? SUGGESTED_FROM : 'Not sent yet.'} Swipe up for another chat.`, 2), hint: SEND_HINT_OTHERS }
@@ -423,6 +441,8 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         };
     case 'gone':
       return goneCopy(card);
+    case 'whose':
+      return { title: WHOSE, mark: null, words: card.heard, wordsLevel: 4, pace: 0, under: line(`${CORNER}${ONLY_FOR_YOU[card.does]}`, 2), hint: WHOSE_HINT.write };
     case 'offrecord':
       return { title: 'Off the record', mark: null, words: 'Not listening.', wordsLevel: 4, pace: 0, under: line('Tap to listen again.', 2) };
     case 'error': {
@@ -578,6 +598,8 @@ export function motionFor(card: Card): Motion | null {
       return move('lost', [0, 1], 430, false);
     case 'offrecord':
       return move('pause', [0], 430, false, 'idle');
+    case 'whose':
+      return move('hears', [0], 430, false);
     case 'whisper':
       return move('idea', [0, 1], 430, false);
     case 'pledge':

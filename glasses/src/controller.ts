@@ -36,6 +36,8 @@ const RESULT_MS = 12_000;            // a send with no result after this is not 
 const OFFLINE_AFTER_MS = 3000;
 const NOHEAR_MS = 30_000;
 const SPEECH_AFTER_HOLD_MS = 5000;   // a speech error is shown this long after a hold ended
+// "Was that you?" stays this long with no answer, then answers no for itself: a little before the server gives up at eight seconds.
+export const WHOSE_LENS_MS = 7500;
 
 const NOT_FOUND = 'not found.';
 const NOW_SAID = 'Who is waiting on me?';            // what a tap on a dark lens asks, as today's trail shows it
@@ -47,6 +49,7 @@ const DRAFTS_SAID = 8;
 const TRAIL_KINDS: ReadonlySet<string> = new Set<TrailEntry['kind']>(['sent', 'answer', 'whisper', 'dropped', 'notfound', 'incoming', 'pledge']);
 
 type Draft = Extract<Card, { k: 'draft' }>;
+type Whose = Extract<Card, { k: 'whose' }>;
 type Home = Extract<Card, { k: 'home' }>;
 type Today = Extract<Card, { k: 'today' }>;
 type Whisper = Extract<Card, { k: 'whisper' }>;
@@ -208,6 +211,9 @@ export function createController(deps: ControllerDeps): Controller {
   // The new message's card the reply he suggests for it turned into, and when its time to read began: it comes back when that
   // reply comes to nothing.
   let cameFrom: { card: Extract<Card, { k: 'incoming' }>; readAt: number | null } | null = null;
+  // "Was that you?": when the question that is up was put on the lens, and the last one the wearer (or its time) answered.
+  let whoseAt = 0;
+  let toldWhose: string | null = null;
 
   // What the phone page shows.
   let offline = false;                  // the link has been down for 3 seconds
@@ -284,6 +290,10 @@ export function createController(deps: ControllerDeps): Controller {
   /** Puts a card up. `keepRead`: the same answer or message view, leaving or back to full, whose time to read is set by the caller. */
   function show(next: Card, keepRead = false): void {
     if (next.k === 'dark' && card.k === 'dark') return;
+    // A change of card that takes "Was that you?" off the lens answers it no: only a tap says yes.
+    const asking = questionOf(card);
+    if (asking !== null && asking !== toldWhose && questionOf(next) !== asking) tellWhose(asking, false);
+    if (questionOf(next) !== null && questionOf(next) !== asking) whoseAt = clock.now();
     if (!keepRead) {
       readAt = null;
       ends(next, card);
@@ -464,8 +474,12 @@ export function createController(deps: ControllerDeps): Controller {
         switch (c.state) {
           case 'writing':
             return { at: wordsAt + WRITING_QUIET_MS, run: expire };
-          case 'waiting':
-            return expired;
+          case 'waiting': {
+            if (c.whose === undefined) return expired;
+            // With no answer, the question answers no for itself, as a swipe does.
+            const unanswered = { at: whoseAt + WHOSE_LENS_MS, run: () => pressDraft(c, 'down') };
+            return unanswered.at < expired.at ? unanswered : expired;
+          }
           case 'stopped': {
             const back = { at: stoppedAt + STOPPED_MS, run: () => show({ ...c, state: 'waiting' }) };
             return back.at < expired.at ? back : expired;
@@ -502,6 +516,8 @@ export function createController(deps: ControllerDeps): Controller {
       case 'error':
         if (c.kind === 'offline' || c.kind === 'busy') return null;
         return { at: shownAt + LIFE_MS.error, run: expire };
+      case 'whose':
+        return { at: whoseAt + WHOSE_LENS_MS, run: () => pressWhose(c, 'down') };
       default:
         return { at: shownAt + LIFE_MS[c.k], run: expire };
     }
@@ -914,6 +930,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'due':
       case 'tour':
       case 'offrecord':
+      case 'whose':
         return false;
       case 'answer':
         return !writing(c);
@@ -929,6 +946,70 @@ export function createController(deps: ControllerDeps): Controller {
   function unsureEvent(id: string): void {
     const c = card;
     if (c.k === 'draft' && c.id === id && c.state === 'waiting' && c.unsure !== true) show({ ...c, unsure: true });
+  }
+
+  // ---- "Was that you?"
+
+  /** The question a card asks, by its id; null for a card that asks none. */
+  function questionOf(c: Card): string | null {
+    if (c.k === 'whose') return c.id;
+    return c.k === 'draft' && c.whose !== undefined ? c.whose.id : null;
+  }
+
+  /** The wearer's answer, told once: a tap is yes; a swipe, its time, or anything that takes it off the lens is no. */
+  function tellWhose(id: string, yes: boolean): void {
+    if (toldWhose === id) return;
+    toldWhose = id;
+    session.send({ t: 'mine', id, yes });
+  }
+
+  /**
+   * A line that may not be the wearer's would write, change, send or drop a message, or stop the listening: the lens asks. Over the
+   * draft it is about, when that draft is up (a send window running on it stops); else on a card of its own over whatever is up. Where
+   * it cannot show (under a held finger, while a send is out, while the lens is not the app's), it is answered no at once.
+   */
+  function whoseEvent(e: Extract<ServerEvent, { t: 'whose' }>): void {
+    const c = card;
+    if (held || flight !== null || !(deps.free?.() ?? true)) {
+      console.info('fidget:whose unseen');
+      tellWhose(e.id, false);
+      return;
+    }
+    if (e.draft !== undefined && c.k === 'draft' && c.id === e.draft && c.state !== 'writing' && c.state !== 'sending') {
+      const { unsure: _unsure, whose: _whose, ...rest } = c;
+      show({ ...rest, state: 'waiting', whose: { id: e.id, does: e.does } });
+      return;
+    }
+    show({ k: 'whose', id: e.id, heard: e.heard, does: e.does, under: c.k === 'whose' ? c.under : unasked(c) });
+  }
+
+  /** A card with no question on it. */
+  function unasked(c: Card): Card {
+    if (c.k !== 'draft' || c.whose === undefined) return c;
+    const { whose: _whose, ...rest } = c;
+    return rest;
+  }
+
+  /**
+   * A tap or a swipe on "Was that you?" over a draft. Yes: the draft waits as it was, and what the line said follows from the server
+   * (a send starts its window). No: nothing was done; a message written from the line goes, and any other draft waits on.
+   */
+  function answerOnDraft(d: Draft, p: Press): void {
+    const q = d.whose!;
+    const { whose: _whose, ...rest } = d;
+    tellWhose(q.id, p === 'tap');
+    if (p !== 'tap' && q.does === 'write') return show({ k: 'gone', text: d.text, why: 'dropped', person: d.person, ...endOf(d) });
+    show({ ...rest, state: 'waiting' });
+  }
+
+  /** A tap or a swipe on "Was that you?" on its own card: told, then the card it covered while that is still worth showing, else dark. */
+  function pressWhose(c: Whose, p: Press): void {
+    tellWhose(c.id, p === 'tap');
+    const u = c.under;
+    const back = (u.k === 'draft' && u.state === 'waiting' && clock.now() < draftAt + DRAFT_LENS_MS) || (u.k === 'answer' && !writing(u))
+      || u.k === 'incoming' || u.k === 'source' || (u.k === 'whisper' && u.state === 'whole');
+    if (back) show(u);
+    else dark();
   }
 
   function answerEvent(e: Extract<ServerEvent, { t: 'answer' }>, kind: 'answer' | 'whisper' = 'answer'): void {
@@ -1412,6 +1493,8 @@ export function createController(deps: ControllerDeps): Controller {
         }));
       case 'unsure':
         return unsureEvent(e.id);
+      case 'whose':
+        return whoseEvent(e);
       case 'whisper':
         return whisperEvent(e.asked);
       case 'words':
@@ -1516,7 +1599,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   /** The window begins: only for a waiting draft that has its id and whose words are all on the lens. Its question, if it asked one, is answered. */
   function startWindow(d: Draft): void {
-    if (d.state !== 'waiting' || d.id === null || !deps.settled()) return;
+    if (d.state !== 'waiting' || d.id === null || d.whose !== undefined || !deps.settled()) return;
     windowAt = null;
     const { unsure: _unsure, ...rest } = d;
     show({ ...rest, state: 'window' });
@@ -1534,6 +1617,7 @@ export function createController(deps: ControllerDeps): Controller {
       session.send({ t: 'closed' });
       return dark();
     }
+    if (d.state === 'waiting' && d.whose !== undefined) return answerOnDraft(d, p);
     if (d.state === 'waiting') {
       if (p === 'tap') return startWindow(d);
       // Asked whether to send it or drop it, any swipe drops it.
@@ -1611,6 +1695,8 @@ export function createController(deps: ControllerDeps): Controller {
         return dark();
       case 'tour':
         return;
+      case 'whose':
+        return pressWhose(c, p);
       default:
         return dark();   // failed, error, notfound, gone, sent
     }

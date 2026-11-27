@@ -37,7 +37,8 @@ function dayIn(zone: string, at: number): string {
  * What is logged for a card: its kind, and the state of a draft, a whisper, a promise or the home card, which exchange of
  * today is up, or a card that is leaving; then `answering` when it shows the message it answers, `several` when it shows
  * more than one, `suggested` for a draft he proposed, `arrived` for one he proposed for a new message, `from` when it says
- * where its facts came from, `unsure` while it asks, and `looking` while he looks in someone else's chat. Never its text.
+ * where its facts came from, `unsure` while it asks, `whose` while it asks "Was that you?", and `looking` while he looks in someone
+ * else's chat. Never its text.
  */
 function cardLine(card: Card): string {
   const answering = ('answers' in card && card.answers !== undefined) || (card.k === 'catch' && card.reply !== undefined) ? ' answering' : '';
@@ -49,6 +50,7 @@ function cardLine(card: Card): string {
     card.k === 'draft' && card.arrived === true ? ' arrived' : '',
     'uses' in card && card.uses !== undefined && card.uses.length > 0 ? ' from' : '',
     card.k === 'draft' && card.unsure === true ? ' unsure' : '',
+    card.k === 'draft' && card.whose !== undefined ? ' whose' : '',
     'looking' in card && card.looking !== undefined ? ' looking' : '',
   ].join('');
   if ('leaving' in card && card.leaving === true) return `fidget:card ${card.k} leaving`;
