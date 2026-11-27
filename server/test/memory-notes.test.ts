@@ -65,6 +65,10 @@ describe('readNotes: what the model wrote', () => {
     ]);
   });
 
+  it('a note left without its full stop gets one', () => {
+    expect(readNotes({ response: { notes: [{ about: 'Anna', note: 'Anna is allergic to nuts' }, { about: 'you', note: 'Really?' }] } }).map((n) => n.text)).toEqual(['Anna is allergic to nuts.', 'Really?']);
+  });
+
   it('reads JSON given as text, with words around it, and gives none for anything else', () => {
     expect(readNotes({ response: 'Sure! {"notes":[{"about":"Pekka","note":"Pekka plays chess."}]}' })).toEqual([{ about: 'Pekka', mine: false, text: 'Pekka plays chess.' }]);
     expect(readNotes({ choices: [{ message: { content: '{"notes":[]}' } }] })).toEqual([]);
