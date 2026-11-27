@@ -28,7 +28,7 @@ function fakeMemory(o: { notes?: Note[]; on?: boolean; name?: string | null; wri
       },
       forget: async (id) => { log.forgot.push(id); },
       remember: async (on) => { log.on.push(on); },
-      name: async (name) => { log.names.push(name); },
+      rename: async (name) => { log.names.push(name); },
     };
   };
   return { open, log };

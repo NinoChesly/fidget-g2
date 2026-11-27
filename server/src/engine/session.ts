@@ -404,7 +404,7 @@ export class Session {
         return;
       case 'name':
         this.wearer = m.name === '' ? null : m.name;
-        void this.memory?.name(m.name).catch(() => {});
+        void this.memory?.rename(m.name).catch(() => {});
         return;
       case 'people':
         this.picked = m.picked;
@@ -1245,7 +1245,7 @@ export class Session {
       this.remembering = state.on;
       this.noteCount = state.notes.length;
       this.wearer = m.name ?? state.name;
-      if (m.name !== undefined && m.name !== state.name) void memory.name(m.name).catch(() => {});
+      if (m.name !== undefined && m.name !== state.name) void memory.rename(m.name).catch(() => {});
       this.emit({ t: 'notes', notes: state.notes, on: state.on, ...(this.wearer !== null ? { name: this.wearer } : {}) });
     } catch {
       // no memory this session

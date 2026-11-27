@@ -38,7 +38,7 @@ export class MemoryDO extends DurableObject<Env> {
     this.store.on = on;
   }
 
-  name(name: string): void {
+  rename(name: string): void {
     this.store.name = name;
   }
 }

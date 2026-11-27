@@ -10,7 +10,7 @@ export interface Memory {
   recall(line: string, names: string[], now: number): Promise<Note[]>;
   forget(id?: string): Promise<void>;
   remember(on: boolean): Promise<void>;
-  name(name: string): Promise<void>;
+  rename(name: string): Promise<void>;   // not `name`: a Durable Object's stub has a `name` of its own
 }
 
 /** The memory's name for a wearer on an account: his Chesly key, hashed, so one person has one memory on every device. */
