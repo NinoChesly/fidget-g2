@@ -181,6 +181,12 @@ describe('a person in brief', () => {
     expect(empty.writer.jobs).toEqual(plain.writer.jobs);
   });
 
+  it('a question about the world that names someone is written with the newest notes about them too', async () => {
+    const r = rig({ judge: { for_fidget: 0.95, verb: 'ask', person: 'none', about: 'world', answerable: 0.95 }, notes: [], brief: [LEO, GAME], writes: [{ words: ['His birthday is on 14 December.'] }] });
+    await new Turn(r.deps, r.start).final('What do I know about Leo?');
+    expect(r.writer.jobs[0]).toMatchObject({ kind: 'chat', notes: [PN(LEO), PN(GAME)] });
+  });
+
   it('a message is written with only what the search found: the brief is never added to it', async () => {
     const r = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, notes: [GAME], brief: [GAME, LEO], writes: [{ words: ["I'm getting Leo a board game."] }] });
     await new Turn(r.deps, r.start).final("Tell Mia what I'm getting Leo.");

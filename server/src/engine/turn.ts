@@ -1323,9 +1323,14 @@ export class Turn {
     await this.weatherIn();
     const kind = this.whispering ? 'whisper' : 'chat';
     const live = this.liveNow ? { live: this.liveNow.writer } : {};   // live-answers: the time, the rough place and its weather, as data
+    // A question that names someone the inbox has is also given the newest notes about them, when the session keeps notes.
+    const about = this.matched[0] ?? null;
+    const known = this.start.notes === undefined || about === null ? null : await this.noted(about);
+    this.check();
+    const noted = known !== null && known.length > 0 ? { notes: known, ...this.wearerJob() } : {};
     const result = await this.write(kind === 'whisper'
-      ? { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.talkJob(), ...live }
-      : { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(), ...this.talkJob(), ...live });
+      ? { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.talkJob(), ...live, ...noted }
+      : { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(), ...this.talkJob(), ...live, ...noted });
     if (!result.ok) return this.failed(result.why, null);
     this.answer(result.text, null, null, 'world', null);
     return { kind: 'answer', person: null };
