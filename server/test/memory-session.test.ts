@@ -1,0 +1,163 @@
+// A session and the wearer's memory: who he is, his notes on the phone, the passes that write them, the search beside a line's judge.
+import { describe, expect, it } from 'vitest';
+import type { Note, ServerEvent } from '@fidget/shared';
+import { NOTE_EVERY_MS, NOTE_PAUSE_MS, RECALL_MS } from '../src/engine/session';
+import { keyId, type Memory } from '../src/memory/memory';
+import type { Heard, PassContext } from '../src/memory/notes';
+import { fakeAnthropic, flush } from './fakes';
+import { rig } from './session-rig';
+
+const ME = 'AbCdEfGhIjKlMnOpQrStUv12';
+const hello = (over: Record<string, unknown> = {}) => JSON.stringify({ t: 'hello', v: 1, mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', picked: [], arrived: true, me: ME, ...over });
+const LEO: Note = { id: 'n1', at: '2026-11-24T12:00:00.000Z', about: 'Leo Salminen', mine: false, text: "Leo's birthday is on Saturday." };
+
+function fakeMemory(o: { notes?: Note[]; on?: boolean; name?: string | null; writes?: Note[][]; recall?: Note[] | 'hangs'; fails?: boolean } = {}) {
+  const log: { ids: string[]; passes: { lines: Heard[]; ctx: PassContext }[]; recalls: { line: string; names: string[] }[]; forgot: (string | undefined)[]; on: boolean[]; names: string[] } = { ids: [], passes: [], recalls: [], forgot: [], on: [], names: [] };
+  const writes = [...(o.writes ?? [])];
+  const open = (id: string): Memory => {
+    log.ids.push(id);
+    return {
+      state: async () => {
+        if (o.fails) throw new Error('down');
+        return { notes: o.notes ?? [], on: o.on ?? true, name: o.name ?? null };
+      },
+      note: async (lines, ctx) => { log.passes.push({ lines, ctx }); return writes.shift() ?? []; },
+      recall: (line, names) => {
+        log.recalls.push({ line, names });
+        return o.recall === 'hangs' ? new Promise<Note[]>(() => {}) : Promise.resolve(o.recall ?? []);
+      },
+      forget: async (id) => { log.forgot.push(id); },
+      remember: async (on) => { log.on.push(on); },
+      name: async (name) => { log.names.push(name); },
+    };
+  };
+  return { open, log };
+}
+
+async function start(o: Parameters<typeof fakeMemory>[0] & { hello?: string; withMemory?: boolean } = {}) {
+  const m = fakeMemory(o);
+  const kept: Promise<unknown>[] = [];
+  const r = await rig({
+    anthropic: fakeAnthropic([{ words: ['Sure.'] }]), hello: o.hello ?? hello(),
+    jev: { judge: { for_fidget: 0.1, verb: 'none', person: 'none' } },
+    deps: { ...(o.withMemory === false ? {} : { memory: m.open }), keepAlive: (w) => { kept.push(w); } },
+  });
+  await flush();
+  return { ...r, ...m, kept, say: (text: string, who?: 'self' | 'other') => r.session.onText(JSON.stringify(who ? { t: 'say', text, heard: true, who } : { t: 'say', text })) };
+}
+
+const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
+
+describe('who the wearer is', () => {
+  it('the hello\'s secret id opens his memory, and his notes go to the phone right after ready', async () => {
+    const s = await start({ notes: [LEO], name: 'Nino' });
+    expect(s.log.ids).toEqual([ME]);
+    expect(kinds(s.events).slice(0, 2)).toEqual(['ready', 'notes']);
+    expect(s.events[1]).toEqual({ t: 'notes', notes: [LEO], on: true, name: 'Nino' });
+  });
+
+  it('on an account the key gives the id, the same on every device, and never the key itself', async () => {
+    const key = 'ck_live_abcdefghijklmnopqrstu';
+    const s = await start({ hello: hello({ mode: 'account', cheslyKey: key }) });
+    expect(s.log.ids).toEqual([await keyId(key)]);
+    expect(s.log.ids[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(s.log.ids[0]).not.toContain(key);
+  });
+
+  it('with no id, or no memory, or one that does not answer: no notes event and nothing noted', async () => {
+    for (const s of [await start({ hello: hello({ me: undefined }) }), await start({ withMemory: false }), await start({ fails: true })]) {
+      expect(kinds(s.events)).not.toContain('notes');
+      await s.say("Leo's birthday is on Saturday.");
+      await s.clock.advance(NOTE_PAUSE_MS);
+      expect(s.log.passes).toEqual([]);
+    }
+  });
+
+  it('the hello\'s name is the wearer\'s, and kept with his notes when it is new; the phone may change it', async () => {
+    const s = await start({ hello: hello({ name: 'Nino' }), name: 'N' });
+    expect(s.log.names).toEqual(['Nino']);
+    await s.session.onText('{"t":"name","name":"Nino K"}');
+    expect(s.log.names).toEqual(['Nino', 'Nino K']);
+    await s.say('Leo is moving to Tampere.');
+    await s.clock.advance(NOTE_PAUSE_MS);
+    expect(s.log.passes[0].ctx.name).toBe('Nino K');
+  });
+});
+
+describe('the passes that write notes', () => {
+  it('after a pause, the lines heard and typed since the last, in both voices, go to the memory; each new note goes to the phone', async () => {
+    const note: Note = { id: 'n2', at: '2026-11-24T16:00:01.000Z', about: 'Leo Salminen', mine: false, text: 'Leo is moving to Tampere.' };
+    const s = await start({ writes: [[note]] });
+    await s.say('Leo is moving to Tampere.', 'other');
+    await s.say('Since when?');
+    await s.clock.advance(NOTE_PAUSE_MS - 1);
+    expect(s.log.passes).toEqual([]);
+    await s.clock.advance(1);
+    expect(s.log.passes).toHaveLength(1);
+    expect(s.log.passes[0].lines.map((l) => [l.who, l.text])).toEqual([['other', 'Leo is moving to Tampere.'], ['self', 'Since when?']]);
+    expect(s.log.passes[0].ctx).toMatchObject({ people: expect.arrayContaining(['Leo Salminen']), zone: 'Europe/Helsinki' });
+    expect(s.events.at(-1)).toEqual({ t: 'noted', note });
+  });
+
+  it(`while the talk goes on, a pass at least every ${NOTE_EVERY_MS / 1000} s`, async () => {
+    const s = await start();
+    for (let i = 0; i < 8; i += 1) {
+      await s.say(`Line number ${i} of the talk.`);
+      await s.clock.advance(10_000);
+    }
+    expect(s.log.passes.length).toBeGreaterThanOrEqual(1);
+    expect(s.log.passes[0].lines.length).toBeLessThanOrEqual(7);
+  });
+
+  it('off the record nothing is noted, and what was held goes unread', async () => {
+    const s = await start();
+    await s.say('Leo is moving to Tampere.');
+    await s.session.onText('{"t":"record","off":true}');
+    await s.clock.advance(NOTE_PAUSE_MS);
+    await s.session.onText('{"t":"record","off":false}');
+    await s.clock.advance(NOTE_PAUSE_MS);
+    expect(s.log.passes).toEqual([]);
+  });
+
+  it('with notes turned off nothing is noted; the switch and forgetting go to the memory', async () => {
+    const s = await start({ on: false });
+    await s.say('Leo is moving to Tampere.');
+    await s.clock.advance(NOTE_PAUSE_MS);
+    expect(s.log.passes).toEqual([]);
+    await s.session.onText('{"t":"remember","on":true}');
+    await s.say('Leo is moving to Tampere.');
+    await s.clock.advance(NOTE_PAUSE_MS);
+    expect(s.log.passes).toHaveLength(1);
+    await s.session.onText('{"t":"forget","id":"n1"}');
+    await s.session.onText('{"t":"forget"}');
+    await s.session.onText('{"t":"remember","on":false}');
+    expect(s.log.forgot).toEqual(['n1', undefined]);
+    expect(s.log.on).toEqual([true, false]);
+  });
+
+  it('when the session closes, the lines held go in one last pass that the object is kept alive for', async () => {
+    const s = await start();
+    await s.say('Leo is moving to Tampere.');
+    s.session.close();
+    expect(s.log.passes).toHaveLength(1);
+    expect(s.kept).toHaveLength(1);
+  });
+});
+
+describe('the search beside a line\'s judge', () => {
+  it('runs for a line only when there are notes, with the names the line says', async () => {
+    const none = await start();
+    await none.say("When is Leo's birthday?");
+    expect(none.log.recalls).toEqual([]);
+    const s = await start({ notes: [LEO], recall: [LEO] });
+    await s.say("When is Leo's birthday?");
+    expect(s.log.recalls).toEqual([{ line: "When is Leo's birthday?", names: ['Leo Salminen'] }]);
+  });
+
+  it(`a search not back in ${RECALL_MS} ms is none, and keeps nothing waiting`, async () => {
+    const s = await start({ notes: [LEO], recall: 'hangs' });
+    await s.say("When is Leo's birthday?");
+    await s.clock.advance(RECALL_MS);
+    expect(s.log.recalls).toHaveLength(1);
+  });
+});

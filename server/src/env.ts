@@ -1,11 +1,14 @@
 // What the Worker and its Durable Objects are given: the bindings and vars of wrangler.jsonc, and the three secrets.
 
+import type { MemoryDO } from './memory/memory-do';
 import type { MeterDO } from './meter-do';
 import type { SessionDO } from './session-do';
 
 export interface Env {
   SESSION: DurableObjectNamespace<SessionDO>;
   METER: DurableObjectNamespace<MeterDO>;
+  MEMORY: DurableObjectNamespace<MemoryDO>;
+  AI: Ai;
   SAMPLE_OFF: string;
   CALL_BUDGET: string;
   OPENS_PER_MINUTE: string;

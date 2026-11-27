@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from './engine/session';
+import type { Memory } from './memory/memory';
 import { numberVar, type Env } from './env';
 import { FrameGate, RenewGrace, SoundGate, guardedCap } from './meter';
 import { PLACE_HEADER, readPlace } from './live/place';
@@ -94,6 +95,8 @@ export class SessionDO extends DurableObject<Env> {
       voiceSend: env.VOICE_SEND !== '0',
       suggestOnArrival: env.SUGGEST_ON_ARRIVAL !== '0',
       voiceRescue: env.VOICE_RESCUE !== '0',
+      memory: (id) => env.MEMORY.getByName(id) as unknown as Memory,
+      keepAlive: (work) => this.ctx.waitUntil(work),
       place: readPlace(request.headers.get(PLACE_HEADER)),   // live-answers: set by the Worker from request.cf
     });
 

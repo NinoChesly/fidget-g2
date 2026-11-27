@@ -12,6 +12,7 @@ import { assemble, filesUnder, siteWorkspace, WORKER_PATHS } from '../scripts/as
 
 vi.mock('../src/meter-do', () => ({ MeterDO: class {} }));
 vi.mock('../src/session-do', () => ({ SessionDO: class {} }));
+vi.mock('../src/memory/memory-do', () => ({ MemoryDO: class {} }));
 
 const SERVER = join(dirname(fileURLToPath(import.meta.url)), '..');
 const made: string[] = [];

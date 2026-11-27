@@ -11,12 +11,18 @@
   "durable_objects": {
     "bindings": [
       { "name": "SESSION", "class_name": "SessionDO" },
-      { "name": "METER", "class_name": "MeterDO" }
+      { "name": "METER", "class_name": "MeterDO" },
+      // One per wearer, named by his secret id: his notes, their embeddings, his name and whether notes are written.
+      { "name": "MEMORY", "class_name": "MemoryDO" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["SessionDO", "MeterDO"] }
+    { "tag": "v1", "new_sqlite_classes": ["SessionDO", "MeterDO"] },
+    { "tag": "v2", "new_sqlite_classes": ["MemoryDO"] }
   ],
+  // Workers AI: the model that writes notes and the one that embeds them (there is no local stand-in: under wrangler dev it runs on
+  // Cloudflare's network).
+  "ai": { "binding": "AI", "remote": true },
   // The site and the app in a browser, as static files: the folder that `npm run assets -w server` assembles (the app's
   // build at /app/, the site's at / when it was built). /session and /health always reach the Worker first, never a file;
   // a path with no file reaches it too, and it answers that with a 404.

@@ -1,0 +1,20 @@
+// What a session asks of the wearer's memory: his notes and name at the start, a pass over the lines heard since the last one, the
+// notes that bear on a line, and the phone's forget, switch and name. In the server it is his memory object; in tests, a fake.
+
+import type { Note } from '@fidget/shared';
+import type { Heard, PassContext } from './notes';
+
+export interface Memory {
+  state(): Promise<{ notes: Note[]; on: boolean; name: string | null }>;
+  note(lines: Heard[], ctx: PassContext): Promise<Note[]>;
+  recall(line: string, names: string[], now: number): Promise<Note[]>;
+  forget(id?: string): Promise<void>;
+  remember(on: boolean): Promise<void>;
+  name(name: string): Promise<void>;
+}
+
+/** The memory's name for a wearer on an account: his Chesly key, hashed, so one person has one memory on every device. */
+export async function keyId(key: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`fidget-notes\n${key}`)));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}

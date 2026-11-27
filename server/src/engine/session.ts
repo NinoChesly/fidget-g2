@@ -1,7 +1,7 @@
 // One glasses session: reads the client's messages, runs one turn at a time, holds the draft
 // that waits, and sends it only when the client says `send`.
 
-import { DRAFT_LENS_MS, LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type Bubble, type ClientMessage, type Does, type Pledge, type ServerEvent } from '@fidget/shared';
+import { DRAFT_LENS_MS, LIFE_MS, PROTOCOL_VERSION, parseClientMessage, readMs, whisperMs, type Bubble, type ClientMessage, type Does, type Note, type Pledge, type ServerEvent } from '@fidget/shared';
 import { createCheslyInbox } from '../inbox/chesly';
 import { createSampleInbox } from '../inbox/sample';
 import { InboxError, type Added, type Arrival, type Arrive, type Delivery, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
@@ -16,6 +16,8 @@ import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
 import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type TurnEnd } from './turn';
 import { VoiceCheck, type Sounds } from './voice';
+import { keyId, type Memory } from '../memory/memory';
+import type { Heard } from '../memory/notes';
 import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
 import { Live } from '../live/live';
 import type { Place } from '../live/place';
@@ -66,6 +68,13 @@ export interface SessionDeps {
    * cause, makes the lens ask "Was that you?" (true when left out; the server's VOICE_RESCUE, "1" by default).
    */
   voiceRescue?: boolean;
+  /**
+   * The wearer's memory, by his secret id: the hello's `me`, or on an account a hash of his key. Left out, or with no id, nothing is
+   * noted or recalled, and every prompt and event is as it is with no notes.
+   */
+  memory?: (id: string) => Memory;
+  /** Keeps the object alive for work that outlives the socket: the last pass of notes when a session closes. */
+  keepAlive?: (work: Promise<unknown>) => void;
 }
 
 export const DRAFT_LIFE_MS = 60_000;
@@ -104,6 +113,13 @@ export const DOUBT_WAIT_MS = 2_500;
 export const WHOSE_MS = 8_000;
 // Until then the lens holds it unseen: a tap on the dark lens within 15 s brings it up. The server waits a second more.
 export const WHOSE_HELD_MS = 16_000;
+// Notes are written after a pause in the talk this long, about this often while the talk goes on, and when the session closes.
+export const NOTE_PAUSE_MS = 20_000;
+export const NOTE_EVERY_MS = 60_000;
+const NOTE_LINES_MAX = 60;           // lines held for the next pass; past it the oldest go
+export const PASSES_MAX = 400;       // passes one session may ask for
+// The search for notes that bear on a line runs beside its judge; one not back this long after the line ended finds none.
+export const RECALL_MS = 600;
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 /**
@@ -253,6 +269,17 @@ export class Session {
   private readonly doubted = new Set<string>();               // drafts whose question is open: neither a tap nor his voice sends them
   private question: Question | null = null;
 
+  // The wearer's memory: his notes, by his secret id. The lines heard since the last pass are in memory only, never logged.
+  private memory: Memory | null = null;
+  private wearer: string | null = null;              // what the wearer is called
+  private remembering = false;                       // notes are written
+  private noteCount = 0;                             // notes kept, so a line is searched only when there are some
+  private toNote: Heard[] = [];
+  private noteTimer: unknown = null;
+  private passes = 0;
+  private passing = false;
+  private readonly recalls = new WeakMap<Turn, Promise<Note[]>>();
+
   constructor(private readonly deps: SessionDeps) {
     this.ears = { self: this.ear('self'), other: this.ear('other') };
     this.voiceCheck = new VoiceCheck({
@@ -366,6 +393,19 @@ export class Session {
       case 'asked':
         if (this.question?.id === m.id) this.question.shown();
         return;
+      case 'forget':
+        this.noteCount = m.id === undefined ? 0 : Math.max(0, this.noteCount - 1);
+        void this.memory?.forget(m.id).catch(() => {});
+        return;
+      case 'remember':
+        this.remembering = m.on && this.memory !== null;
+        if (!m.on) this.dropNotes();
+        void this.memory?.remember(m.on).catch(() => {});
+        return;
+      case 'name':
+        this.wearer = m.name === '' ? null : m.name;
+        void this.memory?.name(m.name).catch(() => {});
+        return;
       case 'people':
         this.picked = m.picked;
         for (const chat of [...this.arrivals.keys()]) if (!this.isPicked(chat)) this.arrivals.delete(chat);
@@ -410,6 +450,7 @@ export class Session {
     this.forgetAway();
     this.question?.answer(false);
     this.voiceCheck.teach(null);
+    this.pass(true);
     for (const h of this.timers) this.deps.clearTimer(h);
     this.timers.clear();
     this.closed = true;
@@ -505,6 +546,7 @@ export class Session {
         this.calm();
       }, SESSION_LIFE_MS);
       this.ready();
+      void this.recollect(m);
     } catch (err) {
       this.emit({ t: 'error', kind: err instanceof InboxError ? cheslyKind(err) : 'chesly_down' });
       return;
@@ -755,6 +797,8 @@ export class Session {
       // A held line is the wearer's by his finger, and another voice's line can cause nothing only he may; so only these are checked.
       ...(rescued !== undefined ? { rescue: true, mine: (does: Does) => this.askOnce(turn, does, rescued) }
         : !held && who === 'self' ? { mine: (does: Does) => this.mine(turn, does) } : {}),
+      // Only a session that keeps notes hands a turn its notes: with none, nothing of a turn waits for them.
+      ...(this.memory !== null ? { notes: () => this.recalls.get(turn) ?? Promise.resolve([]), wearer: () => this.wearer } : {}),
     });
     this.begunOver.set(turn, this.draft?.id ?? null);
     return turn;
@@ -833,6 +877,8 @@ export class Session {
     const turn = started ?? this.newTurn(held, null, who);
     this.talkBefore.set(turn, before);
     if (heard && who === 'self') this.heardBy.set(turn, text.trim());
+    this.noteLine(who, text);
+    this.recallFor(turn, text);
     if (sound !== null) this.listenFor(turn, who, text.trim(), sound, before);
     this.running.add(turn);
     const end = await turn.final(text);
@@ -1076,6 +1122,7 @@ export class Session {
   private setOffRecord(off: boolean): void {
     this.offRecord = off;
     if (off) {
+      this.dropNotes();
       this.closeEars();
       this.talk.clear();
       this.forgetBefore();
@@ -1176,6 +1223,83 @@ export class Session {
   private clearWaits(): void {
     this.ears.self.clearWait();
     this.ears.other.clearWait();
+  }
+
+  // ---- notes ----
+
+  /**
+   * Opens the wearer's memory, when the hello names him (`me`, or on an account his key), and tells the phone his notes after the
+   * ready. A memory that does not answer is none: nothing is noted or recalled.
+   */
+  private async recollect(m: Extract<ClientMessage, { t: 'hello' }>): Promise<void> {
+    const open = this.deps.memory;
+    if (!open) return;
+    const id = m.mode === 'account' && m.cheslyKey ? await keyId(m.cheslyKey) : m.me ?? null;
+    if (id === null || this.closed) return;
+    const memory = open(id);
+    this.calls += 1;
+    try {
+      const state = await memory.state();
+      if (this.closed) return;
+      this.memory = memory;
+      this.remembering = state.on;
+      this.noteCount = state.notes.length;
+      this.wearer = m.name ?? state.name;
+      if (m.name !== undefined && m.name !== state.name) void memory.name(m.name).catch(() => {});
+      this.emit({ t: 'notes', notes: state.notes, on: state.on, ...(this.wearer !== null ? { name: this.wearer } : {}) });
+    } catch {
+      // no memory this session
+    }
+  }
+
+  /** A line heard, or typed (the wearer's), is held for the next pass: never off the record, and not while notes are off. */
+  private noteLine(who: Voice, text: string): void {
+    if (this.memory === null || !this.remembering || this.offRecord || text.trim() === '') return;
+    this.toNote.push({ who, text: text.trim(), at: this.deps.now().getTime() });
+    if (this.toNote.length > NOTE_LINES_MAX) this.toNote.shift();
+    if (this.noteTimer !== null) this.untimer(this.noteTimer);
+    const since = this.deps.now().getTime() - this.toNote[0].at;
+    this.noteTimer = this.timer(() => { this.noteTimer = null; this.pass(); }, since >= NOTE_EVERY_MS ? 0 : NOTE_PAUSE_MS);
+  }
+
+  /** The lines held for the next pass go unread. */
+  private dropNotes(): void {
+    this.toNote = [];
+    if (this.noteTimer !== null) this.untimer(this.noteTimer);
+    this.noteTimer = null;
+  }
+
+  /**
+   * A pass: the lines held go to the memory, which writes none to three notes from them; each new one goes to the phone. Not while
+   * the session rests, past PASSES_MAX, or while a pass is out (its lines wait for the next). closing: the session's last, which
+   * the object is kept alive for and whose notes reach the phone at its next session.
+   */
+  private pass(closing = false): void {
+    const memory = this.memory;
+    if (memory === null || this.toNote.length === 0 || this.passing || this.passes >= PASSES_MAX || this.atRest() || !this.remembering) return;
+    const lines = this.toNote;
+    this.dropNotes();
+    this.passes += 1;
+    this.calls += 1;
+    this.passing = true;
+    const work = memory.note(lines, { name: this.wearer, people: this.turnDeps?.names ?? [], now: this.deps.now().getTime(), zone: this.turnDeps?.zone ?? 'UTC' }).then((notes) => {
+      this.noteCount += notes.length;
+      for (const note of notes) this.emit({ t: 'noted', note });
+    }, () => {}).finally(() => { this.passing = false; });
+    if (closing) this.deps.keepAlive?.(work);
+  }
+
+  /** The search for the notes that bear on a line, started as it ends, beside its judge; RECALL_MS at most, else none. */
+  private recallFor(turn: Turn, text: string): void {
+    const memory = this.memory;
+    if (memory === null || this.noteCount === 0 || this.atRest() || text.trim() === '') return;
+    this.calls += 1;
+    const low = text.toLowerCase();
+    const names = (this.turnDeps?.names ?? []).filter((n) => {
+      const first = n.split(/\s+/)[0]?.toLowerCase() ?? '';
+      return first.length > 1 && new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'u').test(low);
+    });
+    this.recalls.set(turn, this.within(memory.recall(text.trim(), names, this.deps.now().getTime()), RECALL_MS).then((n) => n ?? []));
   }
 
   // ---- whose voice ----

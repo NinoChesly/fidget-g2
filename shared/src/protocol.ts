@@ -4,7 +4,8 @@
 export const PROTOCOL_VERSION = 1;
 
 export type ClientMessage =
-  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; carry?: string; arrive?: Arrive; suggest?: false }   // suggest false: no reply suggested for a new message in this session (the tour)   // arrived: the sample inbox's first new message has already come to this lens; carry: what the session before handed over with its renew
+  | { t: 'hello'; v: 1; mode: 'sample' | 'account'; cheslyKey?: string; listen: 'always' | 'hold'; zone: string; picked?: string[] | 'all'; voices?: 'all' | 'mine'; arrived?: true; carry?: string; arrive?: Arrive; suggest?: false; me?: string; name?: string }   // suggest false: no reply suggested for a new message in this session (the tour)   // arrived: the sample inbox's first new message has already come to this lens; carry: what the session before handed over with its renew
+  // me: the wearer's secret id, made once on the phone, whose notes the session keeps (on an account the key gives it instead); name: what the wearer is called
   | { t: 'say'; text: string; heard?: boolean; who?: 'self' | 'other' }   // a typed sentence; heard: true sends it through the judge like speech; who: whose voice a heard line is in; without it, the wearer's
   | { t: 'hold'; on: boolean }
   | { t: 'send'; draft: string }
@@ -27,6 +28,9 @@ export type ClientMessage =
   // starts and held in its memory only, for the check of whose voice a line is in. With no sound, the session forgets it.
   | { t: 'clip'; pcm?: string }
   | { t: 'mine'; id: string; yes: boolean }        // the wearer's answer to `whose`: a tap (yes), a swipe or its time running out (no)
+  | { t: 'forget'; id?: string }                   // forget one note, by its id, or with none every note
+  | { t: 'remember'; on: boolean }                 // whether he writes notes from the talk
+  | { t: 'name'; name: string }                    // what the wearer is called; empty for no name
   // the lens shows that question now: under its draft, or on a card of its own once a tap on the dark lens brought it up
   | { t: 'asked'; id: string }
   | { t: 'ping' };                                 // the link is alive: the server answers with pong
@@ -47,6 +51,8 @@ export interface Pledge {
   at: string;                            // when it was said or written, an ISO time
   from: 'talk' | 'sent' | 'message';     // heard in the conversation, in a message the wearer sent, or in one that came in
 }
+/** A note he kept from the talk: about whom (a name, or null for nobody), whether it is about the wearer, and when it was heard. */
+export interface Note { id: string; at: string; about: string | null; mine: boolean; text: string }
 export interface Source { from: string; network: string; at: string; text: string; mine: boolean; thread: Bubble[]; hit: number }   // thread: up to four messages of the chat in time order; the source message is thread[hit]
 /** A message in someone else's chat that a draft took what it says from: shown with the draft, so the wearer sees where it came from. */
 export interface Used { from: string; network: string; at: string; text: string }
@@ -78,7 +84,8 @@ export type ServerEvent =
   | { t: 'sendit'; id: string }                            // the wearer said to send the draft that waits: the lens starts its send window, as after a tap
   | { t: 'unsure'; id: string }                            // the wearer said something about the draft that waits that may mean send or drop: the lens asks
   | { t: 'whisper'; asked: string }               // an answer nobody asked him for is on its way: its `words` follow, then `answer` with quiet
-  | { t: 'answer'; text: string; person: Person | null; source: Source | null; quiet?: boolean }   // both null when the answer is not about one chat; quiet: a whisper
+  // both null when the answer is not about one chat; quiet: a whisper; heard: the answer came from a note, and when that was heard
+  | { t: 'answer'; text: string; person: Person | null; source: Source | null; quiet?: boolean; heard?: string }
   | { t: 'notfound'; person: Person | null; name?: string }   // null: no person could be told from the line; name: the one it named, whom the inbox does not have
   // a draft put away while a line's card or another draft stood in its place, whose time on the lens ran out before it could come
   // back: once what stood in front of it has gone and had its time, the lens says once that it was not sent, and today's trail
@@ -110,6 +117,10 @@ export type ServerEvent =
   // message, or stop the listening: the lens asks "Was that you?", and only a tap answers yes. heard: the line; draft: the draft the
   // question is about, by id, when it is about one
   | { t: 'whose'; id: string; heard: string; does: Does; draft?: string }
+  // the wearer's notes, newest first, after a ready of a session that keeps them; on: whether he writes notes; name: what the wearer
+  // is called, as the notes keep it
+  | { t: 'notes'; notes: Note[]; on: boolean; name?: string }
+  | { t: 'noted'; note: Note }                     // a note he just wrote
   | { t: 'pong' };                                 // the answer to the app's ping
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;
@@ -124,6 +135,8 @@ export const CARRY_MAX = 16_384;
 export const CLIP_MIN_BYTES = 3 * 32_000;
 export const CLIP_MAX_BYTES = 12 * 32_000;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const ME = /^[A-Za-z0-9_-]{22,64}$/;   // the wearer's secret id: at least 128 random bits, base64url
+const NAME_MAX = 60;
 
 const PLEDGES_MAX = 50;
 const PLEDGE_TEXT_MAX = 200;
@@ -216,6 +229,13 @@ function utf8Bytes(x: string): number {
   return n;
 }
 
+/** What the wearer is called: trimmed, 0 to 60 characters, no control characters. Anything else is null. */
+function nameOf(x: unknown): string | null {
+  if (typeof x !== 'string') return null;
+  const name = x.replace(/\s+/g, ' ').trim();
+  return name.length <= NAME_MAX && !/[\u0000-\u001f\u007f]/.test(name) ? name : null;
+}
+
 /** One more new message for the sample inbox: a chat id, a text of 1 to 300 characters and 0 to 10 minutes. Anything else is null. */
 function arriveOf(x: unknown): Arrive | null {
   if (typeof x !== 'object' || x === null || Array.isArray(x)) return null;
@@ -237,12 +257,16 @@ function hello(m: Fields): ClientMessage | null {
   if (picked === null) return null;
   if (m.voices !== undefined && !isVoices(m.voices)) return null;
   const carry = carryOf(m.carry);   // a bad carry is no carry: the hello is still good
+  const me = typeof m.me === 'string' && ME.test(m.me) ? m.me : null;   // a bad id or name is none: the hello is still good
+  const name = nameOf(m.name);
   const pick = {
     ...(picked === undefined ? {} : { picked }),
     ...(m.voices === undefined ? {} : { voices: m.voices }),
     ...(m.arrived === true ? { arrived: true as const } : {}),
     ...(carry === null ? {} : { carry }),
     ...(m.suggest === false ? { suggest: false as const } : {}),
+    ...(me === null ? {} : { me }),
+    ...(name === null || name === '' ? {} : { name }),
   };
   const key = typeof m.cheslyKey === 'string' && CHESLY_KEY.test(m.cheslyKey) ? m.cheslyKey : null;
   if (m.mode === 'account') {
@@ -326,6 +350,17 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (f.pcm === undefined) return { t: 'clip' };
       const pcm = clipOf(f.pcm);
       return pcm === null ? null : { t: 'clip', pcm };
+    }
+    case 'forget': {
+      if (f.id === undefined) return { t: 'forget' };
+      const id = stringOf(f.id, 1, 64);
+      return id === null ? null : { t: 'forget', id };
+    }
+    case 'remember':
+      return typeof f.on === 'boolean' ? { t: 'remember', on: f.on } : null;
+    case 'name': {
+      const name = nameOf(f.name);
+      return name === null ? null : { t: 'name', name };
     }
     case 'asked': {
       const id = stringOf(f.id, 1, 64);

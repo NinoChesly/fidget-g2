@@ -1,0 +1,147 @@
+// One wearer's notes, in the SQLite of his memory object: what he is called, whether notes are written, and each note with the
+// embedding it is found by. Search is the note's embedding against the line's, with a lean to newer notes and to notes about a
+// person the line names. Nothing here is ever logged.
+
+import type { Note } from '@fidget/shared';
+
+/** The part of a Durable Object's SQL storage the store uses (a test hands in node's own SQLite). */
+export interface Sql {
+  exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
+}
+
+export const NOTES_MAX = 2_000;          // notes kept per wearer: past it the oldest go
+export const NOTE_CHARS = 200;           // a note is cut to this many characters
+export const ABOUT_CHARS = 60;
+export const RECALL_BAR = 0.56;          // a note bears on a line when its embedding is this close or closer (cosine)
+export const SAME_BAR = 0.9;             // a note this close to one kept says the same thing
+const NAMED_LEAN = 0.04;                 // the lean to a note about a person the line names
+const NEW_LEAN = 0.03;                   // the most a note gains for being new, fading over about a month
+const NEW_DAYS = 30;
+
+/** A note as kept: the wire's note with the time as ms and its embedding. */
+export interface Kept { id: string; at: number; about: string | null; mine: boolean; text: string; vec: Float32Array | null }
+
+export function cosine(a: Float32Array, b: Float32Array): number {
+  let dot = 0;
+  let x = 0;
+  let y = 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i += 1) {
+    dot += a[i] * b[i];
+    x += a[i] * a[i];
+    y += b[i] * b[i];
+  }
+  return x === 0 || y === 0 ? 0 : dot / Math.sqrt(x * y);
+}
+
+function vecOf(blob: unknown): Float32Array | null {
+  if (blob instanceof ArrayBuffer) return new Float32Array(blob.slice(0));
+  if (ArrayBuffer.isView(blob)) return new Float32Array(blob.buffer.slice(blob.byteOffset, blob.byteOffset + blob.byteLength));
+  return null;
+}
+
+function blobOf(vec: Float32Array | null): ArrayBuffer | null {
+  return vec === null ? null : vec.buffer.slice(vec.byteOffset, vec.byteOffset + vec.byteLength) as ArrayBuffer;
+}
+
+export function wire(k: Kept): Note {
+  return { id: k.id, at: new Date(k.at).toISOString(), about: k.about, mine: k.mine, text: k.text };
+}
+
+/** The first name of a name, lower case, to tell whom a note is about from a name a line says. */
+function first(name: string): string {
+  return name.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
+}
+
+export class NoteStore {
+  constructor(private readonly sql: Sql) {
+    sql.exec('CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, at INTEGER NOT NULL, about TEXT, mine INTEGER NOT NULL, text TEXT NOT NULL, vec BLOB)');
+    sql.exec('CREATE INDEX IF NOT EXISTS notes_at ON notes (at)');
+    sql.exec('CREATE TABLE IF NOT EXISTS facts (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  }
+
+  private fact(key: string): string | null {
+    const row = this.sql.exec('SELECT value FROM facts WHERE key = ?', key).toArray()[0];
+    return typeof row?.value === 'string' ? row.value : null;
+  }
+
+  private setFact(key: string, value: string | null): void {
+    if (value === null) this.sql.exec('DELETE FROM facts WHERE key = ?', key);
+    else this.sql.exec('INSERT INTO facts (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
+  }
+
+  /** What the wearer is called, as he last said; null when he never did. */
+  get name(): string | null {
+    return this.fact('name');
+  }
+
+  set name(name: string | null) {
+    this.setFact('name', name === null || name.trim() === '' ? null : name.trim());
+  }
+
+  /** Whether notes are written: on until he turns it off. */
+  get on(): boolean {
+    return this.fact('on') !== '0';
+  }
+
+  set on(on: boolean) {
+    this.setFact('on', on ? null : '0');
+  }
+
+  get count(): number {
+    return Number(this.sql.exec('SELECT COUNT(*) AS n FROM notes').toArray()[0]?.n ?? 0);
+  }
+
+  /** The notes, newest first, at most this many. */
+  list(limit = NOTES_MAX): Kept[] {
+    return this.sql.exec('SELECT id, at, about, mine, text, vec FROM notes ORDER BY at DESC, id DESC LIMIT ?', limit).toArray().map((r) => ({
+      id: String(r.id), at: Number(r.at), about: typeof r.about === 'string' ? r.about : null, mine: Number(r.mine) === 1, text: String(r.text), vec: vecOf(r.vec),
+    }));
+  }
+
+  /** Keeps a note, cut to its bounds; past NOTES_MAX the oldest go. */
+  add(note: Kept): Kept {
+    const kept: Kept = {
+      ...note,
+      text: note.text.replace(/\s+/g, ' ').trim().slice(0, NOTE_CHARS),
+      about: note.about === null ? null : note.about.replace(/\s+/g, ' ').trim().slice(0, ABOUT_CHARS) || null,
+    };
+    this.sql.exec('INSERT OR REPLACE INTO notes (id, at, about, mine, text, vec) VALUES (?, ?, ?, ?, ?, ?)', kept.id, kept.at, kept.about, kept.mine ? 1 : 0, kept.text, blobOf(kept.vec));
+    const over = this.count - NOTES_MAX;
+    if (over > 0) this.sql.exec('DELETE FROM notes WHERE id IN (SELECT id FROM notes ORDER BY at ASC, id ASC LIMIT ?)', over);
+    return kept;
+  }
+
+  forget(id: string): void {
+    this.sql.exec('DELETE FROM notes WHERE id = ?', id);
+  }
+
+  forgetAll(): void {
+    this.sql.exec('DELETE FROM notes');
+  }
+
+  /** Whether a note kept already says what this embedding says. */
+  says(vec: Float32Array): boolean {
+    return this.list().some((k) => k.vec !== null && cosine(k.vec, vec) >= SAME_BAR);
+  }
+
+  /**
+   * The notes that bear on a line, best first, at most `most`: those at RECALL_BAR or closer, ranked with a lean to a note about a
+   * person the line names and to newer notes.
+   */
+  search(vec: Float32Array, names: string[], now: number, most = 4): Kept[] {
+    const named = new Set(names.map(first).filter((n) => n !== ''));
+    return this.list()
+      .flatMap((k) => {
+        if (k.vec === null) return [];
+        const close = cosine(k.vec, vec);
+        if (close < RECALL_BAR) return [];
+        const about = k.about !== null && named.has(first(k.about)) ? NAMED_LEAN : 0;
+        const age = Math.max(0, now - k.at) / 86_400_000;
+        return [{ k, score: close + about + NEW_LEAN * Math.exp(-age / NEW_DAYS) }];
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, most)
+      .map((s) => s.k);
+  }
+}

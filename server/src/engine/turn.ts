@@ -1,7 +1,7 @@
 // One turn: a spoken or typed line becomes a draft, an answer, a command or nothing.
 // Every event goes through emit(), which goes quiet for good once cancel() is called.
 
-import type { Bubble, Does, Person, Pledge, ServerEvent, Source, Used } from '@fidget/shared';
+import type { Bubble, Does, Note, Person, Pledge, ServerEvent, Source, Used } from '@fidget/shared';
 import { InboxError, type Inbox, type InboxMessage, type InboxPerson } from '../inbox/types';
 import { JevError, choice, noul, type Jev } from '../jev/client';
 import {
@@ -56,6 +56,9 @@ export interface TurnStart {
   // Another voice's line that sounds like the wearer's clip, read as his: only what only he may cause goes on, and only through
   // `mine`; anything else it may be does nothing and shows nothing.
   rescue?: boolean;
+  // The notes that bear on the line, searched as it ended (none when the session keeps no notes), and what the wearer is called.
+  notes?: () => Promise<Note[]>;
+  wearer?: () => string | null;
 }
 
 /**
