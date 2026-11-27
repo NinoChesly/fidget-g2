@@ -118,8 +118,10 @@ export const NOTE_PAUSE_MS = 20_000;
 export const NOTE_EVERY_MS = 60_000;
 const NOTE_LINES_MAX = 60;           // lines held for the next pass; past it the oldest go
 export const PASSES_MAX = 400;       // passes one session may ask for
-// The search for notes that bear on a line runs beside its judge; one not back this long after the line ended finds none.
-export const RECALL_MS = 600;
+// The search for notes that bear on a line starts as it ends, beside its judge, and gives up after RECALL_MAX_MS. A writer that asks
+// for the notes waits for them RECALL_WAIT_MS at most from when it asks; later, it writes with none.
+export const RECALL_MAX_MS = 2_000;
+export const RECALL_WAIT_MS = 300;
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 /**
@@ -808,7 +810,7 @@ export class Session {
       ...(rescued !== undefined ? { rescue: true, mine: (does: Does) => this.askOnce(turn, does, rescued) }
         : !held && who === 'self' ? { mine: (does: Does) => this.mine(turn, does) } : {}),
       // Only a session that keeps notes hands a turn its notes: with none, nothing of a turn waits for them.
-      ...(this.memory !== null ? { notes: () => this.recalls.get(turn) ?? Promise.resolve([]), wearer: () => this.wearer } : {}),
+      ...(this.memory !== null ? { notes: () => this.notesFor(turn), wearer: () => this.wearer } : {}),
     });
     this.begunOver.set(turn, this.draft?.id ?? null);
     return turn;
@@ -1303,7 +1305,13 @@ export class Session {
     if (closing) this.deps.keepAlive?.(work);
   }
 
-  /** The search for the notes that bear on a line, started as it ends, beside its judge; RECALL_MS at most, else none. */
+  /** The notes that bear on a line, for a writer that asks now: what the search found, waited for RECALL_WAIT_MS at most. */
+  private notesFor(turn: Turn): Promise<Note[]> {
+    const found = this.recalls.get(turn);
+    return found === undefined ? Promise.resolve([]) : this.within(found, RECALL_WAIT_MS).then((n) => n ?? []);
+  }
+
+  /** The search for the notes that bear on a line, started as it ends, beside its judge; RECALL_MAX_MS at most, else none. */
   private recallFor(turn: Turn, text: string): void {
     const memory = this.memory;
     if (memory === null || this.noteCount === 0 || this.atRest() || text.trim() === '') return;
@@ -1313,7 +1321,7 @@ export class Session {
       const first = n.split(/\s+/)[0]?.toLowerCase() ?? '';
       return first.length > 1 && new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'u').test(low);
     });
-    this.recalls.set(turn, this.within(memory.recall(text.trim(), names, this.deps.now().getTime()), RECALL_MS).then((n) => n ?? []));
+    this.recalls.set(turn, this.within(memory.recall(text.trim(), names, this.deps.now().getTime()), RECALL_MAX_MS).then((n) => n ?? []));
   }
 
   // ---- whose voice ----

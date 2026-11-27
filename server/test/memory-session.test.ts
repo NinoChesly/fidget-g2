@@ -1,7 +1,7 @@
 // A session and the wearer's memory: who he is, his notes on the phone, the passes that write them, the search beside a line's judge.
 import { describe, expect, it } from 'vitest';
 import type { Note, ServerEvent } from '@fidget/shared';
-import { NOTE_EVERY_MS, NOTE_PAUSE_MS, RECALL_MS } from '../src/engine/session';
+import { NOTE_EVERY_MS, NOTE_PAUSE_MS, RECALL_WAIT_MS } from '../src/engine/session';
 import { keyId, type Memory } from '../src/memory/memory';
 import type { Heard, PassContext } from '../src/memory/notes';
 import { fakeAnthropic, flush, type JevScript } from './fakes';
@@ -168,13 +168,13 @@ describe('the search beside a line\'s judge', () => {
     expect(s.log.recalls).toEqual([{ line: "When is Leo's birthday?", names: ['Leo Salminen'] }]);
   });
 
-  it(`a search not back in ${RECALL_MS} ms is none: the writer is asked then, with no notes`, async () => {
+  it(`a writer waits for a search ${RECALL_WAIT_MS} ms at most from when it asks, then writes with no notes`, async () => {
     const s = await start({ notes: [LEO], recall: 'hangs' });
     s.script.judge = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
     const line = s.say("Tell Mia I'm ten minutes late.");
     await flush();
     expect(s.events.some((e) => e.t === 'draft')).toBe(false);
-    await s.clock.advance(RECALL_MS);
+    await s.clock.advance(RECALL_WAIT_MS);
     await line;
     expect(s.log.recalls).toHaveLength(1);
     expect(s.events.some((e) => e.t === 'draft')).toBe(true);
