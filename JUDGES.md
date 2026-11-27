@@ -45,6 +45,10 @@ Tap `When is Leo's birthday?` under "Try it": "14 December." comes at once, from
 
 To see a note made, type `Anna's new flat is on Mannerheimintie 12, I should bring her a plant.` A typed line is spoken to him, so the lens answers it first, as any remark. About twenty seconds later its notes stand under "What he remembers". Reload the page (a new session) and type `Where is Anna's new flat?`: the answer comes from that note. Forget it on the phone page and ask again: he no longer knows.
 
+## 4:30 He knows who is talking
+
+Open https://fidget.chesly.app/app/?script=knows (in the simulator, "http://127.0.0.1:5317/?script=knows"). It plays about two minutes of recorded speech in three voices, on a memory of its own, with "Voices he knows" turned on. Monday at dinner a new voice says "Hi, I'm Leo.": the lens stays dark, and under "Voices he knows" on the phone page Leo appears ("New voice: Leo", linked to Leo Salminen). On Wednesday the same voice, with no name said: "Don't forget, my birthday's the fourteenth of December." The lens stays dark; the note "Leo's birthday is on 14 December." appears under "What he remembers". On Friday you ask "When's Leo's birthday again?": "Monday, 14 December.", with "└ Leo said it on Wednesday at 19:20" under it. A browser and the simulator tag no voice, so with your own microphone every voice counts as yours: the script plays the others as other voices.
+
 ## 5:00 What to look for
 
 - Safety: only your voice writes, changes, drops or sends. Only a click or your own words start the two seconds, and when he cannot tell whether you meant send or drop, the lens asks "Send it, or drop it?". Each rule, the code that holds it and the test that proves it: [docs/safety.md](docs/safety.md).

@@ -155,7 +155,7 @@ Every command, by workspace:
 | `npm run dev -w site`, `npm run build -w site`, `npm run preview -w site` | the site alone on 5342, built into `site/dist/`, and the built site |
 | `npm run media -w site` | fills `site/media/` (git ignores it) from the folder `FIDGET_MEDIA` names: the film, its poster and the glasses pictures |
 | `npm run og -w site` | the social picture, from the built site's first screen |
-| `npm run bench -w bench`, `npm run fixtures -w bench` | the bench, and its recorded lines ([`bench/README.md`](../bench/README.md)) |
+| `npm run bench -w bench`, `npm run fixtures -w bench`, `npm run voices -w bench` | the bench, its recorded lines, and the bench of voices he knows ([`bench/README.md`](../bench/README.md)) |
 | `node scripts/smoke.mjs` | one message to Mia, end to end, on a server |
 | `node scripts/lens-art.mjs` | the lens pictures drawn by code, into `glasses/src/art/` |
 
