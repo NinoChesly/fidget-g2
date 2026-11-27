@@ -45,6 +45,17 @@ describe('NoteStore', () => {
     expect(s.name).toBeNull();
   });
 
+  it('leans to a note that names the person in its words, as to one about them', () => {
+    const s = new NoteStore(memorySql());
+    const line = vec('what am I getting Leo board game');
+    // Two notes as close to the line, one naming Leo in its words; it ranks first when the line names Leo, and only then.
+    s.add({ id: 'other', at: NOW, about: null, mine: true, text: 'You plan a board game night.', vec: line });
+    s.add({ id: 'leo', at: NOW, about: null, mine: true, text: 'You plan to get Leo a board game.', vec: line });
+    expect(s.search(line, ['Leo Salminen'], NOW).map((k) => k.id)[0]).toBe('leo');
+    expect(s.search(line, ['Mia Korhonen'], NOW).map((k) => k.id).sort()).toEqual(['leo', 'other']);
+    expect(s.search(vec('nothing alike at all here'), ['Leo Salminen'], NOW)).toEqual([]);
+  });
+
   it('finds the notes that bear on a line, the one about a person the line names first, and none that do not', () => {
     const s = new NoteStore(memorySql());
     s.add({ id: 'leo', at: NOW - 3_600_000, about: 'Leo Salminen', mine: false, text: "Leo's birthday is on Saturday.", vec: vec("Leo's birthday is on Saturday.") });

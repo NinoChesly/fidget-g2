@@ -127,16 +127,18 @@ export class NoteStore {
 
   /**
    * The notes that bear on a line, best first, at most `most`: those at RECALL_BAR or closer, ranked with a lean to a note about a
-   * person the line names and to newer notes.
+   * person the line names, or that names them in its words, and to newer notes. A note under the bar never comes, named or not: on
+   * the measured queries, those that name the person but score under it were nearly all about something else.
    */
   search(vec: Float32Array, names: string[], now: number, most = 4): Kept[] {
-    const named = new Set(names.map(first).filter((n) => n !== ''));
+    const named = [...new Set(names.map(first).filter((n) => n !== ''))];
+    const says = (k: Kept) => named.some((n) => (k.about !== null && first(k.about) === n) || new RegExp(`(^|[^\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\p{L}]|$)`, 'iu').test(k.text));
     return this.list()
       .flatMap((k) => {
         if (k.vec === null) return [];
         const close = cosine(k.vec, vec);
         if (close < RECALL_BAR) return [];
-        const about = k.about !== null && named.has(first(k.about)) ? NAMED_LEAN : 0;
+        const about = says(k) ? NAMED_LEAN : 0;
         const age = Math.max(0, now - k.at) / 86_400_000;
         return [{ k, score: close + about + NEW_LEAN * Math.exp(-age / NEW_DAYS) }];
       })
