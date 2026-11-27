@@ -7,7 +7,7 @@ import type { VoiceView } from '../src/voice';
 
 const png = () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 const art: Art = { frames: () => 2, pose: png, mark: png, meter: png, blank: png };
-const BANNED = /claude|anthropic|elevenlabs|\bA\.?I\b|—|\bthe first\b|model/i;
+const BANNED = /claude|anthropic|elevenlabs|\bA\.?I\b|\u2014|\bthe first\b|model/i;
 
 function mount(withVoice = true, note?: string) {
   document.body.innerHTML = '<div id="app"></div>';
