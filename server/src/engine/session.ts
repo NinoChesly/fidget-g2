@@ -1182,8 +1182,6 @@ export class Session {
     if (!this.voiceCheck.taught || this.atRest() || (who === 'other' && this.deps.voiceRescue === false)) return;
     if (this.mode === 'sample') this.heardAudio(this.voiceCheck.clipBytes + sound.length);
     const sounds = this.voiceCheck.check(sound);
-    // Only the verdict is logged, never the sound or the words: how often a sitting asks is the measure of the check.
-    void sounds.then((s) => console.info('fidget:voice', who, s ?? 'none'));
     if (who === 'self') {
       this.checks.set(turn, { sounds, at: this.deps.now().getTime(), heard });
       return;

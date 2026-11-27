@@ -27,10 +27,10 @@ export type ClientMessage =
   // starts and held in its memory only, for the check of whose voice a line is in. With no sound, the session forgets it.
   | { t: 'clip'; pcm?: string }
   | { t: 'mine'; id: string; yes: boolean }        // the wearer's answer to `whose`: a tap (yes), a swipe or its time running out (no)
-  | { t: 'ping' };
+  | { t: 'ping' };                                 // the link is alive: the server answers with pong
 
 /** What only the wearer may cause, as the lens names it: write, change, send or drop a message, or stop the listening. */
-export type Does = 'write' | 'change' | 'send' | 'drop' | 'stop';                                 // the link is alive: the server answers with pong
+export type Does = 'write' | 'change' | 'send' | 'drop' | 'stop';
 
 export interface Person { name: string; network: string; chat: string; others: number }
 export interface Bubble { from: string; mine: boolean; at: string; text: string }
