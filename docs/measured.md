@@ -6,31 +6,55 @@ Everything here is from the bench in `bench/`, run from a laptop on a home conne
 
 The bench holds 1,120 invented scenes and 2,287 lines today, 560 scenes in each half (1,114 lines for tuning, 1,173 held back). It grew with every part below, so each part gives the size it had when it ran. The held-back half was last played on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and the last few of them not at all. The part "The final rounds" says which.
 
-## Who is talking (27 November 2026)
+## Who is talking (28 November 2026)
 
-Voices he knows, measured on ElevenLabs' own stock voices standing for the sample's people (each line recorded clean and alone), with the matcher as it runs on the server, live on the speech service. `npm run voices -w bench` plays it; the result files are in `bench/results/voices/`.
+Voices he knows are told by print: a speaker model turns a line's sound into 192 numbers, compared by cosine with the print of each voice he keeps. Everything here is ElevenLabs' synthetic voices, each line recorded clean and alone: no wrong name was seen, which is not proven beyond these voices. `npm run voices -w bench -- --embed <url>` plays the bench; its result files are in `bench/results/voices/`.
 
-**What can tell voices apart.** Ten stock voices (five women, five men, two pairs that sound alike) said the same eight lines of 1 to 4 seconds.
+**What can tell voices apart.**
 
-- Workers AI has no model that tells speakers apart. Its one audio embedding (EmbeddingGemma 2) gives the same words in two voices 0.99 cosine, and the same voice on other words 0.66, exactly what two different voices on other words give. Naming a line by the nearest voice clip got 9 of 80, which is chance. Deepgram's Nova-3 on Workers AI puts every voice on the clip's speaker. So a voice is kept as a short recording, not as numbers.
-- ElevenLabs' batch speech to text, with speakers told apart, hearing a kept clip then the line: alone, it gave an unknown voice the clip's name 13 to 50 % of the time; with four clips, 9 to 20 %. Heard one kept voice at a time among six stock voices, in two orders that must agree, it named about half of a known voice's lines and gave no wrong name in about 250 judged lines. That is what was built.
+- Workers AI has no model that tells speakers apart. Its one audio embedding (EmbeddingGemma 2) gives the same words in two voices 0.99 cosine, and the same voice on other words 0.66, exactly what two voices on other words give; naming a line by the nearest clip got 9 of 80, which is chance. Deepgram Nova-3 on Workers AI puts every voice on one speaker.
+- Four open speaker models through sherpa-onnx, on this Mac, each on 185 recordings: ten ElevenLabs stock voices (five women, five men; Jessica, Laura and Matilda, and Will, Chris and Liam sound alike), each with an introduction of 1.5 s ("Hi, I'm Leo.") and of 4 s, and 8 lines of 1 to 4 s; the bench's recordings and the `knows` script's; and seventeen more stock and designed voices that are never anyone's. Every set of four known voices out of the ten, every line of 1 s or more not part of a print (127 lines).
 
-**The bench.** Leo, Mia, Jonas and Sophia each said who they are once, and that line is the clip he keeps of them. Then 36 lines (four each from them, Anna, and four voices nobody knows, three of which sound like Jonas, like Leo and like the wearer) were matched against two people known, four people known, and four whose clips grew by one more line. Two runs, as built (every word of the line on that voice):
+| Model (print from a 4 s introduction) | Named right, at the highest score a voice not known reached | Time a line, this Mac |
+|---|---|---|
+| 3D-Speaker ERes2Net (VoxCeleb, English) | 96.9 % (women 96.8 %, men 96.9 %) | 144 ms |
+| WeSpeaker ResNet34-LM | 2.4 % | 136 ms |
+| WeSpeaker CAM++-LM | 3.9 % | 35 ms |
+| WeSpeaker ResNet152-LM | 7.1 % | 429 ms |
 
-| | Two runs |
+Through sherpa-onnx the WeSpeaker models gave every pair of lines about 0.9, the same voice or not, so they tell nothing here. Normalising the scores against the stock voices (adaptive s-norm) or asking a margin over them made ERes2Net worse, so it is scored by plain cosine.
+
+**ERes2Net, as built**: a second of sound or more; the bar rises with the sound a print stands for (0.55 under 6 s, 0.6 under 9 s, 0.62 from there); 0.1 clear of the next known voice. Lines of 1 s or more, every set of four known voices:
+
+| First print | Named right | Women | Named as someone else | A voice not known given a name |
+|---|---|---|---|---|
+| An introduction of 4 s | 94.3 % | 96 % | 0 | 0 of 9,576 |
+| 4 s, then four lines of the same talk pooled | 93.4 % | 97 % | 0 | 0 of 9,576 |
+| An introduction of 10 s | 93.4 % | 94 % | 0 | 0 of 9,576 |
+| The bench's introductions, 2.5 s | 77.5 % | 67 % | 0 | 0 of 220 |
+| "Hi, I'm Leo." alone, 1.5 s | 39.5 % | 19 % | 0 | 0 of 9,576 |
+
+- A line of a voice not known scores 0.14 on average against a print (spread 0.12); the same voice 0.66. The closest strangers are always a lookalike: up to 0.51 against a 4 s print, and 0.60 for Jessica's 10 s print against Laura's line, which is why a longer print has a higher bar.
+- The right voice stood at least 0.07 clear of the next known voice; asking 0.1 cost 0.4 of a point (94.7 to 94.3 % from a 4 s introduction).
+- About 950 different pairs of a print and a stranger's line were scored, so "0 seen" stands for less than one in about 300 pairs at 95 %, not for never; the spread of the strangers' scores puts one past the bar at about 2 in 10,000.
+- A short introduction alone names fewer of a voice's later lines. Pooling the next lines of the same talk barely helps when it starts short, since those lines then form voices of their own.
+
+**The bench** (`2026-11-28-voices-prints`, the server's own matcher through the embedder): Leo, Mia, Jonas and Sophia each introduced once in about 2.5 s; 36 lines of theirs, Anna's and four voices nobody knows (three of them like Jonas, like Leo and like the wearer).
+
+| | |
 |---|---|
-| A known voice's lines, named right | 30 of 72 |
-| A known voice's lines, named as someone else | 0 of 72 |
-| Lines of a voice he does not know, given a name | 1 of 126 |
-| From the end of a line to its voice, median and slowest in ten | 3.1 s and 4.3 s (beside everything else, never on the lens's path) |
+| Two known: named right | 5 of 8 |
+| Four known: named right | 11 of 16 |
+| Four known, prints grown by one line: named right | 10 of 12 |
+| Named as someone else | 0 of 36 |
+| A voice not known given a name | 0 of 63 |
+| A line's voice, through the embedder on this Mac: median, slowest in ten | 0.09 s, 0.15 s |
 
-- It depends on the voice. Leo was named in 16 of 22 lines and Jonas in 13 of 14. Mia (an American woman) was named in 0 of 22 and Sophia (a British woman) in 1 of 14: their lines stay "someone".
-- The wrong name was a stranger who sounds like Jonas saying "We should order another bottle.", named Leo with only Leo and Mia known. It came back in one more check of that table (1 of 28). With a looser reading (60 % of the words on that voice rather than all of them, the two runs `-most-`), Anna's first line was named Mia in both runs. A voice that sounds like someone he knows can be taken for them, most of all on its first lines, before he holds a clip of its own to set beside it.
-- So a wrong name is rare, about one line in a hundred from voices he does not know, not never. No name is the far more common miss.
+Leo 11 of 11, Jonas 5 of 7, Sophia 6 of 7, Mia 4 of 11: Mia's introduction scores 0.37 to 0.58 against her own lines.
 
-A third run, once the silence around each line and clip is cut off before it is heard (see below), gave the same counts, with no wrong name (`-trimmed`).
+**The scene of the film** (`?script=knows`), played whole on the server with the embedder in its container under Docker: Leo named on Monday, his voice kept as a print of 7.1 seconds of sound by Wednesday, his birthday line his, and on Friday "Monday, 14 December." with "Leo said it on Wednesday at 19:20" under it. On its own, Leo's introduction scores 0.70 against his birthday line, the table's voice 0.15, the wearer 0.05, a lookalike of Leo 0.18.
 
-**The scene of the film** (`?script=knows`): Leo's introduction on Monday, his birthday on Wednesday with no name said, and the question on Friday, with no name and no hold. Its recordings, matched on their own, gave the same result three times in a row: the table's voice was nobody, Leo's birthday line was Leo, the wearer's question was nobody. Played whole on the server, as the app streams it, it was right the first time; the second time Leo's birthday line was nobody, his note was "Someone's birthday is on 14 December." and the question found nothing. The cause was the pause cut out with a live line: with 1.2 s of silence after it, the same line was Leo 0 times in 6, and without it 6 in 6. The silence around a line and a clip is now cut off before they are heard (6 in 6 with it), and the whole scene played right again: "Monday, 14 December." with "Leo said it on Wednesday at 19:20" under it.
+Before 28 November voices were told by ear, by ElevenLabs' speech to text hearing each kept voice's recording beside the line: it named 42 % of a known voice's lines and gave a voice not known a name in 1 of 126 lines (`bench/README.md` has those runs).
 
 ## The whole conversation, with no wake word (25 November 2026)
 

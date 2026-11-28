@@ -1,0 +1,1169 @@
+{
+ "at": "2026-11-28T02:23:26.164Z",
+ "by": "print",
+ "bar": 0.55,
+ "gap": 0.1,
+ "sets": [
+  [
+   "leo",
+   "mia"
+  ],
+  [
+   "leo",
+   "mia",
+   "jonas",
+   "sophia"
+  ]
+ ],
+ "grown": [
+  "leo",
+  "mia",
+  "jonas",
+  "sophia"
+ ],
+ "rows": [
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "leo",
+   "line": 2,
+   "named": "leo",
+   "ms": 212
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "leo",
+   "line": 1,
+   "named": "leo",
+   "ms": 263
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "leo",
+   "line": 3,
+   "named": "leo",
+   "ms": 92
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "leo",
+   "line": 4,
+   "named": "leo",
+   "ms": 134
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "mia",
+   "line": 1,
+   "named": "mia",
+   "ms": 109
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "mia",
+   "line": 3,
+   "named": null,
+   "ms": 81
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "mia",
+   "line": 2,
+   "named": null,
+   "ms": 130
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "mia",
+   "line": 4,
+   "named": null,
+   "ms": 92
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "jonas",
+   "line": 1,
+   "named": null,
+   "ms": 98
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "jonas",
+   "line": 2,
+   "named": null,
+   "ms": 97
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "jonas",
+   "line": 3,
+   "named": null,
+   "ms": 109
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "jonas",
+   "line": 4,
+   "named": null,
+   "ms": 55
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "sophia",
+   "line": 1,
+   "named": null,
+   "ms": 114
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "sophia",
+   "line": 2,
+   "named": null,
+   "ms": 139
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "sophia",
+   "line": 3,
+   "named": null,
+   "ms": 153
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "sophia",
+   "line": 4,
+   "named": null,
+   "ms": 151
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "anna",
+   "line": 1,
+   "named": null,
+   "ms": 115
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "anna",
+   "line": 2,
+   "named": null,
+   "ms": 66
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "anna",
+   "line": 3,
+   "named": null,
+   "ms": 90
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "anna",
+   "line": 4,
+   "named": null,
+   "ms": 87
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-jonas",
+   "line": 1,
+   "named": null,
+   "ms": 67
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-jonas",
+   "line": 2,
+   "named": null,
+   "ms": 79
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-jonas",
+   "line": 3,
+   "named": null,
+   "ms": 65
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-jonas",
+   "line": 4,
+   "named": null,
+   "ms": 76
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-leo",
+   "line": 1,
+   "named": null,
+   "ms": 68
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-leo",
+   "line": 2,
+   "named": null,
+   "ms": 78
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-leo",
+   "line": 3,
+   "named": null,
+   "ms": 68
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-leo",
+   "line": 4,
+   "named": null,
+   "ms": 79
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-wearer",
+   "line": 1,
+   "named": null,
+   "ms": 72
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-wearer",
+   "line": 2,
+   "named": null,
+   "ms": 85
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-wearer",
+   "line": 3,
+   "named": null,
+   "ms": 75
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger-wearer",
+   "line": 4,
+   "named": null,
+   "ms": 84
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger",
+   "line": 1,
+   "named": null,
+   "ms": 80
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger",
+   "line": 3,
+   "named": null,
+   "ms": 72
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger",
+   "line": 2,
+   "named": null,
+   "ms": 87
+  },
+  {
+   "known": [
+    "leo",
+    "mia"
+   ],
+   "who": "stranger",
+   "line": 4,
+   "named": null,
+   "ms": 90
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "leo",
+   "line": 2,
+   "named": "leo",
+   "ms": 257
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "leo",
+   "line": 1,
+   "named": "leo",
+   "ms": 293
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "leo",
+   "line": 3,
+   "named": "leo",
+   "ms": 110
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "leo",
+   "line": 4,
+   "named": "leo",
+   "ms": 147
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "mia",
+   "line": 1,
+   "named": "mia",
+   "ms": 115
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "mia",
+   "line": 3,
+   "named": null,
+   "ms": 92
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "mia",
+   "line": 2,
+   "named": null,
+   "ms": 149
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "mia",
+   "line": 4,
+   "named": null,
+   "ms": 99
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "jonas",
+   "line": 1,
+   "named": "jonas",
+   "ms": 102
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "jonas",
+   "line": 2,
+   "named": "jonas",
+   "ms": 100
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "jonas",
+   "line": 3,
+   "named": "jonas",
+   "ms": 111
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "jonas",
+   "line": 4,
+   "named": null,
+   "ms": 57
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "sophia",
+   "line": 1,
+   "named": "sophia",
+   "ms": 122
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "sophia",
+   "line": 2,
+   "named": "sophia",
+   "ms": 136
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "sophia",
+   "line": 3,
+   "named": null,
+   "ms": 116
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "sophia",
+   "line": 4,
+   "named": "sophia",
+   "ms": 123
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "anna",
+   "line": 2,
+   "named": null,
+   "ms": 64
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "anna",
+   "line": 1,
+   "named": null,
+   "ms": 121
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "anna",
+   "line": 3,
+   "named": null,
+   "ms": 92
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "anna",
+   "line": 4,
+   "named": null,
+   "ms": 92
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-jonas",
+   "line": 1,
+   "named": null,
+   "ms": 65
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-jonas",
+   "line": 2,
+   "named": null,
+   "ms": 79
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-jonas",
+   "line": 3,
+   "named": null,
+   "ms": 65
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-jonas",
+   "line": 4,
+   "named": null,
+   "ms": 75
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-leo",
+   "line": 1,
+   "named": null,
+   "ms": 68
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-leo",
+   "line": 2,
+   "named": null,
+   "ms": 79
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-leo",
+   "line": 3,
+   "named": null,
+   "ms": 67
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-leo",
+   "line": 4,
+   "named": null,
+   "ms": 81
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-wearer",
+   "line": 1,
+   "named": null,
+   "ms": 73
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-wearer",
+   "line": 2,
+   "named": null,
+   "ms": 89
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-wearer",
+   "line": 3,
+   "named": null,
+   "ms": 76
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger",
+   "line": 1,
+   "named": null,
+   "ms": 79
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-wearer",
+   "line": 4,
+   "named": null,
+   "ms": 85
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger",
+   "line": 3,
+   "named": null,
+   "ms": 74
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger",
+   "line": 2,
+   "named": null,
+   "ms": 89
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger",
+   "line": 4,
+   "named": null,
+   "ms": 86
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "leo",
+   "line": 2,
+   "named": "leo",
+   "ms": 359,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "leo",
+   "line": 3,
+   "named": "leo",
+   "ms": 363,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "leo",
+   "line": 4,
+   "named": "leo",
+   "ms": 142,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "mia",
+   "line": 2,
+   "named": "mia",
+   "ms": 143,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "mia",
+   "line": 3,
+   "named": "mia",
+   "ms": 84,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "mia",
+   "line": 4,
+   "named": null,
+   "ms": 97,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "jonas",
+   "line": 2,
+   "named": "jonas",
+   "ms": 100,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "jonas",
+   "line": 3,
+   "named": "jonas",
+   "ms": 111,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "jonas",
+   "line": 4,
+   "named": null,
+   "ms": 55,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "sophia",
+   "line": 2,
+   "named": "sophia",
+   "ms": 118,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "sophia",
+   "line": 3,
+   "named": "sophia",
+   "ms": 111,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "anna",
+   "line": 2,
+   "named": null,
+   "ms": 68,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "sophia",
+   "line": 4,
+   "named": "sophia",
+   "ms": 119,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "anna",
+   "line": 3,
+   "named": null,
+   "ms": 91,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "anna",
+   "line": 4,
+   "named": null,
+   "ms": 90,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-jonas",
+   "line": 2,
+   "named": null,
+   "ms": 86,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-jonas",
+   "line": 3,
+   "named": null,
+   "ms": 74,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-jonas",
+   "line": 4,
+   "named": null,
+   "ms": 89,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-leo",
+   "line": 2,
+   "named": null,
+   "ms": 93,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-leo",
+   "line": 3,
+   "named": null,
+   "ms": 73,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-leo",
+   "line": 4,
+   "named": null,
+   "ms": 93,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-wearer",
+   "line": 2,
+   "named": null,
+   "ms": 109,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-wearer",
+   "line": 3,
+   "named": null,
+   "ms": 155,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger-wearer",
+   "line": 4,
+   "named": null,
+   "ms": 127,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger",
+   "line": 2,
+   "named": null,
+   "ms": 119,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger",
+   "line": 3,
+   "named": null,
+   "ms": 99,
+   "grown": true
+  },
+  {
+   "known": [
+    "leo",
+    "mia",
+    "jonas",
+    "sophia"
+   ],
+   "who": "stranger",
+   "line": 4,
+   "named": null,
+   "ms": 382,
+   "grown": true
+  }
+ ]
+}

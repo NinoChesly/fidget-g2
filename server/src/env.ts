@@ -1,5 +1,6 @@
 // What the Worker and its Durable Objects are given: the bindings and vars of wrangler.jsonc, and the three secrets.
 
+import type { Embedder } from './embedder-do';
 import type { MemoryDO } from './memory/memory-do';
 import type { MeterDO } from './meter-do';
 import type { SessionDO } from './session-do';
@@ -8,6 +9,10 @@ export interface Env {
   SESSION: DurableObjectNamespace<SessionDO>;
   METER: DurableObjectNamespace<MeterDO>;
   MEMORY: DurableObjectNamespace<MemoryDO>;
+  // Fidget's embedder, a container that gives a line's print; EMBED_URL, in local work only, names a plain local one instead
+  EMBEDDER?: DurableObjectNamespace<Embedder>;
+  EMBED_URL?: string;
+  EMBEDDERS?: string;
   AI: Ai;
   ASSETS: Fetcher;   // the static files, for the one the Worker answers itself: the film, in parts
   SAMPLE_OFF: string;

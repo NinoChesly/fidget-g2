@@ -145,7 +145,8 @@ describe('what each tab holds', () => {
     const on = (id: string) => [...panel(root, id).querySelectorAll('button, input')].map((b) => (b as HTMLInputElement).placeholder || b.textContent);
     expect(on('home')).toEqual(expect.arrayContaining(['Go off the record', "Type what you'd say", 'Say it', "Tell Mia I'm ten minutes late.", 'Play a conversation']));
     expect(on('today')).toEqual(expect.arrayContaining(['Clear today']));
-    expect(on('memory')).toEqual(expect.arrayContaining(['Forget everything', 'Stop remembering', 'Forget all voices', 'Learn voices']));
+    // voices are on until the wearer turns them off, so the switch offers to stop
+    expect(on('memory')).toEqual(expect.arrayContaining(['Forget everything', 'Stop remembering', 'Forget all voices', 'Stop learning voices']));
     expect(on('settings')).toEqual(expect.arrayContaining([
       'What he calls you', 'Save', 'Paste a Chesly API key', 'Use my messages', 'Back to the sample inbox', 'Everyone',
       'Always listen', 'Hold to talk only', 'The whole conversation', 'Only my voice', 'Teach him my voice', 'Stop', 'Forget my voice',

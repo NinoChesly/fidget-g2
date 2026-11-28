@@ -76,7 +76,7 @@ const KEY = 'ck_live_abcdefghijklmnop';
 
 const KEEPS_ALL = [
   'He listens to the conversation you are in, to catch what he can answer.',
-  "Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript, apart from the voices you let him learn under Voices he knows.",
+  "Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript; the voices he knows are kept as prints, numbers made from their sound, until you forget them under Voices he knows.",
   'The last minute and a half stays in memory so he can follow, then it is gone.',
   'He writes down short notes of what is worth keeping, and keeps them until you forget them under What he remembers.',
   "For the time, the weather and where you are, he uses your phone's clock, your connection's rough city and MET Norway's forecast, only to answer, and keeps none of it.",
