@@ -364,8 +364,9 @@ code {
   --card-h: 180px;
   --rest: calc(var(--bar-h) + var(--strip) + var(--card-h) + 40px);
   /* the lens's width from the window's height: the lens and its rim stand 1.114 times the lens's height, and the lens
-     is 441 by 369, so each pixel of height left over gives 1.073 of width */
-  --lens-w: clamp(340px, (100svh - var(--rest)) * 1.073, 613px);
+     is 441 by 369, so each pixel of height left over gives 1.073 of width; never under 440 px, where a card's lines
+     can still be read, so a short window scrolls its hero */
+  --lens-w: clamp(440px, (100svh - var(--rest)) * 1.073, 613px);
   position: relative;
   z-index: 1;
   min-height: calc(100svh - var(--bar-h));
@@ -398,6 +399,7 @@ code {
 
 .lens-frame {
   position: absolute;
+  z-index: -1;
   left: -165.31%;
   top: -6.504%;
   width: 292.97%;
@@ -406,8 +408,20 @@ code {
   pointer-events: none;
 }
 
+/* A shade inside the lens, over the render (laid lowest in the hero) and under the lens's light: dark where the card
+   is drawn, clear at the lens's foot, so the temple and what is engraved on it step back behind the card's lines. */
+.lensbox::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  -webkit-mask: url('/media/g2/lens-r.png') 0 0 / 100% 100% no-repeat;
+  mask: url('/media/g2/lens-r.png') 0 0 / 100% 100% no-repeat;
+  background: radial-gradient(ellipse 72% 52% at 50% 34%, rgba(0, 0, 0, 0.8) 55%, transparent);
+  pointer-events: none;
+}
+
 /* The lens's light: kept inside the lens by its mask, and light only, so the display's black adds nothing and the temple
-   shows through behind the card. */
+   shows through behind the card, as far as the shade lets it. */
 .lens-light {
   position: absolute;
   inset: 0;
@@ -431,6 +445,10 @@ html[data-lens='off'] .lens-light {
   -webkit-mask: none;
   mask: none;
   mix-blend-mode: normal;
+}
+
+html[data-lens='off'] .lensbox::before {
+  display: none;
 }
 
 .hero-copy {
@@ -686,6 +704,26 @@ html[data-film='off'] .film-frame {
 .film-frame.playing .film-play,
 .film-frame.playing .film-poster {
   display: none;
+}
+
+/* Once the film has ended: the way into the demo, in the frame's upper corner, clear of the film's last words and of
+   the player's own bar. */
+.film-next {
+  position: absolute;
+  top: clamp(12px, 2.6vw, 36px);
+  right: clamp(12px, 2.6vw, 36px);
+}
+
+.film-next[hidden] {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .film-next {
+    height: 36px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
 }
 
 .film figcaption {

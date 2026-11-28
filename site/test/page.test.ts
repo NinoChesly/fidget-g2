@@ -93,7 +93,7 @@ describe('the built site', () => {
     }
     // the lines to try open the demo with the line ready
     const says = demo.filter((ref) => ref.includes('?say=')).map((ref) => decodeURIComponent(ref.split('?say=')[1]));
-    expect(says).toEqual(["Tell Mia I'm ten minutes late.", 'Where did Jonas say to meet?', 'Do I need a jacket?']);
+    expect(says).toEqual(["When is Leo's birthday?", "Tell Mia I'm ten minutes late.", 'Where did Jonas say to meet?', 'Do I need a jacket?']);
   });
 
   it('links out only to the repository, its documents, the Chesly API and chesly.app', () => {
