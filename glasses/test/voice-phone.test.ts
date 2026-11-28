@@ -33,7 +33,7 @@ describe('Your voice', () => {
     expect(settings).toEqual(['messages', 'people', 'listening', 'voice', 'keeps']);
     expect(voice(root).closest('.fp-group')?.querySelector('.fp-group-name')?.textContent).toBe('Listening');
     expect(texts(voice(root))).toEqual([
-      'Teach Fidget your voice. When a line that would write, send, change or drop a message does not sound like you, the draft asks: Was that you?',
+      'Teach Fidget your voice. He learns it better each time you speak, and never takes you for someone else. When a line that would write, send, change or drop a message does not sound like you, the draft asks: Was that you?',
       'Teach him my voice',
       'About eight seconds of reading out loud, with your glasses on.',
     ]);
@@ -88,7 +88,7 @@ describe('Your voice', () => {
     page.voice({ state: 'kept', heard: 0 });
     expect(texts(keeps(root))).toEqual([
       ...before,
-      "Your voice clip stays on this phone. Fidget's server holds it in memory only, while you talk.",
+      "Your voice clip stays on this phone, and Fidget's server holds it in memory only, while you talk. From it he keeps a print of your voice, numbers only, until you forget your voice.",
       'Each line he hears goes once more, with your clip, to the speech service, to check it sounds like you.',
     ]);
     page.voice({ state: 'none', heard: 0 });

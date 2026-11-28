@@ -54,7 +54,7 @@ From the phone page, while he listens to the whole conversation (the default):
 - Promises stay on this phone until you tick them off.
 - Today's trail stays on this phone and is gone tomorrow.
 
-With your voice taught, the "Your voice" part of the page says too: A line that sounds like you but was not taken as yours lights nothing. Tap the dark lens within 15 seconds and he asks about it. And "What Fidget hears and keeps" has two more lines: Your voice clip stays on this phone. Fidget's server holds it in memory only, while you talk. And: Each line he hears goes once more, with your clip, to the speech service, to check it sounds like you.
+With your voice taught, the "Your voice" part of the page says too: A line that sounds like you but was not taken as yours lights nothing. Tap the dark lens within 15 seconds and he asks about it. And "What Fidget hears and keeps" has two more lines: Your voice clip stays on this phone, and Fidget's server holds it in memory only, while you talk. From it he keeps a print of your voice, numbers only, until you forget your voice. And: Each line he hears goes once more, with your clip, to the speech service, to check it sounds like you.
 
 Under "Voices he knows", on or off, the page says: Each voice is kept as a print, numbers made from its sound, never the sound itself, on Fidget's server, for you alone, until you forget it. When he is not sure, it is someone. And: Knowing a person by their voice is personal data about them. Turn it off where the people around you are not fine with it.
 

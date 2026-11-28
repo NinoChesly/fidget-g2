@@ -26,7 +26,7 @@ export const COPY = {
   keys: 'Here a click on the lens is a tap on your temple. Space or enter taps too, and the up and down arrows swipe.',
   refused: 'The browser did not allow the microphone. You can still type in Try it.',
   unsupported: 'This browser cannot share its microphone here. You can still type in Try it.',
-  voiceNote: 'Click Talk to him, then read out loud for about eight seconds.',
+  voiceNote: 'In a browser every voice counts as yours until you teach him yours. Click Talk to him, then read out loud for about eight seconds.',
 } as const;
 
 /** The line under "Try it" in the browser: its own microphone button, or Hold to talk; never a temple. */

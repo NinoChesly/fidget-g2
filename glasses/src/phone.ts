@@ -112,7 +112,7 @@ const SCRIPT_PLAYS = 'A script is playing, so Fidget uses the sample inbox, what
 // Your voice: teaching Fidget the wearer's voice, so the lens asks when a line does not sound like him.
 /** What the host gives the page for teaching his voice; note: the line under the button, where the host words it its own way. */
 export interface VoiceBlock { teach(): void; stop(): void; forget(): void; note?: string }
-const VOICE_LEAD = 'Teach Fidget your voice. When a line that would write, send, change or drop a message does not sound like you, the draft asks: Was that you?';
+const VOICE_LEAD = 'Teach Fidget your voice. He learns it better each time you speak, and never takes you for someone else. When a line that would write, send, change or drop a message does not sound like you, the draft asks: Was that you?';
 const VOICE_NOTE = 'About eight seconds of reading out loud, with your glasses on.';
 const VOICE_READ = 'The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.';
 const VOICE_KEPT = 'He knows your voice.';
@@ -157,7 +157,7 @@ function noteLine(n: Note, zone: string): string {
 }
 
 const VOICE_KEEPS = [
-  "Your voice clip stays on this phone. Fidget's server holds it in memory only, while you talk.",
+  "Your voice clip stays on this phone, and Fidget's server holds it in memory only, while you talk. From it he keeps a print of your voice, numbers only, until you forget your voice.",
   'Each line he hears goes once more, with your clip, to the speech service, to check it sounds like you.',
 ];
 const NOTHING_TODAY = 'Nothing yet today.';
