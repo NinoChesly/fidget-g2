@@ -1,6 +1,7 @@
 // The front door: a health check, the film answered in parts, and /session, which hands each glasses session to its own object
 // once the meter says the address may open one more, and holds its place there until the session closes. A session past
 // that is told the network is busy on a socket that then closes. A server that keeps its usage answers /usage with it.
+// A path with no file is a 404: the site's own page for it to a browser, the plain words to anything else.
 
 import type { Env } from './env';
 import { refuseBusy } from './busy';
@@ -13,6 +14,29 @@ export { Embedder } from './embedder-do';
 export { MemoryDO } from './memory/memory-do';
 export { MeterDO } from './meter-do';
 export { SessionDO } from './session-do';
+
+/** Where the static files may hold the site's page for a wrong address: served without its ending, or under its file name. */
+const NOT_FOUND_PAGES = ['/404', '/404.html'] as const;
+
+/**
+ * The answer to a path with no file. A browser opening it (a GET that accepts text/html) gets the site's own page for a
+ * wrong address, read from the static files and answered with status 404. Every other request, and a server whose files
+ * hold no such page, gets the plain words.
+ */
+async function notFound(request: Request, assets: Fetcher | undefined): Promise<Response> {
+  const plain = (): Response => new Response('not found', { status: 404 });
+  if (request.method !== 'GET' || assets === undefined || !(request.headers.get('accept') ?? '').includes('text/html')) return plain();
+  try {
+    for (const path of NOT_FOUND_PAGES) {
+      const page = await assets.fetch(new Request(new URL(path, request.url)));
+      if (page.status === 200) return new Response(page.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+      await page.body?.cancel();
+    }
+  } catch {
+    // files that cannot be read answer as files without the page do
+  }
+  return plain();
+}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -47,6 +71,6 @@ export default {
         throw err;
       }
     }
-    return new Response('not found', { status: 404 });
+    return notFound(request, env.ASSETS);
   },
 } satisfies ExportedHandler<Env>;
