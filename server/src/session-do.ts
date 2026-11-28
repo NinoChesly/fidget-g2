@@ -135,7 +135,7 @@ export class SessionDO extends DurableObject<Env> {
 
 /**
  * A line's print, from Fidget's embedder: a plain local one at EMBED_URL in local work, else one of the EMBEDDERS (2 by default)
- * containers, picked at random. None (each line is then told by ear) when neither is there, or when it does not answer.
+ * containers, picked at random. None (each line is then someone's) when neither is there, or when it does not answer.
  */
 function embedderOf(env: Env): { embed?: Embed } {
   const url = env.EMBED_URL;

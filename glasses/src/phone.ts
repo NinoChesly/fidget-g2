@@ -47,7 +47,7 @@ const HEARS = {
   mine: 'He listens to your voice only. What the glasses hear as another voice never leaves the phone.',
 } as const;
 const KEEPS = [
-  "Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript, apart from the voices you let him learn under Voices he knows.",
+  "Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript; the voices he knows are kept as prints, numbers made from their sound, until you forget them under Voices he knows.",
   'The last minute and a half stays in memory so he can follow, then it is gone.',
   'He writes down short notes of what is worth keeping, and keeps them until you forget them under What he remembers.',
   "For the time, the weather and where you are, he uses your phone's clock, your connection's rough city and MET Norway's forecast, only to answer, and keeps none of it.",
@@ -132,12 +132,12 @@ const NOTES_NONE = 'Nothing yet. Talk as you do, and he writes down what is wort
 const NOTES_OFF = 'He is not writing anything down. What he kept stays until you forget it.';
 const NOTES_SAMPLE = 'With the sample inbox he starts with a few sample notes from this week.';
 const NOTES_FOLDED = 8;   // the newest notes shown before the list folds
-// Voices he knows: off until the wearer turns them on; then the voices he knows, and those he heard and holds for a few days unnamed.
+// Voices he knows: on until the wearer turns them off; the voices he knows, and those he heard and holds for a few days unnamed.
 export const VOICES_OFF = 'He can learn the voices of the people you talk with, from how they introduce themselves, and know them again. Then a note says who said it.';
-export const VOICES_ON = 'He knows these voices. Learning one and knowing it again lights nothing on the lens.';
+export const VOICES_ON = 'He learns the voices of the people you talk with, from how they introduce themselves, and knows them again. Then a note says who said it. Learning one and knowing it again lights nothing on the lens.';
 export const VOICES_NONE = 'None yet. When someone says who they are, he learns their voice.';
-export const VOICES_HOW = 'Each voice is kept as a short recording on Fidget\'s server, for you alone, until you forget it. Each line in another voice goes again, with those recordings, to the speech service, to tell whose it is. When he is not sure, it is someone.';
-export const VOICES_CONSENT = 'Knowing a person by their voice is personal data about them. Turn it on only where the people around you are fine with it.';
+export const VOICES_HOW = 'Each voice is kept as a print, numbers made from its sound, never the sound itself, on Fidget\'s server, for you alone, until you forget it. When he is not sure, it is someone.';
+export const VOICES_CONSENT = 'Knowing a person by their voice is personal data about them. Turn it off where the people around you are not fine with it.';
 export const VOICES_HEARD = 'Voices he heard but cannot name are held for three days, then forgotten.';
 
 /** The day a note was heard, as a heading: Today, Yesterday, or the weekday and the date. */
@@ -540,7 +540,8 @@ export function mountPhone(
     voicesHow, voicesConsent, voicesSwitch,
   );
   function showVoices(view: MemoryView): void {
-    const v = view.voices ?? { on: false, known: [], heard: [], learned: null };
+    // Until the server says otherwise he learns voices: they are on until the wearer turns them off.
+    const v = view.voices ?? { on: true, known: [], heard: [], learned: null };
     voicesOn = v.on;
     voicesLead.textContent = v.on ? VOICES_ON : VOICES_OFF;
     voicesSwitch.textContent = v.on ? 'Stop learning voices' : 'Learn voices';

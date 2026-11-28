@@ -467,7 +467,7 @@ describe('the docs', () => {
 
   it('quote the phone page\'s lines on what he hears and keeps with no AI and no Claude in them', () => {
     const quoted = part(howItWorks, '## What he hears and keeps').split('\n').filter((line) => line.startsWith('- '));
-    expect(quoted).toContain("- Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript, apart from the voices you let him learn under Voices he knows.");
+    expect(quoted).toContain("- Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript; the voices he knows are kept as prints, numbers made from their sound, until you forget them under Voices he knows.");
     for (const line of quoted) expect(line, line).not.toMatch(/\bAI\b|Claude|Anthropic/);
   });
 

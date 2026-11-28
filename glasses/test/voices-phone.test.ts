@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-// "Voices he knows" on the phone page: off until the wearer turns it on, each voice he knows with Forget, a quiet "New voice", the
+// "Voices he knows" on the phone page: on until the wearer turns it off, each voice he knows with Forget, a quiet "New voice", the
 // voices he heard unnamed with a field to name each, and Forget all voices.
 import { describe, expect, it, vi } from 'vitest';
 import type { HeardVoice, KnownVoice } from '@fidget/shared';
-import { mountPhone, VOICES_CONSENT, VOICES_HOW, VOICES_OFF, VOICES_ON } from '../src/phone';
+import { mountPhone, VOICES_CONSENT, VOICES_HOW, VOICES_NONE, VOICES_OFF, VOICES_ON } from '../src/phone';
 import type { Art } from '../src/types';
 
 const png = () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
@@ -29,14 +29,26 @@ const section = (root: HTMLElement) => root.querySelector('[data-section="voices
 const button = (root: HTMLElement, text: string) => [...section(root).querySelectorAll('button')].find((b) => b.textContent === text && shown(b))!;
 
 describe('Voices he knows', () => {
-  it('stands after What he remembers, off: what it does, what is kept, the people around, and Learn voices', () => {
+  it('stands after What he remembers, and is on until the wearer turns it off: what it does, none yet, what is kept, the people around, and Stop learning voices', () => {
     const { root, block } = mount();
     const titles = [...root.querySelectorAll('h2')].map((h) => h.textContent);
     expect(titles.indexOf('Voices he knows')).toBe(titles.indexOf('What he remembers') + 1);
+    expect(texts(section(root), 'p')).toEqual([VOICES_ON, VOICES_NONE, VOICES_HOW, VOICES_CONSENT]);
+    // a voice is kept as numbers, never as sound, and the page says so
+    expect(VOICES_HOW).toContain('never the sound itself');
+    expect(VOICES_HOW).not.toMatch(/recording/);
+    expect(VOICES_CONSENT).toContain('Turn it off where the people around you are not fine with it.');
+    button(root, 'Stop learning voices').click();
+    expect(block.voices).toHaveBeenCalledWith(false);
+    for (const t of texts(section(root))) expect(t).not.toMatch(BANNED);
+  });
+
+  it('off: what it would do, what is kept, the people around, and Learn voices', () => {
+    const { root, page, block } = mount();
+    page.memory({ notes: [], on: true, name: '', voices: { on: false, known: [], heard: [], learned: null } });
     expect(texts(section(root), 'p')).toEqual([VOICES_OFF, VOICES_HOW, VOICES_CONSENT]);
     button(root, 'Learn voices').click();
     expect(block.voices).toHaveBeenCalledWith(true);
-    for (const t of texts(section(root))) expect(t).not.toMatch(BANNED);
   });
 
   it('on: each voice he knows, with the person in the chats it is linked to, and Forget this voice; a voice he just learned, quietly', () => {
