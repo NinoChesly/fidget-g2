@@ -88,6 +88,31 @@ describe('reading the writer\'s four lines', () => {
     expect(long!.text).not.toMatch(/\s…$/);
   });
 
+  it('reads the last four lines when the writer corrected itself before them: its working is never the promise', () => {
+    // As the writer wrote them for a friend's promise with no name said: a first line in the wrong form, then the answer it means.
+    const corrected = [
+      'Bring your umbrella round tomorrow.', '', "Wait, it's someone else's promise to the wearer. Correct format:", '',
+      'They bring your umbrella round tomorrow.', 'who: none', 'due: 2026-11-26T09:00', 'owed: wearer',
+    ].join('\n');
+    expect(readPledge(corrected, NOW, ZONE)).toEqual({ text: 'They bring your umbrella round tomorrow.', who: null, due: '2026-11-26T09:00:00+02:00', owed: 'wearer' });
+    const named = 'Name uploads the party photos for you tonight... no name given. Starts with "They".\n\nThey upload the party photos for you tonight.\nwho: none\ndue: 2026-11-25T18:00\nowed: wearer';
+    expect(readPledge(named, NOW, ZONE)).toMatchObject({ text: 'They upload the party photos for you tonight.', owed: 'wearer' });
+    // A line before a whole answer, and two answers one after the other: the last one is the answer.
+    expect(readPledge('Here it is:\nSend Leo the deck.\nwho: Leo\ndue: none\nowed: them', NOW, ZONE)).toMatchObject({ text: 'Send Leo the deck.', who: 'Leo' });
+    expect(readPledge('Send the deck.\nwho: none\ndue: none\nowed: them\nSend Leo the deck.\nwho: Leo\ndue: none\nowed: them', NOW, ZONE)).toMatchObject({ text: 'Send Leo the deck.', who: 'Leo' });
+  });
+
+  it('still drops more than was asked when its last four lines are no whole answer', () => {
+    for (const bad of [
+      'Send Leo the deck.\nwho: Leo\ndue: none\nowed: them\nAnd something more.',                  // the answer, then more
+      'Bring it round.\nWait, that is wrong.\nThey bring it round.\nwho: none\ndue: none',          // corrected, and whose it is missing
+      'Bring it round.\nThey bring it round.\nwho: none\ndue: Friday\nowed: wearer',                 // corrected, with a time that is no time
+      'One.\nTwo.\nThree.\nFour.\nFive.',
+    ]) {
+      expect(readPledge(bad, NOW, ZONE)).toBeNull();
+    }
+  });
+
   it('drops a reading that parses badly, and never guesses', () => {
     for (const bad of [
       '', 'Skip.', 'who: Leo\ndue: none\nowed: them',                       // no first line

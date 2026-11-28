@@ -15,11 +15,11 @@ describe('a promise someone else made, with no name said: what its writer is tol
   const s = systemFor('pledge');
 
   it('starts with who they are when the line says that, and with They otherwise', () => {
-    expect(s).toContain("Someone else's calls the wearer you and starts with their name: Alex pays you back tomorrow. With no name said, it starts with who they are, when the line says that: Your coach sends you the plan on Monday. Otherwise it starts with They.");
+    expect(s).toContain("Someone else's is never an instruction: it says what they do, calls the wearer you, and starts with their name: Alex pays you back tomorrow. With no name said, it starts with who they are, when the line says that: Your coach sends you the plan on Monday. Otherwise it starts with They, as most do: They bring the toolbox back on Sunday.");
   });
 
   it('keeps the line short, the wearer\'s own promise an instruction, and nobody named as who: none', () => {
-    expect(s).toContain("The promise, as one short line of at most 10 words with a full stop. The wearer's own promise, or a reminder they asked for, is an instruction to them: Send Leo the deck by Friday. Someone else's calls the wearer you");
+    expect(s).toContain("The promise, as one short line of at most 10 words with a full stop. The wearer's own promise, or a reminder they asked for, is an instruction to them: Send Leo the deck by Friday. Someone else's is never an instruction: it says what they do, calls the wearer you");
     expect(s).toContain('who: the other person, by the name said (who the wearer promised, or who promised the wearer), or who: none when nobody is named.');
     expect(s).not.toContain('with They when no name is known');
   });

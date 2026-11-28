@@ -94,11 +94,13 @@ function fitted(text: string): string {
 
 /**
  * The writer's answer for a promise: the promise as one line, then `who:`, `due:` and `owed:` (whose it is). Null when it parses
- * badly (no first line, a line missing or twice, more than was asked, a due time that is not a time, whose it is not as asked): it is
- * dropped, never guessed. Its length never drops it.
+ * badly (no first line, a line missing or twice, a due time that is not a time, whose it is not as asked): it is dropped, never
+ * guessed. Its length never drops it. A writer that corrects itself ends with the answer it means (a first line in the wrong form,
+ * a word on why, then the four lines): with more lines than asked, the last four are read, and only when they are a whole answer
+ * by themselves. What stands before them is its working, which nothing shows; the answer followed by anything more is dropped.
  */
 export function readPledge(raw: string, now: Date, zone: string): PledgeReading | null {
-  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '').slice(-4);
   if (lines.length !== 4) return null;
   const [first, ...hidden] = lines;
   if (/^(who|due|owed)\s*:/i.test(first)) return null;

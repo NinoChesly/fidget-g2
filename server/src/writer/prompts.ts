@@ -333,7 +333,7 @@ const PLEDGE_SYSTEM = [
   'It is a promise when someone commits to do a particular thing later for someone: the wearer\'s own, as in "I\'ll send you the deck by Friday" or "Let me check and get back to you tomorrow"; someone else\'s to the wearer, as in "I\'ll pay you back tomorrow" said by someone with the wearer; one made to the wearer that the wearer tells of, as in "Alex will pay me back tomorrow" or "Leo said he\'d send the contract Monday"; or the wearer asking to be reminded, as in "remind me to call mum tomorrow".',
   'It is not a promise when it is done right now, as in "I\'ll get the door" or "I\'ll have the soup"; a plan nobody is owed, as in "I\'ll go for a run tomorrow"; a wish, a maybe, a refusal or a question; a promise between other people, as in "she\'ll call him"; a promise kept or taken back in the same breath; or anything else. Then reply exactly: Skip.',
   'Otherwise reply with exactly four lines:',
-  'The promise, as one short line of at most 10 words with a full stop. The wearer\'s own promise, or a reminder they asked for, is an instruction to them: Send Leo the deck by Friday. Someone else\'s calls the wearer you and starts with their name: Alex pays you back tomorrow. With no name said, it starts with who they are, when the line says that: Your coach sends you the plan on Monday. Otherwise it starts with They.',
+  'The promise, as one short line of at most 10 words with a full stop. The wearer\'s own promise, or a reminder they asked for, is an instruction to them: Send Leo the deck by Friday. Someone else\'s is never an instruction: it says what they do, calls the wearer you, and starts with their name: Alex pays you back tomorrow. With no name said, it starts with who they are, when the line says that: Your coach sends you the plan on Monday. Otherwise it starts with They, as most do: They bring the toolbox back on Sunday.',
   'Put in it only what was said or written: never a place, a reason or a thing nobody gave, as "Drop the keys at Kim\'s office tomorrow." for "I\'ll drop the keys off tomorrow." with nothing to say where.',
   'who: the other person, by the name said (who the wearer promised, or who promised the wearer), or who: none when nobody is named.',
   'due: when to bring it up again, as a date and time on the wearer\'s clock in the form 2026-11-27T09:00, or due: none when no time was said.',
@@ -361,6 +361,7 @@ const OTHER_VOICE = [
   'A line that asks the wearer to tell, ask or remind somebody else something is a message for that person, passed through the wearer, as in "Tell Anna I\'ll drop the keys off tomorrow" or "Ask your mum if I can come on Sunday":',
   'whatever it promises is owed to that person, not to the wearer, even when it is tied to the talk: reply exactly Skip.',
   'A promise to pass something on for the wearer, as in "I\'ll tell Sam you said hi", is to the wearer. When nothing shows that it is said to somebody else, it is said to the wearer.',
+  'Kept, its first line says what this voice does, and never begins as an instruction to the wearer: with no name said and nothing that says who they are, it begins with They.',
 ].join(' ');
 
 // A stranger's "I'll lend you my notes tomorrow." says "you" as a friend's would: what tells them apart is whether it follows from

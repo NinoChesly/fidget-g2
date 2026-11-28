@@ -706,6 +706,17 @@ describe('a promise in another voice: the writer says whether it was said to the
     expect(u).not.toMatch(/\bAI\b|\u2014/);
   });
 
+  it('says how a kept line in another voice begins: what that voice does, with They when nobody is named, never as an instruction to the wearer', () => {
+    // Its writer began such a line as the wearer's own ("Bring your umbrella round tomorrow."), then corrected itself in its answer.
+    const FORM = 'Kept, its first line says what this voice does, and never begins as an instruction to the wearer: with no name said and nothing that says who they are, it begins with They.';
+    expect(userFor(HEARD, 'UTC')).toContain(FORM);
+    expect(userFor({ ...HEARD, tie: true }, 'UTC')).toContain(FORM);
+    expect(userFor({ ...HEARD, voice: 'wearer' }, 'UTC')).not.toContain('begins with They');
+    const s = systemFor('pledge');
+    expect(s).toContain("Someone else's is never an instruction: it says what they do, calls the wearer you, and starts with their name: Alex pays you back tomorrow.");
+    expect(s).toContain('Otherwise it starts with They, as most do: They bring the toolbox back on Sunday.');
+  });
+
   it('when the code asks for it, keeps only a promise tied to the talk, and skips one out of nowhere however much it says "you"', () => {
     const TIE = 'Keep it only when it is tied to the talk';
     expect(userFor(HEARD, 'UTC')).not.toContain(TIE);
