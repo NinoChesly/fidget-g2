@@ -109,6 +109,8 @@ describe('the reading on the lens', () => {
     await l.settle(1500);
     expect(l.glass().get('words')).toMatchObject({ text: READING.missed, level: 4 });
     expect(l.glass().get('hint')?.text).toBe('tap: once more  ·  swipe: close');
+    expect(screenFor({ k: 'reading', read: 0, state: 'missed', again: true, skip: true }, AT).hint).toBe('tap: once more  ·  swipe: skip');
+    expect(screenFor({ k: 'reading', read: 0, state: 'missed', skip: true }, AT).hint).toBe('swipe: skip');
     expect(screenFor({ k: 'reading', read: 0, state: 'missed' }, AT).hint).toBe('');
     expect(motionFor({ k: 'reading', read: 0, state: 'missed' })?.pose).toBe('lost');
   });
@@ -124,8 +126,12 @@ describe('the reading on the lens', () => {
     expect(readChars(READ_WORDS.length)).toBe(READ_TEXT.length);
   });
 
+  it('fits every hint in the hint\'s box by the lens\'s measure (356 px)', () => {
+    for (const hint of [READING.skip, READING.stop, READING.again, READING.againTour]) expect(pretextMeasure.width(hint), hint).toBeLessThanOrEqual(356);
+  });
+
   it('keeps to the lens\'s copy rules', () => {
-    for (const line of [READING.title, READING.done, READING.missed, READING.skip, READING.stop, READING.again]) {
+    for (const line of [READING.title, READING.done, READING.missed, READING.skip, READING.stop, READING.again, READING.againTour]) {
       expect(line).not.toMatch(/\u2014|\bA\.?I\b|claude|model|the first/i);
     }
   });

@@ -480,6 +480,7 @@ export const READING = {
   skip: 'swipe: skip',
   stop: 'swipe: stop',
   again: `tap: once more${DOT}swipe: close`,
+  againTour: `tap: once more${DOT}swipe: skip`,
 } as const;
 const OUTCOME_TITLE = 'Your voice';
 
@@ -491,7 +492,8 @@ export function readChars(words: number): number {
 function readingCopy(card: Extract<Card, { k: 'reading' }>): Copy {
   if (card.state === 'done') return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: READING.done, wordsLevel: 4, pace: 0 };
   if (card.state === 'missed') {
-    return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: READING.missed, wordsLevel: 4, pace: 0, hint: card.again === true ? READING.again : '' };
+    const hint = card.again !== true ? (card.skip === true ? READING.skip : '') : card.skip === true ? READING.againTour : READING.again;
+    return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: READING.missed, wordsLevel: 4, pace: 0, hint };
   }
   return { title: READING.title, titleLevel: 2, mark: null, words: READ_TEXT, wordsLevel: 2, pace: 0, read: readChars(card.read), hint: card.skip === true ? READING.skip : READING.stop };
 }

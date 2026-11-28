@@ -202,6 +202,23 @@
   overflow-wrap: break-word;
 }
 
+/* G4b: while he reads, the words read stand in ink on the yellow, the rest quiet, as they brighten on the lens. */
+.tp-field span {
+  color: var(--quiet, #7b7b7b);
+  transition: color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.tp-field span.tp-read-done {
+  color: var(--ink, #232323);
+  background: var(--yellow, #fef991);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-field span {
+    transition: none;
+  }
+}
+
 /* P4: the phone page's own controls (phone.css), with the tour's spacing */
 
 .tp-choices {

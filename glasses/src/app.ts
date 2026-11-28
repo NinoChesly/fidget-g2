@@ -362,7 +362,7 @@ async function run(app: AppHost): Promise<void> {
     clock,
     keeps: !scripted,
     show: (view) => phone.voice(view),
-    told: (pcm) => void session?.send(pcm === null ? { t: 'clip' } : { t: 'clip', pcm }),
+    told: (pcm) => session?.send(pcm === null ? { t: 'clip' } : { t: 'clip', pcm }) ?? false,
     send: (msg) => session?.send(msg) ?? false,
     out: (pcm) => session?.audio(pcm, 'self'),
     // The reading's card through the controller, as the tour's are; given back, the lens goes dark if the card still stands.
@@ -424,6 +424,7 @@ async function run(app: AppHost): Promise<void> {
     },
     clip: taught.clip,
     reading: taught.reading,
+    forget: taught.forgetOwed,
   });
 
   // The splash on every start, then the tour as fidget.tour says; a script plays the tour from its first screen when it
