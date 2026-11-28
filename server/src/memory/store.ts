@@ -161,6 +161,11 @@ export class NoteStore {
     this.sql.exec('UPDATE notes SET text = ?, about = ?, by = ?, vec = COALESCE(?, vec) WHERE id = ?', text.replace(/\s+/g, ' ').trim().slice(0, NOTE_CHARS), about, by, blobOf(vec), id);
   }
 
+  /** The notes said in one voice are another's: one voice that was split. They take its name, when it has one. */
+  revoice(from: string, into: string, name: string | null): void {
+    this.sql.exec('UPDATE notes SET voice = ?, by = COALESCE(?, by) WHERE voice = ?', into, name, from);
+  }
+
   /** The voice that said these notes is forgotten: they keep the name they have, and no longer point at it. */
   unvoice(voice?: string): void {
     if (voice === undefined) this.sql.exec('UPDATE notes SET voice = NULL');

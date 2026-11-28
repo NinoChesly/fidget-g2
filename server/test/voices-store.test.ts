@@ -55,6 +55,32 @@ describe('VoiceStore', () => {
     expect(sql.exec('SELECT name FROM pragma_table_info(?)', 'voices').toArray().map((r) => r.name)).not.toContain('clip');
   });
 
+  it('takes an unnamed voice into another as one voice: its print and lines join, and it goes; a named one is never taken', () => {
+    const { voices } = stores();
+    voices.heard('a', "Hi, I'm Leo.", NOW, PRINT);
+    voices.heard('b', 'We just got back from the lake.', NOW + 5, PRINT);
+    voices.fold('a', 'b', { print: PRINT.print, secs: 5.5 }, NOW);
+    expect(voices.all(NOW).map((v) => v.id)).toEqual(['a']);
+    expect(voices.get('a', NOW)).toMatchObject({ secs: 5.5, seen: NOW + 5, at: NOW });
+    expect(voices.get('a', NOW)!.lines.map((l) => l.text)).toEqual(["Hi, I'm Leo.", 'We just got back from the lake.']);
+    voices.heard('c', "Hi, I'm Mia.", NOW, PRINT);
+    voices.name('c', 'Mia', true, PEOPLE, NOW);
+    voices.fold('a', 'c', PRINT, NOW);
+    expect(voices.get('c', NOW)?.name).toBe('Mia');
+  });
+
+  it('a voice known by one name that clearly gives another is two people heard as one: it names nobody', () => {
+    const { voices } = stores();
+    voices.heard('a', "Hi, I'm Leo.", NOW, PRINT);
+    voices.name('a', 'Leo', true, PEOPLE, NOW);
+    expect(voices.name('a', 'Leo', true, PEOPLE, NOW)).toBeNull();
+    expect(voices.get('a', NOW)?.name).toBe('Leo');
+    expect(voices.name('a', 'Mia', false, PEOPLE, NOW)).toBeNull();
+    expect(voices.get('a', NOW)?.name).toBe('Leo');
+    expect(voices.name('a', 'Mia', true, PEOPLE, NOW)).toBeNull();
+    expect(voices.get('a', NOW)).toMatchObject({ name: null, about: null });
+  });
+
   it('holds an unnamed voice with its line for the phone, and drops it once its days are over', () => {
     const { voices } = stores();
     voices.heard('v1', "Don't forget, my birthday's the fourteenth of December.", NOW, PRINT);
@@ -134,6 +160,17 @@ describe('notes and the voice that said them', () => {
     notes.unvoice('a');
     expect(notes.list().find((n) => n.id === 'n1')).toMatchObject({ by: 'Leo' });
     expect(notes.byVoice('a')).toEqual([]);
+  });
+
+  it('the notes of a voice taken into another become that voice\'s, with its name', () => {
+    const { notes } = stores();
+    notes.add({ id: 'n1', at: NOW, about: null, mine: false, text: 'Someone just got back from the lake.', vec: null, voice: 'b' });
+    notes.revoice('b', 'a', 'Leo');
+    expect(notes.list()[0]).toMatchObject({ voice: 'a', by: 'Leo' });
+    notes.add({ id: 'n2', at: NOW + 1, about: null, mine: false, text: 'Someone likes lasagne.', vec: null, voice: 'c' });
+    notes.revoice('c', 'a', null);
+    expect(notes.list()[0]).toMatchObject({ voice: 'a' });
+    expect(notes.list()[0].by).toBeUndefined();
   });
 
   it('a voice that gets its name brings its notes with it: written again by the note model, with its name', async () => {

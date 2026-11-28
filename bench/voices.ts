@@ -1,25 +1,26 @@
-// The voices bench: how often a voice he knows is named right, and how often a name is wrong. Each of the sample's people said who
-// they are once ("Hi, I'm Leo, nice to meet you."), and the print of that line is all he keeps of them, as after one introduction.
-// Then every line of every voice in fixtures/voices, the people's and four voices nobody knows (three like one of the people), is
-// matched against those prints with the server's own matcher, through a running embedder (--embed <url>: server/embedder/server.py,
-// or the container). Three tables: two people known, four, and four whose prints grew by their first line (their later lines then
-// matched). Writes results/voices/<UTC date>-voices-prints[-<n>].json and prints the rates. `npm run voices -w bench -- --embed
-// <url>` bundles it with the server's matcher and runs it.
+// The voices bench: how often a voice he knows is named right, and how often a name is wrong, with the server's own matcher
+// (server/src/engine/voiceprint.ts) through a running embedder (--embed <url>: server/embedder/server.py, or the container).
+// Day one is a conversation at a table: each person says who they are ("Hi, I'm Leo, nice to meet you.", about 2.5 s), then their
+// first two lines, in turn; each line joins a voice of the conversation or starts one (tell, with the conversation's voices present),
+// and a voice that grows takes in another it now matches (foldsInto), as a session does. The voice that holds a person's introduction
+// is theirs (one that holds two introductions names nobody). Day two, with nobody present: every person's last two lines, and every
+// line of four voices nobody knows (three like Jonas, Leo and the wearer), against the voices kept. Two tables: two people, and four.
+// Writes results/voices/<UTC date>-voices-prints[-<n>].json and prints the rates. `npm run voices -w bench -- --embed <url>` bundles
+// it with the server's matcher and runs it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { NAME_BAR, NAME_GAP, byPrint, printOf, trimmed } from '../server/src/engine/voiceprint.ts';
+import { FOLD_BAR, JOIN_BAR, JOIN_GAP, NAME_BAR, NAME_GAP, PRINT_MIN_SECS, foldsInto, joined, printOf, tell, trimmed, type Printed } from '../server/src/engine/voiceprint.ts';
 import { BENCH_VOICES } from './voices-data.ts';
 
-/** Which people are known in each table: the clip of each is their introduction. */
-export const KNOWN_SETS: readonly (readonly string[])[] = [['leo', 'mia'], ['leo', 'mia', 'jonas', 'sophia']];
-/** The last table: these people, each clip their introduction and their first line, and only the lines after it matched. */
-export const GROWN = ['leo', 'mia', 'jonas', 'sophia'];
+/** The people at each table. */
+export const TABLES: readonly (readonly string[])[] = [['leo', 'mia'], ['leo', 'mia', 'jonas', 'sophia']];
 
-export interface Row { known: string[]; who: string; line: number; named: string | null; ms: number; grown?: true }
+export interface Row { known: string[]; who: string; line: number; named: string | null; ms: number; day: 1 | 2; voice?: string | null }
 
-/** The rates of one table: a known voice's lines named right and named wrong, and lines of voices not known given a name. */
+/** The rates of day two: a known voice's lines named right and named wrong, and lines of voices not at the table given a name. */
 export function rates(rows: Row[]): { knownLines: number; right: number; wrongKnown: number; otherLines: number; wrongOther: number } {
-  const known = rows.filter((r) => r.known.includes(r.who));
-  const other = rows.filter((r) => !r.known.includes(r.who));
+  const two = rows.filter((r) => r.day === 2);
+  const known = two.filter((r) => r.known.includes(r.who));
+  const other = two.filter((r) => !r.known.includes(r.who));
   return {
     knownLines: known.length,
     right: known.filter((r) => r.named === r.who).length,
@@ -29,31 +30,14 @@ export function rates(rows: Row[]): { knownLines: number; right: number; wrongKn
   };
 }
 
-function pcmOf(path: string): Uint8Array {
-  return new Uint8Array(readFileSync(new URL(path, import.meta.url))).subarray(44);
+/** Day one: of a person's lines after their introduction, how many joined their own voice, and how many another person's. */
+export function joins(rows: Row[]): { lines: number; own: number; others: number } {
+  const one = rows.filter((r) => r.day === 1 && r.line > 0);
+  return { lines: one.length, own: one.filter((r) => r.voice === r.who).length, others: one.filter((r) => r.voice !== null && r.voice !== undefined && r.voice !== r.who).length };
 }
 
-/** Whose voice a line is among the people known, each kept as the sound of their introduction (and, grown, of their first line). */
-type Tell = (line: Uint8Array, kept: { id: string; sound: Uint8Array }[]) => Promise<string | null>;
-
-/** By print: the embedder at `url` gives each kept voice's print and the line's (the server's byPrint). */
-function byPrints(url: string): Tell {
-  const embed = async (pcm: Uint8Array) => {
-    const res = await fetch(new URL('/embed', url), { method: 'POST', body: pcm.slice().buffer as ArrayBuffer });
-    return res.ok ? printOf(await res.json()) : null;
-  };
-  const prints = new Map<Uint8Array, Promise<Float32Array | null>>();
-  const set = (fn: () => void, ms: number) => setTimeout(fn, ms);
-  const clear = (h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>);
-  return async (line, kept) => {
-    const printed = (await Promise.all(kept.map(async (k) => {
-      if (!prints.has(k.sound)) prints.set(k.sound, embed(trimmed(k.sound)));
-      const print = await prints.get(k.sound)!;
-      return print === null ? [] : [{ id: k.id, print, secs: trimmed(k.sound).length / 32_000 }];
-    }))).flat();
-    const heard = await byPrint(line, printed, embed, set, clear);
-    return heard.kind === 'voice' ? heard.id : null;
-  };
+function pcmOf(path: string): Uint8Array {
+  return new Uint8Array(readFileSync(new URL(path, import.meta.url))).subarray(44);
 }
 
 async function main(): Promise<void> {
@@ -63,37 +47,70 @@ async function main(): Promise<void> {
     console.error('voices: give --embed <the embedder\'s url>');
     process.exit(1);
   }
-  const tell = byPrints(url);
-  const rows: Row[] = [];
-  const play = async (known: readonly string[], kept: { id: string; sound: Uint8Array }[], first: number, grown: boolean) => {
-    const jobs = BENCH_VOICES.flatMap((v) => v.lines.map((_, i) => ({ who: v.who, line: i + 1 }))).filter((j) => j.line >= first);
-    let next = 0;
-    const worker = async () => {
-      while (next < jobs.length) {
-        const job = jobs[next++];
-        const t0 = performance.now();
-        const named = await tell(pcmOf(`./fixtures/voices/${job.who}-${job.line}.wav`), kept);
-        rows.push({ known: [...known], ...job, named, ms: Math.round(performance.now() - t0), ...(grown ? { grown: true as const } : {}) });
-      }
-    };
-    await Promise.all([worker(), worker()]);
+  const printOfFile = async (file: string): Promise<{ print: Float32Array; secs: number; ms: number }> => {
+    const sound = trimmed(pcmOf(file));
+    const t0 = performance.now();
+    const res = await fetch(new URL('/embed', url), { method: 'POST', body: sound.slice().buffer as ArrayBuffer });
+    const print = res.ok ? printOf(await res.json()) : null;
+    if (print === null) throw new Error(`voices: no print for ${file}`);
+    return { print, secs: sound.length / 32_000, ms: Math.round(performance.now() - t0) };
   };
-  for (const known of KNOWN_SETS) {
-    await play(known, known.map((who) => ({ id: who, sound: pcmOf(`./fixtures/voices/${who}-intro.wav`) })), 1, false);
-    const r = rates(rows.filter((x) => x.known.join() === known.join() && x.grown !== true));
-    console.log(`${known.length} known (${known.join(', ')}): named right ${r.right}/${r.knownLines}, named wrong ${r.wrongKnown}/${r.knownLines}; voices not known given a name ${r.wrongOther}/${r.otherLines}`);
+  const rows: Row[] = [];
+  for (const table of TABLES) {
+    // Day one: the conversation. kept: every voice made; holds: the introductions each voice holds.
+    let kept: (Printed & { intros: string[] })[] = [];
+    const present = new Set<string>();
+    let made = 0;
+    const said = [...table.map((who) => ({ who, line: 0, file: `./fixtures/voices/${who}-intro.wav` })),
+      ...[1, 2].flatMap((n) => table.map((who) => ({ who, line: n, file: `./fixtures/voices/${who}-${n}.wav` })))];
+    for (const s of said) {
+      const p = await printOfFile(s.file);
+      const heard = tell(p.print, p.secs, kept, present);
+      let voice: string | null = null;
+      if (heard.kind === 'new') {
+        voice = `v${(made += 1)}`;
+        kept = [{ id: voice, print: p.print, secs: p.secs, intros: [] }, ...kept];
+      } else if (heard.kind === 'voice') {
+        voice = heard.id;
+        let k = kept.find((x) => x.id === voice)!;
+        if (heard.joins) {
+          k = { ...k, ...joined(k.print, k.secs, p.print, p.secs) };
+          for (const o of foldsInto(k, kept.filter((x) => x.id !== k.id && present.has(x.id)))) {
+            k = { ...k, ...joined(k.print, k.secs, o.print, o.secs), intros: [...k.intros, ...(o as typeof k).intros] };
+            kept = kept.filter((x) => x.id !== o.id);
+            for (const r of rows) if (r.voice === o.id) r.voice = k.id;
+          }
+          kept = [k, ...kept.filter((x) => x.id !== k.id)];
+        }
+      }
+      if (voice !== null) {
+        present.add(voice);
+        if (s.line === 0) kept = kept.map((x) => (x.id === voice ? { ...x, intros: [...x.intros, s.who] } : x));
+      }
+      rows.push({ known: [...table], who: s.who, line: s.line, named: null, ms: p.ms, day: 1, voice });
+    }
+    // Each voice is its introduction's person; one with two introductions is nobody.
+    const owner = (id: string | null | undefined) => { const k = kept.find((x) => x.id === id); return k !== undefined && k.intros.length === 1 ? k.intros[0] : null; };
+    for (const r of rows) if (r.day === 1 && r.known.join() === table.join()) r.voice = owner(r.voice) ?? (r.voice === null ? null : 'held');
+    // Day two: nobody present.
+    const day2 = BENCH_VOICES.flatMap((v) => v.lines.map((_, i) => ({ who: v.who, line: i + 1 })))
+      .filter((j) => !table.includes(j.who) || j.line > 2);
+    for (const j of day2) {
+      const p = await printOfFile(`./fixtures/voices/${j.who}-${j.line}.wav`);
+      const heard = tell(p.print, p.secs, kept, new Set());
+      rows.push({ known: [...table], ...j, named: heard.kind === 'voice' ? owner(heard.id) : null, ms: p.ms, day: 2 });
+    }
+    const mine = rows.filter((x) => x.known.join() === table.join());
+    const j = joins(mine);
+    const r = rates(mine);
+    console.log(`${table.length} at the table (${table.join(', ')}): day one ${j.own}/${j.lines} lines in their own voice, ${j.others} in another's; day two named right ${r.right}/${r.knownLines}, named wrong ${r.wrongKnown}/${r.knownLines}; voices not known given a name ${r.wrongOther}/${r.otherLines}`);
   }
-  const join = (a: Uint8Array, b: Uint8Array) => { const all = new Uint8Array(a.length + b.length); all.set(a, 0); all.set(b, a.length); return all; };
-  await play(GROWN, GROWN.map((who) => ({ id: who, sound: join(pcmOf(`./fixtures/voices/${who}-intro.wav`), pcmOf(`./fixtures/voices/${who}-1.wav`)) })), 2, true);
-  const r = rates(rows.filter((x) => x.grown === true));
-  console.log(`${GROWN.length} known, clips grown by one line: named right ${r.right}/${r.knownLines}, named wrong ${r.wrongKnown}/${r.knownLines}; voices not known given a name ${r.wrongOther}/${r.otherLines}`);
   const day = new Date().toISOString().slice(0, 10);
   mkdirSync(new URL('./results/voices/', import.meta.url), { recursive: true });
   let file = `./results/voices/${day}-voices-prints.json`;
   for (let n = 2; existsSync(new URL(file, import.meta.url)); n += 1) file = `./results/voices/${day}-voices-prints-${n}.json`;
-  // by print: bar, the bar against a print of under 6 s of sound; gap, how much closer than to the next voice
-  const how = { by: 'print', bar: NAME_BAR, gap: NAME_GAP };
-  writeFileSync(new URL(file, import.meta.url), `${JSON.stringify({ at: new Date().toISOString(), ...how, sets: KNOWN_SETS, grown: GROWN, rows }, null, 1)}\n`);
+  const how = { by: 'print', bar: NAME_BAR, gap: NAME_GAP, join: JOIN_BAR, joinGap: JOIN_GAP, fold: FOLD_BAR, printMin: PRINT_MIN_SECS };
+  writeFileSync(new URL(file, import.meta.url), `${JSON.stringify({ at: new Date().toISOString(), ...how, tables: TABLES, rows }, null, 1)}\n`);
   console.log(`voices: wrote ${file}`);
 }
 

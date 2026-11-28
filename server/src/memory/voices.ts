@@ -138,15 +138,32 @@ export class VoiceStore {
     if (print !== null) this.sql.exec('UPDATE voices SET print = ?, secs = ? WHERE id = ?', blobOf(print.print), print.secs, id);
   }
 
+  /** One voice taken into another, as one voice that was split: the second's lines join the first's, and the second goes. */
+  fold(into: string, from: string, print: { print: Float32Array; secs: number }, now: number): void {
+    const a = this.get(into, now);
+    const b = this.get(from, now);
+    if (a === null || b === null || into === from || b.name !== null) return;
+    const lines = a.name === null ? [...a.lines, ...b.lines].sort((x, y) => x.at - y.at).slice(-LINES_KEPT) : a.lines;
+    this.sql.exec('UPDATE voices SET print = ?, secs = ?, lines = ?, seen = ?, at = ? WHERE id = ?', blobOf(print.print), print.secs, JSON.stringify(lines), Math.max(a.seen, b.seen), Math.min(a.at, b.at), into);
+    this.sql.exec('DELETE FROM voices WHERE id = ?', from);
+  }
+
   /**
    * A name for a voice: clear names it at once (an introduction, or the wearer's own word); a hint counts, and HINTS_TO_NAME hints
-   * of the same first name name it. A voice that has a name keeps it unless the wearer gives another (clear from the phone). Returns
+   * of the same first name name it. A voice that has a name keeps it unless the wearer gives another (clear from the phone); one that
+   * clearly gives another own name loses it. Returns
    * the name when this named the voice, else null.
    */
   name(id: string, name: string, clear: boolean, people: string[], now: number, wearer = false): string | null {
     const v = this.get(id, now);
     const said = name.replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (v === null || said === '' || (v.name !== null && !wearer)) return null;
+    if (v === null || said === '') return null;
+    if (v.name !== null && !wearer) {
+      // A voice known by one name that clearly gives another is two people heard as one: it is nobody until the wearer names it,
+      // and goes when unnamed voices go.
+      if (clear && firstOf(said) !== firstOf(v.name)) this.sql.exec("UPDATE voices SET name = NULL, about = NULL, named = NULL, hints = '{}' WHERE id = ?", id);
+      return null;
+    }
     const first = firstOf(said);
     const hints = { ...v.hints, [first]: (v.hints[first] ?? 0) + (clear ? HINTS_TO_NAME : 1) };
     if (!clear && hints[first] < HINTS_TO_NAME) {

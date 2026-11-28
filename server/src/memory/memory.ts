@@ -19,6 +19,7 @@ export interface Memory {
   printsOn?(on: boolean): Promise<void>;
   heardVoice?(id: string, line: string, at: number, print: { print: Float32Array; secs: number }): Promise<void>;
   again?(id: string, line: string, at: number, print?: { print: Float32Array; secs: number } | null): Promise<void>;
+  fold?(into: string, from: string, print: { print: Float32Array; secs: number }): Promise<void>;   // one voice taken into another
   whois?(id: string, name: string, people: string[]): Promise<void>;
   unprint?(id?: string): Promise<void>;
   restate?(text: string, name: string): Promise<string | null>;   // a promise's words with the name of the voice that made it

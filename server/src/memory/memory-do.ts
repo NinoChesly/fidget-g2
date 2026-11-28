@@ -57,6 +57,13 @@ export class MemoryDO extends DurableObject<Env> {
     if (this.voices.on) this.voices.again(id, line, at, Date.now(), print);
   }
 
+  /** A voice of a conversation taken into another, as one voice that was split: its print joins, and its notes become the other's. */
+  fold(into: string, from: string, print: { print: Float32Array; secs: number }): void {
+    if (!this.voices.on) return;
+    this.voices.fold(into, from, print, Date.now());
+    this.store.revoice(from, into, this.voices.get(into, Date.now())?.name ?? null);
+  }
+
   /** The wearer's own name for a voice: it names it at once, and the notes said in it take the name. */
   async whois(id: string, name: string, people: string[]): Promise<void> {
     if (this.voices.on) await learnVoice(this.store, this.voices, this.env.AI, id, name, true, people, Date.now(), true);

@@ -66,12 +66,32 @@ describe('a pass with voices', () => {
     expect(s.list().find((k) => k.by === 'Leo')?.voice).toBe('a');
   });
 
-  it('a voice he knows: no question of introductions, and its first-person fact is kept as theirs', async () => {
+  it('a voice he knows: asked about too (a known voice may give another name), and its first-person fact is kept as theirs', async () => {
     const s = new NoteStore(memorySql());
-    const ai = fakeAi([{ notes: [{ about: 'Leo', note: "Leo's birthday is on 14 December.", by: 'Leo' }] }]);
-    const notes = await writeNotes(s, ai, [{ who: 'other', text: "Don't forget, my birthday's the fourteenth of December.", at: NOW, voice: { id: 'a', name: 'Leo' } }], { ...CTX, prints: true }, newId, async () => null);
-    expect(ai.calls.filter((c) => c.model === NOTE_MODEL)).toHaveLength(1);
+    const ai = fakeAi([{ voices: [] }, { notes: [{ about: 'Leo', note: "Leo's birthday is on 14 December.", by: 'Leo' }] }]);
+    const named: string[] = [];
+    const notes = await writeNotes(s, ai, [{ who: 'other', text: "Don't forget, my birthday's the fourteenth of December.", at: NOW, voice: { id: 'a', name: 'Leo' } }], { ...CTX, prints: true }, newId, async (_id, name) => { named.push(name); return null; });
+    expect(ai.calls.filter((c) => c.model === NOTE_MODEL)).toHaveLength(2);
+    expect(named).toEqual([]);
     expect(notes).toMatchObject([{ about: 'Leo Salminen', text: "Leo's birthday is on 14 December.", by: 'Leo' }]);
+  });
+
+  it('one voice introduced as two people names nobody; a known voice that gives another name is told, and its lines are nobody\'s', async () => {
+    const s = new NoteStore(memorySql());
+    const ai = fakeAi([
+      { voices: [{ voice: 'Voice 1', name: 'Leo', how: 'own' }, { voice: 'Voice 1', name: 'Mia', how: 'own' }, { voice: 'Leo', name: 'Anna', how: 'own' }] },
+      { notes: [] },
+    ]);
+    const told: [string, string, boolean][] = [];
+    await writeNotes(s, ai, [
+      { who: 'other', text: "Hi, I'm Leo.", at: NOW, voice: unnamed('a') },
+      { who: 'other', text: "And I'm Mia.", at: NOW, voice: unnamed('a') },
+      { who: 'other', text: "Hi, I'm Anna.", at: NOW, voice: { id: 'k', name: 'Leo' } },
+    ], { ...CTX, prints: true }, newId, async (id, name, clear) => { told.push([id, name, clear]); return null; });
+    expect(told).toEqual([['k', 'Anna', true]]);
+    const asked = ai.calls.filter((c) => c.model === NOTE_MODEL).map((c) => (c.input.messages as { content: string }[]))[1][1].content;
+    expect(asked).toContain("Voice 1: «Hi, I'm Leo.»");
+    expect(asked).toContain("Voice 2: «Hi, I'm Anna.»");
   });
 
   it('a note from a voice he could not tell says nothing of who said it; an introduction of a known name or of the wearer names nothing', async () => {
