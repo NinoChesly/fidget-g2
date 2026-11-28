@@ -64,7 +64,7 @@
     "OPEN_SESSIONS_PER_ADDRESS": "40",
     // The sample inbox's daily caps, by address (an IPv6 address by its /64) and for everyone together: Jev's tokens, the
     // writer's tokens (an output token counted as five, as it is priced) and the seconds of sound sent to speech to text.
-    // Each address has a share of the day: 5,000,000 of Jev's tokens, 5,000,000 of the writer's and three hours of sound.
+    // Each address has a share of the day: 5,000,000 of Jev's tokens, 5,000,000 of the writer's and ten hours of sound.
     // Everyone together has 25,000,000 of Jev's tokens, 25,000,000 of the writer's and 100 hours of sound a day. Past a share
     // the session ends as the sample inbox resting for that address; past a total, for everyone, until the next UTC day.
     "JEV_SAMPLE_TOKENS_PER_ADDRESS": "5000000",
@@ -88,7 +88,7 @@
     // and lets the old one go. Nothing is refused meanwhile. Past it the server closes the socket, so a client that never
     // renews keeps no session for ever.
     "RENEW_GRACE_SECS": "45",
-    "SAMPLE_AUDIO_SECS_PER_ADDRESS": "10800",
+    "SAMPLE_AUDIO_SECS_PER_ADDRESS": "36000",
     "SAMPLE_AUDIO_SECS_PER_DAY": "360000",
     "STT_STRATEGY": "vad",
     "STT_MODEL": "scribe_v2_realtime",
