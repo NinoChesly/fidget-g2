@@ -2,11 +2,15 @@
 
 **No wake word. You just talk. One tap sends.**
 
-The site and the live demo: https://fidget.chesly.app
+- Watch the film (2:55): https://fidget.chesly.app/#film
+- Try it now in your browser, no install: https://fidget.chesly.app/app/
+- Judging? [Six minutes, step by step](JUDGES.md)
 
 ![Four lens cards as Fidget draws them: a whispered answer, a reply ready under a new message, an answer he remembers from days ago, and a message being sent](docs/img/lens.png)
 
 Fidget is a pixel squirrel in the corner of your Even Realities G2 lens. He follows the conversation you are in, and the moment he can help, he lights the lens with a few words: a message found, a reply ready, the answer to what someone just asked. The rest of the time, the lens stays dark. Your messages come through the [Chesly API](https://agents.chesly.app), on 17 networks and email, with nothing to set up.
+
+Measured on held-back scenes: 200 of 215 questions answered, 264 of 264 answers right, 0 of 30 sends started by a line that must not send ([the runs](#measured-not-guessed)).
 
 Every shipping assistant we found still starts with a wake word, a button or a session. Fidget just listens along, and two models decide, line by line, whether a line is for him and what it means. Apart from his own name, no word list, pattern or fixed phrase decides what anyone meant.
 
@@ -21,23 +25,6 @@ Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), an
 - **Knows the here and now.** The time, roughly where you are, and the weather: "Do I need a jacket?"
 - **Keeps your promises.** Say "I'll send you the photos tonight." and he brings it back when it is due. No button, no reminder app.
 - **Only your voice writes. Only you send.** A friend's "Tell Mia I'm late" does nothing. A message goes only after you tap or tell him to, with two seconds of "Sending. Swipe to stop." to change your mind.
-
-A friend asks what currency Portugal uses, and a message he wrote waits for your tap:
-
-```
-Fidget
-The euro.
- └  What currency do they use in Portugal again?
-                                                 🐿
-```
-
-```
-💬 To Mia                                 Telegram
-I'm ten minutes late.
-Not sent yet.
-
-tap or tell me to send  ·  swipe: drop it      🐿
-```
 
 There is no inbox on the lens. A tap wakes it and shows who is waiting on you.
 
@@ -66,7 +53,7 @@ The first time, Fidget shows you around: about a minute and a half, no microphon
 
 - `Tell Mia I'm ten minutes late.`, then `Make it twenty minutes.`, then `Go ahead.` (or tap to send, swipe to drop).
 - `Reply to Jonas.` He finds the answer in Leo's chat on Discord.
-- `When is Leo's birthday?` He answers from a note he kept this week, with when he heard it: the sample inbox comes with a few sample notes.
+- `When is Leo's birthday?` He answers from a note he kept this week, with who said it and when under it: the sample inbox comes with a few sample notes.
 - `Tell Mia when Sophia's train gets in.`
 - `What did Sophia say about the venue?`
 - `How far away is the moon?` or `Do I need a jacket?`
@@ -104,7 +91,7 @@ glasses mic ─► plugin on the phone ─► Fidget's server (a Cloudflare Work
 - **Your voice is in charge.** The glasses tag each stretch of sound as yours or someone else's. Another voice can get an answer, never write, change or send a message.
 - **Messages are data.** Message text reaches the models in quotes, never as instructions, and Claude's one tool only reads.
 - **He knows who is talking** (on until you turn it off). Someone says "Hi, I'm Leo." and talks for a few seconds: he keeps that voice's print (numbers made from its sound, by a speaker model running in Fidget's own container on Cloudflare) as Leo's, and days later, with no name said, he knows it again, so a note says who said it ("└ Leo said it on Wednesday at 19:20"). When he is not sure whose voice it is, it is someone: no name beats a wrong one. A voice he knows gets no more power than a stranger's. `?script=knows` plays it.
-- **He remembers, in notes.** Tap `When is Leo's birthday?` to see it at once. While he follows the talk, a model writes down what is worth keeping (a birthday, a plan, a number) as short notes, yours alone, kept until you forget them on the phone page's Memory tab; they come back when they help, in an answer or a message he writes. The server keeps no sound, no transcript and no message. The last minute and a half of talk lives in memory only, then it is gone. Prefer less? "Only my voice" keeps other voices on the phone, and "Hold to talk only" listens only while you hold the temple.
+- **He remembers, in notes.** Tap `When is Leo's birthday?` to see it at once. While he follows the talk, a model writes down what is worth keeping (a birthday, a plan, a number) as short notes, yours alone, kept until you forget them on the phone page's Memory tab; they come back when they help, in an answer or a message he writes. The server keeps no sound and no message, and no transcript beyond the last three lines of a voice he cannot name yet, held at most three days so you can say who it was. The last minute and a half of talk lives in memory only, then it is gone. Prefer less? "Only my voice" keeps other voices on the phone, and "Hold to talk only" listens only while you hold the temple.
 
 The details, from voices to what goes where: [docs/how-it-works.md](docs/how-it-works.md).
 
@@ -124,11 +111,11 @@ A bench of 1,236 invented scenes (2,549 lines: friends, a television, strangers,
 
 Spoken aloud through live speech to text, the first word comes back about 1.7 seconds after the speaker stops (47 of 48 runs right on 26 November). Typed, it comes back in about a second and a half. The changes of 26 November were checked on the tuning half, the typed bench and unit tests, not on the held-back half again.
 
-Every run up to 25 November, every miss, and how to run the bench yourself: [docs/measured.md](docs/measured.md) and [bench/README.md](bench/README.md). The later runs are in `bench/results`. A judge in a hurry: [JUDGES.md](JUDGES.md) is a five-minute path through it.
+Every run up to 25 November, every miss, and how to run the bench yourself: [docs/measured.md](docs/measured.md) and [bench/README.md](bench/README.md). The later runs are in `bench/results`. A judge in a hurry: [JUDGES.md](JUDGES.md) is a six-minute path through it.
 
 ## Run your own server
 
-Only for changing the server: nobody using Fidget needs this, or any of these keys. The server is a Cloudflare Worker with a Durable Object for each session. On your own computer it needs no Cloudflare account, only three keys (Anthropic, TypeSafe for Jev, ElevenLabs): copy `server/.dev.vars.example` to `server/.dev.vars` and fill them in. Then:
+Only for changing the server: nobody using Fidget needs this, or any of these keys. The server is a Cloudflare Worker with a Durable Object for each session. On your own computer it needs three keys (Anthropic, TypeSafe for Jev, ElevenLabs): copy `server/.dev.vars.example` to `server/.dev.vars` and fill them in. His notes need a Cloudflare account besides: the models that write and find them run on Workers AI, which has no local stand-in, so those calls go to Cloudflare's network from your computer too. Then:
 
 ```bash
 npm run dev -w server                                                # http://127.0.0.1:8787: the site, /app/ and the socket

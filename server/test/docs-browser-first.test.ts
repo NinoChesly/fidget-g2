@@ -1,6 +1,6 @@
-// The README, the five-minute path and the guide put the browser demo first and the simulator second, name the site and
-// the live demo near the README's top, list every script the app has and every command of every workspace, and say no
-// sentence twice.
+// The README, the six-minute path and the guide put the browser demo first and the simulator second, give the film, the
+// live demo and the path for judges at the README's top, keep the path's steps inside the minutes its title gives, list
+// every script the app has and every command of every workspace, and say no sentence twice.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,9 +11,31 @@ const doc = (path: string): string => readFileSync(join(root, path), 'utf8');
 const SITE = 'https://fidget.chesly.app';
 
 describe('the docs a visitor reads first', () => {
-  it('name the site and the live demo near the README\'s top', () => {
-    const top = doc('README.md').split('\n').slice(0, 6).join('\n');
-    expect(top).toContain(`The site and the live demo: ${SITE}`);
+  it('give the film on the site, the live demo and the path for judges at the README\'s top, before its picture', () => {
+    const readme = doc('README.md');
+    const top = readme.slice(0, readme.indexOf('!['));
+    expect(top.split('\n').length).toBeLessThanOrEqual(10);
+    expect(top).toContain(`- Watch the film (2:55): ${SITE}/#film\n- Try it now in your browser, no install: ${SITE}/app/\n- Judging? [Six minutes, step by step](JUDGES.md)\n`);
+    // The site has the film at that place, and gives it that length.
+    const site = doc('site/index.html');
+    expect(site).toMatch(/<section id="film"/);
+    expect(site).toContain('2:55');
+  });
+
+  it('call the path for judges by the minutes its steps take, in its title and in the README, with every step in order inside them', () => {
+    const judges = doc('JUDGES.md');
+    expect(judges.split('\n')[0]).toBe('# Fidget in six minutes');
+    expect(doc('README.md')).toContain('[JUDGES.md](JUDGES.md) is a six-minute path through it.');
+    const starts = [...judges.matchAll(/^## (\d):(\d\d) /gm)].map((m) => Number(m[1]) * 60 + Number(m[2]));
+    expect(starts.length).toBeGreaterThanOrEqual(7);
+    expect(starts[0]).toBe(0);
+    for (let i = 1; i < starts.length; i += 1) expect(starts[i], `step ${i}`).toBeGreaterThan(starts[i - 1]);
+    expect(starts.at(-1)).toBeLessThan(6 * 60);
+    // What takes longer than the path stands after it, under a heading with no time.
+    const more = judges.indexOf('\n## With five more minutes\n');
+    expect(more).toBeGreaterThan(judges.lastIndexOf('\n## 5:30 '));
+    for (const later of ['?script=voices', '?script=table', "Anna's new flat is on Mannerheimintie 12", '"Teach him my voice"']) expect(judges.indexOf(later), later).toBeGreaterThan(more);
+    expect(judges.split('"Teach him my voice"').length - 1).toBe(1);
   });
 
   it('give the browser demo before the simulator, in the README, JUDGES.md and the guide', () => {

@@ -245,9 +245,11 @@ describe('the docs', () => {
     expect(keeps).toContain(`${requests}.${sound}`);
     expect(safety).toContain(`${requests}.${sound}`);
     const hours = SPELLED[Number(vars.SAMPLE_AUDIO_SECS_PER_ADDRESS) / 3_600];
-    const share = `${Number(vars.JEV_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of the writer's and ${hours} hours of sound; past it the sample inbox rests for that address until the next day (UTC).`;
-    expect(keeps).toContain(`Besides your notes (kept in your own object until you forget them, never logged, never sound or a transcript) and, once you turn them on, the voices he knows (in the same object, never logged: a short recording of each voice until you forget it, and for a voice he cannot name yet, three days at most, with the last three lines it said, for you to name), the one thing it writes down is three daily totals for the sample inbox (Jev's tokens, the writer's tokens and the seconds of sound sent to speech to text). Each address has a daily share of them: ${share}`);
-    expect(safety).toContain(`On the sample inbox each address has a daily share: ${share}`);
+    const share = `${Number(vars.JEV_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of the writer's and ${hours} hours of sound; past it the sample inbox rests for that address`;
+    expect(keeps).toContain(`Besides your notes (kept in your own object until you forget them, never logged, never sound or a transcript) and, until you turn them off, the voices he knows (in the same object, never logged: each as a print, numbers made from its sound, never the sound, until you forget it; a voice he cannot name yet is held three days at most, as its print and the last three lines it said, for you to name), the one thing it writes down is three daily totals for the sample inbox (Jev's tokens, the writer's tokens and the seconds of sound sent to speech to text). Each address has a daily share of them: ${share} until the next day (UTC).`);
+    expect(keeps).toContain('What each address used is counted in memory only.');
+    expect(safety).toContain(`On the sample inbox each address has a daily share: ${share}, at the longest until the next day (UTC): an address's share is kept in memory only.`);
+    expect(doc('server/src/meter-do.ts')).toContain('kept in memory only: an address is never stored');
     const everyone = `For everyone together the day holds ${Number(vars.JEV_SAMPLE_TOKENS_PER_DAY).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_DAY).toLocaleString('en-US')} of the writer's and ${Number(vars.SAMPLE_AUDIO_SECS_PER_DAY) / 3_600} hours of sound; past that the sample inbox rests for everyone until the next day (UTC).`;
     for (const text of [keeps, safety]) expect(text).toContain(everyone);
     for (const path of ['README.md', 'JUDGES.md', 'docs/try-it.md', 'docs/how-it-works.md', 'docs/safety.md']) expect(doc(path), path).not.toMatch(/no daily cap|no cap|is resting|allowance is spent|far above any use/i);
@@ -291,7 +293,7 @@ describe('the docs', () => {
     for (const path of ['README.md', 'JUDGES.md', 'docs/how-it-works.md', 'docs/try-it.md']) expect(doc(path), path).not.toContain('"Hold to talk"');
   });
 
-  it('give, in the README\'s table and in the five-minute path, the counts of the held-back runs they come from', () => {
+  it('give, in the README\'s table, in its line of proof near the top and in the six-minute path, the counts of the held-back runs they come from', () => {
     const last = scenesRun('2026-11-25-scenes-final').tally.held.all;
     const live = scenesRun('2026-11-25-scenes-live-held').tally.held.all;
     const sends = scenesRun('2026-11-25-scenes-held-more').tally.held.all;
@@ -305,6 +307,9 @@ describe('the docs', () => {
     expect(table).toContain(`| Sends started by a line that must not send | ${sends.sendWrongly} of ${sends.notToSend} |`);
     expect(table).toContain(`| Television and strangers, lit anyway | ${last.noiseLit} of ${last.noise} |`);
     expect(sends.sendWrongly).toBe(0);
+    expect(readme.slice(0, readme.indexOf('## What he does'))).toContain(
+      `Measured on held-back scenes: ${last.whispered} of ${last.toWhisper} questions answered, ${last.right} of ${last.shown} answers right, ${sends.sendWrongly} of ${sends.notToSend} sends started by a line that must not send ([the runs](#measured-not-guessed)).`,
+    );
     expect(doc('JUDGES.md')).toContain(
       `On the held-back half: ${last.whispered} of ${last.toWhisper} questions whispered, ${last.right} of ${last.shown} answers right, ${last.lit} of ${last.toLeave} lines that should stay dark lit, and no send started by a line that must not send.`,
     );
