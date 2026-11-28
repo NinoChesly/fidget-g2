@@ -1339,8 +1339,16 @@ export class Session {
     try {
       const before = new Set(this.prints?.known.map((k) => k.id) ?? []);
       const had = this.prints !== null;
-      const now = await memory.prints();
-      if (this.closed) return;
+      // A line may settle while the answer is on its way, its change still being written to the memory: the memory is asked once
+      // what the lines changed is written, and asked again when a line settled meanwhile, so no older picture replaces a newer one.
+      let now: Prints;
+      for (let tries = 0; ; tries += 1) {
+        const writes = this.voiceWrites;
+        await writes;
+        now = await memory.prints();
+        if (this.closed) return;
+        if (writes === this.voiceWrites || tries >= 3) break;
+      }
       if (!had && now.on) this.deps.wakeEmbedder?.();
       this.prints = now;
       this.voiceCheck.keep(this.hearsPrints() && !this.offRecord);
