@@ -6,7 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
 
 const PORT = 8080;
-export const EMBED_IDLE_MS = 10 * 60_000;   // the container sleeps after this long with no line
+export const EMBED_IDLE_MS = 60 * 60_000;   // the container sleeps after this long with no line: an hour, so a visitor soon after another pays no start
 const READY_MS = 60_000;                      // a container that does not answer within this long of its start is not used
 const READY_POLL_MS = 250;
 

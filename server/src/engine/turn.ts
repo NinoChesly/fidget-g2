@@ -903,6 +903,10 @@ export class Turn {
     // stranger. A line it read as meaning someone other than the person on the lens, by who they are ("my mom", "the doctor"), has
     // nobody; any other line goes to the person on the lens.
     const person = redirect ? elsewhere : known ?? (another ? (forOne ? await this.fromRecent(state, this.matched) : null) : notLens ? null : lens);
+    // A message of the wearer's to the writer of the new message on the lens, said while its card is up, answers that message, though
+    // the judge read the line as a message to write and not as its answer. Whom it goes to is decided above, and stays.
+    const over = this.voice === 'self' && act.act === 'tell' && !answered && act.edit !== true && !redirect ? around.incoming : null;
+    if (over && person?.chat === over.person.chat) this.replyTo = { chat: over.person.chat, text: over.text, ...(over.message ? { message: over.message } : {}) };
     // What is new, asked of him with nobody named ("Fidget, anything new?"), is what is new in the whole inbox; so is a question
     // about one thing that the judge read as naming nobody the inbox lacks, with nobody to ask it of: nobody on the lens ("Who asked
     // me about Sunday?"), or someone other than the person on the lens ("What did the plumber say about Thursday?"). Either, read as

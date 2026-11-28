@@ -22,7 +22,7 @@ export class MeterDO extends DurableObject<Env> {
       sessionsPerAddress: numberVar(env.OPEN_SESSIONS_PER_ADDRESS, 40),
       jevPerDay: numberVar(env.JEV_SAMPLE_TOKENS_PER_DAY, 25_000_000),
       jevPerAddress: numberVar(env.JEV_SAMPLE_TOKENS_PER_ADDRESS, 5_000_000),
-      audioPerAddress: numberVar(env.SAMPLE_AUDIO_SECS_PER_ADDRESS, 10_800),
+      audioPerAddress: numberVar(env.SAMPLE_AUDIO_SECS_PER_ADDRESS, 36_000),
       audioPerDay: numberVar(env.SAMPLE_AUDIO_SECS_PER_DAY, 360_000),
       claudePerDay: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_DAY, 25_000_000),
       claudePerAddress: numberVar(env.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS, 5_000_000),

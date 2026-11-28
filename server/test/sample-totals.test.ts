@@ -21,7 +21,7 @@ describe('the sample inbox\'s daily totals for everyone', () => {
   it('sit beside the shares per address, each total above its share', () => {
     expect(n('JEV_SAMPLE_TOKENS_PER_ADDRESS')).toBe(5_000_000);
     expect(n('CLAUDE_SAMPLE_TOKENS_PER_ADDRESS')).toBe(5_000_000);
-    expect(n('SAMPLE_AUDIO_SECS_PER_ADDRESS')).toBe(10_800);
+    expect(n('SAMPLE_AUDIO_SECS_PER_ADDRESS')).toBe(36_000);   // ten hours: a microphone left on in a shared room does not rest its address within a working day
     for (const spend of ['JEV_SAMPLE_TOKENS', 'CLAUDE_SAMPLE_TOKENS', 'SAMPLE_AUDIO_SECS']) {
       expect(n(`${spend}_PER_DAY`), spend).toBeGreaterThan(n(`${spend}_PER_ADDRESS`));
     }
