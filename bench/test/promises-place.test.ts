@@ -1,6 +1,7 @@
 // No bench result holds the rough place its server was in: with SCORES on, every judged line carries the city, region and
 // country the server read the weather for, and a result file names them [CITY], [REGION] and [COUNTRY], in its JSON and in
-// the scores its Markdown quotes. A failure names the file and the field, never the place.
+// the scores its Markdown quotes. An answer that names the place by its placeholder gives no distance from it in numbers:
+// such a number is written [KM]. A failure names the file and the field, never the place.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -37,6 +38,22 @@ describe('the bench results', () => {
       }
     }
     expect(read).toBeGreaterThan(0);
+  });
+
+  it('give no distance in numbers in an answer that names the place: its number reads [KM]', () => {
+    const distance = /\d[\d.,]*\s*(?:km|kilomet|mile|mi\b)/i;
+    let named = 0;
+    let masked = 0;
+    for (const f of [...results('.json'), ...results('.md')]) {
+      // Every quoted stretch that names the city by its placeholder: an answer as a result keeps it, or as a report quotes it.
+      for (const m of readFileSync(join(RESULTS, f), 'utf8').matchAll(/"([^"\n]*\[CITY\][^"\n]*)"/g)) {
+        named += 1;
+        if (m[1].includes('[KM]')) masked += 1;
+        expect(distance.test(m[1]), `${f}: an answer that names [CITY]`).toBe(false);
+      }
+    }
+    expect(named).toBeGreaterThan(0);
+    expect(masked).toBe(3);   // the one whisper of the held-back half of 28 November: twice in its result, once in its report
   });
 
   it('and none in the scores a Markdown result quotes', () => {

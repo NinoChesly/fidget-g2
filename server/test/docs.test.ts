@@ -1356,8 +1356,7 @@ describe('the docs, on the final campaign', () => {
     expect(whispered.length + (promises.length - dueOnly.length) + (days.length + dueOnly.length) + 4 + 1 + unsent.length + 3).toBe(missed.length);
     expect([SPELLED[days.length + dueOnly.length], SPELLED[unsent.length]]).toEqual(['five', 'five']);
     for (const lead of ['- **The rules about days (5).**', '- **A stretch where answers came late (4).**', '- **A line that could mean either was sent (1).**', '- **Beside a waiting draft, in the kind `unsent` (5):**', '- **Three more.**']) expect(log).toContain(lead);
-    expect(log).toContain('Nothing a model is told was changed after this run: its misses are reported as measured.');
-    expect(campaign).toContain('Nothing a model is told was changed after this run: its misses are reported as measured.');
+    for (const text of [log, campaign]) expect(text).toContain('Nothing a model is told was changed for these misses: they are reported as measured. The one change that followed, the sentence of the send check');
   });
 
   it('say how the run that is not a measurement shows it: the lines the judge scored later that carry no score in it', () => {

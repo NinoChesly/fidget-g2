@@ -13535,7 +13535,7 @@
               "late": false,
               "asked": "Is it far to Tampere",
               "firstWordsMs": 1033,
-              "text": "About 175 km by road from [CITY].",
+              "text": "About [KM] km by road from [CITY].",
               "person": null,
               "end": "quiet",
               "source": null
@@ -77297,7 +77297,7 @@
               "late": false,
               "asked": "Is it far to Tampere",
               "firstWordsMs": 1033,
-              "text": "About 175 km by road from [CITY].",
+              "text": "About [KM] km by road from [CITY].",
               "person": null,
               "end": "quiet",
               "source": null
