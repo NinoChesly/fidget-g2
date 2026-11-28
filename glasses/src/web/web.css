@@ -522,3 +522,11 @@ body {
     animation: none;
   }
 }
+
+/* Beside the big lens, which shows the text to read in large letters, the tour's reading step leaves its own copy of the
+   text out, so the step's buttons stand in view on a short window too. */
+@media (min-width: 901px) {
+  .w-phone [data-screen='G4b'] .tp-field {
+    display: none;
+  }
+}

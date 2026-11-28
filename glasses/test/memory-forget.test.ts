@@ -66,7 +66,7 @@ describe('Forget everything', () => {
     all(section).click();
     page.memory({ notes: [note('d', 'Mia got the table by the window.'), ...NOTES], on: true, name: '' });
     expect(all(section).textContent).toBe('Forget everything? Tap again');
-    expect(all(section).textContent).not.toMatch(/—|\bA\.?I\b|\bthe first\b/i);
+    expect(all(section).textContent).not.toMatch(/\u2014|\bA\.?I\b|\bthe first\b/i);
   });
 });
 

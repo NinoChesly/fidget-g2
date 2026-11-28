@@ -252,7 +252,7 @@ describe('what the tour promises on a page', () => {
   it('the page\'s words are plain, and the new line on the lens is no longer than the longest he says there', () => {
     const all = [...Object.values(PAGE), CORNER.nothing.join(' ')];
     for (const text of all) {
-      expect(text, text).not.toMatch(/—|\bAI\b|the first/);
+      expect(text, text).not.toMatch(/\u2014|\bAI\b|the first/);
       expect(text[0], text).toBe(text[0].toUpperCase());
     }
     // The corner's box is as wide as its widest line: by a measure of a letter each, the new line does not widen it.
