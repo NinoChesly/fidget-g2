@@ -258,9 +258,13 @@ export function decide(s: Signals): Act {
   if (!at(a.same_talk, BAR.same_talk)) return pledged && at(a.same_talk, BAR.pledge_talk) ? owed : DARK;
   // 5: another voice's follow-up is always a whisper, so it never takes over the lens or shows what it could not find.
   if (follows) return whisper({ act: 'follow', quiet: true, overheard: true });
+  // A promise the judge is sure of goes to its writer before the line is read as a question about the wearer's messages: a friend's
+  // "Yes, I'll drop it round tomorrow." is read as such a question too in some of its plays, and as one it found nothing while the
+  // promise was lost. Its writer skips a line that only tells of a promise in a question, and the turn then goes on without the
+  // promise (noPromise), so that question is still answered.
+  if (pledged) return owed;
   // 3: about the wearer's messages, a question about one person only, as a whisper.
   if (forFidget && verb === 'ask' && (about === 'fact' || about === 'summary')) return whisper({ act: 'messages', about, quiet: true, overheard: true });
-  if (pledged) return owed;
   // 4: about the world.
   return answerable ? whisper({ act: 'world', quiet: true }) : DARK;
 }

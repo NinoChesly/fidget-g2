@@ -1127,8 +1127,8 @@ export class Turn {
    * so a line its writer garbles, or one that is no promise after all, puts nothing on the lens.
    * While promises are open, whether it is one of them again is the judge's reading, asked beside the writer, and its words wait
    * for it (againWords). One said again shows nothing when overheard; asked for, held or by his name, his card answers with the open
-   * promise it repeats: its own words, then that promise, which keeps its id. null: the line was spoken to him and the writer said
-   * Skip. with nothing of a promise out, so the line is no promise and nothing of one is on the lens. meant: the person on the lens,
+   * promise it repeats: its own words, then that promise, which keeps its id. null: the line was spoken to him, or heard in
+   * another voice, and the writer said Skip. with nothing of a promise out, so the line is no promise and nothing of one is on the lens. meant: the person on the lens,
    * when the judge's likeliest pick for whom the line means is them and it read nobody else: a promise in the wearer's voice that
    * names nobody is kept with them.
    */
@@ -1145,7 +1145,9 @@ export class Turn {
         ...(tie && this.voice !== 'self' ? { tie: true as const } : {}),
       }, words.say, this.ctrl.signal);
       this.check();
-      if (!quiet && !result.ok && result.why === 'skipped' && !this.worded) {
+      // Spoken to him, or heard in another voice (whose words wait, so nothing of it is out): a line its writer reads as no promise
+      // goes on with its other reading. Another voice's may be a question about the wearer's messages that only tells of a promise.
+      if ((!quiet || heard) && !result.ok && result.why === 'skipped' && !this.worded) {
         this.keeping = null;
         return null;
       }

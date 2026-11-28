@@ -36,15 +36,16 @@ function stepped(steps: string[], result: WriteResult): Writer & { finish(): voi
   };
 }
 
-function rig(writer: Writer) {
+function rig(writer: Writer, script: JevScript = { judge: OVERHEARD }) {
   const { events, emit } = recorder();
   const clock = fakeClock(NOW);
   let n = 0;
+  const inbox = recordingInbox(clock.now);
   const deps: TurnDeps = {
-    inbox: recordingInbox(clock.now), jev: judge({ judge: OVERHEARD }), writer, emit, now: clock.now, zone: ZONE, names: NAMES, newId: () => `d${++n}`,
+    inbox, jev: judge(script), writer, emit, now: clock.now, zone: ZONE, names: NAMES, newId: () => `d${++n}`,
     pledges: () => [], after: (ms, fn) => { const h = clock.set(fn, ms); return () => clock.clear(h); },
   };
-  return { deps, events, clock };
+  return { deps, events, clock, inbox };
 }
 
 // The wearer spoke four seconds ago: a friend's promise is kept in a talk the wearer is in.
@@ -105,5 +106,40 @@ describe('the wearer\'s own promise', () => {
     writer.finish();
     expect(await end).toEqual({ kind: 'pledge' });
     expect(kinds(r.events).filter((k) => k === 'pledging' || k === 'words' || k === 'pledge')).toEqual(['pledging', 'words', 'words', 'pledge']);
+  });
+});
+
+describe('a promise in another voice that the judge reads as a question about the wearer\'s messages too', () => {
+  // A friend's "Yes, I'll drop it round tomorrow." after the wearer's "Did you get my parcel by mistake?": sure of the promise, and
+  // in a quarter of its plays just over the bars for a question said to him.
+  const BOTH = { for_fidget: 0.62, verb: 'ask' as const, about: 'fact' as const, person: 's_sophia', pledge: 0.97, same_talk: 0.84 };
+
+  it('is kept: its writer is asked first, and nothing of the wearer\'s messages is read', async () => {
+    const jobs: WriteJob[] = [];
+    const writer: Writer = { async write(job) { jobs.push(job); return { ok: true, text: FOUR('They drop your parcel round tomorrow.', 'none', '2026-11-25T09:00', 'wearer') }; } };
+    const r = rig(writer, { judge: BOTH });
+    expect(await new Turn(r.deps, start({ voice: 'other' })).final("Yes, I'll drop it round tomorrow.")).toEqual({ kind: 'pledge' });
+    expect(jobs.map((j) => j.kind)).toEqual(['pledge']);
+    expect(kinds(r.events)).toEqual(['pledging', 'words', 'pledge']);
+    expect(r.inbox.reads).toEqual([]);
+  });
+
+  it('is that question after all when its writer says it is no promise: the turn goes on, and the question is answered as a whisper', async () => {
+    const jobs: WriteJob[] = [];
+    const writer: Writer = {
+      async write(job, onWords) {
+        jobs.push(job);
+        if (job.kind === 'pledge') return { ok: false, why: 'skipped' };
+        onWords('By the station clock, at 17:40.');
+        return { ok: true, text: 'By the station clock, at 17:40.' };
+      },
+    };
+    // A friend's question that tells of a promise: the judge reads the promise in it, and the question about Jonas's message.
+    const r = rig(writer, { judge: { ...BOTH, person: 's_jonas' }, scan: { 'Meet by the station clock at 17:40': 0.95 } });
+    const end = await new Turn(r.deps, start({ voice: 'other' })).final('Did Jonas say where he will meet you tomorrow?');
+    expect(jobs.map((j) => j.kind)).toEqual(['pledge', 'ask']);   // its writer said Skip., and the question went to its own
+    expect(end).toMatchObject({ kind: 'answer', person: { chat: 's_jonas' } });
+    expect(kinds(r.events)).toEqual(['whisper', 'words', 'answer']);
+    expect(r.events.at(-1)).toMatchObject({ t: 'answer', quiet: true, text: 'By the station clock, at 17:40.' });
   });
 });

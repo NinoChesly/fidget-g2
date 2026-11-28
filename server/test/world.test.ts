@@ -580,14 +580,24 @@ describe('promises', () => {
     expect(decide(other(PLEDGE, { hushed: true }))).toEqual(KEEP);
   });
 
-  it('in another voice: only inside the wearer\'s conversation, and after a question about messages', () => {
+  it('in another voice: only inside the wearer\'s conversation, and before a question about messages', () => {
     expect(decide(other(PLEDGE))).toEqual(KEEP);
     expect(decide(other({ ...PLEDGE, ...WORLD }))).toEqual(KEEP);
     expect(decide(other(PLEDGE, { shows: 'incoming' }))).toEqual(KEEP);
     expect(decide(other({ ...PLEDGE, same_talk: 0.79, ...WORLD }))).toEqual(TIED);
     expect(decide(other(PLEDGE, { spokeAgoMs: null }))).toEqual(DARK);
     expect(decide(other(PLEDGE, { spokeAgoMs: null }))).toEqual(DARK);
-    expect(decide(other({ ...PLEDGE, ...ASK }))).toMatchObject({ act: 'messages', quiet: true });
+    // A friend's "Yes, I'll drop it round tomorrow." after the wearer's "Did you get my parcel by mistake?": the judge is sure of the
+    // promise (0.97) and in a quarter of its plays reads the line as a question about the wearer's messages too (for him 0.6 to 0.63,
+    // asks 0.6 to 0.69). Read as that question first, it found nothing and the promise was lost. A promise the judge is sure of
+    // goes to its writer first; one that only tells of a promise in a question is skipped there, and then it is the question.
+    expect(decide(other({ ...PLEDGE, ...ASK }))).toEqual(KEEP);
+    expect(decide(other({ ...PLEDGE, ...ASK, same_talk: 0.79 }))).toEqual(TIED);
+    expect(decide(other({ ...PLEDGE, for_fidget: 0.61, verb: 'ask' }, { person: true }))).toEqual(KEEP);
+    expect(decide(other({ ...PLEDGE, ...ASK }, { noPromise: true }))).toMatchObject({ act: 'messages', quiet: true });   // its writer said Skip.
+    expect(decide(other({ ...ASK, pledge: 0.69 }))).toMatchObject({ act: 'messages', quiet: true });                    // under the promise's bar: a question
+    // A follow-up to his own answer still comes first, as a whisper.
+    expect(decide(other({ ...PLEDGE, follows: 0.9 }, { follow: 'whisper', shows: 'answer' }))).toMatchObject({ act: 'follow', quiet: true });
     expect(decide(other(PLEDGE, { held: true }))).toEqual(KEEP);
   });
 
