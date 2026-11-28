@@ -1270,15 +1270,22 @@ body {
   line-height: 18px;
 }
 
-/* Each line of a card is one line, and a longer one ends in an ellipsis: what was said and what came back, and who and
-   when. The promise is its card's whole content, so it runs to two lines before it is cut. */
+/* Each line of a card is one line, and a longer one ends in an ellipsis: what was said, and who and when. The promise
+   is its card's whole content and what came back is what the eye looks for, so each runs to two lines before it is cut. */
 .fp-tile .fp-turn-said,
-.fp-tile .fp-turn-back,
 .fp-tile .fp-pledge-when,
 .fp-tile .fp-empty {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.fp-tile .fp-turn-back {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .fp-tile .fp-pledge-what {

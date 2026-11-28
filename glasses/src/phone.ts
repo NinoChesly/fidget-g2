@@ -1136,7 +1136,8 @@ export function mountPhone(
   }
 
   // Fidget himself, drawn as he is on the lens: each grey v becomes rgb(0, v, 0).
-  const ctx = canvas.getContext('2d');
+  // He is redrawn from his pixels on every frame: the canvas is told, so the browser keeps them where reading is quick.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   let showing = '';
   let drawn = 0;
   function fidget(pose: PoseName, frame: number): void {

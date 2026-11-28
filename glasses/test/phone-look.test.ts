@@ -71,14 +71,17 @@ describe("Home's small cards", () => {
     expect(page.tab()).toBe('today');
   });
 
-  it('let the promise run to two lines before it is cut, and hold every other line to one', () => {
-    const [what] = rules('.fp-tile .fp-pledge-what');
-    expect(what).toMatch(/-webkit-line-clamp:\s*2;/);
-    expect(what).toMatch(/overflow:\s*hidden;/);
-    expect(what).not.toMatch(/nowrap/);
-    const one = [...css.matchAll(/([^{}]+)\{([^{}]*white-space:\s*nowrap;[^{}]*)\}/g)].map((m) => m[1]).find((s) => s.includes('.fp-tile .fp-turn-back')) ?? '';
+  it('let the promise and what came back run to two lines before they are cut, and hold every other line to one', () => {
+    for (const sel of ['.fp-tile .fp-pledge-what', '.fp-tile .fp-turn-back']) {
+      const [two] = rules(sel).filter((r) => /line-clamp/.test(r));
+      expect(two, sel).toMatch(/-webkit-line-clamp:\s*2;/);
+      expect(two, sel).toMatch(/overflow:\s*hidden;/);
+      expect(two, sel).not.toMatch(/nowrap/);
+    }
+    const one = [...css.matchAll(/([^{}]+)\{([^{}]*white-space:\s*nowrap;[^{}]*)\}/g)].map((m) => m[1]).find((s) => s.includes('.fp-tile .fp-turn-said')) ?? '';
     expect(one).toContain('.fp-tile .fp-turn-said');
     expect(one).toContain('.fp-tile .fp-pledge-when');
     expect(one).not.toContain('.fp-tile .fp-pledge-what');
+    expect(one).not.toContain('.fp-tile .fp-turn-back');
   });
 });

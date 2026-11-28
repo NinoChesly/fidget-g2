@@ -76,7 +76,7 @@ New messages come to you. About twenty seconds after the tour (or a Skip), Mia w
 
 A tap on the dark lens shows Fidget with who is waiting on you. From there, swipe up for Today: what you said and what came back, one exchange at a time, with up for older and down for newer. The phone page shows the same list on its Today tab, above the promises, and its Home tab shows the newest under "Latest".
 
-An answer, a message you opened from it, or a new message stays long enough to read: from 8 to 25 seconds, by its length. Near the end it dims and says "tap: keep it". A tap keeps it up for that time again. A whisper stays from 6 to 14 seconds and goes without dimming.
+An answer, a message you opened from it, or a new message stays long enough to read: from 8 to 25 seconds, by its length. An answer with no message to open says "tap: keep it" as soon as it is whole, and the others near the end, where each dims. A tap keeps it up for that time again. A whisper stays from 6 to 14 seconds and goes without dimming.
 
 In the simulator a click is a tap, and up and down are the two swipes; in the browser, see [In your browser](#in-your-browser). A send on the sample inbox goes nowhere.
 
@@ -133,7 +133,7 @@ A dev server runs no container, so it needs no Docker: every voice is someone, a
 
 ### The app in a browser
 
-The server's Worker also serves static files: the app in a plain browser at `/app/`, and the site at `/` once it has been built. `/session` and `/health` always reach the Worker itself, and a path with no file is a plain 404. `npm run assets -w server` builds the app for the browser (`npm run build:web -w @fidget/glasses`, into `glasses/dist-web/`) and the site when there is one, and assembles both in `server/assets/`, which git ignores; `npm run dev -w server` and `npm run deploy -w server` run it first.
+The server's Worker also serves static files: the app in a plain browser at `/app/`, and the site at `/` once it has been built. `/session` and `/health` always reach the Worker itself, and a path with no file is a 404: the site's own page for it to a browser, plain words to anything else. `npm run assets -w server` builds the app for the browser (`npm run build:web -w @fidget/glasses`, into `glasses/dist-web/`) and the site when there is one, and assembles both in `server/assets/`, which git ignores; `npm run dev -w server` and `npm run deploy -w server` run it first.
 
 What the page does, `?script=` included, is in [In your browser](#in-your-browser). `?gallery=` works as in the simulator, and `?say=` puts a line in the "Try it" field, ready to send. To serve the app alone with your own server, start `npm run dev:web -w @fidget/glasses` with `VITE_FIDGET_URL=ws://127.0.0.1:8787/session`.
 
