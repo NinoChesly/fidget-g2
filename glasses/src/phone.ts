@@ -181,6 +181,27 @@ function inOrder(pledges: Pledge[]): Pledge[] {
   return [...dated, ...undated];
 }
 
+/** The page's tabs, in the order of the bar. */
+export type PhoneTab = 'home' | 'today' | 'memory' | 'settings';
+export function isPhoneTab(name: unknown): name is PhoneTab {
+  return name === 'home' || name === 'today' || name === 'memory' || name === 'settings';
+}
+// Each tab's label and its line icon, drawn on a 24 px grid in the colour of its text.
+const TABS: { id: PhoneTab; label: string; icon: string }[] = [
+  { id: 'home', label: 'Home', icon: '<path d="M4 10.4 12 4l8 6.4V19a1 1 0 0 1-1 1h-4.25v-5.5h-5.5V20H5a1 1 0 0 1-1-1z"/>' },
+  { id: 'today', label: 'Today', icon: '<rect x="3.75" y="5" width="16.5" height="15" rx="2.5"/><path d="M3.75 9.75h16.5M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.5" fill="currentColor" stroke="none"/>' },
+  { id: 'memory', label: 'Memory', icon: '<rect x="5" y="3.75" width="14" height="16.5" rx="2"/><path d="M9 3.75v16.5M12.25 8.5h3.5M12.25 12h3.5"/>' },
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: '<path d="M18.81 9.65L18.96 10.15L21.35 10.33L21.35 13.67L18.96 13.85L18.47 15.15L18.23 15.61L19.79 17.43L17.43 19.79L15.61 18.23L14.35 18.81L13.85 18.96L13.67 21.35L10.33 21.35L10.15 18.96L8.85 18.47L8.39 18.23L6.57 19.79L4.21 17.43L5.77 15.61L5.19 14.35L5.04 13.85L2.65 13.67L2.65 10.33L5.04 10.15L5.53 8.85L5.77 8.39L4.21 6.57L6.57 4.21L8.39 5.77L9.65 5.19L10.15 5.04L10.33 2.65L13.67 2.65L13.85 5.04L15.15 5.53L15.61 5.77L17.43 4.21L19.79 6.57L18.23 8.39Z"/><circle cx="12" cy="12" r="3"/>',
+  },
+];
+const TITLES: Record<Exclude<PhoneTab, 'home'>, string> = { today: 'Today', memory: 'Memory', settings: 'Settings' };
+const NEW = 'New';                  // what a tab's dot says to a screen reader
+const FRESH_SLACK_MS = 120_000;     // an entry from this long before the page opened can still be new: clocks drift
+const NO_NEXT = 'No promises yet.';   // the small card of the next promise, when none is open
+
 export function keyLooksRight(key: string): boolean {
   return /^ck_live_\S{16,}$/.test(key.trim());
 }
@@ -215,6 +236,13 @@ function textField(placeholder: string, type: 'text' | 'password', enterkeyhint:
   });
 }
 
+/** What the host drives: the state, Fidget's picture, the voice and the notes, and which tab is open. */
+export interface PhonePage {
+  update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void; voice(view: VoiceView): void; memory(view: MemoryView): void;
+  // opens a tab, as a tap on it would (a tab the page does not have opens Home), and says which tab is open
+  tab(name?: PhoneTab): PhoneTab;
+}
+
 export function mountPhone(
   root: HTMLElement,
   actions: PhoneActions,
@@ -225,14 +253,17 @@ export function mountPhone(
   statusNote: StatusNote = {},
   voiceBlock?: VoiceBlock,
   memoryBlock?: MemoryBlock,
-): { update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void; voice(view: VoiceView): void; memory(view: MemoryView): void } {
+): PhonePage {
   const sayNoteFor = (listen: 'always' | 'hold'): string => tryNote[listen] ?? SAY_NOTE[listen];
   let state: PhoneState | null = null;
 
   // Fidget's card
   const status = el('p', { class: 'fp-status', 'data-status': '', 'aria-live': 'polite' }, STATUS.starting);
   const canvas = el('canvas', { class: 'fp-fidget', width: String(PICTURE.w), height: String(PICTURE.h), 'aria-hidden': 'true' });
-  const card = el('section', { class: 'fp-card', 'data-section': 'fidget' }, el('div', { class: 'fp-card-text' }, el('h1', {}, 'Fidget'), status), canvas);
+  // Off the record, on the card: one tap stops him listening, and the way back is filled so it is the first thing seen there.
+  const recordButton = el('button', { class: 'fp-pill fp-record', type: 'button' }, 'Go off the record');
+  recordButton.addEventListener('click', () => actions.setRecord(!(state?.record ?? false)));
+  const card = el('section', { class: 'fp-card', 'data-section': 'fidget' }, el('div', { class: 'fp-card-text' }, el('h1', {}, 'Fidget'), status), recordButton, canvas);
 
   // Try it
   const sayField = textField("Type what you'd say", 'text', 'send');
@@ -379,8 +410,6 @@ export function mountPhone(
     playButton.hidden = !plays;
     playNote.hidden = !plays;
   }
-  const recordButton = el('button', { class: 'fp-button', type: 'button' }, 'Go off the record');
-  recordButton.addEventListener('click', () => actions.setRecord(!(state?.record ?? false)));
   const listening = el(
     'section',
     { class: 'fp-section', 'data-section': 'listening' },
@@ -388,7 +417,6 @@ export function mountPhone(
     el('div', { class: 'fp-choices', role: 'radiogroup', 'aria-labelledby': 'fp-listening' }, always, hold),
     voiceChoices,
     hearsNote,
-    recordButton,
   );
 
   // Who can reach your lens: a tap shows at once, and the next state from the app has the last word.
@@ -478,7 +506,6 @@ export function mountPhone(
     el('h2', {}, 'What he remembers'),
     notesState,
     notesSample,
-    el('div', { class: 'fp-row' }, nameField, nameButton),
     notesNone,
     notesList,
     el('div', { class: 'fp-today-actions' }, notesMore, forgetAll),
@@ -642,6 +669,7 @@ export function mountPhone(
     promisesMore.hidden = !folds;
     promisesMore.textContent = promisesUnfolded ? 'Show fewer' : `Show all ${shownOrder.length}`;
     promisesMore.setAttribute('aria-expanded', String(promisesUnfolded));
+    renderGlance();
   }
 
   // Your voice, where the host can teach it: the lead and a button, his reading while he reads, or that he knows it.
@@ -682,24 +710,175 @@ export function mountPhone(
   }
   showVoice({ state: 'none', heard: 0 });
 
-  // What Fidget hears and keeps
-  const keeps = el(
-    'section',
-    { class: 'fp-section', 'data-section': 'keeps' },
-    el('h2', {}, 'What Fidget hears and keeps'),
-    el('ul', { class: 'fp-keeps' }, hears, ...KEEPS.map((line) => el('li', {}, line)), ...(voiceBlock ? voiceKeeps : [])),
-  );
+  // What Fidget hears and keeps: a row that opens to its lines.
+  const keepsList = el('ul', { class: 'fp-keeps', id: 'fp-keeps', hidden: '' }, hears, ...KEEPS.map((line) => el('li', {}, line)), ...(voiceBlock ? voiceKeeps : []));
+  const keepsOpen = el('button', { class: 'fp-disclose', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'fp-keeps' }, 'What Fidget hears and keeps');
+  keepsOpen.addEventListener('click', () => {
+    keepsList.hidden = !keepsList.hidden;
+    keepsOpen.setAttribute('aria-expanded', String(!keepsList.hidden));
+  });
+  const keeps = el('section', { class: 'fp-section', 'data-section': 'keeps' }, el('h2', {}, keepsOpen), keepsList);
 
-  // The tour, once more: a quiet line at the very foot, for whoever wants to see it again.
+  // The tour, once more, for whoever wants to see it again.
   const againButton = el('button', { class: 'fp-text-button fp-again', type: 'button' }, 'Show me around again');
   againButton.addEventListener('click', () => actions.again());
   const foot = el('footer', { class: 'fp-foot' }, againButton);
 
-  // What he does comes first; what is set once sits lower, together; what he hears and keeps closes the page.
-  const settings = el('div', { class: 'fp-settings' }, messages, listening, ...(voiceBlock ? [voiceSection] : []), reach);
-  root.replaceChildren(el('main', { class: 'fp' }, card, tryIt, today, promises, ...(memoryBlock ? [remembers] : []), ...(memoryBlock?.voices ? [voicesSection] : []), settings, keeps, foot));
+  // Home's two small cards: the newest exchange of today, and the next open promise with its tick.
+  const latestBody = el('div', { class: 'fp-tile-body' });
+  const latestSee = el('button', { class: 'fp-text-button fp-see', type: 'button' }, 'See today');
+  latestSee.addEventListener('click', () => openTab('today'));
+  const latest = el('section', { class: 'fp-tile', 'data-section': 'latest' }, el('h2', {}, 'Latest'), latestBody, latestSee);
+  const nextTitle = el('h2', { tabindex: '-1' }, 'Next promise');
+  const nextBody = el('div', { class: 'fp-tile-body' });
+  const nextSee = el('button', { class: 'fp-text-button fp-see', type: 'button' }, 'See all');
+  nextSee.addEventListener('click', () => openTab('today'));
+  const next = el('section', { class: 'fp-tile', 'data-section': 'next' }, nextTitle, nextBody, nextSee);
+  let latestFor: string | null = null;
+  let nextFor: string | null = null;
+  function renderGlance(): void {
+    const turn = state?.trail[0];
+    const latestKey = JSON.stringify(turn ?? null);
+    if (latestKey !== latestFor) {
+      latestFor = latestKey;
+      latestSee.hidden = turn === undefined;
+      latestBody.replaceChildren(
+        ...(turn === undefined
+          ? [el('p', { class: 'fp-empty' }, NOTHING_TODAY)]
+          : [
+            el('p', { class: 'fp-turn-time' }, el('time', { datetime: turn.at }, clock(turn.at, zone))),
+            ...(turn.said ? [el('p', { class: 'fp-turn-said' }, `“${turn.said}”`)] : []),
+            el('p', { class: 'fp-turn-back' }, turn.text),
+          ]),
+      );
+    }
+    // The nearest of the open promises, in the order of the list: the soonest due first.
+    const open = (state?.pledges ?? []).filter((p) => !ticked.has(p.id));
+    const p = inOrder([...open, ...[...ticking.values()].filter((t) => !open.some((o) => o.id === t.id))])[0];
+    const nextKey = p === undefined ? '' : JSON.stringify([p, ticking.has(p.id), pledgeLine(p, now(), zone)]);
+    if (nextKey === nextFor) return;
+    const focused = nextBody.contains(document.activeElement);
+    nextFor = nextKey;
+    nextSee.hidden = p === undefined;
+    if (p === undefined) {
+      nextBody.replaceChildren(el('p', { class: 'fp-empty' }, NO_NEXT));
+      if (focused) nextTitle.focus();
+      return;
+    }
+    const tick = el('button', { class: 'fp-tick', type: 'button', 'aria-pressed': String(ticking.has(p.id)), 'aria-label': `Done: ${p.text}` });
+    tick.addEventListener('click', () => tickOff(p));
+    nextBody.replaceChildren(el('div', { class: 'fp-pledge' }, el('div', { class: 'fp-pledge-text' }, el('p', { class: 'fp-pledge-what' }, p.text), el('p', { class: 'fp-pledge-when' }, pledgeLine(p, now(), zone))), tick));
+    if (focused) tick.focus();
+  }
+
+  // The tabs: one focused screen each, under the bar at the foot. Settings reads as a phone's settings do, in named groups.
+  const sr = (node: HTMLElement): HTMLElement => {
+    node.classList.add('fp-sr');
+    return node;
+  };
+  // The group's name already says Listening, so the section's own title is left to a screen reader.
+  sr(listening.querySelector('h2') as HTMLElement);
+  const group = (name: string, ...children: Node[]): HTMLDivElement => el('div', { class: 'fp-group' }, el('h2', { class: 'fp-group-name' }, name), el('div', { class: 'fp-group-card' }, ...children));
+  const nameRow = el('div', { class: 'fp-row fp-name-row' }, nameField, nameButton);
+  const settings = el(
+    'div',
+    { class: 'fp-settings' },
+    ...(memoryBlock ? [group('You', nameRow)] : []),
+    group('Messages', messages, reach),
+    group('Listening', listening, ...(voiceBlock ? [voiceSection] : [])),
+    group('Privacy', keeps),
+    group('Help', foot),
+  );
+  const title = (tab: Exclude<PhoneTab, 'home'>): HTMLHeadingElement => el('h1', { class: 'fp-title' }, TITLES[tab]);
+  const content: Record<PhoneTab, Node[]> = {
+    home: [card, tryIt, el('div', { class: 'fp-glance' }, latest, next)],
+    today: [title('today'), promises, today],
+    memory: [title('memory'), remembers, ...(memoryBlock?.voices ? [voicesSection] : [])],
+    settings: [title('settings'), settings],
+  };
+  // Memory holds only what the host keeps: with no notes there is no Memory tab.
+  const tabs = TABS.filter((t) => t.id !== 'memory' || memoryBlock !== undefined);
+  const panels = new Map<PhoneTab, HTMLElement>();
+  const buttons = new Map<PhoneTab, HTMLButtonElement>();
+  const dots = new Map<PhoneTab, HTMLElement>();
+  for (const t of tabs) {
+    panels.set(t.id, el('div', { class: 'fp-panel', role: 'tabpanel', id: `fp-panel-${t.id}`, 'aria-labelledby': `fp-tab-${t.id}`, 'data-tab': t.id }, ...content[t.id]));
+    const icon = el('span', { class: 'fp-tab-icon', 'aria-hidden': 'true' });
+    icon.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>`;
+    const dot = el('span', { class: 'fp-dot', hidden: '' }, el('span', { class: 'fp-sr' }, NEW));
+    const b = el('button', { class: 'fp-tab', type: 'button', role: 'tab', id: `fp-tab-${t.id}`, 'aria-controls': `fp-panel-${t.id}`, 'data-tab': t.id }, icon, el('span', { class: 'fp-tab-label' }, t.label), dot);
+    b.addEventListener('click', () => openTab(t.id));
+    buttons.set(t.id, b);
+    dots.set(t.id, dot);
+  }
+  const bar = el('div', { class: 'fp-tabs', role: 'tablist', 'aria-label': 'Fidget' }, ...buttons.values());
+  // The arrow keys move along the bar and open the tab they land on; Home and End go to the ends.
+  bar.addEventListener('keydown', (e) => {
+    const order = tabs.map((t) => t.id);
+    const at = order.indexOf(open);
+    const to = e.key === 'ArrowRight' ? order[(at + 1) % order.length]
+      : e.key === 'ArrowLeft' ? order[(at - 1 + order.length) % order.length]
+      : e.key === 'Home' ? order[0]
+      : e.key === 'End' ? order[order.length - 1]
+      : undefined;
+    if (to === undefined) return;
+    e.preventDefault();
+    openTab(to);
+    buttons.get(to)?.focus();
+  });
+  const shell = el('div', { class: 'fp-app' }, el('main', { class: 'fp' }, ...panels.values()), el('nav', { class: 'fp-tabbar' }, bar));
+  root.replaceChildren(shell);
   // iOS WebKit applies :active only under a touch listener, so buttons show their pressed state on a tap.
   root.addEventListener('touchstart', () => undefined, { passive: true });
+
+  let open: PhoneTab = 'home';
+  function openTab(name: PhoneTab): void {
+    const to = panels.has(name) ? name : 'home';
+    open = to;
+    for (const [id, panel] of panels) panel.hidden = id !== to;
+    for (const [id, b] of buttons) {
+      b.setAttribute('aria-selected', String(id === to));
+      b.tabIndex = id === to ? 0 : -1;
+    }
+    const dot = dots.get(to);
+    if (dot) dot.hidden = true;
+    toTop();
+  }
+
+  // A tab opens at its top: where the page has been scrolled past the top of the app, it is brought back to it.
+  function toTop(): void {
+    if (typeof shell.scrollIntoView !== 'function' || typeof shell.getBoundingClientRect !== 'function') return;
+    let scroller: HTMLElement | null = null;
+    for (let at = shell.parentElement; at && at !== document.body && at !== document.documentElement; at = at.parentElement) {
+      const y = getComputedStyle(at).overflowY;
+      if ((y === 'auto' || y === 'scroll') && at.scrollHeight > at.clientHeight) {
+        scroller = at;
+        break;
+      }
+    }
+    const top = scroller ? scroller.getBoundingClientRect().top : 0;
+    const margin = Number.parseFloat(getComputedStyle(shell).scrollMarginTop) || 0;
+    if (shell.getBoundingClientRect().top < top + margin - 1) shell.scrollIntoView({ block: 'start' });
+  }
+
+  // A dot on a tab when something new came there while another was open: what was there when the page opened is not new.
+  const opened = now().getTime();
+  const seen = new Set<string>();
+  const seeded = new Set<string>();
+  function spot(tab: PhoneTab, source: string, items: { key: string; at: string }[]): void {
+    const first = !seeded.has(source);
+    seeded.add(source);
+    let fresh = false;
+    for (const { key, at } of items) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const t = Date.parse(at);
+      if (!first && Number.isFinite(t) && t >= opened - FRESH_SLACK_MS) fresh = true;
+    }
+    const dot = dots.get(tab);
+    if (fresh && dot && open !== tab) dot.hidden = false;
+  }
+  openTab('home');
 
   statusNote.watch?.(() => render());
   function render(): void {
@@ -722,7 +901,7 @@ export function mountPhone(
     notesSample.hidden = inAccount;
     showListen();
     recordButton.textContent = s?.record ? 'Listen again' : 'Go off the record';
-    recordButton.classList.toggle('fp-ink', s?.record === true);
+    recordButton.classList.toggle('fp-on', s?.record === true);
 
     renderPeople();
     renderTrail(s?.trail ?? []);
@@ -828,9 +1007,19 @@ export function mountPhone(
       people = next.people;
       everyone = next.everyone;
       render();
+      spot('today', 'trail', next.trail.map((t) => ({ key: `t:${t.at}:${t.text}`, at: t.at })));
+      spot('today', 'pledges', next.pledges.map((p) => ({ key: `p:${p.id}`, at: p.at })));
     },
     fidget,
     voice: showVoice,
-    memory: showMemory,
+    memory(view: MemoryView): void {
+      showMemory(view);
+      if (view.notes !== null) spot('memory', 'notes', view.notes.map((n) => ({ key: `n:${n.id}`, at: n.at })));
+      if (view.voices) spot('memory', 'voices', [...view.voices.known.map((k) => ({ key: `v:${k.id}`, at: k.at })), ...view.voices.heard.map((h) => ({ key: `h:${h.id}`, at: h.at }))]);
+    },
+    tab(name?: PhoneTab): PhoneTab {
+      if (name !== undefined) openTab(name);
+      return open;
+    },
   };
 }

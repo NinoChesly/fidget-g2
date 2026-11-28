@@ -12,7 +12,7 @@ import { createFront } from './front';
 import { createLane, type LaneNotes, type Writer } from './lane';
 import { createMeter } from './meter';
 import { createMirror, mirroring } from './mirror';
-import { mountPhone, type StatusNote, type TryNote } from './phone';
+import { isPhoneTab, mountPhone, type PhoneTab, type StatusNote, type TryNote } from './phone';
 import { chatOnLens, createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
 import { ARRIVALS, GALLERY_PARTS, pcmOf, playScripts, runScript, SCRIPTS, speak, type Caption, type ScriptHost, type ScriptsHost } from './script';
@@ -60,6 +60,9 @@ function cardLine(card: Card): string {
   if (card.k === 'today') return `fidget:card today ${card.i}`;
   return `fidget:card ${card.k}${flags}`;
 }
+
+// The phone page's tab where a script's results land, for the scripts whose results are on the phone page.
+const SCRIPT_TABS: Record<string, PhoneTab> = { today: 'today', promises: 'today', voices: 'today', remembers: 'memory', knows: 'memory' };
 
 /** The scripts named in the address (?script=tour,twenty), or none. */
 function scriptNames(): string[] {
@@ -195,6 +198,10 @@ async function run(app: AppHost): Promise<void> {
 
   const names = scriptNames();
   const scripted = names.length > 0;
+  // The tab the phone page opens on: the one ?tab= names, or the one where what a script plays lands.
+  const asked = new URLSearchParams(location.search).get('tab');
+  const opens = isPhoneTab(asked) ? asked : names.map((name) => (Object.hasOwn(SCRIPT_TABS, name) ? SCRIPT_TABS[name] : undefined)).find((t) => t !== undefined);
+  if (opens !== undefined) phone.tab(opens);
   // A script whose scene needs one more new message on the sample inbox asks for it in the hello.
   const arrive = names.map((name) => (Object.hasOwn(ARRIVALS, name) ? ARRIVALS[name] : undefined)).find((a) => a !== undefined);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
