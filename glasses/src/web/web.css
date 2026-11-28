@@ -1,5 +1,5 @@
-/* The live demo: the lens on a dark stage, the phone page beside it in a column about a phone wide. The phone page and
-   the tour keep their own look (phone.css, tour-phone.css); this only places them. Colours from phone.css. */
+/* The live demo: the lens on a dark stage, the phone page beside it in a phone-shaped frame that fits the window. The
+   phone page and the tour keep their own look (phone.css, tour-phone.css); this only places them. Colours from phone.css. */
 
 :root {
   --w-stage: #0a0a0a;
@@ -13,6 +13,7 @@
   --w-col: 420px;
   --w-side-gap: 24px;   /* around the phone page in its outline, on a wide screen */
   --w-label: 32px;      /* a half's name and the space under it */
+  --w-frame: min(900px, calc(100vh - var(--w-bar) - 2 * var(--w-side-gap) - var(--w-label)));   /* the phone frame's height */
   color-scheme: light;
 }
 
@@ -116,12 +117,32 @@ body {
   line-height: 20px;
 }
 
-/* The phone page as a phone: its white screen in a thin rounded outline. */
+@supports (height: 100dvh) {
+  :root {
+    --w-frame: min(900px, calc(100dvh - var(--w-bar) - 2 * var(--w-side-gap) - var(--w-label)));
+  }
+}
+
+/* The phone page as a phone: its screen in a thin rounded outline, of a fixed height, scrolling inside with the tab bar at
+   its foot. */
 .w-phone {
+  height: var(--w-frame);
   border-radius: 28px;
   outline: 1px solid var(--w-line);
   outline-offset: 6px;
-  background: var(--ground);
+  background: var(--page);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.w-phone::-webkit-scrollbar {
+  display: none;
+}
+
+.w-phone .fp-app {
+  min-height: 100%;
 }
 
 /* The lens: a black glass, 2 to 1, that takes a click as a tap. */
@@ -297,15 +318,15 @@ body {
   color: var(--w-stage-quiet);
 }
 
-/* The tour's phone screens stand where the phone page does, in its outline, and run on past the foot of the window as
-   the page does. */
+/* The tour's phone screens stand in the phone frame, over all of it, in its outline. */
 .w-tour .tp {
   top: calc(var(--w-bar) + var(--w-side-gap) + var(--w-label));
   right: var(--w-side-gap);
-  bottom: 0;
+  bottom: auto;
   left: auto;
   width: var(--w-col);
-  border-radius: 28px 28px 0 0;
+  height: var(--w-frame);
+  border-radius: 28px;
   outline: 1px solid var(--w-line);
   outline-offset: 6px;
 }
@@ -393,9 +414,19 @@ body {
     display: none;
   }
 
+  /* The app follows the lens and fills the screen under it; its tab bar stays at the foot of the screen while it is in
+     view. --w-cover is the lens's height, held at the top. */
   .w-phone {
+    height: auto;
     border-radius: 0;
     outline: 0;
+    overflow: visible;
+  }
+
+  .w-phone .fp-app {
+    min-height: calc(100vh - var(--w-cover, 0px));
+    min-height: calc(100dvh - var(--w-cover, 0px));
+    scroll-margin-top: var(--w-cover, 0px);
   }
 
   /* On a phone the tour takes the whole screen, as it does in the app. */
@@ -405,6 +436,7 @@ body {
     bottom: 0;
     left: 0;
     width: auto;
+    height: auto;
     border-radius: 0;
     outline: 0;
   }
