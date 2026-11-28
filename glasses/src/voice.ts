@@ -19,6 +19,8 @@ import type { Card, Input } from './types';
 export interface VoiceView { state: 'none' | 'learning' | 'kept' | 'memory' | 'missed'; read: number }
 
 export const KEY = 'fidget.voice';
+// A forget the server was not told (no session was open): the next session is told he has no clip, once.
+export const FORGET_KEY = 'fidget.voice.forget';
 export const NOTHING_MS = 10_000;   // from the first frame, or the last word read, this long with nothing more of the text: missed
 export const READING_MS = 30_000;   // a reading longer than this, from its first frame, is missed
 export const DONE_MS = 2_500;       // the lens says it was heard this long, then is given back
@@ -30,7 +32,7 @@ export interface VoiceDeps {
   clock: Clock;
   keeps: boolean;                          // false while a script plays: nothing is read or stored
   show: (view: VoiceView) => void;
-  told: (pcm: string | null) => void;      // the session is given the clip, or told to forget it
+  told: (pcm: string | null) => boolean;   // the session is given the clip, or told to forget it; false when no session took it
   send: (m: ClientMessage) => boolean;     // read on and off, to the session; false when no session takes it
   out: (pcm: Uint8Array) => void;          // the reading's sound, to the session, in the wearer's voice
   lens: (card: Card | null) => void;       // the reading's card on the lens; null gives the lens back
@@ -49,6 +51,9 @@ export interface Voice {
   input(i: Input): boolean;                 // a gesture on the reading's card: a swipe stops, a tap on a missed one tries once more
   reading(): boolean;                       // a reading is under way: a new session is told so
   clip(): string | null;                    // the clip, as base64, for a session's start
+  // A new session's start, with no clip: true when a forget is owed, which the session then tells the server; it is paid.
+  forgetOwed(): boolean;
+  owed(): boolean;                          // a forget is owed
 }
 
 function base64(bytes: Uint8Array): string {
@@ -81,17 +86,27 @@ interface Try {
 export function createVoice(deps: VoiceDeps): Voice {
   let clip: string | null = null;
   let stored = false;
+  let owing = false;                              // a forget the server was not told
   let now: Try | null = null;                     // the reading under way
-  let outcome: { card: Card; cancel: () => void } | null = null;   // the lens says how it went, for a moment
+  // The lens says how it went, for a moment; again: what a tap on a missed card does, once more at once.
+  let outcome: { card: Card; cancel: () => void; again?: () => void } | null = null;
 
   function resting(): VoiceView {
     return { state: clip === null ? 'none' : stored ? 'kept' : 'memory', read: 0 };
+  }
+
+  /** The mark that a forget is owed, on the phone. */
+  function owe(on: boolean): void {
+    if (owing === on) return;
+    owing = on;
+    if (deps.keeps) void deps.store.set(FORGET_KEY, on ? '1' : '').catch(() => undefined);
   }
 
   async function keep(pcm: string): Promise<void> {
     clip = pcm;
     stored = false;
     deps.told(pcm);
+    owe(false);   // the new clip goes to every session, which replaces whatever the server held
     if (deps.keeps) {
       try {
         await deps.store.set(KEY, pcm);
@@ -132,7 +147,7 @@ export function createVoice(deps: VoiceDeps): Voice {
   }
 
   /** The lens says how it went for a moment, then is given back, or with `next` goes straight on to it. */
-  function say(c: Card, ms: number, next?: () => void): void {
+  function say(c: Card, ms: number, next?: () => void, again?: () => void): void {
     outcome?.cancel();
     deps.lens(c);
     const cancel = deps.clock.after(ms, () => {
@@ -140,7 +155,7 @@ export function createVoice(deps: VoiceDeps): Voice {
       if (next !== undefined) next();
       else deps.lens(null);
     });
-    outcome = { card: c, cancel };
+    outcome = { card: c, cancel, ...(again === undefined ? {} : { again }) };
   }
 
   function closeOutcome(): void {
@@ -167,14 +182,17 @@ export function createVoice(deps: VoiceDeps): Voice {
 
   function missed(t: Try): void {
     end(t);
+    const skip = t.tour ? { skip: true as const } : {};
+    deps.show({ state: 'missed', read: 0 });
     if (t.tries > 0) {
-      // One more try begins by itself once the lens has said so, the lens going straight back to the text.
-      deps.show({ state: 'missed', read: 0 });
-      say({ k: 'reading', read: 0, state: 'missed' }, MISSED_MS, () => { if (!begin(t.tries - 1, t.tour)) deps.lens(null); });
+      // One more try begins by itself once the lens has said so (or at once with a tap), the lens going straight back to the text.
+      const next = () => { if (!begin(t.tries - 1, t.tour)) deps.lens(null); };
+      say({ k: 'reading', read: 0, state: 'missed', again: true, ...skip }, MISSED_MS, next, next);
       return;
     }
-    deps.show({ state: 'missed', read: 0 });
-    say({ k: 'reading', read: 0, state: 'missed', ...(t.tour ? {} : { again: true as const }) }, MISSED_MS);
+    // The last try: in the tour it goes on by itself; from the phone a tap tries once more.
+    if (t.tour) say({ k: 'reading', read: 0, state: 'missed', ...skip }, MISSED_MS);
+    else say({ k: 'reading', read: 0, state: 'missed', again: true }, MISSED_MS, undefined, () => void begin(0, false));
   }
 
   /** Nothing more of the text for NOTHING_MS: missed. */
@@ -202,6 +220,7 @@ export function createVoice(deps: VoiceDeps): Voice {
   return {
     async start() {
       if (!deps.keeps) return deps.show(resting());
+      if ((await deps.store.get(FORGET_KEY).catch(() => '')) === '1') owing = true;
       const value = storedClip(await deps.store.get(KEY).catch(() => ''));
       if (value !== null && clip === null) {
         clip = value;
@@ -228,7 +247,7 @@ export function createVoice(deps: VoiceDeps): Voice {
       clip = null;
       stored = false;
       if (deps.keeps) void deps.store.set(KEY, '').catch(() => undefined);
-      deps.told(null);
+      if (!deps.told(null)) owe(true);
       deps.show(resting());
     },
 
@@ -276,17 +295,25 @@ export function createVoice(deps: VoiceDeps): Voice {
         this.stop();
         return true;
       }
-      if (outcome === null) return false;
-      const c = outcome.card;
-      if (c.k === 'reading' && c.state === 'missed' && c.again === true) {
-        if (i.t === 'tap') begin(0, false);
-        else closeOutcome();
-        return true;
+      if (outcome === null || outcome.again === undefined) return false;
+      if (i.t === 'tap') {
+        const again = outcome.again;
+        outcome.cancel();
+        outcome = null;
+        again();
+      } else {
+        closeOutcome();
       }
-      return false;
+      return true;
     },
 
     reading: () => now !== null,
     clip: () => clip,
+    forgetOwed() {
+      if (!owing || clip !== null) return false;
+      owe(false);
+      return true;
+    },
+    owed: () => owing,
   };
 }

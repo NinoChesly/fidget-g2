@@ -758,7 +758,7 @@ const tourIdle: Step[] = [
 
 // He reads the ready text from the phone's button, in the wearer's voice, and the lens says it knows his voice.
 const teach: Step[] = [
-  { read: true }, { rest: 1000 }, { speak: 'table-wearer-read', says: { who: 'You', words: READ_TEXT } }, { until: 'reading', ms: 15_000 }, { rest: 3000 },
+  { read: true }, { rest: 1000 }, { speak: 'teach-read', says: { who: 'You', words: READ_TEXT } }, { until: 'reading', ms: 15_000 }, { rest: 3000 },
 ];
 
 export const SCRIPTS: Record<string, Step[]> = {

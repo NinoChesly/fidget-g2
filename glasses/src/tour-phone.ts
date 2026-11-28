@@ -9,6 +9,7 @@ export interface TourView {
   says: [string, string] | null;                          // on a watch screen: the two lines Fidget is saying on the lens
   done?: boolean;                                         // the tour is over and the lens is dark: no glasses tag and no End tour
   note?: string;                                          // G4b's quiet line where the host words it its own way (the browser's microphone)
+  read?: number;                                          // G4b: how many of the text's words he has read, marked in its field
 }
 export interface TourPhoneActions {
   act(): void;       // the yellow button
@@ -17,7 +18,7 @@ export interface TourPhoneActions {
   setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void;   // P4
 }
 
-export interface TourCopy { line: string; quiet?: string; field?: string; action?: string; second?: string }
+export interface TourCopy { line: string; quiet?: string; field?: string; action?: string; second?: string; read?: number }
 
 // What one view shows, words only: the screen's strings with the lines that follow the listening choice.
 // A watch screen's line is Fidget's two lines on the lens as one sentence; the line breaks are the lens's, not the phone's.
@@ -31,6 +32,7 @@ export function copyFor(view: TourView): TourCopy {
   if (hold && view.screen === 'G12w') delete copy.quiet;   // a held question is answered in the full card: no whisper to keep or hush
   if (view.screen === 'P4') copy.quiet = view.listen === 'hold' ? P4_QUIET.hold : P4_QUIET[view.voices];
   if (view.screen === 'G4b' && view.note !== undefined) copy.quiet = view.note;
+  if (view.screen === 'G4b' && view.read !== undefined) copy.read = view.read;
   return copy;
 }
 
@@ -181,7 +183,16 @@ export function mountTourPhone(root: HTMLElement, lens: HTMLElement, actions: To
     setText(line, copy.line);
     choices.hidden = screen !== 'P4';
     setText(quiet, copy.quiet);
-    setText(field, copy.field ? `“${copy.field}”` : undefined);
+    if (copy.field !== undefined && copy.read !== undefined) {
+      // The text he reads, a word to a span with the space after it, the words read marked as one run, as they brighten on the lens.
+      const all = copy.field.split(' ');
+      const read = copy.read;
+      const spans = all.map((word, i) => el('span', i < read ? { class: 'tp-read-done' } : {}, i < all.length - 1 ? `${word} ` : word));
+      field.replaceChildren('“', ...spans, '”');
+      field.hidden = false;
+    } else {
+      setText(field, copy.field ? `“${copy.field}”` : undefined);
+    }
     setText(act, copy.action);
     setText(second, copy.second);
     renderChoices();

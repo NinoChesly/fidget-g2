@@ -192,8 +192,11 @@ export function createTour(host: TourHost): Tour {
     switch (lens) {
       case 'G3': case 'G5': case 'G6': case 'G8': case 'G8b': case 'G9': case 'G10':
         return { screen: lens, ...choices, says: null };
-      case 'G4b':
-        return { screen: 'G4b', ...choices, says: null, ...(host.readNote === undefined ? {} : { note: host.readNote }) };
+      case 'G4b': {
+        const c = host.card();
+        const read = c.k === 'reading' && c.state === 'reading' ? c.read : 0;
+        return { screen: 'G4b', ...choices, says: null, read, ...(host.readNote === undefined ? {} : { note: host.readNote }) };
+      }
       case 'G12':
         return { screen: answered ? 'G12w' : 'G12', ...choices, says: null };
       case 'G14':
@@ -580,9 +583,12 @@ export function createTour(host: TourHost): Tour {
         if (press === 'tap') startGlasses();
         return true;
       case 'G4b':
-        // A swipe skips the reading; a tap does nothing here.
-        if (press === 'up' || press === 'down') skipRead();
-        return true;
+        // A swipe skips the reading; a tap is the reading's (once more, on a missed try).
+        if (press === 'up' || press === 'down') {
+          skipRead();
+          return true;
+        }
+        return false;
       case 'G2':
         if (press === 'tap' && now() - beganAt >= HELLO.second) go('G3');
         return true;
@@ -744,6 +750,7 @@ export function createTour(host: TourHost): Tour {
     if (c.k !== 'reading') return;
     if (c.state === 'reading') {
       if (c.read > 0) heardAt = now();
+      tell();   // the phone marks the words read too
       if (misses > 0 && box !== null && box.lines === CORNER.readMissed && c.read === 0) {
         // The second try has begun: he asks again, and listens.
         say(CORNER.read);

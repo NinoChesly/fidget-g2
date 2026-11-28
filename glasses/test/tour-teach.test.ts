@@ -44,7 +44,7 @@ function world(o: { listen?: 'always' | 'hold'; kept?: boolean; note?: string } 
   };
   const voice = createVoice({
     store: { get: async () => '', set: async () => undefined },
-    clock, keeps: false, show: () => undefined, told: () => undefined,
+    clock, keeps: false, show: () => undefined, told: () => true,
     send: (m) => { sent.push(m); return true; },
     out: () => undefined,
     lens: (c) => {
@@ -145,9 +145,17 @@ describe('the tour\'s step for his voice', () => {
     }
   });
 
-  it('a tap on the lens does nothing there', async () => {
+  it('a tap is the reading\'s: nothing while he reads, and once more at once on a missed try, where the hint says so', async () => {
     const r = await toG4b();
-    expect(r.tour.input({ t: 'tap' })).toBe(true);
+    expect(r.tour.input({ t: 'tap' })).toBe(false);
+    expect(r.voice.input({ t: 'tap' })).toBe(true);
+    expect(r.tour.step()).toBe('G4b');
+    read(r, [2]);
+    r.clock.advance(10_000);
+    expect(r.w.card).toEqual({ k: 'reading', read: 0, state: 'missed', again: true, skip: true });
+    expect(r.voice.input({ t: 'tap' })).toBe(true);
+    expect(r.w.card).toEqual({ k: 'reading', read: 0, state: 'reading', skip: true });
+    expect(r.box()).toEqual(CORNER.read);
     expect(r.tour.step()).toBe('G4b');
   });
 
@@ -174,7 +182,7 @@ describe('the tour\'s step for his voice', () => {
     const r = await toG4b();
     const slow = (n: number) => Array.from({ length: n }, (_, i) => 1 + Math.floor(i / 2));
     read(r, slow(READING_MS / 1000));
-    expect(r.w.card).toEqual({ k: 'reading', read: 0, state: 'missed' });
+    expect(r.w.card).toEqual({ k: 'reading', read: 0, state: 'missed', again: true, skip: true });
     expect(r.box()).toEqual(CORNER.readMissed);
     r.clock.advance(MISSED_MS);
     expect(r.w.card).toEqual({ k: 'reading', read: 0, state: 'reading', skip: true });
@@ -196,9 +204,11 @@ describe('the tour\'s step for his voice', () => {
 
   it('the phone shows the line, the text and Skip; a host whose microphone must be turned on says so in its own words', async () => {
     const r = await toG4b();
-    expect(copyFor(r.views.at(-1)!)).toEqual({ line: 'Read this out loud, so I know your voice.', quiet: 'It is on your glasses too.', field: READ_TEXT, action: 'Skip' });
+    expect(copyFor(r.views.at(-1)!)).toEqual({ line: 'Read this out loud, so I know your voice.', quiet: 'It is on your glasses too.', field: READ_TEXT, action: 'Skip', read: 0 });
+    read(r, [9]);
+    expect(r.views.at(-1)).toMatchObject({ screen: 'G4b', read: 9 });
     const b = await toG4b({ note: 'Click Talk to him, then read it out loud.' });
-    expect(copyFor(b.views.at(-1)!)).toEqual({ ...PHONE.G4b, quiet: 'Click Talk to him, then read it out loud.' });
+    expect(copyFor(b.views.at(-1)!)).toEqual({ ...PHONE.G4b, quiet: 'Click Talk to him, then read it out loud.', read: 0 });
     const h = await toG4b({ listen: 'hold' });
     expect(copyFor(h.views.at(-1)!).line).toBe(PHONE.G4b.line);   // no hold is asked for
   });

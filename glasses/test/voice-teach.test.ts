@@ -32,7 +32,7 @@ function rig(o: { stored?: string; keeps?: boolean; refuses?: boolean; offline?:
       get: async (k) => store.get(k) ?? '',
       set: async (k, v) => { if (!o.refuses) store.set(k, v); },
     },
-    clock, keeps: o.keeps ?? true, show: (v) => views.push(v), told: (pcm) => told.push(pcm),
+    clock, keeps: o.keeps ?? true, show: (v) => views.push(v), told: (pcm) => { told.push(pcm); return true; },
     send: (m) => { if (o.offline) return false; sent.push(m); return true; },
     out: (pcm) => out.push(pcm.length),
     lens: (c) => lens.push(c),
@@ -151,16 +151,28 @@ describe('teaching his voice by reading', () => {
     expect(r.card()).toEqual({ k: 'reading', read: 0, state: 'reading', skip: true });
     r.read(1, []);
     r.clock.advance(NOTHING_MS);
-    expect(r.card()).toEqual({ k: 'reading', read: 0, state: 'missed' });
+    expect(r.card()).toEqual({ k: 'reading', read: 0, state: 'missed', again: true, skip: true });
     const at = r.lens.length;
     r.clock.advance(MISSED_MS);
     expect(r.lens.slice(at)).toEqual([{ k: 'reading', read: 0, state: 'reading', skip: true }]);
     r.read(1, []);
     r.clock.advance(NOTHING_MS);
-    expect(r.card()).toEqual({ k: 'reading', read: 0, state: 'missed' });
+    expect(r.card()).toEqual({ k: 'reading', read: 0, state: 'missed', skip: true });   // the last: no once more
+    expect(r.voice.input({ t: 'tap' })).toBe(false);
     r.clock.advance(MISSED_MS);
     expect(r.card()).toBeNull();
     expect(r.voice.reading()).toBe(false);
+  });
+
+  it('with a try left, a tap on the missed card begins it at once', () => {
+    const r = rig();
+    r.voice.teach({ tries: 2, tour: true });
+    r.read(1, []);
+    r.clock.advance(NOTHING_MS);
+    expect(r.voice.input({ t: 'tap' })).toBe(true);
+    expect(r.card()).toEqual({ k: 'reading', read: 0, state: 'reading', skip: true });
+    r.clock.advance(MISSED_MS);
+    expect(r.card()).toEqual({ k: 'reading', read: 0, state: 'reading', skip: true });   // the moment's own timer is gone
   });
 
   it('a swipe, or Stop, ends the try with nothing kept: a voice kept before stays, and the lens is given back', async () => {

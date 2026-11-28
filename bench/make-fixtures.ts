@@ -29,6 +29,8 @@ export const KNOWS: readonly { id: string; voice: keyof typeof VOICES; say: stri
   // the `table` script: the wearer reading the phone page's text, to teach his voice
   { id: 'table-wearer-read', voice: 'wearer', say: READ_TEXT },
 ];
+/** The `teach` script's recording: the wearer reading the ready text that teaches Fidget his voice, in the bench voice. */
+export const TEACH = { id: 'teach-read', say: READ_TEXT } as const;
 export const MODEL = 'eleven_v4';
 const SAMPLE_RATE = 16_000;
 const BYTES_PER_SECOND = SAMPLE_RATE * 2;
@@ -105,6 +107,11 @@ async function main(): Promise<void> {
     writeFileSync(new URL(`${line.id}.wav`, out), wavOf(pcm));
     writeFileSync(new URL(`${line.id}-q.wav`, out), wavOf(pcm.subarray(0, cutAt(ends[line.question.length - 1]!, pcm.length))));
     made += 2;
+  }
+  if (wanted(TEACH.id)) {
+    const { pcm } = await speak(TEACH.say, key);
+    writeFileSync(new URL(`${TEACH.id}.wav`, out), wavOf(pcm));
+    made += 1;
   }
   for (const line of KNOWS) {
     if (!wanted(line.id)) continue;
