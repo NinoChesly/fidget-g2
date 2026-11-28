@@ -144,6 +144,7 @@ export interface AppHost {
   readNote?: string;           // the tour's line while he reads for his voice, where the host words it its own way
   mic?: { refused(): boolean; onRefused(fn: () => void): void };   // a host whose microphone can be refused (the browser): a reading then ends
   caption?: (c: Caption) => void;   // what a script plays now, where the host can show it; nowhere on the glasses' own phone page
+  noTour?: boolean;            // this visit starts with the splash only, and fidget.tour is left as it is: a line from the address waits (the browser)
 }
 
 /** Starts the app, or the gallery when the address asks for it; a failure is logged. */
@@ -429,7 +430,8 @@ async function run(app: AppHost): Promise<void> {
 
   // The splash on every start, then the tour as fidget.tour says; a script plays the tour from its first screen when it
   // is a tour's, and only the splash otherwise. With no tour the lens is then the app's, dark.
-  const how = !scripted ? 'stored' : names.some((name) => name.startsWith('tour')) ? 'fresh' : 'none';
+  // A visit the host starts with no tour gets the splash only too; fidget.tour is not written, so the next one is offered it.
+  const how = !scripted ? (app.noTour === true ? 'none' : 'stored') : names.some((name) => name.startsWith('tour')) ? 'fresh' : 'none';
   void touring.start(how).then(() => {
     if (touring.step() === 'off') stage.redraw();
   });

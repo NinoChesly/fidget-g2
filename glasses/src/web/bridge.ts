@@ -24,7 +24,8 @@ export function browserStorage(): StorageLike | null {
   }
 }
 
-export function webBridge(deps: { mirror: Pick<Mirror, 'page' | 'text' | 'picture'>; storage: StorageLike | null }): WebBridge {
+// wrote: told each text the lens is sent, by its box's name, for a page that follows what the lens says
+export function webBridge(deps: { mirror: Pick<Mirror, 'page' | 'text' | 'picture'>; storage: StorageLike | null; wrote?: (name: string, text: string) => void }): WebBridge {
   const inputs: ((input: Input) => void)[] = [];
   const audio: ((pcm: Uint8Array, role: 'self' | 'other' | 'unknown') => void)[] = [];
   // Where the browser refuses its storage, what is kept lasts as long as the page.
@@ -33,9 +34,11 @@ export function webBridge(deps: { mirror: Pick<Mirror, 'page' | 'text' | 'pictur
   return {
     async page(page) {
       deps.mirror.page(page);
+      for (const box of page.texts) deps.wrote?.(box.name, box.text);
     },
-    async text(id, _name, text, level) {
+    async text(id, name, text, level) {
       deps.mirror.text(id, text, level);
+      deps.wrote?.(name, text);
     },
     async picture(id, _name, png) {
       deps.mirror.picture(id, png);

@@ -9,15 +9,19 @@ import { pretextMeasure } from '../renderer';
 import { browserStorage, webBridge } from './bridge';
 import { wireInput } from './input';
 import { browserCapture, createMic } from './mic';
-import { COPY, TRY_NOTE, micStatus, mountDemo, mountGallery } from './page';
+import { COPY, TRY_NOTE, asksAnswer, micStatus, mountDemo, mountGallery } from './page';
 import { sessionUrl } from './url';
 
 const root = document.getElementById('app') ?? document.body;
 const params = new URLSearchParams(location.search);
 const url = sessionUrl(location, import.meta.env.VITE_FIDGET_URL);
 const lens = createMirror(pretextMeasure);
-const bridge = webBridge({ mirror: lens, storage: browserStorage() });
+// The lens's last line, as it is written: the demo page follows it, to say how a new message is answered here.
+let hinted: (hint: string) => void = () => undefined;
+const bridge = webBridge({ mirror: lens, storage: browserStorage(), wrote: (name, text) => { if (name === 'hint') hinted(text); } });
 const gallery = params.get('gallery');
+// A line from the address: it waits in the Try it field, never sent by itself, and the visit starts without the tour.
+const say = params.get('say')?.trim().slice(0, 200) ?? '';
 
 if (gallery !== null && gallery !== '') {
   mountGallery(root).append(lens.el);
@@ -25,7 +29,10 @@ if (gallery !== null && gallery !== '') {
 } else {
   const page = mountDemo(root);
   page.lensSlot.append(lens.el);
-  wireInput(page, document, (input) => bridge.input(input));
+  wireInput(page, document, (input) => bridge.input(input), { hears: page.hears, unheard: page.holdFirst });
+  // A new message on the lens asks for an answer by voice: with the microphone off the page says a typed line answers it,
+  // except under the tour's screens, which say what to do, and while a script plays.
+  hinted = (hint) => page.answering(asksAnswer(hint) && !params.has('script') && page.tour.querySelector('.tp') === null);
   const status = micStatus();
   // A browser that refuses its microphone, or has none to give, ends a reading for his voice: the tour's step skips itself.
   let refused = false;
@@ -44,11 +51,23 @@ if (gallery !== null && gallery !== '') {
   page.talk.addEventListener('click', () => void mic.toggle());
   addEventListener('pagehide', () => mic.stop());
   start({
+    ...(say === '' ? {} : { noTour: true }),
     bridge: async () => bridge, url, phone: page.phone, tour: page.tour, tryNote: TRY_NOTE, statusNote: status.note, voiceNote: COPY.voiceNote,
     caption: (c) => page.caption(c), readNote: COPY.readNote, mic: { refused: () => refused, onRefused: (fn) => void onRefused.push(fn) },
   });
-  // The phone page is up once start() returns: a line from the address waits in its field, never sent by itself.
-  const say = params.get('say')?.trim() ?? '';
-  const field = page.phone.querySelector<HTMLInputElement>('[data-section="try"] .fp-field');
-  if (say !== '' && field !== null) field.value = say.slice(0, 200);
+  // The phone page is up once start() returns: the line waits in its field with the focus on Say it, and the page says so
+  // until the line is said or the field changes.
+  const tryIt = page.phone.querySelector<HTMLElement>('[data-section="try"]');
+  const field = tryIt?.querySelector<HTMLInputElement>('.fp-field') ?? null;
+  if (say !== '' && tryIt !== null && field !== null && !params.has('script')) {
+    field.value = say;
+    tryIt.querySelector<HTMLButtonElement>('.fp-row .fp-button')?.focus();
+    page.ready(true);
+    const over = (): void => page.ready(false);
+    tryIt.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('button') !== null) over(); });
+    tryIt.addEventListener('input', over);
+    tryIt.addEventListener('keydown', (e) => { if (e.key === 'Enter') over(); });
+  } else if (say !== '' && field !== null) {
+    field.value = say;
+  }
 }
