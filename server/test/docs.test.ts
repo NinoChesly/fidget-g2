@@ -246,7 +246,7 @@ describe('the docs', () => {
     expect(safety).toContain(`${requests}.${sound}`);
     const hours = SPELLED[Number(vars.SAMPLE_AUDIO_SECS_PER_ADDRESS) / 3_600];
     const share = `${Number(vars.JEV_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_ADDRESS).toLocaleString('en-US')} of the writer's and ${hours} hours of sound; past it the sample inbox rests for that address until the next day (UTC).`;
-    expect(keeps).toContain(`Besides your notes (kept in your own object until you forget them, never logged, never sound or a transcript), the one thing it writes down is three daily totals for the sample inbox (Jev's tokens, the writer's tokens and the seconds of sound sent to speech to text). Each address has a daily share of them: ${share}`);
+    expect(keeps).toContain(`Besides your notes (kept in your own object until you forget them, never logged, never sound or a transcript) and, once you turn them on, the voices he knows (in the same object, never logged: a short recording of each voice until you forget it, and for a voice he cannot name yet, three days at most, with the last three lines it said, for you to name), the one thing it writes down is three daily totals for the sample inbox (Jev's tokens, the writer's tokens and the seconds of sound sent to speech to text). Each address has a daily share of them: ${share}`);
     expect(safety).toContain(`On the sample inbox each address has a daily share: ${share}`);
     const everyone = `For everyone together the day holds ${Number(vars.JEV_SAMPLE_TOKENS_PER_DAY).toLocaleString('en-US')} of Jev's tokens, ${Number(vars.CLAUDE_SAMPLE_TOKENS_PER_DAY).toLocaleString('en-US')} of the writer's and ${Number(vars.SAMPLE_AUDIO_SECS_PER_DAY) / 3_600} hours of sound; past that the sample inbox rests for everyone until the next day (UTC).`;
     for (const text of [keeps, safety]) expect(text).toContain(everyone);
@@ -467,7 +467,7 @@ describe('the docs', () => {
 
   it('quote the phone page\'s lines on what he hears and keeps with no AI and no Claude in them', () => {
     const quoted = part(howItWorks, '## What he hears and keeps').split('\n').filter((line) => line.startsWith('- '));
-    expect(quoted).toContain("- Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript.");
+    expect(quoted).toContain("- Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript, apart from the voices you let him learn under Voices he knows.");
     for (const line of quoted) expect(line, line).not.toMatch(/\bAI\b|Claude|Anthropic/);
   });
 

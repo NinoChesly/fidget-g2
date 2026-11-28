@@ -54,7 +54,7 @@ Open https://fidget.chesly.app/app/?script=knows (in the simulator, "http://127.
 - Safety: only your voice writes, changes, drops or sends. Only a click or your own words start the two seconds, and when he cannot tell whether you meant send or drop, the lens asks "Send it, or drop it?". Each rule, the code that holds it and the test that proves it: [docs/safety.md](docs/safety.md).
 - Your voice, opt-in: under "Your voice" on the phone page, click "Teach him my voice" and read the lines it shows for about eight seconds (in the browser, with "Talk to him" on).
 - Then have someone else say `Tell Mia I'm ten minutes late.`: the draft comes with "Was that you?" under it and cannot be sent until you click yes; a swipe or eight seconds drops it.
-- Privacy: "What Fidget hears and keeps" on the phone page. The server keeps no sound, no transcript and no message; it keeps his notes for you until you forget them.
+- Privacy: "What Fidget hears and keeps" on the phone page. The server keeps no message, and no sound or transcript apart from the voices you let him learn (off until you turn them on: a short recording of each voice, and for three days the last lines of a voice he cannot name yet); it keeps his notes for you until you forget them.
 - The numbers: [docs/measured.md](docs/measured.md). On the held-back half: 200 of 215 questions whispered, 264 of 264 answers right, 6 of 543 lines that should stay dark lit, and no send started by a line that must not send.
 - The tests: `npm test` and `npm run typecheck` (no test calls the network).
 - Your real messages: Fidget reads and sends through the [Chesly API](https://agents.chesly.app), hosted, on 17 networks and email; paste a Chesly key on the phone page.

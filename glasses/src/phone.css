@@ -599,6 +599,11 @@ body {
   font-weight: 600;
 }
 
+/* A group under a list of its section (Who said it?, under the voices he knows) stands a little apart from it. */
+.fp-pledges + .fp-pledge-group h3 {
+  margin-top: 16px;
+}
+
 .fp-pledges {
   margin: 0;
   padding: 0;

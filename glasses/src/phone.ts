@@ -47,7 +47,7 @@ const HEARS = {
   mine: 'He listens to your voice only. What the glasses hear as another voice never leaves the phone.',
 } as const;
 const KEEPS = [
-  "Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript.",
+  "Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript, apart from the voices you let him learn under Voices he knows.",
   'The last minute and a half stays in memory so he can follow, then it is gone.',
   'He writes down short notes of what is worth keeping, and keeps them until you forget them under What he remembers.',
   "For the time, the weather and where you are, he uses your phone's clock, your connection's rough city and MET Norway's forecast, only to answer, and keeps none of it.",
@@ -535,7 +535,7 @@ export function mountPhone(
     'section',
     { class: 'fp-section', 'data-section': 'voices' },
     el('h2', {}, 'Voices he knows'),
-    voicesLead, voicesNew, voicesNone, voicesList, heardTitle, heardList, heardNote,
+    voicesLead, voicesNew, voicesNone, voicesList, el('div', { class: 'fp-pledge-group' }, heardTitle, heardList), heardNote,
     el('div', { class: 'fp-today-actions' }, voicesForgetAll),
     voicesHow, voicesConsent, voicesSwitch,
   );

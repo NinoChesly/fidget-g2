@@ -85,7 +85,7 @@ describe('the phone page, in every state', () => {
     const all = seen.join('\n');
     // the sweep reached the states whose words show only there
     for (const line of [
-      "Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript.",
+      "Words go to a speech service, and to the services that read them and write his answers. Fidget's server keeps no sound and no transcript, apart from the voices you let him learn under Voices he knows.",
       "For the time, the weather and where you are, he uses your phone's clock, your connection's rough city and MET Norway's forecast, only to answer, and keeps none of it.",
       'Key refused. See Your messages.', 'No API plan yet. See Your messages.', 'Hearing is down for a moment. Type below.',
       "That doesn't look like a Chesly key.", 'Playing…', 'Show fewer', 'Fidget is reading your own messages.', 'A script is playing, so Fidget uses the sample inbox, whatever key is saved.',

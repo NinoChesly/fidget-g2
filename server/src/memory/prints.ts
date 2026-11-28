@@ -3,7 +3,7 @@
 // written again with that name, by the note model. Nothing here is logged.
 
 import type { HeardVoice, KnownVoice } from '@fidget/shared';
-import { embed, restateNote, type AiLike } from './notes';
+import { embed, restateNote, type AiLike, type Heard } from './notes';
 import type { NoteStore } from './store';
 import type { VoiceStore } from './voices';
 
@@ -19,6 +19,21 @@ export function printsOf(voices: VoiceStore, now: number): Prints {
   if (!voices.on) return { on: false, known: [], heard: [], clips: [] };
   const { known, heard } = voices.wire(now);
   return { on: true, known, heard, clips: voices.all(now).map((v) => ({ id: v.id, name: v.name, clip: v.clip })) };
+}
+
+/**
+ * The lines of a pass with each voice as the memory knows it now. A line is matched to a kept voice while it is said and noted a
+ * little later: a voice that got its name in between (it was being named while the line was said) gives the line that name, and a
+ * voice forgotten in between gives it none, so the line is someone's.
+ */
+export function asKnownNow(lines: Heard[], voices: VoiceStore, now: number): Heard[] {
+  const names = new Map(voices.all(now).map((v) => [v.id, v.name]));
+  return lines.map((l) => {
+    if (!l.voice) return l;
+    if (!names.has(l.voice.id)) return { who: l.who, text: l.text, at: l.at };
+    const name = names.get(l.voice.id) ?? null;
+    return name === l.voice.name ? l : { ...l, voice: { id: l.voice.id, name } };
+  });
 }
 
 /**

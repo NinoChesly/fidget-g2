@@ -7,7 +7,7 @@ import type { Env } from '../env';
 import { recallNotes, restateNote, writeNotes, type Heard, type PassContext } from './notes';
 import { seedNotes } from './seed';
 import { NoteStore, wire, type Sql } from './store';
-import { learnVoice, printsOf, type Prints } from './prints';
+import { asKnownNow, learnVoice, printsOf, type Prints } from './prints';
 import { VoiceStore } from './voices';
 
 export const NOTES_SHOWN = 200;   // the newest notes the phone is given at a session's start
@@ -32,8 +32,9 @@ export class MemoryDO extends DurableObject<Env> {
   }
 
   note(lines: Heard[], ctx: PassContext): Promise<Note[]> {
-    const learn = ctx.prints && this.voices.on ? (id: string, name: string, clear: boolean) => learnVoice(this.store, this.voices, this.env.AI, id, name, clear, ctx.people, Date.now(), false) : undefined;
-    return writeNotes(this.store, this.env.AI, lines, ctx, () => crypto.randomUUID(), learn);
+    const printing = ctx.prints === true && this.voices.on;
+    const learn = printing ? (id: string, name: string, clear: boolean) => learnVoice(this.store, this.voices, this.env.AI, id, name, clear, ctx.people, Date.now(), false) : undefined;
+    return writeNotes(this.store, this.env.AI, printing ? asKnownNow(lines, this.voices, Date.now()) : lines, ctx, () => crypto.randomUUID(), learn);
   }
 
   // ---- the voices he knows
