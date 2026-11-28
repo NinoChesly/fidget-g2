@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-// The app in a browser, started as the page starts it: on the stand-in bridge, with the session on the page's own server,
-// the lens drawn on the page, the tour's screens in the phone's column, and a line from the address waiting, unsent.
+// The app in a browser, started as the page starts it with a line in the address: on the stand-in bridge, with the session
+// on the page's own server, the lens drawn on the page, the line waiting unsent with the focus on Say it, and the tour held
+// back for this visit.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -85,10 +86,25 @@ describe('the app in a browser', () => {
     expect(note?.textContent).toBe('Or click Talk to him and say it.');
   });
 
-  it('draws the lens on the page and shows the first-run tour in the phone\'s column', async () => {
+  it('has the focus on Say it, and says the line is ready', () => {
+    expect(document.activeElement?.textContent).toBe('Say it');
+    const note = document.querySelector<HTMLElement>('.w-note');
+    expect([note?.hidden, note?.textContent]).toEqual([false, 'Your line is ready. Press Say it.']);
+  });
+
+  it('draws the lens on the page and holds the tour back for this visit, so the next plain one is still offered it', async () => {
     for (let i = 0; i < 50 && document.querySelector('.w-lens text, .w-lens image') === null; i++) await new Promise((r) => setTimeout(r, 20));
     expect(document.querySelector('.w-lens svg')).not.toBeNull();
     expect(document.querySelector('.w-lens text, .w-lens image')).not.toBeNull();
-    expect(document.querySelector('.w-tour .tp')).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(document.querySelector('.w-tour .tp')).toBeNull();
+    expect(localStorage.getItem('fidget.tour')).toBeNull();
+  });
+
+  it('stops saying the line is ready once the field changes', () => {
+    const field = document.querySelector<HTMLInputElement>('.w-phone [data-section="try"] .fp-field')!;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(document.querySelector<HTMLElement>('.w-note')?.hidden).toBe(true);
+    expect(sockets.flatMap((s) => s.sent).some((m) => m.includes('ten minutes late'))).toBe(false);
   });
 });

@@ -31,7 +31,7 @@ export type Step =
 /** A recording's words, and whose voice it is as someone watching can tell (never a name nobody said yet). */
 export interface Said { who: string; words: string }
 /** What a script says of what it plays, for a host that shows it: the day and time it moved the clock to, or a recording's words. */
-export type Caption = { when: string } | Said;
+export type Caption = { when: string } | Said | { failed: true };   // failed: the script did not play through
 
 /** What a script drives: the controller, the stage's settled() and the ears. */
 export interface ScriptHost {
@@ -931,6 +931,7 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
     }
     if (!ok) {
       log(named('failed', i + 1));
+      c.caption?.({ failed: true });
       return false;
     }
   }
@@ -946,6 +947,7 @@ export async function playScripts(names: string[], c: ScriptsHost, clock: Clock,
     const steps = Object.hasOwn(scripts, name) ? scripts[name] : undefined;
     if (!ready || steps === undefined) {
       log(`fidget:script failed ${name} 0`);
+      c.caption?.({ failed: true });
       continue;
     }
     if (c.record()) c.setRecord(false);

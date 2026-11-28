@@ -42,7 +42,7 @@ const RETRY_MS = [500, 1000, 2000, 4000] as const;
 const START_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 30_000] as const;
 // A session the server refused because the network holds as many as it allows is opened again after this wait.
 const BUSY_RETRY_MS = 20_000;
-const PING_MS = 10_000;
+const PING_MS = 4_000;        // with two missed, a link that died without a close is let go twelve seconds after its last frame
 const PINGS_MISSED_MAX = 2;
 const BACKLOG_MAX = 64_000;   // about two seconds of audio not yet sent: more is dropped rather than heard late
 const UNTOLD_MAX = 100;       // messages kept for the session a renew is to replace; the oldest give way to newer ones

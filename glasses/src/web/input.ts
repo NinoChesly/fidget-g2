@@ -1,5 +1,6 @@
 // The page's gestures, as the glasses' touchpad would give them: a click on the lens or on Tap is a tap, Swipe up and
-// Swipe down are the swipes, and Hold to talk holds for as long as it is pressed. On the keyboard, space or enter taps and
+// Swipe down are the swipes, and Hold to talk holds for as long as it is pressed (where the host's microphone must be on
+// for it, only then). On the keyboard, space or enter taps and
 // the up and down arrows swipe, except while a field or a control has the focus, which keeps its own keys; on the page's
 // own gestures the arrows still swipe. The page hidden takes the app out of front, as the glasses do when their app
 // leaves the foreground, and the page shown brings it back.
@@ -25,7 +26,10 @@ const ARROWS = new Set(['ArrowUp', 'ArrowDown']);
 
 const KEYS: Record<string, Input> = { ' ': { t: 'tap' }, Enter: { t: 'tap' }, ArrowUp: { t: 'up' }, ArrowDown: { t: 'down' } };
 
-export function wireInput(controls: Controls, page: Pick<Document, 'addEventListener' | 'visibilityState'>, send: (input: Input) => void): void {
+/** A host whose own microphone must be on for a hold to be heard: while it is not, a press holds nothing and the host is told. */
+export interface HoldGate { hears(): boolean; unheard(): void }
+
+export function wireInput(controls: Controls, page: Pick<Document, 'addEventListener' | 'visibilityState'>, send: (input: Input) => void, gate?: HoldGate): void {
   controls.lens.addEventListener('click', () => send({ t: 'tap' }));
   controls.tap.addEventListener('click', () => send({ t: 'tap' }));
   controls.up.addEventListener('click', () => send({ t: 'up' }));
@@ -35,6 +39,8 @@ export function wireInput(controls: Controls, page: Pick<Document, 'addEventList
   let held = false;
   const hold = (on: boolean): void => {
     if (on === held) return;
+    // Nobody would be heard: the lens is not lit to listen, and the host says how he can hear.
+    if (on && gate !== undefined && !gate.hears()) return gate.unheard();
     held = on;
     controls.hold.toggleAttribute('data-held', on);
     controls.hold.setAttribute('aria-pressed', String(on));

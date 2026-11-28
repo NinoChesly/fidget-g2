@@ -23,7 +23,13 @@ export const COPY = {
   notHearing: 'Type a line, or click Talk to him.',
   stop: 'Stop listening',
   asking: 'Asking for the microphone…',
-  keys: 'Here a click on the lens is a tap on your temple. Space or enter taps too, and the up and down arrows swipe.',
+  keys: 'He stays dark until he has something for you. Click the lens to see who is waiting.',
+  keysMore: 'Space or enter taps too, and the arrows swipe.',
+  keysSmall: 'He stays dark until he has something for you. Tap the lens to see who is waiting.',
+  holdFirst: 'Click Talk to him first, so he can hear you.',
+  answer: 'Type your answer in Try it while the message is up.',
+  sayReady: 'Your line is ready. Press Say it.',
+  failed: 'That scene did not play through, so reload the page to play it again.',
   refused: 'The browser did not allow the microphone. You can still type in Try it.',
   unsupported: 'This browser cannot share its microphone here. You can still type in Try it.',
   voiceNote: 'In a browser every voice counts as yours until you teach him yours. Click Talk to him, then read the text out loud. It is on the lens too.',
@@ -64,10 +70,23 @@ export interface DemoPage {
   phone: HTMLElement;      // the phone page goes in here
   tour: HTMLElement;       // the tour's phone screens go in here
   mic(state: MicState): void;
-  caption(c: Caption): void;   // what a script plays now: the day, and the newest lines with whose voice each is
+  caption(c: Caption): void;   // what a script plays now: the day, and the newest lines with whose voice each is; or that it did not play through
+  hears(): boolean;            // the page's microphone is on
+  holdFirst(): void;           // Hold to talk was pressed with the microphone off: the line says how he can hear, for a while
+  answering(on: boolean): void;   // a new message is on the lens: with the microphone off, the line says a typed answer reaches it
+  ready(on: boolean): void;    // a line from the address waits in the Try it field
 }
 
 const CAPTION_LINES = 2;   // the newest lines of a day shown under the lens
+const HOLD_FIRST_MS = 5000;   // how long the line about a press of Hold to talk stays
+
+/**
+ * Whether the lens's last line asks for an answer by voice, as a new message's card does (screens.ts words it). The page
+ * reads the lens's own words here, never a person's.
+ */
+export function asksAnswer(hint: string): boolean {
+  return /^(say your|hold to) answer\b/.test(hint.trim());
+}
 
 type Attrs = Record<string, string>;
 
@@ -103,10 +122,13 @@ export function mountDemo(root: HTMLElement): DemoPage {
   const down = button(COPY.down);
   const hold = button(COPY.hold, { 'aria-pressed': 'false', class: 'w-button w-hold' });
   const talk = el('button', { class: 'w-talk', type: 'button', 'aria-pressed': 'false' }, el('span', { class: 'w-dot', 'aria-hidden': 'true' }), el('span', { class: 'w-talk-text' }, COPY.talk));
+  // One line under the buttons: what the lens and the keys do, or in its place what the page has to say just now. A note
+  // stands where the quiet line stood, so nothing moves when one comes or goes.
   const note = el('p', { class: 'w-note', role: 'status' });
   note.hidden = true;
+  const keys = el('p', { class: 'w-keys' }, el('span', { class: 'w-keys-wide' }, COPY.keys, ' ', COPY.keysMore), el('span', { class: 'w-keys-small' }, COPY.keysSmall));
   const gestures = el('div', { class: 'w-gestures', role: 'group', 'aria-label': 'Gestures' }, tap, up, down, hold);
-  const controls = el('div', { class: 'w-controls' }, gestures, el('div', { class: 'w-talk-row' }, talk), note, el('p', { class: 'w-keys' }, COPY.keys));
+  const controls = el('div', { class: 'w-controls' }, gestures, el('div', { class: 'w-talk-row' }, talk), el('div', { class: 'w-under' }, note, keys));
   // What a script plays, since nobody hears its recordings here: hidden until one says something.
   const captions = el('div', { class: 'w-captions', 'aria-live': 'polite' });
   captions.hidden = true;
@@ -123,9 +145,47 @@ export function mountDemo(root: HTMLElement): DemoPage {
   }
 
   const text = talk.querySelector('.w-talk-text') as HTMLElement;
+  // What the line says: a press of Hold to talk first, for its while; then the microphone's refusal, a script that did not
+  // play through, a new message that a typed line answers, and a line from the address that waits.
+  const says = { micOn: false, mic: '', held: false, failed: false, answering: false, ready: false };
+  let heldTimer: ReturnType<typeof setTimeout> | null = null;
+  const draw = (): void => {
+    const line = says.held && !says.micOn ? COPY.holdFirst
+      : says.mic !== '' ? says.mic
+      : says.failed ? COPY.failed
+      : says.answering && !says.micOn ? COPY.answer
+      : says.ready ? COPY.sayReady
+      : '';
+    if (note.textContent !== line) note.textContent = line;
+    note.hidden = line === '';
+  };
   return {
     lensSlot, lens, tap, up, down, hold, talk, phone, tour,
+    hears: () => says.micOn,
+    holdFirst() {
+      says.held = true;
+      if (heldTimer !== null) clearTimeout(heldTimer);
+      heldTimer = setTimeout(() => {
+        heldTimer = null;
+        says.held = false;
+        draw();
+      }, HOLD_FIRST_MS);
+      draw();
+    },
+    answering(on) {
+      says.answering = on;
+      draw();
+    },
+    ready(on) {
+      says.ready = on;
+      draw();
+    },
     caption(c) {
+      if ('failed' in c) {
+        says.failed = true;
+        draw();
+        return;
+      }
       captions.hidden = false;
       if ('when' in c) {
         captions.replaceChildren(el('p', { class: 'w-when' }, c.when));
@@ -141,9 +201,9 @@ export function mountDemo(root: HTMLElement): DemoPage {
       talk.toggleAttribute('data-on', on);
       talk.disabled = state === 'starting';
       text.textContent = on ? COPY.stop : state === 'starting' ? COPY.asking : COPY.talk;
-      const line = state === 'refused' ? COPY.refused : state === 'unsupported' ? COPY.unsupported : '';
-      note.textContent = line;
-      note.hidden = line === '';
+      says.micOn = on;
+      says.mic = state === 'refused' ? COPY.refused : state === 'unsupported' ? COPY.unsupported : '';
+      draw();
     },
   };
 }

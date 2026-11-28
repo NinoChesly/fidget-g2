@@ -134,6 +134,7 @@ body {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding-bottom: 72px;   /* a control the keyboard reaches stands clear of the tab bar at the frame's foot */
   scrollbar-width: none;
 }
 
@@ -143,6 +144,27 @@ body {
 
 .w-phone .fp-app {
   min-height: 100%;
+}
+
+/* The things to try wrap here, so every one can be read with no sideways scroll; smaller, to stay a few rows. */
+.w-phone .fp-examples {
+  margin: 16px 0 0;
+  padding: 0;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.w-phone .fp-chip-rows {
+  flex: 1 1 auto;
+  width: auto !important;
+  gap: 6px;
+}
+
+.w-phone .fp-examples .fp-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
 }
 
 /* The lens: a black glass, 2 to 1, that takes a click as a tap. */
@@ -272,17 +294,34 @@ body {
   outline-offset: 2px;
 }
 
+/* One line under the buttons: what the lens and the keys do. A note stands in its place, in the room both are given, so
+   nothing moves when a note comes or goes. */
+.w-under {
+  display: grid;
+  flex: 0 0 100%;
+  min-height: 40px;
+}
+
 .w-note,
 .w-keys {
-  flex: 0 0 100%;
+  grid-area: 1 / 1;
   margin: 0;
   text-align: center;
+  text-wrap: balance;
   font-size: 14px;
   line-height: 20px;
 }
 
 .w-note {
   color: var(--w-on-stage);
+}
+
+.w-note:not([hidden]) + .w-keys {
+  visibility: hidden;
+}
+
+.w-keys-small {
+  display: none;
 }
 
 /* What a script plays, under the lens: the day, then the newest lines, each with whose voice it is. */
@@ -334,6 +373,11 @@ body {
 /* Narrow: the lens above the phone page, held at the top while the page scrolls under it. */
 
 @media (max-width: 900px) {
+  /* The page itself scrolls here, with the tab bar at the screen's foot. */
+  html {
+    scroll-padding-bottom: 72px;
+  }
+
   .w-bar {
     position: static;
     gap: 12px;
@@ -395,13 +439,23 @@ body {
     font-size: 13px;
   }
 
-  .w-note {
+  .w-under {
+    min-height: 36px;
+  }
+
+  .w-note,
+  .w-keys {
     font-size: 13px;
     line-height: 18px;
   }
 
-  .w-keys {
+  /* No keys on a phone: the line is the short one, about the lens alone. */
+  .w-keys-wide {
     display: none;
+  }
+
+  .w-keys-small {
+    display: inline;
   }
 
   .w-side {
