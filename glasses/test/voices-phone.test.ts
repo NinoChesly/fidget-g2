@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { HeardVoice, KnownVoice } from '@fidget/shared';
 import { mountPhone, VOICES_CONSENT, VOICES_HOW, VOICES_OFF, VOICES_ON } from '../src/phone';
 import type { Art } from '../src/types';
+import { keepsOpen, onItsTab } from './phone-tabs-rig';
 
 const png = () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 const art: Art = { frames: () => 2, pose: png, mark: png, meter: png, blank: png };
@@ -25,7 +26,7 @@ function mount(withVoices = true) {
 
 const shown = (el: Element): boolean => !el.closest('[hidden]');
 const texts = (scope: Element, sel = 'h3, p, li p, button') => [...scope.querySelectorAll<HTMLElement>(sel)].filter((el) => shown(el) && el.textContent).map((el) => el.textContent ?? '');
-const section = (root: HTMLElement) => root.querySelector('[data-section="voices"]') as HTMLElement;
+const section = (root: HTMLElement) => onItsTab(root.querySelector('[data-section="voices"]') as HTMLElement);
 const button = (root: HTMLElement, text: string) => [...section(root).querySelectorAll('button')].find((b) => b.textContent === text && shown(b))!;
 
 describe('Voices he knows', () => {

@@ -7,6 +7,7 @@ import type { Pledge } from '@fidget/shared';
 import { keyLooksRight, mountPhone, type PhoneState, type PhoneStatus } from '../src/phone';
 import type { Art, TrailEntry } from '../src/types';
 import { clock } from '../src/words';
+import { keepsOpen, onItsTab } from './phone-tabs-rig';
 
 const fakeArt: Art = {
   frames: () => 2,
@@ -47,7 +48,7 @@ function mount() {
 function section(root: HTMLElement, name: string): HTMLElement {
   const el = root.querySelector<HTMLElement>(`[data-section="${name}"]`);
   if (!el) throw new Error(`no section ${name}`);
-  return el;
+  return name === 'keeps' ? keepsOpen(root) : onItsTab(el);
 }
 
 function button(scope: HTMLElement, text: string): HTMLButtonElement {
@@ -101,10 +102,11 @@ describe('keyLooksRight', () => {
 describe('mountPhone', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('ends the page with a quiet "Show me around again", which starts the tour again', () => {
+  it('ends Settings with Help: a quiet "Show me around again", which starts the tour again', () => {
     const { root, actions } = mount();
-    const main = root.querySelector('main') as HTMLElement;
-    const last = main.lastElementChild as HTMLElement;
+    const settings = root.querySelector('[role="tabpanel"][data-tab="settings"]') as HTMLElement;
+    const last = settings.querySelector('.fp-settings')?.lastElementChild as HTMLElement;
+    expect(last.querySelector('.fp-group-name')?.textContent).toBe('Help');
     const again = button(last, 'Show me around again');
     expect(again.classList.contains('fp-text-button')).toBe(true);
     expect(again.className).not.toContain('fp-primary');
@@ -112,13 +114,15 @@ describe('mountPhone', () => {
     expect(actions.again).toHaveBeenCalledTimes(1);
   });
 
-  it('builds the eight parts in order: what he does first, then what is set once, then what he hears and keeps', () => {
+  it('puts the parts on their tabs: what he does on Home and Today, what is set once in Settings, in named groups', () => {
     const { root } = mount();
-    const titles = [...root.querySelectorAll('h1, h2')].map((h) => h.textContent);
-    expect(titles).toEqual(['Fidget', 'Try it', 'Today', 'Promises', 'Your messages', 'Listening', 'Who can reach your lens', 'What Fidget hears and keeps']);
+    const titles = (tab: string) => [...root.querySelectorAll(`[data-tab="${tab}"][role="tabpanel"] :is(h1, h2)`)].map((h) => h.textContent);
+    expect(titles('home')).toEqual(['Fidget', 'Try it', 'Latest', 'Next promise']);
+    expect(titles('today')).toEqual(['Today', 'Today', 'Promises']);
+    expect(titles('settings')).toEqual(['Settings', 'Messages', 'Your messages', 'Who can reach your lens', 'Listening', 'Listening', 'Privacy', 'What Fidget hears and keeps', 'Help']);
     const settings = root.querySelector('.fp-settings') as HTMLElement;
-    expect([...settings.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'))).toEqual(['messages', 'listening', 'people']);
-    expect(visibleText(section(root, 'keeps'))).toEqual(KEEPS_ALL);
+    expect([...settings.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'))).toEqual(['messages', 'people', 'listening', 'keeps']);
+    expect(visibleText(section(root, 'keeps'))).toEqual(['What Fidget hears and keeps', ...KEEPS_ALL]);
     expect(visibleText(section(root, 'try'))).toContain('Or just say it with your glasses on.');
   });
 
@@ -285,9 +289,17 @@ describe('mountPhone', () => {
     const { root, actions, page } = mount();
     const messages = section(root, 'messages');
     page.update(base);
+    // The key and its button open from a row under the first lines.
     expect(visibleText(messages)).toEqual([
       'Fidget is using a sample inbox. Nothing you send here goes anywhere.',
       'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.',
+      'Paste a Chesly API key',
+    ]);
+    button(messages, 'Paste a Chesly API key').click();
+    expect(visibleText(messages)).toEqual([
+      'Fidget is using a sample inbox. Nothing you send here goes anywhere.',
+      'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.',
+      'Paste a Chesly API key',
       'Use my messages',
       'Make a key at web.chesly.app/api/keys. It needs a Chesly API plan.',
     ]);
@@ -318,7 +330,7 @@ describe('mountPhone', () => {
     expect(visibleText(messages)).not.toContain('That account has no API plan yet.');
   });
 
-  it('shows the listening mode and the record button, and acts on them', () => {
+  it('shows the listening mode, and off the record on Fidget’s card, and acts on them', () => {
     const { root, actions, page } = mount();
     const listening = section(root, 'listening');
     page.update({ ...base, listen: 'hold' });
@@ -326,28 +338,30 @@ describe('mountPhone', () => {
     expect(button(listening, 'Always listen').getAttribute('aria-checked')).toBe('false');
     button(listening, 'Always listen').click();
     expect(actions.setListen).toHaveBeenCalledWith('always');
-    button(listening, 'Go off the record').click();
+    const card = section(root, 'fidget');
+    button(card, 'Go off the record').click();
     expect(actions.setRecord).toHaveBeenCalledWith(true);
     page.update({ ...base, record: true, status: 'offrecord' });
-    button(listening, 'Listen again').click();
+    button(card, 'Listen again').click();
     expect(actions.setRecord).toHaveBeenCalledWith(false);
+    expect([...listening.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Go off the record');
   });
 
-  it('fills Listen again with ink while off the record, so the way back is the first thing seen there', () => {
+  it('fills Listen again on the black card while off the record, so the way back is the first thing seen there', () => {
     const { root, page } = mount();
-    const listening = section(root, 'listening');
+    const card = section(root, 'fidget');
     const bg = (el: HTMLElement) => getComputedStyle(el).backgroundColor.replace(/\s/g, '').toLowerCase();
-    const ink = bg(button(listening, 'Always listen'));
+    const white = ['#ffffff', 'rgb(255,255,255)'];
     page.update(base);
-    expect(bg(button(listening, 'Go off the record'))).not.toBe(ink);
+    expect(white).not.toContain(bg(button(card, 'Go off the record')));
     page.update({ ...base, record: true, status: 'offrecord' });
-    expect(bg(button(listening, 'Listen again'))).toBe(ink);
+    expect(white).toContain(bg(button(card, 'Listen again')));
   });
 
   it('says under the listening choices what Fidget hears, following the choices', () => {
     const { root, page } = mount();
     const listening = section(root, 'listening');
-    const CHOICES = ['Always listen', 'Hold to talk only', 'The whole conversation', 'Only my voice', 'Go off the record', 'Listen again'];
+    const CHOICES = ['Always listen', 'Hold to talk only', 'The whole conversation', 'Only my voice'];
     const note = () => visibleText(listening).filter((t) => !CHOICES.includes(t));
     page.update(base);
     expect(note()).toEqual(['Fidget answers what he knows, whoever asks. Only your voice can write a message.']);
@@ -376,7 +390,7 @@ describe('mountPhone', () => {
     button(listening, 'Always listen').click();
     expect(shown(groups[1])).toBe(true);
     const order = [...listening.querySelectorAll<HTMLElement>('h2, [role="radiogroup"], p, button:not([role])')].map((c) => c.getAttribute('role') ?? c.tagName.toLowerCase());
-    expect(order).toEqual(['h2', 'radiogroup', 'radiogroup', 'p', 'button']);
+    expect(order).toEqual(['h2', 'radiogroup', 'radiogroup', 'p']);
   });
 
   it('shows the choice of voices and acts on it at once, and leaves a chosen one alone', () => {
@@ -393,7 +407,7 @@ describe('mountPhone', () => {
     whole.click();
     expect(actions.setVoices).toHaveBeenCalledWith('all');
     expect([whole.getAttribute('aria-checked'), mine.getAttribute('aria-checked')]).toEqual(['true', 'false']);
-    expect(visibleText(section(root, 'keeps'))[0]).toBe('He listens to the conversation you are in, to catch what he can answer.');
+    expect(visibleText(section(root, 'keeps'))[1]).toBe('He listens to the conversation you are in, to catch what he can answer.');
     mine.click();
     expect(actions.setVoices).toHaveBeenLastCalledWith('mine');
     expect(actions.setVoices).toHaveBeenCalledTimes(2);
@@ -403,21 +417,22 @@ describe('mountPhone', () => {
   it('says what Fidget hears and keeps for each choice of voices', () => {
     const { root, page } = mount();
     const keeps = section(root, 'keeps');
+    const lines = () => visibleText(keeps).slice(1);
     page.update(base);
-    expect(visibleText(keeps)).toEqual(KEEPS_ALL);
+    expect(lines()).toEqual(KEEPS_ALL);
     page.update({ ...base, voices: 'mine' });
-    expect(visibleText(keeps)).toEqual(['He listens to your voice only. What the glasses hear as another voice never leaves the phone.', ...KEEPS_ALL.slice(1)]);
+    expect(lines()).toEqual(['He listens to your voice only. What the glasses hear as another voice never leaves the phone.', ...KEEPS_ALL.slice(1)]);
     page.update(base);
-    expect(visibleText(keeps)).toEqual(KEEPS_ALL);
+    expect(lines()).toEqual(KEEPS_ALL);
     // Hold to talk only: he hears nothing until the temple is held, whichever voices were chosen.
     for (const voices of ['all', 'mine'] as const) {
       page.update({ ...base, listen: 'hold', voices });
-      expect(visibleText(keeps)).toEqual(['He listens only while you hold your temple.', ...KEEPS_ALL.slice(1)]);
+      expect(lines()).toEqual(['He listens only while you hold your temple.', ...KEEPS_ALL.slice(1)]);
     }
     // The line about promises comes before the last, whatever the choice.
     for (const choice of [{ listen: 'always', voices: 'all' }, { listen: 'always', voices: 'mine' }, { listen: 'hold', voices: 'all' }] as const) {
       page.update({ ...base, ...choice });
-      const lines = visibleText(keeps);
+      const lines = visibleText(keeps).slice(1);
       expect(lines.at(-2)).toBe('Promises stay on this phone until you tick them off.');
       expect(lines).toHaveLength(KEEPS_ALL.length);
     }
@@ -482,20 +497,22 @@ describe('mountPhone', () => {
     const { root, page } = mount();
     const card = section(root, 'fidget');
     const canvas = card.querySelector('canvas') as HTMLCanvasElement;
-    expect(getComputedStyle(card).height).toBe('168px');
+    expect(getComputedStyle(card).minHeight).toBe('188px');
     page.update({ ...base, status: 'paused' });
-    expect(getComputedStyle(card).height).toBe('168px');
+    expect(getComputedStyle(card).minHeight).toBe('188px');
     expect([canvas.width, canvas.height]).toEqual([192, 64]);
     const style = getComputedStyle(canvas);
     expect([style.width, style.height, style.right, style.bottom]).toEqual(['384px', '128px', '12px', '12px']);
     expect(style.imageRendering).toBe('pixelated');
   });
 
-  it('paints exactly one button yellow in Try it and in Your messages, and nothing else', () => {
+  it('paints exactly one button yellow in Try it and in Your messages, and nothing else but the open tab’s mark', () => {
     const { root, page } = mount();
     for (const mode of ['sample', 'account'] as const) {
       page.update({ ...base, mode, people: PEOPLE, trail: TRAIL });
-      const yellow = [...root.querySelectorAll<HTMLElement>('*')].filter((el) => {
+      const mark = root.querySelector('[role="tab"][aria-selected="true"] .fp-tab-icon') as HTMLElement;
+      expect(getComputedStyle(mark).backgroundColor.replace(/\s/g, '').toLowerCase()).toMatch(/^(#fef991|rgb\(254,249,145\))$/);
+      const yellow = [...root.querySelectorAll<HTMLElement>('*')].filter((el) => !el.closest('.fp-tabbar')).filter((el) => {
         const bg = getComputedStyle(el).backgroundColor.replace(/\s/g, '').toLowerCase();
         return bg === '#fef991' || bg === 'rgb(254,249,145)';
       });
@@ -640,7 +657,7 @@ describe('mountPhone', () => {
     page.update({ ...base, trail: TRAIL.slice(0, 3) });
     expect(turns()).toEqual(TRAIL.slice(0, 3).map((t) => t.text));
     expect(visibleText(today)).not.toContain('Show all 3');
-    expect(visibleText(today).at(-1)).toBe('Clear today');
+    expect(visibleText(today)[0]).toBe('Clear today');
     page.update({ ...base, trail: TRAIL });
     expect(turns()).toEqual(TRAIL.slice(0, 3).map((t) => t.text));
     const more = button(today, 'Show all 6');
@@ -707,11 +724,12 @@ describe('the Promises section', () => {
   const rows = (root: HTMLElement) =>
     [...section(root, 'promises').querySelectorAll<HTMLElement>('li')].filter(shown).map((li) => visibleText(li).filter((t) => t !== ''));
 
-  it('sits after Today and before the settings, and says how it starts when nothing is kept', () => {
+  it('stands on the Today tab under today\'s trail, and says how it starts when nothing is kept', () => {
     const { root, page } = mount();
     const promises = section(root, 'promises');
+    expect(promises.closest('[role="tabpanel"]')?.getAttribute('data-tab')).toBe('today');
     expect(promises.previousElementSibling?.getAttribute('data-section')).toBe('today');
-    expect(promises.nextElementSibling?.classList.contains('fp-settings')).toBe(true);
+    expect(promises.nextElementSibling).toBeNull();
     expect(promises.querySelector('h2')?.textContent).toBe('Promises');
     const empty = ['Nothing yet. Promise someone something out loud, and Fidget keeps it.'];
     expect(visibleText(promises)).toEqual(empty);

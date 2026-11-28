@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { mountPhone } from '../src/phone';
 import type { Art } from '../src/types';
 import type { VoiceView } from '../src/voice';
+import { keepsOpen, opened } from './phone-tabs-rig';
 
 const png = () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 const art: Art = { frames: () => 2, pose: png, mark: png, meter: png, blank: png };
@@ -20,15 +21,17 @@ function mount(withVoice = true, note?: string) {
 
 const shown = (el: HTMLElement): boolean => !el.closest('[hidden]');
 const texts = (scope: Element) => [...scope.querySelectorAll<HTMLElement>('p, li, button')].filter((el) => shown(el) && el.textContent).map((el) => el.textContent ?? '');
-const voice = (root: HTMLElement) => root.querySelector('[data-section="voice"]') as HTMLElement;
-const keeps = (root: HTMLElement) => root.querySelector('[data-section="keeps"]') as HTMLElement;
+// Your voice opens from its row: the part read is what the row opens to.
+const voice = (root: HTMLElement) => (opened(root.querySelector<HTMLElement>('[data-section="voice"]'))?.querySelector('.fp-voice') ?? null) as HTMLElement;
+const keeps = (root: HTMLElement) => keepsOpen(root);
 const press = (root: HTMLElement, text: string) => [...voice(root).querySelectorAll('button')].find((b) => b.textContent === text && shown(b))!.click();
 
 describe('Your voice', () => {
-  it('sits after Listening; with nothing taught it offers to teach him', () => {
+  it('sits after Listening, in the Listening group of Settings; with nothing taught it offers to teach him', () => {
     const { root, block } = mount();
     const settings = [...root.querySelectorAll('.fp-settings [data-section]')].map((s) => s.getAttribute('data-section'));
-    expect(settings).toEqual(['messages', 'listening', 'voice', 'people']);
+    expect(settings).toEqual(['messages', 'people', 'listening', 'voice', 'keeps']);
+    expect(voice(root).closest('.fp-group')?.querySelector('.fp-group-name')?.textContent).toBe('Listening');
     expect(texts(voice(root))).toEqual([
       'Teach Fidget your voice. When a line that would write, send, change or drop a message does not sound like you, the draft asks: Was that you?',
       'Teach him my voice',

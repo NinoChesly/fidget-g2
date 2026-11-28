@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Note } from '@fidget/shared';
 import { mountPhone } from '../src/phone';
 import type { Art } from '../src/types';
+import { keepsOpen, onItsTab } from './phone-tabs-rig';
 
 const png = () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 const art: Art = { frames: () => 2, pose: png, mark: png, meter: png, blank: png };
@@ -27,13 +28,14 @@ function mount(withMemory = true) {
 
 const shown = (el: Element): boolean => !el.closest('[hidden]');
 const texts = (scope: Element, sel = 'h3, p, li p, button') => [...scope.querySelectorAll<HTMLElement>(sel)].filter((el) => shown(el) && el.textContent).map((el) => el.textContent ?? '');
-const section = (root: HTMLElement) => root.querySelector('[data-section="notes"]') as HTMLElement;
+const section = (root: HTMLElement) => onItsTab(root.querySelector('[data-section="notes"]') as HTMLElement);
 
 describe('What he remembers', () => {
-  it('stands after Promises, and before the notes come says only what he does', () => {
+  it('stands first on the Memory tab, under its title, and before the notes come says only what he does', () => {
     const { root } = mount();
-    const titles = [...root.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(titles.indexOf('What he remembers')).toBe(titles.indexOf('Promises') + 1);
+    const panel = section(root).closest('[role="tabpanel"]') as HTMLElement;
+    expect(panel.getAttribute('data-tab')).toBe('memory');
+    expect([...panel.children].map((c) => c.getAttribute('data-section') ?? c.textContent)).toEqual(['Memory', 'notes']);
     expect(texts(section(root), 'p')).toEqual([
       'He writes down what is worth keeping from the conversations you are in, and uses it when it helps.',
       'With the sample inbox he starts with a few sample notes from this week.',
@@ -82,10 +84,14 @@ describe('What he remembers', () => {
   it('what he calls you: shown as kept, saved with Save', () => {
     const { root, page, block } = mount();
     page.memory({ notes: [], on: true, name: 'Nino' });
-    const field = section(root).querySelector<HTMLInputElement>('input')!;
+    // The field is in Settings, under You.
+    const field = onItsTab(root.querySelector<HTMLInputElement>('input[placeholder="What he calls you"]')!);
+    expect(field.closest('[role="tabpanel"]')?.getAttribute('data-tab')).toBe('settings');
+    expect(field.closest('.fp-group')?.querySelector('.fp-group-name')?.textContent).toBe('You');
+    expect(section(root).querySelector('input')).toBeNull();
     expect(field.value).toBe('Nino');
     field.value = 'Nino K';
-    [...section(root).querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click();
+    [...(field.parentElement as HTMLElement).querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click();
     expect(block.name).toHaveBeenCalledWith('Nino K');
   });
 

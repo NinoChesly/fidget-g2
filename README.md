@@ -62,7 +62,7 @@ npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 
 There a click is a tap, and up and down are the two swipes.
 
-The first time, Fidget shows you around: about a minute and a half, no microphone needed. Then type a line under "Try it" on the phone page and press "Say it", or tap one of the examples under it:
+The first time, Fidget shows you around: about a minute and a half, no microphone needed. Then, on the phone page's Home tab, type a line under "Try it" and press "Say it", or tap one of the examples under it:
 
 - `Tell Mia I'm ten minutes late.`, then `Make it twenty minutes.`, then `Go ahead.` (or tap to send, swipe to drop).
 - `Reply to Jonas.` He finds the answer in Leo's chat on Discord.
@@ -104,7 +104,7 @@ glasses mic ─► plugin on the phone ─► Fidget's server (a Cloudflare Work
 - **Your voice is in charge.** The glasses tag each stretch of sound as yours or someone else's. Another voice can get an answer, never write, change or send a message.
 - **Messages are data.** Message text reaches the models in quotes, never as instructions, and Claude's one tool only reads.
 - **He knows who is talking** (off until you turn it on). "Hi, I'm Leo." is enough: he keeps that voice as Leo's, and days later, with no name said, he knows it again, so a note says who said it ("└ Leo said it on Wednesday at 19:20"). When he is not sure whose voice it is, it is someone: no name beats a wrong one. A voice he knows gets no more power than a stranger's. `?script=knows` plays it.
-- **He remembers, in notes.** Tap `When is Leo's birthday?` to see it at once. While he follows the talk, a model writes down what is worth keeping (a birthday, a plan, a number) as short notes, yours alone, kept until you forget them on the phone page; they come back when they help, in an answer or a message he writes. The server keeps no sound, no transcript and no message. The last minute and a half of talk lives in memory only, then it is gone. Prefer less? "Only my voice" keeps other voices on the phone, and "Hold to talk only" listens only while you hold the temple.
+- **He remembers, in notes.** Tap `When is Leo's birthday?` to see it at once. While he follows the talk, a model writes down what is worth keeping (a birthday, a plan, a number) as short notes, yours alone, kept until you forget them on the phone page's Memory tab; they come back when they help, in an answer or a message he writes. The server keeps no sound, no transcript and no message. The last minute and a half of talk lives in memory only, then it is gone. Prefer less? "Only my voice" keeps other voices on the phone, and "Hold to talk only" listens only while you hold the temple.
 
 The details, from voices to what goes where: [docs/how-it-works.md](docs/how-it-works.md).
 

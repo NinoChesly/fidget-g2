@@ -1,5 +1,5 @@
 // The live demo's page: a slim top bar, the lens large on a dark stage with the gestures and the microphone beside it,
-// and the phone page in a column about a phone wide; on a wide screen each half is named over it. With ?gallery= the
+// and the phone page in a phone-shaped frame; on a wide screen each half is named over it. With ?gallery= the
 // lens is all there is.
 
 import squirrel from '../tour-art/fidget.svg';
@@ -115,6 +115,11 @@ export function mountDemo(root: HTMLElement): DemoPage {
   const tour = el('div', { class: 'w-tour' });
   root.classList.add('w-demo');
   root.replaceChildren(bar, el('div', { class: 'w-main' }, stage, el('div', { class: 'w-side' }, el('p', { class: 'w-label' }, COPY.onPhone), phone, tour)));
+
+  // On a phone the lens is held at the top: the app below fills the rest of the screen and scrolls to just under it.
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => root.style.setProperty('--w-cover', `${stage.offsetHeight}px`)).observe(stage);
+  }
 
   const text = talk.querySelector('.w-talk-text') as HTMLElement;
   return {
