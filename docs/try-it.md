@@ -4,14 +4,15 @@ The whole guide: the sample inbox, the scripts, talking instead of typing, your 
 
 ## In your browser
 
-https://fidget.chesly.app/app/ is the same app as on the glasses, in a plain browser, on the same hosted server and the same invented sample inbox. There is nothing to install and nothing to sign in to. The lens is drawn on the page, with the phone page beside it (under it on a phone), and the first time the same tour plays.
+https://fidget.chesly.app/app/ is the same app as on the glasses, in a plain browser, on the same hosted server and the same invented sample inbox. There is nothing to install and nothing to sign in to. The lens is drawn on the page, with the phone page beside it (under it on a phone), and the first time the same tour plays. The phone page is an app of four tabs, with the bar at its foot: Home (Fidget, off the record, "Try it", the newest exchange and the next promise), Today (the promises and today's trail), Memory (what he remembers and the voices he knows) and Settings (your name, your messages, who can reach your lens, listening, your voice, what he hears and keeps, and the tour again). A dot on a tab says something new came there.
 
 - A click on the lens is a tap. The buttons under it tap, swipe up, swipe down, and hold to talk for as long as you press it.
 - On the keyboard, space or enter taps, and the up and down arrows swipe, except while you are typing in a field.
-- Type a line under "Try it" and press "Say it". Every example under [The sample inbox](#the-sample-inbox) works here as in the simulator.
+- Type a line under "Try it", on the phone page's Home tab, and press "Say it". Every example under [The sample inbox](#the-sample-inbox) works here as in the simulator.
 - "Talk to him" asks for the browser's microphone, and he listens until you click it again ("Stop listening"). Nothing is heard before that click, and typing works without it. While the page is hidden behind another tab, he does not listen.
 - What the app keeps on the phone stays in the browser's own storage.
 - A scene plays by itself with `?script=` and its name, as in the simulator: https://fidget.chesly.app/app/?script=arrives. The two whose lines are spoken from recordings (`voice` and `anything`) play only from `npm run dev:web -w @fidget/glasses`.
+- `?tab=` and a tab's name (`home`, `today`, `memory` or `settings`) opens the phone page on that tab: https://fidget.chesly.app/app/?tab=memory.
 
 ## In Even's simulator
 
@@ -39,7 +40,7 @@ The same in the browser and in the simulator. After the tour the phone page says
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
 - `Reply to Mia.` He reads her chat and the talk he has followed, and suggests the reply, with the messages it answers above it. When neither gives the answer, he does not guess: her message comes up, and what you say next becomes the draft to her.
 - `Reply to Jonas.` Jonas asks whether Leo's game night is still on. Fidget looks in Leo's chat on Discord and suggests the answer, with where it came from under it.
-- `When is Leo's birthday?` He answers from a note he kept this week, with "you heard it" and when under it: on the sample inbox he starts with a few sample notes, listed under "What he remembers" on the phone page. `What do I know about Leo?` gives what he has on Leo in brief, and `Tell Mia what I'm getting Leo.` writes her the board game from another note.
+- `When is Leo's birthday?` He answers from a note he kept this week, with "you heard it" and when under it: on the sample inbox he starts with a few sample notes, listed on the phone page's Memory tab, under "What he remembers". `What do I know about Leo?` gives what he has on Leo in brief, and `Tell Mia what I'm getting Leo.` writes her the board game from another note.
 - `Tell Mia when Sophia's train gets in.` He looks in Sophia's messages for the time.
 - `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person. Then tell him to send it in any words (`Go ahead.`, `Yep, off it goes.`), with the same two seconds to stop it as a tap, or take it back in any words (`Nah, leave it.`).
 - `Send it to Anna instead.` With a draft up, he writes the same words to Anna as a new draft for a tap. Nothing is sent by it.
@@ -55,7 +56,7 @@ The same in the browser and in the simulator. After the tour the phone page says
 
 From 17:00 on your clock the sample's plans are tomorrow's: Anna then asks "Are we still on for 6 tomorrow?", and Jonas says to meet tomorrow at 17:40.
 
-To see a whisper without a second person, tap "Play a conversation" under "Try it": five lines of you and a friend play on the live session, and the friend's questions come back as whispers. Your last line is a promise: it is shown on the lens and under "Promises", but kept nowhere, since it is only a demonstration. To see the whole conversation, play the scene of two voices: the wearer and a friend talk, Fidget whispers what he can answer (the friend's questions too, and one from Jonas's messages), stays dark through the rest, and does nothing when the friend asks him to tell Mia something. Stop the simulator in the second terminal (Ctrl+C), then:
+To see a whisper without a second person, tap "Play a conversation" under "Try it": five lines of you and a friend play on the live session, and the friend's questions come back as whispers. Your last line is a promise: it is shown on the lens and on the Today tab, under "Promises", but kept nowhere, since it is only a demonstration. To see the whole conversation, play the scene of two voices: the wearer and a friend talk, Fidget whispers what he can answer (the friend's questions too, and one from Jonas's messages), stays dark through the rest, and does nothing when the friend asks him to tell Mia something. Stop the simulator in the second terminal (Ctrl+C), then:
 
 ```bash
 npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=voices"
@@ -73,7 +74,7 @@ Promises come the same way, with no button and no name. Say `I'll send you the p
 
 New messages come to you. About twenty seconds after the tour (or a Skip), Mia writes that she got the table by the window, and her message lights the lens with "say your answer". Just answer her, as you would across a table ("On my way, see you in ten!"), with no name and no "tell her": while her message is on the lens, a line of yours that answers it becomes a draft to her, and a remark to a friend about something else stays dark. Everyone can reach the lens until you choose otherwise, and on the sample inbox whoever you send to answers a few seconds later. Narrow it to the people you pick under "Who can reach your lens" on the phone page. A new message waits while you are speaking or Fidget is working on something for you, and lets the last card be read first, so it never cuts in. Off the record it waits until you are back.
 
-A tap on the dark lens shows Fidget with who is waiting on you. From there, swipe up for Today: what you said and what came back, one exchange at a time, with up for older and down for newer. The phone page shows the same list under "Today".
+A tap on the dark lens shows Fidget with who is waiting on you. From there, swipe up for Today: what you said and what came back, one exchange at a time, with up for older and down for newer. The phone page shows the same list on its Today tab, under the promises, and its Home tab shows the newest under "Latest".
 
 An answer, a message you opened from it, or a new message stays long enough to read: from 8 to 25 seconds, by its length. Near the end it dims and says "tap: keep it". A tap keeps it up for that time again. A whisper stays from 6 to 14 seconds and goes without dimming.
 
@@ -92,9 +93,9 @@ The simulator tags no voice as someone else's, so there every voice counts as yo
 
 ## Your own messages
 
-Fidget reads and sends real messages through the Chesly API. Make a key at web.chesly.app/api/keys and paste it on the phone page under "Your messages". The key needs a Chesly API plan. It stays on the phone and goes to the server with each session, which does not store it.
+Fidget reads and sends real messages through the Chesly API. Make a key at web.chesly.app/api/keys and paste it on the phone page's Settings tab, under "Your messages". The key needs a Chesly API plan. It stays on the phone and goes to the server with each session, which does not store it.
 
-Fidget sends only to chats you already have. With your own messages, the examples on the phone page are three that fit any inbox: "Who did I talk to last?", "What did I miss?" and "How far away is the moon?". A new message in any direct chat reaches the lens until you narrow it under "Who can reach your lens", which lists your eight most recent direct chats.
+Fidget sends only to chats you already have. With your own messages, the examples under "Try it" are three that fit any inbox: "Who did I talk to last?", "What did I miss?" and "How far away is the moon?". A new message in any direct chat reaches the lens until you narrow it under "Who can reach your lens", on the Settings tab, which lists your eight most recent direct chats.
 
 ## Run your own server
 
