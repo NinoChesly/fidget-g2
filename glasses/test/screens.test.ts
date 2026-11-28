@@ -839,6 +839,14 @@ describe('today', () => {
     expect(s.hint).toBe('up: older  ·  down: newer  ·  tap: close');
   });
 
+  it('its hint says where each swipe goes from there: nothing older than the oldest, and down from the newest goes back to the home card', () => {
+    const hint = (i: number, n: number) => screen({ k: 'today', entry: entry(), i, n }).hint;
+    expect(hint(5, 5)).toBe('up: older  ·  down: back  ·  tap: close');
+    expect(hint(2, 5)).toBe('up: older  ·  down: newer  ·  tap: close');
+    expect(hint(1, 5)).toBe('down: newer  ·  tap: close');
+    expect(hint(1, 1)).toBe('down: back  ·  tap: close');
+  });
+
   it('shows only what came back when nothing was said, as for a new message', () => {
     const s = screen({ k: 'today', entry: entry({ said: '', kind: 'incoming', text: 'Mia: I got us the table by the window.' }), i: 1, n: 1 });
     expect(s.chat?.cards).toEqual([{ text: 'Mia: I got us the table by the window.', mine: false, level: 4, border: 15, lines: 3, keep: 2 }]);

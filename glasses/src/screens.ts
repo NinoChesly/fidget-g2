@@ -254,6 +254,15 @@ function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
 }
 
 /**
+ * Where each swipe goes from the i-th of today's n exchanges: up to an older one, where there is one; down to a newer one,
+ * or from the newest back to the home card. The widest fits the hint's box by the lens's measure (314 of 356 px).
+ */
+function todayHint(i: number, n: number): string {
+  const up = i > 1 ? `up: older${DOT}` : '';
+  return `${up}down: ${i < n ? 'newer' : 'back'}${DOT}tap: close`;
+}
+
+/**
  * One exchange of today's trail as chat cards: what the wearer said on the right and dim, what came back on the left and
  * bright. The line a whisper answered, or a promise caught in the talk, may be a friend's: it stands above the card, dim,
  * in no one's bubble.
@@ -269,7 +278,7 @@ function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
   ];
   return {
     title: 'Today', mark: null, right: line(`${card.i} of ${card.n}`, 1), words: anyones ? said : '', wordsLevel: anyones ? 2 : 0, pace: 0,
-    hint: `up: older${DOT}down: newer${DOT}tap: close`,
+    hint: todayHint(card.i, card.n),
     chat: { cards, source: cards.length - 1, time: line(clock(e.at, at.zone), 1) },
   };
 }
