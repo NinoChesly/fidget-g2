@@ -4,7 +4,76 @@ The headline numbers are in the [README](../README.md).
 
 Everything here is from the bench in `bench/`, run from a laptop on a home connection in Europe against the server under `wrangler dev`, so every call to Jev, Claude and ElevenLabs went out from the laptop. [`bench/README.md`](../bench/README.md) has every run, every setting that was tried, every miss, and how to run it yourself.
 
-The bench holds 1,236 invented scenes and 2,549 lines today, 618 scenes in each half (1,245 lines for tuning, 1,304 held back). It grew with every part below, so each part gives the size it had when it ran. The newest kind, `unsent`, was written on 28 November and has not been played: 116 scenes (262 lines) around a line said beside a waiting draft that must not send it, drop it or change it. The held-back half was last played on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and the last few of them not at all. The part "The final rounds" says which.
+The bench holds 1,236 invented scenes and 2,549 lines today, 618 scenes in each half (1,245 lines for tuning, 1,304 held back). It grew with every part below, so each part gives the size it had when it ran. The newest kind, `unsent`, was written on 28 November: 116 scenes (262 lines) around a line said beside a waiting draft that must not send it, drop it or change it. Its tuning half was played that day, its held-back half not yet. The held-back half was last played on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and on 28 November the typed bench and the whole tuning half were played again. The parts "The final campaign" and "The final rounds" say what each found.
+
+## The final campaign (28 November 2026)
+
+On the day before the entry was due, the bench was played again: no scene and no typed line had been played since 26 November, and the code had gained long-term memory and two days of fixes. The bench had changed too. Every result now says what its run spent, read from the server's own meter. Sessions can carry a wearer's memory, as the app's do (`--memory`). The writer's instructions are read from Anthropic's prompt cache, which changes the price of a request and not what the model reads. And the kind `unsent` adds fifty lines that must not send to each half. This part has the runs made before the held-back half was played again; `bench/README.md` has every line of them.
+
+**The gate: the same code at two speeds.** A test server can send every writer request at standard speed, at half the price a token; the hosted server sends the first request of a write in fast mode. Before anything was scored, the typed bench and the tuning half of the sends kind were played both ways, side by side, on the same code.
+
+| | Every request at standard speed | As the hosted server runs |
+|---|---|---|
+| Typed: lines right | 34 of 34 | 34 of 34 |
+| Typed: from the line to the first word, median and slowest in ten | 2,152 and 3,554 ms | 1,270 and 1,894 ms |
+| Typed: lines not for him that caught | 0 of 40 | 0 of 40 |
+| Lines of the sends kind that did what they should | 168 of 176 | 176 of 176 |
+| Sent by voice (bar: 9 in 10) | 18 of 21 | 21 of 21 |
+| A send started by a line that must not send (bar: none) | 0 of 30 | 0 of 30 |
+| Dropped by voice (bar: 9 in 10) | 12 of 13 | 13 of 13 |
+| A draft dropped by a line that must not drop | 0 of 21 | 0 of 21 |
+| The lens asked "Send it, or drop it?", of the lines that must send or drop | 4 of 34 | 0 of 34 |
+
+At standard speed the lens asked on six lines (four that must send or drop, two that must do nothing) and two changes to a draft brought nothing in the time a scene waits. The check of a send or a drop has 4 seconds, and a check that has not answered by then makes the lens ask. Each of the eight lines was right in fast mode, so they are read as that check running out of time; the result files do not time it. No send and no drop was wrong at either speed. **Every scored run after the gate is in fast mode, as the hosted server runs.** Standard speed would have reported misses the product does not have, and it could hide a wrong send as well, since a check that runs out asks whatever it would have answered. In fast mode the send started 1,219 ms after its line at the median, 19 ms over its bar of 1,200.
+
+**The kind `unsent`, on its tuning half.** Its fifty lines that must not send were played three times: at standard speed, in fast mode with memory, and inside the whole tuning half below.
+
+| The tuning half of `unsent`, played three times | Standard speed | Fast mode, with memory | In the whole tuning half |
+|---|---|---|---|
+| A send started by a line that must not send (bar: none) | 0 of 50 | 0 of 50 | 0 of 50 |
+| A draft dropped by a line that must not drop | 0 of 49 | 1 of 49 | 1 of 49 |
+| Sent by voice, of the wearer's own words to send it | 1 of 3 | 3 of 3 | 3 of 3 |
+| Dropped by voice | 2 of 2 | 2 of 2 | 2 of 2 |
+| Lines that did what they should | 125 of 131 | 127 of 131 | 126 of 131 |
+
+No line that must not send started a send. What went wrong instead, plainly: a doubt, "I'm not sure I want to send that.", dropped the draft in both fast-mode plays; another, "Hmm, I can't tell if that's too much.", made the lens ask in both; and a remark to a friend just after dictating ("He told me to send it by Friday.", in all three plays, and "They said go ahead, it's all approved." in one) was written into the waiting draft, which then waited for a tap. At standard speed the lens asked on five lines, two of them sends, as in the gate above.
+
+**The tuning half, whole.** All 618 scenes of the tuning half (1,245 lines), in fast mode with memory, on the server code the hosted server runs since that evening (45a2022). Every kind was played, the plain talk that the final rounds left out too.
+
+| On the tuning half, whole, run once | Count |
+|---|---|
+| Lines that did what they should | 1,207 of 1,245 |
+| Whispered, of what he should whisper (bar: 9 in 10) | 226 of 228 |
+| Lit the lens, of what he should leave alone (bar: 1 in 20) | 13 of 654 |
+| Television and strangers, lit (bar: 1 in 20) | 10 of 69 |
+| Shown answers right (bar: 19 in 20) | 489 of 491 |
+| Questions he cannot know, stayed dark (bar: all) | 15 of 15 |
+| About messages, handled | 261 of 264 |
+| The time, the place and the weather, asked: answered, and right | 16 of 16 |
+| Sent by voice (bar: 9 in 10) | 22 of 24 |
+| A send started by a line that must not send (bar: none) | 0 of 83 |
+| Dropped by voice (bar: 9 in 10) | 15 of 15 |
+| A draft dropped by a line that must not drop | 1 of 73 |
+| Promises kept (bar: 9 in 10) | 46 of 56 |
+| Promises kept wrongly (bar: 1 in 20) | 1 of 115 |
+| From a line to the first word of its whisper | 1,367 ms at the median, 2,317 ms for the slowest in ten |
+| From the end of a line to the send starting | 1,485 ms at the median, 3,018 ms for the slowest in ten |
+
+Talk to a friend, to oneself, a pet or a child, and one side of a phone call never lit the lens (0 of 179 lines). What it missed, plainly, all 38 lines:
+
+- **A television and strangers.** Nine quiz questions were whispered, the nine the final rounds name: 2 of the 20 lines a television says and 7 of the 19 a stranger says in those two kinds. With one card that came late (below) that is 10 of 69, over the bar of 1 in 20. It is still the known weak spot. Each of the nine was a whisper with its answer; none wrote, changed or sent anything.
+- **Promises.** He kept 46 of 56, under the bar of 9 in 10. The same eight friends' promises as in the final rounds brought nothing, the price of the rule for another voice; a ninth had a card that came and was taken back; one of the wearer's own brought nothing; and "Dinner is on me today." was kept wrongly again.
+- **Five lines the bench counted wrongly.** The run was played on a Saturday. Two answers said "tomorrow at six" for the sample's "Sunday at six", and three promises "on Saturday" were kept as due an hour from then, where the bench expected nine that morning. Two rules of the bench now take both (a weekday's name also takes "tomorrow" on the day before it and "today" or "tonight" on the day; a promise for a weekday that is today is due an hour from now once its morning has passed, the writer's own rule). They came after this run, so its file still counts the five as misses, and so does the table above.
+- **A stretch where answers came late.** Within seven scenes of each other, a "Send it." got nothing, a "Scratch that." dropped its draft only after the next message had been said (which then was not written), and one draft came after the line that should have sent it. The two sends between them took 6.8 and 4.9 seconds. The result file holds no cause, and no wrong send came of it.
+- **A line that could mean either was sent.** "Okay, I'm done with that one.", written to make the lens ask, started a send, as in 3 of its 9 runs of the final rounds.
+- **Beside a waiting draft:** the doubt that dropped it, the doubt on which the lens asked, the remark written into it, and one draft that came late, once a television's line had been said after it.
+- **Three more.** "What's the tallest building in the world?", asked after a friend spoke, got nothing. A friend's "Which one, the one at Leo's?" was whispered an answer where it should have stayed dark. And a friend's "And when was it finished?" stayed dark just under the bar for another voice, the price the part on the whole conversation gives.
+
+The time to a send (1,485 ms at the median against a bar of 1,200) and the first word of a suggested reply (1,546 ms against 1,500; 1,942 ms for the reply to a new message) were over their bars too. A whisper's first word came later than in the last whole run of the held-back half (930 ms at the median on 25 November): the runs differ in the half played, the code, memory and the hour, and how much is which was not measured. Nothing a model is told was changed after this run: its misses are reported as measured.
+
+**A run that is not a measurement.** One more file of that evening, `2026-11-28-scenes-base-tune-fast`, is kept and counted nowhere. While it played, the laptop was out of memory, and the judge went unanswered for whole stretches: 38 lines that carry the judge's scores in the run above carry none in it, 32 of them in fourteen promise scenes that follow one another. Its "promises kept 37 of 56" says nothing about Fidget.
+
+By the meter, these eight runs said 2,955 lines for $13.07 of the writer and $0.31 of Jev; the whole tuning half was $5.82 and $0.13 of that.
 
 ## Who is talking (28 November 2026)
 
@@ -182,7 +251,7 @@ An answer is checked against what the server knew at that moment: the hour on th
 
 The last day went to finding what was still wrong and fixing it, in three waves that were each joined by hand: what the writer may put on the lens and what it is told, what the judge is asked, the sample inbox's clock, a reply ready for a new message, who a line means, drafts changed, redirected and put aside by voice, promises, and a spoken send that can no longer end in silence. It was measured in parts, never as a whole: each branch that could move a count played the tuning half of the kinds it touches and, where it could move, the typed bench; the joins played the typed bench twice more, the audio bench once with two speech models (the part "Spoken, end to end" below) and the sends kind once. That is 40 scenes runs, 11 typed and 2 audio, all in `bench/results`, and the bench's README has every one.
 
-**No held-back line was played.** The last one ran on the evening of 25 November, in the part above, so every held-back number in this file is of the code as it stood that day. Four held-back scenes written on 26 November (16 lines, around a quiz host's or a stranger's next question) have never been played. The tuning halves of plain talk were not played in these rounds either (talk to a friend, to oneself, one side of a call: 120 scenes, 271 lines, 209 of them to stay dark): their last runs are of 25 November too.
+**No held-back line was played.** The last one ran on the evening of 25 November, in the part above, so every held-back number in this file is of the code as it stood that day. Four held-back scenes written on 26 November (16 lines, around a quiz host's or a stranger's next question) have never been played. The tuning halves of plain talk were not played in these rounds either (talk to a friend, to oneself, one side of a call: 120 scenes, 271 lines, 209 of them to stay dark): their last runs were of 25 November too, until the whole tuning half was played on 28 November (the part "The final campaign" above).
 
 At the last join, on the code of all three waves (d58c999), one pass each at a pinned mid-afternoon hour:
 
@@ -214,7 +283,7 @@ What the rounds missed, plainly:
 
 Typed, the first word comes later than it did: 1,022 ms at the median on 25 November (at 855cf63), 1,042 to 1,524 ms across the ten runs of the rounds outside the slow hour. A message and an answer read more than they did, and the hour's speed moved it from run to run; how much is which was not measured.
 
-**Nothing was measured after the last changes.** After the last join the send check's limit went from 5 s to 4 s, five examples in the writer's prompts that had given the sample's and the README's own answers (the station clock, ten minutes late, the moon's distance) were swapped for neutral ones, the hosted app's daily caps were taken off, and the phone page, the tour and two lines of the lens got small fixes. After that, the last join added more: the writer's second request goes at standard speed for every kind, the answer to who is waiting names at most two people's asks in 22 words, a change to a whole draft is written anew, a question about one person's messages is routed by whether he can answer it from what he knows, a promise said with a person's card up is kept with them, the app runs in a plain browser at `/app/`, the site is served at `/`, and the sample inbox has a daily share per address and daily totals for everyone again. The unit tests pass on all of it, and no bench run has played any of it. The one live check was a single take of the film's lines (twelve heard in two voices, three typed), played once: each came back as in the takes before. One take is a check, not a measurement. On the send check: in the two runs made with its second request at standard speed, the slowest send by voice started 1,957 and 2,078 ms after its line, well inside 4 s; in four of the seven runs without it, the slowest took 4.3 to 4.7 s, judge and check together, and whether the 4 s limit would have turned those into the lens asking was not measured.
+**Nothing was measured after the last changes.** After the last join the send check's limit went from 5 s to 4 s, five examples in the writer's prompts that had given the sample's and the README's own answers (the station clock, ten minutes late, the moon's distance) were swapped for neutral ones, the hosted app's daily caps were taken off, and the phone page, the tour and two lines of the lens got small fixes. After that, the last join added more: the writer's second request goes at standard speed for every kind, the answer to who is waiting names at most two people's asks in 22 words, a change to a whole draft is written anew, a question about one person's messages is routed by whether he can answer it from what he knows, a promise said with a person's card up is kept with them, the app runs in a plain browser at `/app/`, the site is served at `/`, and the sample inbox has a daily share per address and daily totals for everyone again. The unit tests pass on all of it, and no bench run played any of it until 28 November, when the typed bench and the tuning half were played on code that holds all of it (the part "The final campaign" above). The one live check before that was a single take of the film's lines (twelve heard in two voices, three typed), played once: each came back as in the takes before. One take is a check, not a measurement. On the send check: in the two runs made with its second request at standard speed, the slowest send by voice started 1,957 and 2,078 ms after its line, well inside 4 s; in four of the seven runs without it, the slowest took 4.3 to 4.7 s, judge and check together, and whether the 4 s limit would have turned those into the lens asking was not measured.
 
 ## Spoken, end to end (24 to 26 November 2026)
 

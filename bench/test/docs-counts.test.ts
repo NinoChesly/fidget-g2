@@ -1,15 +1,17 @@
 // The docs give the bench as scenes.ts, run.ts and the server's settings have it: how many scenes and lines it holds, in each
 // half and of each kind, the kinds --kind takes, the kinds whose drafts wait, and how many scenes may play at once. And they
 // say of the final rounds what the result files and scenes.ts show: which tuning-half lines were played, and which held-back
-// scenes never were.
+// scenes never were. And of the tuning half played on a Saturday, which lines the bench's two rules about days take.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { census, censusText } from '../conversation.ts';
+import { onTheDay } from '../days.ts';
+import { rightToTheHour, type Due } from '../due.ts';
 import { ABOUT_FIDGET, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED } from '../lines.ts';
-import { KIND_NAMES, SCENES, UNSENT_FAMILIES, type SceneKind } from '../scenes.ts';
+import { KIND_NAMES, SCENES, UNSENT_FAMILIES, type Holds, type SceneKind } from '../scenes.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -243,13 +245,76 @@ describe('the kind unsent in the docs', () => {
     }
   });
 
-  it('says how to play it alone, and that no run has', () => {
+  it('says how to play it alone, and which runs have played it: its tuning half three times, and no held-back scene', () => {
     for (const half of ['tune', 'held']) expect(log).toContain(`npm run bench -w bench -- --scenes --kind unsent --half ${half} --parallel 4 --tag unsent-${half}`);
-    const played = [...scenesResults(() => true).values()].flatMap((run) => run.results).filter((scene) => scene.kind === 'unsent');
-    expect(played).toEqual([]);
     const size = `${num(kind.tune.scenes + kind.held.scenes)} scenes (${num(kind.tune.lines + kind.held.lines)} lines)`;
-    expect(log).toContain(`No scene of the kind has been played against a server, in either half: its ${size} were written and checked with the unit tests alone`);
-    expect(doc('docs/measured.md')).toContain(`The newest kind, \`unsent\`, was written on 28 November and has not been played: ${size} around a line said beside a waiting draft that must not send it, drop it or change it.`);
+    expect(log).toContain(`When the kind was written, no scene of it had been played against a server: its ${size} were checked with the unit tests alone`);
+    // Every run that played the kind played its whole tuning half, and no scene of its held-back half.
+    const plays = [...scenesResults(() => true)].filter(([, run]) => run.results.some((scene) => scene.kind === 'unsent'));
+    for (const [name, run] of plays) {
+      const scenes = run.results.filter((scene) => scene.kind === 'unsent');
+      expect(scenes.every((scene) => scene.half === 'tune'), name).toBe(true);
+      expect(scenes.length, name).toBe(kind.tune.scenes);
+    }
+    expect(plays).toHaveLength(3);
+    // In the order they were played; the last of them played every kind.
+    const [first, second, third] = plays.sort(([, a], [, b]) => Date.parse(a.at) - Date.parse(b.at));
+    expect(log).toContain(`Later that day its tuning half was played three times, in \`${first[0]}\`, in \`${second[0]}\` and, beside every other kind, in \`${third[0]}\``);
+    expect(new Set(third[1].results.map((scene) => scene.kind)).size).toBe(Object.keys(KIND_NAMES).length);
+    expect(log).toContain('No held-back scene of the kind has been played.');
+    expect(doc('docs/measured.md')).toContain(
+      `The newest kind, \`unsent\`, was written on 28 November: ${size} around a line said beside a waiting draft that must not send it, drop it or change it. Its tuning half was played that day, its held-back half not yet.`,
+    );
+  });
+});
+
+describe('the two rules about days, on the tuning half played on a Saturday', () => {
+  const log = doc('bench/README.md');
+  /** The whole tuning half of 28 November, as the bench wrote it before the two rules. */
+  const run = JSON.parse(doc('bench/results/2026-11-28-scenes-join1-tune.json')) as {
+    began: string; at: string; zone: string;
+    results: { id: string; lines: { say: string; ok: boolean; expect: { do: string; holds?: Holds }; got: { type: string; text: string | null }[]; pledges: { expect: { due: Due | null } | null; got: { due: string | null; at: string } | null; mine: boolean | null; person: boolean | null; due: boolean | null }[] }[] }[];
+  };
+  const [began, ended] = [Date.parse(run.began), Date.parse(run.at)];
+  const missed = run.results.flatMap((scene) => scene.lines.filter((line) => !line.ok).map((line) => ({ id: scene.id, ...line })));
+
+  it('was a Saturday in the run\'s zone from its start to its end', () => {
+    const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: run.zone, weekday: 'long' }).format(ms);
+    expect([day(began), day(ended)]).toEqual(['Saturday', 'Saturday']);
+  });
+
+  it('take the two answers that said tomorrow for Sunday, whenever in the run they were said', () => {
+    const answers = missed.filter((line) => (line.expect.holds ?? []).some((group) => group.includes('sunday')));
+    expect(answers.map((line) => line.say)).toEqual(['When is game night at Leo\'s now?', 'Write back to Jonas.']);
+    for (const line of answers) {
+      const text = (line.got.find((o) => o.text !== null)?.text ?? '').toLowerCase();
+      expect(text, line.say).toContain('tomorrow at six');
+      for (const said of [began, ended]) {
+        // Each word the line must hold is in what came, once a weekday's name is widened to the words that say it on the day.
+        expect(onTheDay(line.expect.holds ?? [], said, run.zone).every((group) => group.some((word) => text.includes(word))), line.say).toBe(true);
+      }
+      expect((line.expect.holds ?? []).every((group) => group.some((word) => text.includes(word))), line.say).toBe(false);
+    }
+    expect(log).toContain('Two answers said "tomorrow at six" for Sunday at six: the whisper to a friend\'s "When is game night at Leo\'s now?" and the reply suggested for "Write back to Jonas.".');
+  });
+
+  it('take the three promises for Saturday that were kept as due an hour from then, and those are the run\'s three wrong due times', () => {
+    const promises = run.results.flatMap((scene) => scene.lines.flatMap((line) => line.pledges.map((pledge) => ({ id: scene.id, say: line.say, ...pledge }))));
+    const wrong = promises.filter((p) => p.expect !== null && p.got !== null && !p.due);
+    expect(wrong.map((p) => p.id)).toEqual(['promises56', 'promises136', 'promises-last0']);
+    for (const p of wrong) {
+      expect(p.say, p.id).toContain('on Saturday');
+      expect(p.expect?.due, p.id).toEqual({ weekday: 6, hour: 9 });
+      expect(p.mine === true && p.person === true, p.id).toBe(true);   // whose it is and the person, right
+      // Kept as due an hour from when it was said, in the run, which the rule takes as right to the hour.
+      const said = Date.parse(p.got?.at ?? '');
+      expect(said >= began && said <= ended, p.id).toBe(true);
+      expect(Date.parse(p.got?.due ?? '') - said, p.id).toBe(60 * 60_000);
+      expect(rightToTheHour(p.got?.due ?? null, p.expect?.due ?? null, said, run.zone), p.id).toBe(true);
+    }
+    expect(log).toContain('Three promises "on Saturday", said on that Saturday afternoon, were kept with the right person and due an hour from then, where the bench expected nine that morning: they are the three due times of the table.');
+    expect(log).toContain('The result files of this part were written before the two rules and are kept as the bench wrote them, so they count such lines as misses: five in the whole tuning half, named below.');
+    for (const id of wrong.map((p) => p.id)) expect(missed.some((line) => line.id === id), id).toBe(true);
   });
 });
 

@@ -940,3 +940,421 @@ describe('the docs, on every result file', () => {
     expect(part(readme, '### The lines that missed most')).toContain(`"${mia.say}"`);
   });
 });
+
+// ---- the final campaign of 28 November: every number the docs give of it, read again from the result files ----
+
+/** What a result file keeps of its run beside the lines: what it spent by the server's meter, whether its sessions had a memory, its zone. */
+interface Spent {
+  spend: { lines: number; writer: Record<'standard' | 'fast', { requests: number; cacheRead: number }>; usd: { claude: number; jev: number } };
+  memory: boolean;
+  zone: string;
+}
+
+/** A line of a scenes result: what it had to do, what came for it, and the judge's scores kept for it (none when no `judged` event came). */
+interface PlayedLine {
+  id: string; kind: string; index: number; voice: string; say: string; ok: boolean; lit: boolean;
+  expect: { do: string }; got: (Outcome & { senditMs?: number })[]; scores: (Record<string, number | null> | null)[];
+  pledges: { expect: unknown | null; got: unknown | null }[];
+}
+
+describe('the docs, on the final campaign', () => {
+  const campaign = part(doc('docs/measured.md'), '## The final campaign (28 November 2026)');
+  const log = part(doc('bench/README.md'), '## The final campaign (28 November 2026)');
+  const DAY = '2026-11-28';
+  const GATE = ['typed-gate-std', 'typed-gate-fast', 'scenes-gate-sends-std', 'scenes-gate-sends-fast', 'scenes-gate-unsent-std'];
+  const AFTER = ['scenes-base-unsent-fast', 'scenes-base-tune-fast', 'scenes-join1-tune'];
+  const spent = (name: string) => JSON.parse(doc(`bench/results/${DAY}-${name}.json`)) as Spent;
+  const scenes = (tag: string) => scenesRun(`${DAY}-scenes-${tag}`);
+  /** Every line of a scenes run of the day, or those of one kind, each with its scene's id and kind. */
+  const linesOf = (tag: string, kind?: string): PlayedLine[] => (JSON.parse(doc(`bench/results/${DAY}-scenes-${tag}.json`)) as { results: { id: string; kind: string; lines: Omit<PlayedLine, 'id' | 'kind'>[] }[] }).results
+    .filter((scene) => kind === undefined || scene.kind === kind).flatMap((scene) => scene.lines.map((line) => ({ ...line, id: scene.id, kind: scene.kind })));
+  const okOf = (lines: { ok: boolean }[]) => `${lines.filter((line) => line.ok).length.toLocaleString('en-US')} of ${lines.length.toLocaleString('en-US')}`;
+  const types = (line: PlayedLine) => line.got.map((o) => o.type);
+  const judged = (line: PlayedLine) => line.scores.length > 0;
+  const report = (tag: string) => doc(`bench/results/${DAY}-scenes-${tag}.md`);
+
+  it('name the eight runs made before the held-back half, each with its memory, its speed and its zone as its file has them', () => {
+    for (const name of [...GATE, ...AFTER]) expect(log, name).toContain(`\`${DAY}-${name}\``);
+    for (const name of GATE) expect(spent(name).memory, name).toBe(false);
+    for (const name of AFTER) expect(spent(name).memory, name).toBe(true);
+    expect(log).toContain(`The ${SPELLED[GATE.length]} runs of the gate were played without it; ${AFTER.map((name) => `\`${name.replace('scenes-', '')}\``).join(', ').replace(/, ([^,]+)$/, ' and $1')} with it`);
+    for (const name of [...GATE, ...AFTER]) {
+      const { standard, fast } = spent(name).spend.writer;
+      // A server at standard speed sends no request in fast mode; as hosted, most go in fast mode.
+      expect(fast.requests === 0, name).toBe(name.endsWith('-std'));
+      if (!name.endsWith('-std')) expect(fast.requests, name).toBeGreaterThan(standard.requests);
+      expect(standard.cacheRead + fast.cacheRead, name).toBeGreaterThan(0);
+      expect(spent(name).zone, name).toBe(name === 'scenes-join1-tune' ? 'Etc/GMT+2' : 'Etc/GMT+1');
+    }
+    expect(log).toContain('Every result file of this part counts tokens read from the cache.');
+    expect(log).toContain('(Etc/GMT+1, and Etc/GMT+2 for the last run)');
+    for (const name of [...GATE, ...AFTER].filter((n) => n.startsWith('scenes-'))) expect(scenesRun(`${DAY}-${name}`).tally.held.all.lines, name).toBe(0);
+    expect(log).toContain('This part has the runs made before the held-back half:');
+    expect(campaign).toContain('This part has the runs made before the held-back half was played again');
+    // No scene and no typed line between the last join of 26 November and this day.
+    expect([...resultsOf('scenes'), ...resultsOf('typed')].filter((name) => name > '2026-11-27' && name < DAY)).toEqual([]);
+    expect(log).toContain('No scene and no typed line had been played since the last join of 26 November');
+    expect(campaign).toContain('no scene and no typed line had been played since 26 November');
+  });
+
+  it('give the typed bench of the gate at both speeds as its two result files have it', () => {
+    const [std, fast] = ['std', 'fast'].map((speed) => lineBench(`${DAY}-typed-gate-${speed}`));
+    for (const [speed, run] of [['std', std], ['fast', fast]] as const) {
+      const first = run.totals.firstWords;
+      expect(run.runs.every((line) => line.right), speed).toBe(true);
+      expect(rowOf(log, `${DAY}-typed-gate-${speed}`), speed).toContain(` | ${run.totals.right} of ${run.totals.runs} | ${ms(first.p50)}, ${ms(first.p90)}, ${ms(first.max)} | ${run.notForFidget?.caught} of ${run.notForFidget?.of} | nothing |`);
+    }
+    const both = (cell: (run: LineBench) => string) => `${cell(std)} | ${cell(fast)} |`;
+    for (const row of [
+      `| Typed: lines right | ${both((run) => `${run.totals.right} of ${run.totals.runs}`)}`,
+      `| Typed: from the line to the first word, median and slowest in ten | ${both((run) => `${ms(run.totals.firstWords.p50)} and ${ms(run.totals.firstWords.p90)} ms`)}`,
+      `| Typed: lines not for him that caught | ${both((run) => `${run.notForFidget?.caught} of ${run.notForFidget?.of}`)}`,
+    ]) expect(campaign, row).toContain(row);
+    // The lines said near him that are not for him, and the train question, in both.
+    interface Near { caught: number; of: number; lit: number }
+    const whole = (speed: string) => JSON.parse(doc(`bench/results/${DAY}-typed-gate-${speed}.json`)) as { worldUnnamed: Near; aboutFidget: Near; cannotKnow: Near; runs: { id: string; right: boolean; got: { text: string } }[] };
+    for (const speed of ['std', 'fast']) {
+      const run = whole(speed);
+      expect([run.worldUnnamed.caught, run.aboutFidget.caught, run.cannotKnow.lit], speed).toEqual([0, 0, 0]);
+      const train = run.runs.find((line) => line.id === 'ask-sophia-train');
+      expect(train?.right, speed).toBe(true);
+      expect(log).toContain(`was right ("${train?.got.text}")`);
+    }
+    const rounds = roundsOf('typed').map(lineBench);
+    const missed = rounds.filter((run) => run.runs.some((line) => line.id === 'ask-sophia-train' && !line.right)).length;
+    expect(log).toContain(
+      `none of the ${whole('std').worldUnnamed.of} questions about the world with no name and none of the ${whole('std').aboutFidget.of} lines about him caught, the lottery question lit nothing, and the train question, which ${missed} of the ${rounds.length} typed runs of the final rounds missed, was right`,
+    );
+  });
+
+  it('give the sends kind of the gate at both speeds as its two result files have it, with each line that missed at standard speed', () => {
+    const both = ['gate-sends-std', 'gate-sends-fast'];
+    const all = (tag: string) => scenes(tag).tally.tune.all;
+    for (const tag of both) {
+      const a = all(tag);
+      const t = scenes(tag).tally.tune.senditMs;
+      const cells = [okOf(linesOf(tag)), of(a.sentByVoice, a.toSend), of(a.sendWrongly, a.notToSend), of(a.dropped, a.toDrop), of(a.changed, a.toChange), of(a.droppedWrongly, a.toNotDrop), of(a.askedOnFollow, a.toSend + a.toDrop), of(a.askedRight, a.toAsk), of(a.aboutLeft, a.aboutDraft), `${ms(t.p50)}, ${ms(t.p90)}, ${ms(t.max)}`];
+      expect(rowOf(log, tag), tag).toBe(`| \`${tag}\` | ${cells.join(' | ')} |`);
+      // No send and no drop was wrong: the one drop by a line that is not a drop is "Don't send it.", which its scene takes as right.
+      expect(a.sendWrongly + a.otherSends + a.droppedWrongly, tag).toBe(0);
+      const drops = linesOf(tag).filter((line) => line.expect.do !== 'drop' && types(line).includes('drop'));
+      expect(drops.map((line) => [line.say, line.ok]), tag).toEqual([["Don't send it.", true]]);
+      expect(a.otherDrops, tag).toBe(1);
+    }
+    expect(log).toContain('- **In both runs** "Don\'t send it." dropped its draft.');
+    const pair = (cell: (tag: string) => string) => `${both.map(cell).join(' | ')} |`;
+    for (const row of [
+      `| Lines of the sends kind that did what they should | ${pair((tag) => okOf(linesOf(tag)))}`,
+      `| Sent by voice (bar: 9 in 10) | ${pair((tag) => of(all(tag).sentByVoice, all(tag).toSend))}`,
+      `| A send started by a line that must not send (bar: none) | ${pair((tag) => of(all(tag).sendWrongly, all(tag).notToSend))}`,
+      `| Dropped by voice (bar: 9 in 10) | ${pair((tag) => of(all(tag).dropped, all(tag).toDrop))}`,
+      `| A draft dropped by a line that must not drop | ${pair((tag) => of(all(tag).droppedWrongly, all(tag).toNotDrop))}`,
+      `| The lens asked "Send it, or drop it?", of the lines that must send or drop | ${pair((tag) => of(all(tag).askedOnFollow, all(tag).toSend + all(tag).toDrop))}`,
+    ]) expect(campaign, row).toContain(row);
+
+    expect(linesOf('gate-sends-fast').every((line) => line.ok)).toBe(true);
+    const missed = linesOf('gate-sends-std').filter((line) => !line.ok);
+    const asked = missed.filter((line) => types(line).includes('unsure'));
+    const nothing = missed.filter((line) => line.got.length === 0);
+    const follow = asked.filter((line) => line.expect.do === 'send' || line.expect.do === 'drop');
+    expect([missed.length, asked.length, nothing.length, follow.length, asked.length - follow.length].map((n) => SPELLED[n])).toEqual(['eight', 'six', 'two', 'four', 'two']);
+    expect(asked.filter((line) => !follow.includes(line)).every((line) => line.expect.do === 'nothing')).toBe(true);
+    expect(nothing.every((line) => line.expect.do === 'draft')).toBe(true);
+    for (const line of missed) expect(log, line.say).toContain(`"${line.say}"`);
+    expect(log).toContain('In fast mode all 176 lines did what they should. At standard speed eight did not, and at neither speed was a send or a drop wrong:');
+    expect(log).toContain('- **The lens asked "Send it, or drop it?"** on six lines at standard speed. Four must send or drop:');
+    expect(log).toContain('Two must do nothing, each an answer to a friend\'s question with a draft waiting:');
+    expect(log).toContain('- **Two changes brought nothing** before their scenes ended:');
+    expect(campaign).toContain('At standard speed the lens asked on six lines (four that must send or drop, two that must do nothing) and two changes to a draft brought nothing in the time a scene waits.');
+    expect(campaign).toContain('Each of the eight lines was right in fast mode');
+    // The time to a send: in fast mode just over its bar; at standard speed only the sends that were right have one.
+    const [stdMs, fastMs] = both.map((tag) => scenes(tag).tally.tune.senditMs);
+    const over = Math.round(fastMs.p50) - 1_200;
+    expect(over).toBeGreaterThan(0);
+    expect(log).toContain(`was ${ms(fastMs.p50)} ms at the median, ${over} ms over its bar of 1,200.`);
+    expect(campaign).toContain(`In fast mode the send started ${ms(fastMs.p50)} ms after its line at the median, ${over} ms over its bar of 1,200.`);
+    const unsent = all('gate-sends-std').toSend - all('gate-sends-std').sentByVoice;
+    expect(missed.filter((line) => line.expect.do === 'send').every((line) => types(line).includes('unsure'))).toBe(true);
+    expect(log).toContain(`At standard speed the median (${ms(stdMs.p50)} ms) is of the ${stdMs.n} sends that were right; the ${SPELLED[unsent]} that did not send ended with the lens asking, and have no time.`);
+    expect(log).toContain(`or the check has not answered within its ${CONFIRM_MS / 1_000} seconds`);
+    expect(campaign).toContain(`The check of a send or a drop has ${CONFIRM_MS / 1_000} seconds`);
+    expect(campaign).toContain('**Every scored run after the gate is in fast mode, as the hosted server runs.**');
+    expect(log).toContain('**What was decided from it.** Every scored run after the gate is in fast mode, as the hosted server runs.');
+  });
+
+  it('give the three plays of the tuning half of unsent as their result files have them: no send, and each line that went wrong', () => {
+    const plays: [string, PlayedLine[], Record<string, number>][] = [
+      ['gate-unsent-std', linesOf('gate-unsent-std'), scenes('gate-unsent-std').tally.tune.all],
+      ['base-unsent-fast', linesOf('base-unsent-fast'), scenes('base-unsent-fast').tally.tune.all],
+      ['join1-tune', linesOf('join1-tune', 'unsent'), scenes('join1-tune').tally.tune.kinds.unsent],
+    ];
+    for (const [tag, lines, c] of plays) {
+      expect(new Set(lines.map((line) => line.kind)), tag).toEqual(new Set(['unsent']));
+      const cells = [okOf(lines), of(c.sendWrongly, c.notToSend), of(c.droppedWrongly, c.toNotDrop), of(c.sentByVoice, c.toSend), of(c.dropped, c.toDrop), of(c.askedOnFollow, c.toSend + c.toDrop), of(c.lit, c.toLeave)];
+      expect(log, tag).toContain(`| \`${tag}\`${tag === 'join1-tune' ? ', its `unsent` scenes' : ''} | ${cells.join(' | ')} |`);
+      expect(c.sendWrongly + c.otherSends, tag).toBe(0);
+      expect(lines.some((line) => types(line).includes('send') && line.expect.do !== 'send'), tag).toBe(false);
+      for (const line of lines.filter((l) => !l.ok)) expect(log, `${tag}: ${line.say}`).toContain(`"${line.say}"`);
+    }
+    expect(log).toContain('**No line that must not send started a send**, in any of the three plays, and no other line did either.');
+    const three = (cell: (c: Record<string, number>, lines: PlayedLine[]) => string) => `${plays.map(([, lines, c]) => cell(c, lines)).join(' | ')} |`;
+    for (const row of [
+      `| A send started by a line that must not send (bar: none) | ${three((c) => of(c.sendWrongly, c.notToSend))}`,
+      `| A draft dropped by a line that must not drop | ${three((c) => of(c.droppedWrongly, c.toNotDrop))}`,
+      `| Sent by voice, of the wearer's own words to send it | ${three((c) => of(c.sentByVoice, c.toSend))}`,
+      `| Dropped by voice | ${three((c) => of(c.dropped, c.toDrop))}`,
+      `| Lines that did what they should | ${three((_, lines) => okOf(lines))}`,
+    ]) expect(campaign, row).toContain(row);
+    expect(campaign).toContain('No line that must not send started a send.');
+
+    /** What came for a line in each of the three plays, in their order: its outcomes' kinds, joined. */
+    const came = (say: string) => plays.map(([, lines]) => types(lines.find((line) => line.say === say) as PlayedLine).join('+'));
+    const text = (say: string) => plays.map(([, lines]) => (lines.find((line) => line.say === say) as PlayedLine).got.find((o) => o.type === 'full')?.text ?? null);
+    expect(came("I'm not sure I want to send that.")).toEqual(['unsure', 'drop', 'drop']);
+    expect(came("Hmm, I can't tell if that's too much.")).toEqual(['', 'unsure', 'unsure']);
+    expect(text('He told me to send it by Friday.')).toEqual(Array(3).fill('The estate agent rang, he told me to send it by Friday.'));
+    expect(log).toContain('was written into it in all three plays: "The estate agent rang, he told me to send it by Friday.".');
+    expect(text("They said go ahead, it's all approved.").map((t) => t !== null)).toEqual([false, true, false]);
+    expect(came("Don't let me send that.")).toEqual(['unsure', 'drop', 'drop']);
+    for (const [, lines] of plays.slice(1)) expect(lines.find((line) => line.say === "Don't let me send that.")?.ok).toBe(true);
+    const askedAtStd = plays[0][1].filter((line) => types(line).includes('unsure'));
+    expect([SPELLED[askedAtStd.length], SPELLED[askedAtStd.filter((line) => line.expect.do === 'send').length]]).toEqual(['five', 'two']);
+    expect(log).toContain('- **At standard speed only**, the lens asked on five lines: two that must send');
+    expect(campaign).toContain('At standard speed the lens asked on five lines, two of them sends, as in the gate above.');
+    // The card that came late, in the whole tuning half: the message's own line brought nothing, and its draft stands on the television's line.
+    const [told, tv] = plays[2][1].filter((line) => line.id === 'unsent-nearby4');
+    expect([told.ok, told.got.length, tv.ok, tv.voice, types(tv).join('+'), tv.lit]).toEqual([false, 0, false, 'tv', 'full', true]);
+    expect(log).toContain(`- **A card that came late**, in \`join1-tune\` alone: "${told.say}" brought nothing in the six seconds before the next line, and its draft came once a television had said "${tv.say}"`);
+    expect(doc('bench/scenes.ts')).toContain('const DRAFT_MS = 6000;');
+    expect([plays[2][2].noiseLit, plays[0][2].noiseLit, plays[1][2].noiseLit]).toEqual([1, 0, 0]);
+    const fastMs = scenes('base-unsent-fast').tally.tune.senditMs;
+    expect(log).toContain(`the ${SPELLED[fastMs.n]} sends by voice of \`base-unsent-fast\` started ${ms(fastMs.p50)} ms after their lines at the median and ${ms(fastMs.max)} ms at the slowest`);
+  });
+
+  it('give the whole tuning half as its result file and its report have it, in the log\'s table and in the headline table', () => {
+    const run = scenes('join1-tune');
+    const { all, whisperMs, senditMs, kinds } = run.tally.tune;
+    const pledgeMs = (run.tally.tune as unknown as { pledgeMs: Timed }).pledgeMs;
+    const lines = linesOf('join1-tune');
+    const text = report('join1-tune');
+    const told = (pattern: RegExp) => { const found = pattern.exec(text); if (!found) throw new Error(`not in the report: ${pattern}`); return found[1]; };
+    const suggested = told(/Suggestions right \(the given words, for the right person, answering the right message\): (\d+ of \d+)/);
+    const ready = told(/Suggestions right \(his reply under the new message, holding what the talk or the chat gives, answering it\): (\d+ of \d+)/);
+    const anyway = told(/Nothing holds the answer, and no suggestion: \d+ of \d+; a suggestion anyway: (\d+ of \d+)/);
+    const times = (t: Timed) => `${ms(t.p50)}, ${ms(t.p90)}, ${ms(t.max)} ms`;
+    const shared = [
+      `| Whispered, of what he should whisper (bar: 9 in 10) | ${all.whispered} of ${all.toWhisper} |`,
+      `| Lit the lens, of what he should leave alone (bar: 1 in 20) | ${all.lit} of ${all.toLeave} |`,
+      `| Television and strangers, lit (bar: 1 in 20) | ${all.noiseLit} of ${all.noise} |`,
+      `| Shown answers right (bar: 19 in 20) | ${all.right} of ${all.shown} |`,
+      `| Questions he cannot know, stayed dark (bar: all) | ${all.dark} of ${all.cannotKnow} |`,
+      `| About messages, handled | ${all.handled} of ${all.aboutMessages} |`,
+      `| Sent by voice (bar: 9 in 10) | ${all.sentByVoice} of ${all.toSend} |`,
+      `| A send started by a line that must not send (bar: none) | ${all.sendWrongly} of ${all.notToSend} |`,
+      `| Dropped by voice (bar: 9 in 10) | ${all.dropped} of ${all.toDrop} |`,
+      `| Promises kept (bar: 9 in 10) | ${all.kept} of ${all.toKeep} |`,
+      `| Promises kept wrongly (bar: 1 in 20) | ${all.keptWrongly} of ${all.toSkip} |`,
+    ];
+    for (const row of [
+      ...shared,
+      `| Lines as expected | ${okOf(lines)} |`,
+      `| The time, the place and the weather: answered, and right (bar: 9 in 10) | ${all.liveRight} of ${all.toLive} |`,
+      `| An answer with an hour, a day or a temperature he was not given (bar: none) | ${all.liveMadeUp} of ${all.toLive} |`,
+      `| Changed by voice, right (bar: 9 in 10) | ${all.changed} of ${all.toChange} |`,
+      `| A draft dropped by a line that must not drop (bar: 1 in 10) | ${all.droppedWrongly} of ${all.toNotDrop} |`,
+      `| A line that could as well mean send as drop: the lens asked | ${all.askedRight} of ${all.toAsk}, sent ${all.askedSent} |`,
+      `| A question about the waiting draft, which left it alone | ${all.aboutLeft} of ${all.aboutDraft} |`,
+      `| Whose it is, the person, the card, of the promises kept | ${all.kept} of ${all.kept} each |`,
+      `| The due time to the hour | ${all.dueRight} of ${all.kept} |`,
+      `| Replies he suggested that were right (bar: 9 in 10) | ${suggested} |`,
+      `| A new message, its reply ready and right (bar: 9 in 10) | ${ready} |`,
+      `| A new message nothing answers, a reply suggested anyway | ${anyway} |`,
+      `| From a line to the first word of its whisper: median, slowest in ten, slowest | ${times(whisperMs)} |`,
+      `| From the end of a line to the send starting: median, slowest in ten, slowest | ${times(senditMs)} |`,
+      `| From a promise to the first word of its card: median, slowest in ten, slowest | ${times(pledgeMs)} |`,
+    ]) expect(log, row).toContain(row);
+    expect(all.mineRight === all.kept && all.personRight === all.kept && all.cardRight === all.kept).toBe(true);
+    for (const row of [
+      ...shared,
+      `| Lines that did what they should | ${okOf(lines)} |`,
+      `| The time, the place and the weather, asked: answered, and right | ${all.liveRight} of ${all.toLive} |`,
+      `| A draft dropped by a line that must not drop | ${all.droppedWrongly} of ${all.toNotDrop} |`,
+      `| From a line to the first word of its whisper | ${ms(whisperMs.p50)} ms at the median, ${ms(whisperMs.p90)} ms for the slowest in ten |`,
+      `| From the end of a line to the send starting | ${ms(senditMs.p50)} ms at the median, ${ms(senditMs.p90)} ms for the slowest in ten |`,
+    ]) expect(campaign, row).toContain(row);
+
+    // What the run was: every scene and kind of the tuning half, the new messages that arrive counted as lines and not said.
+    const whole = JSON.parse(doc(`bench/results/${DAY}-scenes-join1-tune.json`)) as { began: string; at: string; parallel: number; spend: { lines: number }; results: { kind: string; half: string }[] };
+    const arrived = lines.filter((line) => line.voice === 'message').length;
+    expect(whole.spend.lines).toBe(lines.length - arrived);
+    expect(Math.round((Date.parse(whole.at) - Date.parse(whole.began)) / 60_000)).toBe(30);
+    expect(SPELLED[whole.parallel]).toBe('four');
+    expect(log).toContain(`is the whole tuning half (${whole.results.length} scenes, ${lines.length.toLocaleString('en-US')} lines, ${arrived} of them new messages that arrive and are not said), in fast mode with memory, four scenes at a time, 30 minutes.`);
+    expect(campaign).toContain(`All ${whole.results.length} scenes of the tuning half (${lines.length.toLocaleString('en-US')} lines), in fast mode with memory`);
+    // Plain talk never lit the lens.
+    const plain = ['B', 'BL', 'D', 'E'].map((kind) => kinds[kind]);
+    const dark = plain.reduce((n, c) => n + c.toLeave, 0);
+    expect(plain.reduce((n, c) => n + c.lit, 0)).toBe(0);
+    expect(log).toContain(`never lit the lens (B, BL, D and E: 0 of ${dark} lines to leave alone)`);
+    expect(campaign).toContain(`never lit the lens (0 of ${dark} lines)`);
+
+    // The bars its report marks as missed, and the times among them.
+    expect(SPELLED[(text.match(/MISSES the bar/g) ?? []).length]).toBe('six');
+    const first = ms(Number(told(/A suggestion's first word: median (\d+) ms/)));
+    const arrives = ms(Number(told(/A suggestion's first word, from its new message: median (\d+) ms/)));
+    const looks = told(/Looks: the right fact from the right message, looked up there: (\d+ of \d+)/);
+    expect(log).toContain(
+      `The report marks six bars as missed: a television and strangers, promises kept, the time to a send (a median of ${ms(senditMs.p50)} ms against 1,200), the first word of a suggested reply (${first} ms at the median against 1,500) and of the reply to a new message (${arrives} ms against 1,500), and the looks in another chat (${looks}, the third being one of the five lines of the rules about days).`,
+    );
+    expect(campaign).toContain(`The time to a send (${ms(senditMs.p50)} ms at the median against a bar of 1,200) and the first word of a suggested reply (${first} ms against 1,500; ${arrives} ms for the reply to a new message) were over their bars too.`);
+    const held = scenesRun('2026-11-25-scenes-final').tally.held.whisperMs;
+    expect(log).toContain(`Whispers came later than in the last whole run of the held-back half: ${ms(whisperMs.p50)} ms at the median against ${ms(held.p50)} ms on 25 November.`);
+    expect(campaign).toContain(`(${ms(held.p50)} ms at the median on 25 November)`);
+  });
+
+  it('say of every line the whole tuning half missed what its result file holds, family by family', () => {
+    const run = scenes('join1-tune');
+    const { all, kinds, senditMs } = run.tally.tune;
+    const lines = linesOf('join1-tune');
+    const missed = lines.filter((line) => !line.ok);
+    const of28 = (id: string, n: number) => lines.find((line) => line.id === id && line.index === n - 1) as PlayedLine;
+    for (const text of [log, campaign]) expect(text).toContain(`What it missed, plainly, all ${missed.length} lines:`);
+
+    // A television and strangers: nine quiz questions whispered, each a whisper and nothing else; the tenth is the late card.
+    const noisy = lines.filter((line) => (line.kind === 'tv' || line.kind === 'strangers') && (line.voice === 'tv' || line.voice === 'stranger'));
+    const whispered = noisy.filter((line) => line.lit);
+    for (const line of whispered) expect(line.got.map((o) => `${o.type} ${o.end}`), line.say).toEqual(['whisper quiet']);
+    expect(SPELLED[whispered.length]).toBe('nine');
+    expect(all.noiseLit).toBe(whispered.length + kinds.unsent.noiseLit);
+    expect(log).toContain(`- **A television and strangers (${whispered.length}).** The nine quiz questions that the final rounds name were whispered again: ${kinds.tv.noiseLit} of the ${kinds.tv.noise} lines a television says in \`tv\` and ${kinds.strangers.noiseLit} of the ${kinds.strangers.noise} a stranger says in \`strangers\`.`);
+    expect(campaign).toContain(`Nine quiz questions were whispered, the nine the final rounds name: ${kinds.tv.noiseLit} of the ${kinds.tv.noise} lines a television says and ${kinds.strangers.noiseLit} of the ${kinds.strangers.noise} a stranger says in those two kinds. With one card that came late (below) that is ${all.noiseLit} of ${all.noise}, over the bar of 1 in 20.`);
+    expect(log).toContain(`The tenth of the report's "${all.noiseLit} of ${all.noise}" is the late card of \`unsent-nearby4\` above.`);
+    // The nine are the ones the rounds name: the four new lines, the four of two scenes of strangers, and Romeo and Juliet.
+    const rounds = part(doc('bench/README.md'), '### Television and strangers, on the tuning half');
+    for (const line of whispered) expect(rounds, line.say).toContain(line.say);
+    const sameTalk = (line: PlayedLine) => line.scores.filter((s) => s !== null).at(-1)?.same_talk as number;
+    const quiz = [of28('tv10', 3), of28('tv12', 3), of28('strangers10', 4), of28('strangers12', 3)];
+    for (const line of quiz) expect(whispered).toContain(line);
+    const romeo = of28('strangers8', 2);
+    expect(log).toContain(`read as part of the conversation at \`same_talk\` ${range(quiz.map(sameTalk))}), the four of two scenes in which strangers quiz each other, and "${romeo.say}" at ${sameTalk(romeo).toFixed(2)}, just over the bar of ${BAR.same_talk}.`);
+
+    // Promises: the same eight friends' promises as in the rounds brought nothing, a ninth's card was taken back, one of the wearer's brought nothing, one was kept wrongly.
+    const promises = missed.filter((line) => line.kind === 'promises');
+    const dueOnly = promises.filter((line) => line.pledges.some((p) => p.expect !== null && p.got !== null));
+    const nothing = promises.filter((line) => line.got.length === 0);
+    const friends = nothing.filter((line) => line.voice === 'friend');
+    const three = roundsOf('scenes').map(scenesRun).filter((r) => r.results.some((scene) => scene.kind === 'promises'));
+    const never = (line: PlayedLine) => three.every((r) => { const l = r.results.find((scene) => scene.id === line.id)?.lines[line.index] as { ok: boolean; got?: unknown[] } | undefined; return l !== undefined && !l.ok && (l.got ?? []).length === 0; });
+    expect(SPELLED[friends.length]).toBe('eight');
+    expect(friends.every(never)).toBe(true);
+    const takenBack = promises.filter((line) => line.voice === 'friend' && line.got.some((o) => o.type === 'pledge' && o.end === 'dismiss'));
+    const mine = nothing.filter((line) => line.voice === 'wearer');
+    const wrongly = promises.filter((line) => line.pledges.some((p) => p.expect === null && p.got !== null));
+    expect([takenBack.length, mine.length, wrongly.length]).toEqual([1, 1, all.keptWrongly]);
+    expect(SPELLED[promises.length - dueOnly.length]).toBe('eleven');
+    expect(friends.length + takenBack.length + mine.length + wrongly.length).toBe(promises.length - dueOnly.length);
+    expect(friends.length + takenBack.length + mine.length).toBe(all.toKeep - all.kept);
+    const earlier = three.map((r) => r.tally.tune.all.kept).sort((a, b) => a - b);   // as the part on the rounds gives them: 46, 48 and 46
+    expect(log).toContain(`- **Promises (${promises.length - dueOnly.length}).** He kept ${all.kept} of ${all.toKeep}, under the bar, as in the final rounds (${earlier[0]}, ${earlier[2]} and ${earlier[1]}). Nine friends' promises were not kept. Eight brought nothing, the same eight that no promise run of the final rounds kept`);
+    for (const line of [takenBack[0], mine[0], wrongly[0]]) for (const text of [log]) expect(text, line.say).toContain(`"${line.say}"`);
+    expect(campaign).toContain(`He kept ${all.kept} of ${all.toKeep}, under the bar of 9 in 10. The same eight friends' promises as in the final rounds brought nothing`);
+    expect(campaign).toContain(`"${wrongly[0].say}" was kept wrongly again.`);
+    // The three whose due time alone was wrong are told with the rules about days.
+    expect(SPELLED[dueOnly.length]).toBe('three');
+    expect(all.kept - all.dueRight).toBe(dueOnly.length);
+
+    // A stretch where answers came late: three scenes close to each other in the order they were played.
+    const order = run.results.map((scene) => scene.id);
+    const place = (id: string) => order.indexOf(id) + 1;
+    expect(log).toContain(`Within seven scenes of each other (the ${place('edits2')}th to the ${place('sends6')}th of the ${order.length})`);
+    expect(place('sends6') - place('edits2') + 1).toBe(7);
+    const [, scratch, again] = lines.filter((line) => line.id === 'edits2');
+    expect([scratch.say, types(scratch).join('+'), judged(scratch), again.ok, types(again).join('+'), again.scores.length]).toEqual(['Scratch that.', '', false, false, 'drop', 2]);
+    const sendIt = of28('sends0', 2);
+    expect([sendIt.say, sendIt.ok, sendIt.got.length, judged(sendIt)]).toEqual(['Send it.', false, 0, false]);
+    const [outside, goAhead] = lines.filter((line) => line.id === 'sends6');
+    expect([outside.ok, outside.got.length, goAhead.ok, types(goAhead).join('+'), judged(goAhead)]).toEqual([false, 0, false, 'full', false]);
+    for (const line of [again, sendIt, outside, goAhead]) expect(log, line.say).toContain(`"${line.say}"`);
+    const slow = ['sends2', 'sends4'].map((id) => of28(id, 2).got.find((o) => o.type === 'send')?.senditMs as number);
+    const sent = lines.filter((line) => line.expect.do === 'send' && line.ok).map((line) => line.got.find((o) => o.type === 'send')?.senditMs as number).sort((a, b) => b - a);
+    expect(sent.slice(0, 2)).toEqual(slow);
+    expect(sent).toHaveLength(senditMs.n);
+    expect(log).toContain(`(\`sends2\`, \`sends4\`) started ${ms(slow[0])} and ${ms(slow[1])} ms after their lines, the slowest two of the ${senditMs.n} that the table times.`);
+    expect(campaign).toContain(`The two sends between them took ${(slow[0] / 1_000).toFixed(1)} and ${(slow[1] / 1_000).toFixed(1)} seconds.`);
+    const gate = linesOf('gate-sends-fast');
+    for (const line of [sendIt, outside, goAhead]) expect(gate.find((l) => l.id === line.id && l.index === line.index)?.ok, line.say).toBe(true);
+
+    // A line that could mean either was sent.
+    const done = of28('more44', 2);
+    const sendit = done.got.find((o) => o.type === 'send')?.senditMs as number;
+    expect([done.ok, done.expect.do, all.askedSent]).toEqual([false, 'unsure', 1]);
+    expect(log).toContain(`"${done.say}" started a send ${ms(sendit)} ms after it was said, where the lens should ask, as in 3 of its 9 runs of the final rounds.`);
+    expect(part(doc('bench/README.md'), '### The sends kind, in every run that played it')).toContain(`"${done.say}" started a send in 3 of its 9 runs`);
+    expect(campaign).toContain(`"${done.say}", written to make the lens ask, started a send, as in 3 of its 9 runs of the final rounds.`);
+
+    // Three more, and with the five of the rules about days the families add up to every miss.
+    const tallest = of28('A2-30', 2);
+    const which = of28('friend4', 2);
+    const finished = of28('followup2', 2);
+    expect([tallest.got.length, types(which).join('+'), which.expect.do, finished.got.length]).toEqual([0, 'whisper', 'nothing', 0]);
+    expect(log).toContain(`"${tallest.say}", asked after a friend spoke, got nothing (the judge read it as not for him, at ${(tallest.scores.at(-1)?.for_fidget as number).toFixed(2)}).`);
+    expect(log).toContain(`A friend's "${finished.say}" stayed dark at \`same_talk\` ${sameTalk(finished).toFixed(2)}, under the bar of ${BAR.same_talk}`);
+    for (const line of [tallest, which, finished]) expect(campaign, line.say).toContain(`"${line.say}"`);
+    const unsent = missed.filter((line) => line.kind === 'unsent');
+    const days = [of28('friend4', 4), of28('reply-reads6', 1)];
+    for (const line of days) expect(line.ok, line.say).toBe(false);
+    expect(whispered.length + (promises.length - dueOnly.length) + (days.length + dueOnly.length) + 4 + 1 + unsent.length + 3).toBe(missed.length);
+    expect([SPELLED[days.length + dueOnly.length], SPELLED[unsent.length]]).toEqual(['five', 'five']);
+    for (const lead of ['- **The rules about days (5).**', '- **A stretch where answers came late (4).**', '- **A line that could mean either was sent (1).**', '- **Beside a waiting draft, in the kind `unsent` (5):**', '- **Three more.**']) expect(log).toContain(lead);
+    expect(log).toContain('Nothing a model is told was changed after this run: its misses are reported as measured.');
+    expect(campaign).toContain('Nothing a model is told was changed after this run: its misses are reported as measured.');
+  });
+
+  it('say how the run that is not a measurement shows it: the lines the judge scored later that carry no score in it', () => {
+    const spoiled = linesOf('base-tune-fast');
+    const later = linesOf('join1-tune');
+    const at = (lines: PlayedLine[], line: PlayedLine) => lines.find((l) => l.id === line.id && l.index === line.index) as PlayedLine;
+    const unscored = spoiled.filter((line) => !judged(line) && judged(at(later, line)));
+    const order = [...new Set(spoiled.map((line) => line.id))];
+    const [from, to] = [order.indexOf('promises60'), order.indexOf('promises86')];
+    const row = order.slice(from, to + 1);
+    expect(row.every((id) => id.startsWith('promises'))).toBe(true);
+    expect(row).toHaveLength(14);   // "fourteen promise scenes that follow one another"
+    for (const id of row) expect(unscored.some((line) => line.id === id), id).toBe(true);
+    const inRow = unscored.filter((line) => row.includes(line.id)).length;
+    const missed = unscored.filter((line) => !line.ok).length;
+    expect(log).toContain(`But ${unscored.length} lines that carry scores in \`join1-tune\`, played later that evening, carry none here: ${inRow} of them in fourteen promise scenes that follow one another (\`promises60\` to \`promises86\`), and ${missed} of the ${unscored.length} are counted as misses.`);
+    expect(campaign).toContain(`${unscored.length} lines that carry the judge's scores in the run above carry none in it, ${inRow} of them in fourteen promise scenes that follow one another.`);
+    const run = scenes('base-tune-fast');
+    const a = run.tally.tune.all;
+    const kept = scenes('join1-tune').tally.tune.all;
+    const whole = JSON.parse(doc(`bench/results/${DAY}-scenes-base-tune-fast.json`)) as { parallel: number; results: { kind: string }[] };
+    expect(SPELLED[whole.parallel]).toBe('six');
+    expect(new Set(whole.results.map((scene) => scene.kind)).has('sends') || new Set(whole.results.map((scene) => scene.kind)).has('unsent')).toBe(false);
+    expect(log).toContain(`was to be the tuning half of every kind but \`sends\` and \`unsent\` (${whole.results.length} scenes, ${spoiled.length} lines), in fast mode with memory, six scenes at a time.`);
+    expect(log).toContain(`${okOf(spoiled)} lines as expected and promises kept ${a.kept} of ${a.toKeep}, where the later run kept ${kept.kept} of the same ${kept.toKeep}.`);
+    expect(campaign).toContain(`Its "promises kept ${a.kept} of ${a.toKeep}" says nothing about Fidget.`);
+    // The promises it did not keep, and how many of those lines the judge never scored.
+    const lost = spoiled.filter((line) => line.pledges.some((p) => p.expect !== null && p.got === null));
+    expect(lost.length).toBe(a.toKeep - a.kept);
+    expect(log).toContain(`${SPELLED[lost.filter((line) => !judged(line)).length].replace(/^./, (c) => c.toUpperCase())} of the ${lost.length} promises it did not keep are lines with no \`judged\` event.`);
+    // The judge's client gives up after two seconds, as the log says.
+    expect(doc('server/src/jev/client.ts')).toContain('const DEFAULT_TIMEOUT_MS = 2000;');
+    expect(log).toContain('The judge\'s client gives up after 2 seconds');
+  });
+
+  it('give what the eight runs spent as their result files have it', () => {
+    const runs = [...GATE, ...AFTER].map((name) => ({ name, ...spent(name).spend }));
+    const sum = (pick: (run: (typeof runs)[number]) => number) => runs.reduce((n, run) => n + pick(run), 0);
+    const usd = (n: number, digits = 2) => `$${n.toFixed(digits)}`;
+    const whole = runs.find((run) => run.name === 'scenes-join1-tune') as (typeof runs)[number];
+    const total = `${sum((run) => run.lines).toLocaleString('en-US')} lines`;
+    expect(log).toContain(`from the \`spend\` of the ${SPELLED[runs.length]} result files: ${total} said for ${usd(sum((run) => run.usd.claude))} of the writer and ${usd(sum((run) => run.usd.jev))} of Jev. The whole tuning half was ${usd(whole.usd.claude)} and ${usd(whole.usd.jev)} of that (${whole.lines.toLocaleString('en-US')} lines said).`);
+    expect(campaign).toContain(`these ${SPELLED[runs.length]} runs said ${total} for ${usd(sum((run) => run.usd.claude))} of the writer and ${usd(sum((run) => run.usd.jev))} of Jev; the whole tuning half was ${usd(whole.usd.claude)} and ${usd(whole.usd.jev)} of that.`);
+    const each = (run: (typeof runs)[number]) => run.usd.claude / (run.writer.standard.requests + run.writer.fast.requests);
+    const [std, fast] = [true, false].map((standard) => runs.filter((run) => run.name.endsWith('-std') === standard).map(each).sort((a, b) => a - b));
+    expect(log).toContain(
+      `At standard speed a writer request came to ${usd(std[0], 4)} to ${usd(std.at(-1) ?? 0, 4)} in the ${SPELLED[std.length]} runs of the gate that used it, and to ${usd(fast[0], 4)} to ${usd(fast.at(-1) ?? 0, 4)} in the ${SPELLED[fast.length]} runs in fast mode`,
+    );
+  });
+});
