@@ -18,7 +18,7 @@ const TYPES: Record<string, string> = {
 function mediaOn(): { lens: boolean; film: boolean; poster: boolean; og: boolean } {
   const has = (path: string) => existsSync(join(MEDIA, path));
   return {
-    lens: has('g2/frame-hd.webp') && has('g2/lens-r.png'),
+    lens: has('g2/frame-hd.webp') && has('g2/lens-r.png') && has('g2/lens-open.png'),
     film: has('film.mp4'),
     poster: has('poster.jpg'),
     og: has('og.png'),

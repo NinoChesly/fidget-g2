@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fills site/media/ with the owner's media, which is never committed: the film, its poster, and the G2 render with its
-# one lens and that lens's mask. FIDGET_MEDIA names the folder they come from, laid out as:
-#   film.mp4  poster-19.jpg  g2/frame-hd.webp  g2/lens-r.png
+# one lens, that lens's mask and the lens's opening. FIDGET_MEDIA names the folder they come from, laid out as:
+#   film.mp4  poster-19.jpg  g2/frame-hd.webp  g2/lens-r.png  g2/lens-open.png
 # Needs ffmpeg (the film is checked and moved to play from its start; the poster is cut from its frame). The site builds
 # and runs without any of it.
 set -eu
@@ -32,6 +32,10 @@ ffmpeg -v error -y -i "$src/$poster" -vf "crop=iw:ih*0.84:0:ih*0.16,pad=iw:iw*9/
 # the greys as its alpha, as a CSS mask reads it in every browser.
 cp "$src/g2/frame-hd.webp" "$out/g2/"
 ffmpeg -v error -y -i "$src/g2/lens-r.png" -filter_complex "[0]format=gray[a];[0]format=gray,geq=lum=255[w];[w][a]alphamerge,format=ya8" "$out/g2/lens-r.png"
+# The lens's opening, for the shade inside it: the rim's inner edge as the render's own transparency draws it, hard-edged,
+# white with the opening as its alpha. It comes with the render (made from it once, by the script kept beside it): the
+# mask above fades out inside the rim and does not follow it, so a shade cut by that one would not meet the frame.
+cp "$src/g2/lens-open.png" "$out/g2/"
 
 # The share picture, when the folder has one (scripts/og.mjs makes it); the page names it only when it is here.
 if [ -f "$src/og.png" ]; then

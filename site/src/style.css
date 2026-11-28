@@ -408,20 +408,22 @@ code {
   pointer-events: none;
 }
 
-/* A shade inside the lens, over the render (laid lowest in the hero) and under the lens's light: dark where the card
-   is drawn, clear at the lens's foot, so the temple and what is engraved on it step back behind the card's lines. */
+/* A shade inside the lens, over the render (laid lowest in the hero) and under the lens's light. It fills the lens's
+   whole opening, right up to the rim: its mask is the opening with a hard edge, since the light's own mask fades out
+   inside the rim, and a shade cut by that one stops short of the frame and lets the temple show along it. Dark all over,
+   darkest where the card is drawn, so the temple and what is engraved on it are not read through the card. */
 .lensbox::before {
   content: '';
   position: absolute;
   inset: 0;
-  -webkit-mask: url('/media/g2/lens-r.png') 0 0 / 100% 100% no-repeat;
-  mask: url('/media/g2/lens-r.png') 0 0 / 100% 100% no-repeat;
-  background: radial-gradient(ellipse 72% 52% at 50% 34%, rgba(0, 0, 0, 0.8) 55%, transparent);
+  -webkit-mask: url('/media/g2/lens-open.png') 0 0 / 100% 100% no-repeat;
+  mask: url('/media/g2/lens-open.png') 0 0 / 100% 100% no-repeat;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.97) 46%, rgba(0, 0, 0, 0.92));
   pointer-events: none;
 }
 
-/* The lens's light: kept inside the lens by its mask, and light only, so the display's black adds nothing and the temple
-   shows through behind the card, as far as the shade lets it. */
+/* The lens's light: kept inside the lens by its mask, which fades towards the rim, and light only, so the display's
+   black adds nothing to the shade under it. */
 .lens-light {
   position: absolute;
   inset: 0;

@@ -88,7 +88,7 @@ describe('the owner\'s media', () => {
     const imgs = [...doc.querySelectorAll('img')].map((i) => i.getAttribute('src'));
     expect(imgs).toEqual(['/fidget.svg', '/media/g2/frame-hd.webp', '/media/poster.jpg', '/demo.webp']);
     const config = read('vite.config.ts');
-    expect(config).toContain("lens: has('g2/frame-hd.webp') && has('g2/lens-r.png')");
+    expect(config).toContain("lens: has('g2/frame-hd.webp') && has('g2/lens-r.png') && has('g2/lens-open.png')");
     expect(config).not.toMatch(/glasses:|side:|mask-l|mask-r|side\.webp|frame\.webp/);
   });
 
@@ -98,6 +98,7 @@ describe('the owner\'s media', () => {
     expect(script).toContain('crop=iw:ih*0.84:0:ih*0.16,pad=iw:iw*9/16:0:0:black,scale=1600:-2');
     expect(script).toContain('frame-hd.webp');
     expect(script).toContain('lens-r.png');
+    expect(script).toContain('lens-open.png');
     expect(script).not.toMatch(/frame-hi|three-quarter|mask-l|mask-r|cwebp/);
   });
 });

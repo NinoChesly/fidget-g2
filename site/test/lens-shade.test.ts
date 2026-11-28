@@ -1,5 +1,6 @@
-// The hero's lens: a shade inside the lens, between the render and the lens's light, so what is seen through the glass
-// steps back behind the card; and the lens never smaller than a card can be read at.
+// The hero's lens: a shade inside the lens, between the render and the lens's light, that fills the lens's whole opening
+// right up to the rim, so the temple and what is engraved on it are not read through the card; and the lens never smaller
+// than a card can be read at.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,18 +15,35 @@ const rule = (selector: string): string => {
 describe('the shade inside the hero\'s lens', () => {
   const shade = rule('.lensbox::before');
 
-  it('lies inside the lens, kept there by the lens\'s own mask, and takes no pointer', () => {
+  it('fills the lens\'s opening to the rim: its mask is the opening with a hard edge, not the light\'s mask, which fades out inside the rim', () => {
     expect(shade).toContain("content: ''");
     expect(shade).toContain('position: absolute');
     expect(shade).toContain('inset: 0');
-    expect(shade).toContain("-webkit-mask: url('/media/g2/lens-r.png') 0 0 / 100% 100% no-repeat;");
-    expect(shade).toContain("mask: url('/media/g2/lens-r.png') 0 0 / 100% 100% no-repeat;");
+    expect(shade).toContain("-webkit-mask: url('/media/g2/lens-open.png') 0 0 / 100% 100% no-repeat;");
+    expect(shade).toContain("mask: url('/media/g2/lens-open.png') 0 0 / 100% 100% no-repeat;");
+    expect(shade).not.toContain('lens-r.png');
     expect(shade).toContain('pointer-events: none');
   });
 
-  it('is dark where the card is drawn and clear at the lens\'s foot, in plain black, never blended', () => {
-    expect(shade).toMatch(/background: radial-gradient\(ellipse [\d.]+% [\d.]+% at 50% [\d.]+%, rgba\(0, 0, 0, 0\.\d+\) \d+%, transparent\);/);
+  it('is dark all over, darkest where the card is drawn, in plain black, never blended and with no shape of its own', () => {
+    const tint = /background: linear-gradient\(to bottom, rgba\(0, 0, 0, (0\.\d+)\) (\d+)%, rgba\(0, 0, 0, (0\.\d+)\)\);/.exec(shade);
+    expect(tint).not.toBeNull();
+    const [top, until, foot] = [Number(tint?.[1]), Number(tint?.[2]), Number(tint?.[3])];
+    expect(top).toBeGreaterThanOrEqual(0.95);   // what is engraved on the temple is not read through it
+    expect(until).toBeGreaterThanOrEqual(45);   // the temple crosses the lens above its middle
+    expect(foot).toBeGreaterThanOrEqual(0.88);
+    expect(foot).toBeLessThanOrEqual(top);
+    expect(shade).not.toMatch(/radial-gradient|ellipse|transparent/);
     expect(shade).not.toContain('mix-blend-mode');
+  });
+
+  it('gets its mask with the owner\'s render, as it is: the opening is never worked out from the light\'s mask, which does not follow the rim', () => {
+    const script = readFileSync(join(import.meta.dirname, '..', 'scripts', 'media.sh'), 'utf8');
+    expect(script).toContain('g2/frame-hd.webp  g2/lens-r.png  g2/lens-open.png');
+    expect(script).toContain('cp "$src/g2/lens-open.png" "$out/g2/"');
+    expect(script.split('\n').filter((l) => l.includes('lens-open.png') && l.includes('ffmpeg'))).toEqual([]);
+    const config = readFileSync(join(import.meta.dirname, '..', 'vite.config.ts'), 'utf8');
+    expect(config).toContain("lens: has('g2/frame-hd.webp') && has('g2/lens-r.png') && has('g2/lens-open.png')");
   });
 
   it('stands over the render and under the lens\'s light: the render is laid lowest, the light comes after the shade', () => {
