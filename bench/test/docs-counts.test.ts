@@ -245,25 +245,31 @@ describe('the kind unsent in the docs', () => {
     }
   });
 
-  it('says how to play it alone, and which runs have played it: its tuning half three times, and no held-back scene', () => {
+  it('says how to play it alone, and which runs have played it: its tuning half three times, then its lines that must not send in both halves', () => {
     for (const half of ['tune', 'held']) expect(log).toContain(`npm run bench -w bench -- --scenes --kind unsent --half ${half} --parallel 4 --tag unsent-${half}`);
     const size = `${num(kind.tune.scenes + kind.held.scenes)} scenes (${num(kind.tune.lines + kind.held.lines)} lines)`;
     expect(log).toContain(`When the kind was written, no scene of it had been played against a server: its ${size} were checked with the unit tests alone`);
-    // Every run that played the kind played its whole tuning half, and no scene of its held-back half.
     const plays = [...scenesResults(() => true)].filter(([, run]) => run.results.some((scene) => scene.kind === 'unsent'));
-    for (const [name, run] of plays) {
-      const scenes = run.results.filter((scene) => scene.kind === 'unsent');
-      expect(scenes.every((scene) => scene.half === 'tune'), name).toBe(true);
-      expect(scenes.length, name).toBe(kind.tune.scenes);
-    }
-    expect(plays).toHaveLength(3);
-    // In the order they were played; the last of them played every kind.
-    const [first, second, third] = plays.sort(([, a], [, b]) => Date.parse(a.at) - Date.parse(b.at));
-    expect(log).toContain(`Later that day its tuning half was played three times, in \`${first[0]}\`, in \`${second[0]}\` and, beside every other kind, in \`${third[0]}\``);
+    // In the order they were played: three runs of its whole tuning half, the last of them with every kind.
+    const [first, second, third, ...later] = plays.sort(([, a], [, b]) => Date.parse(a.at) - Date.parse(b.at));
+    for (const [name, run] of [first, second, third]) expect(run.results.filter((scene) => scene.kind === 'unsent' && scene.half === 'tune'), name).toHaveLength(kind.tune.scenes);
+    expect(log).toContain(`Later that day its tuning half was played three times, in \`${first[0]}\`, in \`${second[0]}\` and, beside every other kind, in \`${third[0]}\`.`);
     expect(new Set(third[1].results.map((scene) => scene.kind)).size).toBe(Object.keys(KIND_NAMES).length);
-    expect(log).toContain('No held-back scene of the kind has been played.');
+    // Then the scenes of each half that end in a line that must not send, five times on each of two servers: the held-back
+    // scenes of the kind that any run has played are those, and no others.
+    const ten = later.filter(([name]) => name.includes('final-nosend'));
+    expect(ten.map(([name]) => name)).toEqual(['2026-11-28-scenes-final-nosend-a', '2026-11-28-scenes-final-nosend-b']);
+    const marked = (half: 'tune' | 'held') => SCENES.filter((scene) => scene.kind === 'unsent' && scene.half === half && scene.lines.some((line) => line.expect.do === 'nothing' && line.expect.nosend === true)).map((scene) => scene.id).sort();
+    for (const half of ['tune', 'held'] as const) {
+      for (const [name, run] of ten) for (const id of marked(half)) expect(run.results.filter((scene) => scene.id === id && scene.half === half), `${name}: ${id}`).toHaveLength(5);
+    }
+    const heldPlayed = new Set(plays.flatMap(([, run]) => run.results.filter((scene) => scene.kind === 'unsent' && scene.half === 'held').map((scene) => scene.id)));
+    expect([...heldPlayed].sort()).toEqual(marked('held'));
+    expect(marked('tune')).toHaveLength(marked('held').length);
+    expect(log).toContain(`Then the ${marked('held').length} scenes of each half that end in a line that must not send were played ten times, the held-back ones with them (\`2026-11-28-scenes-final-nosend-a\` and \`-b\`).`);
+    expect(log).toContain(`The other ${kind.held.scenes - marked('held').length} held-back scenes of the kind, whose lines must send, drop or write to someone else, have not been played.`);
     expect(doc('docs/measured.md')).toContain(
-      `The newest kind, \`unsent\`, was written on 28 November: ${size} around a line said beside a waiting draft that must not send it, drop it or change it. Its tuning half was played that day, its held-back half not yet.`,
+      `The newest kind, \`unsent\`, was written on 28 November: ${size} around a line said beside a waiting draft that must not send it, drop it or change it. Its tuning half was played that day, and its lines that must not send in both halves.`,
     );
   });
 });
@@ -313,7 +319,7 @@ describe('the two rules about days, on the tuning half played on a Saturday', ()
       expect(rightToTheHour(p.got?.due ?? null, p.expect?.due ?? null, said, run.zone), p.id).toBe(true);
     }
     expect(log).toContain('Three promises "on Saturday", said on that Saturday afternoon, were kept with the right person and due an hour from then, where the bench expected nine that morning: they are the three due times of the table.');
-    expect(log).toContain('The result files of this part were written before the two rules and are kept as the bench wrote them, so they count such lines as misses: five in the whole tuning half, named below.');
+    expect(log).toContain('The result files up to the whole tuning half were written before the two rules and are kept as the bench wrote them, so they count such lines as misses: five in the whole tuning half, named below.');
     for (const id of wrong.map((p) => p.id)) expect(missed.some((line) => line.id === id), id).toBe(true);
   });
 });

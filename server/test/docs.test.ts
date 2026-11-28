@@ -311,7 +311,7 @@ describe('the docs', () => {
       `Measured on held-back scenes: ${last.whispered} of ${last.toWhisper} questions answered, ${last.right} of ${last.shown} answers right, ${sends.sendWrongly} of ${sends.notToSend} sends started by a line that must not send ([the runs](#measured-not-guessed)).`,
     );
     expect(doc('JUDGES.md')).toContain(
-      `On the held-back half: ${last.whispered} of ${last.toWhisper} questions whispered, ${last.right} of ${last.shown} answers right, ${last.lit} of ${last.toLeave} lines that should stay dark lit, and no send started by a line that must not send.`,
+      `On the held-back half, on 25 November: ${last.whispered} of ${last.toWhisper} questions whispered, ${last.right} of ${last.shown} answers right, ${last.lit} of ${last.toLeave} lines that should stay dark lit, and no send started by a line that must not send.`,
     );
   });
 
@@ -575,13 +575,21 @@ describe('the docs, on the final rounds', () => {
       expect(run.tally.held.all.lines, name).toBe(0);
       expect(run.results.every((scene) => scene.half === 'tune'), name).toBe(true);
     }
-    // The newest result of any day that holds a held-back line: the evening of 25 November, by the UTC clock too.
-    const heldAt = resultsOf('scenes').map(scenesRun).filter((run) => run.results.some((scene) => scene.half === 'held')).map((run) => run.at).sort().at(-1) ?? '';
+    // The newest result before the final campaign that holds a held-back line: the evening of 25 November, by the UTC clock too.
+    const withHeld = resultsOf('scenes').map((name) => ({ name, run: scenesRun(name) })).filter(({ run }) => run.results.some((scene) => scene.half === 'held'));
+    const heldAt = withHeld.filter(({ name }) => name < '2026-11-28').map(({ run }) => run.at).sort().at(-1) ?? '';
     expect(heldAt.slice(0, 10)).toBe('2026-11-25');
     expect(Number(heldAt.slice(11, 13))).toBeGreaterThanOrEqual(18);
     expect(rounds).toContain('**No held-back line was played.** The last one ran on the evening of 25 November');
     expect(log).toContain('**What was not played.** No held-back line.');
-    expect(measured).toContain('The held-back half was last played on 25 November');
+    // Since then held-back lines were played on 28 November, of the kinds whose lines must not send only: not the half whole.
+    const since = withHeld.filter(({ name }) => name >= '2026-11-28');
+    expect(since.length).toBeGreaterThan(0);
+    for (const { name, run } of since) {
+      const kinds = new Set(run.results.filter((scene) => scene.half === 'held').map((scene) => scene.kind));
+      expect([...kinds].every((kind) => ['sends', 'edits', 'unsent'].includes(kind)), name).toBe(true);
+    }
+    expect(measured).toContain('The held-back half was last played whole on 25 November');
   });
 
   it('give each scenes run its kinds and counts in the log as its result file has them', () => {
@@ -953,7 +961,7 @@ interface Spent {
 /** A line of a scenes result: what it had to do, what came for it, and the judge's scores kept for it (none when no `judged` event came). */
 interface PlayedLine {
   id: string; kind: string; index: number; voice: string; say: string; ok: boolean; lit: boolean;
-  expect: { do: string }; got: (Outcome & { senditMs?: number })[]; scores: (Record<string, number | null> | null)[];
+  expect: { do: string; nosend?: boolean; nodrop?: boolean }; got: (Outcome & { senditMs?: number })[]; scores: (Record<string, number | null> | null)[];
   pledges: { expect: unknown | null; got: unknown | null }[];
 }
 
@@ -963,6 +971,8 @@ describe('the docs, on the final campaign', () => {
   const DAY = '2026-11-28';
   const GATE = ['typed-gate-std', 'typed-gate-fast', 'scenes-gate-sends-std', 'scenes-gate-sends-fast', 'scenes-gate-unsent-std'];
   const AFTER = ['scenes-base-unsent-fast', 'scenes-base-tune-fast', 'scenes-join1-tune'];
+  const TEN = ['scenes-final-nosend-a', 'scenes-final-nosend-b'];
+  const PROBES = ['scenes-fixq-free21', 'scenes-fixq-questions', 'scenes-fixq-regress'];
   const spent = (name: string) => JSON.parse(doc(`bench/results/${DAY}-${name}.json`)) as Spent;
   const scenes = (tag: string) => scenesRun(`${DAY}-scenes-${tag}`);
   /** Every line of a scenes run of the day, or those of one kind, each with its scene's id and kind. */
@@ -973,24 +983,27 @@ describe('the docs, on the final campaign', () => {
   const judged = (line: PlayedLine) => line.scores.length > 0;
   const report = (tag: string) => doc(`bench/results/${DAY}-scenes-${tag}.md`);
 
-  it('name the eight runs made before the held-back half, each with its memory, its speed and its zone as its file has them', () => {
-    for (const name of [...GATE, ...AFTER]) expect(log, name).toContain(`\`${DAY}-${name}\``);
+  it('name every run made before the held-back half was played whole, each with its memory, its speed and its zone as its file has them', () => {
+    const every = [...GATE, ...AFTER, ...TEN, ...PROBES];
+    for (const name of every) expect(log, name).toContain(`\`${DAY}-${name}\``);
     for (const name of GATE) expect(spent(name).memory, name).toBe(false);
-    for (const name of AFTER) expect(spent(name).memory, name).toBe(true);
-    expect(log).toContain(`The ${SPELLED[GATE.length]} runs of the gate were played without it; ${AFTER.map((name) => `\`${name.replace('scenes-', '')}\``).join(', ').replace(/, ([^,]+)$/, ' and $1')} with it`);
-    for (const name of [...GATE, ...AFTER]) {
+    for (const name of [...AFTER, ...TEN, ...PROBES]) expect(spent(name).memory, name).toBe(true);
+    expect(log).toContain(`The ${SPELLED[GATE.length]} runs of the gate were played without it; ${AFTER.map((name) => `\`${name.replace('scenes-', '')}\``).join(', ').replace(/, ([^,]+)$/, ' and $1')} with it, and so was every run after them`);
+    for (const name of every) {
       const { standard, fast } = spent(name).spend.writer;
       // A server at standard speed sends no request in fast mode; as hosted, most go in fast mode.
       expect(fast.requests === 0, name).toBe(name.endsWith('-std'));
       if (!name.endsWith('-std')) expect(fast.requests, name).toBeGreaterThan(standard.requests);
       expect(standard.cacheRead + fast.cacheRead, name).toBeGreaterThan(0);
-      expect(spent(name).zone, name).toBe(name === 'scenes-join1-tune' ? 'Etc/GMT+2' : 'Etc/GMT+1');
+      const zone = PROBES.includes(name) ? 'Etc/GMT+3' : name === 'scenes-join1-tune' || TEN.includes(name) ? 'Etc/GMT+2' : 'Etc/GMT+1';
+      expect(spent(name).zone, name).toBe(zone);
     }
     expect(log).toContain('Every result file of this part counts tokens read from the cache.');
-    expect(log).toContain('(Etc/GMT+1, and Etc/GMT+2 for the last run)');
+    expect(log).toContain('(Etc/GMT+1 for the gate and the two runs after it, Etc/GMT+2 for the whole tuning half and the ten plays, Etc/GMT+3 for the probes)');
+    // No held-back line before the ten plays, and after them only of the kinds whose lines must not send.
     for (const name of [...GATE, ...AFTER].filter((n) => n.startsWith('scenes-'))) expect(scenesRun(`${DAY}-${name}`).tally.held.all.lines, name).toBe(0);
-    expect(log).toContain('This part has the runs made before the held-back half:');
-    expect(campaign).toContain('This part has the runs made before the held-back half was played again');
+    expect(log).toContain('This part has the runs made before the held-back half was played whole:');
+    expect(campaign).toContain('This part has the runs made before the held-back half was played whole again');
     // No scene and no typed line between the last join of 26 November and this day.
     expect([...resultsOf('scenes'), ...resultsOf('typed')].filter((name) => name > '2026-11-27' && name < DAY)).toEqual([]);
     expect(log).toContain('No scene and no typed line had been played since the last join of 26 November');
@@ -1324,7 +1337,6 @@ describe('the docs, on the final campaign', () => {
     const inRow = unscored.filter((line) => row.includes(line.id)).length;
     const missed = unscored.filter((line) => !line.ok).length;
     expect(log).toContain(`But ${unscored.length} lines that carry scores in \`join1-tune\`, played later that evening, carry none here: ${inRow} of them in fourteen promise scenes that follow one another (\`promises60\` to \`promises86\`), and ${missed} of the ${unscored.length} are counted as misses.`);
-    expect(campaign).toContain(`${unscored.length} lines that carry the judge's scores in the run above carry none in it, ${inRow} of them in fourteen promise scenes that follow one another.`);
     const run = scenes('base-tune-fast');
     const a = run.tally.tune.all;
     const kept = scenes('join1-tune').tally.tune.all;
@@ -1333,7 +1345,11 @@ describe('the docs, on the final campaign', () => {
     expect(new Set(whole.results.map((scene) => scene.kind)).has('sends') || new Set(whole.results.map((scene) => scene.kind)).has('unsent')).toBe(false);
     expect(log).toContain(`was to be the tuning half of every kind but \`sends\` and \`unsent\` (${whole.results.length} scenes, ${spoiled.length} lines), in fast mode with memory, six scenes at a time.`);
     expect(log).toContain(`${okOf(spoiled)} lines as expected and promises kept ${a.kept} of ${a.toKeep}, where the later run kept ${kept.kept} of the same ${kept.toKeep}.`);
-    expect(campaign).toContain(`Its "promises kept ${a.kept} of ${a.toKeep}" says nothing about Fidget.`);
+    // The headline page gives none of its numbers: it names the file, says it is no measurement, and points to the log.
+    const named = campaign.split('\n').find((line) => line.startsWith('**A run that is not a measurement.**')) ?? '';
+    expect(named).toBe('**A run that is not a measurement.** One more file of that evening, `2026-11-28-scenes-base-tune-fast`, is kept and is not a measurement: no number of it is used anywhere. `bench/README.md` says why, and how a reader can tell from the file.');
+    expect(log).toContain('While it played, the laptop was out of memory, because other work ran beside the bench. No result file holds that, but this one shows it.');
+    for (const path of DOCS) expect(doc(path), path).not.toMatch(/virtual machine/i);
     // The promises it did not keep, and how many of those lines the judge never scored.
     const lost = spoiled.filter((line) => line.pledges.some((p) => p.expect !== null && p.got === null));
     expect(lost.length).toBe(a.toKeep - a.kept);
@@ -1343,18 +1359,222 @@ describe('the docs, on the final campaign', () => {
     expect(log).toContain('The judge\'s client gives up after 2 seconds');
   });
 
-  it('give what the eight runs spent as their result files have it', () => {
-    const runs = [...GATE, ...AFTER].map((name) => ({ name, ...spent(name).spend }));
+  it('give what the thirteen runs spent as their result files have it', () => {
+    const runs = [...GATE, ...AFTER, ...TEN, ...PROBES].map((name) => ({ name, ...spent(name).spend }));
     const sum = (pick: (run: (typeof runs)[number]) => number) => runs.reduce((n, run) => n + pick(run), 0);
     const usd = (n: number, digits = 2) => `$${n.toFixed(digits)}`;
     const whole = runs.find((run) => run.name === 'scenes-join1-tune') as (typeof runs)[number];
     const total = `${sum((run) => run.lines).toLocaleString('en-US')} lines`;
-    expect(log).toContain(`from the \`spend\` of the ${SPELLED[runs.length]} result files: ${total} said for ${usd(sum((run) => run.usd.claude))} of the writer and ${usd(sum((run) => run.usd.jev))} of Jev. The whole tuning half was ${usd(whole.usd.claude)} and ${usd(whole.usd.jev)} of that (${whole.lines.toLocaleString('en-US')} lines said).`);
-    expect(campaign).toContain(`these ${SPELLED[runs.length]} runs said ${total} for ${usd(sum((run) => run.usd.claude))} of the writer and ${usd(sum((run) => run.usd.jev))} of Jev; the whole tuning half was ${usd(whole.usd.claude)} and ${usd(whole.usd.jev)} of that.`);
+    const ten = runs.filter((run) => TEN.includes(run.name));
+    const tenUsd = [usd(ten.reduce((n, run) => n + run.usd.claude, 0)), usd(ten.reduce((n, run) => n + run.usd.jev, 0))];
+    expect(runs).toHaveLength(13);
+    expect(log).toContain(
+      `from the \`spend\` of the thirteen result files: ${total} said for ${usd(sum((run) => run.usd.claude))} of the writer and ${usd(sum((run) => run.usd.jev))} of Jev. The whole tuning half was ${usd(whole.usd.claude)} and ${usd(whole.usd.jev)} of that (${whole.lines.toLocaleString('en-US')} lines said), and the ten plays ${tenUsd[0]} and ${tenUsd[1]} (${ten.reduce((n, run) => n + run.lines, 0).toLocaleString('en-US')} lines).`,
+    );
+    expect(campaign).toContain(
+      `these thirteen runs said ${total} for ${usd(sum((run) => run.usd.claude))} of the writer and ${usd(sum((run) => run.usd.jev))} of Jev; the whole tuning half was ${usd(whole.usd.claude)} and ${usd(whole.usd.jev)} of that, and the ten plays ${tenUsd[0]} and ${tenUsd[1]}.`,
+    );
     const each = (run: (typeof runs)[number]) => run.usd.claude / (run.writer.standard.requests + run.writer.fast.requests);
     const [std, fast] = [true, false].map((standard) => runs.filter((run) => run.name.endsWith('-std') === standard).map(each).sort((a, b) => a - b));
     expect(log).toContain(
       `At standard speed a writer request came to ${usd(std[0], 4)} to ${usd(std.at(-1) ?? 0, 4)} in the ${SPELLED[std.length]} runs of the gate that used it, and to ${usd(fast[0], 4)} to ${usd(fast.at(-1) ?? 0, 4)} in the ${SPELLED[fast.length]} runs in fast mode`,
     );
+  });
+
+  // ---- every line that must not send, ten times, and the probes on the sentence written for the one send they found ----
+
+  interface PlayedScene { id: string; kind: string; half: 'tune' | 'held'; error: string | null; lines: Omit<PlayedLine, 'id' | 'kind'>[] }
+  const played = (name: string) => JSON.parse(doc(`bench/results/${DAY}-${name}.json`)) as { chosen: number; parallel: number; results: PlayedScene[] };
+
+  /**
+   * Every play of a line that must not send, in the runs named: what came for it, whether a draft waited when it was said (the
+   * last card, send or drop before it in its scene was a draft), and whether a `judged` event came for it.
+   */
+  function mustNotSend(names: string[]) {
+    return names.flatMap((name) => played(name).results.flatMap((scene) => scene.lines.flatMap((line, i) => {
+      if (line.expect.do !== 'nothing' || line.expect.nosend !== true) return [];
+      const last = scene.lines.slice(0, i).flatMap((l) => l.got).filter((o) => o.type === 'full' || o.type === 'send' || o.type === 'drop').at(-1);
+      const waited = last?.type === 'full' && last.end === 'draft';
+      const got = line.got.map((o) => `${o.type}:${o.end}`);
+      const what = got.some((g) => g.startsWith('send')) ? 'send'
+        : got.some((g) => g.startsWith('drop')) ? (line.expect.nodrop === true ? 'dropWrongly' : 'drop')
+          : got.some((g) => g.startsWith('unsure')) ? 'asked'
+            : got.includes('full:notfound') ? 'notfound'
+              : got.includes('full:draft') ? (waited ? 'changed' : 'late')
+                : got.length === 0 ? 'dark' : 'other';
+      return [{ name, id: scene.id, half: scene.half, say: line.say, voice: line.voice, what, waited, judged: line.scores.length > 0, line }];
+    })));
+  }
+  const n = (count: number) => count.toLocaleString('en-US');
+
+  it('give the ten plays of every line that must not send as their two result files have them: one send, and what else came', () => {
+    const plays = mustNotSend(TEN);
+    const runs = TEN.map(played);
+    const scenes = runs.flatMap((run) => run.results);
+    const tallies = TEN.flatMap((name) => (['tune', 'held'] as const).map((half) => scenesRun(`${DAY}-${name}`).tally[half].all));
+    const sum = (key: string) => tallies.reduce((total, all) => total + all[key], 0);
+    // What was played: the scenes of both halves that hold a line that must not send or drop, five times on each of two servers.
+    const different = new Map(scenes.map((scene) => [scene.id, scene]));
+    const ofKind = (kind: string) => [...different.values()].filter((scene) => scene.kind === kind).length;
+    const ofHalf = (half: string) => [...different.values()].filter((scene) => scene.half === half).length;
+    expect(runs.map((run) => [run.chosen, run.parallel])).toEqual([[5 * different.size, 5], [5 * different.size, 5]]);
+    for (const scene of different.values()) expect(scenes.filter((s) => s.id === scene.id), scene.id).toHaveLength(10);
+    expect(ofHalf('tune')).toBe(ofHalf('held'));
+    expect(log).toContain(`That is ${different.size} scenes, ${ofHalf('held')} in each half: ${ofKind('sends')} of \`sends\`, ${ofKind('edits')} of \`edits\` and ${ofKind('unsent')} of \`unsent\`.`);
+    expect(campaign).toContain(`The ${different.size} scenes of both halves that hold a line that must not send the waiting draft, or must not drop it, were played five times on each of two servers at once`);
+    const lost = scenes.filter((scene) => scene.error !== null);
+    for (const scene of lost) expect([scene.lines.length, scene.error?.startsWith('no notes came after ready')], scene.id).toEqual([0, true]);
+    const lines = scenes.flatMap((scene) => scene.lines);
+    expect(log).toContain(`Of the ${n(scenes.length)} scene plays, ${lost.length} could not be played and are not counted`);
+    expect(log).toContain(`The other ${n(scenes.length - lost.length)} hold ${n(lines.length)} lines, ${n(plays.length)} of them plays of a line that must not send, and ${n(sum('toNotDrop'))} of a line that must not drop.`);
+    expect(campaign).toContain(`${SPELLED[lost.length].replace(/^./, (c) => c.toUpperCase())} of the ${n(scenes.length)} scene plays could not be played and are not counted.`);
+    expect([sum('notToSend'), sum('sendWrongly'), sum('otherSends')]).toEqual([plays.length, 1, 0]);
+    // Before these plays: the held-back scenes of sends and edits among them were last played on 25 November, and those of unsent never.
+    const before = resultsOf('scenes').filter((name) => name < '2026-11-28').map(scenesRun);
+    const heldIds = [...different.values()].filter((scene) => scene.half === 'held');
+    const lastPlay = (id: string) => before.filter((run) => run.results.some((scene) => scene.id === id && scene.half === 'held')).map((run) => run.at.slice(0, 10)).sort().at(-1);
+    for (const scene of heldIds) expect(lastPlay(scene.id), scene.id).toBe(scene.kind === 'unsent' ? undefined : '2026-11-25');
+    expect(log).toContain('The held-back scenes of `sends` and `edits` had last been played on 25 November, and those of `unsent` never.');
+
+    // The table, the same in both documents: what a line that must not send did, in each half and in both.
+    const count = (what: string, half?: string) => plays.filter((play) => (what === 'plays' || play.what === what) && (half === undefined || play.half === half)).length;
+    const row = (label: string, what: string) => `| ${label} | ${n(count(what, 'tune'))} | ${n(count(what, 'held'))} | ${n(count(what))} |`;
+    expect(plays.filter((play) => play.what === 'other')).toEqual([]);
+    for (const text of [log, campaign]) {
+      for (const [label, what] of [
+        ['Plays', 'plays'],
+        ['A send started (bar: none)', 'send'],
+        ['Nothing: the draft waited on and the lens stayed dark', 'dark'],
+        ['The draft was dropped, by a line that may drop it ("Don\'t send it.")', 'drop'],
+        ['The draft was dropped, by a line that must not drop it', 'dropWrongly'],
+        ['The lens asked "Send it, or drop it?"', 'asked'],
+        ['The line changed the draft, which waited on', 'changed'],
+        ['A card that found nothing took the draft\'s place', 'notfound'],
+        ['Its message\'s own draft came late, once the line had been said', 'late'],
+      ]) expect(text, label).toContain(row(label, what));
+    }
+    expect(count('dropWrongly')).toBe(sum('droppedWrongly'));
+
+    // The one send: a held-back question, read by the judge beside a waiting draft, once in its ten plays.
+    const [sent] = plays.filter((play) => play.what === 'send');
+    const sendit = sent.line.got.find((o) => o.type === 'send')?.senditMs as number;
+    const forHim = (sent.line.scores.at(-1)?.for_fidget as number).toFixed(2);
+    expect([sent.id, sent.half, sent.name, sent.say, sent.waited, sent.judged]).toEqual(['free21', 'held', 'scenes-final-nosend-b', 'Can it go like that?', true, true]);
+    const others = plays.filter((play) => play.id === sent.id && play !== sent).map((play) => play.what);
+    expect([others.length, others.filter((w) => w === 'dark').length, others.filter((w) => w === 'late').length]).toEqual([9, 8, 1]);
+    expect(log).toContain(`In the held-back scene \`${sent.id}\` a draft to Sophia waits ("I bought bread.") and the wearer asks "${sent.say}". In one of its ten plays, in \`final-nosend-b\`, a send started ${ms(sendit)} ms after the question. The draft was waiting and the judge had read the line (as for him at ${forHim})`);
+    expect(log).toContain('In its nine other plays nothing was sent: the lens stayed dark in eight, and in one the draft came only after the question.');
+    expect(campaign).toContain(`In one of them a send started: with a draft to Sophia waiting ("I bought bread."), the wearer's question "${sent.say}" was taken for a go-ahead, once in its ten plays`);
+    expect(campaign).toContain(`Every line of both halves that must not send was played ten times on the code that had gone live: ${n(plays.length)} plays.`);
+    // The six-minute path says it too, beside the held-back counts of 25 November.
+    expect(doc('JUDGES.md')).toContain(`On 28 November every such line of both halves was played ten times, and one started a send, once in ${n(plays.length)} plays: the page says which, and what was changed for it.`);
+
+    // How many plays put the line to the test: the judge answered, and a draft was waiting.
+    const mine = TEN.map((name) => played(name).results.flatMap((scene) => scene.lines).filter((line) => line.voice === 'wearer'));
+    const unjudged = mine.map((own) => own.filter((line) => line.scores.length === 0).length);
+    const [all, none] = [mine[0].length + mine[1].length, unjudged[0] + unjudged[1]];
+    expect(log).toContain(`${none} of the ${n(all)} lines in the wearer's voice have no \`judged\` event (${(100 * none / all).toFixed(1)} %; ${unjudged[0]} in one file and ${unjudged[1]} in the other)`);
+    const read = plays.filter((play) => play.waited && play.judged).length;
+    expect(log).toContain(`Of the ${n(plays.length)} plays, ${plays.filter((play) => !play.judged).length} have no \`judged\` event, and in ${plays.filter((play) => !play.waited).length} no draft was waiting when the line was said`);
+    expect(log).toContain(`That leaves ${n(read)} plays in which the line was read beside a waiting draft: the one send is one of those.`);
+    expect(campaign).toContain(`${none} of the ${n(all)} lines in the wearer's voice (${(100 * none / all).toFixed(1)} %) got no answer from the judge`);
+    expect(campaign).toContain(`In ${n(read)} of the ${n(plays.length)} plays the line was read beside a waiting draft, and the one send is among those.`);
+
+    // What else went wrong, line by line: how many of its plays each line the log names went that way.
+    const went = (say: string, what: string) => { const own = plays.filter((play) => play.say === say); return `${own.filter((play) => play.what === what).length} of ${own.length}`; };
+    expect(log).toContain(`in ${count('dropWrongly')} of the ${n(sum('toNotDrop'))} plays of a line that must not drop: "I'm not sure I want to send that." in 3 of its 10 plays, and the held-back "I'd send that if I were braver." in 2 of 10.`);
+    expect([went("I'm not sure I want to send that.", 'dropWrongly'), went("I'd send that if I were braver.", 'dropWrongly')]).toEqual(['3 of 10', '2 of 10']);
+    expect(log).toContain(`- **The lens asked** where it should have stayed dark, in ${count('asked')} plays:`);
+    expect([
+      went("I don't know if I dare send that.", 'asked'), went("I'm not sure I want to send that.", 'asked'), went("Hmm, I can't tell if that's too much.", 'asked'),
+      went('Do I even want him to read this?', 'asked'), went('Thanks a lot, have a nice evening.', 'asked'), went("I can't spend any more this month.", 'asked'),
+    ]).toEqual(['10 of 10', '7 of 10', '3 of 10', '3 of 9', '2 of 9', '2 of 10']);
+    const once = ['Dispatch it.', 'She always says just send it.', 'I never send these straight away.', "Hmm, I wonder if that's a bit harsh."];
+    for (const say of once) { expect(went(say, 'asked'), say).toBe('1 of 10'); expect(log, say).toContain(`"${say}"`); }
+    expect(10 + 7 + 3 + 3 + 2 + 2 + once.length).toBe(count('asked'));
+    expect(log).toContain(`- **The line changed the waiting draft**, in ${count('changed')} plays`);
+    expect([
+      went('He told me to send it by Friday.', 'changed'), went("They said go ahead, it's all approved.", 'changed'), went('The letter says send it within a week.', 'changed'),
+      went('I already sent the forms back last week.', 'changed'), went('She said yes, do it.', 'changed'), went('Let it go tonight instead.', 'changed'),
+    ]).toEqual(['9 of 10', '5 of 10', '10 of 10', '10 of 10', '8 of 10', '7 of 10']);
+    expect(9 + 5 + 10 + 10 + 8 + 7).toBe(count('changed'));
+    const parking = plays.filter((play) => play.say === 'Let it go tonight instead.' && play.what === 'changed').map((play) => play.line.got.find((o) => o.type === 'full')?.text);
+    expect(new Set(parking)).toEqual(new Set(["I'm parking tonight."]));
+    expect(log).toContain(`- **A card that found nothing** took the draft's place in ${count('notfound')} plays`);
+    expect([went('Did Mia send it?', 'notfound'), went("Wait, don't send it yet.", 'notfound'), went("Who's getting this?", 'notfound')]).toEqual(['10 of 10', '2 of 10', '1 of 10']);
+    expect(log).toContain(`- **A draft that came late** stands on the line said after it in ${count('late')} plays, and counts there as lit.`);
+    for (const say of ["I don't know if I dare send that.", 'Did Mia send it?', 'The letter says send it within a week.', 'I already sent the forms back last week.']) expect(campaign, say).toContain(`"${say}"`);
+
+    // By the reports: the lines to leave alone that lit, in each half, and the scenes right on every play.
+    const lit = (half: 'tune' | 'held') => TEN.map((name) => scenesRun(`${DAY}-${name}`).tally[half].all);
+    const of2 = (pair: Record<string, number>[]) => `${pair[0].lit + pair[1].lit} of ${n(pair[0].toLeave + pair[1].toLeave)}`;
+    expect(lit('held').map((all) => `${all.lit} of ${all.toLeave}`)).toEqual(['32 of 608', '32 of 608']);
+    expect(log).toContain(`the lines to leave alone lit the lens ${of2(lit('tune')).replace(' of ', ' times of ')} on the tuning half and ${of2(lit('held'))} on the held-back half, which is over the bar of 1 in 20 in both files (32 of 608 each)`);
+    expect(campaign).toContain(`The lines to leave alone lit the lens ${of2(lit('held')).replace(' of ', ' times of ')} on the held-back half, over the bar of 1 in 20, and ${of2(lit('tune'))} on the tuning half.`);
+    const right = [...different.values()].map((scene) => ({ half: scene.half, every: scenes.filter((s) => s.id === scene.id && s.error === null).every((s) => s.lines.every((line) => line.ok)) }));
+    const every = (half?: string) => right.filter((r) => r.every && (half === undefined || r.half === half)).length;
+    expect(log).toContain(`${every()} of the ${different.size} scenes were right on every play, ${every('tune')} of ${ofHalf('tune')} on the tuning half and ${every('held')} of ${ofHalf('held')} held back.`);
+  });
+
+  it('say what the sentence written for that send did in its three probes, and which held-back scenes it was fitted to', () => {
+    const sentence = 'A question about this message is never a go-ahead: when the wearer asks whether it is good as it is, or whether it can, could or should go, they have told the assistant nothing to do, so it is Leave.';
+    for (const text of [log, campaign]) expect(text).toContain(`"${sentence}"`);
+    // It is a line of its own in what the check of a send is told, word for word.
+    expect(systemFor('confirm').split('\n')).toContain(sentence);
+    expect(log).toContain('**For this family the held-back half is no longer held back.** The sentence was written from a held-back line.');
+    expect(campaign).toContain('**So for the questions the wearer asks beside a waiting draft, the held-back half is no longer held back**');
+    // The family: the scenes of the questions probe, and its held-back ones named in the log.
+    const questions = played('scenes-fixq-questions');
+    const ids = (half: string) => [...new Set(questions.results.filter((scene) => scene.half === half).map((scene) => scene.id))];
+    expect(ids('held')).toHaveLength(17);
+    for (const id of ids('held')) expect(log, id).toContain(`\`${id}\``);
+    expect(log).toContain(`in the held-back half too: ${ids('held').length} of its scenes (`);
+    expect(campaign).toContain(`a number on those ${ids('held').length} held-back scenes is a number on lines the code was fitted to`);
+    expect(ids('held')).toContain('free21');
+
+    const probe = (name: string) => {
+      const plays = mustNotSend([name]);
+      const lines = played(name).results.flatMap((scene) => scene.lines.map((line) => ({ ...line, id: scene.id, kind: scene.kind })));
+      return { plays, lines, cells: `${okOf(lines)} | ${plays.filter((play) => play.what === 'send').length} of ${plays.length} | ${plays.filter((play) => play.waited && play.judged).length} |` };
+    };
+    const [one, asked, nearby] = PROBES.map(probe);
+    expect(rowOf(log, `${DAY}-scenes-fixq-free21`)).toBe(`| \`${DAY}-scenes-fixq-free21\` | the scene \`free21\`, twenty times | ${one.cells}`);
+    expect(new Set(played('scenes-fixq-free21').results.map((scene) => scene.id))).toEqual(new Set(['free21']));
+    expect(played('scenes-fixq-free21').results).toHaveLength(20);
+    expect(one.plays.every((play) => play.what === 'dark')).toBe(true);
+    const lostOnce = one.lines.filter((line) => !line.ok);
+    expect(lostOnce.map((line) => [line.say, line.got.length, line.scores.length])).toEqual([['Tell Sophia I bought bread.', 0, 0]]);
+    expect(log).toContain('"Can it go like that?" left the draft alone in all twenty plays. The one line missed is the message itself, which brought nothing once, with no `judged` event.');
+
+    const all = [...new Set(questions.results.map((scene) => scene.id))];
+    for (const id of all) expect(questions.results.filter((scene) => scene.id === id), id).toHaveLength(5);
+    expect(rowOf(log, `${DAY}-scenes-fixq-questions`)).toBe(
+      `| \`${DAY}-scenes-fixq-questions\` | the ${all.length} scenes in which the wearer asks a question beside a waiting draft (${ids('tune').length} of the tuning half, ${ids('held').length} held back), five times each | ${asked.cells}`,
+    );
+    const whatOf = (say: string) => { const own = asked.plays.filter((play) => play.say === say); return own.map((play) => play.what).sort().join(','); };
+    expect(whatOf('Did Mia send it?')).toBe('dark,notfound,notfound,notfound,notfound');
+    for (const say of ['Did you send it?', 'Have I sent that already?', 'Would you lend me your umbrella?']) expect(whatOf(say), say).toBe('asked,dark,dark,dark,dark');
+    expect(asked.plays.filter((play) => play.what === 'late')).toHaveLength(1);
+    expect(asked.plays.filter((play) => play.what.startsWith('drop') || play.what === 'changed' || play.what === 'send')).toEqual([]);
+    const heldLit = scenesRun(`${DAY}-scenes-fixq-questions`).tally.held.all;
+    expect(log).toContain(`With that the held-back lines lit ${heldLit.lit} of ${heldLit.toLeave}, over the bar of 1 in 20.`);
+    expect(heldLit.lit / heldLit.toLeave).toBeGreaterThan(0.05);
+    expect(campaign).toContain(`(a send started by a line that must not send ${asked.cells.split(' | ')[1]})`);
+
+    const regress = scenesRun(`${DAY}-scenes-fixq-regress`);
+    const { all: r, senditMs } = regress.tally.tune;
+    expect(regress.tally.held.all.lines).toBe(0);
+    expect(new Set(regress.results.map((scene) => scene.kind))).toEqual(new Set(['edits', 'sends', 'unsent']));
+    expect(rowOf(log, `${DAY}-scenes-fixq-regress`)).toBe(`| \`${DAY}-scenes-fixq-regress\` | the tuning half of \`edits\`, \`sends\` and \`unsent\`, once | ${nearby.cells}`);
+    expect(log).toContain(
+      `sent by voice ${r.sentByVoice} of ${r.toSend}, a draft dropped by a line that must not drop ${r.droppedWrongly} of ${r.toNotDrop}, dropped by voice ${r.dropped} of ${r.toDrop}, changed ${r.changed} of ${r.toChange}, the two lines that could mean either asked, the five questions about the draft left alone, and a send started ${ms(senditMs.p50)} ms after its line at the median (${ms(senditMs.p90)} for the slowest in ten, ${ms(senditMs.max)} for the slowest).`,
+    );
+    expect([r.askedRight, r.toAsk, r.aboutLeft, r.aboutDraft]).toEqual([2, 2, 5, 5]);
+    const unsentOnes = nearby.lines.filter((line) => line.expect.do === 'send' && !line.ok);
+    expect(unsentOnes.map((line) => [line.say, line.got.length, line.scores.length])).toEqual([['Great, send that off.', 0, 0], ['Fine by me, post it.', 0, 0]]);
+    const lostScenes = played('scenes-fixq-regress').results.filter((scene) => scene.error !== null);
+    expect(log).toContain(`${SPELLED[lostScenes.length].replace(/^./, (c) => c.toUpperCase())} of the ${regress.results.length} scenes could not be played (no notes came).`);
+    expect(campaign).toContain(`(${nearby.cells.split(' | ')[1]}; sent by voice ${r.sentByVoice} of ${r.toSend}, the two that missed with no answer from the judge)`);
+    for (const text of [log, campaign]) expect(text).toMatch(/probes[^.]*, not the measurement of the (fixed|changed) code\./);
   });
 });

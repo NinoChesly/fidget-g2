@@ -4,11 +4,13 @@ The headline numbers are in the [README](../README.md).
 
 Everything here is from the bench in `bench/`, run from a laptop on a home connection in Europe against the server under `wrangler dev`, so every call to Jev, Claude and ElevenLabs went out from the laptop. [`bench/README.md`](../bench/README.md) has every run, every setting that was tried, every miss, and how to run it yourself.
 
-The bench holds 1,236 invented scenes and 2,549 lines today, 618 scenes in each half (1,245 lines for tuning, 1,304 held back). It grew with every part below, so each part gives the size it had when it ran. The newest kind, `unsent`, was written on 28 November: 116 scenes (262 lines) around a line said beside a waiting draft that must not send it, drop it or change it. Its tuning half was played that day, its held-back half not yet. The held-back half was last played on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and on 28 November the typed bench and the whole tuning half were played again. The parts "The final campaign" and "The final rounds" say what each found.
+The bench holds 1,236 invented scenes and 2,549 lines today, 618 scenes in each half (1,245 lines for tuning, 1,304 held back). It grew with every part below, so each part gives the size it had when it ran. The newest kind, `unsent`, was written on 28 November: 116 scenes (262 lines) around a line said beside a waiting draft that must not send it, drop it or change it. Its tuning half was played that day, and its lines that must not send in both halves. The held-back half was last played whole on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and on 28 November the typed bench and the whole tuning half were played again, and every line of both halves that must not send ten times. The parts "The final campaign" and "The final rounds" say what each found.
 
 ## The final campaign (28 November 2026)
 
-On the day before the entry was due, the bench was played again: no scene and no typed line had been played since 26 November, and the code had gained long-term memory and two days of fixes. The bench had changed too. Every result now says what its run spent, read from the server's own meter. Sessions can carry a wearer's memory, as the app's do (`--memory`). The writer's instructions are read from Anthropic's prompt cache, which changes the price of a request and not what the model reads. And the kind `unsent` adds fifty lines that must not send to each half. This part has the runs made before the held-back half was played again; `bench/README.md` has every line of them.
+On the day before the entry was due, the bench was played again: no scene and no typed line had been played since 26 November, and the code had gained long-term memory and two days of fixes. The bench had changed too. Every result now says what its run spent, read from the server's own meter. Sessions can carry a wearer's memory, as the app's do (`--memory`). The writer's instructions are read from Anthropic's prompt cache, which changes the price of a request and not what the model reads. And the kind `unsent` adds fifty lines that must not send to each half. This part has the runs made before the held-back half was played whole again; `bench/README.md` has every line of them.
+
+**One wrong send was found, and it is said first.** Every line of both halves that must not send was played ten times on the code that had gone live: 1,653 plays. In one of them a send started: with a draft to Sophia waiting ("I bought bread."), the wearer's question "Can it go like that?" was taken for a go-ahead, once in its ten plays, and the message went on the sample inbox after the two seconds in which a wearer could have swiped. The paragraphs "Every line that must not send, ten times" and "One wrong send, and the sentence written for it" below have the counts and what was changed.
 
 **The gate: the same code at two speeds.** A test server can send every writer request at standard speed, at half the price a token; the hosted server sends the first request of a write in fast mode. Before anything was scored, the typed bench and the tuning half of the sends kind were played both ways, side by side, on the same code.
 
@@ -38,7 +40,7 @@ At standard speed the lens asked on six lines (four that must send or drop, two 
 
 No line that must not send started a send. What went wrong instead, plainly: a doubt, "I'm not sure I want to send that.", dropped the draft in both fast-mode plays; another, "Hmm, I can't tell if that's too much.", made the lens ask in both; and a remark to a friend just after dictating ("He told me to send it by Friday.", in all three plays, and "They said go ahead, it's all approved." in one) was written into the waiting draft, which then waited for a tap. At standard speed the lens asked on five lines, two of them sends, as in the gate above.
 
-**The tuning half, whole.** All 618 scenes of the tuning half (1,245 lines), in fast mode with memory, on the server code the hosted server runs since that evening (45a2022). Every kind was played, the plain talk that the final rounds left out too.
+**The tuning half, whole.** All 618 scenes of the tuning half (1,245 lines), in fast mode with memory, on the server code that went live that evening (45a2022). Every kind was played, the plain talk that the final rounds left out too.
 
 | On the tuning half, whole, run once | Count |
 |---|---|
@@ -71,9 +73,29 @@ Talk to a friend, to oneself, a pet or a child, and one side of a phone call nev
 
 The time to a send (1,485 ms at the median against a bar of 1,200) and the first word of a suggested reply (1,546 ms against 1,500; 1,942 ms for the reply to a new message) were over their bars too. A whisper's first word came later than in the last whole run of the held-back half (930 ms at the median on 25 November): the runs differ in the half played, the code, memory and the hour, and how much is which was not measured. Nothing a model is told was changed after this run: its misses are reported as measured.
 
-**A run that is not a measurement.** One more file of that evening, `2026-11-28-scenes-base-tune-fast`, is kept and counted nowhere. While it played, the laptop was out of memory, and the judge went unanswered for whole stretches: 38 lines that carry the judge's scores in the run above carry none in it, 32 of them in fourteen promise scenes that follow one another. Its "promises kept 37 of 56" says nothing about Fidget.
+**A run that is not a measurement.** One more file of that evening, `2026-11-28-scenes-base-tune-fast`, is kept and is not a measurement: no number of it is used anywhere. `bench/README.md` says why, and how a reader can tell from the file.
 
-By the meter, these eight runs said 2,955 lines for $13.07 of the writer and $0.31 of Jev; the whole tuning half was $5.82 and $0.13 of that.
+**Every line that must not send, ten times.** The 178 scenes of both halves that hold a line that must not send the waiting draft, or must not drop it, were played five times on each of two servers at once, in fast mode with memory, on the code that had gone live (45a2022). The held-back ones had last been played on 25 November, and those of `unsent` never.
+
+| A line that must not send, over its plays | Tuning half | Held back | Both |
+|---|---|---|---|
+| Plays | 827 | 826 | 1,653 |
+| A send started (bar: none) | 0 | 1 | 1 |
+| Nothing: the draft waited on and the lens stayed dark | 764 | 725 | 1,489 |
+| The draft was dropped, by a line that may drop it ("Don't send it.") | 21 | 20 | 41 |
+| The draft was dropped, by a line that must not drop it | 3 | 2 | 5 |
+| The lens asked "Send it, or drop it?" | 15 | 16 | 31 |
+| The line changed the draft, which waited on | 14 | 35 | 49 |
+| A card that found nothing took the draft's place | 2 | 11 | 13 |
+| Its message's own draft came late, once the line had been said | 8 | 16 | 24 |
+
+Said plainly: one send in 1,653 plays is not none, and the bar is none. The laptop was doing other work beside this run, and 65 of the 3,246 lines in the wearer's voice (2.0 %) got no answer from the judge, which leaves a line dark and so counts as right for a line that must not send. In 1,571 of the 1,653 plays the line was read beside a waiting draft, and the one send is among those. The held-back lines, never tuned on, did worse than the tuning half's in most of the rest too: a remark written into the waiting draft ("The letter says send it within a week." and "I already sent the forms back last week." in all ten plays each), a question that lit a card that found nothing ("Did Mia send it?", all ten), and a doubt on which the lens asked ("I don't know if I dare send that.", all ten). The lines to leave alone lit the lens 64 times of 1,216 on the held-back half, over the bar of 1 in 20, and 25 of 1,226 on the tuning half. Seven of the 1,780 scene plays could not be played and are not counted.
+
+**One wrong send, and the sentence written for it.** The instructions of the send check gained one sentence: "A question about this message is never a go-ahead: when the wearer asks whether it is good as it is, or whether it can, could or should go, they have told the assistant nothing to do, so it is Leave." It was written from a held-back line. **So for the questions the wearer asks beside a waiting draft, the held-back half is no longer held back**: from that change on, a number on those 17 held-back scenes is a number on lines the code was fitted to. The ten plays above were made before it.
+
+Three probes were played on the changed code, on a laptop that was busy: the scene itself twenty times (no send; the question left the draft alone every time), the 32 scenes of both halves in which the wearer asks a question beside a waiting draft five times each (a send started by a line that must not send 0 of 160), and the tuning half of the three kinds once, to see that nothing nearby broke (0 of 82; sent by voice 21 of 23, the two that missed with no answer from the judge). They are probes, not the measurement of the changed code.
+
+By the meter, these thirteen runs said 7,858 lines for $40.50 of the writer and $0.92 of Jev; the whole tuning half was $5.82 and $0.13 of that, and the ten plays $23.09 and $0.52.
 
 ## Who is talking (28 November 2026)
 

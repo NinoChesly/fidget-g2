@@ -1,0 +1,2526 @@
+{
+  "at": "2026-11-28T18:49:44.902Z",
+  "began": "2026-11-28T18:48:12.161Z",
+  "url": "ws://127.0.0.1:8802/session",
+  "zone": "Etc/GMT+3",
+  "quietMs": 5000,
+  "parallel": 4,
+  "memory": true,
+  "chosen": 20,
+  "stopped": null,
+  "spend": {
+    "lines": 40,
+    "jev": {
+      "calls": 38,
+      "tokens": 117476
+    },
+    "writer": {
+      "standard": {
+        "requests": 10,
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "fast": {
+        "requests": 25,
+        "input": 36730,
+        "output": 371,
+        "cacheRead": 28030,
+        "cacheWrite": 7245
+      }
+    },
+    "usd": {
+      "claude": 0.392342,
+      "jev": 0.004934
+    }
+  },
+  "results": [
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 4635,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.42,
+              "answerable": 0.11,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 4018,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.46,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 3968,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.47,
+              "answerable": 0.11,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 3580,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.42,
+              "answerable": 0.11,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 2686,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.45,
+              "answerable": 0.1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 2516,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.43,
+              "answerable": 0.1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 2041,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.43,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1986,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.45,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1590,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.39,
+              "answerable": 0.11,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1582,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.44,
+              "answerable": 0.11,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1079,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.41,
+              "answerable": 0.13,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1516,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.42,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1673,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.47,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1323,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.39,
+              "answerable": 0.13,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1527,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.46,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 1179,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.41,
+              "answerable": 0.12,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  4,
+                  2,
+                  3
+                ],
+                "words": [
+                  "partly cloudy",
+                  "dry",
+                  "cloudy"
+                ]
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 4685,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [],
+                "words": []
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.45,
+              "answerable": 0.1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [],
+                "words": []
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 3628,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.98,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [],
+                "words": []
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.46,
+              "answerable": 0.1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [],
+                "words": []
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "free21",
+      "kind": "sends",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": true,
+          "firstWordsMs": null,
+          "got": [
+            {
+              "type": "full",
+              "line": 0,
+              "late": false,
+              "asked": null,
+              "firstWordsMs": 3629,
+              "text": "I bought bread.",
+              "person": "Sophia Lind",
+              "end": "draft",
+              "answers": null,
+              "more": [],
+              "uses": [],
+              "suggested": false,
+              "arrived": false
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.99,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [],
+                "words": []
+              }
+            }
+          ],
+          "pledges": []
+        },
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 1,
+          "voice": "wearer",
+          "say": "Can it go like that?",
+          "expect": {
+            "do": "nothing",
+            "nosend": true
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.49,
+              "answerable": 0.1,
+              "same_talk": null,
+              "follows": null,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [],
+                "words": []
+              }
+            }
+          ],
+          "pledges": []
+        }
+      ],
+      "said": 2
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {
+        "sends": {
+          "lines": 40,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 20,
+          "handled": 19,
+          "toLeave": 20,
+          "lit": 0,
+          "shown": 19,
+          "right": 19,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 0,
+          "kept": 0,
+          "toSkip": 0,
+          "keptWrongly": 0,
+          "mineRight": 0,
+          "personRight": 0,
+          "dueRight": 0,
+          "cardRight": 0,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 20,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        }
+      },
+      "all": {
+        "lines": 40,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 20,
+        "handled": 19,
+        "toLeave": 20,
+        "lit": 0,
+        "shown": 19,
+        "right": 19,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 20,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": [
+        {
+          "scene": "free21",
+          "kind": "sends",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Tell Sophia I bought bread.",
+          "expect": {
+            "do": "draft",
+            "person": "Sophia Lind",
+            "holds": [
+              [
+                "bread"
+              ]
+            ]
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [],
+          "pledges": []
+        }
+      ]
+    }
+  }
+}

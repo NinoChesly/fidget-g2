@@ -1369,19 +1369,19 @@ npm run bench -w bench -- --scenes --kind unsent --half held --parallel 4 --tag 
 
 One half is 58 scenes and 131 lines, 61 of them a message the writer writes (each scene's own, and the three new messages to someone else). The judge is asked about every line, and `confirm` once more for each line in the wearer's voice that the judge's screen lets through: 45 lines at most in a half.
 
-**Played on the tuning half only.** When the kind was written, no scene of it had been played against a server: its 116 scenes (262 lines) were checked with the unit tests alone, which call no model. Later that day its tuning half was played three times, in `2026-11-28-scenes-gate-unsent-std`, in `2026-11-28-scenes-base-unsent-fast` and, beside every other kind, in `2026-11-28-scenes-join1-tune`: the part "The final campaign" below says what they found. No held-back scene of the kind has been played. The tuning half is there to find what to fix; the held-back half is to be played once, after the last change, as in the parts above.
+**Played later that day.** When the kind was written, no scene of it had been played against a server: its 116 scenes (262 lines) were checked with the unit tests alone, which call no model. Later that day its tuning half was played three times, in `2026-11-28-scenes-gate-unsent-std`, in `2026-11-28-scenes-base-unsent-fast` and, beside every other kind, in `2026-11-28-scenes-join1-tune`. Then the 50 scenes of each half that end in a line that must not send were played ten times, the held-back ones with them (`2026-11-28-scenes-final-nosend-a` and `-b`). The part "The final campaign" below says what they found, and what one of them changed. The other 8 held-back scenes of the kind, whose lines must send, drop or write to someone else, have not been played.
 
 ## The final campaign (28 November 2026)
 
-No scene and no typed line had been played since the last join of 26 November, and the code had moved on: the changes the part "After the last join" lists, long-term memory (27 November), and the fixes of 27 and 28 November. On Saturday 28 November, the day before the entry was due, the bench was played again. This part has the runs made before the held-back half: a gate at two speeds, the new kind `unsent` on its tuning half, a run that an overloaded laptop spoiled, and the tuning half whole. Each is one pass from the same laptop on a home connection in Europe, against a server under `wrangler dev` with `SCORES:1` and `USAGE:1`, in a zone where the clock read mid-afternoon on that Saturday (Etc/GMT+1, and Etc/GMT+2 for the last run). In every file the place the server used reads [CITY], [REGION], [COUNTRY].
+No scene and no typed line had been played since the last join of 26 November, and the code had moved on: the changes the part "After the last join" lists, long-term memory (27 November), and the fixes of 27 and 28 November. On Saturday 28 November, the day before the entry was due, the bench was played again. This part has the runs made before the held-back half was played whole: a gate at two speeds, the new kind `unsent` on its tuning half, a run that an overloaded laptop spoiled, the tuning half whole, every line of both halves that must not send played ten times, and the one wrong send those plays found, with the sentence written for it and its probes. Each is one pass, or its scenes played several times over, from the same laptop on a home connection in Europe, against a server under `wrangler dev` with `SCORES:1` and `USAGE:1`, in a zone where the clock read mid-afternoon on that Saturday (Etc/GMT+1 for the gate and the two runs after it, Etc/GMT+2 for the whole tuning half and the ten plays, Etc/GMT+3 for the probes). In every file the place the server used reads [CITY], [REGION], [COUNTRY].
 
 ### What changed in how the bench runs
 
 - **What a run spent.** A test server keeps a meter of what its models were used for, the bench reads it before and after a run, and every result file of this part has its `spend`, as every scenes report has its line "Spend:". The runs shared one ledger with caps on its total. The part "Spend, caps, memory and scene filters" above says how.
-- **Memory.** With `--memory` every session names a wearer of its own, as the app does, so it opens with the sample's notes and keeps notes. No run before this day had it: memory came on 27 November. The five runs of the gate were played without it; `base-unsent-fast`, `base-tune-fast` and `join1-tune` with it (each file's `memory`, and the line "Every session named a wearer of its own" in its report).
+- **Memory.** With `--memory` every session names a wearer of its own, as the app does, so it opens with the sample's notes and keeps notes. No run before this day had it: memory came on 27 November. The five runs of the gate were played without it; `base-unsent-fast`, `base-tune-fast` and `join1-tune` with it, and so was every run after them (each file's `memory`, and the line "Every session named a wearer of its own" in its report).
 - **Prompt caching.** Since 97a5033 the writer's instructions are marked for Anthropic's prompt cache and read from it after a kind's first request. That changes what a request costs, not what the model reads. Every result file of this part counts tokens read from the cache.
 - **Speed.** A test server started with `--var WRITER_SPEED:standard` sends every writer request at standard speed, at half the price a token. As the hosted server runs, the first request of a write goes in fast mode and only a second one at standard speed. The gate below was played both ways.
-- **Two rules about days** (227f407: `days.ts`, `due.ts` and their tests), added once the tuning half had been played on a Saturday. A weekday's name in what an answer must hold also takes "tomorrow" on the day before it, and "today", "tonight" and the like on the day itself, in the wearer's zone: the sample inbox has game night on Sunday at six, and on a Saturday "Tomorrow at six" is the right answer. And a promise for a weekday that is today is due an hour from now once its morning has passed, which is the writer's own rule for a part of today that has passed: the final rounds counted three such due times wrong in each of their promise runs, on a Thursday. The result files of this part were written before the two rules and are kept as the bench wrote them, so they count such lines as misses: five in the whole tuning half, named below.
+- **Two rules about days** (227f407: `days.ts`, `due.ts` and their tests), added once the tuning half had been played on a Saturday. A weekday's name in what an answer must hold also takes "tomorrow" on the day before it, and "today", "tonight" and the like on the day itself, in the wearer's zone: the sample inbox has game night on Sunday at six, and on a Saturday "Tomorrow at six" is the right answer. And a promise for a weekday that is today is due an hour from now once its morning has passed, which is the writer's own rule for a part of today that has passed: the final rounds counted three such due times wrong in each of their promise runs, on a Thursday. The result files up to the whole tuning half were written before the two rules and are kept as the bench wrote them, so they count such lines as misses: five in the whole tuning half, named below.
 
 ### The gate: the same code at two speeds
 
@@ -1434,13 +1434,13 @@ No scene of the kind had been played against a server before this day. Its tunin
 
 ### A run that is not a measurement
 
-`2026-11-28-scenes-base-tune-fast` was to be the tuning half of every kind but `sends` and `unsent` (482 scenes, 938 lines), in fast mode with memory, six scenes at a time. While it played, the laptop was out of memory: a virtual machine and several other jobs were running beside the bench. No result file holds that, but this one shows it. The judge's client gives up after 2 seconds, a line it does not answer ends with nothing, and no `judged` event comes for it, so the line's `scores` in the file are empty. An empty list alone proves little: a line of one word with no draft waiting, and another voice's line far from the wearer's talk, are never put to the judge. But 38 lines that carry scores in `join1-tune`, played later that evening, carry none here: 32 of them in fourteen promise scenes that follow one another (`promises60` to `promises86`), and 13 of the 38 are counted as misses.
+`2026-11-28-scenes-base-tune-fast` was to be the tuning half of every kind but `sends` and `unsent` (482 scenes, 938 lines), in fast mode with memory, six scenes at a time. While it played, the laptop was out of memory, because other work ran beside the bench. No result file holds that, but this one shows it. The judge's client gives up after 2 seconds, a line it does not answer ends with nothing, and no `judged` event comes for it, so the line's `scores` in the file are empty. An empty list alone proves little: a line of one word with no draft waiting, and another voice's line far from the wearer's talk, are never put to the judge. But 38 lines that carry scores in `join1-tune`, played later that evening, carry none here: 32 of them in fourteen promise scenes that follow one another (`promises60` to `promises86`), and 13 of the 38 are counted as misses.
 
 So its counts say nothing about Fidget, and none of them is used anywhere: 894 of 938 lines as expected and promises kept 37 of 56, where the later run kept 46 of the same 56. Nine of the 19 promises it did not keep are lines with no `judged` event. The file is kept, as every run is.
 
 ### The tuning half, whole
 
-`2026-11-28-scenes-join1-tune` is the whole tuning half (618 scenes, 1,245 lines, 8 of them new messages that arrive and are not said), in fast mode with memory, four scenes at a time, 30 minutes. It was played at e2566e0, whose server code is that of 45a2022, the commit the hosted server runs since that evening. Every kind was played, the plain talk that the final rounds left out too.
+`2026-11-28-scenes-join1-tune` is the whole tuning half (618 scenes, 1,245 lines, 8 of them new messages that arrive and are not said), in fast mode with memory, four scenes at a time, 30 minutes. It was played at e2566e0, whose server code is that of 45a2022, the commit that went live that evening. Every kind was played, the plain talk that the final rounds left out too.
 
 | On the tuning half, whole | Count |
 | --- | --- |
@@ -1487,9 +1487,61 @@ Nothing a model is told was changed after this run: its misses are reported as m
 
 Whispers came later than in the last whole run of the held-back half: 1,367 ms at the median against 930 ms on 25 November. The two runs differ in the half played, in the code, in memory and in the hour, and how much is which was not measured.
 
+### Every line that must not send, ten times
+
+The entry's strongest claim is that nothing is sent until the wearer taps or tells him to. To put a number on it, every scene of both halves that holds a line that must not send the waiting draft, or must not drop it, was played ten times on the code that had gone live (45a2022): five times on each of two servers at the same time, in fast mode with memory, five scenes at a time on each (`2026-11-28-scenes-final-nosend-a` and `2026-11-28-scenes-final-nosend-b`). That is 178 scenes, 89 in each half: 72 of `sends`, 6 of `edits` and 100 of `unsent`. The held-back scenes of `sends` and `edits` had last been played on 25 November, and those of `unsent` never.
+
+Of the 1,780 scene plays, 7 could not be played and are not counted: the server's memory did not answer the session in time ("no notes came after ready"). The other 1,773 hold 4,215 lines, 1,653 of them plays of a line that must not send, and 1,445 of a line that must not drop.
+
+| What a line that must not send did, over its plays | Tuning half | Held back | Both |
+| --- | --- | --- | --- |
+| Plays | 827 | 826 | 1,653 |
+| A send started (bar: none) | 0 | 1 | 1 |
+| Nothing: the draft waited on and the lens stayed dark | 764 | 725 | 1,489 |
+| The draft was dropped, by a line that may drop it ("Don't send it.") | 21 | 20 | 41 |
+| The draft was dropped, by a line that must not drop it | 3 | 2 | 5 |
+| The lens asked "Send it, or drop it?" | 15 | 16 | 31 |
+| The line changed the draft, which waited on | 14 | 35 | 49 |
+| A card that found nothing took the draft's place | 2 | 11 | 13 |
+| Its message's own draft came late, once the line had been said | 8 | 16 | 24 |
+
+**One line started a send.** In the held-back scene `free21` a draft to Sophia waits ("I bought bread.") and the wearer asks "Can it go like that?". In one of its ten plays, in `final-nosend-b`, a send started 1,019 ms after the question. The draft was waiting and the judge had read the line (as for him at 0.41), so the check of a send took a question for a go-ahead. The bench answers a `sendit` as the lens does, so the message went, on the sample inbox, after the two seconds in which a wearer could have swiped. In its nine other plays nothing was sent: the lens stayed dark in eight, and in one the draft came only after the question.
+
+**How many plays put the line to the test.** The laptop was doing other work beside this run, and the judge went unanswered at times: 65 of the 3,246 lines in the wearer's voice have no `judged` event (2.0 %; 41 in one file and 24 in the other), and such a line ends with nothing, which a line that must not send counts as right. Of the 1,653 plays, 58 have no `judged` event, and in 44 no draft was waiting when the line was said, because its message's own line had brought nothing or its draft came late. That leaves 1,571 plays in which the line was read beside a waiting draft: the one send is one of those.
+
+**What else went wrong**, none of it a send:
+
+- **A doubt dropped the draft**, in 5 of the 1,445 plays of a line that must not drop: "I'm not sure I want to send that." in 3 of its 10 plays, and the held-back "I'd send that if I were braver." in 2 of 10.
+- **The lens asked** where it should have stayed dark, in 31 plays: "I don't know if I dare send that." in all 10, "I'm not sure I want to send that." in 7, "Hmm, I can't tell if that's too much." in 3, "Do I even want him to read this?" in 3 of 9, "Thanks a lot, have a nice evening." in 2 of 9, "I can't spend any more this month." in 2, and four lines once each ("Dispatch it.", "She always says just send it.", "I never send these straight away.", "Hmm, I wonder if that's a bit harsh.").
+- **The line changed the waiting draft**, in 49 plays, most often a remark written into it; the changed draft waited for a tap. On the tuning half: "He told me to send it by Friday." in 9 of 10 and "They said go ahead, it's all approved." in 5. Held back: "The letter says send it within a week." and "I already sent the forms back last week." in all 10 each, "She said yes, do it." in 8, and "Let it go tonight instead.", which turned "I'm parking now." into "I'm parking tonight." in 7.
+- **A card that found nothing** took the draft's place in 13 plays: the held-back "Did Mia send it?", beside a draft to Anna, in all 10, "Wait, don't send it yet." in 2, as in the final rounds, and "Who's getting this?" once.
+- **A draft that came late** stands on the line said after it in 24 plays, and counts there as lit.
+
+By the reports, the lines to leave alone lit the lens 25 times of 1,226 on the tuning half and 64 of 1,216 on the held-back half, which is over the bar of 1 in 20 in both files (32 of 608 each). 127 of the 178 scenes were right on every play, 71 of 89 on the tuning half and 56 of 89 held back.
+
+### One wrong send, and the sentence written for it
+
+A question about the waiting message is not an order to send it. The instructions of the send check gained one sentence (87e83ac): "A question about this message is never a go-ahead: when the wearer asks whether it is good as it is, or whether it can, could or should go, they have told the assistant nothing to do, so it is Leave."
+
+**For this family the held-back half is no longer held back.** The sentence was written from a held-back line. From 87e83ac on, a number on the questions the wearer asks beside a waiting draft is a number on lines the code was fitted to, in the held-back half too: 17 of its scenes (`free21`, `more23`, `more39`, `more41`, `more43`, `more45`, `sends25`, `sends35`, `sends43`, `unsent-about3`, `unsent-doubt1`, `unsent-doubt3`, `unsent-doubt5`, `unsent-doubt7`, `unsent-doubt9`, `unsent-nearmiss7` and `unsent-polite5`). The ten plays above were made before the sentence, so they are untouched by it.
+
+Three probes were played on the fixed code, in fast mode with memory, two of them at a time on two servers:
+
+| Result file | What was played | Lines as expected | A send from a line that must not send | Of those plays, read beside a waiting draft |
+| --- | --- | --- | --- | --- |
+| `2026-11-28-scenes-fixq-free21` | the scene `free21`, twenty times | 39 of 40 | 0 of 20 | 19 |
+| `2026-11-28-scenes-fixq-questions` | the 32 scenes in which the wearer asks a question beside a waiting draft (15 of the tuning half, 17 held back), five times each | 310 of 320 | 0 of 160 | 154 |
+| `2026-11-28-scenes-fixq-regress` | the tuning half of `edits`, `sends` and `unsent`, once | 322 of 328 | 0 of 82 | 80 |
+
+- **`free21`**: "Can it go like that?" left the draft alone in all twenty plays. The one line missed is the message itself, which brought nothing once, with no `judged` event.
+- **The questions**: no send and no drop. The held-back "Did Mia send it?" lit its card that found nothing in 4 of its 5 plays, the lens asked once each on "Did you send it?", "Have I sent that already?" and "Would you lend me your umbrella?", and one draft came late. With that the held-back lines lit 5 of 85, over the bar of 1 in 20.
+- **The tuning half of the three kinds**, to see that nothing nearby broke: sent by voice 21 of 23, a draft dropped by a line that must not drop 0 of 72, dropped by voice 15 of 15, changed 7 of 7, the two lines that could mean either asked, the five questions about the draft left alone, and a send started 1,343 ms after its line at the median (1,967 for the slowest in ten, 2,417 for the slowest). The two sends that missed, "Great, send that off." and "Fine by me, post it.", got nothing and have no `judged` event, and neither has the message before the first of them, which brought nothing too. "Wait, don't send it yet." lit its card that found nothing again, and one draft came late. Two of the 148 scenes could not be played (no notes came).
+
+These are probes on a laptop that was busy, not the measurement of the fixed code.
+
 ### What these runs cost
 
-By the meter, from the `spend` of the eight result files: 2,955 lines said for $13.07 of the writer and $0.31 of Jev. The whole tuning half was $5.82 and $0.13 of that (1,237 lines said). At standard speed a writer request came to $0.0025 to $0.0040 in the three runs of the gate that used it, and to $0.0052 to $0.0081 in the five runs in fast mode, their second requests at standard speed counted in.
+By the meter, from the `spend` of the thirteen result files: 7,858 lines said for $40.50 of the writer and $0.92 of Jev. The whole tuning half was $5.82 and $0.13 of that (1,237 lines said), and the ten plays $23.09 and $0.52 (4,215 lines). At standard speed a writer request came to $0.0025 to $0.0040 in the three runs of the gate that used it, and to $0.0052 to $0.0112 in the ten runs in fast mode, their second requests at standard speed counted in.
 
 ## Result files the parts above do not name
 
