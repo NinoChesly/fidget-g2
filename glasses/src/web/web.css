@@ -264,6 +264,35 @@ body {
   color: var(--w-on-stage);
 }
 
+/* What a script plays, under the lens: the day, then the newest lines, each with whose voice it is. */
+.w-captions {
+  margin: 14px 0 0;
+  min-height: 64px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.w-captions p {
+  margin: 0;
+}
+
+.w-when {
+  color: var(--w-stage-quiet);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.w-said {
+  color: var(--w-on-stage);
+}
+
+.w-who {
+  color: var(--w-stage-quiet);
+}
+
 .w-keys {
   color: var(--w-stage-quiet);
 }

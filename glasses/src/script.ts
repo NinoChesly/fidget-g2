@@ -10,7 +10,9 @@ import type { Arrive, Card, Input, TrailEntry, Used } from './types';
 
 export type Step =
   | { say: string; heard?: true; who?: 'self' | 'other' }   // a typed line; heard: as if heard in that voice, the wearer's or another's
-  | { speak: string; who?: 'self' | 'other' } | { until: Card['k']; ms?: number } | { rest: number } | { show: Card }   // until: fails after 30 s, or after ms; speak: a recording, in the wearer's voice or with who another's
+  // until: fails after 30 s, or after ms; speak: a recording, in the wearer's voice or with who another's; says: its words and whose
+  // voice it is, for a host that shows what a script plays
+  | { speak: string; who?: 'self' | 'other'; says?: Said } | { until: Card['k']; ms?: number } | { rest: number } | { show: Card }
   | { dark: number }                                                       // the lens stays dark this long, or the script fails
   | { tap: true } | { swipe: true } | { up: true } | { hold: boolean }   // input as the script; a swipe is a swipe down
   | { menu: number }                                                       // a menu item chosen, by its id
@@ -18,7 +20,15 @@ export type Step =
   | { step: string }                                                       // the tour has reached this step, on the lens (G1 to G14, off) or on the phone (P0 to P5)
   | { phone: 'act' | 'second' | 'end' }                                    // a button of the tour's phone screens: the yellow one, the text one under it, Skip or End tour
   | { later: number }                                                      // the clock moves on this many ms, as if that time had passed (play it on a dark lens)
-  | { travel: { day: Weekday; time: string } };                            // the clock, the server's too, moves on to the next such day and time in the wearer's zone
+  | { travel: { day: Weekday; time: string } }                             // the clock, the server's too, moves on to the next such day and time in the wearer's zone
+  // The lens stays dark until he has learned this from the talk, or the script fails (after 45 s, or after ms): knows, a voice by
+  // this name; noted, this many notes kept.
+  | { knows: string; ms?: number } | { noted: number; ms?: number };
+
+/** A recording's words, and whose voice it is as someone watching can tell (never a name nobody said yet). */
+export interface Said { who: string; words: string }
+/** What a script says of what it plays, for a host that shows it: the day and time it moved the clock to, or a recording's words. */
+export type Caption = { when: string } | Said;
 
 /** What a script drives: the controller, the stage's settled() and the ears. */
 export interface ScriptHost {
@@ -30,6 +40,9 @@ export interface ScriptHost {
   settled(): boolean;
   speak(id: string, who?: 'self' | 'other'): Promise<void>;   // a fixture from bench/fixtures, played to the ears in the wearer's voice, or with who another's
   travel?(ms: number): void;           // the clock moves on, the server's too; only a script with a session can
+  caption?(c: Caption): void;          // what the script plays now, where the host can show it (the browser demo, under the lens)
+  voices?(): string[];                 // the names of the voices he knows, as the phone page has them
+  notes?(): number;                    // how many notes he keeps, as the phone page has them
   tour?(): { lens: string; phone: string | null };   // where the tour is; only a script with a tour can wait for its steps
   press?(button: 'act' | 'second' | 'end'): void;   // a button of the tour's phone screens, pressed
   later?(ms: number): void;            // the clock moves on; only a script with a controller can
@@ -73,6 +86,7 @@ export function untilNext(now: number, zone: string, day: Weekday, time: string)
 }
 
 export const UNTIL_MS = 30_000;        // an until that has not come by then fails the script
+export const LEARNED_MS = 45_000;      // what he learns from the talk (a voice's name, a note) that has not come by then fails the script
 export const GAP_MS = 2000;            // the lens is dark this long before each script
 const DARK_MS = 90_000;                // the longest wait for the lens to go dark between scripts
 const POLL_MS = 50;
@@ -138,19 +152,21 @@ const remembers: Step[] = [
 // voice, with no name said, tells his birthday, and the note keeps that Leo said it; two days later the wearer asks, and the answer
 // says whose words it was. Three recorded voices: the wearer, Leo, and one more at the table. Nothing lights until the question,
 // which the wearer asks with no name and no hold: nobody else has spoken for two days.
-// The run gets an id of its own, kept nowhere, with the voices he knows on and no sample notes. Each part rests long enough for its
-// notes to be written before the clock moves on.
-const NOTED_MS = 32_000;
+// The run gets an id of its own, kept nowhere, with the voices he knows on and no sample notes. When the clock moves on, the server
+// notes what was said until then at the time it was said: so each day's talk is noted as the next day begins, and the script waits,
+// the lens dark, until he knows Leo's voice before Wednesday's line, and until the note is kept before the question. A host that
+// shows what a script plays is given each line's words, and whose voice it is as someone at the table could tell.
+const HEARD_MS = 4000;   // after a day's last line: its turn is over and its voice told, before the clock moves on
 const knows: Step[] = [
   { travel: { day: 'Monday', time: '19:05' } }, { rest: 2000 },
-  { speak: 'knows-come-in' }, { dark: 1500 },
-  { speak: 'knows-leo-hi', who: 'other' }, { dark: 1500 },
-  { speak: 'knows-table-smells', who: 'other' }, { dark: 1500 },
-  { speak: 'knows-lasagne' }, { dark: NOTED_MS },
-  { travel: { day: 'Wednesday', time: '19:20' } }, { rest: 2000 },
-  { speak: 'knows-leo-birthday', who: 'other' }, { dark: NOTED_MS },
-  { travel: { day: 'Friday', time: '12:30' } }, { rest: 2000 },
-  { speak: 'knows-when' }, { until: 'answer' }, { rest: 6000 },
+  { speak: 'knows-come-in', says: { who: 'You', words: "Come in, come in, dinner's almost ready." } }, { dark: 1500 },
+  { speak: 'knows-leo-hi', who: 'other', says: { who: 'A new voice', words: "Hi, I'm Leo. It's so nice to finally meet you." } }, { dark: 1500 },
+  { speak: 'knows-table-smells', who: 'other', says: { who: 'Another new voice', words: 'This smells amazing, what are we having?' } }, { dark: 1500 },
+  { speak: 'knows-lasagne', says: { who: 'You', words: "Lasagne, it's my mum's recipe." } }, { dark: HEARD_MS },
+  { travel: { day: 'Wednesday', time: '19:20' } }, { knows: 'Leo' }, { dark: 1500 },
+  { speak: 'knows-leo-birthday', who: 'other', says: { who: 'The voice from Monday', words: "Don't forget, my birthday's the fourteenth of December." } }, { dark: HEARD_MS },
+  { travel: { day: 'Friday', time: '12:30' } }, { noted: 1 }, { dark: 1500 },
+  { speak: 'knows-when', says: { who: 'You', words: "When's Leo's birthday again?" } }, { until: 'answer' }, { rest: 6000 },
 ];
 
 const voices: Step[] = [
@@ -770,6 +786,15 @@ function staysDark(clock: Clock, c: ScriptHost, ms: number): Promise<boolean> {
   return waitFor(clock, () => c.card().k !== 'dark', ms).then((lit) => !lit);
 }
 
+/** Resolves true once `ok` holds while the lens stayed dark; false at the first moment the lens is not dark, or when `ms` is over. */
+function darkUntil(clock: Clock, c: ScriptHost, ok: () => boolean, ms: number): Promise<boolean> {
+  let lit = false;
+  return waitFor(clock, () => {
+    lit = c.card().k !== 'dark';
+    return lit || ok();
+  }, ms).then((done) => done && !lit);
+}
+
 /** The input a step gives as the script, or null for a step that is not input. */
 function inputOf(step: Step): Input | null {
   if ('tap' in step) return { t: 'tap' };
@@ -808,6 +833,7 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
       ok = await staysDark(clock, c, step.dark);
     } else if ('speak' in step) {
       before = c.card();
+      if (step.says !== undefined) c.caption?.(step.says);
       ok = await c.speak(step.speak, step.who).then(() => true, () => false);
     } else if ('until' in step) {
       const mark = before;
@@ -833,7 +859,18 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
       else c.later(step.later);
     } else if ('travel' in step) {
       if (c.travel === undefined || zone === undefined) ok = false;
-      else c.travel(untilNext(clock.now(), zone, step.travel.day, step.travel.time));
+      else {
+        c.travel(untilNext(clock.now(), zone, step.travel.day, step.travel.time));
+        c.caption?.({ when: `${step.travel.day}, ${step.travel.time}` });
+      }
+    } else if ('knows' in step) {
+      const voices = c.voices;
+      if (voices === undefined) ok = false;
+      else ok = await darkUntil(clock, c, () => voices().includes(step.knows), step.ms ?? LEARNED_MS);
+    } else if ('noted' in step) {
+      const notes = c.notes;
+      if (notes === undefined) ok = false;
+      else ok = await darkUntil(clock, c, () => notes() >= step.noted, step.ms ?? LEARNED_MS);
     } else if ('rest' in step) {
       await pause(clock, step.rest);
     }

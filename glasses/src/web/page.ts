@@ -4,6 +4,7 @@
 
 import squirrel from '../tour-art/fidget.svg';
 import type { StatusNote, TryNote } from '../phone';
+import type { Caption } from '../script';
 import type { MicState } from './mic';
 
 export const COPY = {
@@ -62,7 +63,10 @@ export interface DemoPage {
   phone: HTMLElement;      // the phone page goes in here
   tour: HTMLElement;       // the tour's phone screens go in here
   mic(state: MicState): void;
+  caption(c: Caption): void;   // what a script plays now: the day, and the newest lines with whose voice each is
 }
+
+const CAPTION_LINES = 2;   // the newest lines of a day shown under the lens
 
 type Attrs = Record<string, string>;
 
@@ -102,7 +106,10 @@ export function mountDemo(root: HTMLElement): DemoPage {
   note.hidden = true;
   const gestures = el('div', { class: 'w-gestures', role: 'group', 'aria-label': 'Gestures' }, tap, up, down, hold);
   const controls = el('div', { class: 'w-controls' }, gestures, el('div', { class: 'w-talk-row' }, talk), note, el('p', { class: 'w-keys' }, COPY.keys));
-  const stage = el('section', { class: 'w-stage', 'aria-label': 'Glasses' }, el('div', { class: 'w-stick' }, el('p', { class: 'w-label' }, COPY.onLens), lens, controls));
+  // What a script plays, since nobody hears its recordings here: hidden until one says something.
+  const captions = el('div', { class: 'w-captions', 'aria-live': 'polite' });
+  captions.hidden = true;
+  const stage = el('section', { class: 'w-stage', 'aria-label': 'Glasses' }, el('div', { class: 'w-stick' }, el('p', { class: 'w-label' }, COPY.onLens), lens, captions, controls));
 
   const phone = el('div', { class: 'w-phone' });
   const tour = el('div', { class: 'w-tour' });
@@ -112,6 +119,16 @@ export function mountDemo(root: HTMLElement): DemoPage {
   const text = talk.querySelector('.w-talk-text') as HTMLElement;
   return {
     lensSlot, lens, tap, up, down, hold, talk, phone, tour,
+    caption(c) {
+      captions.hidden = false;
+      if ('when' in c) {
+        captions.replaceChildren(el('p', { class: 'w-when' }, c.when));
+        return;
+      }
+      captions.append(el('p', { class: 'w-said' }, el('span', { class: 'w-who' }, `${c.who}: `), `"${c.words}"`));
+      const said = captions.querySelectorAll('.w-said');
+      for (let i = 0; i < said.length - CAPTION_LINES; i += 1) said[i].remove();
+    },
     mic(state) {
       const on = state === 'on';
       talk.setAttribute('aria-pressed', String(on));

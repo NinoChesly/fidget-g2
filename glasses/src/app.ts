@@ -15,14 +15,14 @@ import { createMirror, mirroring } from './mirror';
 import { mountPhone, type StatusNote, type TryNote } from './phone';
 import { chatOnLens, createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
-import { ARRIVALS, GALLERY_PARTS, pcmOf, playScripts, runScript, SCRIPTS, speak, type ScriptHost, type ScriptsHost } from './script';
+import { ARRIVALS, GALLERY_PARTS, pcmOf, playScripts, runScript, SCRIPTS, speak, type Caption, type ScriptHost, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
 import { playSplash } from './splash';
 import { catchUp } from './stall';
 import { createStage } from './stage';
 import { createTour, sayBoxes, type Tour } from './tour';
 import { createVoice, type Voice } from './voice';
-import { createMemory, type Memory } from './memory';
+import { createMemory, type Memory, type MemoryView } from './memory';
 import { createLensCard } from './tour-lens';
 import { mountTourPhone } from './tour-phone';
 import { MENU, type Bridge, type Card } from './types';
@@ -138,6 +138,7 @@ export interface AppHost {
   tryNote?: TryNote;           // the line under "Try it", where the host words it its own way
   statusNote?: StatusNote;     // the status on Fidget's card, where the host words it its own way
   voiceNote?: string;          // the line under "Teach him my voice", where the host words it its own way
+  caption?: (c: Caption) => void;   // what a script plays now, where the host can show it; nowhere on the glasses' own phone page
 }
 
 /** Starts the app, or the gallery when the address asks for it; a failure is logged. */
@@ -349,13 +350,17 @@ async function run(app: AppHost): Promise<void> {
     told: (pcm) => void session?.send(pcm === null ? { t: 'clip' } : { t: 'clip', pcm }),
   });
   voice = taught;
+  let remembered: MemoryView | null = null;   // what the phone page was last told of his notes and the voices he knows
   const notes = createMemory({
     store: { get: bridge.get, set: bridge.set },
     keeps: !scripted,
     fresh: names.includes('remembers') || names.includes('knows'),
     ...(names.includes('knows') ? { blank: true as const } : {}),
     send: (msg) => session?.send(msg) ?? false,
-    show: (view) => phone.memory(view),
+    show: (view) => {
+      remembered = view;
+      phone.memory(view);
+    },
     ...(bridge.user ? { account: () => bridge.user!() } : {}),
   });
   memory = notes;
@@ -419,6 +424,9 @@ async function run(app: AppHost): Promise<void> {
       clock.shift(ms);
       session?.send({ t: 'clock', ms });
     },
+    ...(app.caption ? { caption: app.caption } : {}),
+    voices: () => remembered?.voices?.known.map((k) => k.name) ?? [],
+    notes: () => remembered?.notes?.length ?? 0,
     pick: ctl.setPicked,
     later: (ms) => clock.shift(ms),   // a scene of promises moves the clock on to when they are due
     ready: () => ready,
