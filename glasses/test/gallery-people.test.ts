@@ -77,7 +77,7 @@ describe('the people of the gallery', () => {
       expect(NAMES.has(person.name), person.name).toBe(true);
       expect(card.heard).toBe(`What did ${first} say about Friday?`);
       const s = screenFor(card, AT);
-      expect([s.right.text, s.under.text, s.step.text]).toEqual([LABELS[i], `└  ${first}, on ${LABELS[i]}`, `└  looking in ${LABELS[i]}…`]);
+      expect([s.right.text, s.under.text, s.step.text]).toEqual([LABELS[i], `└  ${first}, on ${LABELS[i]}`, '└  reading the chat…']);
     }
   });
 });

@@ -190,8 +190,15 @@ describe('a catch shows its progress in the under and step lines', () => {
     expect(catchAt(mias, null).under.text).toBe('└  Mia Korhonen, on Telegram');
   });
 
+  it('names the network twice, never three times: on the title row and under the words, and not in the line that says he reads', () => {
+    const s = catchAt(mia, 'reading');
+    const all = [s.title.text, s.right.text, s.words.text, s.under.text, s.step.text].join('\n');
+    expect(all.match(/Telegram/gu)).toHaveLength(2);
+    expect(s.step.text).not.toContain('Telegram');
+  });
+
   it.each([
-    ['reading', '└  looking in Telegram…'],
+    ['reading', '└  reading the chat…'],
     ['further', '└  looking further back…'],
     ['writing', '└  writing it…'],
   ] as const)('%s', (step, text) => {

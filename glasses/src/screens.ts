@@ -182,7 +182,8 @@ function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
   } else {
     under = line(`${CORNER}${calledBy(p)}, on ${networkName(p.network)}`, 1);
     if (card.step === 'looking') step = line(lookingIn(card.looking ?? ''), 2);
-    else if (card.step === 'reading') step = line(`${CORNER}looking in ${networkName(p.network)}…`, 2);
+    // The title's row and the line above already name the network: this line says only what he does there.
+    else if (card.step === 'reading') step = line(`${CORNER}reading the chat…`, 2);
     else if (card.step === 'further') step = line(`${CORNER}looking further back…`, 2);
     else if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
   }
