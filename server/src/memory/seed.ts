@@ -6,10 +6,11 @@
 import { embed, type AiLike } from './notes';
 import type { NoteStore } from './store';
 
-export interface SeedNote { days: number; time: string; about: string | null; mine: boolean; text: string }
+/** by: whose voice it was heard in, by their first name, for the line under an answer that comes from it. */
+export interface SeedNote { days: number; time: string; about: string | null; mine: boolean; text: string; by?: string }
 
 export const SEED: readonly SeedNote[] = [
-  { days: 2, time: '19:20', about: 'Leo Salminen', mine: false, text: "Leo's birthday is on 14 December." },
+  { days: 2, time: '19:20', about: 'Leo Salminen', mine: false, text: "Leo's birthday is on 14 December.", by: 'Leo' },
   { days: 2, time: '19:21', about: null, mine: true, text: 'You plan to get Leo a board game.' },
   { days: 1, time: '12:40', about: 'Anna Virtanen', mine: false, text: 'Anna is allergic to nuts.' },
   { days: 3, time: '18:05', about: 'Sophia Lind', mine: false, text: 'Sophia is moving to Tampere in January.' },
@@ -46,6 +47,6 @@ export async function seedNotes(store: NoteStore, ai: AiLike, now: number, zone:
   if (store.held) return false;
   const vecs = await embed(ai, SEED.map((s) => s.text));
   if (vecs.length !== SEED.length || store.held) return false;
-  SEED.forEach((s, i) => store.add({ id: newId(), at: seededAt(s.days, s.time, now, zone), about: s.about, mine: s.mine, text: s.text, vec: vecs[i] }));
+  SEED.forEach((s, i) => store.add({ id: newId(), at: seededAt(s.days, s.time, now, zone), about: s.about, mine: s.mine, text: s.text, vec: vecs[i], ...(s.by ? { by: s.by } : {}) }));
   return true;
 }
