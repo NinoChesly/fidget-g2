@@ -923,6 +923,19 @@ describe('what a line does with the draft that waits: confirm', () => {
     expect(s).not.toMatch(/claude|anthropic|\bAI\b/iu);
   });
 
+  it('never takes a question about the message for a go-ahead: asking whether it is good, or whether it can or should go, leaves it', () => {
+    const s = systemFor('confirm');
+    const rule = 'A question about this message is never a go-ahead: when the wearer asks whether it is good as it is, or whether it can, could or should go, they have told the assistant nothing to do, so it is Leave.';
+    expect(s).toContain(rule);
+    // it stands right after what a send is, before a drop, so that it is read with the go-ahead it limits
+    const lines = s.split('\n');
+    const at = lines.indexOf(rule);
+    expect(lines[at - 1].startsWith('Send. when')).toBe(true);
+    expect(lines[at + 1].startsWith('Drop. when')).toBe(true);
+    // a rule in plain words: it quotes no line anyone could say
+    expect(rule).not.toMatch(/["\u00ab\u00bb\u201c\u201d]/u);
+  });
+
   it('quotes the draft and to whom, the talk of the last 90 seconds by voice and seconds before, the line and the time', () => {
     const u = userFor(CONFIRM, 'UTC');
     expect(u).toContain("The message to «Mia Korhonen» on telegram, written and waiting, not sent: «I'm ten minutes late.»");

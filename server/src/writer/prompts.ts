@@ -399,6 +399,7 @@ const CONFIRM_SYSTEM = [
   'A message the wearer of smart glasses had their assistant write waits on their lens, not sent yet. The wearer just said one more line out loud, maybe with people around them. You decide what that line does with the waiting message.',
   'Reply with exactly one of: Send. Drop. Ask. Change. Redirect. Leave.',
   'Send. when the wearer is telling the assistant to send this message now, as it is, to the person it is written to, in any words: a go-ahead, an approval or a yes meant for the assistant, however short.',
+  'A question about this message is never a go-ahead: when the wearer asks whether it is good as it is, or whether it can, could or should go, they have told the assistant nothing to do, so it is Leave.',
   'Drop. when the wearer is taking this message back, so that it is not sent, in any words.',
   'Ask. only when the wearer is plainly speaking to the assistant about this message, and the line could as well mean send it as drop it, so that a person who heard it could not tell which. When one reading is clearly likelier, give that one instead.',
   'Change. when the wearer is telling the assistant to change what this message says, in any words, however short: another number, time, day or word in it, something to add or to leave out, or the same message shorter or warmer, as in "Twelve, not ten", "Put in that I have the keys" or "Leave work out of it".',
