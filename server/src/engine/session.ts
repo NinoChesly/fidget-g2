@@ -106,6 +106,10 @@ const LAND_MS = 1_000;
 const POLL_MS = 500;
 const POLL_FOR_MS = 5_000;
 const HOLD_TAIL_MS = 5_000;         // a committed line this soon after a hold ends still counts as held
+// His name alone waits this long for the wearer to go on before it wakes him: people pause after a name ("Fidget, ... how far away
+// is the moon?"), and speech to text ends a line at a pause.
+export const NAME_ALONE_WAIT_MS = 700;
+const NAME_LINE_MAX_MS = 15_000;    // the line the wearer went on with after his name ends within this, or the name is forgotten
 const CHATS_SHOWN = 8;              // the recent direct chats the phone page can pick from
 const GIST_OVER = 90;               // a new message longer than this, in characters, gets a gist
 const GIST_READ_MAX = 2_000;        // the most of one message the gist is written from
@@ -186,6 +190,12 @@ function bytesOf(b64: string): Uint8Array {
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
   return out;
+}
+
+/** His name and what the wearer went on with after it, as one line: "Fidget." and "How far away is the moon?". */
+function joinName(name: string, rest: string): string {
+  const head = name.replace(/[\s,;:-]+$/u, '');
+  return `${/[.!?…]$/u.test(head) ? head : `${head}.`} ${rest.trim()}`;
 }
 
 /**
@@ -293,6 +303,7 @@ export class Session {
   private voice: Voice = 'self';                     // whose voice the audio frames that come are in
   private readonly ears: Record<Voice, Ear>;
   private holdTail: unknown = null;                  // the hold just ended; its committed line is still coming
+  private nameAlone: { text: string; at: number; went: boolean; timer: unknown } | null = null;   // his name heard alone, waiting for what the wearer says next
   private holdFinal = false;                         // a whole line was heard during the current hold
   private reading: Reading | null = null;            // the wearer reads the ready text: every frame is the reading's alone
 
@@ -547,7 +558,16 @@ export class Session {
     // The sound of a whole line, while a voice is taught; the next line in this voice starts after it.
     const sound = final ? this.voiceCheck.cut(who) : null;
     const stretch = this.stretches[who];
-    const said = this.uncut(text, who);
+    // His name alone waits for what the wearer says next, and that is one line with it (afterName). A held line is its own.
+    if (held) this.forgetName();
+    const whole = mine && !held ? this.afterName(text, final) : text;
+    if (whole === null) {
+      this.endStretch(who);
+      if (stretch.pending) this.kill(stretch.pending);
+      stretch.pending = null;
+      return;
+    }
+    const said = this.uncut(whole, who);
     if (final) this.endStretch(who);
     if (said === null) {                               // only words a question caught early took
       if (final && stretch.pending) this.kill(stretch.pending);
@@ -568,6 +588,45 @@ export class Session {
     const turn = stretch.pending ?? this.newTurn(held, said.after, who);
     stretch.pending = null;
     return this.line(said.text, held, turn, who, true, held ? null : sound);
+  }
+
+  /**
+   * His name said alone, in the wearer's voice, with no hold. Speech to text ends a line where the speaker pauses, and people pause
+   * after a name: "Fidget, ... how far away is the moon?" came as his name alone, which woke him with who is waiting, and then a
+   * question he left dark. So his name alone waits NAME_ALONE_WAIT_MS. When the wearer goes on inside it, what they say is one line
+   * with it, as if no pause had ended a line; when they do not, he wakes as before. Null: the name waits, and nothing of it runs yet.
+   * A word or less after it is a fragment, and the name wakes him. A line that does not end in NAME_LINE_MAX_MS loses the name.
+   */
+  private afterName(text: string, final: boolean): string | null {
+    const name = this.nameAlone;
+    if (name === null) {
+      if (!final || !onlyName(text)) return text;
+      this.nameAlone = { text: text.trim(), at: this.deps.now().getTime(), went: false, timer: this.timer(() => this.wakeByName(), NAME_ALONE_WAIT_MS) };
+      return null;
+    }
+    if (!name.went) {
+      this.untimer(name.timer);
+      name.went = true;
+    }
+    if (!final) return joinName(name.text, text);
+    this.nameAlone = null;
+    if (this.deps.now().getTime() - name.at > NAME_LINE_MAX_MS) return text;
+    return text.trim().split(/\s+/).filter(Boolean).length < 2 ? name.text : joinName(name.text, text);
+  }
+
+  /** The wait after his name alone is over and the wearer did not go on: the line is his name, and it wakes him. */
+  private wakeByName(): void {
+    const name = this.nameAlone;
+    this.nameAlone = null;
+    if (name === null || this.closed || !this.inbox || this.stopped || this.offRecord) return;
+    this.line(name.text, false, null, 'self', true).catch(() => {});
+  }
+
+  /** His name that waited is dropped: a held line began, the line after it will never end, or everything stops. */
+  private forgetName(): void {
+    if (this.nameAlone === null) return;
+    if (!this.nameAlone.went) this.untimer(this.nameAlone.timer);
+    this.nameAlone = null;
   }
 
   // ---- hello ----
@@ -1314,6 +1373,7 @@ export class Session {
 
   /** A voice's speech to text has closed. A line of its that was still coming in never ends now, so it goes. */
   private earClosed(who: Voice): void {
+    if (who === 'self' && this.nameAlone?.went) this.forgetName();
     this.endStretch(who);
     const stretch = this.stretches[who];
     if (!stretch.pending) return;
@@ -2504,6 +2564,7 @@ export class Session {
   // ---- helpers ----
 
   private cancelAll(): void {
+    this.forgetName();
     for (const stretch of Object.values(this.stretches)) {
       if (stretch.pending) this.kill(stretch.pending);
       stretch.pending = null;

@@ -1,7 +1,7 @@
 import { systemFor } from '../src/writer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 import { LIFE_MS, type ServerEvent } from '@fidget/shared';
-import { AUDIO_REPORT_SECS, DRAFT_LIFE_MS, LENS_LIFE_MS, SESSION_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
+import { AUDIO_REPORT_SECS, DRAFT_LIFE_MS, LENS_LIFE_MS, NAME_ALONE_WAIT_MS, SESSION_LIFE_MS, Session, type SessionDeps } from '../src/engine/session';
 import { FOLLOW_MS } from '../src/engine/world';
 import { InboxError, type Delivery } from '../src/inbox/types';
 import type { Place } from '../src/live/place';
@@ -270,9 +270,10 @@ describe('a session', () => {
     expect(judgeCalls(s.fetch)[2].state.lens).toBe('A card about «Sophia Lind» is on the lens.');
   });
 
-  it('his name alone, heard while listening, reaches the turn', async () => {
+  it('his name alone, heard while listening, reaches the turn once the wait for more is over', async () => {
     const s = await sample({ words: ['Mia is waiting on you.'] });
     await s.session.heard('Fidget.', true);
+    await s.clock.advance(NAME_ALONE_WAIT_MS);
     expect(s.events.at(-1)).toMatchObject({ t: 'answer', text: 'Mia is waiting on you.' });
     expect(judgeCalls(s.fetch)).toHaveLength(0);
   });
