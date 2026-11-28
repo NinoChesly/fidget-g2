@@ -24,33 +24,43 @@ Voices he knows are told by print: a speaker model turns a line's sound into 192
 
 Through sherpa-onnx the WeSpeaker models gave every pair of lines about 0.9, the same voice or not, so they tell nothing here. Normalising the scores against the stock voices (adaptive s-norm) or asking a margin over them made ERes2Net worse, so it is scored by plain cosine.
 
-**ERes2Net, as built**: a second of sound or more; the bar rises with the sound a print stands for (0.55 under 6 s, 0.6 under 9 s, 0.62 from there); 0.1 clear of the next known voice. Lines of 1 s or more, every set of four known voices:
+**ERes2Net, as built.** Across days: a second of sound or more, a print of 3 s of sound or more, the bar rising with the sound a print stands for (0.55 under 4.5 s, 0.6 under 7 s, 0.62 from there), and 0.1 clear of the next voice. Lines of 1 s or more not part of a print, every set of four known voices:
 
 | First print | Named right | Women | Named as someone else | A voice not known given a name |
 |---|---|---|---|---|
 | An introduction of 4 s | 94.3 % | 96 % | 0 | 0 of 9,576 |
-| 4 s, then four lines of the same talk pooled | 93.4 % | 97 % | 0 | 0 of 9,576 |
 | An introduction of 10 s | 93.4 % | 94 % | 0 | 0 of 9,576 |
-| The bench's introductions, 2.5 s | 77.5 % | 67 % | 0 | 0 of 220 |
-| "Hi, I'm Leo." alone, 1.5 s | 39.5 % | 19 % | 0 | 0 of 9,576 |
+| "Hi, I'm Leo." (1.5 s) and that voice's next two lines, 5.7 s | 92.1 % | 92 % | 0 | 0 of 9,576 |
+| "Hi, I'm Leo." and its next four lines, 8.7 s | 96.1 % | 97 % | 0 | 0 of 9,576 |
+| "Hi, I'm Leo." alone, 1.5 s | names nobody (under 3 s) | | 0 | 0 of 9,576 |
 
-- A line of a voice not known scores 0.14 on average against a print (spread 0.12); the same voice 0.66. The closest strangers are always a lookalike: up to 0.51 against a 4 s print, and 0.60 for Jessica's 10 s print against Laura's line, which is why a longer print has a higher bar.
+- A line of a voice not known scores 0.14 on average against a print (spread 0.12); the same voice 0.66. The closest strangers are always a lookalike, and a print of more sound draws them closer: up to 0.51 against a 4 s print, 0.55 and more against 5.7 s (35 of 9,576 lines with the bar at 0.55 there, none at 0.6), 0.60 against Jessica's 10 s print for Laura's line. That is where the steps of the bar come from.
 - The right voice stood at least 0.07 clear of the next known voice; asking 0.1 cost 0.4 of a point (94.7 to 94.3 % from a 4 s introduction).
 - About 950 different pairs of a print and a stranger's line were scored, so "0 seen" stands for less than one in about 300 pairs at 95 %, not for never; the spread of the strangers' scores puts one past the bar at about 2 in 10,000.
-- A short introduction alone names fewer of a voice's later lines. Pooling the next lines of the same talk barely helps when it starts short, since those lines then form voices of their own.
 
-**The bench** (`2026-11-28-voices-prints`, the server's own matcher through the embedder): Leo, Mia, Jonas and Sophia each introduced once in about 2.5 s; 36 lines of theirs, Anna's and four voices nobody knows (three of them like Jonas, like Leo and like the wearer).
+**A short introduction, in a conversation.** "Hi, I'm Leo." alone is 1.5 s: too little to name anyone by on a later day. Within the conversation it is said in, the few voices present are easier to tell apart, so a line joins the nearest voice of the conversation at a lower bar J, when it beats the next voice by M, and a voice that grows takes in another it now matches at 0.6. Simulated on the ten stock voices: 40 tables of three or four people, each person starting with a 1.5 s introduction and then saying five lines, in three orders; then, the next day, their other lines against the prints that result (named across days as above), and every line of the voices not at the table. A voice that holds two people's introductions names nobody. In this set every introduction is the same words, which draws two people's introductions together more than different names would.
 
-| | |
-|---|---|
-| Two known: named right | 5 of 8 |
-| Four known: named right | 11 of 16 |
-| Four known, prints grown by one line: named right | 10 of 12 |
-| Named as someone else | 0 of 36 |
-| A voice not known given a name | 0 of 63 |
-| A line's voice, through the embedder on this Mac: median, slowest in ten | 0.09 s, 0.15 s |
+| Tables | J, M | A person's lines in their own voice | In another person's voice | Next day: named right | Wrong name | A voice not known given a name |
+|---|---|---|---|---|---|---|
+| No lookalikes | as across days (0.55, 0.1), no taking in | 31 % | 0 | 32 % | 0 | 0 of 5,163 |
+| No lookalikes | 0.40, 0.10 | 72 % | 0 | 63 % | 0 | 0 of 5,163 |
+| No lookalikes | 0.35, 0.10 | 84 % | 0.4 % | 71 % | 0 | 0 of 5,163 |
+| No lookalikes | 0.45, 0.10 | 58 % | 0 | 56 % | 0 | 0 of 5,163 |
+| A lookalike pair at the table | as across days | 40 % | 0 | 43 % | 0 | 0 of 4,899 |
+| A lookalike pair at the table | 0.40, 0.10 | 76 % | 0 | 61 % | 0 | 0 of 4,899 |
+| A lookalike pair at the table | 0.45, 0.05 | 75 % | 0.6 % | 66 % | 4 | 0 of 4,899 |
+| A lookalike pair at the table | 0.50, 0.05 | 66 % | 1.2 % | 60 % | 8 | 0 of 4,899 |
 
-Leo 11 of 11, Jonas 5 of 7, Sophia 6 of 7, Mia 4 of 11: Mia's introduction scores 0.37 to 0.58 against her own lines.
+Built at 0.40 and 0.10: no line in another person's voice at either kind of table, no wrong name, and twice the lines named the next day. A looser margin (0.05) puts lines of the lookalike pair in each other's voice. At a lookalike table, the second of the pair often joins the first's voice when both introductions are alike; that voice then holds two introductions and names nobody, so both are someone until each has spoken alone.
+
+**The bench** (`2026-11-28-voices-prints`, the server's own matcher through the embedder, on the bench's recordings): day one is a conversation at a table, each person introducing themselves (about 2.5 s) and then saying two lines; day two is their other two lines, and every line of Anna and of four voices nobody knows (three of them like Jonas, like Leo and like the wearer).
+
+| Table | Day one: lines in their own voice | In another's | Day two: named right | Wrong name | A voice not known given a name |
+|---|---|---|---|---|---|
+| Leo and Mia | 4 of 4 | 0 | 3 of 4 | 0 | 0 of 28 |
+| Leo, Mia, Jonas and Sophia | 8 of 8 | 0 | 6 of 8 | 0 | 0 of 20 |
+
+A line's voice through the embedder on this Mac: about 0.1 s.
 
 **The scene of the film** (`?script=knows`), played whole on the server with the embedder in its container under Docker: Leo named on Monday, his voice kept as a print of 7.1 seconds of sound by Wednesday, his birthday line his, and on Friday "Monday, 14 December." with "Leo said it on Wednesday at 19:20" under it. On its own, Leo's introduction scores 0.70 against his birthday line, the table's voice 0.15, the wearer 0.05, a lookalike of Leo 0.18.
 

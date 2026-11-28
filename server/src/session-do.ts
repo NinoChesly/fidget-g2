@@ -137,12 +137,14 @@ export class SessionDO extends DurableObject<Env> {
  * A line's print, from Fidget's embedder: a plain local one at EMBED_URL in local work, else one of the EMBEDDERS (2 by default)
  * containers, picked at random. None (each line is then someone's) when neither is there, or when it does not answer.
  */
-function embedderOf(env: Env): { embed?: Embed } {
+function embedderOf(env: Env): { embed?: Embed; wakeEmbedder?: () => void } {
   const url = env.EMBED_URL;
   const pool = env.EMBEDDER;
   if (!url && !pool) return {};
   const many = Math.max(1, Math.min(8, numberVar(env.EMBEDDERS, 2)));
   return {
+    // Each embedder is woken in the background, so the first line of the session pays no cold start.
+    ...(pool ? { wakeEmbedder: () => { for (let i = 0; i < many; i += 1) void pool.getByName(`embedder-${i}`).fetch('http://embedder/wake', { method: 'POST' }).catch(() => {}); } } : {}),
     embed: async (pcm) => {
       const body = pcm.slice().buffer as ArrayBuffer;
       const res = url

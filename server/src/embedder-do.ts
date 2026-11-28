@@ -13,7 +13,7 @@ const READY_POLL_MS = 250;
 export class Embedder extends DurableObject<Env> {
   private ready: Promise<void> | null = null;
 
-  /** POST /embed with a line's sound: its print, from the container. */
+  /** POST /embed with a line's sound: its print, from the container. POST /wake: only starts the container, so a line soon after pays no start. */
   async fetch(request: Request): Promise<Response> {
     const container = this.ctx.container;
     if (!container) return new Response('no container', { status: 503 });
@@ -23,6 +23,7 @@ export class Embedder extends DurableObject<Env> {
       this.ready = null;
       return new Response('not ready', { status: 503 });
     }
+    if (new URL(request.url).pathname === '/wake') return new Response(null, { status: 204 });
     const res = await container.getTcpPort(PORT).fetch('http://embedder/embed', { method: 'POST', body: await request.arrayBuffer() });
     if (res.status >= 500) this.ready = null;
     return res;
