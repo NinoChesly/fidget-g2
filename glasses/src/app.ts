@@ -15,7 +15,7 @@ import { createMirror, mirroring } from './mirror';
 import { isPhoneTab, mountPhone, type PhoneTab, type StatusNote, type TryNote } from './phone';
 import { chatOnLens, createRenderer, pretextMeasure, wordsShown } from './renderer';
 import { motionFor, screenFor } from './screens';
-import { ARRIVALS, GALLERY_PARTS, pcmOf, playScripts, runScript, SCRIPTS, speak, type Caption, type ScriptHost, type ScriptsHost } from './script';
+import { ARRIVALS, clipOf, GALLERY_PARTS, pcmOf, playScripts, runScript, SCRIPTS, speak, type Caption, type ScriptHost, type ScriptsHost } from './script';
 import { openSession, type Session } from './session';
 import { playSplash } from './splash';
 import { catchUp } from './stall';
@@ -62,7 +62,7 @@ function cardLine(card: Card): string {
 }
 
 // The phone page's tab where a script's results land, for the scripts whose results are on the phone page.
-const SCRIPT_TABS: Record<string, PhoneTab> = { today: 'today', promises: 'today', voices: 'today', remembers: 'memory', knows: 'memory' };
+const SCRIPT_TABS: Record<string, PhoneTab> = { today: 'today', promises: 'today', voices: 'today', remembers: 'memory', knows: 'memory', table: 'memory' };
 
 /** The scripts named in the address (?script=tour,twenty), or none. */
 function scriptNames(): string[] {
@@ -361,8 +361,8 @@ async function run(app: AppHost): Promise<void> {
   const notes = createMemory({
     store: { get: bridge.get, set: bridge.set },
     keeps: !scripted,
-    fresh: names.includes('remembers') || names.includes('knows'),
-    ...(names.includes('knows') ? { blank: true as const } : {}),
+    fresh: names.includes('remembers') || names.includes('knows') || names.includes('table'),
+    ...(names.includes('knows') || names.includes('table') ? { blank: true as const } : {}),
     send: (msg) => session?.send(msg) ?? false,
     show: (view) => {
       remembered = view;
@@ -424,7 +424,14 @@ async function run(app: AppHost): Promise<void> {
     async speak(id, who = 'self') {
       const res = await fetch(`/fixtures/${encodeURIComponent(id)}.wav`);
       if (!res.ok) throw new Error(`fidget:script no fixture ${id}`);
-      await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => ears.frame(frame, who), clock);
+      await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => ears.frame(frame, who === 'untagged' ? 'unknown' : who), clock);
+    },
+    async teach(id) {
+      const res = await fetch(`/fixtures/${encodeURIComponent(id)}.wav`);
+      if (!res.ok) throw new Error(`fidget:script no fixture ${id}`);
+      // The recording goes to the session as his clip, as a clip he read would; the app keeps none of it.
+      const pcm = pcmOf(new Uint8Array(await res.arrayBuffer()));
+      if (!session?.send({ t: 'clip', pcm: clipOf(pcm) })) throw new Error('fidget:script no session to teach');
     },
     // A scene of days moves the clock on, and the server's with it, so what is heard is kept at the day and time it is played at.
     travel: (ms) => {
@@ -434,6 +441,7 @@ async function run(app: AppHost): Promise<void> {
     ...(app.caption ? { caption: app.caption } : {}),
     voices: () => remembered?.voices?.known.map((k) => k.name) ?? [],
     notes: () => remembered?.notes?.length ?? 0,
+    held: () => remembered?.voices?.heard.length ?? 0,
     pick: ctl.setPicked,
     later: (ms) => clock.shift(ms),   // a scene of promises moves the clock on to when they are due
     ready: () => ready,

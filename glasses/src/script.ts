@@ -6,13 +6,16 @@ import type { Bubble, Person, Pledge, Source } from '@fidget/shared';
 import { LINES, type Line } from '../../bench/lines';
 import type { Clock } from './clock';
 import { FOR_ME } from './tour-copy';
+import { CLIP_BYTES } from './voice';
 import type { Arrive, Card, Input, TrailEntry, Used } from './types';
 
 export type Step =
   | { say: string; heard?: true; who?: 'self' | 'other' }   // a typed line; heard: as if heard in that voice, the wearer's or another's
   // until: fails after 30 s, or after ms; speak: a recording, in the wearer's voice or with who another's; says: its words and whose
   // voice it is, for a host that shows what a script plays
-  | { speak: string; who?: 'self' | 'other'; says?: Said } | { until: Card['k']; ms?: number } | { rest: number } | { show: Card }
+  // untagged: as a browser's or the simulator's microphone gives it, with no voice tag at all
+  | { speak: string; who?: 'self' | 'other' | 'untagged'; says?: Said } | { until: Card['k']; ms?: number } | { rest: number } | { show: Card }
+  | { teach: string; says?: Said }                                         // his voice taught from a recording of him reading, as the phone page teaches it
   | { dark: number }                                                       // the lens stays dark this long, or the script fails
   | { tap: true } | { swipe: true } | { up: true } | { hold: boolean }   // input as the script; a swipe is a swipe down
   | { menu: number }                                                       // a menu item chosen, by its id
@@ -22,8 +25,8 @@ export type Step =
   | { later: number }                                                      // the clock moves on this many ms, as if that time had passed (play it on a dark lens)
   | { travel: { day: Weekday; time: string } }                             // the clock, the server's too, moves on to the next such day and time in the wearer's zone
   // The lens stays dark until he has learned this from the talk, or the script fails (after 45 s, or after ms): knows, a voice by
-  // this name; noted, this many notes kept.
-  | { knows: string; ms?: number } | { noted: number; ms?: number };
+  // this name; noted, this many notes kept; held, this many voices he heard and holds unnamed.
+  | { knows: string; ms?: number } | { noted: number; ms?: number } | { held: number; ms?: number };
 
 /** A recording's words, and whose voice it is as someone watching can tell (never a name nobody said yet). */
 export interface Said { who: string; words: string }
@@ -38,11 +41,13 @@ export interface ScriptHost {
   input(i: Input, from: 'script'): void;
   card(): Card;
   settled(): boolean;
-  speak(id: string, who?: 'self' | 'other'): Promise<void>;   // a fixture from bench/fixtures, played to the ears in the wearer's voice, or with who another's
+  speak(id: string, who?: 'self' | 'other' | 'untagged'): Promise<void>;   // a fixture from bench/fixtures, played to the ears in the wearer's voice, another's, or untagged
+  teach?(id: string): Promise<void>;   // his voice taught from a fixture, as the phone page teaches it from the microphone
   travel?(ms: number): void;           // the clock moves on, the server's too; only a script with a session can
   caption?(c: Caption): void;          // what the script plays now, where the host can show it (the browser demo, under the lens)
   voices?(): string[];                 // the names of the voices he knows, as the phone page has them
   notes?(): number;                    // how many notes he keeps, as the phone page has them
+  held?(): number;                     // how many voices he heard and holds unnamed, as the phone page has them
   tour?(): { lens: string; phone: string | null };   // where the tour is; only a script with a tour can wait for its steps
   press?(button: 'act' | 'second' | 'end'): void;   // a button of the tour's phone screens, pressed
   later?(ms: number): void;            // the clock moves on; only a script with a controller can
@@ -167,6 +172,20 @@ const knows: Step[] = [
   { speak: 'knows-leo-birthday', who: 'other', says: { who: 'The voice from Monday', words: "Don't forget, my birthday's the fourteenth of December." } }, { dark: HEARD_MS },
   { travel: { day: 'Friday', time: '12:30' } }, { noted: 1 }, { dark: 1500 },
   { speak: 'knows-when', says: { who: 'You', words: "When's Leo's birthday again?" } }, { until: 'answer' }, { rest: 6000 },
+];
+
+// Where nothing tags a voice (a browser, the simulator), he still tells another voice from the wearer's once he knows the wearer's:
+// his voice taught from a recording of him reading the phone page's text, then Monday at dinner from `knows`, every line untagged in
+// the one stream, as a microphone gives it. Leo's introduction and the table's line are clearly not his, so they are learned as other
+// voices: Leo by name under Voices he knows, the table's line under Who said it?. Nothing lights, and what the lines do is as ever.
+const READ_WORDS = 'The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.';
+const table: Step[] = [
+  { teach: 'table-wearer-read', says: { who: 'You, teaching him your voice', words: READ_WORDS } }, { rest: 3000 },
+  { speak: 'knows-come-in', who: 'untagged', says: { who: 'You', words: "Come in, come in, dinner's almost ready." } }, { dark: 1500 },
+  { speak: 'knows-leo-hi', who: 'untagged', says: { who: 'A new voice', words: "Hi, I'm Leo. It's so nice to finally meet you." } }, { dark: 1500 },
+  { speak: 'knows-table-smells', who: 'untagged', says: { who: 'Another new voice', words: 'This smells amazing, what are we having?' } }, { dark: 1500 },
+  { speak: 'knows-lasagne', who: 'untagged', says: { who: 'You', words: "Lasagne, it's my mum's recipe." } }, { dark: HEARD_MS },
+  { knows: 'Leo' }, { held: 1 }, { rest: 3000 },
 ];
 
 const voices: Step[] = [
@@ -744,6 +763,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   away,
   remembers,
   knows,
+  table,
   gallery: gallery(),
 };
 
@@ -867,6 +887,16 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
       const voices = c.voices;
       if (voices === undefined) ok = false;
       else ok = await darkUntil(clock, c, () => voices().includes(step.knows), step.ms ?? LEARNED_MS);
+    } else if ('teach' in step) {
+      if (c.teach === undefined) ok = false;
+      else {
+        if (step.says) c.caption?.(step.says);
+        ok = await c.teach(step.teach).then(() => true, () => false);
+      }
+    } else if ('held' in step) {
+      const held = c.held;
+      if (held === undefined) ok = false;
+      else ok = await darkUntil(clock, c, () => held() >= step.held, step.ms ?? LEARNED_MS);
     } else if ('noted' in step) {
       const notes = c.notes;
       if (notes === undefined) ok = false;
@@ -910,6 +940,14 @@ export async function playScripts(names: string[], c: ScriptsHost, clock: Clock,
 // ---- a spoken sentence
 
 /** The samples of a WAV: its data chunk, found by walking the chunks (macOS's say writes JUNK and FLLR ones); otherwise all after a 44-byte header. */
+/** A recording's sound as the clip a teach step gives the session: its first eight seconds at most, as base64. */
+export function clipOf(pcm: Uint8Array): string {
+  const kept = pcm.subarray(0, Math.min(pcm.length, CLIP_BYTES) & ~1);
+  let raw = '';
+  for (let i = 0; i < kept.length; i += 0x8000) raw += String.fromCharCode(...kept.subarray(i, i + 0x8000));
+  return btoa(raw);
+}
+
 export function pcmOf(wav: Uint8Array): Uint8Array {
   const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
   const id = (at: number) => String.fromCharCode(...wav.subarray(at, at + 4));
