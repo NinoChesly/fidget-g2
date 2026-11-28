@@ -21,13 +21,13 @@ class Socket implements WebSocketLike {
   kinds(): string[] { return this.written.map((w) => (JSON.parse(w) as ClientMessage).t); }
 }
 
-function setup(clip: () => string | null) {
+function setup(clip: () => string | null, forgot?: () => boolean) {
   const clock = fakeClock(0);
   const sockets: Socket[] = [];
   const session = openSession({
     url: 'ws://127.0.0.1/session', hello: () => ({ mode: 'sample', listen: 'always', zone: 'UTC' }),
     socket: () => { const s = new Socket(); sockets.push(s); return s; },
-    clock, onEvent: () => {}, onLink: () => {}, clip,
+    clock, onEvent: () => {}, onLink: () => {}, clip, ...(forgot ? { forgot } : {}),
   });
   return { session, sockets, clock };
 }
@@ -47,5 +47,25 @@ describe('the clip on a new socket', () => {
     s.clock.advance(1_000);
     s.sockets.at(-1)!.open();
     expect(s.sockets.at(-1)!.kinds()).toEqual(['hello']);
+  });
+
+  it('a forget no session heard is told to the next socket once: the clip message with none, so his print goes there too', () => {
+    let owed = true;
+    const s = setup(() => null, () => { const was = owed; owed = false; return was; });
+    s.sockets[0].open();
+    expect(s.sockets[0].kinds()).toEqual(['hello', 'clip']);
+    expect(JSON.parse(s.sockets[0].written[1])).toEqual({ t: 'clip' });
+    s.sockets[0].text({ t: 'renew' });
+    s.sockets[1].open();
+    expect(s.sockets[1].kinds()).toEqual(['hello']);
+  });
+
+  it('with a clip kept, nothing is owed: the clip goes, and nobody is asked what was forgotten', () => {
+    let asked = 0;
+    const s = setup(() => 'AAAA', () => { asked += 1; return true; });
+    s.sockets[0].open();
+    expect(s.sockets[0].kinds()).toEqual(['hello', 'clip']);
+    expect(JSON.parse(s.sockets[0].written[1])).toEqual({ t: 'clip', pcm: 'AAAA' });
+    expect(asked).toBe(0);
   });
 });

@@ -44,7 +44,7 @@ function world(o: { listen?: 'always' | 'hold'; kept?: boolean; note?: string } 
   };
   const voice = createVoice({
     store: { get: async () => '', set: async () => undefined },
-    clock, keeps: false, show: () => undefined, told: () => undefined,
+    clock, keeps: false, show: () => undefined, told: () => true,
     send: (m) => { sent.push(m); return true; },
     out: () => undefined,
     lens: (c) => {

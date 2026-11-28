@@ -19,6 +19,9 @@ import type { Card, Input } from './types';
 export interface VoiceView { state: 'none' | 'learning' | 'kept' | 'memory' | 'missed'; read: number }
 
 export const KEY = 'fidget.voice';
+// Set while a forget has not reached any session (he forgot his voice with Fidget closed or offline): the next session is told
+// once that he has no clip, so the print the server keeps of his voice goes too.
+export const OWED = 'fidget.voice.forgotten';
 export const NOTHING_MS = 10_000;   // from the first frame, or the last word read, this long with nothing more of the text: missed
 export const READING_MS = 30_000;   // a reading longer than this, from its first frame, is missed
 export const DONE_MS = 2_500;       // the lens says it was heard this long, then is given back
@@ -30,7 +33,7 @@ export interface VoiceDeps {
   clock: Clock;
   keeps: boolean;                          // false while a script plays: nothing is read or stored
   show: (view: VoiceView) => void;
-  told: (pcm: string | null) => void;      // the session is given the clip, or told to forget it
+  told: (pcm: string | null) => boolean;   // the session is given the clip, or told to forget it; false when no session took it
   send: (m: ClientMessage) => boolean;     // read on and off, to the session; false when no session takes it
   out: (pcm: Uint8Array) => void;          // the reading's sound, to the session, in the wearer's voice
   lens: (card: Card | null) => void;       // the reading's card on the lens; null gives the lens back
@@ -44,6 +47,7 @@ export interface Voice {
   teach(o?: { tries?: number; tour?: boolean }): boolean;
   stop(): void;                             // the try ends with nothing kept; what was kept before stays; the lens is given back
   forget(): void;
+  forgot(): boolean;                        // true once, for the session that starts now, when a forget was never told to one
   frame(pcm: Uint8Array): boolean;          // a frame from the microphone: true while he reads, and then nothing else hears it
   event(e: ServerEvent): boolean;           // true for the reading's own event (how far it has come), which only the reading uses
   input(i: Input): boolean;                 // a gesture on the reading's card: a swipe stops, a tap on a missed one tries once more
@@ -81,6 +85,13 @@ interface Try {
 export function createVoice(deps: VoiceDeps): Voice {
   let clip: string | null = null;
   let stored = false;
+  let owed = false;                               // a forget no session has heard yet
+  /** Marks, or clears, a forget still to be told; kept on the phone so it outlasts a close. */
+  function owe(on: boolean): void {
+    if (owed === on) return;
+    owed = on;
+    if (deps.keeps) void deps.store.set(OWED, on ? '1' : '').catch(() => undefined);
+  }
   let now: Try | null = null;                     // the reading under way
   let outcome: { card: Card; cancel: () => void } | null = null;   // the lens says how it went, for a moment
 
@@ -91,6 +102,7 @@ export function createVoice(deps: VoiceDeps): Voice {
   async function keep(pcm: string): Promise<void> {
     clip = pcm;
     stored = false;
+    owe(false);   // a voice taught again: nothing is left to forget
     deps.told(pcm);
     if (deps.keeps) {
       try {
@@ -207,6 +219,7 @@ export function createVoice(deps: VoiceDeps): Voice {
         clip = value;
         stored = true;
       }
+      owed = clip === null && (await deps.store.get(OWED).catch(() => '')) === '1';
       deps.show(resting());
     },
 
@@ -228,8 +241,14 @@ export function createVoice(deps: VoiceDeps): Voice {
       clip = null;
       stored = false;
       if (deps.keeps) void deps.store.set(KEY, '').catch(() => undefined);
-      deps.told(null);
+      if (!deps.told(null)) owe(true);
       deps.show(resting());
+    },
+
+    forgot() {
+      if (!owed || clip !== null) return false;
+      owe(false);
+      return true;
     },
 
     frame(pcm) {
