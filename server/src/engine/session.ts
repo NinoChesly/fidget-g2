@@ -19,7 +19,7 @@ import { VoiceCheck, type Sounds } from './voice';
 import { keyId, type Memory } from '../memory/memory';
 import type { Heard } from '../memory/notes';
 import type { KeptVoice, Prints } from '../memory/prints';
-import { byPrint, foldsInto, joined, type Embed } from './voiceprint';
+import { foldsInto, joined, linePrint, tell, type Embed, type LinePrint } from './voiceprint';
 import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
 import { Live } from '../live/live';
 import type { Place } from '../live/place';
@@ -311,6 +311,10 @@ export class Session {
   private printLines = 0;
   private readonly present = new Set<string>();         // the voices heard in this conversation, which a line may join
   private readonly folded = new Map<string, string>();  // a voice taken into another in this conversation: its id, the other's
+  // Lines in another voice are embedded as they end, all at once, but told and applied one at a time, in the order they ended: each
+  // against the voices as the lines before it left them. What they change is written to the memory in the same order.
+  private settling: Promise<unknown> = Promise.resolve();
+  private voiceWrites: Promise<unknown> = Promise.resolve();
   private readonly pledged = new WeakMap<Turn, Pledge>();   // the promise a line in another voice kept, for its voice's name once known
   private skew = 0;                                  // the sample inbox, for scripts: how far the session's clock has been moved on
   private readonly deps: SessionDeps;
@@ -1404,41 +1408,55 @@ export class Session {
     const embed = this.deps.embed;
     if (memory === null || prints === null || embed === undefined || !this.printing() || this.offRecord || this.atRest() || this.printLines >= PRINT_LINES_MAX) return null;
     this.printLines += 1;
-    return byPrint(sound, prints.kept, this.present, embed, (fn, ms) => this.timer(fn, ms), (h) => this.untimer(h)).then(async (heard): Promise<Heard['voice'] | undefined> => {
-      const now = this.prints;
-      if (this.closed || now === null || !this.printing() || this.offRecord) return undefined;
-      // Too short, not clearly one voice, or no print: someone, and nothing is kept of it.
-      if (heard.kind === 'short' || heard.kind === 'unsure' || heard.kind === 'none') return undefined;
-      if (heard.kind === 'new') {
-        if (!memory.heardVoice) return undefined;
-        const fresh = this.deps.newId();
-        this.present.add(fresh);
-        this.prints = { ...now, kept: [{ id: fresh, name: null, print: heard.print, secs: heard.secs }, ...now.kept] };
-        await memory.heardVoice(fresh, text, at, { print: heard.print, secs: heard.secs }).catch(() => {});
-        return { id: fresh, name: null };
+    const printed = linePrint(sound, embed, (fn, ms) => this.timer(fn, ms), (h) => this.untimer(h));
+    const told = this.settling.then(() => printed).then((p) => this.settle(p, text, at, memory));
+    this.settling = told.catch(() => undefined);
+    return told.catch(() => undefined);
+  }
+
+  /**
+   * One line's voice, told against the voices as they are now and applied at once, with nothing awaited in between: the next line is
+   * told against what this one left. Its writes to the memory follow those of the lines before it.
+   */
+  private settle(p: LinePrint, text: string, at: number, memory: Memory): Heard['voice'] | undefined {
+    const now = this.prints;
+    if (this.closed || now === null || !this.printing() || this.offRecord) return undefined;
+    // Too short, or no print: someone, and nothing is kept of it.
+    if (p.kind !== 'print') return undefined;
+    const heard = tell(p.print, p.secs, now.kept, this.present);
+    // Not clearly one voice: someone, and nothing is kept of it.
+    if (heard.kind === 'unsure' || heard.kind === 'short' || heard.kind === 'none') return undefined;
+    const write = (w: () => Promise<void> | undefined) => { this.voiceWrites = this.voiceWrites.then(w).catch(() => {}); };
+    if (heard.kind === 'new') {
+      if (!memory.heardVoice) return undefined;
+      const fresh = this.deps.newId();
+      this.present.add(fresh);
+      this.prints = { ...now, kept: [{ id: fresh, name: null, print: heard.print, secs: heard.secs }, ...now.kept] };
+      write(() => memory.heardVoice?.(fresh, text, at, { print: heard.print, secs: heard.secs }));
+      return { id: fresh, name: null };
+    }
+    const kept = now.kept.find((c) => c.id === heard.id);
+    if (kept === undefined) return undefined;
+    this.present.add(kept.id);
+    // The latest heard first; a line that joins the voice grows its print.
+    const grown = heard.joins ? joined(kept.print, kept.secs, heard.print, heard.secs) : null;
+    let next: KeptVoice = grown === null ? kept : { ...kept, ...grown };
+    let rest = now.kept.filter((c) => c !== kept);
+    write(() => memory.again?.(kept.id, text, at, grown));
+    // A voice that grew may now match another voice of this conversation that has no name: they were one voice, split.
+    if (grown !== null && memory.fold) {
+      for (const other of foldsInto(next, rest.filter((o) => this.present.has(o.id) && o.name === null))) {
+        const both = joined(next.print, next.secs, other.print, other.secs);
+        next = { ...next, ...both };
+        rest = rest.filter((o) => o !== other);
+        this.present.delete(other.id);
+        this.folded.set(other.id, next.id);
+        const into = next.id;
+        write(() => memory.fold?.(into, other.id, both));
       }
-      const kept = now.kept.find((c) => c.id === heard.id);
-      if (kept === undefined) return undefined;
-      this.present.add(kept.id);
-      // The latest heard first; a line that joins the voice grows its print.
-      const grown = heard.joins ? joined(kept.print, kept.secs, heard.print, heard.secs) : null;
-      let next: KeptVoice = grown === null ? kept : { ...kept, ...grown };
-      let rest = now.kept.filter((c) => c !== kept);
-      await memory.again?.(kept.id, text, at, grown).catch(() => {});
-      // A voice that grew may now match another voice of this conversation that has no name: they were one voice, split.
-      if (grown !== null && memory.fold) {
-        for (const other of foldsInto(next, rest.filter((o) => this.present.has(o.id) && o.name === null))) {
-          const both = joined(next.print, next.secs, other.print, other.secs);
-          next = { ...next, ...both };
-          rest = rest.filter((o) => o !== other);
-          this.present.delete(other.id);
-          this.folded.set(other.id, next.id);
-          await memory.fold(next.id, other.id, both).catch(() => {});
-        }
-      }
-      this.prints = { ...now, kept: [next, ...rest] };
-      return { id: kept.id, name: kept.name };
-    }, () => undefined);
+    }
+    this.prints = { ...now, kept: [next, ...rest] };
+    return { id: kept.id, name: kept.name };
   }
 
   /** A line's voice as the conversation knows it now: a voice taken into another is that other, by the name it has now. */
@@ -1493,7 +1511,11 @@ export class Session {
       const v = voiced.get(l);
       const voice = v === undefined ? undefined : await this.within(v, PRINT_WAIT_MS);
       return voice ? { ...l, voice: this.voiceNow(voice) } : l;
-    })).then((lines) => memory.note(lines, { ...ctx, prints: true })) : memory.note(held, ctx);
+    })).then(async (lines) => {
+      // What the lines' voices changed is in the memory before it writes their notes.
+      await this.voiceWrites;
+      return memory.note(lines, { ...ctx, prints: true });
+    }) : memory.note(held, ctx);
     const work = noted.then((notes) => {
       this.noteCount += notes.length;
       for (const note of notes) this.emit({ t: 'noted', note });

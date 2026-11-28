@@ -137,8 +137,11 @@ export function foldsInto(voice: Printed, others: Printed[]): Printed[] {
   return others.filter((o) => o.id !== voice.id && cosine(voice.print, o.print) >= FOLD_BAR);
 }
 
-/** A line's sound, without the silence around it and at most its last ten seconds: its print, and whose voice that is. */
-export async function byPrint(sound: Uint8Array, kept: Printed[], present: ReadonlySet<string>, embed: Embed, set: (fn: () => void, ms: number) => unknown, clear: (h: unknown) => void): Promise<Heard> {
+/** A line's print, or why it has none: too little sound, or no answer from the embedder. */
+export type LinePrint = { kind: 'print'; print: Float32Array; secs: number } | { kind: 'short' } | { kind: 'none' };
+
+/** The print of a line's sound, without the silence around it and at most its last ten seconds, from the embedder in its time. */
+export async function linePrint(sound: Uint8Array, embed: Embed, set: (fn: () => void, ms: number) => unknown, clear: (h: unknown) => void): Promise<LinePrint> {
   const whole = trimmed(sound);
   const line = whole.subarray(Math.max(0, whole.length - EMBED_MAX_SECS * BYTES_PER_SEC) & ~1);
   const secs = line.length / BYTES_PER_SEC;
@@ -147,8 +150,13 @@ export async function byPrint(sound: Uint8Array, kept: Printed[], present: Reado
     const h = set(() => resolve(null), EMBED_MS);
     embed(line).then((p) => { clear(h); resolve(p); }, () => { clear(h); resolve(null); });
   });
-  if (print === null || print.length === 0) return { kind: 'none' };
-  return tell(print, secs, kept, present);
+  return print === null || print.length === 0 ? { kind: 'none' } : { kind: 'print', print, secs };
+}
+
+/** A line's print, and whose voice that is among the kept voices. */
+export async function byPrint(sound: Uint8Array, kept: Printed[], present: ReadonlySet<string>, embed: Embed, set: (fn: () => void, ms: number) => unknown, clear: (h: unknown) => void): Promise<Heard> {
+  const p = await linePrint(sound, embed, set, clear);
+  return p.kind === 'print' ? tell(p.print, p.secs, kept, present) : p;
 }
 
 /** The print of the embedder's answer: its numbers, scaled to length 1; null when it is not one. */
