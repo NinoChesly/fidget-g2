@@ -116,7 +116,7 @@ function stand(card: Card): Screen {
         right: { text: NET, level: 1 },
         words: { text: card.text, full: card.text, level: 4, pace: 22 },
         under: { text: card.source ? 'Ada, today at 14:05.' : '', level: 2 },
-        hint: card.source ? 'tap: the message' : '',
+        hint: card.source ? 'tap: open it' : '',
       };
     case 'source':
       return {
@@ -141,7 +141,7 @@ function stand(card: Card): Screen {
         title: { text: 'Fidget', level: 4, mark: null, markLevel: 4 },
         lead: { text: 'Listening.', level: 2 },
         words: { text: card.text, full: card.text, level: 4, pace: 22 },
-        hint: 'up: today  ·  tap: close',
+        hint: 'tap: close  ·  up: today',
         ...(card.state === 'waiting' ? { bars: [1, 1, 1] as Screen['bars'] } : {}),
       };
     case 'whisper':
@@ -158,7 +158,7 @@ function stand(card: Card): Screen {
         ...blank,
         title: { text: 'Off the record', level: 4, mark: null, markLevel: 4 },
         words: { text: 'Not listening.', full: 'Not listening.', level: 4, pace: 0 },
-        under: { text: 'Tap to listen again.', level: 2 },
+        hint: 'tap: listen again',
       };
     default:
       return blank;
@@ -269,9 +269,10 @@ describe('lighting up from dark', () => {
     const first = shown[0].s;
     expect(first.title.level).toBe(1);
     expect(first.words).toMatchObject({ text: 'Not listening.', level: 4 });
-    expect(first.under.text).toBe('');
-    expect(firstTime(shown, (s) => s.under.text !== '')).toBe(260);
-    expect(shown.find((x) => x.t === 260)?.s.under).toMatchObject({ text: 'Tap to listen again.', level: 2 });
+    // it has no line under its words; its hint comes when it would after one, 600 ms on
+    expect(first.hint).toBe('');
+    expect(firstTime(shown, (s) => s.hint !== '')).toBe(600);
+    expect(shown.find((x) => x.t === 600)?.s.hint).toBe('tap: listen again');
 
     const f = setup();
     f.stage.set(failed('See you at eight'));
@@ -378,7 +379,7 @@ describe('a cut', () => {
     clock.advance(339);
     expect(shown.at(-1)?.s.hint).toBe('');
     clock.advance(1);
-    expect(shown.at(-1)?.s.hint).toBe('tap: the message');
+    expect(shown.at(-1)?.s.hint).toBe('tap: open it');
     for (const { s } of shown) expect(s.words.text).toBe('At the north gate.');
     expect(stage.settled()).toBe(true);
   });
@@ -774,7 +775,7 @@ describe('a card that is leaving', () => {
     expect(shown).toHaveLength(1);
     stage.set(answer);
     expect(shown.at(-1)?.s.fidget).toEqual({ pose: 'lost', frame: 1, dim: 0 });
-    expect(shown.at(-1)?.s.hint).toBe('tap: the message');
+    expect(shown.at(-1)?.s.hint).toBe('tap: open it');
     expect(stage.settled()).toBe(true);
   });
 
@@ -848,7 +849,7 @@ describe('the line under the title', () => {
     clock.advance(1000);
     stage.set({ k: 'home', text: 'Mia is waiting.', state: 'writing' });
     clock.advance(1000);
-    expect(shown.every((x) => x.s.hint === 'up: today  ·  tap: close')).toBe(true);
+    expect(shown.every((x) => x.s.hint === 'tap: close  ·  up: today')).toBe(true);
   });
 
   it('lights its bars one at a time, 2, 3, 2, 1, a write every 80 ms, three passes at most, and then rests', () => {

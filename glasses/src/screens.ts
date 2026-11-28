@@ -215,7 +215,8 @@ function chatFor(s: Source, at: At): Chat {
 
 function homeCopy(card: Extract<Card, { k: 'home' }>, at: At): Copy {
   const lead = at.record ? 'Off the record.' : at.listen === 'hold' ? 'Hold to talk.' : 'Listening.';
-  const hint = `up: today${DOT}tap: ${at.record ? 'listen again' : 'close'}`;
+  // As on every card, the tap comes first; the widest fits the hint's box by the lens's measure (242 of 356 px).
+  const hint = `tap: ${at.record ? 'listen again' : 'close'}${DOT}up: today`;
   const base = { title: 'Fidget', mark: null, lead: line(lead, 2), hint };
   switch (card.state) {
     case 'waiting':
@@ -257,11 +258,12 @@ function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
 
 /**
  * Where each swipe goes from the i-th of today's n exchanges: up to an older one, where there is one; down to a newer one,
- * or from the newest back to the home card. The widest fits the hint's box by the lens's measure (314 of 356 px).
+ * or from the newest back to the home card. The tap comes first, as on every card. The widest fits the hint's box by the
+ * lens's measure (316 of 356 px).
  */
 function todayHint(i: number, n: number): string {
-  const up = i > 1 ? `up: older${DOT}` : '';
-  return `${up}down: ${i < n ? 'newer' : 'back'}${DOT}tap: close`;
+  const up = i > 1 ? `${DOT}up: older` : '';
+  return `tap: close${up}${DOT}down: ${i < n ? 'newer' : 'back'}`;
 }
 
 /**
@@ -437,7 +439,7 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         ...base,
         right: net(card.person),
         under: line(said === '' ? `${name}.` : `${name}, ${said}.`, 2),
-        hint: card.person.others > 0 ? `tap: the message${DOT}up: another chat` : 'tap: the message',
+        hint: card.person.others > 0 ? `tap: open it${DOT}up: another chat` : 'tap: open it',
       };
     }
     case 'incoming':
@@ -467,7 +469,7 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
     case 'whose':
       return { title: WHOSE, mark: null, words: card.heard, wordsLevel: 4, pace: 0, under: line(`${CORNER}${ONLY_FOR_YOU[card.does]}`, 2), hint: WHOSE_HINT.write };
     case 'offrecord':
-      return { title: 'Off the record', mark: null, words: 'Not listening.', wordsLevel: 4, pace: 0, under: line('Tap to listen again.', 2) };
+      return { title: 'Off the record', mark: null, words: 'Not listening.', wordsLevel: 4, pace: 0, hint: 'tap: listen again' };
     case 'error': {
       const [title, words, later] = ERRORS[card.kind];
       const under = card.starting === true ? STARTING_UNDER

@@ -99,10 +99,10 @@ describe('the lens copy, by the lens\'s own measure', () => {
   const HINT_CUT = 356;   // the hint's box, 8 px in: it ends short of Fidget's corner at x 376
   const entry: TrailEntry = { at: '2026-11-25T14:05:00Z', said: "Tell Mia I'm ten minutes late.", who: 'Mia Korhonen', net: 'telegram', text: "Sent to Mia: I'm ten minutes late.", kind: 'sent' };
 
-  it("Today's hint says which swipe goes where, as the hints of the other cards do, and fits its box whole (314 of 356 px)", () => {
+  it("Today's hint says which swipe goes where, the tap first as in the hints of the other cards, and fits its box whole (316 of 356 px)", () => {
     const hint = screenFor({ k: 'today', entry, i: 2, n: 3 }, AT).hint;
-    expect(hint).toBe('up: older  ·  down: newer  ·  tap: close');
-    expect(pretextMeasure.width(hint)).toBe(314);
+    expect(hint).toBe('tap: close  ·  up: older  ·  down: newer');
+    expect(pretextMeasure.width(hint)).toBe(316);
     expect(pretextMeasure.width(hint)).toBeLessThanOrEqual(HINT_CUT);
     // a card that is leaving says tap: keep it, and nothing of an empty trail changes
     expect(screenFor({ k: 'today', entry, i: 2, n: 3, leaving: true }, AT).hint).toBe('tap: keep it');
@@ -499,7 +499,7 @@ describe("Today on the lens, for a line that may be a friend's", () => {
       expect([s.words.text, s.words.level, s.words.pace]).toEqual([e.said, 2, 0]);
       expect(s.chat?.cards).toEqual([{ text: e.text, mine: false, level: 4, border: 15, lines: 3, keep: 2 }]);
       expect(s.chat?.source).toBe(0);
-      expect(s.hint).toBe('up: older  ·  down: newer  ·  tap: close');
+      expect(s.hint).toBe('tap: close  ·  up: older  ·  down: newer');
     }
     // and dims with the card when its time is nearly over
     const leaving = screenFor({ k: 'today', entry: whisper, i: 1, n: 1, leaving: true }, LENS_AT);

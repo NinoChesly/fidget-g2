@@ -78,9 +78,9 @@ describe('the copy, one case per row', () => {
     ['answer, source null', { k: 'answer', person: sophia, text: 'By the station', source: null },
       row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station', 4], pose: 'read' })],
     ['answer', { k: 'answer', person: sophia, text: 'By the station clock, at 17:40.', source: said },
-      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: the message', pose: 'back' })],
+      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: open it', pose: 'back' })],
     ['answer, others over 0', { k: 'answer', person: sophias, text: 'By the station clock, at 17:40.', source: said },
-      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: the message  ·  up: another chat', pose: 'back' })],
+      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: open it  ·  up: another chat', pose: 'back' })],
     ['source', { k: 'source', person: sophia, text: 'By the station clock, at 17:40.', source: said },
       row({ title: [`${M}Sophia`, 4], mark: 'bulb', right: ['Slack', 1], words: ['', 0], hint: 'tap: back', pose: 'read' })],
     ['notfound, with a person', { k: 'notfound', person: sophia, heard: 'What did Sophia say about the boat?' },
@@ -102,7 +102,7 @@ describe('the copy, one case per row', () => {
     ['gone expired', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'expired', person: sophia },
       row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, right: ['Slack', 1], words: ['Running ten minutes late, sorry!', 2], under: ['It waited a minute. Nothing was sent.', 4], pose: 'sleep' })],
     ['offrecord', { k: 'offrecord' },
-      row({ title: ['Off the record', 4], mark: null, words: ['Not listening.', 4], under: ['Tap to listen again.', 2], pose: 'pause' })],
+      row({ title: ['Off the record', 4], mark: null, words: ['Not listening.', 4], hint: 'tap: listen again', pose: 'pause' })],
     ['error', { k: 'error', kind: 'engine' },
       row({ title: ['Sorry', 4], mark: null, words: ['That one got away from me.', 4], under: ['Say it again.', 2], pose: 'lost' })],
   ];
@@ -585,10 +585,10 @@ describe('the home card', () => {
   });
 
   it.each([
-    ['always', false, 'Listening.', 'up: today  ·  tap: close'],
-    ['hold', false, 'Hold to talk.', 'up: today  ·  tap: close'],
-    ['always', true, 'Off the record.', 'up: today  ·  tap: listen again'],
-    ['hold', true, 'Off the record.', 'up: today  ·  tap: listen again'],
+    ['always', false, 'Listening.', 'tap: close  ·  up: today'],
+    ['hold', false, 'Hold to talk.', 'tap: close  ·  up: today'],
+    ['always', true, 'Off the record.', 'tap: listen again  ·  up: today'],
+    ['hold', true, 'Off the record.', 'tap: listen again  ·  up: today'],
   ] as const)('listening %s, off the record %s: says %s under the title, and its hint', (listen, record, lead, hint) => {
     const s = home('done', WHO, { ...AT, listen, record });
     expect(s.lead).toEqual({ text: lead, level: 2 });
@@ -850,15 +850,15 @@ describe('today', () => {
       source: 1,
       time: { text: '14:05', level: 1 },
     });
-    expect(s.hint).toBe('up: older  ·  down: newer  ·  tap: close');
+    expect(s.hint).toBe('tap: close  ·  up: older  ·  down: newer');
   });
 
-  it('its hint says where each swipe goes from there: nothing older than the oldest, and down from the newest goes back to the home card', () => {
+  it('its hint says where each swipe goes from there, the tap first: nothing older than the oldest, and down from the newest goes back to the home card', () => {
     const hint = (i: number, n: number) => screen({ k: 'today', entry: entry(), i, n }).hint;
-    expect(hint(5, 5)).toBe('up: older  ·  down: back  ·  tap: close');
-    expect(hint(2, 5)).toBe('up: older  ·  down: newer  ·  tap: close');
-    expect(hint(1, 5)).toBe('down: newer  ·  tap: close');
-    expect(hint(1, 1)).toBe('down: back  ·  tap: close');
+    expect(hint(5, 5)).toBe('tap: close  ·  up: older  ·  down: back');
+    expect(hint(2, 5)).toBe('tap: close  ·  up: older  ·  down: newer');
+    expect(hint(1, 5)).toBe('tap: close  ·  down: newer');
+    expect(hint(1, 1)).toBe('tap: close  ·  down: back');
   });
 
   it('shows only what came back when nothing was said, as for a new message', () => {
