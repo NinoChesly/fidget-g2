@@ -1682,7 +1682,9 @@ export function createController(deps: ControllerDeps): Controller {
           return dark();
         }
         if (p === 'tap' && c.leaving === true) return keep(c);
-        if (c.person === null || c.source === null) return dark();
+        // With no message to open, a tap keeps the answer for its time to read again, as its hint says, once the lens has
+        // shown it whole (before that no time runs, so a tap does nothing); a swipe closes it.
+        if (c.person === null || c.source === null) return p !== 'tap' ? dark() : readAt === null ? undefined : keep(c);
         if (p === 'tap') {
           show({ k: 'source', person: c.person, text: c.text, source: c.source });
           return stillAbout(card);

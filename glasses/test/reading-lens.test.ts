@@ -115,6 +115,23 @@ describe('the reading on the lens', () => {
     expect(motionFor({ k: 'reading', read: 0, state: 'missed' })?.pose).toBe('lost');
   });
 
+  it('missed with no try left: a tap does nothing there, so it asks nothing and says where to try again, on one line', async () => {
+    for (const card of [{ k: 'reading', read: 0, state: 'missed' }, { k: 'reading', read: 0, state: 'missed', skip: true }] as const) {
+      const s = screenFor(card, AT);
+      expect(s.words.text).toBe('I missed that. Try again later, on the phone.');
+      expect(s.words.text).not.toContain('?');
+      expect(s.hint).not.toContain('tap');
+    }
+    // with a try left it asks, and its hint says how to answer
+    const again = screenFor({ k: 'reading', read: 0, state: 'missed', again: true }, AT);
+    expect([again.words.text, again.hint]).toEqual(['I missed that. Once more?', 'tap: once more  ·  swipe: close']);
+    expect(pretextMeasure.width(READING.missedLast)).toBeLessThanOrEqual(560);
+    const l = lens();
+    await l.set({ k: 'reading', read: 0, state: 'missed' });
+    await l.settle(1500);
+    expect(l.glass().get('words')).toMatchObject({ text: READING.missedLast, level: 4 });
+  });
+
   it('in the tour a swipe skips it, and the hint says so', () => {
     expect(screenFor(reading(0, { skip: true }), AT).hint).toBe('swipe: skip');
   });

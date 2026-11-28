@@ -34,19 +34,20 @@ const WHOSE_HINT: Record<Does, string> = {
   drop: `tap: yes, drop it${DOT}swipe: no`,
   stop: `tap: yes${DOT}swipe: no`,
 };
-// On a card of its own, under the line heard: what only the wearer may have done.
+// On a card of its own, under the line heard: what only the wearer may have done. A corner line, so with no full stop.
 const ONLY_FOR_YOU: Record<Does, string> = {
-  write: 'I only write for you.',
-  change: 'I only change it for you.',
-  send: 'I only send for you.',
-  drop: 'I only drop it for you.',
-  stop: 'I only stop listening for you.',
+  write: 'I only write for you',
+  change: 'I only change it for you',
+  send: 'I only send for you',
+  drop: 'I only drop it for you',
+  stop: 'I only stop listening for you',
 };
 const ABOVE_LEVEL: Level = 2;   // their message above a draft: a card at rest, as the chat look's other cards
 const FROM_ROOM = 360;          // the line that says where a draft's facts came from never reaches Fidget's corner (x 376)
 const WROTE_FLASH = 2000;       // the line naming who wrote while a draft waits draws the eye once, this long, when it comes
 const TALL = 3;                 // the lines a new message's card gives its message, which a reply typed under it keeps
 const HUSHED = 'quiet for five minutes';                 // a whisper swiped away
+const KEEP_HINT = 'tap: keep it';                        // a tap keeps the card up for its time to read again
 const FORGOTTEN = 'forgotten';                           // a promise swiped away
 
 /** What a card says, before it is laid out as lines. Lines left out are empty. */
@@ -83,7 +84,7 @@ const ERRORS: Record<ErrorKind, [title: string, words: string, under: string]> =
   engine: ['Sorry', 'That one got away from me.', 'Say it again.'],
   off: ['Paused', 'The sample inbox is resting.', 'Try again later.'],
   busy: ['Busy', 'Too many people here are trying Fidget.', 'It tries again by itself.'],
-  resting: ['Paused', 'Fidget is resting.', 'Try again later.'],
+  resting: ['Paused', 'Fidget is resting.', 'It tries again in a few minutes.'],
   offline: ['No connection', 'Waiting for the network.', 'It comes back by itself.'],
 };
 /** The line under an error that came before any session started: nothing was asked, and the app tries again by itself. */
@@ -181,7 +182,8 @@ function catchCopy(card: Extract<Card, { k: 'catch' }>): Copy {
   } else {
     under = line(`${CORNER}${calledBy(p)}, on ${networkName(p.network)}`, 1);
     if (card.step === 'looking') step = line(lookingIn(card.looking ?? ''), 2);
-    else if (card.step === 'reading') step = line(`${CORNER}looking in ${networkName(p.network)}…`, 2);
+    // The title's row and the line above already name the network: this line says only what he does there.
+    else if (card.step === 'reading') step = line(`${CORNER}reading the chat…`, 2);
     else if (card.step === 'further') step = line(`${CORNER}looking further back…`, 2);
     else if (card.step === 'writing') step = line(`${CORNER}writing it…`, 2);
   }
@@ -213,7 +215,8 @@ function chatFor(s: Source, at: At): Chat {
 
 function homeCopy(card: Extract<Card, { k: 'home' }>, at: At): Copy {
   const lead = at.record ? 'Off the record.' : at.listen === 'hold' ? 'Hold to talk.' : 'Listening.';
-  const hint = `up: today${DOT}tap: ${at.record ? 'listen again' : 'close'}`;
+  // As on every card, the tap comes first; the widest fits the hint's box by the lens's measure (242 of 356 px).
+  const hint = `tap: ${at.record ? 'listen again' : 'close'}${DOT}up: today`;
   const base = { title: 'Fidget', mark: null, lead: line(lead, 2), hint };
   switch (card.state) {
     case 'waiting':
@@ -254,6 +257,16 @@ function incomingCopy(card: Extract<Card, { k: 'incoming' }>, at: At): Copy {
 }
 
 /**
+ * Where each swipe goes from the i-th of today's n exchanges: up to an older one, where there is one; down to a newer one,
+ * or from the newest back to the home card. The tap comes first, as on every card. The widest fits the hint's box by the
+ * lens's measure (316 of 356 px).
+ */
+function todayHint(i: number, n: number): string {
+  const up = i > 1 ? `${DOT}up: older` : '';
+  return `tap: close${up}${DOT}down: ${i < n ? 'newer' : 'back'}`;
+}
+
+/**
  * One exchange of today's trail as chat cards: what the wearer said on the right and dim, what came back on the left and
  * bright. The line a whisper answered, or a promise caught in the talk, may be a friend's: it stands above the card, dim,
  * in no one's bubble.
@@ -269,7 +282,7 @@ function todayCopy(card: Extract<Card, { k: 'today' }>, at: At): Copy {
   ];
   return {
     title: 'Today', mark: null, right: line(`${card.i} of ${card.n}`, 1), words: anyones ? said : '', wordsLevel: anyones ? 2 : 0, pace: 0,
-    hint: `up: older${DOT}down: newer${DOT}tap: close`,
+    hint: todayHint(card.i, card.n),
     chat: { cards, source: cards.length - 1, time: line(clock(e.at, at.zone), 1) },
   };
 }
@@ -378,7 +391,7 @@ function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
     case 'expired':
       return { ...base, title: 'Dropped', mark: 'bubble', markLevel: 1, under: line('It waited a minute. Nothing was sent.', 4) };
     case 'declined':
-      return { ...base, title: "Can't write that", mark: null, under: line('Say it another way.', 4) };
+      return { ...base, title: "Can't write that", mark: 'bubble', markLevel: 1, under: line('Say it another way.', 4) };
   }
 }
 
@@ -405,7 +418,9 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         under: line(card.certain ? 'It did not go. Say it again.' : 'It may have gone. Check the chat.', 4), hint: 'swipe: close', ...answering(card.answers, card.more, card.tall), step: fromLine(card.uses),
       };
     case 'answer': {
-      const base = { title: 'Found it', mark: 'bulb' as const, words: card.text, wordsLevel: 4 as const, pace: TYPED };
+      const found = { title: 'Found it', mark: 'bulb' as const, words: card.text, wordsLevel: 4 as const, pace: TYPED };
+      // With no message a tap could open, a tap keeps it: the hint says so from the moment the answer is whole.
+      const base = card.source === null && card.done === true ? { ...found, hint: KEEP_HINT } : found;
       // From a note he kept: no network, since it was found in no chat; when it was heard stands under it, as a message's sender
       // and time do.
       if (card.heard !== undefined) {
@@ -424,7 +439,7 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         ...base,
         right: net(card.person),
         under: line(said === '' ? `${name}.` : `${name}, ${said}.`, 2),
-        hint: card.person.others > 0 ? `tap: the message${DOT}up: another chat` : 'tap: the message',
+        hint: card.person.others > 0 ? `tap: open it${DOT}up: another chat` : 'tap: open it',
       };
     }
     case 'incoming':
@@ -454,7 +469,7 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
     case 'whose':
       return { title: WHOSE, mark: null, words: card.heard, wordsLevel: 4, pace: 0, under: line(`${CORNER}${ONLY_FOR_YOU[card.does]}`, 2), hint: WHOSE_HINT.write };
     case 'offrecord':
-      return { title: 'Off the record', mark: null, words: 'Not listening.', wordsLevel: 4, pace: 0, under: line('Tap to listen again.', 2) };
+      return { title: 'Off the record', mark: null, words: 'Not listening.', wordsLevel: 4, pace: 0, hint: 'tap: listen again' };
     case 'error': {
       const [title, words, later] = ERRORS[card.kind];
       const under = card.starting === true ? STARTING_UNDER
@@ -477,6 +492,8 @@ export const READING = {
   title: 'Read it out loud',
   done: 'Got it. I know your voice.',
   missed: 'I missed that. Once more?',
+  // With no try left a tap does nothing, so it asks nothing: it says where the reading can be tried again.
+  missedLast: 'I missed that. Try again later, on the phone.',
   skip: 'swipe: skip',
   stop: 'swipe: stop',
   again: `tap: once more${DOT}swipe: close`,
@@ -493,7 +510,7 @@ function readingCopy(card: Extract<Card, { k: 'reading' }>): Copy {
   if (card.state === 'done') return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: READING.done, wordsLevel: 4, pace: 0 };
   if (card.state === 'missed') {
     const hint = card.again !== true ? (card.skip === true ? READING.skip : '') : card.skip === true ? READING.againTour : READING.again;
-    return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: READING.missed, wordsLevel: 4, pace: 0, hint };
+    return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: card.again === true ? READING.missed : READING.missedLast, wordsLevel: 4, pace: 0, hint };
   }
   return { title: READING.title, titleLevel: 2, mark: null, words: READ_TEXT, wordsLevel: 2, pace: 0, read: readChars(card.read), hint: card.skip === true ? READING.skip : READING.stop };
 }
@@ -549,7 +566,7 @@ function leaving(s: Screen): Screen {
     words: down(s.words),
     under: down(s.under),
     step: down(s.step),
-    hint: 'tap: keep it',
+    hint: KEEP_HINT,
     fidget: s.fidget && { ...s.fidget, dim: 1 },
     ...(chat === undefined ? {} : { chat }),
     ...(s.lead === undefined ? {} : { lead: down(s.lead) }),

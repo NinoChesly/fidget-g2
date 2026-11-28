@@ -19,6 +19,10 @@ const BASELINE = 22;   // from a line's top: capitals stand on rows 6 to 21, so 
 // The lens's glyphs stand about 3 px inside their advance (a word's ink ends 3 px before the next space), the phone
 // face's about 1: each word is set 2 px short of its advance, so its ink ends where the lens's does and words never touch.
 const INSIDE = 2;
+// The lens's measure gives some spaces less than their 5 px (2 less after an r, 1 less after a t or before an f), where its
+// own glyphs leave room beside them. The phone face's letters fill their width, so there two words would read as one: a
+// word is set shorter by what its ink would stand closer than this to the next word. No word moves.
+const GAP = 6;
 
 /** The simulator's green for each of the sixteen grey steps (a 4-bit grey, or a border's colour): 96 * step ^ 0.448, at most 255. */
 const STEPS = [0, 96, 131, 157, 179, 197, 214, 230, 244, 255, 255, 255, 255, 255, 255, 255];
@@ -138,14 +142,15 @@ export function createMirror(measure: Measure): Mirror {
     const rows = Math.floor((box.h - 2 * room) / LINE);   // only rows that fit whole: less, never half a line
     const fill = LEVEL_GREEN[on.level];
     linesOf(measure, on.text, width).slice(0, rows).forEach((line, row) => {
-      for (const m of line.matchAll(/\S+/gu)) {
-        const at = x + measure.width(line.slice(0, m.index));
-        const length = measure.width(m[0]) - INSIDE;
-        if (length <= 0) continue;
+      const words = [...line.matchAll(/\S+/gu)].map((m) => ({ text: m[0], at: x + measure.width(line.slice(0, m.index)), length: measure.width(m[0]) - INSIDE }));
+      words.forEach(({ text, at, length: whole }, i) => {
+        if (whole <= 0) return;
+        const room = i + 1 < words.length ? words[i + 1].at - at - GAP : whole;
+        const length = room > 0 ? Math.min(whole, room) : whole;
         const word = node('text', { x: at, y: top + row * LINE + BASELINE, textLength: length, lengthAdjust: 'spacingAndGlyphs', fill });
-        word.textContent = m[0];
+        word.textContent = text;
         g.append(word);
-      }
+      });
     });
   }
 

@@ -356,7 +356,7 @@ describe('createRenderer', () => {
     const said = 'Sophia said the venue is the old boathouse by the lake, with the doors open at seven.';
     await renderer.show(screen({
       title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, right: { text: 'Slack', level: 1 },
-      words: { text: said, full: said, level: 4, pace: 22 }, under: { text: 'Sophia, on Monday.', level: 2 }, hint: 'tap: the message',
+      words: { text: said, full: said, level: 4, pace: 22 }, under: { text: 'Sophia, on Monday.', level: 2 }, hint: 'tap: open it',
       fidget: { pose: 'back', frame: 0, dim: 0 },
     }));
     r.clear();
@@ -372,7 +372,7 @@ describe('createRenderer', () => {
     const renderer = createRenderer(r.bridge, art, measure);
     await renderer.show(screen({
       title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, words: { text: 'At the gate.', full: 'At the gate.', level: 4, pace: 0 },
-      under: { text: 'Sophia, on Friday.', level: 2 }, hint: 'tap: the message',
+      under: { text: 'Sophia, on Friday.', level: 2 }, hint: 'tap: open it',
     }));
     r.clear();
     await renderer.show(screen({
@@ -479,7 +479,7 @@ describe('createRenderer', () => {
     r.clear();
     await renderer.show(screen({
       title: { text: 'Fidget', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 }, lead: { text: 'Listening.', level: 2 },
-      words: { text: '', full: '', level: 0, pace: 0 }, bars: [1, 1, 1], hint: 'up: today  ·  tap: close', fidget: { pose: 'now', frame: 0, dim: 0 },
+      words: { text: '', full: '', level: 0, pace: 0 }, bars: [1, 1, 1], hint: 'tap: close  ·  up: today', fidget: { pose: 'now', frame: 0, dim: 0 },
     }));
     expect(order(r)).toEqual(['mark', 'title', 'words', 'fidget', 'under', 'step', 'more', 'hint']);
     expect(r.calls[0]).toEqual({ c: 'picture', id: 21, name: 'mark', png: 'blank mark' });
@@ -497,7 +497,7 @@ describe('createRenderer', () => {
     r.clear();
     await renderer.show(screen({
       title: { text: 'Fidget', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 }, lead: { text: 'Listening.', level: 2 },
-      words: { text: 'Nothing to show right now.', full: 'Nothing to show right now.', level: 2, pace: 0 }, hint: 'up: today  ·  tap: close', fidget: { pose: 'idle', frame: 0, dim: 0 },
+      words: { text: 'Nothing to show right now.', full: 'Nothing to show right now.', level: 2, pace: 0 }, hint: 'tap: close  ·  up: today', fidget: { pose: 'idle', frame: 0, dim: 0 },
     }));
     expect(order(r)).toEqual(['mark', 'title', 'words', 'under', 'fidget', 'hint']);
   });
@@ -700,7 +700,7 @@ describe('a turn from one card to the next', () => {
   const foundIt = (): Screen => screen({
     title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, right: { text: 'Slack', level: 1 },
     words: { text: said, full: said, level: 4, pace: 0 }, under: { text: 'Sophia, on Monday at 14:05.', level: 2 },
-    hint: 'tap: the message  ·  up: another chat', fidget: { pose: 'idea', frame: 0, dim: 0 },
+    hint: 'tap: open it  ·  up: another chat', fidget: { pose: 'idea', frame: 0, dim: 0 },
   });
   const listening = (): Screen => screen({
     title: { text: 'Listening', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 }, words: heard,
@@ -852,7 +852,7 @@ describe('the dark page and the home card', () => {
     under: { text: '', level: 0 },
     step: { text: '', level: 0 },
     bars: [1, 1, 1],
-    hint: 'up: today  ·  tap: close',
+    hint: 'tap: close  ·  up: today',
     fidget: { pose: 'now', frame: 0, dim: 0 },
     ...over,
   });
@@ -1141,7 +1141,7 @@ describe('a card that is leaving', () => {
   it('says tap: keep it first, and dims the rest after it, Fidget last', async () => {
     const r = recorder();
     const renderer = createRenderer(r.bridge, art, measure);
-    await renderer.show(screen({ hint: 'tap: the message' }));
+    await renderer.show(screen({ hint: 'tap: open it' }));
     r.clear();
     await renderer.show(screen({
       hint: 'tap: keep it', leaving: true, title: { text: '      Message', level: 3, mark: 'bubble', markLevel: 4 },
@@ -1674,10 +1674,13 @@ describe('the stage and the renderer together', () => {
       r.clear();
       await set({ k: 'answer', person: null, text: SAID, source: null, done: true });
       await settle(3000);
-      // The bulb lands in the room the title made right after it, before the line under the words goes.
-      expect(names()).toEqual(['title', 'mark', 'under']);
+      // The bulb lands in the room the title made right after it, before the line under the words goes; last, the answer's
+      // hint that a tap keeps it.
+      expect(names()).toEqual(['title', 'mark', 'under', 'hint']);
       expect(r.calls[0]).toMatchObject({ text: '      Fidget', level: 4 });
       expect(r.calls[2]).toMatchObject({ text: '' });
+      expect(r.calls[3]).toMatchObject({ c: 'text', name: 'hint' });
+      expect((r.calls[3] as { text: string }).text.trim()).toBe('tap: keep it');
     });
 
     it('hushed, writes the quiet line and nothing else', async () => {

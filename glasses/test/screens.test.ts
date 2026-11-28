@@ -78,9 +78,9 @@ describe('the copy, one case per row', () => {
     ['answer, source null', { k: 'answer', person: sophia, text: 'By the station', source: null },
       row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station', 4], pose: 'read' })],
     ['answer', { k: 'answer', person: sophia, text: 'By the station clock, at 17:40.', source: said },
-      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: the message', pose: 'back' })],
+      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: open it', pose: 'back' })],
     ['answer, others over 0', { k: 'answer', person: sophias, text: 'By the station clock, at 17:40.', source: said },
-      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: the message  ·  up: another chat', pose: 'back' })],
+      row({ title: [`${M}Found it`, 4], mark: 'bulb', right: ['Slack', 1], words: ['By the station clock, at 17:40.', 4], under: ['Sophia, yesterday at 21:14.', 2], hint: 'tap: open it  ·  up: another chat', pose: 'back' })],
     ['source', { k: 'source', person: sophia, text: 'By the station clock, at 17:40.', source: said },
       row({ title: [`${M}Sophia`, 4], mark: 'bulb', right: ['Slack', 1], words: ['', 0], hint: 'tap: back', pose: 'read' })],
     ['notfound, with a person', { k: 'notfound', person: sophia, heard: 'What did Sophia say about the boat?' },
@@ -96,13 +96,13 @@ describe('the copy, one case per row', () => {
     ['gone dropped', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'dropped', person: mia },
       row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['Gone. Nothing was sent.', 4], pose: 'toss' })],
     ['gone declined', { k: 'gone', text: 'Tell Mia something awful.', why: 'declined', person: mia },
-      row({ title: ["Can't write that", 4], mark: null, right: ['Telegram', 1], words: ['Tell Mia something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
+      row({ title: [`${M}Can't write that`, 4], mark: 'bubble', markLevel: 1, right: ['Telegram', 1], words: ['Tell Mia something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
     ['gone declined, no person', { k: 'gone', text: 'Tell them something awful.', why: 'declined', person: null },
-      row({ title: ["Can't write that", 4], mark: null, words: ['Tell them something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
+      row({ title: [`${M}Can't write that`, 4], mark: 'bubble', markLevel: 1, words: ['Tell them something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
     ['gone expired', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'expired', person: sophia },
       row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, right: ['Slack', 1], words: ['Running ten minutes late, sorry!', 2], under: ['It waited a minute. Nothing was sent.', 4], pose: 'sleep' })],
     ['offrecord', { k: 'offrecord' },
-      row({ title: ['Off the record', 4], mark: null, words: ['Not listening.', 4], under: ['Tap to listen again.', 2], pose: 'pause' })],
+      row({ title: ['Off the record', 4], mark: null, words: ['Not listening.', 4], hint: 'tap: listen again', pose: 'pause' })],
     ['error', { k: 'error', kind: 'engine' },
       row({ title: ['Sorry', 4], mark: null, words: ['That one got away from me.', 4], under: ['Say it again.', 2], pose: 'lost' })],
   ];
@@ -190,8 +190,15 @@ describe('a catch shows its progress in the under and step lines', () => {
     expect(catchAt(mias, null).under.text).toBe('└  Mia Korhonen, on Telegram');
   });
 
+  it('names the network twice, never three times: on the title row and under the words, and not in the line that says he reads', () => {
+    const s = catchAt(mia, 'reading');
+    const all = [s.title.text, s.right.text, s.words.text, s.under.text, s.step.text].join('\n');
+    expect(all.match(/Telegram/gu)).toHaveLength(2);
+    expect(s.step.text).not.toContain('Telegram');
+  });
+
   it.each([
-    ['reading', '└  looking in Telegram…'],
+    ['reading', '└  reading the chat…'],
     ['further', '└  looking further back…'],
     ['writing', '└  writing it…'],
   ] as const)('%s', (step, text) => {
@@ -459,9 +466,10 @@ describe('pace, flash and the mark level', () => {
   });
 
   it.each([
-    ['scratched', 1], ['dropped', 1], ['expired', 1], ['declined', 4],
-  ] as const)('the mark of a gone %s card is at level %i', (why, level) => {
-    expect(screen({ k: 'gone', text: 'x', why, person: mia }).title.markLevel).toBe(level);
+    ['scratched', 1], ['dropped', 1], ['expired', 1], ['declined', 1],
+  ] as const)('the mark of a gone %s card is the bubble, at level %i', (why, level) => {
+    const s = screen({ k: 'gone', text: 'x', why, person: mia });
+    expect([s.title.mark, s.title.markLevel]).toEqual(['bubble', level]);
   });
 
   it("the mark is at the title's level elsewhere", () => {
@@ -577,10 +585,10 @@ describe('the home card', () => {
   });
 
   it.each([
-    ['always', false, 'Listening.', 'up: today  ·  tap: close'],
-    ['hold', false, 'Hold to talk.', 'up: today  ·  tap: close'],
-    ['always', true, 'Off the record.', 'up: today  ·  tap: listen again'],
-    ['hold', true, 'Off the record.', 'up: today  ·  tap: listen again'],
+    ['always', false, 'Listening.', 'tap: close  ·  up: today'],
+    ['hold', false, 'Hold to talk.', 'tap: close  ·  up: today'],
+    ['always', true, 'Off the record.', 'tap: listen again  ·  up: today'],
+    ['hold', true, 'Off the record.', 'tap: listen again  ·  up: today'],
   ] as const)('listening %s, off the record %s: says %s under the title, and its hint', (listen, record, lead, hint) => {
     const s = home('done', WHO, { ...AT, listen, record });
     expect(s.lead).toEqual({ text: lead, level: 2 });
@@ -787,24 +795,30 @@ describe('Fidget reads the conversation: the looks', () => {
 describe('an answer that is not about one chat', () => {
   const WORLD = 'Water boils at 100 degrees at sea level.';
 
-  it('is titled Fidget with the lightbulb, with no network, no under line and no hint, and its words typed', () => {
-    for (const card of [
-      { k: 'answer', person: null, text: WORLD, source: null },
-      { k: 'answer', person: null, text: WORLD, source: null, done: true },
-    ] as Card[]) {
+  it('is titled Fidget with the lightbulb, with no network and no under line, its words typed, and once it is whole the hint that a tap keeps it', () => {
+    for (const [card, hint] of [
+      [{ k: 'answer', person: null, text: WORLD, source: null }, ''],
+      [{ k: 'answer', person: null, text: WORLD, source: null, done: true }, 'tap: keep it'],
+    ] as [Card, string][]) {
       const s = screen(card);
-      expect([s.title.text, s.title.mark, s.right.text, s.under.text, s.hint]).toEqual([`${M}Fidget`, 'bulb', '', '', '']);
+      expect([s.title.text, s.title.mark, s.right.text, s.under.text, s.hint]).toEqual([`${M}Fidget`, 'bulb', '', '', hint]);
       expect(s.words).toEqual({ text: WORLD, full: WORLD, level: 4, pace: 22 });
     }
+  });
+
+  it('says a tap keeps it on every whole answer with no message to open, and leaves an answer with one its own hint', () => {
+    const heard = screen({ k: 'answer', person: null, text: WORLD, source: null, done: true, heard: '2026-11-24T14:05:00Z' });
+    expect([heard.hint, heard.leaving]).toEqual(['tap: keep it', undefined]);
+    expect(screen({ k: 'answer', person: mia, text: WORLD, source: null }).hint).toBe('');
   });
 
   it('shows the words of an answer about the whole inbox the same way until its person is known', () => {
     expect(screen({ k: 'answer', person: null, text: 'Mia wrote', source: null }).title.text).toBe(`${M}Fidget`);
   });
 
-  it('shows a person with no source as found, with the network and no hint', () => {
+  it('shows a person with no source as found, with the network and the hint that a tap keeps it', () => {
     const s = screen({ k: 'answer', person: mia, text: WORLD, source: null, done: true });
-    expect([s.title.text, s.right.text, s.under.text, s.hint]).toEqual([`${M}Found it`, 'Telegram', '', '']);
+    expect([s.title.text, s.right.text, s.under.text, s.hint]).toEqual([`${M}Found it`, 'Telegram', '', 'tap: keep it']);
   });
 
   it('dims when it is leaving, and a tap keeps it', () => {
@@ -836,7 +850,15 @@ describe('today', () => {
       source: 1,
       time: { text: '14:05', level: 1 },
     });
-    expect(s.hint).toBe('up: older  ·  down: newer  ·  tap: close');
+    expect(s.hint).toBe('tap: close  ·  up: older  ·  down: newer');
+  });
+
+  it('its hint says where each swipe goes from there, the tap first: nothing older than the oldest, and down from the newest goes back to the home card', () => {
+    const hint = (i: number, n: number) => screen({ k: 'today', entry: entry(), i, n }).hint;
+    expect(hint(5, 5)).toBe('tap: close  ·  up: older  ·  down: back');
+    expect(hint(2, 5)).toBe('tap: close  ·  up: older  ·  down: newer');
+    expect(hint(1, 5)).toBe('tap: close  ·  down: newer');
+    expect(hint(1, 1)).toBe('tap: close  ·  down: back');
   });
 
   it('shows only what came back when nothing was said, as for a new message', () => {
@@ -1013,5 +1035,16 @@ describe('a promise that is due', () => {
     expect(motionFor(due({}))).toEqual({ pose: 'todo', frames: [0, 1, 0, 1, 0], ms: 430, loop: false });
     expect(motionFor(due({}, 'done'))).toEqual({ pose: 'done', frames: [1, 2], ms: 330, loop: false });
     expect(motionFor(due({}, 'later'))).toEqual({ pose: 'todo', frames: [0], ms: 430, loop: false });
+  });
+});
+
+describe('the lines under the corner mark', () => {
+  it('end one way: what only the wearer may have done has no full stop, as a kept promise and a note heard have none', () => {
+    for (const does of ['write', 'change', 'send', 'drop', 'stop'] as const) {
+      const s = screen({ k: 'whose', id: 'q', heard: 'Go off the record.', does, under: { k: 'dark' } });
+      expect(s.under.text, does).toMatch(/^└ {2}I only .+ for you$/u);
+    }
+    const kept = screen({ k: 'pledge', id: 'p', said: "I'll send Leo the photos.", text: 'Send Leo the photos.', due: null, asked: false, state: 'whole' });
+    expect(kept.under.text).toBe("└  I'll keep it for you");
   });
 });
