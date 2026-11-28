@@ -59,6 +59,7 @@ export interface VoiceDeps {
 
 export class VoiceCheck {
   private clip: Uint8Array | null = null;
+  private keeping = false;             // the voices he knows are on: another voice's sound is kept as when a voice is taught
   private readonly rings: Record<Voice, { at: number; pcm: Uint8Array }[]> = { self: [], other: [] };
   private readonly from: Record<Voice, number> = { self: -Infinity, other: -Infinity };   // where the next line in each voice starts
 
@@ -67,6 +68,26 @@ export class VoiceCheck {
   /** A voice is taught: the session holds its clip. */
   get taught(): boolean {
     return this.clip !== null;
+  }
+
+  /** The wearer's clip, while one is taught. */
+  get wearer(): Uint8Array | null {
+    return this.clip;
+  }
+
+  /** Whether another voice's sound is kept for the voices he knows, beside any clip; off, what was kept for them goes. */
+  keep(on: boolean): void {
+    if (this.keeping === on) return;
+    this.keeping = on;
+    if (!on && this.clip === null) {
+      this.rings.other = [];
+      this.from.other = -Infinity;
+    }
+  }
+
+  /** Whether sound in this voice is kept: always while a voice is taught; another voice's while the voices he knows are on. */
+  private keeps(who: Voice): boolean {
+    return this.clip !== null || (who === 'other' && this.keeping);
   }
 
   /** Holds the wearer's clip, or with null forgets it and every sound kept. */
@@ -78,9 +99,9 @@ export class VoiceCheck {
     this.from.other = -Infinity;
   }
 
-  /** A chunk of sound in this voice, kept for ten seconds while a voice is taught; nothing is kept otherwise. */
+  /** A chunk of sound in this voice, kept for ten seconds while a voice is taught (or, another voice's, while voices are known); nothing is kept otherwise. */
   heard(who: Voice, pcm: Uint8Array): void {
-    if (this.clip === null || pcm.length === 0) return;
+    if (!this.keeps(who) || pcm.length === 0) return;
     const now = this.deps.now();
     const ring = this.rings[who];
     ring.push({ at: now, pcm });
@@ -99,10 +120,10 @@ export class VoiceCheck {
 
   /**
    * The sound of the line that just ended in this voice: what came since the line before it ended (a quarter of a second earlier),
-   * at most its last six seconds. The next line in this voice starts here. null when no voice is taught or nothing came.
+   * at most its last six seconds. The next line in this voice starts here. null when nothing is kept in this voice or nothing came.
    */
   cut(who: Voice): Uint8Array | null {
-    if (this.clip === null) return null;
+    if (!this.keeps(who)) return null;
     const now = this.deps.now();
     const since = this.from[who] - LEAD_MS;
     this.from[who] = now;

@@ -24,3 +24,6 @@ docs/superpowers/
 # OS and editor
 .DS_Store
 *.log
+
+# The voices bench, bundled with the server's matcher to run
+bench/.voices.mjs

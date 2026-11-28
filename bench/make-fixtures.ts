@@ -7,9 +7,25 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { LINES, NAMED, RUN_ON, THINKING, WORLD_LINES } from './lines.ts';
+import { BENCH_VOICES, PEOPLE_VOICES } from './voices-data.ts';
 
 /** The voice every line is spoken in, and the model that speaks it. */
 export const VOICE = { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica' };
+/** The other voices of the scripts' scenes: ElevenLabs' own stock voices, standing for the sample's people at the table. */
+export const VOICES = {
+  wearer: VOICE.id,
+  leo: 'bIHbv24MWmeRgasZH58o',       // a young man
+  table: 'Xb7hH8MSUJpSbSDYk0k2',     // a woman, by another accent than the wearer's
+} as const;
+/** The lines of the `knows` script, each in its voice: Monday at dinner, Wednesday, and the question two days later. */
+export const KNOWS: readonly { id: string; voice: keyof typeof VOICES; say: string }[] = [
+  { id: 'knows-come-in', voice: 'wearer', say: "Come in, come in, dinner's almost ready." },
+  { id: 'knows-leo-hi', voice: 'leo', say: "Hi, I'm Leo. It's so nice to finally meet you." },
+  { id: 'knows-table-smells', voice: 'table', say: 'This smells amazing, what are we having?' },
+  { id: 'knows-lasagne', voice: 'wearer', say: "Lasagne, it's my mum's recipe." },
+  { id: 'knows-leo-birthday', voice: 'leo', say: "Don't forget, my birthday's the fourteenth of December." },
+  { id: 'knows-when', voice: 'wearer', say: "When's Leo's birthday again?" },
+];
 export const MODEL = 'eleven_v4';
 const SAMPLE_RATE = 16_000;
 const BYTES_PER_SECOND = SAMPLE_RATE * 2;
@@ -45,8 +61,8 @@ export function cutAt(endSeconds: number, pcmLength: number): number {
 type Spoken = { pcm: Uint8Array; ends: number[] };
 
 /** One line spoken: its samples, and the second at which each of its characters ends. */
-async function speak(text: string, key: string): Promise<Spoken> {
-  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE.id}/with-timestamps?output_format=pcm_16000`, {
+async function speak(text: string, key: string, voice: string = VOICE.id): Promise<Spoken> {
+  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}/with-timestamps?output_format=pcm_16000`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'content-type': 'application/json' },
     body: JSON.stringify({ text, model_id: MODEL, seed: 7 }),
@@ -86,6 +102,24 @@ async function main(): Promise<void> {
     writeFileSync(new URL(`${line.id}.wav`, out), wavOf(pcm));
     writeFileSync(new URL(`${line.id}-q.wav`, out), wavOf(pcm.subarray(0, cutAt(ends[line.question.length - 1]!, pcm.length))));
     made += 2;
+  }
+  for (const line of KNOWS) {
+    if (!wanted(line.id)) continue;
+    const { pcm } = await speak(line.say, key, VOICES[line.voice]);
+    writeFileSync(new URL(`${line.id}.wav`, out), wavOf(pcm));
+    made += 1;
+  }
+  const voices = new URL('./voices/', out);
+  mkdirSync(voices, { recursive: true });
+  for (const v of BENCH_VOICES) {
+    const said = [...(v.intro === null ? [] : [['intro', v.intro]]), ...v.lines.map((text, i) => [String(i + 1), text])];
+    for (const [n, text] of said) {
+      const file = new URL(`${v.who}-${n}.wav`, voices);
+      if (!force && existsSync(file)) continue;
+      const { pcm } = await speak(text, key, PEOPLE_VOICES[v.who]);
+      writeFileSync(file, wavOf(pcm));
+      made += 1;
+    }
   }
   console.log(`make-fixtures: wrote ${made}, ${readdirSync(out).filter((name) => name.endsWith('.wav')).length} in ${fileURLToPath(out)}`);
 }

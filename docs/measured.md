@@ -6,6 +6,32 @@ Everything here is from the bench in `bench/`, run from a laptop on a home conne
 
 The bench holds 1,120 invented scenes and 2,287 lines today, 560 scenes in each half (1,114 lines for tuning, 1,173 held back). It grew with every part below, so each part gives the size it had when it ran. The held-back half was last played on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and the last few of them not at all. The part "The final rounds" says which.
 
+## Who is talking (27 November 2026)
+
+Voices he knows, measured on ElevenLabs' own stock voices standing for the sample's people (each line recorded clean and alone), with the matcher as it runs on the server, live on the speech service. `npm run voices -w bench` plays it; the result files are in `bench/results/voices/`.
+
+**What can tell voices apart.** Ten stock voices (five women, five men, two pairs that sound alike) said the same eight lines of 1 to 4 seconds.
+
+- Workers AI has no model that tells speakers apart. Its one audio embedding (EmbeddingGemma 2) gives the same words in two voices 0.99 cosine, and the same voice on other words 0.66, exactly what two different voices on other words give. Naming a line by the nearest voice clip got 9 of 80, which is chance. Deepgram's Nova-3 on Workers AI puts every voice on the clip's speaker. So a voice is kept as a short recording, not as numbers.
+- ElevenLabs' batch speech to text, with speakers told apart, hearing a kept clip then the line: alone, it gave an unknown voice the clip's name 13 to 50 % of the time; with four clips, 9 to 20 %. Heard one kept voice at a time among six stock voices, in two orders that must agree, it named about half of a known voice's lines and gave no wrong name in about 250 judged lines. That is what was built.
+
+**The bench.** Leo, Mia, Jonas and Sophia each said who they are once, and that line is the clip he keeps of them. Then 36 lines (four each from them, Anna, and four voices nobody knows, three of which sound like Jonas, like Leo and like the wearer) were matched against two people known, four people known, and four whose clips grew by one more line. Two runs, as built (every word of the line on that voice):
+
+| | Two runs |
+|---|---|
+| A known voice's lines, named right | 30 of 72 |
+| A known voice's lines, named as someone else | 0 of 72 |
+| Lines of a voice he does not know, given a name | 1 of 126 |
+| From the end of a line to its voice, median and slowest in ten | 3.1 s and 4.3 s (beside everything else, never on the lens's path) |
+
+- It depends on the voice. Leo was named in 16 of 22 lines and Jonas in 13 of 14. Mia (an American woman) was named in 0 of 22 and Sophia (a British woman) in 1 of 14: their lines stay "someone".
+- The wrong name was a stranger who sounds like Jonas saying "We should order another bottle.", named Leo with only Leo and Mia known. It came back in one more check of that table (1 of 28). With a looser reading (60 % of the words on that voice rather than all of them, the two runs `-most-`), Anna's first line was named Mia in both runs. A voice that sounds like someone he knows can be taken for them, most of all on its first lines, before he holds a clip of its own to set beside it.
+- So a wrong name is rare, about one line in a hundred from voices he does not know, not never. No name is the far more common miss.
+
+A third run, once the silence around each line and clip is cut off before it is heard (see below), gave the same counts, with no wrong name (`-trimmed`).
+
+**The scene of the film** (`?script=knows`): Leo's introduction on Monday, his birthday on Wednesday with no name said, and the question on Friday, with no name and no hold. Its recordings, matched on their own, gave the same result three times in a row: the table's voice was nobody, Leo's birthday line was Leo, the wearer's question was nobody. Played whole on the server, as the app streams it, it was right the first time; the second time Leo's birthday line was nobody, his note was "Someone's birthday is on 14 December." and the question found nothing. The cause was the pause cut out with a live line: with 1.2 s of silence after it, the same line was Leo 0 times in 6, and without it 6 in 6. The silence around a line and a clip is now cut off before they are heard (6 in 6 with it), and the whole scene played right again: "Monday, 14 December." with "Leo said it on Wednesday at 19:20" under it.
+
 ## The whole conversation, with no wake word (25 November 2026)
 
 818 invented scenes, 1,673 lines: the wearer alone, the wearer and a friend, a television, strangers nearby, talk to oneself, a pet or a child, one side of a phone call, 60 questions with a known short answer, 30 he cannot know, follow-ups, answers to a new message on the lens, promises, questions that point back at what was just said, and drafts changed by voice. Each line goes in typed, as heard speech in its voice, so speech to text is not in these numbers. Half of every kind was for tuning and half was held back. The held-back half was run six times: after the tuning, after the fixes its misses showed (new held-back lines stand in for the ones that were replayed to find those faults), after the fixes three finders asked for, after the fixes the onboarding's critics asked for (a bare answer to a new message becomes a draft to its writer, and a whisper is the bare answer), after a second round of finders (a question that points back at what was just said, a draft changed by voice, promises and those questions added to the half), and once more at 855cf63, with every kind in it (409 scenes, 867 lines). That is the last whole run of the held-back half: it came before replies in context and follow-ups by voice, the models deciding what a line means, Fidget reading the conversation, and his answers on the time, the place and the weather. Each of those parts ran its own held-back half once.

@@ -1306,6 +1306,15 @@ Five commits came after the last run (d58c999 to 070c80c), and no bench run has 
 
 The unit tests pass on all of it. The one live check was a single take of the film's lines, played once after these changes: each of the fifteen came back as in the takes of the third join. One take is a check, not a measurement.
 
+## Who is talking (27 November 2026)
+
+`voices.ts` measures voices he knows: `npm run voices -w bench` (it needs `ELEVENLABS_API_KEY`) bundles it with the server's own matcher (`server/src/engine/prints.ts`) and runs it live on ElevenLabs' batch speech to text. `voices-data.ts` names the speakers and their lines, and `npm run fixtures -w bench` records them into `fixtures/voices/`: Leo, Mia, Jonas, Sophia and Anna, each in a stock voice of their own, each saying who they are once and then four lines of their own, and four voices nobody knows, three of which sound like Jonas, like Leo and like the wearer. The clip he keeps of a person is their introduction. Every line of every voice is matched against two people known (Leo and Mia), four (and Jonas and Sophia), and four whose clips grew by their first line (then only their later lines). A result file holds every line, the name it got and how long it took, and `bar`: the share of a line's words that had to be on a voice.
+
+- `voices/2026-11-27-voices-most-1` and `-most-2`, with 60 % of the words. Two known: 4 and 2 of 8 named right, unknown voices named 1 and 2 of 28 (Anna's first line named Mia both times, and in the second run a lookalike of Jonas named Leo). Four known: 7 of 16, none wrong. Grown: 4 of 12, none wrong.
+- `voices/2026-11-27-voices-all-1` and `-all-2`, with every word, as built. Two known: 4 of 8 both times; unknown voices named 1 of 28 (the lookalike of Jonas named Leo) and 0 of 28. Four known: 7 of 16 both times, none wrong. Grown: 4 of 12 both times, none wrong. Together: 30 of 72 right, 0 of 72 named as someone else, 1 of 126 unknown lines given a name. Leo 16 of 22, Jonas 13 of 14, Mia 0 of 22, Sophia 1 of 14. From the end of a line to its voice: median 3.1 s, slowest in ten 4.3 s.
+- `voices/2026-11-27-voices-trimmed`, every word, once the silence around each line and clip is cut off before it is heard: the same counts as `-all-1` and `-all-2`, none wrong. These recordings have little silence around them; a line cut from a live stream has more, which is what the cut is for (with 1.2 s of silence after it, the `knows` script's birthday line was Leo 0 times in 6; cut, 6 in 6).
+- Tried on the two-known table and not taken: a third order that must agree (5 of 8 right, the same lookalike line named Leo); five more stock men (0 of 8 right); six more stock voices made with ElevenLabs' voice design (0 of 8 right, twice). More voices beside the clip pull the people's own lines away as well as the strangers'.
+
 ## Result files the parts above do not name
 
 Every result file is in `results/`. Most are named where their run is told; these are not.

@@ -1,6 +1,7 @@
 /// <reference types="node" />
-// Assembles the Worker's static files in server/assets/: the site's build (site/dist/) at /, when it was built, and the app
-// in a browser (glasses/dist-web/) at /app/. Nothing in it may answer /session or /health, which are the Worker's: the
+// Assembles the Worker's static files in server/assets/: the site's build (site/dist/) at /, when it was built, the app
+// in a browser (glasses/dist-web/) at /app/, and the scripts' recordings (bench/fixtures/*.wav) at /fixtures/, so a script that
+// plays recorded speech plays in the hosted browser demo too. Nothing in it may answer /session or /health, which are the Worker's: the
 // Worker's config sends them to it first, and any such file is left out here too. With --build, the app in a browser is
 // built first, and the site when the repository has one with a build script.
 //
@@ -14,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 /** The Worker's own paths: no file may stand at them. */
 export const WORKER_PATHS = ['session', 'health'] as const;
 
-export interface Assembled { app: number; site: number }
+export interface Assembled { app: number; site: number; fixtures?: number }
 
 /** Every file under a folder, as paths relative to it. */
 export function filesUnder(folder: string): string[] {
@@ -38,11 +39,16 @@ export function assemble(root: string, out: string): Assembled {
     rmSync(join(out, 'app'), { recursive: true, force: true });
   }
   cpSync(app, join(out, 'app'), { recursive: true });
+  const recorded = join(root, 'bench', 'fixtures');
+  const wavs = existsSync(recorded) ? readdirSync(recorded).filter((name) => name.endsWith('.wav')) : [];
+  rmSync(join(out, 'fixtures'), { recursive: true, force: true });
+  for (const name of wavs) cpSync(join(recorded, name), join(out, 'fixtures', name));
   for (const name of WORKER_PATHS) {
     for (const path of [name, `${name}.html`]) rmSync(join(out, path), { recursive: true, force: true });
   }
   const files = filesUnder(out);
-  return { app: files.filter((f) => f.startsWith('app/')).length, site: files.filter((f) => !f.startsWith('app/')).length };
+  const counted = { app: files.filter((f) => f.startsWith('app/')).length, site: files.filter((f) => !f.startsWith('app/') && !f.startsWith('fixtures/')).length };
+  return wavs.length === 0 ? counted : { ...counted, fixtures: wavs.length };
 }
 
 /** The site's workspace name, when the repository has a site with a build script. */

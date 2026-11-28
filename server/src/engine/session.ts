@@ -11,13 +11,15 @@ import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scri
 import { createWriter, type AnthropicLike } from '../writer/claude';
 import { readCarry, writeCarry, type Handover } from './carry';
 import { Ear } from './ear';
-import { pledgeInMessage, type ReadMessage } from './keep';
+import { personFor, pledgeInMessage, type ReadMessage } from './keep';
 import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
 import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type TurnEnd } from './turn';
 import { VoiceCheck, type Sounds } from './voice';
 import { keyId, type Memory } from '../memory/memory';
 import type { Heard } from '../memory/notes';
+import type { Prints } from '../memory/prints';
+import { whoseVoice } from './prints';
 import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
 import { Live } from '../live/live';
 import type { Place } from '../live/place';
@@ -73,6 +75,8 @@ export interface SessionDeps {
    * noted or recalled, and every prompt and event is as it is with no notes.
    */
   memory?: (id: string) => Memory;
+  /** A test seam: tells whose voice a line's sound is among the kept voices (whoseVoice when left out). */
+  whoseVoice?: typeof whoseVoice;
   /** Keeps the object alive for work that outlives the socket: the last pass of notes when a session closes. */
   keepAlive?: (work: Promise<unknown>) => void;
 }
@@ -125,6 +129,10 @@ export const RECALL_MAX_MS = 2_000;
 export const RECALL_WAIT_MS = 900;
 // A question about one person whose messages hold no answer is also given the newest notes about them, this many at most.
 export const BRIEF_MAX = 6;
+// While he knows voices: a pass waits this long at most for the voices of its lines to be told; a voice not told by then is someone.
+export const PRINT_WAIT_MS = 15_000;
+export const PRINT_LINES_MAX = 300;   // lines in another voice one session may match, at most
+const NEW_VOICE_BYTES = 32_000;       // a voice not kept is held only from a line of a second or more of its sound
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
 /**
@@ -295,7 +303,17 @@ export class Session {
   private passing = false;
   private readonly recalls = new WeakMap<Turn, Promise<Note[]>>();
 
-  constructor(private readonly deps: SessionDeps) {
+  // The voices he knows, from the wearer's memory, while he has turned them on: each kept voice's clip in memory only, never logged.
+  // Each line in another voice is matched against them in the background, and its notes say whose it was.
+  private prints: Prints | null = null;
+  private readonly voiced = new Map<Heard, Promise<Heard['voice'] | undefined>>();   // the voice each held line in another voice is being matched to
+  private printLines = 0;
+  private readonly pledged = new WeakMap<Turn, Pledge>();   // the promise a line in another voice kept, for its voice's name once known
+  private skew = 0;                                  // the sample inbox, for scripts: how far the session's clock has been moved on
+  private readonly deps: SessionDeps;
+
+  constructor(deps: SessionDeps) {
+    this.deps = { ...deps, now: () => new Date(deps.now().getTime() + this.skew) };
     this.ears = { self: this.ear('self'), other: this.ear('other') };
     this.voiceCheck = new VoiceCheck({
       fetch: this.countedFetch(), key: deps.sttKey, now: () => this.deps.now().getTime(),
@@ -420,6 +438,18 @@ export class Session {
       case 'name':
         this.wearer = m.name === '' ? null : m.name;
         void this.memory?.rename(m.name).catch(() => {});
+        return;
+      case 'prints':
+        return this.printsOn(m.on);
+      case 'unprint':
+        return this.unprint(m.id);
+      case 'whois':
+        return this.whois(m.id, m.name);
+      case 'clock':
+        // Scripts only, on the sample inbox: the lines held are noted at the time they were said, then the clock moves on.
+        if (this.mode !== 'sample') return;
+        this.pass();
+        this.skew += m.ms;
         return;
       case 'people':
         this.picked = m.picked;
@@ -793,7 +823,10 @@ export class Session {
         } else if (!this.tookOver.has(turn)) {
           this.takeOver(turn);
         }
-        if (e.t === 'pledge') this.kept(e.pledge, turn.keeps === 'silent' ? null : turn.keeps === 'quiet' ? 'whisper' : 'answer');
+        if (e.t === 'pledge') {
+          this.kept(e.pledge, turn.keeps === 'silent' ? null : turn.keeps === 'quiet' ? 'whisper' : 'answer');
+          this.pledged.set(turn, e.pledge);
+        }
         if (e.t === 'draft') this.shownDraft.set(turn, e);
         this.emit(e);
         // A message whose voice was doubted before its draft went out: the lens asks over that draft.
@@ -894,16 +927,18 @@ export class Session {
     if (heard && who === 'self') this.heardBy.set(turn, text.trim());
     const said = this.deps.now().getTime();
     this.recallFor(turn, text);
+    const voice = who === 'other' && heard && sound !== null ? this.matchVoice(text.trim(), sound, said) : null;
     if (sound !== null) this.listenFor(turn, who, text.trim(), sound, before);
     this.running.add(turn);
     const end = await turn.final(text);
+    if (voice !== null && end.kind === 'pledge') this.namePledge(turn, voice);
     // A send waits while confirm still weighs another line said around it: that line may change the draft or write a message in its
     // place, and then nothing is sent.
     if (end.kind === 'sendit') await this.weighed(turn);
     this.talkBefore.delete(turn);
     this.running.delete(turn);
     this.ended(turn, end);
-    if (!asked(turn, end)) this.noteLine(who, text, said);
+    if (!asked(turn, end)) this.noteLine(who, text, said, voice);
   }
 
   /** Until no other line is weighing what it does with the draft that waits, or this one is stopped. */
@@ -1137,6 +1172,7 @@ export class Session {
 
   private setOffRecord(off: boolean): void {
     this.offRecord = off;
+    this.voiceCheck.keep(this.printing() && !off);
     if (off) {
       this.dropNotes();
       this.closeEars();
@@ -1268,17 +1304,131 @@ export class Session {
       this.emit({ t: 'notes', notes: state.notes, on: state.on, ...(this.wearer !== null ? { name: this.wearer } : {}) });
     } catch {
       // no memory this session
+      return;
     }
+    await this.refreshPrints();
+  }
+
+  // ---- the voices he knows ----
+
+  /** Whether he learns and knows voices now: his memory keeps them and he turned them on. */
+  private printing(): boolean {
+    return this.memory !== null && this.prints?.on === true;
+  }
+
+  /**
+   * The voices his memory keeps, asked again, and told to the phone while they are on, or when the wearer just turned them off (told:
+   * the phone shows them off until it hears otherwise, so with them off nothing goes out). learned: a name among them the phone did
+   * not have yet, which it may show as new. A memory that does not keep voices tells nothing.
+   */
+  private async refreshPrints(told = false): Promise<void> {
+    const memory = this.memory;
+    if (memory === null || !memory.prints || this.closed) return;
+    try {
+      const before = new Set(this.prints?.known.map((k) => k.id) ?? []);
+      const had = this.prints !== null;
+      const now = await memory.prints();
+      if (this.closed) return;
+      this.prints = now;
+      this.voiceCheck.keep(this.printing() && !this.offRecord);
+      if (!now.on && !told) return;
+      const fresh = had ? now.known.find((k) => !before.has(k.id)) : undefined;
+      this.emit({ t: 'prints', on: now.on, known: now.known, heard: now.heard, ...(fresh ? { learned: fresh.name } : {}) });
+    } catch {
+      // the voices are not known this session
+    }
+  }
+
+  private printsOn(on: boolean): void {
+    const memory = this.memory;
+    if (memory === null || !memory.printsOn) return;
+    if (this.prints !== null) this.prints = { ...this.prints, on };
+    this.voiceCheck.keep(this.printing() && !this.offRecord);
+    void memory.printsOn(on).then(() => this.refreshPrints(true), () => {});
+  }
+
+  private unprint(id?: string): void {
+    const memory = this.memory;
+    if (memory === null || !memory.unprint) return;
+    if (this.prints !== null) this.prints = { ...this.prints, clips: id === undefined ? [] : this.prints.clips.filter((c) => c.id !== id) };
+    void memory.unprint(id).then(() => this.refreshPrints(), () => {});
+  }
+
+  private whois(id: string, name: string): void {
+    const memory = this.memory;
+    if (memory === null || !memory.whois || !this.printing()) return;
+    void memory.whois(id, name, this.turnDeps?.names ?? []).then(() => this.refreshPrints(), () => {});
+  }
+
+  /**
+   * A promise kept from a line in another voice, owed to the wearer and naming nobody: once that voice is known to be someone he
+   * knows, the promise is theirs ("Leo promised you"), its words written again with their name by the note model, with their chat
+   * when the inbox has them, kept and told to the phone with no card of its own. Nothing when the voice is not known, or the promise
+   * was forgotten meanwhile.
+   */
+  private namePledge(turn: Turn, voice: Promise<Heard['voice'] | undefined>): void {
+    const p = this.pledged.get(turn);
+    if (p === undefined || p.mine || p.name !== null) return;
+    void voice.then(async (v) => {
+      if (!v?.name || this.closed || this.offRecord || !this.open.some((o) => o.id === p.id)) return;
+      const about = this.prints?.known.find((k) => k.id === v.id)?.about ?? null;
+      const inbox = this.inbox;
+      const found = inbox !== null && about !== null ? await personFor(inbox, this.turnDeps?.names ?? [], about).catch(() => null) : null;
+      if (this.closed || !this.open.some((o) => o.id === p.id)) return;
+      const text = (await this.memory?.restate?.(p.text, v.name).catch(() => null)) ?? p.text;
+      if (this.closed || !this.open.some((o) => o.id === p.id)) return;
+      const named: Pledge = { ...p, text: text.trim() === '' ? p.text : text.trim().slice(0, 200), name: v.name, person: found === null ? null : toPerson(found, 0) };
+      this.kept(named, null);
+      this.emit({ t: 'pledge', pledge: named, quiet: true });
+    }, () => {});
+  }
+
+  /**
+   * Whose voice a line in another voice was, matched in the background against the voices he keeps: a kept voice (named or not),
+   * a voice heard for the first time (held unnamed when the line has enough sound), or undefined for someone he could not tell. Never
+   * off the record, while the session rests, or with voices off; never on the lens's path.
+   */
+  private matchVoice(text: string, sound: Uint8Array, at: number): Promise<Heard['voice'] | undefined> | null {
+    const memory = this.memory;
+    const prints = this.prints;
+    if (memory === null || prints === null || !this.printing() || this.offRecord || this.atRest() || this.printLines >= PRINT_LINES_MAX) return null;
+    this.printLines += 1;
+    const sample = this.mode === 'sample';
+    const found = (this.deps.whoseVoice ?? whoseVoice)(sound, prints.clips, this.voiceCheck.wearer, {
+      fetch: this.countedFetch(), key: this.deps.sttKey,
+      set: (fn, ms) => this.timer(fn, ms), clear: (h) => this.untimer(h), refused: () => this.refused(),
+      heard: (bytes) => { if (sample) this.heardAudio(bytes); },
+    });
+    return found.then(async (id): Promise<Heard['voice'] | undefined> => {
+      const now = this.prints;
+      if (this.closed || now === null || !this.printing() || this.offRecord) return undefined;
+      if (id === undefined) return undefined;
+      if (id === null) {
+        if (sound.length < NEW_VOICE_BYTES || !memory.heardVoice) return undefined;
+        const fresh = this.deps.newId();
+        this.prints = { ...now, clips: [{ id: fresh, name: null, clip: sound }, ...now.clips] };
+        await memory.heardVoice(fresh, sound, text, at).catch(() => {});
+        return { id: fresh, name: null };
+      }
+      const kept = now.clips.find((c) => c.id === id);
+      if (kept === undefined) return undefined;
+      // The latest heard first; a named voice's clip grows from the lines it is known by.
+      this.prints = { ...now, clips: [kept, ...now.clips.filter((c) => c !== kept)] };
+      await memory.again?.(id, text, at, kept.name !== null ? sound : null).catch(() => {});
+      return { id, name: kept.name };
+    }, () => undefined);
   }
 
   /**
    * A line heard, or typed (the wearer's), once judged, is held for the next pass: never off the record, and not while notes are
    * off. A line that was a request to him (asked()) is not.
    */
-  private noteLine(who: Voice, text: string, at: number): void {
+  private noteLine(who: Voice, text: string, at: number, voice: Promise<Heard['voice'] | undefined> | null = null): void {
     if (this.memory === null || !this.remembering || this.offRecord || text.trim() === '') return;
-    this.toNote.push({ who, text: text.trim(), at });
-    if (this.toNote.length > NOTE_LINES_MAX) this.toNote.shift();
+    const line: Heard = { who, text: text.trim(), at };
+    this.toNote.push(line);
+    if (voice !== null) this.voiced.set(line, voice);
+    if (this.toNote.length > NOTE_LINES_MAX) this.voiced.delete(this.toNote.shift()!);
     if (this.noteTimer !== null) this.untimer(this.noteTimer);
     const since = this.deps.now().getTime() - this.toNote[0].at;
     this.noteTimer = this.timer(() => { this.noteTimer = null; this.pass(); }, since >= NOTE_EVERY_MS ? 0 : NOTE_PAUSE_MS);
@@ -1287,6 +1437,7 @@ export class Session {
   /** The lines held for the next pass go unread. */
   private dropNotes(): void {
     this.toNote = [];
+    this.voiced.clear();
     if (this.noteTimer !== null) this.untimer(this.noteTimer);
     this.noteTimer = null;
   }
@@ -1299,14 +1450,24 @@ export class Session {
   private pass(closing = false): void {
     const memory = this.memory;
     if (memory === null || this.toNote.length === 0 || this.passing || this.passes >= PASSES_MAX || this.atRest() || !this.remembering) return;
-    const lines = this.toNote;
+    const held = this.toNote;
+    const voiced = new Map(this.voiced);
     this.dropNotes();
     this.passes += 1;
     this.calls += 1;
     this.passing = true;
-    const work = memory.note(lines, { name: this.wearer, people: this.turnDeps?.names ?? [], now: this.deps.now().getTime(), zone: this.turnDeps?.zone ?? 'UTC' }).then((notes) => {
+    const ctx = { name: this.wearer, people: this.turnDeps?.names ?? [], now: this.deps.now().getTime(), zone: this.turnDeps?.zone ?? 'UTC' };
+    const printing = this.printing();
+    // While he knows voices, each line in another voice waits for its voice (PRINT_WAIT_MS at most) and the pass is told whose it was.
+    const noted = printing ? Promise.all(held.map(async (l) => {
+      const v = voiced.get(l);
+      const voice = v === undefined ? undefined : await this.within(v, PRINT_WAIT_MS);
+      return voice ? { ...l, voice } : l;
+    })).then((lines) => memory.note(lines, { ...ctx, prints: true })) : memory.note(held, ctx);
+    const work = noted.then((notes) => {
       this.noteCount += notes.length;
       for (const note of notes) this.emit({ t: 'noted', note });
+      if (printing) return this.refreshPrints();
     }, () => {}).finally(() => { this.passing = false; });
     if (closing) this.deps.keepAlive?.(work);
   }

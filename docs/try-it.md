@@ -79,7 +79,7 @@ An answer, a message you opened from it, or a new message stays long enough to r
 
 In the simulator a click is a tap, and up and down are the two swipes; in the browser, see [In your browser](#in-your-browser). A send on the sample inbox goes nowhere.
 
-Every script, and what each plays, is in [`glasses/e2e/README.md`](../glasses/e2e/README.md#the-scripts): `tour`, `tour-phone` and `tour-idle` (the tour), `shots`, `twenty`, `voice`, `incoming`, `today`, `anything`, `voices`, `promises`, `reply`, `arrives`, `away`, `remembers` and `gallery`.
+Every script, and what each plays, is in [`glasses/e2e/README.md`](../glasses/e2e/README.md#the-scripts): `tour`, `tour-phone` and `tour-idle` (the tour), `shots`, `twenty`, `voice`, `incoming`, `today`, `anything`, `voices`, `promises`, `reply`, `arrives`, `away`, `remembers`, `knows` and `gallery`.
 
 To talk instead of type, the simulator passes your computer's microphone to the app. Said aloud while he listens all the time, a question he can answer comes back as a whisper, and a line about your messages as the full card. `--list-audio-input-devices` lists the microphones it can use, and `--aid <device>` picks one:
 
@@ -155,7 +155,7 @@ Every command, by workspace:
 | `npm run dev -w site`, `npm run build -w site`, `npm run preview -w site` | the site alone on 5342, built into `site/dist/`, and the built site |
 | `npm run media -w site` | fills `site/media/` (git ignores it) from the folder `FIDGET_MEDIA` names: the film, its poster and the glasses pictures |
 | `npm run og -w site` | the social picture, from the built site's first screen |
-| `npm run bench -w bench`, `npm run fixtures -w bench` | the bench, and its recorded lines ([`bench/README.md`](../bench/README.md)) |
+| `npm run bench -w bench`, `npm run fixtures -w bench`, `npm run voices -w bench` | the bench, its recorded lines, and the bench of voices he knows ([`bench/README.md`](../bench/README.md)) |
 | `node scripts/smoke.mjs` | one message to Mia, end to end, on a server |
 | `node scripts/lens-art.mjs` | the lens pictures drawn by code, into `glasses/src/art/` |
 

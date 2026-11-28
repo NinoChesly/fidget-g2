@@ -170,7 +170,10 @@ async function run(app: AppHost): Promise<void> {
   };
   // His notes, from the server, once the bridge answers.
   let memory: Memory | null = null;
-  const remembering = { forget: (id?: string) => memory?.forget(id), remember: (on: boolean) => memory?.remember(on), name: (name: string) => memory?.setName(name) };
+  const remembering = {
+    forget: (id?: string) => memory?.forget(id), remember: (on: boolean) => memory?.remember(on), name: (name: string) => memory?.setName(name),
+    voices: (on: boolean) => memory?.voices(on), unvoice: (id?: string) => memory?.unvoice(id), whois: (id: string, name: string) => memory?.whois(id, name),
+  };
   const phone = mountPhone(app.phone, actions, art, undefined, undefined, app.tryNote, app.statusNote, teaching, remembering);
 
   // The phone's copy of the lens is fed every write the glasses are sent, in the order it is sent. The glasses refuse the
@@ -349,7 +352,8 @@ async function run(app: AppHost): Promise<void> {
   const notes = createMemory({
     store: { get: bridge.get, set: bridge.set },
     keeps: !scripted,
-    fresh: names.includes('remembers'),
+    fresh: names.includes('remembers') || names.includes('knows'),
+    ...(names.includes('knows') ? { blank: true as const } : {}),
     send: (msg) => session?.send(msg) ?? false,
     show: (view) => phone.memory(view),
     ...(bridge.user ? { account: () => bridge.user!() } : {}),
@@ -405,10 +409,15 @@ async function run(app: AppHost): Promise<void> {
     press: (button) => (button === 'act' ? touring.act() : button === 'second' ? touring.second() : touring.end()),
     card: ctl.card,
     settled: stage.settled,
-    async speak(id) {
+    async speak(id, who = 'self') {
       const res = await fetch(`/fixtures/${encodeURIComponent(id)}.wav`);
       if (!res.ok) throw new Error(`fidget:script no fixture ${id}`);
-      await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => ears.frame(frame, 'self'), clock);
+      await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => ears.frame(frame, who), clock);
+    },
+    // A scene of days moves the clock on, and the server's with it, so what is heard is kept at the day and time it is played at.
+    travel: (ms) => {
+      clock.shift(ms);
+      session?.send({ t: 'clock', ms });
     },
     pick: ctl.setPicked,
     later: (ms) => clock.shift(ms),   // a scene of promises moves the clock on to when they are due
@@ -417,5 +426,5 @@ async function run(app: AppHost): Promise<void> {
     setRecord: ctl.setRecord,
     fresh: () => touring.start('fresh'),
   };
-  await playScripts(names, host, clock, (line) => console.log(line));
+  await playScripts(names, host, clock, (line) => console.log(line), undefined, zone);
 }
