@@ -45,7 +45,7 @@ describe('the things to try', () => {
     const { root } = mount();
     const scroller = part(root, 'try').querySelector('.fp-examples') as HTMLElement;
     const rows = scroller.querySelector('.fp-chip-rows') as HTMLElement;
-    expect([...rows.children].map((c) => c.textContent).slice(0, 3)).toEqual(["Tell Mia I'm ten minutes late.", 'Reply to Jonas.', "When is Leo's birthday?"]);
+    expect([...rows.children].map((c) => c.textContent).slice(0, 3)).toEqual(["Tell Mia I'm ten minutes late.", "When is Leo's birthday?", 'Reply to Jonas.']);
     expect(phoneCss).toMatch(/\.fp-chip-rows\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
     expect(phoneCss).toMatch(/\.fp-examples\s*\{[^}]*overflow-x:\s*auto;/);
   });

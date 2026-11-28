@@ -160,8 +160,8 @@ describe('mountPhone', () => {
     const chips = () => [...tryIt.querySelectorAll<HTMLButtonElement>('.fp-chip')].filter(shown).map((b) => b.textContent);
     const sample = [
       "Tell Mia I'm ten minutes late.",
-      'Reply to Jonas.',
       "When is Leo's birthday?",
+      'Reply to Jonas.',
       "Tell Mia when Sophia's train gets in.",
       'What did Sophia say about the venue?',
       'Where did Jonas say to meet?',
