@@ -62,6 +62,21 @@ Built at 0.40 and 0.10: no line in another person's voice at either kind of tabl
 
 A line's voice through the embedder on this Mac: about 0.1 s.
 
+**The wearer's own print.** Each of the ten stock voices read the phone page's text to teach its voice (7.0 to 7.9 s), and that recording was its print as the wearer. Then its own lines (eight of the first set, four of the bench, and the `knows` script's for the wearer's voice) and every other voice's lines, of 1.5 s or more, against it:
+
+| Against the wearer's print | |
+|---|---|
+| His own lines (101) | 0.51 at the lowest, 0.59 for the lowest in twenty, 0.72 in the middle |
+| Other voices' lines (909) | 0.13 in the middle, 0.53 at the highest (a lookalike of his) |
+| His own lines under 0.3 ("clearly not him") | 0 of 101 |
+| Other voices' lines under 0.3 | 791 of 909, 87 % |
+| A lookalike of his under 0.3 | 57 of 120: the rest stay his, which only means they are not learned |
+| Other voices' lines at his own bar (0.55 or more) | 0 of 909 |
+
+A print standing for up to 30 s of sound in place of 12 named about as many next-day lines (97.0 % against 95.5 % built from the reading, five lines and two more clips; the same 97.0 % from the reading and five lines; no wrong name and no stranger named either way), so it stays at 12. The reading alone, as a print, named 84.8 % of a voice's later lines: reading is not quite talk, and his print grows from his talk.
+
+The script `table` (his voice taught from a recording of the reading, then Monday's four lines of `knows` untagged in one stream), played on the server with the embedder in its container: his own lines scored 0.58 and 0.67 against his print and grew it to 12 s; Leo's introduction scored 0.01 and the table's line 0.13, so both were learned as other voices: Leo by name under Voices he knows, the table's line under Who said it?. The lens stayed dark.
+
 **The scene of the film** (`?script=knows`), played whole on the server with the embedder in its container under Docker: Leo named on Monday, his voice kept as a print of 7.1 seconds of sound by Wednesday, his birthday line his, and on Friday "Monday, 14 December." with "Leo said it on Wednesday at 19:20" under it. On its own, Leo's introduction scores 0.70 against his birthday line, the table's voice 0.15, the wearer 0.05, a lookalike of Leo 0.18.
 
 Before 28 November voices were told by ear, by ElevenLabs' speech to text hearing each kept voice's recording beside the line: it named 42 % of a known voice's lines and gave a voice not known a name in 1 of 126 lines (`bench/README.md` has those runs).

@@ -80,7 +80,7 @@ An answer, a message you opened from it, or a new message stays long enough to r
 
 In the simulator a click is a tap, and up and down are the two swipes; in the browser, see [In your browser](#in-your-browser). A send on the sample inbox goes nowhere.
 
-Every script, and what each plays, is in [`glasses/e2e/README.md`](../glasses/e2e/README.md#the-scripts): `tour`, `tour-phone` and `tour-idle` (the tour), `shots`, `twenty`, `voice`, `incoming`, `today`, `anything`, `voices`, `promises`, `reply`, `arrives`, `away`, `remembers`, `knows` and `gallery`.
+Every script, and what each plays, is in [`glasses/e2e/README.md`](../glasses/e2e/README.md#the-scripts): `tour`, `tour-phone` and `tour-idle` (the tour), `shots`, `twenty`, `voice`, `incoming`, `today`, `anything`, `voices`, `promises`, `reply`, `arrives`, `away`, `remembers`, `knows`, `table` and `gallery`.
 
 To talk instead of type, the simulator passes your computer's microphone to the app. Said aloud while he listens all the time, a question he can answer comes back as a whisper, and a line about your messages as the full card. `--list-audio-input-devices` lists the microphones it can use, and `--aid <device>` picks one:
 
