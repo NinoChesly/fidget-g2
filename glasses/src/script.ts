@@ -703,7 +703,7 @@ function teaching(): Step[] {
 function remembering(): Step[] {
   const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'gallery-leo', others: 0 };
   return [
-    { show: { k: 'answer', person: leo, text: 'Tomorrow, Saturday 28 November.', source: null, done: true, heard: ago(26 * 60) } }, { rest: 4000 },
+    { show: { k: 'answer', person: leo, text: 'Monday, 14 December.', source: null, done: true, heard: ago(26 * 60) } }, { rest: 4000 },
     { show: { k: 'dark' } }, { rest: 1500 },
     { show: { k: 'answer', person: null, text: 'A board game, for Leo.', source: null, done: true, heard: ago(24 * 60 + 5) } }, { rest: 4000 },
     { show: { k: 'dark' } }, { rest: 1500 },
