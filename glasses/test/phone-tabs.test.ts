@@ -107,7 +107,7 @@ describe('the tab bar', () => {
     const color = (el: Element) => getComputedStyle(el).color.replace(/\s/g, '').toLowerCase();
     const bg = (el: Element) => getComputedStyle(el).backgroundColor.replace(/\s/g, '').toLowerCase();
     expect(['#232323', 'rgb(35,35,35)']).toContain(color(tab(root, 'Home')));
-    expect(['#7b7b7b', 'rgb(123,123,123)']).toContain(color(tab(root, 'Today')));
+    expect(['#6b6b6b', 'rgb(107,107,107)']).toContain(color(tab(root, 'Today')));
     expect(['#fef991', 'rgb(254,249,145)']).toContain(bg(tab(root, 'Home').querySelector('.fp-tab-icon') as Element));
     expect(['#fef991', 'rgb(254,249,145)']).not.toContain(bg(tab(root, 'Today').querySelector('.fp-tab-icon') as Element));
   });

@@ -154,10 +154,10 @@ describe('Settings as rows', () => {
     const { root, page } = mount();
     page.tab('settings');
     const messages = part(root, 'messages');
-    const row = button(messages, 'Paste a Chesly API key');
+    const row = button(messages, 'Use your own messages');
     expect(row.classList.contains('fp-disclose')).toBe(true);
     expect(row.getAttribute('aria-expanded')).toBe('false');
-    expect(texts(messages)).toEqual(['Fidget is using a sample inbox. Nothing you send here goes anywhere.', 'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.', 'Paste a Chesly API key']);
+    expect(texts(messages)).toEqual(['Fidget is using a sample inbox. Nothing you send here goes anywhere.', 'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.', 'Use your own messages']);
     row.click();
     expect(row.getAttribute('aria-expanded')).toBe('true');
     expect(texts(messages)).toContain('Use my messages');
@@ -186,7 +186,7 @@ describe('Settings as rows', () => {
     const { root, page } = mount();
     page.tab('settings');
     const rows = [...root.querySelectorAll<HTMLButtonElement>('.fp-disclose')];
-    expect(rows.map((r) => r.textContent)).toEqual(['Paste a Chesly API key', 'Your voice', 'What Fidget hears and keeps']);
+    expect(rows.map((r) => r.textContent)).toEqual(['Use your own messages', 'Your voice', 'What Fidget hears and keeps']);
     for (const r of rows) expect(Number.parseFloat(getComputedStyle(r).minHeight)).toBeGreaterThanOrEqual(44);
     expect(phoneCss).toMatch(/\.fp-disclose::after\s*\{[^}]*transform:\s*rotate\(45deg\);/);
     expect(phoneCss).toMatch(/\.fp-disclose\[aria-expanded='true'\]::after\s*\{[^}]*transform:\s*rotate\(-135deg\);/);

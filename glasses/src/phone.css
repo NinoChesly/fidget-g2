@@ -4,7 +4,7 @@
 
 :root {
   --ink: #232323;
-  --quiet: #7b7b7b;
+  --quiet: #6b6b6b;
   --hairline: #e4e4e4;
   --well: #f2f2f2;
   --pressed: #ebebeb;
@@ -510,6 +510,11 @@ body {
 }
 
 .fp-note {
+  margin-top: 8px;
+}
+
+/* A line that says there is nothing yet stands apart from the line over it, as the lines of a section do. */
+.fp-note + .fp-empty {
   margin-top: 8px;
 }
 
@@ -1149,7 +1154,8 @@ body {
   box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink);
 }
 
-[data-section='promises'] h2:focus {
+[data-section='promises'] h2:focus,
+[data-section='notes'] h2:focus {
   outline: none;
 }
 
@@ -1160,7 +1166,6 @@ body {
 /* What Fidget hears and keeps: the foot of the page, small and quiet, each line set off by a dot. */
 
 .fp-keeps {
-  padding: 0;
   list-style: none;
 }
 
@@ -1220,20 +1225,22 @@ body {
 }
 
 .fp-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 4px 16px 0;
+  padding: 6px 16px 0;
   cursor: pointer;
 }
 
-/* The card's head: its name, and at the right the time of the exchange or the promise's tick. */
+/* The card's head: its name, and at the right the time of the exchange or the promise's tick. The row is kept low, so
+   the cards are small; the tick keeps its 44 px target, reaching past the row. */
 .fp-tile-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 44px;
+  min-height: 30px;
 }
 
 .fp-tile h2 {
@@ -1245,6 +1252,7 @@ body {
 
 .fp-tile-tick .fp-tick {
   display: block;
+  margin: -7px 0;
 }
 
 .fp-tile h2:focus {
@@ -1262,16 +1270,24 @@ body {
   line-height: 18px;
 }
 
-/* Each card stays two lines: what was said and what came back, or the promise and who and when; longer ends in an
-   ellipsis, and the card never grows. */
+/* Each line of a card is one line, and a longer one ends in an ellipsis: what was said and what came back, and who and
+   when. The promise is its card's whole content, so it runs to two lines before it is cut. */
 .fp-tile .fp-turn-said,
 .fp-tile .fp-turn-back,
-.fp-tile .fp-pledge-what,
 .fp-tile .fp-pledge-when,
 .fp-tile .fp-empty {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.fp-tile .fp-pledge-what {
+  display: -webkit-box;
+  line-height: 22px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .fp-tile .fp-turn-said + .fp-turn-back {
@@ -1282,11 +1298,26 @@ body {
   white-space: normal;
 }
 
-/* See today, See all: at the card's foot, over a hairline. */
+/* See today, See all: the button is the whole card, laid over it, its words left to a screen reader. So a card has no
+   row for it and is no taller when something comes; a press tints the card, and the promise's tick stays above it. */
 .fp-see {
-  margin: 0 -16px;
-  padding: 0 16px;
-  border-top: 1px solid var(--hairline);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: var(--card-radius);
+  color: transparent;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.fp-see:active {
+  background: rgba(35, 35, 35, 0.06);
+  opacity: 1;
+}
+
+.fp-tile-tick {
+  position: relative;
+  z-index: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

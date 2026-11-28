@@ -271,9 +271,9 @@ describe('mountPhone', () => {
       offrecord: 'Off the record',
       offline: 'No connection',
       notsetup: 'Not set up. See Your messages.',
-      paused: 'The sample inbox is resting. Use your own key below.',
+      paused: 'The sample inbox is resting. Put your own key in Settings.',
       busy: 'Too many people here are trying Fidget. It tries again by itself.',
-      resting: 'Fidget is resting. Try again later.',
+      resting: 'Fidget is resting. It tries again in a few minutes.',
       nomic: 'No microphone. Type below.',
       nohear: 'Hearing is down for a moment. Type below.',
     };
@@ -293,13 +293,13 @@ describe('mountPhone', () => {
     expect(visibleText(messages)).toEqual([
       'Fidget is using a sample inbox. Nothing you send here goes anywhere.',
       'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.',
-      'Paste a Chesly API key',
+      'Use your own messages',
     ]);
-    button(messages, 'Paste a Chesly API key').click();
+    button(messages, 'Use your own messages').click();
     expect(visibleText(messages)).toEqual([
       'Fidget is using a sample inbox. Nothing you send here goes anywhere.',
       'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.',
-      'Paste a Chesly API key',
+      'Use your own messages',
       'Use my messages',
       'Make a key at web.chesly.app/api/keys. It needs a Chesly API plan.',
     ]);
@@ -539,6 +539,10 @@ describe('mountPhone', () => {
     expect(pressed()).toEqual(['true', 'true', 'false', 'false', 'false']);
     page.update({ ...base, people: PEOPLE, everyone: true });
     expect(pressed()).toEqual(['false', 'false', 'false', 'false', 'true']);
+    // with Everyone picked the line under the chips says so, and goes back once people are picked
+    expect(visibleText(people).at(-1)).toBe('Every new message lights the lens.');
+    page.update({ ...base, people: PEOPLE });
+    expect(visibleText(people).at(-1)).toBe('Only their new messages light the lens. Messages from anyone else wait until you ask.');
     for (const b of people.querySelectorAll('button')) expect(b.getAttribute('type')).toBe('button');
   });
 
@@ -840,7 +844,8 @@ describe('the Promises section', () => {
       second.click();
       vi.advanceTimersByTime(1000);
       expect(document.activeElement).toBe(promises.querySelector('h2'));
-      expect(visibleText(promises)).toEqual(['Nothing yet. Promise someone something out loud, and Fidget keeps it.']);
+      // the list emptied by a tick, so the line says they are done
+      expect(visibleText(promises)).toEqual(['All done. Promise someone something out loud, and Fidget keeps it.']);
     } finally {
       vi.useRealTimers();
     }
