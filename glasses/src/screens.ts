@@ -34,13 +34,13 @@ const WHOSE_HINT: Record<Does, string> = {
   drop: `tap: yes, drop it${DOT}swipe: no`,
   stop: `tap: yes${DOT}swipe: no`,
 };
-// On a card of its own, under the line heard: what only the wearer may have done.
+// On a card of its own, under the line heard: what only the wearer may have done. A corner line, so with no full stop.
 const ONLY_FOR_YOU: Record<Does, string> = {
-  write: 'I only write for you.',
-  change: 'I only change it for you.',
-  send: 'I only send for you.',
-  drop: 'I only drop it for you.',
-  stop: 'I only stop listening for you.',
+  write: 'I only write for you',
+  change: 'I only change it for you',
+  send: 'I only send for you',
+  drop: 'I only drop it for you',
+  stop: 'I only stop listening for you',
 };
 const ABOVE_LEVEL: Level = 2;   // their message above a draft: a card at rest, as the chat look's other cards
 const FROM_ROOM = 360;          // the line that says where a draft's facts came from never reaches Fidget's corner (x 376)
@@ -389,7 +389,7 @@ function goneCopy(card: Extract<Card, { k: 'gone' }>): Copy {
     case 'expired':
       return { ...base, title: 'Dropped', mark: 'bubble', markLevel: 1, under: line('It waited a minute. Nothing was sent.', 4) };
     case 'declined':
-      return { ...base, title: "Can't write that", mark: null, under: line('Say it another way.', 4) };
+      return { ...base, title: "Can't write that", mark: 'bubble', markLevel: 1, under: line('Say it another way.', 4) };
   }
 }
 

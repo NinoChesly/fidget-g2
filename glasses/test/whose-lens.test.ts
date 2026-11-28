@@ -181,7 +181,8 @@ describe('a question with no draft to stand under: held unseen, brought up by a 
   });
 
   it('the card as built: the line heard, what only he may do, the hint, Fidget listening', async () => {
-    for (const [does, under] of [['write', 'I only write for you.'], ['stop', 'I only stop listening for you.'], ['drop', 'I only drop it for you.']] as const) {
+    // a corner line, as "I'll keep it for you" is: no full stop
+    for (const [does, under] of [['write', 'I only write for you'], ['stop', 'I only stop listening for you'], ['drop', 'I only drop it for you']] as const) {
       const l = await lens();
       l.c.event({ ...OWN, heard: 'Go off the record.', does });
       l.c.input({ t: 'tap' });

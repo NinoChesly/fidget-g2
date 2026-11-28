@@ -96,9 +96,9 @@ describe('the copy, one case per row', () => {
     ['gone dropped', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'dropped', person: mia },
       row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, right: ['Telegram', 1], words: ['Running ten minutes late, sorry!', 2], under: ['Gone. Nothing was sent.', 4], pose: 'toss' })],
     ['gone declined', { k: 'gone', text: 'Tell Mia something awful.', why: 'declined', person: mia },
-      row({ title: ["Can't write that", 4], mark: null, right: ['Telegram', 1], words: ['Tell Mia something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
+      row({ title: [`${M}Can't write that`, 4], mark: 'bubble', markLevel: 1, right: ['Telegram', 1], words: ['Tell Mia something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
     ['gone declined, no person', { k: 'gone', text: 'Tell them something awful.', why: 'declined', person: null },
-      row({ title: ["Can't write that", 4], mark: null, words: ['Tell them something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
+      row({ title: [`${M}Can't write that`, 4], mark: 'bubble', markLevel: 1, words: ['Tell them something awful.', 2], under: ['Say it another way.', 4], pose: 'lost' })],
     ['gone expired', { k: 'gone', text: 'Running ten minutes late, sorry!', why: 'expired', person: sophia },
       row({ title: [`${M}Dropped`, 4], mark: 'bubble', markLevel: 1, right: ['Slack', 1], words: ['Running ten minutes late, sorry!', 2], under: ['It waited a minute. Nothing was sent.', 4], pose: 'sleep' })],
     ['offrecord', { k: 'offrecord' },
@@ -466,9 +466,10 @@ describe('pace, flash and the mark level', () => {
   });
 
   it.each([
-    ['scratched', 1], ['dropped', 1], ['expired', 1], ['declined', 4],
-  ] as const)('the mark of a gone %s card is at level %i', (why, level) => {
-    expect(screen({ k: 'gone', text: 'x', why, person: mia }).title.markLevel).toBe(level);
+    ['scratched', 1], ['dropped', 1], ['expired', 1], ['declined', 1],
+  ] as const)('the mark of a gone %s card is the bubble, at level %i', (why, level) => {
+    const s = screen({ k: 'gone', text: 'x', why, person: mia });
+    expect([s.title.mark, s.title.markLevel]).toEqual(['bubble', level]);
   });
 
   it("the mark is at the title's level elsewhere", () => {
@@ -1034,5 +1035,16 @@ describe('a promise that is due', () => {
     expect(motionFor(due({}))).toEqual({ pose: 'todo', frames: [0, 1, 0, 1, 0], ms: 430, loop: false });
     expect(motionFor(due({}, 'done'))).toEqual({ pose: 'done', frames: [1, 2], ms: 330, loop: false });
     expect(motionFor(due({}, 'later'))).toEqual({ pose: 'todo', frames: [0], ms: 430, loop: false });
+  });
+});
+
+describe('the lines under the corner mark', () => {
+  it('end one way: what only the wearer may have done has no full stop, as a kept promise and a note heard have none', () => {
+    for (const does of ['write', 'change', 'send', 'drop', 'stop'] as const) {
+      const s = screen({ k: 'whose', id: 'q', heard: 'Go off the record.', does, under: { k: 'dark' } });
+      expect(s.under.text, does).toMatch(/^└ {2}I only .+ for you$/u);
+    }
+    const kept = screen({ k: 'pledge', id: 'p', said: "I'll send Leo the photos.", text: 'Send Leo the photos.', due: null, asked: false, state: 'whole' });
+    expect(kept.under.text).toBe("└  I'll keep it for you");
   });
 });
