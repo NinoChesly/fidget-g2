@@ -79,7 +79,7 @@ describe('the assets folder', () => {
 describe('the Worker\'s config', () => {
   // wrangler.jsonc holds whole-line comments only
   const config = JSON.parse(readFileSync(join(SERVER, 'wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')) as {
-    main: string; assets: { directory: string; run_worker_first: string[]; not_found_handling: string };
+    main: string; assets: { directory: string; binding: string; run_worker_first: string[]; not_found_handling: string };
   };
 
   it('serves the assembled folder, which git leaves out', () => {
@@ -88,7 +88,9 @@ describe('the Worker\'s config', () => {
   });
 
   it('sends /session and /health to the Worker before any file, and a path with no file to the Worker too', () => {
-    expect(config.assets.run_worker_first).toEqual(['/session', '/health']);
+    // the film too: the Worker answers it in parts, which the static files do not (see film.test.ts), and reads it through the binding
+    expect(config.assets.run_worker_first).toEqual(['/session', '/health', '/media/film.mp4']);
+    expect(config.assets.binding).toBe('ASSETS');
     expect(config.assets.not_found_handling).toBe('none');
   });
 

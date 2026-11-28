@@ -9,6 +9,7 @@ export interface Env {
   METER: DurableObjectNamespace<MeterDO>;
   MEMORY: DurableObjectNamespace<MemoryDO>;
   AI: Ai;
+  ASSETS: Fetcher;   // the static files, for the one the Worker answers itself: the film, in parts
   SAMPLE_OFF: string;
   CALL_BUDGET: string;
   OPENS_PER_MINUTE: string;

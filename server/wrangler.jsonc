@@ -28,10 +28,13 @@
   "ai": { "binding": "AI", "remote": true },
   // The site and the app in a browser, as static files: the folder that `npm run assets -w server` assembles (the app's
   // build at /app/, the site's at / when it was built). /session and /health always reach the Worker first, never a file;
-  // a path with no file reaches it too, and it answers that with a 404.
+  // a path with no file reaches it too, and it answers that with a 404. The film reaches the Worker first as well: static
+  // files answer a request for a range of bytes with the whole file, which Safari on a phone will not play, so the Worker
+  // reads the film through the binding and answers the part asked for (src/film.ts).
   "assets": {
     "directory": "./assets",
-    "run_worker_first": ["/session", "/health"],
+    "binding": "ASSETS",
+    "run_worker_first": ["/session", "/health", "/media/film.mp4"],
     "not_found_handling": "none",
     "html_handling": "auto-trailing-slash"
   },
