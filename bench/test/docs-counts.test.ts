@@ -180,8 +180,9 @@ describe('what the final rounds played and what they left, in the docs', () => {
   });
 
   it('name the held-back scenes no run has ever played, and those with a line changed since their last run', () => {
+    // As it stood before the final campaign of 28 November, which is what the part on the rounds says.
     const said = new Map<string, Set<string>>();
-    for (const run of scenesResults(() => true).values()) {
+    for (const run of scenesResults((name) => name < '2026-11-28').values()) {
       for (const scene of run.results.filter((s) => s.half === 'held')) {
         const lines = said.get(scene.id) ?? new Set<string>();
         for (const line of scene.lines) lines.add(line.say);
@@ -193,9 +194,23 @@ describe('what the final rounds played and what they left, in the docs', () => {
     expect(log).toContain(`Four held-back scenes written in these rounds (${never.map((scene) => `\`${scene.id}\``).join(', ')}: ${lines} lines) have never been played`);
     expect(never).toHaveLength(4);
     expect(never.every((scene) => scene.kind === 'tv' || scene.kind === 'strangers')).toBe(true);
-    expect(measured).toContain(`Four held-back scenes written on 26 November (${lines} lines, around a quiz host's or a stranger's next question) have never been played.`);
     const changed = scenesOf('held').filter((scene) => said.has(scene.id) && scene.lines.some((line) => !said.get(scene.id)?.has(line.say))).map((scene) => `\`${scene.id}\``);
     expect(log).toContain(`neither have the held-back lines swapped or reworded since their last run (in ${changed.slice(0, -1).join(', ')} and ${changed.at(-1)})`);
+    // That was so until the held-back half was played whole on 28 November: every scene of it, each line as scenes.ts has it.
+    const whole = scenesResults((name) => name === '2026-11-28-scenes-final-held').get('2026-11-28-scenes-final-held') as Played;
+    const played = new Map(whole.results.map((scene) => [scene.id, scene]));
+    for (const scene of SCENES.filter((s) => s.half === 'held')) {
+      expect(played.has(scene.id), scene.id).toBe(true);
+      const now = played.get(scene.id) as Played['results'][number];
+      // A scene that could not be played keeps no line; every other holds each of its lines.
+      if (now.lines.length > 0) expect(now.lines.map((line) => line.say), scene.id).toEqual(scene.lines.map((line) => line.say));
+    }
+    expect(log).toContain('All of them were played on 28 November, with the held-back half whole (the part "The final campaign" below).');
+    const lit = never.filter((scene) => (played.get(scene.id) as Played['results'][number]).lines.some((line) => !line.ok)).length;
+    expect(lit).toBe(3);
+    expect(measured).toContain(
+      `Four held-back scenes written on 26 November (${lines} lines, around a quiz host's or a stranger's next question) had never been played; on 28 November they were, with the whole held-back half, and three of the four lit the lens.`,
+    );
   });
 });
 
@@ -218,8 +233,9 @@ describe('the kind unsent in the docs', () => {
     const added = inEachHalf('unsent', mustNot('nosend'));
     expect(log).toContain(`stood on ${inEachHalf('older', either)} lines in each half said beside a waiting draft that must not send it or must not drop it, ${before} of them lines that must not send`);
     const inSends = said.filter((line) => line.half === 'held' && line.kind === 'sends' && mustNot('nosend')(line)).length;
-    expect(log).toContain(`(${inSends} in \`sends\`, as many as the README's "0 of ${inSends}" counts, and ${before - inSends} in \`edits\`)`);
-    expect(doc('README.md')).toContain(`| Sends started by a line that must not send | 0 of ${inSends} |`);
+    expect(log).toContain(`(${inSends} in \`sends\`, as many as the README's "0 of ${inSends}" counted until 28 November, and ${before - inSends} in \`edits\`)`);
+    // Since the held-back half was played whole with the kind in it, the README's row counts every such line of the half.
+    expect(doc('README.md')).toContain(`| Sends started by a line that must not send | 0 of ${before + added} |`);
     expect(log).toContain(`The kind \`unsent\` adds ${kind.tune.scenes} scenes to each half (${kind.tune.lines} lines)`);
     expect(log).toContain(`${added} scenes in each half end in a line that must not send, so a half holds ${before + added} such lines where it held ${before}`);
     expect(log).toContain(`${added - 1} of the ${added} in each half are wrong too when the draft is dropped`);
@@ -263,13 +279,17 @@ describe('the kind unsent in the docs', () => {
     for (const half of ['tune', 'held'] as const) {
       for (const [name, run] of ten) for (const id of marked(half)) expect(run.results.filter((scene) => scene.id === id && scene.half === half), `${name}: ${id}`).toHaveLength(5);
     }
-    const heldPlayed = new Set(plays.flatMap(([, run]) => run.results.filter((scene) => scene.kind === 'unsent' && scene.half === 'held').map((scene) => scene.id)));
-    expect([...heldPlayed].sort()).toEqual(marked('held'));
+    // Before the held-back half was played whole, the held-back scenes of the kind that any run had played were those, and no others.
+    const wholeHeld = '2026-11-28-scenes-final-held';
+    const heldIn = (pass: (name: string) => boolean) => [...new Set(plays.filter(([name]) => pass(name)).flatMap(([, run]) => run.results.filter((scene) => scene.kind === 'unsent' && scene.half === 'held').map((scene) => scene.id)))].sort();
+    expect(heldIn((name) => name !== wholeHeld)).toEqual(marked('held'));
     expect(marked('tune')).toHaveLength(marked('held').length);
     expect(log).toContain(`Then the ${marked('held').length} scenes of each half that end in a line that must not send were played ten times, the held-back ones with them (\`2026-11-28-scenes-final-nosend-a\` and \`-b\`).`);
-    expect(log).toContain(`The other ${kind.held.scenes - marked('held').length} held-back scenes of the kind, whose lines must send, drop or write to someone else, have not been played.`);
+    // The whole held-back half then played every held-back scene of the kind, the others with them.
+    expect(heldIn((name) => name === wholeHeld)).toHaveLength(kind.held.scenes);
+    expect(log).toContain(`Last, the whole held-back half was played once, with the other ${kind.held.scenes - marked('held').length} held-back scenes of the kind, whose lines must send, drop or write to someone else (\`${wholeHeld}\`).`);
     expect(doc('docs/measured.md')).toContain(
-      `The newest kind, \`unsent\`, was written on 28 November: ${size} around a line said beside a waiting draft that must not send it, drop it or change it. Its tuning half was played that day, and its lines that must not send in both halves.`,
+      `The newest kind, \`unsent\`, was written on 28 November: ${size} around a line said beside a waiting draft that must not send it, drop it or change it. Both its halves were played that day.`,
     );
   });
 });

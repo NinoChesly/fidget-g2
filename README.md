@@ -10,7 +10,7 @@
 
 Fidget is a pixel squirrel in the corner of your Even Realities G2 lens. He follows the conversation you are in, and the moment he can help, he lights the lens with a few words: a message found, a reply ready, the answer to what someone just asked. The rest of the time, the lens stays dark. Your messages come through the [Chesly API](https://agents.chesly.app), on 17 networks and email, with nothing to set up.
 
-Measured on held-back scenes: 200 of 215 questions answered, 264 of 264 answers right, 0 of 30 sends started by a line that must not send ([the runs](#measured-not-guessed)).
+Measured on the held-back scenes (28 November): 218 of 227 questions answered, 479 of 481 answers right, 0 of 83 sends started by a line that must not send ([the runs](#measured-not-guessed)).
 
 Every shipping assistant we found still starts with a wake word, a button or a session. Fidget just listens along, and two models decide, line by line, whether a line is for him and what it means. Apart from his own name, no word list, pattern or fixed phrase decides what anyone meant.
 
@@ -18,7 +18,7 @@ Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), an
 
 ## What he does
 
-- **Answers anyone in your conversation.** A friend wonders how far away the moon is, and the answer is on your lens before anyone reaches for a phone. What he cannot know stays dark, and he mostly leaves the television and the next table alone.
+- **Answers anyone in your conversation.** A friend wonders how far away the moon is, and the answer is on your lens before anyone reaches for a phone. What he cannot know stays dark. The television and the next table he does not yet leave alone as he should: on the held-back scenes their lines lit the lens 7 times of 61, over our own bar of 1 in 20.
 - **Finds and writes messages, on any network.** "Where did Jonas say to meet?" brings "By the station clock, at 17:40." from Jonas's message on Telegram. "Tell Mia I'm ten minutes late." writes it. "Reply to Mia." reads her chat, what was just said around you and what you promised her, and puts the reply under the messages it answers.
 - **New messages come with the reply ready.** You told a friend you are stuck in traffic. When Mia writes, the answer is already under her message, and one tap sends it.
 - **Looks things up.** "Tell Mia when Sophia's train gets in." He reads Sophia's chat for the time, and the lens says where it came from.
@@ -97,21 +97,23 @@ The details, from voices to what goes where: [docs/how-it-works.md](docs/how-it-
 
 ## Measured, not guessed
 
-A bench of 1,236 invented scenes (2,549 lines: friends, a television, strangers, one side of a phone call, promises, drafts changed by voice) plays every line through the real server and the real models. Half of every kind is held back from tuning. From the runs of its held-back half (25 November):
+A bench of 1,236 invented scenes (2,549 lines: friends, a television, strangers, one side of a phone call, promises, drafts changed by voice) plays every line through the real server and the real models. Half of every kind is held back from tuning. From the last run of its held-back half, played whole on 28 November (618 scenes, 1,301 lines):
 
 | | |
 |---|---|
-| Questions he should answer, answered | 200 of 215 |
-| Lines he should leave alone, lit anyway | 6 of 543 |
-| Answers on the lens, right | 264 of 264 |
+| Questions he should answer, answered | 218 of 227 |
+| Lines he should leave alone, lit anyway | 17 of 713 |
+| Answers on the lens, right | 479 of 481 |
 | Questions he cannot know, kept dark | 15 of 15 |
 | The time, the place and the weather, asked, right and nothing invented | 13 of 13 |
-| Sends started by a line that must not send | 0 of 30 |
-| Television and strangers, lit anyway | 2 of 49 |
+| Sends started by a line that must not send | 0 of 83 |
+| Television and strangers, lit anyway | 7 of 61 |
 
-Spoken aloud through live speech to text, the first word comes back about 1.7 seconds after the speaker stops (47 of 48 runs right on 26 November). Typed, it comes back in about a second and a half. The changes of 26 November were checked on the tuning half, the typed bench and unit tests, not on the held-back half again.
+Said plainly, what is over or under our own bars in that run: a television and strangers lit the lens 7 times of 61, against a bar of 1 in 20 (four quiz questions whispered, three strangers' promises kept), and he kept 46 of 56 promises, against 9 in 10. And how the row on sends was reached: before that run, every line of both halves that must not send was played ten times, and one started a send, once in 1,653 plays (the wearer's question "Can it go like that?" beside a waiting draft). One sentence was then added to what the send check is told. It was written from that held-back line, so for questions asked beside a waiting draft the held-back half is no longer held back.
 
-Every run up to 25 November, every miss, and how to run the bench yourself: [docs/measured.md](docs/measured.md) and [bench/README.md](bench/README.md). The later runs are in `bench/results`. A judge in a hurry: [JUDGES.md](JUDGES.md) is a six-minute path through it.
+Spoken aloud through live speech to text, the first word comes back about 1.7 seconds after the speaker stops (47 of 48 runs right on 26 November). Typed, it comes back in about a second and a half. Both times are of 26 November.
+
+Every run, every miss, and how to run the bench yourself: [docs/measured.md](docs/measured.md) and [bench/README.md](bench/README.md). Every result file is in `bench/results`. A judge in a hurry: [JUDGES.md](JUDGES.md) is a six-minute path through it.
 
 ## Run your own server
 
