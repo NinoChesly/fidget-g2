@@ -15,7 +15,7 @@ describe('a server that rests', () => {
     const a = await up();
     a.last().event({ t: 'catch', kind: 'tell' });
     a.last().event({ t: 'error', kind: 'resting' });
-    expect(a.lens()).toEqual(['Paused', 'Fidget is resting.', 'Try again later.']);
+    expect(a.lens()).toEqual(['Paused', 'Fidget is resting.', 'It tries again in a few minutes.']);
     expect(a.status()).toBe('resting');
   });
 
