@@ -5,6 +5,7 @@
 // totals, and what each address used in memory only. Beside it, two bounds on every socket, in either mode: its text
 // frames a minute, and its close once its session's renewal has had its time.
 
+import type { WriterUse } from './usage';
 import type { StreamLike } from './writer/claude';
 
 const WINDOW_MS = 60_000;
@@ -298,11 +299,15 @@ const count = (n: number | null | undefined): number => (typeof n === 'number' &
 /**
  * The writer's stream as it was, that tells once, when it is over (written out, stopped or failed), what it spent: its input
  * tokens as the API reports them when the message starts, and its output tokens as reported when it ends, counted as
- * OUTPUT_WEIGHT each. A stream stopped early tells what had been reported by then. Nothing here waits for anything.
+ * OUTPUT_WEIGHT each. A stream stopped early tells what had been reported by then. Nothing here waits for anything. Beside that
+ * one number it tells the same request's tokens as the provider counts them, each kind by itself, for a server that keeps its usage.
  */
-export function counted(stream: StreamLike, tell: (tokens: number) => void): StreamLike {
+export function counted(stream: StreamLike, tell: (tokens: number, use: WriterUse) => void): StreamLike {
   let input = 0;
   let output = 0;
+  let fresh = 0;        // input read fresh, neither from the cache nor written to it
+  let cacheRead = 0;
+  let cacheWrite = 0;
   let told = false;
   const read = (ev: unknown): void => {
     const e = ev as { type?: unknown; message?: { usage?: UsageLike }; usage?: UsageLike };
@@ -311,6 +316,9 @@ export function counted(stream: StreamLike, tell: (tokens: number) => void): Str
     // The counts that come later are running totals of the whole request.
     input = Math.max(input, count(u.input_tokens) + count(u.cache_creation_input_tokens) + count(u.cache_read_input_tokens));
     output = Math.max(output, count(u.output_tokens));
+    fresh = Math.max(fresh, count(u.input_tokens));
+    cacheRead = Math.max(cacheRead, count(u.cache_read_input_tokens));
+    cacheWrite = Math.max(cacheWrite, count(u.cache_creation_input_tokens));
   };
   return {
     async *[Symbol.asyncIterator]() {
@@ -322,7 +330,7 @@ export function counted(stream: StreamLike, tell: (tokens: number) => void): Str
       } finally {
         if (!told) {
           told = true;
-          tell(input + OUTPUT_WEIGHT * output);
+          tell(input + OUTPUT_WEIGHT * output, { input: fresh, output, cacheRead, cacheWrite });
         }
       }
     },

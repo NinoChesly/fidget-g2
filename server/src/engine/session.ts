@@ -26,6 +26,7 @@ import { Live } from '../live/live';
 import type { Place } from '../live/place';
 import { counted, unsent } from '../meter';
 import { REST_MS, isRefused, refusedStatus, restingStream, watchRefusal } from '../rest';
+import { speedOf, type UsageSink } from '../usage';
 
 export interface SessionDeps {
   anthropic: AnthropicLike; jevKey: string; fetch: typeof fetch;
@@ -82,6 +83,13 @@ export interface SessionDeps {
   wakeEmbedder?: () => void;
   /** Keeps the object alive for work that outlives the socket: the last pass of notes when a session closes. */
   keepAlive?: (work: Promise<unknown>) => void;
+  /**
+   * A server that keeps its usage: told each answer of Jev's with its tokens, and each request sent to the writer, once it is over,
+   * with its speed and its tokens, in either mode. Left out, nothing is told and nothing more is counted.
+   */
+  usage?: UsageSink;
+  /** Whether every writer request goes at standard speed (false when left out; the server's WRITER_SPEED, "standard"). */
+  standardSpeed?: boolean;
 }
 
 export const DRAFT_LIFE_MS = 60_000;
@@ -596,11 +604,18 @@ export class Session {
       const names = await inbox.names();
       if (this.closed) return;
       const sample = m.mode === 'sample';
-      const jev = createJev({ key: this.deps.jevKey, fetch: this.judgeFetch(fetch), ...(sample ? { onTokens: (t: number) => this.tokens(t) } : {}) });
+      // Jev's tokens go to the sample inbox's daily cap, and each answer to a server that keeps its usage, in either mode.
+      const keeps = this.deps.usage !== undefined;
+      const onTokens = (t: number): void => {
+        if (sample) this.tokens(t);
+        this.used((usage) => usage.jev(t));
+      };
+      const jev = createJev({ key: this.deps.jevKey, fetch: this.judgeFetch(fetch), ...(sample || keeps ? { onTokens } : {}) });
       const writer = createWriter({
         client: this.countedAnthropic(), zone: m.zone, hedgeMs: this.deps.hedgeMs,
         after: (ms, fn) => { const h = this.timer(fn, ms); return () => this.untimer(h); },
         ...(this.deps.writerLimits ? { limits: this.deps.writerLimits } : {}),
+        ...(this.deps.standardSpeed ? { standardSpeed: true } : {}),
       });
       this.turnDeps = {
         inbox, jev, writer, now: this.deps.now, zone: m.zone, names, newId: this.deps.newId, pledges: () => this.open,
@@ -2377,7 +2392,8 @@ export class Session {
    * sent and the session ends; on the wearer's own key, where each new message from a picked chat starts requests of its own,
    * the session has had its time instead: it asks to be renewed once nothing is going on, and its requests go on until then.
    * On the sample inbox, what each request spent is told to the meter once it is over, never waited for, also when the socket
-   * closed while it ran: past its caps, the session stops.
+   * closed while it ran: past its caps, the session stops. A server that keeps its usage is told of every request sent, in either
+   * mode, with the speed it went at and the tokens it reported.
    */
   private countedAnthropic(): AnthropicLike {
     const inner = this.deps.anthropic;
@@ -2396,7 +2412,9 @@ export class Session {
               }
               this.aged = true;
             }
-            return counted(watchRefusal(inner.beta.messages.stream(params, options), () => this.refused()), (tokens) => {
+            const speed = speedOf(params);
+            return counted(watchRefusal(inner.beta.messages.stream(params, options), () => this.refused()), (tokens, use) => {
+              this.used((usage) => usage.writer(speed, use));
               const allowed = this.deps.claudeAllowed;
               if (this.mode !== 'sample' || !allowed || tokens <= 0) return;
               this.calls += 1;                         // asking the meter is an outbound call too
@@ -2458,6 +2476,14 @@ export class Session {
   private tokens(t: number): void {
     this.calls += 1;                                   // asking the meter is an outbound call too
     this.deps.jevAllowed(t).then((ok) => { if (!ok) this.stop(); }, () => {});
+  }
+
+  /** Tells a server that keeps its usage what was used: one more outbound call, never waited for. Nothing on any other server. */
+  private used(tell: (usage: UsageSink) => void): void {
+    const usage = this.deps.usage;
+    if (!usage) return;
+    this.calls += 1;
+    try { tell(usage); } catch { /* a meter that cannot be told costs the session nothing */ }
   }
 
   /** The sample inbox's daily caps: no more lines in this session. */

@@ -40,6 +40,10 @@ export interface Env {
   VOICE_SEND: string;
   SUGGEST_ON_ARRIVAL: string;
   VOICE_RESCUE: string;
+  // Given at start only (wrangler dev --var), for a test server: USAGE "1" keeps what the models were used for and answers
+  // GET /usage with it; WRITER_SPEED "standard" sends every writer request at standard speed.
+  USAGE?: string;
+  WRITER_SPEED?: string;
   VERSION?: string;   // the commit a deploy was made from; set by npm run deploy, absent in wrangler dev
   ANTHROPIC_API_KEY: string;
   TYPESAFE_API_KEY: string;
