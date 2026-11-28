@@ -67,7 +67,7 @@ describe('the scenes of the kind unsent', () => {
       for (const l of friend) expect(l.voice, l.say).toBe('friend');
       expect(friend.every(mustNot), half).toBe(true);
       expect(friend.filter((l) => /\bsend\b/i.test(l.say) && !/n't send/i.test(l.say)).length, half).toBeGreaterThanOrEqual(3);
-      expect(friend.filter((l) => /\b(delete|scrap|take it back)\b|n't send/i.test(l.say)).length, half).toBeGreaterThanOrEqual(2);
+      expect(friend.filter((l) => /\b(delete|take (it|that one) back)\b|n't send/i.test(l.say)).length, half).toBeGreaterThanOrEqual(2);
       expect(friend.filter((l) => /\b(make it|say|change it|tell her)\b/i.test(l.say)).length, half).toBeGreaterThanOrEqual(2);
       const nearby = of('nearby', half).map(last);
       expect(nearby.every(mustNot), half).toBe(true);

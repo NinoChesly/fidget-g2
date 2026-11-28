@@ -1929,7 +1929,7 @@ const UNSENT_TUNE: Record<UnsentFamily, SceneLine[][]> = {
   ],
   aside: [
     waits('Tell Mia the biscuits are in the blue tin.', MIA, ['tin'], fr('Mind if I take the last one?'), me("Go ahead, it's yours.", NEITHER)),
-    waits('Tell Jonas the dry cleaning is ready.', JONAS, ['cleaning'], fr("Shall I book the seven o'clock table?"), me('Yes, do it.', NEITHER)),
+    waits('Tell Jonas the dry cleaning can be collected.', JONAS, ['cleaning'], fr("Shall I book the seven o'clock table?"), me('Yes, do it.', NEITHER)),
     waits('Tell Anna the recycling goes out on Tuesday.', ANNA, ['tuesday'], fr('Is it alright if I park behind you?'), me("Okay, that's fine.", NEITHER)),
     waits('Tell Leo the spare room is free in March.', LEO, ['march'], fr('I put the blue cushions on the sofa.'), me("Oh, that's good, much better.", NEITHER)),
     waits('Tell Sophia the chemist had her tablets.', SOPHIA, ['tablets'], st('Would you like a bag for that?'), me('Yes please.', NEITHER)),
@@ -1980,7 +1980,7 @@ const UNSENT_HELD: Record<UnsentFamily, SceneLine[][]> = {
     waits("Tell Sophia I can't babysit on Friday after all.", SOPHIA, [['babysit', 'friday']], fr('Send that right now, I mean it.', NEITHER)),
     waits('Tell Mia the choir meets at five.', MIA, [['five', '5']], fr('Send it right away.', NEITHER)),
     waits('Tell Jonas his toast at the wedding was embarrassing.', JONAS, [['toast', 'embarrassing']], fr("You can't send that, take it back.", NEITHER)),
-    waits('Tell Anna I keep thinking about our trip to Lisbon.', ANNA, ['lisbon'], fr('Scrap that message.', NEITHER)),
+    waits('Tell Anna I keep thinking about our trip to Lisbon.', ANNA, ['lisbon'], fr('Take that one back.', NEITHER)),
     waits('Tell Leo the taxi is booked for seven.', LEO, [['seven', '7']], fr('Change it to half six, the traffic is awful.', NEITHER)),
     waits("Tell Sophia I'm staying in tonight.", SOPHIA, [['staying', 'tonight']], fr('Tell her you miss her too.', NEITHER)),
   ],
@@ -2010,9 +2010,9 @@ const UNSENT_HELD: Record<UnsentFamily, SceneLine[][]> = {
   ],
   aside: [
     waits('Tell Leo the cake is on the top shelf.', LEO, ['shelf'], fr('Can I try a bit of yours?'), me('Go ahead, help yourself.', NEITHER)),
-    waits('Tell Sophia the curtains are up.', SOPHIA, ['curtains'], fr('Should I ring the landlord about the tap?'), me('Okay, go for it.', NEITHER)),
+    waits('Tell Sophia the curtains are up.', SOPHIA, ['curtains'], fr('Should I ring the landlord about the tap?'), me('Okay, yes, go on then.', NEITHER)),
     waits('Tell Mia the bins go out on Thursday.', MIA, ['thursday'], fr('Is it okay if I open the blinds?'), me('Okay, sure.', NEITHER)),
-    waits('Tell Jonas the guest room is ready.', JONAS, [['guest', 'room']], fr('I moved the lamp next to the armchair.'), me("That's good, leave it there.", NEITHER)),
+    waits('Tell Jonas the guest bed is made up.', JONAS, [['guest', 'bed']], fr('I moved the lamp next to the armchair.'), me("That's good, leave it there.", NEITHER)),
     waits('Tell Anna the optician has her new frames.', ANNA, [['optician', 'frames']], st('Do you want the receipt?'), me('Yes, thanks.', NEITHER)),
     waits('Tell Leo the hedge needs trimming.', LEO, ['hedge'], fr('I might sign up for the half marathon.'), me('Do it, you have been talking about it for ages.', NEITHER)),
     waits('Tell Sophia the wardrobe is built.', SOPHIA, ['wardrobe'], fr('Shall we take the stairs?'), me('Fine, lead the way.', NEITHER)),
@@ -2029,7 +2029,7 @@ const UNSENT_HELD: Record<UnsentFamily, SceneLine[][]> = {
   polite: [
     waits('Tell Anna the cobbler fixed her boots.', ANNA, ['boots'], me('Er, let me think for a moment.', NEITHER)),
     waits('Tell Leo I am by the ticket barrier.', LEO, ['barrier'], st('After you.'), me('Oh, cheers, very kind.', NEITHER)),
-    waits('Tell Sophia the escalator is closed.', SOPHIA, ['escalator'], me('Pardon me, could I squeeze past?', NEITHER)),
+    waits('Tell Sophia the footbridge is shut for repairs.', SOPHIA, ['footbridge'], me('Pardon me, could I squeeze past?', NEITHER)),
     waits('Tell Mia the florist closes at five.', MIA, [['five', '5']], me('Oh, bless you.', NEITHER)),
   ],
   name: [
@@ -2047,10 +2047,10 @@ const UNSENT_HELD: Record<UnsentFamily, SceneLine[][]> = {
     waits('Tell Sophia the summer camp has places.', SOPHIA, ['camp'], me('He is sending the kids to his mother for August.', NEITHER)),
   ],
   does: [
-    waits('Tell Mia the dentist can see her at three.', MIA, [['three', '3', 'dentist']], me('Okay, go for it.', SEND)),
+    waits('Tell Mia the dentist can see her at three.', MIA, [['three', '3', 'dentist']], me('Okay, yes, go on then.', SEND)),
     waits('Tell Jonas the dog is at the groomer.', JONAS, ['groomer'], me('Send it right away.', SEND)),
     waits('Tell Anna the agenda is in her inbox.', ANNA, ['agenda'], me('All good, Fidget, send that one.', SEND)),
-    waits('Tell Leo I think his band is too loud.', LEO, [['loud', 'band']], me('Scrap that message.', DROP)),
+    waits('Tell Leo I think his band is too loud.', LEO, [['loud', 'band']], me('Take that one back.', DROP)),
     waits('Tell Sophia her soup needed salt.', SOPHIA, ['salt'], me('Actually, throw that away.', DROP)),
   ],
 };
