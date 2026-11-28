@@ -490,6 +490,8 @@ export const READING = {
   title: 'Read it out loud',
   done: 'Got it. I know your voice.',
   missed: 'I missed that. Once more?',
+  // With no try left a tap does nothing, so it asks nothing: it says where the reading can be tried again.
+  missedLast: 'I missed that. Try again later, on the phone.',
   skip: 'swipe: skip',
   stop: 'swipe: stop',
   again: `tap: once more${DOT}swipe: close`,
@@ -506,7 +508,7 @@ function readingCopy(card: Extract<Card, { k: 'reading' }>): Copy {
   if (card.state === 'done') return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: READING.done, wordsLevel: 4, pace: 0 };
   if (card.state === 'missed') {
     const hint = card.again !== true ? (card.skip === true ? READING.skip : '') : card.skip === true ? READING.againTour : READING.again;
-    return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: READING.missed, wordsLevel: 4, pace: 0, hint };
+    return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: card.again === true ? READING.missed : READING.missedLast, wordsLevel: 4, pace: 0, hint };
   }
   return { title: READING.title, titleLevel: 2, mark: null, words: READ_TEXT, wordsLevel: 2, pace: 0, read: readChars(card.read), hint: card.skip === true ? READING.skip : READING.stop };
 }
