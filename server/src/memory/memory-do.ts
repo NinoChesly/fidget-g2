@@ -47,14 +47,14 @@ export class MemoryDO extends DurableObject<Env> {
     this.voices.on = on;
   }
 
-  /** A voice heard for the first time, held unnamed, with its line's print when there is one; nothing while voices are off. */
-  heardVoice(id: string, clip: Uint8Array, line: string, at: number, print: { print: Float32Array; secs: number } | null = null): void {
-    if (this.voices.on) this.voices.heard(id, clip, line, at, print);
+  /** A voice heard for the first time, held unnamed as its line's print; nothing while voices are off. */
+  heardVoice(id: string, line: string, at: number, print: { print: Float32Array; secs: number }): void {
+    if (this.voices.on) this.voices.heard(id, line, at, print);
   }
 
-  /** A line said again in a voice kept: its sound grows the voice's clip when the voice has a name; print: the voice's print with the line's in it. */
-  again(id: string, line: string, at: number, sound: Uint8Array | null, print: { print: Float32Array; secs: number } | null = null): void {
-    if (this.voices.on) this.voices.again(id, line, at, sound, Date.now(), print);
+  /** A line said again in a voice kept; print: the voice's print with the line's in it, when the line was surely the voice. */
+  again(id: string, line: string, at: number, print: { print: Float32Array; secs: number } | null = null): void {
+    if (this.voices.on) this.voices.again(id, line, at, Date.now(), print);
   }
 
   /** The wearer's own name for a voice: it names it at once, and the notes said in it take the name. */

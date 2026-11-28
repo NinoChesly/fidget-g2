@@ -1,14 +1,12 @@
 // The voices bench: how often a voice he knows is named right, and how often a name is wrong. Each of the sample's people said who
-// they are once ("Hi, I'm Leo, nice to meet you."), and that line is the clip he keeps of them, as after one introduction. Then
-// every line of every voice in fixtures/voices, the people's and four voices nobody knows (three like one of the people), is matched
-// against the voices he keeps with the server's own matcher, live on the speech service. Three tables: two people known, four, and
-// four whose clips grew by their first line (as after one line was known), their other lines then matched.
-// Two ways to tell, each the server's own: by ear (the speech service; needs ELEVENLABS_API_KEY), or with --embed <url> by print,
-// against a running embedder (server/embedder/server.py). Writes results/voices/<UTC date>-voices[-prints][-<n>].json and prints the
-// rates. `npm run voices -w bench` bundles it with the server's matchers and runs it.
+// they are once ("Hi, I'm Leo, nice to meet you."), and the print of that line is all he keeps of them, as after one introduction.
+// Then every line of every voice in fixtures/voices, the people's and four voices nobody knows (three like one of the people), is
+// matched against those prints with the server's own matcher, through a running embedder (--embed <url>: server/embedder/server.py,
+// or the container). Three tables: two people known, four, and four whose prints grew by their first line (their later lines then
+// matched). Writes results/voices/<UTC date>-voices-prints[-<n>].json and prints the rates. `npm run voices -w bench -- --embed
+// <url>` bundles it with the server's matcher and runs it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { CANDIDATES_MAX, SHARE_BAR, trimmed, whoseVoice, type Candidate } from '../server/src/engine/prints.ts';
-import { NAME_BAR, byPrint, printOf } from '../server/src/engine/voiceprint.ts';
+import { NAME_BAR, NAME_GAP, byPrint, printOf, trimmed } from '../server/src/engine/voiceprint.ts';
 import { BENCH_VOICES } from './voices-data.ts';
 
 /** Which people are known in each table: the clip of each is their introduction. */
@@ -38,15 +36,6 @@ function pcmOf(path: string): Uint8Array {
 /** Whose voice a line is among the people known, each kept as the sound of their introduction (and, grown, of their first line). */
 type Tell = (line: Uint8Array, kept: { id: string; sound: Uint8Array }[]) => Promise<string | null>;
 
-/** By ear: the speech service hears each kept voice's clip beside the line (the server's whoseVoice). */
-function byEar(key: string): Tell {
-  const deps = { fetch, key, set: (fn: () => void, ms: number) => setTimeout(fn, ms), clear: (h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>) };
-  return async (line, kept) => {
-    const got = await whoseVoice(line, kept.map((k): Candidate => ({ id: k.id, clip: k.sound })), null, deps);
-    return typeof got === 'string' ? got : null;
-  };
-}
-
 /** By print: the embedder at `url` gives each kept voice's print and the line's (the server's byPrint). */
 function byPrints(url: string): Tell {
   const embed = async (pcm: Uint8Array) => {
@@ -69,13 +58,12 @@ function byPrints(url: string): Tell {
 
 async function main(): Promise<void> {
   const at = process.argv.indexOf('--embed');
-  const url = at > 0 ? process.argv[at + 1] : null;
-  const key = process.env.ELEVENLABS_API_KEY;
-  if (url === null && !key) {
-    console.error('voices: set ELEVENLABS_API_KEY, or give --embed <the embedder\'s url>');
+  const url = at > 0 ? process.argv[at + 1] : undefined;
+  if (url === undefined) {
+    console.error('voices: give --embed <the embedder\'s url>');
     process.exit(1);
   }
-  const tell = url !== null ? byPrints(url) : byEar(key!);
+  const tell = byPrints(url);
   const rows: Row[] = [];
   const play = async (known: readonly string[], kept: { id: string; sound: Uint8Array }[], first: number, grown: boolean) => {
     const jobs = BENCH_VOICES.flatMap((v) => v.lines.map((_, i) => ({ who: v.who, line: i + 1 }))).filter((j) => j.line >= first);
@@ -91,7 +79,6 @@ async function main(): Promise<void> {
     await Promise.all([worker(), worker()]);
   };
   for (const known of KNOWN_SETS) {
-    if (known.length > CANDIDATES_MAX) throw new Error('voices: more people known than one line is heard against');
     await play(known, known.map((who) => ({ id: who, sound: pcmOf(`./fixtures/voices/${who}-intro.wav`) })), 1, false);
     const r = rates(rows.filter((x) => x.known.join() === known.join() && x.grown !== true));
     console.log(`${known.length} known (${known.join(', ')}): named right ${r.right}/${r.knownLines}, named wrong ${r.wrongKnown}/${r.knownLines}; voices not known given a name ${r.wrongOther}/${r.otherLines}`);
@@ -102,11 +89,10 @@ async function main(): Promise<void> {
   console.log(`${GROWN.length} known, clips grown by one line: named right ${r.right}/${r.knownLines}, named wrong ${r.wrongKnown}/${r.knownLines}; voices not known given a name ${r.wrongOther}/${r.otherLines}`);
   const day = new Date().toISOString().slice(0, 10);
   mkdirSync(new URL('./results/voices/', import.meta.url), { recursive: true });
-  const kind = url !== null ? '-prints' : '';
-  let file = `./results/voices/${day}-voices${kind}.json`;
-  for (let n = 2; existsSync(new URL(file, import.meta.url)); n += 1) file = `./results/voices/${day}-voices${kind}-${n}.json`;
-  // by: by ear (the speech service, with bar the share of a line's words that had to be on a voice) or by print (NAME_BAR)
-  const how = url !== null ? { by: 'print', bar: NAME_BAR } : { by: 'ear', bar: SHARE_BAR };
+  let file = `./results/voices/${day}-voices-prints.json`;
+  for (let n = 2; existsSync(new URL(file, import.meta.url)); n += 1) file = `./results/voices/${day}-voices-prints-${n}.json`;
+  // by print: bar, the bar against a print of under 6 s of sound; gap, how much closer than to the next voice
+  const how = { by: 'print', bar: NAME_BAR, gap: NAME_GAP };
   writeFileSync(new URL(file, import.meta.url), `${JSON.stringify({ at: new Date().toISOString(), ...how, sets: KNOWN_SETS, grown: GROWN, rows }, null, 1)}\n`);
   console.log(`voices: wrote ${file}`);
 }

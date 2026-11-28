@@ -1,6 +1,6 @@
 // The voices he knows, by print, in a session: each line in another voice gets its print from the embedder and is matched against
 // the kept voices' prints; a voice heard for the first time is kept with its line's print; a line surely a kept voice grows its
-// print; an embedder that does not answer leaves the line to the ear.
+// print; an embedder that does not answer, or a line not clearly one voice, is someone's.
 import { describe, expect, it } from 'vitest';
 import type { KnownVoice } from '@fidget/shared';
 import { NOTE_PAUSE_MS } from '../src/engine/session';
@@ -19,30 +19,28 @@ const LEO: KnownVoice = { id: 'leo', name: 'Leo', about: 'Leo Salminen', at: '20
 
 function memory(kept: KeptVoice[]) {
   const log = { passes: [] as Heard[][], heard: [] as { id: string; print: Float32Array | null; secs: number }[], again: [] as { id: string; print: Float32Array | null; secs: number }[] };
-  const state: Prints = { on: true, known: [LEO], heard: [], clips: kept };
+  const state: Prints = { on: true, known: [LEO], heard: [], kept };
   const open = (): Memory => ({
     seed: async () => {}, state: async () => ({ notes: [], on: true, name: null }),
     note: async (lines) => { log.passes.push(lines); return []; },
     recall: async () => [], about: async () => [], forget: async () => {}, remember: async () => {}, rename: async () => {},
     prints: async () => state, printsOn: async () => {},
-    heardVoice: async (id, _clip, _line, _at, print) => { log.heard.push({ id, print: print?.print ?? null, secs: print?.secs ?? 0 }); },
-    again: async (id, _line, _at, _sound, print) => { log.again.push({ id, print: print?.print ?? null, secs: print?.secs ?? 0 }); },
+    heardVoice: async (id, _line, _at, print) => { log.heard.push({ id, print: print.print, secs: print.secs }); },
+    again: async (id, _line, _at, print) => { log.again.push({ id, print: print?.print ?? null, secs: print?.secs ?? 0 }); },
   });
   return { open, log };
 }
 
-async function start(kept: KeptVoice[], prints: (Float32Array | null)[], ear: (string | null | undefined)[] = []) {
+async function start(kept: KeptVoice[], prints: (Float32Array | null)[]) {
   const m = memory(kept);
   const queue = [...prints];
-  const ears = [...ear];
-  const asked = { embed: 0, ear: 0 };
+  const asked = { embed: 0 };
   const quiet: SocketLike = { send() {}, close() {}, addEventListener() {} };
   const r = await rig({
     anthropic: fakeAnthropic([{ words: ['Skip.'] }]), hello: HELLO, jev: { judge: { for_fidget: 0.1, verb: 'none', person: 'none' } }, connect: async () => quiet,
     deps: {
       memory: m.open, keepAlive: () => {},
       embed: async () => { asked.embed += 1; return queue.shift() ?? null; },
-      whoseVoice: async () => { asked.ear += 1; return ears.shift(); },
     },
   });
   await flush();
@@ -65,7 +63,7 @@ describe('voices by print, in a session', () => {
   it('a voice heard for the first time is kept with its line\'s print, and the pass is told the line was in it', async () => {
     const s = await start([], [unit(0, 1, 0)]);
     await s.speak("Hi, I'm Leo, it's so nice to finally meet you all.");
-    expect(s.asked).toEqual({ embed: 1, ear: 0 });
+    expect(s.asked).toEqual({ embed: 1 });
     expect(s.log.heard).toHaveLength(1);
     expect([...s.log.heard[0].print!]).toEqual([...unit(0, 1, 0)]);
     expect(s.log.heard[0].secs).toBeGreaterThan(1.5);
@@ -74,7 +72,7 @@ describe('voices by print, in a session', () => {
   });
 
   it('a line just past the bar is that voice and leaves its print be; one surely it grows the print', async () => {
-    const kept: KeptVoice = { id: 'leo', name: 'Leo', clip: new Uint8Array(64_000), print: LEO_PRINT, secs: 3 };
+    const kept: KeptVoice = { id: 'leo', name: 'Leo', print: LEO_PRINT, secs: 3 };
     const s = await start([kept], [unit(0.57, 0.82, 0), unit(0.9, 0.436, 0)]);
     await s.speak('I will bring the board game.');
     await s.speak("Don't forget, my birthday's the fourteenth of December.");
@@ -85,7 +83,7 @@ describe('voices by print, in a session', () => {
   });
 
   it('a line under the bar of every kept voice is a voice not kept: someone, never a name', async () => {
-    const kept: KeptVoice = { id: 'leo', name: 'Leo', clip: new Uint8Array(64_000), print: LEO_PRINT, secs: 3 };
+    const kept: KeptVoice = { id: 'leo', name: 'Leo', print: LEO_PRINT, secs: 3 };
     const s = await start([kept], [unit(0.5, 0.866, 0)]);
     await s.speak('We should order another bottle.');
     await s.clock.advance(NOTE_PAUSE_MS);
@@ -93,37 +91,33 @@ describe('voices by print, in a session', () => {
     expect(s.log.passes[0][0].voice).toMatchObject({ name: null });
   });
 
-  it('an embedder that does not answer leaves the line to the ear, against the voices that still have a recording', async () => {
-    const kept: KeptVoice = { id: 'mia', name: 'Mia', clip: new Uint8Array(64_000), print: null, secs: 0 };
-    const s = await start([kept], [null], ['mia']);
-    await s.speak('Tulips are my favourite, always have been.');
-    expect(s.asked).toEqual({ embed: 1, ear: 1 });
-    expect(s.log.again.map((a) => [a.id, a.print])).toEqual([['mia', null]]);
-  });
-
-  it('an embedder that does not answer, with every voice kept as a print alone: someone, and no voice is made', async () => {
-    const kept: KeptVoice = { id: 'leo', name: 'Leo', clip: new Uint8Array(0), print: LEO_PRINT, secs: 3 };
-    const s = await start([kept], [null], ['leo']);
+  it('an embedder that does not answer: someone, and no voice is made or grown', async () => {
+    const kept: KeptVoice = { id: 'leo', name: 'Leo', print: LEO_PRINT, secs: 3 };
+    const s = await start([kept], [null]);
     await s.speak("Don't forget, my birthday's the fourteenth of December.");
-    expect(s.asked).toEqual({ embed: 1, ear: 0 });
+    expect(s.asked).toEqual({ embed: 1 });
     expect(s.log.again).toEqual([]);
     expect(s.log.heard).toEqual([]);
+    await s.clock.advance(NOTE_PAUSE_MS);
+    expect(s.log.passes[0][0].voice).toBeUndefined();
   });
 
-  it('an embedder that does not answer, and the ear hears none of the recorded voices: someone, and no voice is made', async () => {
-    const kept: KeptVoice = { id: 'mia', name: 'Mia', clip: new Uint8Array(64_000), print: null, secs: 0 };
-    const s = await start([kept], [null], [null]);
+  it('a line past the bar of two kept voices but not clearly closer to one: someone, and no voice is made', async () => {
+    const kept: KeptVoice[] = [{ id: 'leo', name: 'Leo', print: LEO_PRINT, secs: 3 }, { id: 'liam', name: 'Liam', print: unit(0.8, 0.6, 0), secs: 3 }];
+    const s = await start(kept, [unit(0.95, 0.31, 0)]);
     await s.speak('We should order another bottle.');
-    expect(s.log.heard).toEqual([]);
     expect(s.log.again).toEqual([]);
+    expect(s.log.heard).toEqual([]);
   });
 
-  it('a voice kept before it had a print is heard by ear when no print is it, and takes the line\'s print', async () => {
-    const old: KeptVoice = { id: 'old', name: 'Mia', clip: new Uint8Array(64_000), print: null, secs: 0 };
-    const s = await start([old], [unit(0, 0, 1)], ['old']);
-    await s.speak('Tulips are my favourite, always have been.');
-    expect(s.asked).toEqual({ embed: 1, ear: 1 });
-    expect(s.log.again[0].id).toBe('old');
-    expect([...s.log.again[0].print!]).toEqual([...unit(0, 0, 1)]);
+  it('with no embedder at all, nothing is matched: every line is someone\'s', async () => {
+    const m = memory([{ id: 'leo', name: 'Leo', print: LEO_PRINT, secs: 3 }]);
+    const quiet: SocketLike = { send() {}, close() {}, addEventListener() {} };
+    const r = await rig({ anthropic: fakeAnthropic([{ words: ['Skip.'] }]), hello: HELLO, jev: { judge: { for_fidget: 0.1, verb: 'none', person: 'none' } }, connect: async () => quiet, deps: { memory: m.open, keepAlive: () => {} } });
+    await flush();
+    await r.session.onText(JSON.stringify({ t: 'say', text: 'I will bring the board game.', heard: true, who: 'other' }));
+    await r.clock.advance(NOTE_PAUSE_MS);
+    expect(m.log.heard).toEqual([]);
+    expect(m.log.passes[0][0].voice).toBeUndefined();
   });
 });

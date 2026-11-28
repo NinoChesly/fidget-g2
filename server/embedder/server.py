@@ -1,7 +1,7 @@
-# Fidget's embedder: a voice's print. POST /embed with 16 kHz 16-bit mono PCM (little-endian) as the body gives back
-# {"print": [192 numbers], "secs": seconds of sound}, the speaker embedding of 3D-Speaker's ERes2Net (VoxCeleb, English) through
-# sherpa-onnx, scaled to length 1. GET /health answers ok once the model is loaded. Nothing is logged or kept: each request's sound
-# lives only while it is embedded.
+# Fidget's embedder: a voice's print. POST /embed with raw 16 kHz 16-bit mono PCM (little-endian), a quarter of a second to ten
+# seconds of it, as the body gives back {"print": [192 numbers], "secs": seconds of sound}: the speaker embedding of 3D-Speaker's
+# ERes2Net (VoxCeleb, English; Apache License 2.0) through sherpa-onnx, scaled to length 1. GET /health answers once the model is
+# loaded. Anything else is refused. Nothing is logged or kept: each request's sound lives only while it is embedded.
 import json, os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
@@ -9,7 +9,7 @@ import sherpa_onnx
 
 MODEL = os.environ.get('MODEL', '/app/model.onnx')
 PORT = int(os.environ.get('PORT', '8080'))
-MAX_BYTES = 30 * 32000          # at most 30 s of sound in one request
+MAX_BYTES = 10 * 32000          # at most 10 s of sound in one request
 MIN_BYTES = 8000                # at least a quarter of a second
 
 extractor = sherpa_onnx.SpeakerEmbeddingExtractor(sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=MODEL, num_threads=int(os.environ.get('THREADS', '1'))))
@@ -45,12 +45,23 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != '/embed':
             return self.reply(404, {'error': 'not found'})
-        size = int(self.headers.get('content-length') or 0)
-        if size < MIN_BYTES or size > MAX_BYTES:
-            self.rfile.read(min(size, MAX_BYTES))
-            return self.reply(400, {'error': 'sound must be 0.25 to 30 s'})
+        try:
+            size = int(self.headers.get('content-length') or 0)
+        except ValueError:
+            size = -1
+        if size < MIN_BYTES or size > MAX_BYTES or size % 2 != 0:
+            self.close_connection = True
+            return self.reply(400, {'error': 'sound must be 16-bit samples, 0.25 to 10 s'})
         pcm = self.rfile.read(size)
+        if len(pcm) != size:
+            self.close_connection = True
+            return self.reply(400, {'error': 'sound cut short'})
         self.reply(200, {'print': embed(pcm), 'secs': len(pcm) / 32000})
+
+    def do_PUT(self):
+        self.reply(405, {'error': 'not allowed'})
+
+    do_DELETE = do_PATCH = do_PUT
 
 
 if __name__ == '__main__':

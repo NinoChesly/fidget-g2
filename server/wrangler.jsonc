@@ -11,6 +11,9 @@
   // The address people are given: Cloudflare makes its DNS record and certificate. The workers.dev address above stays, and is the
   // one the glasses package talks to.
   "routes": [{ "pattern": "fidget.chesly.app", "custom_domain": true }],
+  // wrangler dev runs no container unless asked (--enable-containers, with Docker running), so a dev server needs no Docker: then no
+  // line gets a print and every voice is someone, unless EMBED_URL names a local embedder (docs/try-it.md).
+  "dev": { "enable_containers": false },
   "durable_objects": {
     "bindings": [
       { "name": "SESSION", "class_name": "SessionDO" },
@@ -21,9 +24,9 @@
       { "name": "EMBEDDER", "class_name": "Embedder" }
     ]
   },
-  // The embedder's container: sherpa-onnx and 3D-Speaker's ERes2Net, built from server/embedder/Dockerfile (wrangler deploy and
-  // wrangler dev build it with Docker). Each Durable Object of the class starts its own on its first line, on the basic instance
-  // (a quarter of a vCPU, 1 GiB), and lets it sleep when idle.
+  // The embedder's container: sherpa-onnx and 3D-Speaker's ERes2Net, built from server/embedder/Dockerfile (wrangler deploy builds
+  // it with Docker). Each Durable Object of the class starts its own on its first line, on the basic instance (a quarter of a vCPU,
+  // 1 GiB), and lets it sleep when idle.
   "containers": [
     { "class_name": "Embedder", "scheduling_policy": "durable_object", "images": { "base": { "dockerfile": "./embedder/Dockerfile" } } }
   ],

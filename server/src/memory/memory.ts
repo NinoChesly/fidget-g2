@@ -17,8 +17,8 @@ export interface Memory {
   // The voices he knows, off until the wearer turns them on (a memory without them is one with them off).
   prints?(): Promise<Prints>;
   printsOn?(on: boolean): Promise<void>;
-  heardVoice?(id: string, clip: Uint8Array, line: string, at: number, print?: { print: Float32Array; secs: number } | null): Promise<void>;
-  again?(id: string, line: string, at: number, sound: Uint8Array | null, print?: { print: Float32Array; secs: number } | null): Promise<void>;
+  heardVoice?(id: string, line: string, at: number, print: { print: Float32Array; secs: number }): Promise<void>;
+  again?(id: string, line: string, at: number, print?: { print: Float32Array; secs: number } | null): Promise<void>;
   whois?(id: string, name: string, people: string[]): Promise<void>;
   unprint?(id?: string): Promise<void>;
   restate?(text: string, name: string): Promise<string | null>;   // a promise's words with the name of the voice that made it

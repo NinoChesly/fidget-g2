@@ -1,13 +1,21 @@
 // Whose voice a line in another voice is, by its print: the speaker embedding of the line's sound (3D-Speaker's ERes2Net, 192
 // numbers, from Fidget's embedder) against the print of each voice the wearer's memory keeps, by cosine. A line is a kept voice
-// when its print is that voice's bar close to it or closer (barFor: a print of more sound draws voices that only sound alike closer
-// too, so its bar is higher), and closest to it; a line under LINE_MIN_SECS of sound is nobody's, and so, in any doubt, is every
-// line. A voice's print is the average of the prints of the lines it was surely known by, each weighed by its seconds of sound. docs/measured.md has how often that names a voice right, and how often
-// wrong. Runs beside everything else, never on the lens's path; nothing of it is logged.
-
-import { trimmed } from './prints';
+// only on good evidence: it has a second of sound or more, it reaches that voice's bar (barFor), and it is clearly closer to that
+// voice than to the next one (NAME_GAP). In any doubt, and whenever the embedder does not answer, the line is someone's. A voice's
+// print is the average of the prints of the lines it was surely known by, each weighed by its seconds of sound. Nothing of a line's
+// sound is kept. Runs beside everything else, never on the lens's path; nothing of it is logged.
+//
+// The numbers, measured on 28 November on ten stock voices (five women, five men, with two groups of lookalikes), each print from one
+// introduction, every line of 1 s or more against every set of four known voices (docs/measured.md has the tables):
+// - a stranger's line scores 0.14 against a print on average (spread 0.12), the same voice 0.66;
+// - the closest strangers are lookalikes: up to 0.51 against a print of 4 s of sound, and 0.60 against one of 10 s, since a print of
+//   more sound draws a voice that only sounds alike closer too; so the bar rises with the print: 0.55 under 6 s (94.7 % of a known
+//   voice's lines named right from a 4 s introduction), 0.60 under 9 s, 0.62 from there (93 to 95 % from 10 s), and no stranger
+//   named in 9,576 trials at any of them;
+// - the right voice stood at least 0.07 clear of the next known voice; asking 0.10 cost 0.4 of a point of lines named right.
 
 export const NAME_BAR = 0.55;          // a line this close to a print of under 6 s of sound, or closer, is that voice
+export const NAME_GAP = 0.1;           // and it must be this much closer to that voice than to the next known one
 export const GROW_BAR = 0.6;           // a line this close, or closer, also joins that voice's print
 export const LINE_MIN_SECS = 1;        // a line with less sound than this is too short to tell
 export const PRINT_SECS_MAX = 12;      // the most seconds of sound one print stands for: past it, a new line still moves it
@@ -17,9 +25,37 @@ export function barFor(secs: number): number {
   return secs < 6 ? NAME_BAR : secs < 9 ? 0.6 : 0.62;
 }
 export const EMBED_MS = 8_000;         // the embedder's answer later than this is none
+export const EMBED_MAX_SECS = 10;      // the most sound the embedder takes: a longer line is heard by its last ten seconds
 const BYTES_PER_SEC = 32_000;
+const FRAME_BYTES = 640;               // 20 ms
+const VOICED = 0.06;                   // a frame is voiced at this share of the loudest frame's level, or more
+const KEEP_BEFORE_BYTES = 5 * FRAME_BYTES;   // sound kept before the first voiced frame
+const KEEP_AFTER_BYTES = 8 * FRAME_BYTES;    // and after the last
 
-/** Turns sound (16 kHz 16-bit mono PCM) into its print, length 1; null when the embedder did not answer. */
+/**
+ * The sound without the silence before and after it: a line cut from the stream carries the pause around it, which is not the voice.
+ * Nothing voiced is cut.
+ */
+export function trimmed(pcm: Uint8Array): Uint8Array {
+  const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength & ~1);
+  const frames = Math.floor(view.byteLength / FRAME_BYTES);
+  if (frames === 0) return pcm;
+  const levels: number[] = [];
+  for (let f = 0; f < frames; f += 1) {
+    let sum = 0;
+    for (let i = f * FRAME_BYTES; i < (f + 1) * FRAME_BYTES; i += 2) { const x = view.getInt16(i, true); sum += x * x; }
+    levels.push(Math.sqrt(sum / (FRAME_BYTES / 2)));
+  }
+  const loudest = Math.max(...levels);
+  if (loudest === 0) return pcm.subarray(0, 0);
+  const first = levels.findIndex((l) => l >= loudest * VOICED);
+  const last = levels.length - 1 - [...levels].reverse().findIndex((l) => l >= loudest * VOICED);
+  const from = Math.max(0, first * FRAME_BYTES - KEEP_BEFORE_BYTES);
+  const to = Math.min(view.byteLength, (last + 1) * FRAME_BYTES + KEEP_AFTER_BYTES);
+  return pcm.subarray(from, to);
+}
+
+/** Turns sound (16 kHz 16-bit mono PCM, at most EMBED_MAX_SECS) into its print, length 1; null when the embedder did not answer. */
 export type Embed = (pcm: Uint8Array) => Promise<Float32Array | null>;
 
 /** A kept voice with a print: how many seconds of sound it averages. */
@@ -57,11 +93,13 @@ export type Heard =
   | { kind: 'voice'; id: string; score: number; print: Float32Array; secs: number }   // a kept voice
   | { kind: 'new'; print: Float32Array; secs: number }                               // a voice not kept
   | { kind: 'short' }                                                                // too little sound to tell: someone
+  | { kind: 'unsure' }                                                               // past a voice's bar, but not clearly closer to it than to another: someone
   | { kind: 'none' };                                                                // the embedder did not answer
 
 /** A line's sound, without the silence around it, against the kept voices' prints. */
 export async function byPrint(sound: Uint8Array, kept: Printed[], embed: Embed, set: (fn: () => void, ms: number) => unknown, clear: (h: unknown) => void): Promise<Heard> {
-  const line = trimmed(sound);
+  const whole = trimmed(sound);
+  const line = whole.subarray(Math.max(0, whole.length - EMBED_MAX_SECS * BYTES_PER_SEC) & ~1);
   const secs = line.length / BYTES_PER_SEC;
   if (secs < LINE_MIN_SECS) return { kind: 'short' };
   const print = await new Promise<Float32Array | null>((resolve) => {
@@ -69,12 +107,11 @@ export async function byPrint(sound: Uint8Array, kept: Printed[], embed: Embed, 
     embed(line).then((p) => { clear(h); resolve(p); }, () => { clear(h); resolve(null); });
   });
   if (print === null || print.length === 0) return { kind: 'none' };
-  let best: { id: string; score: number; bar: number } | null = null;
-  for (const k of kept) {
-    const score = cosine(print, k.print);
-    if (best === null || score > best.score) best = { id: k.id, score, bar: barFor(k.secs) };
-  }
-  if (best !== null && best.score >= best.bar) return { kind: 'voice', id: best.id, score: best.score, print, secs };
+  const scored = kept.map((k) => ({ id: k.id, score: cosine(print, k.print), bar: barFor(k.secs) })).sort((a, b) => b.score - a.score);
+  const [best, next] = scored;
+  if (best !== undefined && best.score >= best.bar && (next === undefined || best.score - next.score >= NAME_GAP)) return { kind: 'voice', id: best.id, score: best.score, print, secs };
+  // Near a kept voice but not clearly it, or clearly not apart from another: someone, and no voice is made of it.
+  if (best !== undefined && best.score >= best.bar) return { kind: 'unsure' };
   return { kind: 'new', print, secs };
 }
 

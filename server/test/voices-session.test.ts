@@ -1,4 +1,4 @@
-// The voices he knows, in a session: off until the wearer turns them on, and then exactly as before for everything the lens does.
+// The voices he knows, in a session: switched off, exactly as before for everything the lens does; on, nothing the lens does changes.
 // Each line in another voice is matched in the background, its notes say whose it was, a voice heard first is held unnamed, and a
 // known voice has no more power than a stranger's.
 import { describe, expect, it } from 'vitest';
@@ -17,16 +17,21 @@ const LEO: KnownVoice = { id: 'leo', name: 'Leo', about: 'Leo Salminen', at: '20
 const TELL_MIA: JevScript['judge'] = { for_fidget: 0.97, verb: 'tell', person: 's_mia' };
 const QUIET: JevScript['judge'] = { for_fidget: 0.1, verb: 'none', person: 'none' };
 
+/** What the embedder gives a line: the print of a kept voice by its id, a print like no voice kept (null), or nothing (undefined). */
 type Match = string | null | undefined;
+const unit = (i: number) => Float32Array.from({ length: 8 }, (_, k) => (k === i ? 1 : 0));
+const PRINTS: Record<string, Float32Array> = { leo: unit(0), mia: unit(1) };
+let fresh = 2;
+const printFor = (m: Match): Float32Array | null => (m === undefined ? null : m === null ? unit((fresh = (fresh % 7) + 2)) : PRINTS[m]);
 
 function fakeMemory(o: { on?: boolean; known?: KnownVoice[]; prints?: boolean; writes?: Note[][] } = {}) {
   const log = {
-    passes: [] as { lines: Heard[]; ctx: PassContext }[], heard: [] as { id: string; line: string; bytes: number }[], again: [] as { id: string; line: string; grows: boolean }[],
+    passes: [] as { lines: Heard[]; ctx: PassContext }[], heard: [] as { id: string; line: string; secs: number }[], again: [] as { id: string; line: string; grows: boolean }[],
     on: [] as boolean[], unprint: [] as (string | undefined)[], whois: [] as [string, string][],
   };
   let state: Prints = {
     on: o.on ?? false, known: o.known ?? [], heard: [],
-    clips: (o.known ?? []).map((k) => ({ id: k.id, name: k.name, clip: new Uint8Array(64_000).fill(5), print: null, secs: 0 })),
+    kept: (o.known ?? []).map((k) => ({ id: k.id, name: k.name, print: PRINTS[k.id], secs: 4 })),
   };
   const writes = [...(o.writes ?? [])];
   const open = (): Memory => ({
@@ -39,10 +44,10 @@ function fakeMemory(o: { on?: boolean; known?: KnownVoice[]; prints?: boolean; w
     remember: async () => {},
     rename: async () => {},
     ...(o.prints === false ? {} : {
-      prints: async () => (state.on ? state : { on: false, known: [], heard: [], clips: [] }),
+      prints: async () => (state.on ? state : { on: false, known: [], heard: [], kept: [] }),
       printsOn: async (on: boolean) => { log.on.push(on); state = { ...state, on }; },
-      heardVoice: async (id: string, clip: Uint8Array, line: string) => { log.heard.push({ id, line, bytes: clip.length }); },
-      again: async (id: string, line: string, _at: number, sound: Uint8Array | null) => { log.again.push({ id, line, grows: sound !== null }); },
+      heardVoice: async (id: string, line: string, _at: number, print: { print: Float32Array; secs: number }) => { log.heard.push({ id, line, secs: print.secs }); },
+      again: async (id: string, line: string, _at: number, print?: { print: Float32Array; secs: number } | null) => { log.again.push({ id, line, grows: print != null }); },
       whois: async (id: string, name: string) => {
         log.whois.push([id, name]);
         state = { ...state, known: [...state.known, { id, name, about: null, at: '2026-11-30T17:05:00.000Z' }] };
@@ -61,7 +66,7 @@ function quietSocket(): SocketLike {
 async function start(o: Parameters<typeof fakeMemory>[0] & { hello?: string; matches?: Match[]; lines?: { words: string[] }[] } = {}) {
   const m = fakeMemory(o);
   const matches = [...(o.matches ?? [])];
-  const asked: { bytes: number; candidates: string[] }[] = [];
+  const asked: { bytes: number }[] = [];
   const anthropic = fakeAnthropic(o.lines ?? [{ words: ['Running late, sorry!'] }]);
   const r = await rig({
     anthropic, hello: o.hello ?? hello(),
@@ -69,7 +74,7 @@ async function start(o: Parameters<typeof fakeMemory>[0] & { hello?: string; mat
     connect: async () => quietSocket(),
     deps: {
       memory: m.open, keepAlive: () => {},
-      whoseVoice: async (line, candidates) => { asked.push({ bytes: line.length, candidates: candidates.map((c) => c.id) }); return matches.shift(); },
+      embed: async (line) => { asked.push({ bytes: line.length }); return printFor(matches.shift()); },
     },
   });
   await flush();
@@ -128,10 +133,10 @@ describe('with voices on', () => {
   it('a voice heard for the first time is held unnamed, and the pass is told the line was in it', async () => {
     const s = await start({ on: true, matches: [null] });
     await s.speak("Hi, I'm Leo, it's so nice to finally meet you all.");
-    expect(s.asked).toEqual([{ bytes: expect.any(Number), candidates: [] }]);
+    expect(s.asked).toEqual([{ bytes: expect.any(Number) }]);
     expect(s.asked[0].bytes).toBeGreaterThanOrEqual(32_000);
     await flush();
-    expect(s.log.heard).toEqual([{ id: expect.any(String), line: "Hi, I'm Leo, it's so nice to finally meet you all.", bytes: s.asked[0].bytes }]);
+    expect(s.log.heard).toEqual([{ id: expect.any(String), line: "Hi, I'm Leo, it's so nice to finally meet you all.", secs: s.asked[0].bytes / 32_000 }]);
     await s.clock.advance(NOTE_PAUSE_MS);
     expect(s.log.passes[0].ctx.prints).toBe(true);
     expect(s.log.passes[0].lines[0].voice).toEqual({ id: s.log.heard[0].id, name: null });
@@ -140,7 +145,6 @@ describe('with voices on', () => {
   it('a known voice: the line is matched against it, its clip grows, the pass is told its name, and a name it learned is new on the phone', async () => {
     const s = await start({ on: true, known: [LEO], matches: ['leo'] });
     await s.speak("Don't forget, my birthday's the fourteenth of December.");
-    expect(s.asked[0].candidates).toEqual(['leo']);
     await flush();
     expect(s.log.again).toEqual([{ id: 'leo', line: "Don't forget, my birthday's the fourteenth of December.", grows: true }]);
     s.learn({ id: 'mia', name: 'Mia', about: 'Mia Korhonen', at: '2026-11-30T17:06:00.000Z' });

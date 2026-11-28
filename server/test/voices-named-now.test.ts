@@ -8,7 +8,7 @@ import { memorySql } from './memory-fakes';
 
 const NOW = Date.parse('2026-11-30T17:05:00Z');
 const PEOPLE = ['Mia Korhonen', 'Leo Salminen'];
-const pcm = (bytes: number) => new Uint8Array(bytes).fill(1);
+const PRINT = { print: Float32Array.from({ length: 192 }, (_, i) => Math.sin(i + 1)), secs: 3 };
 
 function voices(): VoiceStore {
   const store = new VoiceStore(memorySql());
@@ -19,7 +19,7 @@ function voices(): VoiceStore {
 describe('the lines of a pass, with each voice as he knows it now', () => {
   it('a line matched before its voice had a name says the name the voice has by the time it is noted', () => {
     const store = voices();
-    store.heard('v1', pcm(64_000), "Hi, I'm Leo.", NOW);
+    store.heard('v1', "Hi, I'm Leo.", NOW, PRINT);
     const line: Heard = { who: 'other', text: "Don't forget, my birthday's the fourteenth of December.", at: NOW + 5_000, voice: { id: 'v1', name: null } };
     expect(asKnownNow([line], store, NOW + 6_000)).toEqual([line]);
     expect(store.name('v1', 'Leo', true, PEOPLE, NOW + 7_000)).toBe('Leo');
@@ -28,7 +28,7 @@ describe('the lines of a pass, with each voice as he knows it now', () => {
 
   it('a line in a voice forgotten since is someone\'s', () => {
     const store = voices();
-    store.heard('v1', pcm(64_000), "Hi, I'm Leo.", NOW);
+    store.heard('v1', "Hi, I'm Leo.", NOW, PRINT);
     store.name('v1', 'Leo', true, PEOPLE, NOW);
     store.forget('v1');
     const line: Heard = { who: 'other', text: 'See you on Friday.', at: NOW + 5_000, voice: { id: 'v1', name: 'Leo' } };
@@ -37,7 +37,7 @@ describe('the lines of a pass, with each voice as he knows it now', () => {
 
   it('leaves the wearer\'s lines, lines in no voice he could tell, and lines already right as they are', () => {
     const store = voices();
-    store.heard('v1', pcm(64_000), "Hi, I'm Leo.", NOW);
+    store.heard('v1', "Hi, I'm Leo.", NOW, PRINT);
     store.name('v1', 'Leo', true, PEOPLE, NOW);
     const lines: Heard[] = [
       { who: 'self', text: 'Come in, come in.', at: NOW },
