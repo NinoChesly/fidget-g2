@@ -34,16 +34,31 @@ export interface AnthropicLike {
   beta: { messages: { stream(params: Record<string, unknown>, options?: { signal?: AbortSignal }): StreamLike } };
 }
 
-/** The real client: no SDK retries, since the writer hedges and retries a rate limit itself. */
-export function anthropicClient(apiKey: string): AnthropicLike {
-  const client = new Anthropic({ apiKey, maxRetries: 0 });
+/**
+ * A request with its instructions marked for the provider's prompt cache. A kind's instructions are the same words in every
+ * request, so every request after the first reads them from the cache, at a twentieth of their price, for five minutes after
+ * each use; fast mode and standard speed keep a cache each. What the model reads is the same words in the same place.
+ * Instructions under the provider's least length to cache (512 tokens) are read as before, with no error.
+ */
+export function cached(params: Record<string, unknown>): Record<string, unknown> {
+  const system = params.system;
+  if (typeof system !== 'string' || system === '') return params;
+  return { ...params, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] };
+}
+
+/**
+ * The real client: no SDK retries, since the writer hedges and retries a rate limit itself. Every request goes out with its
+ * instructions marked for the cache. fetch is a test seam: a test's own, so that it sends nothing.
+ */
+export function anthropicClient(apiKey: string, fetch?: typeof globalThis.fetch): AnthropicLike {
+  const client = new Anthropic({ apiKey, maxRetries: 0, ...(fetch ? { fetch } : {}) });
   return {
     beta: {
       messages: {
         // The SDK's stream() is generic over its params, so the real stream is adapted here; the writer checks
         // `delta?.type` at run time.
         stream: (params, options) =>
-          client.beta.messages.stream(params as unknown as Parameters<typeof client.beta.messages.stream>[0], options) as unknown as StreamLike,
+          client.beta.messages.stream(cached(params) as unknown as Parameters<typeof client.beta.messages.stream>[0], options) as unknown as StreamLike,
       },
     },
   };
