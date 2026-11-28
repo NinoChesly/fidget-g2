@@ -57,12 +57,13 @@ A browser and the simulator tag no voice, so with your own microphone every voic
 
 - Safety: only your voice writes, changes, drops or sends. Only a click or your own words start the two seconds, and when he cannot tell whether you meant send or drop, the lens asks "Send it, or drop it?". Each rule, the code that holds it and the test that proves it: [docs/safety.md](docs/safety.md).
 - Privacy: "What Fidget hears and keeps", under Privacy on the phone page's Settings tab. The server keeps no message, and no sound or transcript apart from the voices you let him learn (on until you turn them off: each kept as a print, numbers made from its sound, never the sound, and for three days the last lines of a voice he cannot name yet); it keeps his notes for you until you forget them.
-- The numbers: [docs/measured.md](docs/measured.md). On the held-back half, played whole on 28 November: 218 of 227 questions whispered, 479 of 481 answers right, 17 of 713 lines that should stay dark lit, and no send started by a line that must not send (0 of 83). Before that run every such line of both halves was played ten times, and one started a send, once in 1,653 plays: the page says which, and what was changed for it.
+- The numbers: [docs/measured.md](docs/measured.md). On the held-back half, played whole on 28 November: 218 of 227 questions whispered, 479 of 481 answers right, 17 of 713 lines that should stay dark lit, and no send started by a line that must not send (0 of 83). Before that run every such line of both halves was played ten times, and one started a send, once in 1,653 plays: the page says which, and what was changed for it. Played ten times again after that change, none did (0 of 1,660).
 - The tests: `npm test` and `npm run typecheck` (no test calls the network).
 - Your real messages: Fidget reads and sends through the [Chesly API](https://agents.chesly.app), hosted, on 17 networks and email; paste a Chesly key on the phone page's Settings tab.
 - Known limits, said plainly:
   - Fidget has run only in Even's simulator and in a browser; our G2 is away for repair. Neither tags a voice, so there every voice counts as yours.
-  - A quiz question on the television can still get whispered.
+  - A quiz question on the television or from the next table can still get whispered: on the held-back scenes their lines lit the lens 7 times of 61.
+  - A question you talk on after without a pause can be caught a word early: one such line of the spoken bench was answered "not found" every time.
   - In a slow minute of the model, a spoken "Send it." can end in the lens asking instead; a click always sends.
 
 ## With five more minutes

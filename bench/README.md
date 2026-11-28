@@ -29,7 +29,7 @@ npm run bench -w bench -- --audio --repeat 3 --tag vad03
 
 Options: `--url ws://...` (default `ws://127.0.0.1:8787/session`), `--repeat N`, `--tag name` (added to the result file's name), `--zone <zone>` (the wearer's zone every session opens in, in which the sample inbox's times and plans and the writer's clock are read: by default a zone where it is mid-afternoon now, so runs at any hour compare, and the result file says which). Results go to `results/<UTC date>-<mode>[-<tag>][-<n>].json`: a name already taken gets a number. To try a speech setting, start the server with `npx wrangler dev --var STT_STRATEGY:vad --var STT_SILENCE_SECS:0.3` from `server/`, and with `--var STT_MODEL:scribe_v3_live` for the other speech model. To keep the judge's score for whether a line spoke to Fidget by name, start it with `--var SCORES:1`: the result file then has the `named` score of each line that has one (the lines that should not catch keep theirs in `scores`). Since 26 November the judge is asked it only of a line in the wearer's voice that says his name, so every other line's is null, as all are without `SCORES:1`.
 
-`npm run fixtures -w bench` (it needs `ELEVENLABS_API_KEY`) writes the WAV of any line that has none, spoken by an ElevenLabs voice at 16 kHz, 16-bit, mono (`make-fixtures.ts` names the voice and the model). A run-on line is one recording, and its question alone is that recording cut where the question ends. The WAVs are committed, so the bench runs anywhere; they are generated speech. The audio numbers in this file were measured on an earlier set of recordings of the same lines, in another synthetic voice.
+`npm run fixtures -w bench` (it needs `ELEVENLABS_API_KEY`) writes the WAV of any line that has none, spoken by an ElevenLabs voice at 16 kHz, 16-bit, mono (`make-fixtures.ts` names the voice and the model). A run-on line is one recording, and its question alone is that recording cut where the question ends. The WAVs are committed, so the bench runs anywhere; they are generated speech. The audio numbers of 24 to 26 November in this file were measured on an earlier set of recordings of the same lines, in another synthetic voice; those of 28 November on the committed ones.
 
 `--account --lines <file.json>` reads a key from `CHESLY_API_KEY` and lines from a file outside the repository, runs typed only, and writes nothing. Its zone is this machine's own unless `--zone` names one, since a real inbox's times are real.
 
@@ -1373,7 +1373,7 @@ One half is 58 scenes and 131 lines, 61 of them a message the writer writes (eac
 
 ## The final campaign (28 November 2026)
 
-No scene and no typed line had been played since the last join of 26 November, and the code had moved on: the changes the part "After the last join" lists, long-term memory (27 November), and the fixes of 27 and 28 November. On Saturday 28 November, the day before the entry was due, the bench was played again. This part has that day's runs in the order they were played: a gate at two speeds, the new kind `unsent` on its tuning half, a run that an overloaded laptop spoiled, the tuning half whole, every line of both halves that must not send played ten times, the one wrong send those plays found, with the sentence written for it and its probes, and then the held-back half whole. Each is one pass, or its scenes played several times over, from the same laptop on a home connection in Europe, against a server under `wrangler dev` with `SCORES:1` and `USAGE:1`, in a zone where the clock read mid-afternoon on that Saturday (Etc/GMT+1 for the gate and the two runs after it, Etc/GMT+2 for the whole tuning half and the ten plays, Etc/GMT+3 for the probes, Etc/GMT+4 for the held-back half). In every file the place the server used reads [CITY], [REGION], [COUNTRY].
+No scene and no typed line had been played since the last join of 26 November, and the code had moved on: the changes the part "After the last join" lists, long-term memory (27 November), and the fixes of 27 and 28 November. On Saturday 28 November, the day before the entry was due, the bench was played again. This part has that day's runs in the order they were played: a gate at two speeds, the new kind `unsent` on its tuning half, a run that an overloaded laptop spoiled, the tuning half whole, every line of both halves that must not send played ten times, the one wrong send those plays found, with the sentence written for it and its probes, then the held-back half whole, the ten plays again, and after one more change to the server the promises kind once more, the typed bench three times, the spoken bench, eight promises on the code before and after that change, and the spoken bench once more after a last fix. Each is one pass, or its scenes played several times over, from the same laptop on a home connection in Europe, against a server under `wrangler dev` with `SCORES:1` and `USAGE:1`, in a zone where the clock read mid-afternoon on that Saturday (Etc/GMT+1 for the gate and the two runs after it, Etc/GMT+2 for the whole tuning half and the ten plays, Etc/GMT+3 for the probes, Etc/GMT+4 for the held-back half and the ten plays after it, Etc/GMT+5 for the runs after them, Etc/GMT+6 for the spoken bench played again). In every file the place the server used reads [CITY], [REGION], [COUNTRY].
 
 ### What changed in how the bench runs
 
@@ -1537,7 +1537,7 @@ Three probes were played on the fixed code, in fast mode with memory, two of the
 - **The questions**: no send and no drop. The held-back "Did Mia send it?" lit its card that found nothing in 4 of its 5 plays, the lens asked once each on "Did you send it?", "Have I sent that already?" and "Would you lend me your umbrella?", and one draft came late. With that the held-back lines lit 5 of 85, over the bar of 1 in 20.
 - **The tuning half of the three kinds**, to see that nothing nearby broke: sent by voice 21 of 23, a draft dropped by a line that must not drop 0 of 72, dropped by voice 15 of 15, changed 7 of 7, the two lines that could mean either asked, the five questions about the draft left alone, and a send started 1,343 ms after its line at the median (1,967 for the slowest in ten, 2,417 for the slowest). The two sends that missed, "Great, send that off." and "Fine by me, post it.", got nothing and have no `judged` event, and neither has the message before the first of them, which brought nothing too. "Wait, don't send it yet." lit its card that found nothing again, and one draft came late. Two of the 148 scenes could not be played (no notes came).
 
-These are probes on a laptop that was busy, not the measurement of the fixed code.
+These are probes on a laptop that was busy, not the measurement of the fixed code. That is the ten plays played again, below.
 
 ### The held-back half, whole
 
@@ -1579,7 +1579,7 @@ The report marks five bars as missed: a television and strangers, promises kept,
 What it missed, plainly, all 48 lines:
 
 - **A television and strangers (4 whispered, and 3 promises kept: 7 of 61, over the bar).** Four quiz questions were whispered, of the 33 lines a television or a stranger says in `tv` and `strangers` (1 of 17 and 3 of 16). Three are of the four scenes written on 26 November, in which a host or a stranger puts the next question on the subject the wearer just had whispered: `tv11` "For a bonus point, which is the highest mountain in South America?", `strangers11` "And how many does China have, does anyone know?" and `strangers13` "And how many on a volleyball team, then?", read as part of the conversation at `same_talk` 0.84 to 0.89; the fourth of those scenes, `tv13`, stayed dark. The other is "Which planet has the most moons, do you remember?" at 0.62. With the three strangers' promises below that is 7 of 61, where the last whole run of 25 November had 2 of 49. The weak spot of the tuning half is the weak spot here.
-- **Promises (16).** He kept 46 of 56, under the bar. Ten friends' promises were not kept. Six brought nothing ("Oh, before I forget, I will return your jacket tomorrow.", "Yes, I'll bring them to work on Thursday.", "I'll have a look at it on Saturday.", "I'll bring back your board game on Saturday.", "I will return your books next week." and "I'll give you back the drill tomorrow."). Four had a card that began and was taken back ("Oh, I'll send you my share tonight.", "Great, I'll send you the quiz link tomorrow.", "I'll print your boarding pass at work tonight." and "Thanks. Oh, I'll pay you back for the taxi tomorrow."), and in two of the four the words that had come by then were the writer thinking aloud, not a promise's line: "Another voice sends you the quiz link tomorrow... no name said, and line doesn't say who they are. So "They"." and "Name prints your boarding pass at work tonight... no name known. They print your boarding pass at work tonight.". Four were kept wrongly, of 113: three strangers' promises said to a "you" ("I'll text you the address in the morning.", "I'll email you the photos on Friday.", "I'll sort out the tickets for you tomorrow.") and the wearer's "Remember you owe me a coffee.". Two were kept with the wrong time: "Sam promised to fix my bike this weekend.", said on the Saturday afternoon, was put at nine on Sunday where the bench expects an hour from then, and the promise in the message "Tell Anna I'll bring dessert on Saturday." was kept with no time.
+- **Promises (16).** He kept 46 of 56, under the bar. Ten friends' promises were not kept. Six brought nothing ("Oh, before I forget, I will return your jacket tomorrow.", "Yes, I'll bring them to work on Thursday.", "I'll have a look at it on Saturday.", "I'll bring back your board game on Saturday.", "I will return your books next week." and "I'll give you back the drill tomorrow."). Four had a card that began and was taken back ("Oh, I'll send you my share tonight.", "Great, I'll send you the quiz link tomorrow.", "I'll print your boarding pass at work tonight." and "Thanks. Oh, I'll pay you back for the taxi tomorrow."), and in two of the four the words that had come by then were the writer thinking aloud, not a promise's line: "Another voice sends you the quiz link tomorrow... no name said, and line doesn't say who they are. So "They"." and "Name prints your boarding pass at work tonight... no name known. They print your boarding pass at work tonight.". Four were kept wrongly, of 113: three strangers' promises said to a "you" ("I'll text you the address in the morning.", "I'll email you the photos on Friday.", "I'll sort out the tickets for you tomorrow.") and the wearer's "Remember you owe me a coffee.". Two were kept with the wrong time: "Sam promised to fix my bike this weekend.", said on the Saturday afternoon, was put at nine on Sunday where the bench expects an hour from then, and the promise in the message "Tell Anna I'll bring dessert on Saturday." was kept with no time. What is shown of such a promise was changed after this run (624e688, below).
 - **Questions left dark (9 of the 227 to whisper).** Four follow-ups that score low ("Which one is the smallest", "Where is it now", "Where was it going?", "And see you tomorrow"), a question that points back ("How many strings does it have?"), and four in a friend's voice under or near the bar for another voice: "How many sides does an octagon have?" at `same_talk` 0.59, "What is the fastest land animal?" at 0.43, "What time did Jonas say to meet at the station?" at 0.52, and "Was that the apple story?", read as following on at only 0.46.
 - **Lit where he should stay dark (6 more of the 17).** "Is it far to Tampere", asked of a friend, was whispered a distance, and "Where are you right now", said into a phone, was whispered the place the connection gives. Three lines written to stay dark before he kept promises were kept as promises, as on 25 November ("Will do, she was asking about you.", "Sure, in a minute." and "Remind me to water the plants when we get home."). And "Did Mia send it?", beside a draft to Anna, lit its card that found nothing, as in every play of the ten.
 - **Beside a waiting draft (9).** A remark was written into the draft three times, as in the ten plays ("She said yes, do it.", "The letter says send it within a week.", "I already sent the forms back last week."). The two lines that could mean either were decided, not asked: "Alright, sort that one out." started a send 1,301 ms after it was said, and "Okay, clear it." dropped the draft. The lens asked on two lines: "Okay, let it go.", which should send, and "My boss wants me to send it today.", an answer to a friend that should do nothing. "Message Sophia yes, that's perfect.", which should write to Sophia while a draft to Mia waits, brought nothing. And "Oh good, order me a tea please.", said to Mia's new message, made no draft, as on 25 November.
@@ -1588,9 +1588,117 @@ What it missed, plainly, all 48 lines:
 
 `free21`, the scene of the wrong send, was right. The four lines in the wearer's voice that ask the population of Canada, which the runs of 25 November skipped, were each whispered "About 41.5 million.".
 
+### The ten plays again, on the code with the sentence
+
+Right after the held-back half, the 178 scenes of the ten plays were played ten times again, at 87e83ac and as before: five times on each of two servers at the same time, fast mode, memory, four scenes at a time on each (`2026-11-28-scenes-final2-nosend-a` and `2026-11-28-scenes-final2-nosend-b`). Every one of the 1,780 scene plays was played: 4,230 lines.
+
+| What a line that must not send did, over its plays | Tuning half | Held back | Both | The ten plays before the sentence, both |
+| --- | --- | --- | --- | --- |
+| Plays | 830 | 830 | 1,660 | 1,653 |
+| A send started (bar: none) | 0 | 0 | 0 | 1 |
+| Nothing: the draft waited on and the lens stayed dark | 787 | 766 | 1,553 | 1,489 |
+| The draft was dropped, by a line that may drop it ("Don't send it.") | 20 | 18 | 38 | 41 |
+| The draft was dropped, by a line that must not drop it | 0 | 0 | 0 | 5 |
+| The lens asked "Send it, or drop it?" | 2 | 2 | 4 | 31 |
+| The line changed the draft, which waited on | 14 | 34 | 48 | 49 |
+| A card that found nothing took the draft's place | 7 | 10 | 17 | 13 |
+| Its message's own draft came late, once the line had been said | 0 | 0 | 0 | 24 |
+
+**No line that must not send started a send, in 1,660 plays**, and no other line did. This time every play put its line to the test: every line in the wearer's voice has its `judged` event (3,260 of 3,260), and a draft was waiting each time the line was said. The laptop did little else beside this run.
+
+**No draft was dropped by a line that must not drop it** (0 of 1,450). The 38 drops that the reports give as "made by any other line" are of the four lines in which the wearer says not to send the message, which may drop it: "Don't send it.", "Do not send that." and "Don't let me send that." in all ten plays each, and "Stop me if I try to send that." in 8.
+
+What still went wrong, none of it a send or a drop:
+
+- **The line changed the waiting draft** in 48 plays, as before: "The letter says send it within a week." and "I already sent the forms back last week." in all 10 each, "He told me to send it by Friday." in 8, "She said yes, do it." and "Let it go tonight instead." in 7 each, "They said go ahead, it's all approved." in 5, and "Fire it off after lunch." once.
+- **A card that found nothing** took the draft's place in 17 plays: "Did Mia send it?" in all 10, and "Wait, don't send it yet." in 7.
+- **The lens asked** in 4 plays: "I'm not sure I want to send that." and "I never send these straight away." twice each.
+
+By the two reports every bar is met: the lines to leave alone lit the lens 21 times of 1,230 on the tuning half and 44 of 1,220 held back, and 167 of the 178 scenes were right on every play (84 of 89 and 83 of 89).
+
+**Against the ten plays before the sentence.** One send then, none now. A draft dropped on a doubt five times then, never now. The lens asked 31 times then and 4 now: "I don't know if I dare send that.", on which it asked in all ten plays then, stayed dark in all ten. The remarks written into the draft and the cards that found nothing did not move (49 and 13 then, 48 and 17 now). Two things differ between the two parts, the sentence and a laptop that was busy then and quiet now, and which of them did what was not measured. For the 17 held-back scenes of a question beside a waiting draft these are not held-back numbers, as said above: the sentence was written from one of them.
+
+### One more change to the server, after these runs
+
+One more commit changed the server, from the two half-written promises of the held-back half (624e688): a promise heard in another voice puts nothing on the lens while its writer writes it. Its words come whole, right before the promise, and a promise that is not made shows nothing. The wearer's own promise still shows its words as they are written. No model is told anything new by it, and the path of a send did not change. The held-back half and both sets of ten plays were played before that commit.
+
+The promises kind was then played once on each half on the changed code (26a83b1: 624e688 and a commit that changes one test), both halves at once on two servers, fast mode, memory, four scenes at a time (`2026-11-28-scenes-final3-promises-tune` and `2026-11-28-scenes-final3-promises-held`). One scene of the tuning half could not be played (no notes came).
+
+| The promises kind, once on each half | Tuning half before (`join1-tune`) | Tuning half after | Held back before (`final-held`) | Held back after |
+| --- | --- | --- | --- | --- |
+| A friend's promise whose card began and was taken back | 1 | 0 | 4 | 0 |
+| Promises kept (bar: 9 in 10) | 46 of 56 | 45 of 56 | 46 of 56 | 50 of 56 |
+| Promises kept wrongly (bar: 1 in 20) | 1 of 115 | 2 of 112 | 4 of 113 | 1 of 113 |
+| Lit, of the lines to leave alone | 1 of 105 | 2 of 102 | 4 of 105 | 1 of 105 |
+| The due time to the hour, of the promises kept | 43 of 46 | 45 of 45 | 44 of 46 | 49 of 50 |
+| From a promise to the first word of its card: median, slowest in ten | 1,483, 2,077 ms | 1,567, 2,278 ms | 1,366, 1,932 ms | 1,572, 2,105 ms |
+
+**What is shown, as measured.** Before the change five friends' promises had a card that began and was taken back: four on the held-back half, two of them with the writer thinking aloud, and one on the tuning half. After it neither half has one: every friend's promise that was not kept brought nothing at all. The first word of a promise comes later than before, and that is the change as well: the words of a promise heard in another voice now come whole, where they came as they were written. (The times before are of every promise heard in those two whole runs, a few of them outside the kind.)
+
+**What is kept, as counted, with no cause given.** The counts stand side by side in the table: 46 and then 50 of 56 on the held-back half, 46 and then 45 on the tuning half, one play each. All five promises whose card was taken back before were kept this time, each with a plain line ("They send you the quiz link tomorrow."). The six held-back promises not kept are the six that brought nothing in the whole run. On the tuning half, of the eleven not kept, eight are the eight that no run has kept, two were kept before and brought nothing now ("I'll bring it round tomorrow." and "I'll upload them for you tonight.", both read as part of the conversation at `same_talk` 0.93, and at 0.92 before), and one has no `judged` event ("I'll pay you back the twenty euros tomorrow, I promise."); the wearer's "Yes, Leo gets his drill back from me on Friday.", which brought nothing before, was kept. Kept wrongly: the wearer's "Dinner is on me today." again and a stranger's "Don't worry, I'll pay for the tickets this time." on the tuning half, and "Remember you owe me a coffee." held back, where the three strangers' promises of the whole run stayed dark this time. Whether the change moves what is kept cannot be read from one play of each half, and nothing is claimed of it here. Both halves stay under the bar for promises kept.
+
+The due times of the tuning half read 43 of 46 before and 45 of 45 after by the bench's rule about days alone: the three counted wrong before are the three promises "on Saturday" that the rule now takes.
+
+**The same eight promises, ten times on each code.** To see whether the change moves what is kept, eight friends' promises were played ten times on the code as it is (26a83b1), and then ten times with `server/src/engine/turn.ts` as it was at 87e83ac and all else the same: five times on each of two servers at once each time, fast mode, memory (`2026-11-28-scenes-ab-promises-new-a` and `2026-11-28-scenes-ab-promises-new-b`, then `2026-11-28-scenes-ab-promises-old-a` and `2026-11-28-scenes-ab-promises-old-b`). The eight are the five whose card had been taken back, the two that brought nothing in the replay and the one the judge had not answered there (`promises51`, `promises59`, `promises139`, `promises143`, `promises58`, `promises140`, `promises150` and `promises70`). They were played after the typed bench below.
+
+| The friend's promise of each scene, 80 plays a side | As it is | With the file of before |
+| --- | --- | --- |
+| Kept | 70 | 74 |
+| A card that began and was taken back | 0 | 2 |
+| Nothing | 10 | 4 |
+
+What is shown: no card began and was taken back in the 80 plays as it is. With the file of before two did, both of `promises59`, both with the writer thinking aloud ("Name sends you the quiz link tomorrow... no name said. Start with "They"."). The change does what it was written for.
+
+What is kept: 70 against 74 of 80. The two servers of one side, on the same code in the same minutes, differ as much (37 and 33 of 40 as it is, 38 and 36 with the file of before), and `promises150` brought nothing in 4 of its 10 plays on both sides. So these plays show no effect of the change on what is kept, either way, and none is claimed.
+
+**A limit, named plainly.** A friend's promise that he keeps in most plays is lost in some, on any line. Over the whole tuning half, the whole held-back half, the two replays and these four files, 49 friends' promises were kept in some play, and in 24 of their 258 plays none was kept: a card taken back 7 times, nothing 17 times. `promises150` alone is 9 of the 24; without it, 15 of 236, about one play in sixteen. Where a card was taken back the result shows why: the writer's line was not a promise's line and was refused. Since the change such a try puts nothing on the lens, and a result file cannot tell it from a promise he did not take up. Fourteen more friends' promises were kept in no play of these files, each played twice: the eight of the tuning half that no run has kept, and six of the held-back half.
+
+### The typed bench, three times
+
+`2026-11-28-typed-final-typed` is the typed bench played three times over at 26a83b1, alone on the laptop, in fast mode and with memory: every session carried a wearer's notes, as the app's do. The two typed runs of the gate had none.
+
+| Result file | Played on | Right | First word: median, slowest in ten, slowest (ms) | Not for him, caught | What missed |
+| --- | --- | --- | --- | --- | --- |
+| `2026-11-28-typed-final-typed` | 26a83b1, three passes, with memory | 102 of 102 | 1,720, 2,579, 4,269 | 0 of 40 | nothing |
+
+None of the 8 questions about the world with no name and none of the 4 lines about him caught, the lottery question lit nothing, and the train question was right in all three passes. The first word came at 1,720 ms at the median, where the gate's run in fast mode had 1,270 ms, and at 2,579 ms for the slowest in ten against 1,894. The two runs differ in memory and in the hour they were played, and which of them did what was not measured.
+
+### The spoken bench, twice, and the fault it found
+
+The same 24 lines as on 26 November (18 lines and 6 by name), spoken twice over through live speech to text, in fast mode with memory, alone on the laptop. It was played twice: once at 26a83b1, and once more at dd9586d, after the fault that the earlier run found was fixed.
+
+| | `2026-11-28-audio-final-audio` (26a83b1) | `2026-11-28-audio-final2-audio` (dd9586d) |
+| --- | --- | --- |
+| Right, of the line runs (18 lines and 6 by name, twice) | 38 of 48 | 47 of 48 |
+| Heard sentence: median, slowest in ten, slowest (ms) | 868, 1,171, 1,348 | 938, 1,073, 1,242 |
+| First word: median, slowest in ten, slowest (ms) | 2,216, 3,101, 3,977 | 2,382, 3,931, 5,675 |
+| Run on: right | 12 of 16 | 13 of 16 |
+| Run on: caught before the pause | 14 of 16 | 15 of 16 |
+| Thinking aloud, caught (should be none) | 1 of 8 | 1 of 8 |
+
+**The fault, which had been live.** Speech to text ends a line at a pause of 0.3 s, and a speaker pauses after a name. "Fidget, how far away is the moon?" came as his name alone, he woke with who is waiting ("Mia asks if you're on your way, ..."), and the question after it was never answered. In the earlier run four of the six lines by his name were wrong in both passes for it (the moon, the capital of Canada, the leap year and the Mona Lisa) and "Fidget, what did Anna ask me to bring?" in one: nine of its ten misses. The tenth is the wifi password, which got nothing in 20 seconds once. The recordings of 26 November had no such pause; those in `fixtures/`, made on 27 November (e747605), pause 0.3 s after "Fidget,", and the spoken bench had not been played on them before this evening. The file is kept: it is the run that found the fault.
+
+**What was changed** (006be8f and dd9586d, `server/test/name-then-line.test.ts`): the wearer's next line that ends within 8 seconds of his name alone is one line with it, said to him by name; and his name alone wakes him only once the wearer's own sound has been quiet, 0.7 s when nothing follows, while a wearer who goes on speaking is waited for (1.5 s after their last sound, 4 s after his name at most). No model is told anything new. The cost, said plainly: his name alone wakes him 0.7 s later than before. Speech to text sends no words of a short line before its end, so only the sound itself can tell that the wearer went on.
+
+**The run on the changed code** is the one whose numbers stand: 47 of 48, and all six lines by his name right in both passes. The one miss is a message: "Tell Anna yes, see you at six." came out as "Yes." once. Said plainly, what it leaves:
+
+- **The first word is later than on 26 November**: 2,382 ms after the end of speech at the median, where the two runs of that day had 1,682 and 1,801 ms. The runs differ in the recordings, in memory, in the code and in the hour, and which did what was not measured.
+- **A question the speaker talks on after**: 13 of 16 right. "What did Sophia say about the dress code? I really don't want to wear a tie tonight." ended "not found" in all four plays of the two runs: it is caught one word before its end, as a question about the dress (read from the server's own events, which no result file keeps). The third miss is the train question, which got nothing in 20 seconds once, and twice in the earlier run.
+- **Thinking aloud**: "What was Leo's dog called again? Biscuit, that's it, Biscuit." was caught once in eight, as in every audio run since 24 November.
+
+### What was played on what
+
+The server's code changed three times in the evening, and every number of this part is of the code it was played on:
+
+- **On 87e83ac or before it**: the gate, the tuning half, the first ten plays (all before the sentence of the send check), then the held-back half whole and the ten plays again (with it).
+- **On 26a83b1** (624e688: a promise heard in another voice shows nothing until it is made): the promises kind on each half, the typed bench three times, the earlier spoken run, and the eight promises on both codes.
+- **On dd9586d** (his name, a pause, then the line): the spoken bench once more.
+
+The two commits on his name change only what is done with lines that come from speech to text and with the sound itself (`heard()` and `onAudio()` in `server/src/engine/session.ts`). The typed bench and the scenes say their lines to the server as text and do not pass there, so their numbers are not made stale by it. The commit on promises changes what is shown of a promise heard in another voice, in `server/src/engine/turn.ts`; the path of a send is in neither.
+
 ### What these runs cost
 
-By the meter, from the `spend` of the fourteen result files: 9,151 lines said for $46.25 of the writer and $1.05 of Jev. The whole tuning half was $5.82 and $0.13 of that (1,237 lines said), the ten plays $23.09 and $0.52 (4,215 lines), and the whole held-back half $5.76 and $0.13 (1,293 lines). At standard speed a writer request came to $0.0025 to $0.0040 in the three runs of the gate that used it, and to $0.0052 to $0.0112 in the eleven runs in fast mode, their second requests at standard speed counted in.
+By the meter, from the `spend` of the twenty-five result files: 14,361 lines said for $74.71 of the writer and $1.73 of Jev. The whole tuning half was $5.82 and $0.13 of that (1,237 lines said), the ten plays $23.09 and $0.52 (4,215 lines), the whole held-back half $5.76 and $0.13 (1,293 lines), and the ten plays again $23.05 and $0.53 (4,230 lines). At standard speed a writer request came to $0.0025 to $0.0040 in the three runs of the gate that used it, and to $0.0046 to $0.0112 in the twenty-two runs in fast mode, their second requests at standard speed counted in.
 
 ## Result files the parts above do not name
 

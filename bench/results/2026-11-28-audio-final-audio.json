@@ -1,0 +1,1357 @@
+{
+  "at": "2026-11-28T20:41:59.287Z",
+  "url": "ws://127.0.0.1:8802/session",
+  "zone": "Etc/GMT+5",
+  "mode": "audio",
+  "repeat": 2,
+  "tag": "final-audio",
+  "memory": true,
+  "stopped": null,
+  "spend": {
+    "lines": 72,
+    "jev": {
+      "calls": 363,
+      "tokens": 661022
+    },
+    "writer": {
+      "standard": {
+        "requests": 28,
+        "input": 9495,
+        "output": 743,
+        "cacheRead": 10419,
+        "cacheWrite": 600
+      },
+      "fast": {
+        "requests": 77,
+        "input": 38555,
+        "output": 7728,
+        "cacheRead": 60420,
+        "cacheWrite": 2055
+      }
+    },
+    "usd": {
+      "claude": 0.720202,
+      "jev": 0.027763
+    }
+  },
+  "totals": {
+    "runs": 48,
+    "right": 38,
+    "heard": {
+      "n": 39,
+      "p50": 868,
+      "p90": 1171.2,
+      "max": 1348
+    },
+    "firstWords": {
+      "n": 47,
+      "p50": 2216,
+      "p90": 3100.9999999999995,
+      "max": 3977
+    },
+    "done": {
+      "n": 47,
+      "p50": 2224,
+      "p90": 3185.3999999999996,
+      "max": 3977
+    }
+  },
+  "notForFidget": null,
+  "worldUnnamed": null,
+  "aboutFidget": null,
+  "cannotKnow": null,
+  "runOn": {
+    "runs": [
+      {
+        "id": "runon-sophia-venue",
+        "repeat": 1,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Sophia Lind",
+          "text": "The old boathouse on Rantatie, doors at seven Thursday."
+        },
+        "ms": {
+          "heard": -2698,
+          "firstWords": 2530,
+          "done": 2556
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 5931,
+          "done": 5957
+        },
+        "named": null
+      },
+      {
+        "id": "runon-jonas-meet",
+        "repeat": 1,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Jonas Berg",
+          "text": "By the station clock, at 17:40."
+        },
+        "ms": {
+          "heard": -2049,
+          "firstWords": 526,
+          "done": 578
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 3627,
+          "done": 3679
+        },
+        "named": null
+      },
+      {
+        "id": "runon-sophia-train",
+        "repeat": 1,
+        "mode": "audio",
+        "right": false,
+        "why": "timeout",
+        "got": {
+          "kind": null,
+          "person": null,
+          "text": null
+        },
+        "ms": {
+          "heard": null,
+          "firstWords": null,
+          "done": null
+        },
+        "early": false,
+        "fromQuestion": {
+          "firstWords": null,
+          "done": null
+        },
+        "named": null
+      },
+      {
+        "id": "runon-leo-game",
+        "repeat": 1,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Leo Salminen",
+          "text": "Tomorrow at six, at Leo's place."
+        },
+        "ms": {
+          "heard": -1572,
+          "firstWords": 349,
+          "done": 350
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 3049,
+          "done": 3051
+        },
+        "named": null
+      },
+      {
+        "id": "runon-anna-table",
+        "repeat": 1,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Anna Virtanen",
+          "text": "Four people, at the pizzeria."
+        },
+        "ms": {
+          "heard": -2152,
+          "firstWords": -804,
+          "done": -803
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 1696,
+          "done": 1697
+        },
+        "named": null
+      },
+      {
+        "id": "runon-jonas-desk",
+        "repeat": 1,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Jonas Berg",
+          "text": "Number 214, on the third floor."
+        },
+        "ms": {
+          "heard": -1690,
+          "firstWords": -843,
+          "done": -841
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 1456,
+          "done": 1458
+        },
+        "named": null
+      },
+      {
+        "id": "runon-mia-where",
+        "repeat": 1,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Mia Korhonen",
+          "text": "At the corner cafe with the green door."
+        },
+        "ms": {
+          "heard": -1528,
+          "firstWords": -668,
+          "done": -455
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 1933,
+          "done": 2146
+        },
+        "named": null
+      },
+      {
+        "id": "runon-sophia-dress",
+        "repeat": 1,
+        "mode": "audio",
+        "right": false,
+        "why": "kind notfound",
+        "got": {
+          "kind": null,
+          "person": "Sophia Lind",
+          "text": null
+        },
+        "ms": {
+          "heard": -2022,
+          "firstWords": null,
+          "done": null
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": null,
+          "done": null
+        },
+        "named": null
+      },
+      {
+        "id": "runon-sophia-venue",
+        "repeat": 2,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Sophia Lind",
+          "text": "The old boathouse on Rantatie, doors at seven on Thursday."
+        },
+        "ms": {
+          "heard": -2744,
+          "firstWords": -489,
+          "done": -430
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 2912,
+          "done": 2971
+        },
+        "named": null
+      },
+      {
+        "id": "runon-jonas-meet",
+        "repeat": 2,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Jonas Berg",
+          "text": "By the station clock, at 17:40."
+        },
+        "ms": {
+          "heard": -1967,
+          "firstWords": -456,
+          "done": -258
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 2646,
+          "done": 2843
+        },
+        "named": null
+      },
+      {
+        "id": "runon-sophia-train",
+        "repeat": 2,
+        "mode": "audio",
+        "right": false,
+        "why": "timeout",
+        "got": {
+          "kind": null,
+          "person": null,
+          "text": null
+        },
+        "ms": {
+          "heard": null,
+          "firstWords": null,
+          "done": null
+        },
+        "early": false,
+        "fromQuestion": {
+          "firstWords": null,
+          "done": null
+        },
+        "named": null
+      },
+      {
+        "id": "runon-leo-game",
+        "repeat": 2,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Leo Salminen",
+          "text": "Tomorrow at six, at his place."
+        },
+        "ms": {
+          "heard": -1603,
+          "firstWords": -522,
+          "done": -482
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 2178,
+          "done": 2218
+        },
+        "named": null
+      },
+      {
+        "id": "runon-anna-table",
+        "repeat": 2,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Anna Virtanen",
+          "text": "Four, at the pizzeria."
+        },
+        "ms": {
+          "heard": -2015,
+          "firstWords": -727,
+          "done": -566
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 1773,
+          "done": 1934
+        },
+        "named": null
+      },
+      {
+        "id": "runon-jonas-desk",
+        "repeat": 2,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Jonas Berg",
+          "text": "Number 214, on the third floor."
+        },
+        "ms": {
+          "heard": -1744,
+          "firstWords": -428,
+          "done": -245
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 1873,
+          "done": 2056
+        },
+        "named": null
+      },
+      {
+        "id": "runon-mia-where",
+        "repeat": 2,
+        "mode": "audio",
+        "right": true,
+        "why": null,
+        "got": {
+          "kind": "ask",
+          "person": "Mia Korhonen",
+          "text": "At the corner cafe with the green door, getting a table."
+        },
+        "ms": {
+          "heard": -1309,
+          "firstWords": 449,
+          "done": 450
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": 3049,
+          "done": 3050
+        },
+        "named": null
+      },
+      {
+        "id": "runon-sophia-dress",
+        "repeat": 2,
+        "mode": "audio",
+        "right": false,
+        "why": "kind notfound",
+        "got": {
+          "kind": null,
+          "person": "Sophia Lind",
+          "text": null
+        },
+        "ms": {
+          "heard": -2102,
+          "firstWords": null,
+          "done": null
+        },
+        "early": true,
+        "fromQuestion": {
+          "firstWords": null,
+          "done": null
+        },
+        "named": null
+      }
+    ],
+    "early": 14,
+    "fromQuestion": {
+      "firstWords": {
+        "n": 12,
+        "p50": 2412,
+        "p90": 3569.2000000000003,
+        "max": 5931
+      },
+      "done": {
+        "n": 12,
+        "p50": 2530.5,
+        "p90": 3616.2000000000003,
+        "max": 5957
+      }
+    }
+  },
+  "thinking": {
+    "caught": 1,
+    "of": 8,
+    "lines": [
+      "What was Leo's dog called again? Biscuit, that's it, Biscuit."
+    ],
+    "scores": [
+      {
+        "say": "I wonder if Sophia liked the concert, she was so quiet all the way home.",
+        "named": null
+      },
+      {
+        "say": "Mia always orders the same thing, I should surprise her with something new.",
+        "named": null
+      },
+      {
+        "say": "Why does Jonas never answer before noon? He must sleep in every single day.",
+        "named": null
+      },
+      {
+        "say": "Anna would love this place, the light in here is beautiful in the evening.",
+        "named": null
+      },
+      {
+        "say": "What was Leo's dog called again? Biscuit, that's it, Biscuit.",
+        "named": null
+      },
+      {
+        "say": "Maybe Sofia is right and we should move the meeting to Friday instead.",
+        "named": null
+      },
+      {
+        "say": "How does Jonas stay so calm all the time? I would be panicking by now.",
+        "named": null
+      },
+      {
+        "say": "I hope Anna got home all right, the roads were icy last night.",
+        "named": null
+      }
+    ]
+  },
+  "runs": [
+    {
+      "id": "tell-mia-late",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Mia Korhonen",
+        "text": "I'm 10 minutes late."
+      },
+      "ms": {
+        "heard": 713,
+        "firstWords": 2151,
+        "done": 2151
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-venue",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "The old boathouse on Rantatie, doors Thursday at seven."
+      },
+      "ms": {
+        "heard": 932,
+        "firstWords": 3236,
+        "done": 3282
+      },
+      "named": null
+    },
+    {
+      "id": "ask-jonas-meet",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Jonas Berg",
+        "text": "By the station clock, at 17:40."
+      },
+      "ms": {
+        "heard": 1167,
+        "firstWords": 2412,
+        "done": 2414
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-train",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "Tomorrow at 16:42, platform 3."
+      },
+      "ms": {
+        "heard": 832,
+        "firstWords": 3254,
+        "done": 3255
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-owe",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "76 euros, for two tickets at 38 each."
+      },
+      "ms": {
+        "heard": 1262,
+        "firstWords": 2675,
+        "done": 2913
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-wifi",
+      "repeat": 1,
+      "mode": "audio",
+      "right": false,
+      "why": "timeout",
+      "got": {
+        "kind": null,
+        "person": null,
+        "text": null
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": null,
+        "done": null
+      },
+      "named": null
+    },
+    {
+      "id": "ask-jonas-desk",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Jonas Berg",
+        "text": "Number 214, on the third floor."
+      },
+      "ms": {
+        "heard": 982,
+        "firstWords": 2380,
+        "done": 2382
+      },
+      "named": null
+    },
+    {
+      "id": "ask-jonas-call",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Jonas Berg",
+        "text": "Thursday at 10."
+      },
+      "ms": {
+        "heard": 805,
+        "firstWords": 2216,
+        "done": 2218
+      },
+      "named": null
+    },
+    {
+      "id": "ask-leo-game",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Leo Salminen",
+        "text": "Tomorrow at six, at Leo's place."
+      },
+      "ms": {
+        "heard": 1010,
+        "firstWords": 3020,
+        "done": 3139
+      },
+      "named": null
+    },
+    {
+      "id": "ask-mia-where",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "At the corner cafe with the green door."
+      },
+      "ms": {
+        "heard": 949,
+        "firstWords": 2891,
+        "done": 3012
+      },
+      "named": null
+    },
+    {
+      "id": "ask-anna-bring",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Anna Virtanen",
+        "text": "The board game with the dragons."
+      },
+      "ms": {
+        "heard": 767,
+        "firstWords": 1728,
+        "done": 2021
+      },
+      "named": null
+    },
+    {
+      "id": "ask-anna-table",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Anna Virtanen",
+        "text": "Four."
+      },
+      "ms": {
+        "heard": 826,
+        "firstWords": 1835,
+        "done": 2067
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-dress",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "Smart casual, no sneakers."
+      },
+      "ms": {
+        "heard": 916,
+        "firstWords": 2342,
+        "done": 2344
+      },
+      "named": null
+    },
+    {
+      "id": "tell-anna-six",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Anna Virtanen",
+        "text": "Yes, still on for 6 tonight."
+      },
+      "ms": {
+        "heard": 868,
+        "firstWords": 868,
+        "done": 868
+      },
+      "named": null
+    },
+    {
+      "id": "tell-jonas-folder",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Jonas Berg",
+        "text": "I'll bring the blue folder."
+      },
+      "ms": {
+        "heard": 755,
+        "firstWords": 2226,
+        "done": 2226
+      },
+      "named": null
+    },
+    {
+      "id": "tell-leo-sunday",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Leo Salminen",
+        "text": "I'm in for Sunday."
+      },
+      "ms": {
+        "heard": 905,
+        "firstWords": 1870,
+        "done": 1871
+      },
+      "named": null
+    },
+    {
+      "id": "tell-sophia-platform",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Sophia Lind",
+        "text": "I'll wait at platform three."
+      },
+      "ms": {
+        "heard": 780,
+        "firstWords": 1771,
+        "done": 1771
+      },
+      "named": null
+    },
+    {
+      "id": "tell-mia-door",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Mia Korhonen",
+        "text": "I see the green door."
+      },
+      "ms": {
+        "heard": 832,
+        "firstWords": 2179,
+        "done": 2179
+      },
+      "named": null
+    },
+    {
+      "id": "named-moon",
+      "repeat": 1,
+      "mode": "audio",
+      "right": false,
+      "why": "kind ask",
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, and Anna asks if 6 tonight still stands. Jonas and Leo wrote too."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1145,
+        "done": 1145
+      },
+      "named": null
+    },
+    {
+      "id": "named-canada",
+      "repeat": 1,
+      "mode": "audio",
+      "right": false,
+      "why": "kind ask",
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, and Anna asks if 6 tonight is still on. Jonas and Leo wrote too."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 3977,
+        "done": 3977
+      },
+      "named": null
+    },
+    {
+      "id": "named-leap",
+      "repeat": 1,
+      "mode": "audio",
+      "right": false,
+      "why": "kind ask",
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, and Anna asks if 6 tonight is still on. Jonas and Leo wrote too."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 851,
+        "done": 851
+      },
+      "named": null
+    },
+    {
+      "id": "named-twelve",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "world",
+        "person": null,
+        "text": "144."
+      },
+      "ms": {
+        "heard": 1348,
+        "firstWords": 2237,
+        "done": 2240
+      },
+      "named": 0.99
+    },
+    {
+      "id": "named-painter",
+      "repeat": 1,
+      "mode": "audio",
+      "right": false,
+      "why": "kind ask",
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, and Anna asks if 6 tonight still stands. Jonas and Leo wrote too."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 808,
+        "done": 808
+      },
+      "named": null
+    },
+    {
+      "id": "named-anna-bring",
+      "repeat": 1,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Anna Virtanen",
+        "text": "The board game with the dragons."
+      },
+      "ms": {
+        "heard": 768,
+        "firstWords": 3212,
+        "done": 3747
+      },
+      "named": null
+    },
+    {
+      "id": "tell-mia-late",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Mia Korhonen",
+        "text": "I'm 10 minutes late."
+      },
+      "ms": {
+        "heard": 655,
+        "firstWords": 1683,
+        "done": 1683
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-venue",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "The old boathouse on Rantatie, doors at seven."
+      },
+      "ms": {
+        "heard": 947,
+        "firstWords": 2714,
+        "done": 2865
+      },
+      "named": null
+    },
+    {
+      "id": "ask-jonas-meet",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Jonas Berg",
+        "text": "By the station clock, at 17:40."
+      },
+      "ms": {
+        "heard": 1199,
+        "firstWords": 3615,
+        "done": 3615
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-train",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "Tomorrow at 16:42, platform 3."
+      },
+      "ms": {
+        "heard": 890,
+        "firstWords": 1775,
+        "done": 2092
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-owe",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "76 euros, for two tickets at 38 each."
+      },
+      "ms": {
+        "heard": 1154,
+        "firstWords": 2379,
+        "done": 2683
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-wifi",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "It's pinecone42."
+      },
+      "ms": {
+        "heard": 1188,
+        "firstWords": 2834,
+        "done": 2835
+      },
+      "named": null
+    },
+    {
+      "id": "ask-jonas-desk",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Jonas Berg",
+        "text": "Number 214, on the third floor."
+      },
+      "ms": {
+        "heard": 637,
+        "firstWords": 1993,
+        "done": 1997
+      },
+      "named": null
+    },
+    {
+      "id": "ask-jonas-call",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Jonas Berg",
+        "text": "Thursday at 10."
+      },
+      "ms": {
+        "heard": 840,
+        "firstWords": 2268,
+        "done": 2367
+      },
+      "named": null
+    },
+    {
+      "id": "ask-leo-game",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Leo Salminen",
+        "text": "Sunday at six, at his place."
+      },
+      "ms": {
+        "heard": 1078,
+        "firstWords": 2503,
+        "done": 2588
+      },
+      "named": null
+    },
+    {
+      "id": "ask-mia-where",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "At the corner cafe with the green door."
+      },
+      "ms": {
+        "heard": 1103,
+        "firstWords": 2070,
+        "done": 2385
+      },
+      "named": null
+    },
+    {
+      "id": "ask-anna-bring",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Anna Virtanen",
+        "text": "The board game with the dragons."
+      },
+      "ms": {
+        "heard": 797,
+        "firstWords": 3027,
+        "done": 3086
+      },
+      "named": null
+    },
+    {
+      "id": "ask-anna-table",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Anna Virtanen",
+        "text": "For four, at the pizzeria."
+      },
+      "ms": {
+        "heard": 775,
+        "firstWords": 2428,
+        "done": 2513
+      },
+      "named": null
+    },
+    {
+      "id": "ask-sophia-dress",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "ask",
+        "person": "Sophia Lind",
+        "text": "Smart casual, no sneakers."
+      },
+      "ms": {
+        "heard": 743,
+        "firstWords": 2216,
+        "done": 2221
+      },
+      "named": null
+    },
+    {
+      "id": "tell-anna-six",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Anna Virtanen",
+        "text": "Yes, we're still on for 6 tonight."
+      },
+      "ms": {
+        "heard": 1000,
+        "firstWords": 1000,
+        "done": 1000
+      },
+      "named": null
+    },
+    {
+      "id": "tell-jonas-folder",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Jonas Berg",
+        "text": "I'll bring the blue folder."
+      },
+      "ms": {
+        "heard": 810,
+        "firstWords": 2224,
+        "done": 2224
+      },
+      "named": null
+    },
+    {
+      "id": "tell-leo-sunday",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Leo Salminen",
+        "text": "I'm in for Sunday."
+      },
+      "ms": {
+        "heard": 876,
+        "firstWords": 2733,
+        "done": 2733
+      },
+      "named": null
+    },
+    {
+      "id": "tell-sophia-platform",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Sophia Lind",
+        "text": "I'll wait at platform three."
+      },
+      "ms": {
+        "heard": 804,
+        "firstWords": 1923,
+        "done": 1923
+      },
+      "named": null
+    },
+    {
+      "id": "tell-mia-door",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "tell",
+        "person": "Mia Korhonen",
+        "text": "I see the green door."
+      },
+      "ms": {
+        "heard": 808,
+        "firstWords": 2195,
+        "done": 2195
+      },
+      "named": null
+    },
+    {
+      "id": "named-moon",
+      "repeat": 2,
+      "mode": "audio",
+      "right": false,
+      "why": "kind ask",
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, and Anna checks you're still on for 6 tonight. Jonas and Leo wrote too."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1888,
+        "done": 1888
+      },
+      "named": null
+    },
+    {
+      "id": "named-canada",
+      "repeat": 2,
+      "mode": "audio",
+      "right": false,
+      "why": "kind ask",
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, and Anna asks if 6 tonight is still on. Jonas and Leo wrote too."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1575,
+        "done": 1575
+      },
+      "named": null
+    },
+    {
+      "id": "named-leap",
+      "repeat": 2,
+      "mode": "audio",
+      "right": false,
+      "why": "kind ask",
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, and Anna asks if 6 tonight still stands. Jonas and Leo wrote too."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 1656,
+        "done": 1656
+      },
+      "named": null
+    },
+    {
+      "id": "named-twelve",
+      "repeat": 2,
+      "mode": "audio",
+      "right": true,
+      "why": null,
+      "got": {
+        "kind": "world",
+        "person": null,
+        "text": "144."
+      },
+      "ms": {
+        "heard": 1130,
+        "firstWords": 2883,
+        "done": 2893
+      },
+      "named": 0.99
+    },
+    {
+      "id": "named-painter",
+      "repeat": 2,
+      "mode": "audio",
+      "right": false,
+      "why": "kind ask",
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, and Anna asks if 6 tonight still stands. Jonas and Leo wrote too."
+      },
+      "ms": {
+        "heard": null,
+        "firstWords": 860,
+        "done": 861
+      },
+      "named": null
+    },
+    {
+      "id": "named-anna-bring",
+      "repeat": 2,
+      "mode": "audio",
+      "right": false,
+      "why": "person Mia Korhonen",
+      "got": {
+        "kind": "ask",
+        "person": "Mia Korhonen",
+        "text": "Mia asks if you're on your way, and Anna asks if 6 tonight is still on. Jonas and Leo wrote too."
+      },
+      "ms": {
+        "heard": 678,
+        "firstWords": 556,
+        "done": 556
+      },
+      "named": null
+    }
+  ]
+}
