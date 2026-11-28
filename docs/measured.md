@@ -4,7 +4,7 @@ The headline numbers are in the [README](../README.md).
 
 Everything here is from the bench in `bench/`, run from a laptop on a home connection in Europe against the server under `wrangler dev`, so every call to Jev, Claude and ElevenLabs went out from the laptop. [`bench/README.md`](../bench/README.md) has every run, every setting that was tried, every miss, and how to run it yourself.
 
-The bench holds 1,120 invented scenes and 2,287 lines today, 560 scenes in each half (1,114 lines for tuning, 1,173 held back). It grew with every part below, so each part gives the size it had when it ran. The held-back half was last played on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and the last few of them not at all. The part "The final rounds" says which.
+The bench holds 1,236 invented scenes and 2,549 lines today, 618 scenes in each half (1,245 lines for tuning, 1,304 held back). It grew with every part below, so each part gives the size it had when it ran. The newest kind, `unsent`, was written on 28 November and has not been played: 116 scenes (262 lines) around a line said beside a waiting draft that must not send it, drop it or change it. The held-back half was last played on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and the last few of them not at all. The part "The final rounds" says which.
 
 ## Who is talking (28 November 2026)
 

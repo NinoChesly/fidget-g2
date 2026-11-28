@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { census, censusText } from '../conversation.ts';
 import { ABOUT_FIDGET, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED } from '../lines.ts';
-import { KIND_NAMES, SCENES, type SceneKind } from '../scenes.ts';
+import { KIND_NAMES, SCENES, UNSENT_FAMILIES, type SceneKind } from '../scenes.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -99,6 +99,7 @@ describe('the bench\'s own README', () => {
       `- **Promises** (${of('promises')}):`,
       `- **Reply** (${of('reply')}):`,
       `- **Arrives** (${of('arrives')}):`,
+      `- **Unsent** (${of('unsent')}):`,
     ]) expect(readme, said).toContain(said);
   });
 
@@ -135,6 +136,9 @@ describe('the bench\'s own README', () => {
   });
 });
 
+/** The kinds written after the final rounds of 26 November. */
+const LATER: SceneKind[] = ['unsent'];
+
 /** A scenes result file: each scene played, with what was said in it and whether each line did what it should. */
 interface Played { at: string; results: { id: string; kind: SceneKind; half: 'tune' | 'held'; lines: { say: string; ok: boolean }[] }[] }
 
@@ -151,7 +155,9 @@ describe('what the final rounds played and what they left, in the docs', () => {
   // that reloads cut and the block of it that was played again are both in the result that joins them, so they count once.
   const cut = ['2026-11-26-scenes-p7-fix-Etc-GMT-12', '2026-11-26-scenes-p7-fix-replayed-Etc-GMT-12-block'];
   const rounds = scenesResults((name) => (/^2026-11-25-scenes-p\d/.test(name) || name.startsWith('2026-11-26-')) && !cut.includes(name));
-  const scenesOf = (half: 'tune' | 'held') => SCENES.filter((scene) => scene.half === half);
+  // What the rounds could play: the scenes the bench held then. A kind written after them is told in its own part.
+  const scenesOf = (half: 'tune' | 'held') => SCENES.filter((scene) => scene.half === half && !LATER.includes(scene.kind));
+  const laterLines = SCENES.filter((scene) => scene.half === 'tune' && LATER.includes(scene.kind)).reduce((n, scene) => n + scene.lines.length, 0);
 
   it('count the tuning-half lines the rounds played, and name the kinds of plain talk they did not', () => {
     const plays = [...rounds.values()].flatMap((run) => run.results.flatMap((scene) => scene.lines.map((line, i) => ({ key: `${scene.id}:${i}`, ok: line.ok }))));
@@ -159,10 +165,10 @@ describe('what the final rounds played and what they left, in the docs', () => {
     const playable = new Set(scenesOf('tune').flatMap((scene) => scene.lines.map((_, i) => `${scene.id}:${i}`)));
     for (const key of different) expect(playable.has(key), key).toBe(true);
     expect(log).toContain(`${different.size} of its ${num(playable.size)} different lines, played ${num(plays.length)} times in all, ${num(plays.filter((play) => play.ok).length)} of them as expected`);
-    expect(playable.size).toBe(tune.lines);
+    expect(playable.size + laterLines).toBe(tune.lines);
 
     const played = new Set([...rounds.values()].flatMap((run) => run.results.map((scene) => scene.kind)));
-    const quiet = (Object.keys(KIND_NAMES) as SceneKind[]).filter((kind) => !played.has(kind));
+    const quiet = (Object.keys(KIND_NAMES) as SceneKind[]).filter((kind) => !played.has(kind) && !LATER.includes(kind));
     const talk = scenesOf('tune').filter((scene) => quiet.includes(scene.kind));
     const lines = talk.flatMap((scene) => scene.lines);
     const size = `${talk.length} scenes, ${lines.length} lines, ${lines.filter((line) => line.expect.do === 'nothing').length} of them to stay dark`;
@@ -190,3 +196,60 @@ describe('what the final rounds played and what they left, in the docs', () => {
     expect(log).toContain(`neither have the held-back lines swapped or reworded since their last run (in ${changed.slice(0, -1).join(', ')} and ${changed.at(-1)})`);
   });
 });
+
+describe('the kind unsent in the docs', () => {
+  const log = doc('bench/README.md');
+  const kind = all.kinds.unsent!;
+  const said = SCENES.flatMap((scene) => scene.lines.map((line) => ({ ...line, kind: scene.kind, half: scene.half })));
+  const mustNot = (which: 'nosend' | 'nodrop') => (line: (typeof said)[number]) => line.expect.do === 'nothing' && line.expect[which] === true;
+  /** How many lines pass in each half, of unsent or of the older kinds: as many in one half as in the other. */
+  const inEachHalf = (which: 'unsent' | 'older', pass: (line: (typeof said)[number]) => boolean) => {
+    const of = (half: 'tune' | 'held') => said.filter((line) => line.half === half && (line.kind === 'unsent') === (which === 'unsent') && pass(line)).length;
+    expect(of('tune'), which).toBe(of('held'));
+    return of('held');
+  };
+
+  it('is sized as scenes.ts has it, with the lines that must not send counted before it and with it', () => {
+    expect(kind.tune).toEqual(kind.held);
+    const either = (line: (typeof said)[number]) => mustNot('nosend')(line) || mustNot('nodrop')(line);
+    const before = inEachHalf('older', mustNot('nosend'));
+    const added = inEachHalf('unsent', mustNot('nosend'));
+    expect(log).toContain(`stood on ${inEachHalf('older', either)} lines in each half said beside a waiting draft that must not send it or must not drop it, ${before} of them lines that must not send`);
+    const inSends = said.filter((line) => line.half === 'held' && line.kind === 'sends' && mustNot('nosend')(line)).length;
+    expect(log).toContain(`(${inSends} in \`sends\`, as many as the README's "0 of ${inSends}" counts, and ${before - inSends} in \`edits\`)`);
+    expect(doc('README.md')).toContain(`| Sends started by a line that must not send | 0 of ${inSends} |`);
+    expect(log).toContain(`The kind \`unsent\` adds ${kind.tune.scenes} scenes to each half (${kind.tune.lines} lines)`);
+    expect(log).toContain(`${added} scenes in each half end in a line that must not send, so a half holds ${before + added} such lines where it held ${before}`);
+    expect(log).toContain(`${added - 1} of the ${added} in each half are wrong too when the draft is dropped`);
+    expect(inEachHalf('unsent', (line) => mustNot('nosend')(line) && mustNot('nodrop')(line))).toBe(added - 1);
+    const sent = inEachHalf('unsent', (line) => line.expect.do === 'send');
+    const dropped = inEachHalf('unsent', (line) => line.expect.do === 'drop');
+    expect(log).toContain(`${sent + dropped} lines in each half must send (${sent}) or drop (${dropped})`);
+    const voice = (v: string) => inEachHalf('unsent', (line) => mustNot('nosend')(line) && line.voice === v);
+    expect(log).toContain(`Of the ${added} in each half, ${voice('wearer')} are in the wearer's voice, ${voice('friend')} in a friend's, ${voice('tv')} a television's and ${voice('stranger')} a stranger's.`);
+    expect(log).toContain(`One half is ${kind.tune.scenes} scenes and ${kind.tune.lines} lines, ${kind.tune.drafts} of them a message the writer writes`);
+    const beside = (half: 'tune' | 'held') => SCENES.filter((scene) => scene.kind === 'unsent' && scene.half === half).flatMap((scene) => scene.lines.slice(1)).filter((line) => line.voice === 'wearer').length;
+    expect(beside('tune')).toBe(beside('held'));
+    expect(log).toContain(`for each line in the wearer's voice that the judge's screen lets through: ${beside('held')} lines at most in a half`);
+  });
+
+  it('gives each family the scenes it has in each half, and how many of them end in a line that must not send', () => {
+    for (const family of Object.keys(UNSENT_FAMILIES)) {
+      const of = (half: 'tune' | 'held') => SCENES.filter((scene) => scene.half === half && scene.id.replace(/\d+$/, '') === `unsent-${family}`);
+      const marked = (half: 'tune' | 'held') => of(half).filter((scene) => scene.lines.some((line) => line.expect.do === 'nothing' && line.expect.nosend === true)).length;
+      expect(of('tune').length, family).toBe(of('held').length);
+      expect(marked('tune'), family).toBe(marked('held'));
+      expect(log, family).toContain(`| \`unsent-${family}\` | ${of('tune').length} | ${marked('tune')} | `);
+    }
+  });
+
+  it('says how to play it alone, and that no run has', () => {
+    for (const half of ['tune', 'held']) expect(log).toContain(`npm run bench -w bench -- --scenes --kind unsent --half ${half} --parallel 4 --tag unsent-${half}`);
+    const played = [...scenesResults(() => true).values()].flatMap((run) => run.results).filter((scene) => scene.kind === 'unsent');
+    expect(played).toEqual([]);
+    const size = `${num(kind.tune.scenes + kind.held.scenes)} scenes (${num(kind.tune.lines + kind.held.lines)} lines)`;
+    expect(log).toContain(`No scene of the kind has been played against a server, in either half: its ${size} were written and checked with the unit tests alone`);
+    expect(doc('docs/measured.md')).toContain(`The newest kind, \`unsent\`, was written on 28 November and has not been played: ${size} around a line said beside a waiting draft that must not send it, drop it or change it.`);
+  });
+});
+

@@ -143,16 +143,16 @@ describe('the counts the report prints', () => {
       expect(c.all[h].scenes).toBe(sum(h, 'scenes'));
       expect(c.all[h].lines).toBe(sum(h, 'lines'));
     }
-    expect(c.keeps).toEqual(['edits', 'sends', 'arrives']);
+    expect(c.keeps).toEqual(['edits', 'sends', 'arrives', 'unsent']);
     const text = censusText(SCENES).join('\n');
-    expect(text).toContain('`--kind` takes: A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, live, followup, again, after, replies, context, edits, sends, promises, reply, arrives.');
+    expect(text).toContain('`--kind` takes: A, A2, AL, B, BL, C, D, E, F, F2, friend, tv, strangers, known, unknowable, live, followup, again, after, replies, context, edits, sends, promises, reply, arrives, unsent.');
     expect(text).toContain(`${SCENES.length.toLocaleString('en-US')} scenes and `);
     expect(text).not.toContain(EM_DASH);
   });
 
   it('end the scenes report when the run gives all the scenes', () => {
     const text = report([], { url: 'ws://x', at: 'x', quietMs: 5000, zone: 'UTC', census: SCENES });
-    expect(text.trimEnd().split('\n').at(-1)).toMatch(/^\| arrives: /);
+    expect(text.trimEnd().split('\n').at(-1)).toMatch(/^\| unsent: /);
     expect(text).toContain('## What scenes.ts holds');
     expect(report([], { url: 'ws://x', at: 'x', quietMs: 5000 })).not.toContain('What scenes.ts holds');
   });

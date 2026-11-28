@@ -110,7 +110,7 @@ The details, from voices to what goes where: [docs/how-it-works.md](docs/how-it-
 
 ## Measured, not guessed
 
-A bench of 1,120 invented scenes (2,287 lines: friends, a television, strangers, one side of a phone call, promises, drafts changed by voice) plays every line through the real server and the real models. Half of every kind is held back from tuning. From the runs of its held-back half (25 November):
+A bench of 1,236 invented scenes (2,549 lines: friends, a television, strangers, one side of a phone call, promises, drafts changed by voice) plays every line through the real server and the real models. Half of every kind is held back from tuning. From the runs of its held-back half (25 November):
 
 | | |
 |---|---|
