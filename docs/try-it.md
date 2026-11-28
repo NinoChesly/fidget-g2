@@ -139,6 +139,10 @@ What the page does, `?script=` included, is in [In your browser](#in-your-browse
 
 The settings (the speech-to-text mode, the call budget per session, the sample inbox's limits) are the `vars` in `server/wrangler.jsonc`. Change one for a single run with `npx wrangler dev --var NAME:value` from `server/`.
 
+- A test server takes two more vars, given at start and never set in `server/wrangler.jsonc`: `npx wrangler dev --var USAGE:1 --var WRITER_SPEED:standard --persist-to <a folder of its own>` from `server/`.
+- `USAGE:1` keeps what the models were used for since that state folder was made, and `GET /usage` answers it as JSON: Jev's calls and tokens, and the writer's requests and tokens (input, output, cache read, cache write), fast mode and standard speed apart. Without it that path is a plain 404.
+- `WRITER_SPEED:standard` sends every writer request at standard speed. Without it the first request of a write goes in fast mode, and only a second one at standard speed.
+
 The package for the glasses (`glasses/app.json`) may reach only the hosted server. Your own server is for the simulator. `npm run pack -w glasses` builds the app and packs it as `fidget.ehpk` at the repository's root, for real glasses; it fetches Even's packer the first time.
 
 The unit tests never call the network:

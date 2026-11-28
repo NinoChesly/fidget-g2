@@ -333,6 +333,8 @@ export function createWriter(opts: {
   after?: (ms: number, fn: () => void) => () => void;
   /** A test seam: other limits than FIRST_EVENT_MS and EVENT_GAP_MS; Infinity sets none. */
   limits?: { firstEventMs: number; eventGapMs: number };
+  /** Every request goes at standard speed, the first of a write too (false when left out: the first goes in fast mode). */
+  standardSpeed?: boolean;
 }): Writer {
   const hedgeMs = opts.hedgeMs ?? 900;
   const sleep = opts.sleep ?? defaultSleep;
@@ -470,7 +472,7 @@ export function createWriter(opts: {
       if (signal?.aborted) return FAILED;
       const headed = HEADED.has(job.kind);
       const looking = hooks?.look !== undefined && LOOKING.has(job.kind);
-      const base = paramsFor(job, opts.zone);
+      const base = opts.standardSpeed ? atStandardSpeed(paramsFor(job, opts.zone)) : paramsFor(job, opts.zone);
       const messages: unknown[] = [...(base.messages as unknown[])];
       // A reply to a new message nobody asked about: its message comes only after the line that names what it answers.
       const unasked = job.kind === 'reply' && job.arrived === true;

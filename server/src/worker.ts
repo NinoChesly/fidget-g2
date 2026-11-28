@@ -1,12 +1,13 @@
 // The front door: a health check, the film answered in parts, and /session, which hands each glasses session to its own object
 // once the meter says the address may open one more, and holds its place there until the session closes. A session past
-// that is told the network is busy on a socket that then closes.
+// that is told the network is busy on a socket that then closes. A server that keeps its usage answers /usage with it.
 
 import type { Env } from './env';
 import { refuseBusy } from './busy';
 import { FILM_PATH, film } from './film';
 import { health } from './health';
 import { handOver } from './live/place';
+import { keepsUsage, usageAnswer } from './usage';
 
 export { Embedder } from './embedder-do';
 export { MemoryDO } from './memory/memory-do';
@@ -18,6 +19,10 @@ export default {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') return health(env.VERSION);
     if (url.pathname === FILM_PATH) return film(request, env.ASSETS);
+    if (request.method === 'GET' && url.pathname === '/usage' && keepsUsage(env.USAGE)) {
+      const usage = await env.METER.getByName('meter').usage();
+      if (usage) return usageAnswer(usage);
+    }
     if (request.method === 'GET' && url.pathname === '/session') {
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
       const address = request.headers.get('CF-Connecting-IP') ?? 'local';

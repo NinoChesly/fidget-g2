@@ -1,15 +1,19 @@
 // The one meter object: wraps MeterCore and keeps each UTC day's totals (Jev tokens, the writer's tokens, seconds of
 // audio) in its SQLite storage, so the sample inbox's daily caps survive the object going to sleep. What each address
-// used, how often it opened sessions and those it holds open are kept in memory only: an address is never stored.
+// used, how often it opened sessions and those it holds open are kept in memory only: an address is never stored. On a server
+// started with USAGE set to "1" it also keeps, in a table of their own, the running totals of what the models were used for.
 
 import { DurableObject } from 'cloudflare:workers';
 import { numberVar, utcDay, type Env } from './env';
 import { MeterCore, type Spend } from './meter';
+import { UsageTotals, keepsUsage, type Speed, type Usage, type UsageRow, type WriterUse } from './usage';
 
 const SPENDS: readonly Spend[] = ['jev', 'audio', 'claude'];
 
 export class MeterDO extends DurableObject<Env> {
   private readonly core: MeterCore;
+  /** The running totals of what the models were used for; none on a server that keeps no usage. */
+  private readonly usageTotals: UsageTotals | null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -30,6 +34,11 @@ export class MeterDO extends DurableObject<Env> {
     this.core.restore(day, totalOf('jev'));
     this.core.restoreAudio(day, totalOf('audio'));
     this.core.restoreClaude(day, totalOf('claude'));
+    this.usageTotals = keepsUsage(env.USAGE) ? new UsageTotals() : null;
+    if (this.usageTotals) {
+      sql.exec('CREATE TABLE IF NOT EXISTS usage (name TEXT PRIMARY KEY, total INTEGER NOT NULL)');
+      this.usageTotals.restore(sql.exec<{ name: string; total: number }>('SELECT name, total FROM usage').toArray());
+    }
   }
 
   /** May this address open one more session now? If so, its place is held under the ticket until closed() with it. */
@@ -60,6 +69,27 @@ export class MeterDO extends DurableObject<Env> {
   /** Adds the tokens the sample inbox's writer spent for an address to today's totals and says whether both are still within their caps. */
   claude(address: string, tokens: number): boolean {
     return this.spend('claude', address, tokens);
+  }
+
+  /** One answer of Jev's and its tokens, added to the usage this server keeps; nothing on a server that keeps none. */
+  usedJev(tokens: number): void {
+    if (this.usageTotals) this.keep(this.usageTotals.jev(tokens));
+  }
+
+  /** One request sent to the writer, with its speed and its tokens, added to the usage this server keeps; nothing on a server that keeps none. */
+  usedWriter(speed: Speed, use: WriterUse): void {
+    if (this.usageTotals) this.keep(this.usageTotals.writer(speed, use));
+  }
+
+  /** The usage this server has kept since its storage was made, over all days; none on a server that keeps none. */
+  usage(): Usage | null {
+    return this.usageTotals ? this.usageTotals.read() : null;
+  }
+
+  private keep(rows: UsageRow[]): void {
+    for (const [name, total] of rows) {
+      this.ctx.storage.sql.exec('INSERT INTO usage (name, total) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET total = excluded.total', name, total);
+    }
   }
 
   /** Adds what an address spent to today's total and to its share, keeps the total, and says whether both are still within their caps. */

@@ -9,6 +9,7 @@ import { printOf, type Embed } from './engine/voiceprint';
 import { numberVar, type Env } from './env';
 import { FrameGate, RenewGrace, SoundGate, guardedCap } from './meter';
 import { PLACE_HEADER, readPlace } from './live/place';
+import { keepsUsage, standardSpeed, type UsageSink } from './usage';
 import type { Connect, SocketLike, SttOptions } from './stt/scribe';
 import { anthropicClient } from './writer/claude';
 
@@ -69,6 +70,11 @@ export class SessionDO extends DurableObject<Env> {
       try { server.send(JSON.stringify(e)); } catch { /* the socket is gone */ }
       grace.saw(e);
     };
+    // A server that keeps its usage tells the meter of each of Jev's answers and each writer request; never waited for.
+    const usage: UsageSink = {
+      jev: (tokens) => { meter.usedJev(tokens).catch(() => { /* a total missed, never a line */ }); },
+      writer: (speed, use) => { meter.usedWriter(speed, use).catch(() => { /* a total missed, never a line */ }); },
+    };
     const session = new Session({
       anthropic: anthropicClient(env.ANTHROPIC_API_KEY),
       jevKey: env.TYPESAFE_API_KEY,
@@ -100,6 +106,8 @@ export class SessionDO extends DurableObject<Env> {
       ...embedderOf(env),
       keepAlive: (work) => this.ctx.waitUntil(work),
       place: readPlace(request.headers.get(PLACE_HEADER)),   // live-answers: set by the Worker from request.cf
+      ...(keepsUsage(env.USAGE) ? { usage } : {}),
+      ...(standardSpeed(env.WRITER_SPEED) ? { standardSpeed: true } : {}),
     });
 
     // Never awaited one after another: a `send` or `drop` must not wait behind a running turn. Text frames and sound past the
