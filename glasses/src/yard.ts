@@ -6,8 +6,10 @@ import type { Art, Dim, PoseName } from './types';
 
 export const YARD = { id: 23, name: 'yard', x: 288, y: 144, w: 288, h: 144 } as const;   // the bottom right quarter of the lens; its place and size are these constants and nothing else
 // lens x of the middle of his body; feet: lens y of his feet on the ground; hop: of his feet at the top of a bound; low: of a
-// bound under the speech box in its corner, whose mid-air sprite then keeps its ink below the box (from y 211)
-export const SPOT = { home: 536, hello: 440, point: 346, off: 600, feet: 282, hop: 262, low: 285 } as const;
+// bound under the speech box in its corner, whose mid-air sprite then keeps its ink below the box (from y 211); draft: where
+// he points at a waiting draft's hint from, right of its end (the hint ends at lens x 329, and his pointing arm reaches 44 px
+// left of his middle)
+export const SPOT = { home: 536, hello: 440, point: 346, draft: 384, off: 600, feet: 282, hop: 262, low: 285 } as const;
 export type Sprite = 'stand' | 'bound' | 'point' | 'talk';
 export interface YardFrame { who: PoseName | Sprite; frame: number; dim: Dim; x: number; feet: number; faces: 'text' | 'away' }
 export interface Yard {
@@ -351,12 +353,18 @@ export const TOUR_FRAMES = {
   hears: [p('hears', 0), p('hears', 1), p('hears', 2)],
   /** G6, G8b (while the draft is typed) and G11: he reads. */
   read: [p('read', 0), p('read', 1)],
-  /** G6, G8b and G10: from home to the point spot, about 1 s. */
+  /** G10: from home to the point spot, about 1 s. */
   hopOut: [s('bound', 0, 536), s('bound', 1, 488, low), s('bound', 2, 441), s('bound', 0, 441), s('bound', 1, 393, low), s('bound', 2, SPOT.point)],
-  /** G6, G8b and G10: he points at the hint line (three passes, then point-0 held). */
+  /** G10: he points at the hint line (three passes, then point-0 held). */
   point: [s('point', 0, SPOT.point), s('point', 1, SPOT.point)],
-  /** G6 and G8b (during the window) and G11: back home, facing away until he lands. */
+  /** G11: back home, facing away until he lands. */
   hopHome: [s('bound', 0, SPOT.point, away), s('bound', 1, 393, { ...away, ...low }), s('bound', 2, 441, away), s('bound', 0, 441, away), s('bound', 1, 488, { ...away, ...low }), s('bound', 2, 536, away)],
+  /** G6 and G8b: from home to the draft spot, right of the end of the draft's long hint, about 1 s. */
+  hopOutDraft: [s('bound', 0, 536), s('bound', 1, 498, low), s('bound', 2, 460), s('bound', 0, 460), s('bound', 1, 422, low), s('bound', 2, SPOT.draft)],
+  /** G6 and G8b: he points at the draft's hint line from there (three passes, then point-0 held). */
+  pointDraft: [s('point', 0, SPOT.draft), s('point', 1, SPOT.draft)],
+  /** G6 and G8b (during the window): back home from there, facing away until he lands. */
+  hopHomeDraft: [s('bound', 0, SPOT.draft, away), s('bound', 1, 422, { ...away, ...low }), s('bound', 2, 460, away), s('bound', 0, 460, away), s('bound', 1, 498, { ...away, ...low }), s('bound', 2, 536, away)],
   /** G4b: the reading was not heard. */
   lost: [p('lost', 0), p('lost', 1)],
   /** G7: the message went. */

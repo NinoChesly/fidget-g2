@@ -90,7 +90,7 @@ function oneMotion(frames: (YardFrame | null)[]): void {
   expect(after.every((f) => f !== null && (f.who === 'bound' || f.who === 'point'))).toBe(true);
   const xs = after.map((f) => f?.x ?? 0);
   expect(xs.every((x, i) => i === 0 || x <= xs[i - 1])).toBe(true);
-  expect(after.at(-1)).toEqual(TOUR_FRAMES.point[0]);
+  expect(after.at(-1)).toEqual(TOUR_FRAMES.pointDraft[0]);
 }
 
 describe('Fidget plays one motion at a time', () => {

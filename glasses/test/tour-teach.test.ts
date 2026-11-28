@@ -24,7 +24,7 @@ function voiced(): Uint8Array {
   return out;
 }
 
-function world(o: { listen?: 'always' | 'hold'; kept?: boolean; note?: string } = {}) {
+function world(o: { listen?: 'always' | 'hold'; kept?: boolean } = {}) {
   const clock = fakeClock(0);
   const sent: ClientMessage[] = [];
   const mic: boolean[] = [];
@@ -79,7 +79,6 @@ function world(o: { listen?: 'always' | 'hold'; kept?: boolean; note?: string } 
     reached: (where) => steps.push(where),
     read: () => o.kept !== true && voice.teach({ tries: 2, tour: true }),
     unread: () => voice.stop(),
-    ...(o.note === undefined ? {} : { readNote: o.note }),
   });
   return { ...w, voice, w, box: () => w.boxes.at(-1) ?? null };
 }
@@ -202,13 +201,11 @@ describe('the tour\'s step for his voice', () => {
     expect(r.sent).toEqual([]);
   });
 
-  it('the phone shows the line, the text and Skip; a host whose microphone must be turned on says so in its own words', async () => {
+  it('the phone shows the line, the text and Skip, however he listens', async () => {
     const r = await toG4b();
     expect(copyFor(r.views.at(-1)!)).toEqual({ line: 'Read this out loud, so I know your voice.', quiet: 'It is on your glasses too.', field: READ_TEXT, action: 'Skip', read: 0 });
     read(r, [9]);
     expect(r.views.at(-1)).toMatchObject({ screen: 'G4b', read: 9 });
-    const b = await toG4b({ note: 'Click Talk to him, then read it out loud.' });
-    expect(copyFor(b.views.at(-1)!)).toEqual({ ...PHONE.G4b, quiet: 'Click Talk to him, then read it out loud.', read: 0 });
     const h = await toG4b({ listen: 'hold' });
     expect(copyFor(h.views.at(-1)!).line).toBe(PHONE.G4b.line);   // no hold is asked for
   });

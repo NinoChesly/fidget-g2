@@ -9,7 +9,7 @@ export type TourScreen = 'P0' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5'
 export const PHONE: Record<Exclude<TourScreen, 'watch'>, { line: string; quiet?: string; field?: string; action?: string; second?: string }> = {
   P0: { line: 'Fidget', quiet: 'Your messages and the answers you need, on your glasses. You just talk.', action: 'Show me' },
   P1: { line: 'Say it, and I write it. You tap or tell me to send.', action: 'Next' },
-  P1b: { line: 'When someone writes, I have the reply ready.', quiet: 'One tap sends it. Nothing goes by itself.', action: 'Next' },
+  P1b: { line: 'When someone asks what I can answer, I have the reply ready.', quiet: 'One tap sends it. Nothing goes by itself.', action: 'Next' },
   P2: { line: 'Ask me what someone said.', action: 'Next' },
   P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. Nothing is sent until you tap or say so.', action: 'Next' },
   P3b: { line: 'Promise something, and I keep it.', quiet: 'No button. I bring it back when it is due.', action: 'Next' },
@@ -25,7 +25,7 @@ export const PHONE: Record<Exclude<TourScreen, 'watch'>, { line: string; quiet?:
   G10: { line: 'Tap your temple to see her message.', action: 'Tap for me' },
   G12: { line: 'Ask anything out loud. No name needed.', field: 'How far away is the moon?', action: 'Ask it for me' },
   G12w: { line: 'I whisper what I know, whoever asks.', quiet: 'Tap to keep it. Swipe, and I stay quiet for five minutes.' },
-  G14: { line: "That's the tour. I'm on your glasses now.", quiet: 'You can see it again at the bottom of this page.', action: 'Done' },
+  G14: { line: "That's the tour. I'm on your glasses now.", quiet: 'See it again any time in Settings.', action: 'Done' },
 };
 
 // P4's quiet line follows the choices: the whole conversation, only my voice, or hold to talk (which has no second choice).
@@ -33,6 +33,17 @@ export const P4_QUIET = {
   all: 'I answer what I know, whoever asks. Only your voice can write a message.',
   mine: 'I listen to you only. What the glasses hear as another voice never leaves the phone.',
   hold: 'Hold your temple and say anything.',
+} as const;
+
+// Where the app runs on a page with no glasses (a browser): the page's own microphone, which he turns on himself and which
+// takes every voice as his until he teaches it his own, and a lens drawn on the page.
+// mic: G4b's yellow button while the microphone is off, with Skip as the text button under it, and no quiet line.
+// P5: its quiet line. P4 and G6: their quiet lines while no voice is taught, which hold whoever speaks.
+export const PAGE = {
+  mic: 'Turn on the microphone',
+  P5: 'No glasses? Watch the lens right here.',
+  P4: 'I answer what I know, whoever asks. Nothing goes until you tap or say so.',
+  G6: 'Nothing goes until you tap or say so.',
 } as const;
 
 // P4's choices, as the phone page words them.
@@ -61,7 +72,7 @@ export const FOR_ME = {
 export const FRIEND = { lead: 'Look how bright the moon is tonight.' } as const;
 
 // The top bar's words.
-export const CHROME = { skip: 'Skip', end: 'End tour', glasses: 'ON YOUR GLASSES' } as const;
+export const CHROME = { skip: 'Skip', end: 'End tour', glasses: 'On your glasses' } as const;
 
 // What Fidget says on the lens, in his speech box: always two lines. Where a line follows the listening choice, the
 // always-listening words come first and hold to talk's second.
@@ -93,6 +104,7 @@ export const CORNER = {
   question: two("Oops, that's a question.", 'Now the line on top.'),
   away: two('That one got away.', "Let's go on."),
   promise: two('Only your voice writes,', 'and only you can send.'),
+  nothing: two('Nothing goes until you', 'tap or say so.'),
   again: two('Dropped. Nothing went.', 'Say it again?'),
   dropped: two('Dropped. Nothing went.', "Let's go on."),
   sent: two("Sent. Mia's quick.", 'Watch.'),

@@ -447,7 +447,7 @@ describe('the glasses part, step by step', () => {
     const w = await at('G6');
     expect(w.lines()).toEqual(CORNER.promise);
     w.clock.advance(170 * 6);
-    expect(w.yard()?.x).toBe(SPOT.point);
+    expect(w.yard()?.x).toBe(SPOT.draft);
     expect(w.screen()).toBe('G6');
     w.tap();
     expect(w.card()).toMatchObject({ k: 'draft', state: 'window' });

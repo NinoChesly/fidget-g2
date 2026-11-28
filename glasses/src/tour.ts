@@ -100,7 +100,9 @@ export interface TourHost {
   // microphone, no session), and the step is passed over. unread: it ends with nothing kept, and the lens goes dark.
   read?(): boolean;
   unread?(): void;
-  readNote?: string;                               // G4b's quiet line on the phone, where the host words it its own way
+  // A page with no glasses (a browser): its own microphone, which he turns on himself, and whether a voice is taught, since
+  // until one is the page takes every voice as his.
+  page?: { micOn(): boolean; turnOn(): void; taught(): boolean };
 }
 
 export interface Tour {
@@ -111,6 +113,7 @@ export interface Tour {
   seen(card: Card): void;                           // the controller put this card up
   stays(card: Card): boolean;                       // the controller keeps it past its own time
   act(): void; second(): void; end(): void;         // the phone's buttons
+  mic(): void;                                      // the page's microphone went on or off
   setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void;   // P4's choices
   step(): LensStep;
   phoneStep(): PhoneStep | null;
@@ -185,7 +188,8 @@ export function createTour(host: TourHost): Tour {
 
   /** The phone's screen for where the tour is. */
   function view(): TourView | null {
-    const choices = { listen: host.listen(), voices: host.voices() };
+    const page = host.page === undefined ? {} : { page: { micOff: micWanted(), taught: host.page.taught() } };
+    const choices = { listen: host.listen(), voices: host.voices(), ...page };
     if (phoneAt !== null) return { screen: phoneAt, ...choices, says: null };
     if (!glasses) return null;
     const says = box === null ? null : box.lines;
@@ -195,7 +199,7 @@ export function createTour(host: TourHost): Tour {
       case 'G4b': {
         const c = host.card();
         const read = c.k === 'reading' && c.state === 'reading' ? c.read : 0;
-        return { screen: 'G4b', ...choices, says: null, read, ...(host.readNote === undefined ? {} : { note: host.readNote }) };
+        return { screen: 'G4b', ...choices, says: null, read };
       }
       case 'G12':
         return { screen: answered ? 'G12w' : 'G12', ...choices, says: null };
@@ -214,7 +218,16 @@ export function createTour(host: TourHost): Tour {
     if (key === phoneShown) return;
     phoneShown = key;
     host.phone(v);
-    host.lensCard(phoneAt === null || phoneAt === 'P5' ? 'live' : phoneAt === 'P0' ? 'splash' : phoneAt);
+    // Once the tour is over the lens is dark, and the phone's card shows Fidget as the splash does, until Done.
+    const over = lens === 'off' && glasses && phoneAt === null;
+    host.lensCard(over || phoneAt === 'P0' ? 'splash' : phoneAt === null || phoneAt === 'P5' ? 'live' : phoneAt);
+  }
+
+  /** G4b waits for his reading while the page's own microphone is off: the phone's yellow button turns it on. */
+  function micWanted(): boolean {
+    if (lens !== 'G4b' || host.page === undefined || host.page.micOn()) return false;
+    const c = host.card();
+    return c.k === 'reading' && c.state !== 'done';
   }
 
   function persist(value: Stored): void {
@@ -255,11 +268,11 @@ export function createTour(host: TourHost): Tour {
   }
 
   /** The waiting step's help: after `ms`, once nothing has been heard for 5 s, he says what he will do, then does it. */
-  function help(lines: Two, act: () => void, ms = HELP_MS): void {
+  function help(lines: Two | (() => Two), act: () => void, ms = HELP_MS): void {
     const fire = (): void => {
       const quiet = now() - heardAt;
       if (quiet < QUIET_MS) return at(QUIET_MS - quiet, fire);
-      say(lines);
+      say(typeof lines === 'function' ? lines() : lines);
       at(HELP_ACT_MS, act);
     };
     at(ms, fire);
@@ -350,9 +363,7 @@ export function createTour(host: TourHost): Tour {
         // He asks for the reading, and its card stands on the lens; with none to be had the tour goes straight on.
         misses = 0;
         if (host.read?.() !== true) return go('G5');
-        say(CORNER.read);
-        hearing();
-        help(CORNER.shyRead, skipRead);
+        listenRead();
         return;
       case 'G5':
       case 'G9':
@@ -367,8 +378,8 @@ export function createTour(host: TourHost): Tour {
         stand(F.read[0]);
         passes(F.read, READ_MS, 0, F.read[0]);
         whenSettled((c) => c.k === 'draft' && c.state === 'waiting', () => {
-          if (step === 'G6') say(CORNER.promise);
-          point();
+          if (step === 'G6') say(host.page?.taught() === false ? CORNER.nothing : CORNER.promise);
+          point('draft');
         });
         help(CORNER.shyTap, tap);
         return;
@@ -448,6 +459,16 @@ export function createTour(host: TourHost): Tour {
     at(KEEP_MS, keepHer);
   }
 
+  /**
+   * G4b: he asks for the reading and listens, and after a while with nothing read he ends the step himself. With the
+   * page's microphone off no sound ever reached him, so he says only that he goes on, and calls nobody shy.
+   */
+  function listenRead(): void {
+    say(CORNER.read);
+    hearing();
+    help(() => (host.page?.micOn() === false ? CORNER.readNever : CORNER.shyRead), skipRead);
+  }
+
   /** G4b ends with nothing kept: the reading stops, its card goes, and on to G5. */
   function skipRead(): void {
     if (lens !== 'G4b') return;
@@ -462,23 +483,25 @@ export function createTour(host: TourHost): Tour {
   }
 
   /**
-   * He hops to the point spot and points at the hint line: three passes, then he holds his point. Whatever he was playing
-   * (G6 and G8b's reading while the draft is typed) ends here, so he never stands at home between the hops.
+   * He hops out and points at the hint line: three passes, then he holds his point. A waiting draft's hint is long, so he
+   * points at it from the draft spot, right of its end; at a short hint from the point spot. Whatever he was playing (G6
+   * and G8b's reading while the draft is typed) ends here, so he never stands at home between the hops.
    */
-  function point(): void {
+  function point(from: 'point' | 'draft' = 'point'): void {
     still();
-    const end = frames(F.hopOut, BOUND_MS);
-    passes(F.point, POINT_MS, end, F.point[0]);
+    const [out, pose] = from === 'draft' ? [F.hopOutDraft, F.pointDraft] : [F.hopOut, F.point];
+    const end = frames(out, BOUND_MS);
+    passes(pose, POINT_MS, end, pose[0]);
   }
 
-  /** Whether he stands away from home, at the point spot. */
+  /** Whether he stands away from home, at the spot he points from. */
   const away = (): boolean => yard !== null && yard.x !== SPOT.home;
 
-  /** Back home from the point spot, during the window. */
+  /** Back home from the draft spot, during the window. */
   function home(): void {
     if (!away()) return;
     clear();
-    at(frames(F.hopHome, BOUND_MS), () => stand(F.idle[0]));
+    at(frames(F.hopHomeDraft, BOUND_MS), () => stand(F.idle[0]));
   }
 
   /** No reply in 8 s: a message held from earlier in the tour stands in for it, or he says she is quiet. */
@@ -823,6 +846,8 @@ export function createTour(host: TourHost): Tour {
     }
     switch (lens) {
       case 'G4b':
+        // With the page's microphone off the yellow button turns it on, and Skip is the text button under it.
+        if (micWanted()) return host.page?.turnOn();
         return skipRead();
       case 'G3':
       case 'G6':
@@ -847,7 +872,23 @@ export function createTour(host: TourHost): Tour {
   }
 
   function second(): void {
-    if (lens === 'G8' && phoneAt === null) feed({ t: 'down' });
+    if (phoneAt !== null) return;
+    if (lens === 'G8') feed({ t: 'down' });
+    else if (micWanted()) skipRead();
+  }
+
+  /**
+   * The page's microphone went on or off: the phone's buttons follow. While G4b waits for his reading the wait begins
+   * again, so the time the browser took to ask for the microphone is not counted against him.
+   */
+  function mic(): void {
+    if (phoneAt === null && !glasses) return;
+    const c = host.card();
+    if (lens === 'G4b' && !paused && c.k === 'reading' && c.state === 'reading') {
+      clear();
+      listenRead();
+    }
+    tell();
   }
 
   /** Skip, or End tour: the lens dark at once, the phone page back, and fidget.tour skipped. Once the tour is over, it is Done. */
@@ -934,6 +975,7 @@ export function createTour(host: TourHost): Tour {
     act,
     second,
     end,
+    mic,
     setListen(mode) {
       host.setListen(mode);
       tell();

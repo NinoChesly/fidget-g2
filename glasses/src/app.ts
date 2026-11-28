@@ -141,8 +141,9 @@ export interface AppHost {
   tryNote?: TryNote;           // the line under "Try it", where the host words it its own way
   statusNote?: StatusNote;     // the status on Fidget's card, where the host words it its own way
   voiceNote?: string;          // the line under "Teach him my voice", where the host words it its own way
-  readNote?: string;           // the tour's line while he reads for his voice, where the host words it its own way
-  mic?: { refused(): boolean; onRefused(fn: () => void): void };   // a host whose microphone can be refused (the browser): a reading then ends
+  // A host with a microphone of its own (the browser), which he turns on himself and which can be refused: a reading then
+  // ends. The tour's step for his voice offers to turn it on, and follows it going on and off.
+  mic?: { refused(): boolean; onRefused(fn: () => void): void; on(): boolean; turnOn(): void; onChange(fn: () => void): void };
   caption?: (c: Caption) => void;   // what a script plays now, where the host can show it; nowhere on the glasses' own phone page
 }
 
@@ -341,9 +342,11 @@ async function run(app: AppHost): Promise<void> {
     // G4b: twice at most, and only while no voice is kept and the microphone was not refused.
     read: () => app.mic?.refused() !== true && taught.clip() === null && taught.teach({ tries: 2, tour: true }),
     unread: () => taught.stop(),
-    ...(app.readNote === undefined ? {} : { readNote: app.readNote }),
+    // The page's own microphone, and whether a voice is taught: until one is, the page takes every voice as his.
+    ...(app.mic === undefined ? {} : { page: { micOn: app.mic.on, turnOn: app.mic.turnOn, taught: () => taught.clip() !== null } }),
   });
   tour = touring;
+  app.mic?.onChange(() => touring.mic());
 
   // A stalled page's timers catch up on anything that arrives from the glasses, after it while the two seconds before a send
   // are up (see stall.ts). The tour takes what it uses first; while a script plays, gestures come from the script alone.
