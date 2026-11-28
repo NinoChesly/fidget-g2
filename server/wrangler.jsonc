@@ -16,12 +16,21 @@
       { "name": "SESSION", "class_name": "SessionDO" },
       { "name": "METER", "class_name": "MeterDO" },
       // One per wearer, named by his secret id: his notes, their embeddings, his name and whether notes are written.
-      { "name": "MEMORY", "class_name": "MemoryDO" }
+      { "name": "MEMORY", "class_name": "MemoryDO" },
+      // Fidget's embedder: each holds a container that gives a line's print (server/embedder/); a session picks one of EMBEDDERS.
+      { "name": "EMBEDDER", "class_name": "Embedder" }
     ]
   },
+  // The embedder's container: sherpa-onnx and 3D-Speaker's ERes2Net, built from server/embedder/Dockerfile (wrangler deploy and
+  // wrangler dev build it with Docker). Each Durable Object of the class starts its own on its first line, on the basic instance
+  // (a quarter of a vCPU, 1 GiB), and lets it sleep when idle.
+  "containers": [
+    { "class_name": "Embedder", "scheduling_policy": "durable_object", "images": { "base": { "dockerfile": "./embedder/Dockerfile" } } }
+  ],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["SessionDO", "MeterDO"] },
-    { "tag": "v2", "new_sqlite_classes": ["MemoryDO"] }
+    { "tag": "v2", "new_sqlite_classes": ["MemoryDO"] },
+    { "tag": "v3", "new_sqlite_classes": ["Embedder"] }
   ],
   // Workers AI: the model that writes notes and the one that embeds them (there is no local stand-in: under wrangler dev it runs on
   // Cloudflare's network).
@@ -94,6 +103,8 @@
     // "0" turns off asking "Was that you?" about another voice's line that sounds like the wearer's taught voice and would write,
     // change, send or drop a message, or stop the listening. Only while he has taught his voice; asking about his own lines that do
     // not sound like him stays on.
-    "VOICE_RESCUE": "1"
+    "VOICE_RESCUE": "1",
+    // How many embedder containers the sessions share, each its own Durable Object, picked at random for each line.
+    "EMBEDDERS": "2"
   }
 }

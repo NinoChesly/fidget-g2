@@ -1,6 +1,8 @@
-// The voices one wearer's memory knows, in the SQLite of his memory object, beside his notes: off until he turns them on. Each voice
-// is kept as a short clip of its own sound (the speech service tells voices apart only by hearing them side by side, so the print is
-// a recording, never numbers), with its name, the person in his chats it is linked to, and when it was learned. A voice he heard but
+// The voices one wearer's memory knows, in the SQLite of his memory object, beside his notes: on until he turns them off. Each voice
+// is kept as its print (the average speaker embedding of the lines it was known by, 192 numbers, and how many seconds of sound it
+// stands for), never as a recording: only a voice heard while the embedder could not be reached keeps a short clip of its sound, for
+// the speech service to compare by ear, until it has a print. With its name, the person in his chats it is linked to, and when it
+// was learned. A voice he heard but
 // cannot name is held UNNAMED_MS at most, with the few lines it said, for him to name on the phone page; then it goes. Nothing here
 // is ever logged.
 
@@ -21,6 +23,8 @@ export interface Voice {
   name: string | null;           // null: not named yet
   about: string | null;          // the person in the chats this voice is linked to
   clip: Uint8Array;
+  print: Float32Array | null;    // the average print of its lines, length 1
+  secs: number;                  // the seconds of sound the print stands for
   at: number;                    // first heard
   named: number | null;          // when it got its name
   seen: number;                  // last heard
@@ -34,8 +38,13 @@ function bytesOf(blob: unknown): Uint8Array {
   return new Uint8Array(0);
 }
 
-function blobOf(pcm: Uint8Array): ArrayBuffer {
+function blobOf(pcm: Uint8Array | Float32Array): ArrayBuffer {
   return pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) as ArrayBuffer;
+}
+
+function printOf(blob: unknown): Float32Array | null {
+  const bytes = bytesOf(blob);
+  return bytes.length === 0 || bytes.length % 4 !== 0 ? null : new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
 }
 
 function json<T>(text: unknown, empty: T): T {
@@ -63,26 +72,41 @@ export class VoiceStore {
   constructor(private readonly sql: Sql) {
     sql.exec('CREATE TABLE IF NOT EXISTS voices (id TEXT PRIMARY KEY, name TEXT, about TEXT, clip BLOB NOT NULL, at INTEGER NOT NULL, named INTEGER, seen INTEGER NOT NULL, hints TEXT NOT NULL, lines TEXT NOT NULL)');
     sql.exec('CREATE TABLE IF NOT EXISTS facts (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    let columns = new Set<string>();
+    try {
+      columns = new Set(sql.exec('SELECT name FROM pragma_table_info(?)', 'voices').toArray().map((r) => String(r.name)));
+    } catch {
+      // a store that cannot say its columns adds each one, and one it has already refuses
+    }
+    for (const [name, type] of [['print', 'BLOB'], ['secs', 'REAL']]) {
+      if (columns.has(name)) continue;
+      try {
+        sql.exec(`ALTER TABLE voices ADD COLUMN ${name} ${type}`);
+      } catch {
+        // already there
+      }
+    }
   }
 
-  /** Whether he learns and knows voices: off until the wearer turns it on. */
+  /** Whether he learns and knows voices: on until the wearer turns it off. */
   get on(): boolean {
-    return this.sql.exec("SELECT value FROM facts WHERE key = 'prints'").toArray()[0]?.value === '1';
+    return this.sql.exec("SELECT value FROM facts WHERE key = 'prints'").toArray()[0]?.value !== '0';
   }
 
   set on(on: boolean) {
-    if (on) this.sql.exec("INSERT INTO facts (key, value) VALUES ('prints', '1') ON CONFLICT (key) DO UPDATE SET value = excluded.value");
-    else this.sql.exec("DELETE FROM facts WHERE key = 'prints'");
+    this.sql.exec("INSERT INTO facts (key, value) VALUES ('prints', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", on ? '1' : '0');
   }
 
   /** Every voice kept, newest heard first, once the unnamed ones past their time are dropped. */
   all(now: number): Voice[] {
     this.sql.exec('DELETE FROM voices WHERE name IS NULL AND at < ?', now - UNNAMED_MS);
-    return this.sql.exec('SELECT id, name, about, clip, at, named, seen, hints, lines FROM voices ORDER BY seen DESC, id DESC').toArray().map((r) => ({
+    return this.sql.exec('SELECT id, name, about, clip, print, secs, at, named, seen, hints, lines FROM voices ORDER BY seen DESC, id DESC').toArray().map((r) => ({
       id: String(r.id),
       name: typeof r.name === 'string' ? r.name : null,
       about: typeof r.about === 'string' ? r.about : null,
       clip: bytesOf(r.clip),
+      print: printOf(r.print),
+      secs: typeof r.secs === 'number' ? r.secs : 0,
       at: Number(r.at),
       named: r.named === null || r.named === undefined ? null : Number(r.named),
       seen: Number(r.seen),
@@ -104,27 +128,36 @@ export class VoiceStore {
     };
   }
 
-  /** A voice heard for the first time, held unnamed with its clip and the line it said. */
-  heard(id: string, clip: Uint8Array, line: string, at: number): void {
+  /** A voice heard for the first time, held unnamed with its clip, the line it said, and that line's print when there is one. */
+  heard(id: string, clip: Uint8Array, line: string, at: number, print: { print: Float32Array; secs: number } | null = null): void {
     const lines = JSON.stringify([{ text: line.slice(0, LINE_CHARS), at }]);
-    this.sql.exec('INSERT INTO voices (id, name, about, clip, at, named, seen, hints, lines) VALUES (?, NULL, NULL, ?, ?, NULL, ?, ?, ?)', id, blobOf(clip.subarray(Math.max(0, clip.length - CLIP_MAX_BYTES))), at, at, '{}', lines);
+    this.sql.exec(
+      'INSERT INTO voices (id, name, about, clip, print, secs, at, named, seen, hints, lines) VALUES (?, NULL, NULL, ?, ?, ?, ?, NULL, ?, ?, ?)',
+      id, blobOf(print === null ? clip.subarray(Math.max(0, clip.length - CLIP_MAX_BYTES)) : new Uint8Array(0)), print === null ? null : blobOf(print.print), print?.secs ?? 0, at, at, '{}', lines,
+    );
     const over = this.sql.exec('SELECT id FROM voices WHERE name IS NULL ORDER BY at DESC, id DESC').toArray().slice(UNNAMED_MAX);
     for (const r of over) this.sql.exec('DELETE FROM voices WHERE id = ?', r.id);
   }
 
-  /** A line said again in a voice kept: when it was heard, the line (an unnamed voice keeps its last few), and its sound added to the clip. */
-  again(id: string, line: string, at: number, sound: Uint8Array | null, now: number): void {
+  /**
+   * A line said again in a voice kept: when it was heard, the line (an unnamed voice keeps its last few), its sound added to the clip,
+   * and print: the voice's print with that line's in it, as the session made it.
+   */
+  again(id: string, line: string, at: number, sound: Uint8Array | null, now: number, print: { print: Float32Array; secs: number } | null = null): void {
     const v = this.get(id, now);
     if (v === null) return;
     const lines = v.name === null ? [...v.lines, { text: line.slice(0, LINE_CHARS), at }].slice(-LINES_KEPT) : [];
     let clip = v.clip;
-    if (sound !== null && sound.length > 0) {
+    // A voice with a print keeps no recording of itself.
+    if (print !== null || v.print !== null) clip = new Uint8Array(0);
+    else if (sound !== null && sound.length > 0) {
       const grown = new Uint8Array(v.clip.length + sound.length);
       grown.set(v.clip, 0);
       grown.set(sound, v.clip.length);
       clip = grown.subarray(Math.max(0, grown.length - CLIP_MAX_BYTES) & ~1);
     }
     this.sql.exec('UPDATE voices SET seen = ?, lines = ?, clip = ? WHERE id = ?', Math.max(v.seen, at), JSON.stringify(lines), blobOf(clip), id);
+    if (print !== null) this.sql.exec('UPDATE voices SET print = ?, secs = ? WHERE id = ?', blobOf(print.print), print.secs, id);
   }
 
   /**

@@ -18,8 +18,9 @@ import { Turn, bubble, toPerson, type Around, type Before, type TurnDeps, type T
 import { VoiceCheck, type Sounds } from './voice';
 import { keyId, type Memory } from '../memory/memory';
 import type { Heard } from '../memory/notes';
-import type { Prints } from '../memory/prints';
+import type { KeptVoice, Prints } from '../memory/prints';
 import { whoseVoice } from './prints';
+import { GROW_BAR, byPrint, joined, type Embed } from './voiceprint';
 import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
 import { Live } from '../live/live';
 import type { Place } from '../live/place';
@@ -75,8 +76,13 @@ export interface SessionDeps {
    * noted or recalled, and every prompt and event is as it is with no notes.
    */
   memory?: (id: string) => Memory;
-  /** A test seam: tells whose voice a line's sound is among the kept voices (whoseVoice when left out). */
+  /** A test seam: tells whose voice a line's sound is among the kept voices by ear (whoseVoice when left out). */
   whoseVoice?: typeof whoseVoice;
+  /**
+   * Fidget's embedder: a line's print, to tell whose voice it is by its print. Left out, or when it does not answer, a line is told
+   * by ear, by the speech service.
+   */
+  embed?: Embed;
   /** Keeps the object alive for work that outlives the socket: the last pass of notes when a session closes. */
   keepAlive?: (work: Promise<unknown>) => void;
 }
@@ -1394,27 +1400,54 @@ export class Session {
     if (memory === null || prints === null || !this.printing() || this.offRecord || this.atRest() || this.printLines >= PRINT_LINES_MAX) return null;
     this.printLines += 1;
     const sample = this.mode === 'sample';
-    const found = (this.deps.whoseVoice ?? whoseVoice)(sound, prints.clips, this.voiceCheck.wearer, {
-      fetch: this.countedFetch(), key: this.deps.sttKey,
-      set: (fn, ms) => this.timer(fn, ms), clear: (h) => this.untimer(h), refused: () => this.refused(),
+    const set = (fn: () => void, ms: number) => this.timer(fn, ms);
+    const clear = (h: unknown) => this.untimer(h);
+    // By ear: the speech service hears the line beside the kept voices' clips.
+    const byEar = (kept: KeptVoice[]) => (this.deps.whoseVoice ?? whoseVoice)(sound, kept, this.voiceCheck.wearer, {
+      fetch: this.countedFetch(), key: this.deps.sttKey, set, clear, refused: () => this.refused(),
       heard: (bytes) => { if (sample) this.heardAudio(bytes); },
     });
-    return found.then(async (id): Promise<Heard['voice'] | undefined> => {
+    type Told = { id: string | null | undefined; print?: { print: Float32Array; secs: number } | null };
+    const tell = async (): Promise<Told> => {
+      const embed = this.deps.embed;
+      if (embed === undefined) return { id: await byEar(prints.clips) };
+      const printed = prints.clips.flatMap((c) => (c.print === null ? [] : [{ id: c.id, print: c.print, secs: c.secs }]));
+      const heard = await byPrint(sound, printed, embed, set, clear);
+      if (heard.kind === 'short') return { id: undefined };
+      if (heard.kind === 'none') {
+        // The embedder did not answer: only the voices that still have a recording can be heard by ear, and a line none of them is
+        // stays someone's, since a voice kept as a print alone may be it.
+        const recorded = prints.clips.filter((c) => c.clip.length > 0);
+        const id = recorded.length === 0 ? undefined : await byEar(recorded);
+        return { id: typeof id === 'string' ? id : undefined };
+      }
+      if (heard.kind === 'voice') {
+        const kept = printed.find((k) => k.id === heard.id)!;
+        return { id: heard.id, print: heard.score >= GROW_BAR ? joined(kept.print, kept.secs, heard.print, heard.secs) : null };
+      }
+      // No voice with a print is it: a voice kept before it had a print is still heard by ear, and takes this line's print.
+      const unprinted = prints.clips.filter((c) => c.print === null);
+      const old = unprinted.length === 0 ? null : await byEar(unprinted);
+      return { id: typeof old === 'string' ? old : null, print: { print: heard.print, secs: heard.secs } };
+    };
+    return tell().then(async ({ id, print }): Promise<Heard['voice'] | undefined> => {
       const now = this.prints;
       if (this.closed || now === null || !this.printing() || this.offRecord) return undefined;
       if (id === undefined) return undefined;
       if (id === null) {
         if (sound.length < NEW_VOICE_BYTES || !memory.heardVoice) return undefined;
         const fresh = this.deps.newId();
-        this.prints = { ...now, clips: [{ id: fresh, name: null, clip: sound }, ...now.clips] };
-        await memory.heardVoice(fresh, sound, text, at).catch(() => {});
+        this.prints = { ...now, clips: [{ id: fresh, name: null, clip: print ? new Uint8Array(0) : sound, print: print?.print ?? null, secs: print?.secs ?? 0 }, ...now.clips] };
+        await memory.heardVoice(fresh, sound, text, at, print ?? null).catch(() => {});
         return { id: fresh, name: null };
       }
       const kept = now.clips.find((c) => c.id === id);
       if (kept === undefined) return undefined;
-      // The latest heard first; a named voice's clip grows from the lines it is known by.
-      this.prints = { ...now, clips: [kept, ...now.clips.filter((c) => c !== kept)] };
-      await memory.again?.(id, text, at, kept.name !== null ? sound : null).catch(() => {});
+      // The latest heard first; a named voice's clip grows from the lines it is known by, and every voice's print from the lines
+      // that are surely it.
+      const grown: KeptVoice = print ? { ...kept, clip: new Uint8Array(0), print: print.print, secs: print.secs } : kept;
+      this.prints = { ...now, clips: [grown, ...now.clips.filter((c) => c !== kept)] };
+      await memory.again?.(id, text, at, kept.name !== null ? sound : null, print ?? null).catch(() => {});
       return { id, name: kept.name };
     }, () => undefined);
   }

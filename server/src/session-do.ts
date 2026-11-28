@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { ServerEvent } from '@fidget/shared';
 import { Session } from './engine/session';
 import type { Memory } from './memory/memory';
+import { printOf, type Embed } from './engine/voiceprint';
 import { numberVar, type Env } from './env';
 import { FrameGate, RenewGrace, SoundGate, guardedCap } from './meter';
 import { PLACE_HEADER, readPlace } from './live/place';
@@ -96,6 +97,7 @@ export class SessionDO extends DurableObject<Env> {
       suggestOnArrival: env.SUGGEST_ON_ARRIVAL !== '0',
       voiceRescue: env.VOICE_RESCUE !== '0',
       memory: (id) => env.MEMORY.getByName(id) as unknown as Memory,
+      ...embedderOf(env),
       keepAlive: (work) => this.ctx.waitUntil(work),
       place: readPlace(request.headers.get(PLACE_HEADER)),   // live-answers: set by the Worker from request.cf
     });
@@ -129,4 +131,25 @@ export class SessionDO extends DurableObject<Env> {
 
     return new Response(null, { status: 101, webSocket: client });
   }
+}
+
+/**
+ * A line's print, from Fidget's embedder: a plain local one at EMBED_URL in local work, else one of the EMBEDDERS (2 by default)
+ * containers, picked at random. None (each line is then told by ear) when neither is there, or when it does not answer.
+ */
+function embedderOf(env: Env): { embed?: Embed } {
+  const url = env.EMBED_URL;
+  const pool = env.EMBEDDER;
+  if (!url && !pool) return {};
+  const many = Math.max(1, Math.min(8, numberVar(env.EMBEDDERS, 2)));
+  return {
+    embed: async (pcm) => {
+      const body = pcm.slice().buffer as ArrayBuffer;
+      const res = url
+        ? await fetch(new URL('/embed', url), { method: 'POST', body })
+        : await pool!.getByName(`embedder-${Math.floor(Math.random() * many)}`).fetch('http://embedder/embed', { method: 'POST', body });
+      if (!res.ok) return null;
+      return printOf(await res.json());
+    },
+  };
 }

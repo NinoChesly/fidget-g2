@@ -26,7 +26,7 @@ function fakeMemory(o: { on?: boolean; known?: KnownVoice[]; prints?: boolean; w
   };
   let state: Prints = {
     on: o.on ?? false, known: o.known ?? [], heard: [],
-    clips: (o.known ?? []).map((k) => ({ id: k.id, name: k.name, clip: new Uint8Array(64_000).fill(5) })),
+    clips: (o.known ?? []).map((k) => ({ id: k.id, name: k.name, clip: new Uint8Array(64_000).fill(5), print: null, secs: 0 })),
   };
   const writes = [...(o.writes ?? [])];
   const open = (): Memory => ({

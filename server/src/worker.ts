@@ -7,6 +7,7 @@ import { refuseBusy } from './busy';
 import { health } from './health';
 import { handOver } from './live/place';
 
+export { Embedder } from './embedder-do';
 export { MemoryDO } from './memory/memory-do';
 export { MeterDO } from './meter-do';
 export { SessionDO } from './session-do';

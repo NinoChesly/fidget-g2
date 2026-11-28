@@ -1,4 +1,4 @@
-// The voices one wearer's memory keeps: off until turned on, unnamed ones held a few days, named by one clear introduction or two
+// The voices one wearer's memory keeps: on until turned off, unnamed ones held a few days, named by one clear introduction or two
 // hints that agree, linked to the one person in the chats with that first name, and forgotten one by one or all at once.
 import { describe, expect, it } from 'vitest';
 import { NoteStore } from '../src/memory/store';
@@ -17,16 +17,37 @@ function stores() {
 }
 
 describe('VoiceStore', () => {
-  it('is off until the wearer turns it on, and keeps nothing a session is given while off', () => {
+  it('is on until the wearer turns it off, and gives a session nothing while off', () => {
     const { voices } = stores();
-    expect(voices.on).toBe(false);
-    voices.heard('v1', pcm(64_000), "Hi, I'm Leo.", NOW);
-    expect(printsOf(voices, NOW)).toEqual({ on: false, known: [], heard: [], clips: [] });
-    voices.on = true;
     expect(voices.on).toBe(true);
+    voices.heard('v1', pcm(64_000), "Hi, I'm Leo.", NOW);
     expect(printsOf(voices, NOW).clips.map((c) => c.id)).toEqual(['v1']);
     voices.on = false;
     expect(voices.on).toBe(false);
+    expect(printsOf(voices, NOW)).toEqual({ on: false, known: [], heard: [], clips: [] });
+    voices.on = true;
+    expect(voices.on).toBe(true);
+  });
+
+  it('keeps a voice\'s print as numbers, and the print the session grew', () => {
+    const { voices } = stores();
+    const p = Float32Array.from({ length: 192 }, (_, i) => Math.sin(i));
+    voices.heard('v1', pcm(64_000), "Hi, I'm Leo.", NOW, { print: p, secs: 3.5 });
+    expect(voices.get('v1', NOW)).toMatchObject({ secs: 3.5 });
+    // a voice with a print keeps no recording of itself
+    expect(voices.get('v1', NOW)!.clip.length).toBe(0);
+    expect([...voices.get('v1', NOW)!.print!]).toEqual([...p]);
+    const q = Float32Array.from({ length: 192 }, (_, i) => Math.cos(i));
+    voices.again('v1', 'Again.', NOW + 1, null, NOW, { print: q, secs: 6 });
+    expect([...voices.get('v1', NOW)!.print!]).toEqual([...q]);
+    expect(voices.get('v1', NOW)!.secs).toBe(6);
+    voices.again('v1', 'And again.', NOW + 2, null, NOW);
+    expect([...voices.get('v1', NOW)!.print!]).toEqual([...q]);
+    voices.heard('v2', pcm(64_000), 'No print.', NOW);
+    expect(voices.get('v2', NOW)).toMatchObject({ print: null, secs: 0 });
+    expect(voices.get('v2', NOW)!.clip.length).toBe(64_000);
+    voices.again('v2', 'Now with one.', NOW + 3, pcm(32_000), NOW, { print: p, secs: 2 });
+    expect(voices.get('v2', NOW)!.clip.length).toBe(0);
   });
 
   it('holds an unnamed voice with its line for the phone, and drops it once its days are over', () => {
