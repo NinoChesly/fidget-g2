@@ -362,7 +362,7 @@ async function run(app: AppHost): Promise<void> {
     clock,
     keeps: !scripted,
     show: (view) => phone.voice(view),
-    told: (pcm) => session?.send(pcm === null ? { t: 'clip' } : { t: 'clip', pcm }) ?? false,
+    told: (pcm) => void session?.send(pcm === null ? { t: 'clip' } : { t: 'clip', pcm }),
     send: (msg) => session?.send(msg) ?? false,
     out: (pcm) => session?.audio(pcm, 'self'),
     // The reading's card through the controller, as the tour's are; given back, the lens goes dark if the card still stands.
@@ -423,7 +423,6 @@ async function run(app: AppHost): Promise<void> {
       ctl.link(up);
     },
     clip: taught.clip,
-    forgot: taught.forgot,
     reading: taught.reading,
   });
 

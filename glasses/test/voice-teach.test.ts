@@ -4,7 +4,7 @@
 // seconds, or thirty in all: missed, and nothing kept. Forgetting empties it and tells the session.
 import { describe, expect, it } from 'vitest';
 import { CLIP_MAX_BYTES, READ_WORDS, parseClientMessage, type ClientMessage } from '@fidget/shared';
-import { DONE_MS, KEY, MISSED_MS, NOTHING_MS, OWED, READING_MS, createVoice, type VoiceView } from '../src/voice';
+import { DONE_MS, KEY, MISSED_MS, NOTHING_MS, READING_MS, createVoice, type VoiceView } from '../src/voice';
 import type { Card } from '../src/types';
 import { fakeClock } from './fake-clock';
 
@@ -18,7 +18,7 @@ function frame(voiced: boolean): Uint8Array {
   return out;
 }
 
-function rig(o: { stored?: string; keeps?: boolean; refuses?: boolean; offline?: boolean; owed?: boolean } = {}) {
+function rig(o: { stored?: string; keeps?: boolean; refuses?: boolean; offline?: boolean } = {}) {
   const clock = fakeClock(0);
   const views: VoiceView[] = [];
   const told: (string | null)[] = [];
@@ -27,13 +27,12 @@ function rig(o: { stored?: string; keeps?: boolean; refuses?: boolean; offline?:
   const lens: (Card | null)[] = [];
   const mic: boolean[] = [];
   const store = new Map<string, string>(o.stored === undefined ? [] : [[KEY, o.stored]]);
-  if (o.owed) store.set(OWED, '1');
   const voice = createVoice({
     store: {
       get: async (k) => store.get(k) ?? '',
       set: async (k, v) => { if (!o.refuses) store.set(k, v); },
     },
-    clock, keeps: o.keeps ?? true, show: (v) => views.push(v), told: (pcm) => { told.push(pcm); return !o.offline; },
+    clock, keeps: o.keeps ?? true, show: (v) => views.push(v), told: (pcm) => told.push(pcm),
     send: (m) => { if (o.offline) return false; sent.push(m); return true; },
     out: (pcm) => out.push(pcm.length),
     lens: (c) => lens.push(c),
@@ -225,46 +224,6 @@ describe('teaching his voice by reading', () => {
     expect(again.store.get(KEY)).toBe('');
     expect(again.told).toEqual([null]);
     expect(again.last()).toEqual({ state: 'none', read: 0 });
-  });
-
-  it('a forget no session could be told is owed: kept on the phone, and given once to the session that starts next', async () => {
-    const taught = rig();
-    taught.voice.teach();
-    taught.read(8, STEPS);
-    await flush();
-    const r = rig({ stored: taught.voice.clip()!, offline: true });
-    await r.voice.start();
-    expect(r.voice.forgot()).toBe(false);
-    r.voice.forget();
-    await flush();
-    expect(r.store.get(OWED)).toBe('1');
-    // Fidget is closed and opened again: the mark is read, the next session is told once, and the mark is gone.
-    const again = rig({ owed: true });
-    await again.voice.start();
-    expect(again.voice.forgot()).toBe(true);
-    expect(again.voice.forgot()).toBe(false);
-    await flush();
-    expect(again.store.get(OWED)).toBe('');
-  });
-
-  it('a forget a session took is not owed, and a voice taught again owes nothing', async () => {
-    const taught = rig();
-    taught.voice.teach();
-    taught.read(8, STEPS);
-    await flush();
-    const r = rig({ stored: taught.voice.clip()! });
-    await r.voice.start();
-    r.voice.forget();
-    await flush();
-    expect(r.voice.forgot()).toBe(false);
-    expect(r.store.get(OWED) ?? '').toBe('');
-    const owing = rig({ owed: true });
-    await owing.voice.start();
-    owing.voice.teach();
-    owing.read(8, STEPS);
-    await flush();
-    expect(owing.voice.clip()).not.toBeNull();
-    expect(owing.voice.forgot()).toBe(false);
   });
 
   it('a stored value that is no clip is none', async () => {
