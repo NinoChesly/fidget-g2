@@ -6,6 +6,50 @@ Everything here is from the bench in `bench/`, run from a laptop on a home conne
 
 The bench holds 1,120 invented scenes and 2,287 lines today, 560 scenes in each half (1,114 lines for tuning, 1,173 held back). It grew with every part below, so each part gives the size it had when it ran. The held-back half was last played on 25 November: the changes of 26 November were measured on the tuning half, the typed bench and the audio bench, and the last few of them not at all. The part "The final rounds" says which.
 
+## Who is talking, by print (28 November 2026)
+
+The voices he knows are told by print since 28 November: a speaker model turns a line's sound into 192 numbers, compared by cosine with the print of each voice he keeps. The part below this one is how they were told before, by ear.
+
+**Which model.** Four open speaker models through sherpa-onnx, on this Mac, each on 185 recordings: ten ElevenLabs stock voices (five women, five men; Jessica, Laura and Matilda, and Will, Chris and Liam sound alike), each with an introduction of 1.5 s ("Hi, I'm Leo.") and of 4 s, and 8 lines of 1 to 4 s; the bench's recordings and the `knows` script's; and seventeen more stock and designed voices that are never anyone's. Every set of four known voices out of the ten, every line of 1 s or more not part of a print (127 lines; 9,576 to 16,002 trials of a line from a voice not known, per row).
+
+| Model (print from a 4 s introduction) | Named right, at the highest score a voice not known reached | Time a line, this Mac |
+|---|---|---|
+| 3D-Speaker ERes2Net (VoxCeleb, English) | 96.9 % (women 96.8 %, men 96.9 %) | 144 ms |
+| WeSpeaker ResNet34-LM | 2.4 % | 136 ms |
+| WeSpeaker CAM++-LM | 3.9 % | 35 ms |
+| WeSpeaker ResNet152-LM | 7.1 % | 429 ms |
+
+Through sherpa-onnx the WeSpeaker models gave every pair of lines about 0.9, the same voice or not, so they tell nothing here. Normalising the scores against the stock voices (adaptive s-norm) and asking a margin over them made ERes2Net worse, so it is scored by plain cosine.
+
+**ERes2Net, as built** (the bar rises with the sound a print stands for: 0.55 under 6 s, 0.6 under 9 s, 0.62 from there; lines of 1 s or more):
+
+| First print | Named right | Women | Named as someone else | A voice not known given a name |
+|---|---|---|---|---|
+| An introduction of 4 s | 94.7 % | 97 % | 0 | 0 of 9,576 |
+| 4 s, then four lines of the same talk pooled | 93.4 % | 100 % | 0 | 0 of 9,576 |
+| An introduction of 10 s | 93.4 % | 94 % | 0 | 0 of 9,576 |
+| The bench's introductions, 2.5 s | 77.5 % | 67 % | 0 | 0 of 220 |
+| "Hi, I'm Leo." alone, 1.5 s | 39.5 % | 19 % | 0 | 0 of 9,576 |
+
+- A line of a voice not known scores 0.14 on average against a print (spread 0.12); the same voice 0.66. The closest strangers are always a lookalike: up to 0.51 against a 4 s print, and 0.60 for Jessica's 10 s print against Laura's line, which is why a longer print has a higher bar.
+- About 950 different pairs of a print and a stranger's line were scored, so "0 seen" stands for less than one in about 300 pairs at 95 %, not for never; the spread of the strangers' scores puts one past the bar at about 2 in 10,000.
+- A short introduction alone names fewer of a voice's later lines; pooling the next lines of the same talk barely helps when it starts short, since those lines then form voices of their own.
+
+**The bench, by print** (`npm run voices -w bench -- --embed <url>`, the server's own matcher, through the embedder): Leo, Mia, Jonas and Sophia each introduced once in about 2.5 s.
+
+| | By print (`2026-11-28-voices-prints`) | By ear, before (`-all-1`, `-all-2`) |
+|---|---|---|
+| Two known: named right | 5 of 8 | 4 of 8, twice |
+| Four known: named right | 11 of 16 | 7 of 16, twice |
+| Four known, prints grown by one line: named right | 10 of 12 | 4 of 12, twice |
+| Named as someone else | 0 of 36 | 0 of 72 |
+| A voice not known given a name | 0 of 63 | 1 of 126 |
+| A line's voice, through the embedder on this Mac: median, slowest in ten | 0.09 s, 0.14 s | 3.1 s, 4.3 s |
+
+Leo 11 of 11, Jonas 5 of 7, Sophia 6 of 7, Mia 4 of 11: Mia's introduction scores 0.37 to 0.58 against her own lines.
+
+**The scene of the film**, played whole on the server with the embedder in its container under Docker: Leo was named on Monday, his voice kept as a print of 7.1 seconds of sound by Wednesday, his birthday line was his, and the answer on Friday was "Monday, 14 December." with "Leo said it on Wednesday at 19:20" under it. On its own, Leo's introduction scores 0.70 against his birthday line, and the table's voice 0.15, the wearer 0.05, a lookalike of Leo 0.18.
+
 ## Who is talking (27 November 2026)
 
 Voices he knows, measured on ElevenLabs' own stock voices standing for the sample's people (each line recorded clean and alone), with the matcher as it runs on the server, live on the speech service. `npm run voices -w bench` plays it; the result files are in `bench/results/voices/`.
