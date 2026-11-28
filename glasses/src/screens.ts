@@ -1,6 +1,6 @@
 // Every card as a screen: its exact words, their brightness, and how Fidget moves on it.
 
-import type { Bubble, Does, Person, Source } from '@fidget/shared';
+import { READ_TEXT, type Bubble, type Does, type Person, type Source } from '@fidget/shared';
 import { MENU } from './types';
 import type { Card, Chat, ChatCard, ErrorKind, Level, Line, Mark, Motion, PoseName, Screen, Used } from './types';
 import { calledBy, clock, dueWhen, firstName, networkName, when } from './words';
@@ -68,6 +68,7 @@ interface Copy {
   above?: AboveCopy;   // the messages of theirs the words answer
   stamp?: Line;        // a new message's time, right under its card while the words are empty
   whole?: true;        // it comes whole with a page of its own
+  read?: number;       // the reading for his voice: the characters of the words read so far
 }
 
 /** The messages of theirs a card's words answer: the newest, the earlier ones oldest first, and how it is lit. */
@@ -466,7 +467,33 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         title: card.title, titleLevel: card.titleLevel, mark: null, words: card.words, wordsLevel: card.wordsLevel, pace: 0, hint: card.hint,
         ...(card.lead === undefined ? {} : { lead: line(card.lead, 2) }),
       };
+    case 'reading':
+      return readingCopy(card);
   }
+}
+
+// The reading for his voice: the text, dim, its words brightening as he reads them; then that it was heard, or not.
+export const READING = {
+  title: 'Read it out loud',
+  done: 'Got it. I know your voice.',
+  missed: 'I missed that. Once more?',
+  skip: 'swipe: skip',
+  stop: 'swipe: stop',
+  again: `tap: once more${DOT}swipe: close`,
+} as const;
+const OUTCOME_TITLE = 'Your voice';
+
+/** The characters of the ready text up to and with its nth word, as the words box holds it. */
+export function readChars(words: number): number {
+  return READ_TEXT.split(' ').slice(0, Math.max(0, words)).join(' ').length;
+}
+
+function readingCopy(card: Extract<Card, { k: 'reading' }>): Copy {
+  if (card.state === 'done') return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: READING.done, wordsLevel: 4, pace: 0 };
+  if (card.state === 'missed') {
+    return { title: OUTCOME_TITLE, titleLevel: 2, mark: null, words: READING.missed, wordsLevel: 4, pace: 0, hint: card.again === true ? READING.again : '' };
+  }
+  return { title: READING.title, titleLevel: 2, mark: null, words: READ_TEXT, wordsLevel: 2, pace: 0, read: readChars(card.read), hint: card.skip === true ? READING.skip : READING.stop };
 }
 
 function menuFor(at: Pick<At, 'listen' | 'record'>): Screen['menu'] {
@@ -557,6 +584,7 @@ export function screenFor(card: Card, at: At): Screen {
     ...(c.above === undefined ? {} : { above: aboveOf(c.above) }),
     ...(c.stamp === undefined ? {} : { stamp: c.stamp }),
     ...(c.whole === true ? { whole: true as const } : {}),
+    ...(c.read === undefined ? {} : { read: c.read }),
     ...(card.k === 'failed' ? { pulse: true as const } : {}),
     ...(streaming(card) ? { streaming: true as const } : {}),
     ...(card.k === 'whisper' || (card.k === 'pledge' && !card.asked) ? { quiet: true as const } : {}),
@@ -621,5 +649,10 @@ export function motionFor(card: Card): Motion | null {
     case 'tour':
       // The tour moves him itself, in its yard.
       return move('idle', [0], 430, false);
+    case 'reading':
+      // He listens while the words are read, is pleased once they all are, and lost when they were not heard.
+      if (card.state === 'done') return move('done', [1, 2], 330, false);
+      if (card.state === 'missed') return move('lost', [0, 1], 430, false);
+      return move('hears', [0, 1, 2, 1], 190, false);
   }
 }

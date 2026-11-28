@@ -1,5 +1,5 @@
 import './phone.css';
-import type { Note, Pledge } from '@fidget/shared';
+import { READ_TEXT, type Note, type Pledge } from '@fidget/shared';
 import type { MemoryView } from './memory';
 import type { Art, PoseName, TrailEntry } from './types';
 import type { VoiceView } from './voice';
@@ -113,13 +113,18 @@ const SCRIPT_PLAYS = 'A script is playing, so Fidget uses the sample inbox, what
 /** What the host gives the page for teaching his voice; note: the line under the button, where the host words it its own way. */
 export interface VoiceBlock { teach(): void; stop(): void; forget(): void; note?: string }
 const VOICE_LEAD = 'Teach Fidget your voice. He learns it better each time you speak, and never takes you for someone else. When a line that would write, send, change or drop a message does not sound like you, the draft asks: Was that you?';
-const VOICE_NOTE = 'About eight seconds of reading out loud, with your glasses on.';
-const VOICE_READ = 'The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.';
+const VOICE_NOTE = 'About eight seconds of reading out loud, with your glasses on. The text is on the lens too.';
+const VOICE_READ = READ_TEXT;
+const VOICE_READING = 'Read this out loud:';
+const VOICE_START = 'Start when you are ready.';
+const VOICE_MISSED = 'I missed that. Once more?';
+const VOICE_AGAIN = 'Try again';
 const VOICE_KEPT = 'He knows your voice.';
 const VOICE_KEPT_NOTE = 'When a line does not sound like you, the draft asks: Was that you? A tap says yes. A voice like yours can still pass.';
 const VOICE_HELD = 'A line that sounds like you but was not taken as yours lights nothing. Tap the dark lens within 15 seconds and he asks about it.';
 const VOICE_MEMORY = 'This phone would not keep it, so he forgets it when Fidget closes.';
 const VOICE_QUIET = 'I heard too little. Is he listening? Try again somewhere quiet.';
+const TEACH = 'Teach him my voice';
 // What he remembers: his notes, newest first and by day, with a way to forget one or all and to stop him writing any.
 /** What the host gives the page for the wearer's notes. */
 export interface MemoryBlock {
@@ -774,11 +779,13 @@ export function mountPhone(
 
   // Your voice, where the host can teach it: the lead and a button, his reading while he reads, or that he knows it.
   const voiceLead = el('p', { class: 'fp-lead' }, VOICE_LEAD);
-  const voiceRead = el('p', { class: 'fp-read' }, VOICE_READ);
+  // The text, a word to a span, so the words read stand out as he reads them, as they brighten on the lens.
+  const readWords = VOICE_READ.split(' ').map((word) => el('span', {}, word));
+  const voiceRead = el('p', { class: 'fp-read' }, ...readWords.flatMap((w, i) => (i === 0 ? [w] : [' ', w])));
   const voiceHeard = el('p', { class: 'fp-note', 'aria-live': 'polite' });
   const voiceHeld = el('p', { class: 'fp-note' }, VOICE_HELD);
   const voiceNote = el('p', { class: 'fp-note' }, voiceBlock?.note ?? VOICE_NOTE);
-  const teachButton = el('button', { class: 'fp-button fp-primary', type: 'button' }, 'Teach him my voice');
+  const teachButton = el('button', { class: 'fp-button fp-primary', type: 'button' }, TEACH);
   const stopButton = el('button', { class: 'fp-button', type: 'button' }, 'Stop');
   const forgetButton = el('button', { class: 'fp-button', type: 'button' }, 'Forget my voice');
   teachButton.addEventListener('click', () => voiceBlock?.teach());
@@ -792,12 +799,13 @@ export function mountPhone(
   function showVoice(view: VoiceView): void {
     const knows = view.state === 'kept' || view.state === 'memory';
     const learning = view.state === 'learning';
-    voiceLead.textContent = knows ? VOICE_KEPT : learning ? 'Read this out loud:' : VOICE_LEAD;
+    const missed = view.state === 'missed';
+    voiceLead.textContent = knows ? VOICE_KEPT : learning ? VOICE_READING : missed ? VOICE_MISSED : VOICE_LEAD;
     voiceRead.hidden = !learning;
-    voiceHeard.hidden = !learning && view.state !== 'quiet' && !knows;
-    voiceHeard.textContent = learning
-      ? view.heard === 0 ? 'Start when you are ready.' : `Listening… ${Math.min(8, Math.floor(view.heard / 1000))} of 8 seconds`
-      : view.state === 'quiet' ? VOICE_QUIET : knows ? VOICE_KEPT_NOTE : '';
+    readWords.forEach((w, i) => w.classList.toggle('fp-read-done', learning && i < view.read));
+    voiceHeard.hidden = learning ? view.read > 0 : !missed && !knows;
+    voiceHeard.textContent = learning ? VOICE_START : missed ? VOICE_QUIET : knows ? VOICE_KEPT_NOTE : '';
+    teachButton.textContent = missed ? VOICE_AGAIN : TEACH;
     teachButton.hidden = learning || knows;
     stopButton.hidden = !learning;
     forgetButton.hidden = !knows;
@@ -805,9 +813,9 @@ export function mountPhone(
     voiceNote.hidden = learning || view.state === 'kept';
     voiceHeld.hidden = !knows;
     for (const li of voiceKeeps) li.hidden = !knows;
-    if (learning || view.state === 'quiet') voiceOpen.open(true);
+    if (learning || missed) voiceOpen.open(true);
   }
-  showVoice({ state: 'none', heard: 0 });
+  showVoice({ state: 'none', read: 0 });
 
   // What Fidget hears and keeps: a row that opens to its lines.
   const keepsList = el('ul', { class: 'fp-keeps' }, hears, ...KEEPS.map((line) => el('li', {}, line)), ...(voiceBlock ? voiceKeeps : []));

@@ -69,7 +69,7 @@ describe('the tab bar', () => {
     expect(tab(root, 'Home').getAttribute('aria-selected')).toBe('false');
     page.update({ ...base, trail: [turn(later(1), 'Hi', 'Hello.')] });
     page.memory({ notes: [], on: true, name: '' });
-    page.voice({ state: 'none', heard: 0 });
+    page.voice({ state: 'none', read: 0 });
     expect(page.tab()).toBe('memory');
     expect(openPanel(root)).toEqual(['memory']);
   });

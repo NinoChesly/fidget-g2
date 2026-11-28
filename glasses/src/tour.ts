@@ -13,7 +13,7 @@ import { SPOT, TOUR_FRAMES, type YardFrame } from './yard';
 import type { Measure } from './renderer';
 
 export type PhoneStep = 'P0' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5';
-export type LensStep = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G11' | 'G12' | 'G14' | 'off';
+export type LensStep = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G4b' | 'G5' | 'G6' | 'G7' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G11' | 'G12' | 'G14' | 'off';
 export type Stored = '' | 'phone' | 'done' | 'skipped';
 /** What the phone's black card shows: the splash, a screen's sample card (never sent to the glasses), or the lens itself. */
 export type LensCard = 'splash' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'live';
@@ -96,6 +96,11 @@ export interface TourHost {
   phone(view: TourView | null): void;              // the tour's phone screens; null gives the page back
   lensCard(what: LensCard): void;
   reached?(where: LensStep | PhoneStep): void;     // a new step, on the lens or the phone, for the log
+  // G4b: the reading that teaches his voice begins, its card on the lens; false when it cannot (a voice kept already, no
+  // microphone, no session), and the step is passed over. unread: it ends with nothing kept, and the lens goes dark.
+  read?(): boolean;
+  unread?(): void;
+  readNote?: string;                               // G4b's quiet line on the phone, where the host words it its own way
 }
 
 export interface Tour {
@@ -144,6 +149,7 @@ export function createTour(host: TourHost): Tour {
   let swiped = false;            // G8: the wearer left her message for later
   let replied = false;           // G7: her reply has come
   let answered = false;          // G12: a whisper or an answer came
+  let misses = 0;                // G4b: readings not heard
   let phoneShown = '';
 
   const now = () => clock.now();
@@ -186,6 +192,8 @@ export function createTour(host: TourHost): Tour {
     switch (lens) {
       case 'G3': case 'G5': case 'G6': case 'G8': case 'G8b': case 'G9': case 'G10':
         return { screen: lens, ...choices, says: null };
+      case 'G4b':
+        return { screen: 'G4b', ...choices, says: null, ...(host.readNote === undefined ? {} : { note: host.readNote }) };
       case 'G12':
         return { screen: answered ? 'G12w' : 'G12', ...choices, says: null };
       case 'G14':
@@ -333,7 +341,15 @@ export function createTour(host: TourHost): Tour {
         box = { place: 'corner', lines: CORNER.awake[host.listen()], level: 4 };
         stand(F.woke[0]);
         at(POSE_MS, () => stand(F.woke[1]));
-        at(AWAKE_MS, () => go('G5'));
+        at(AWAKE_MS, () => go('G4b'));
+        return;
+      case 'G4b':
+        // He asks for the reading, and its card stands on the lens; with none to be had the tour goes straight on.
+        misses = 0;
+        if (host.read?.() !== true) return go('G5');
+        say(CORNER.read);
+        hearing();
+        help(CORNER.shyRead, skipRead);
         return;
       case 'G5':
       case 'G9':
@@ -427,6 +443,13 @@ export function createTour(host: TourHost): Tour {
   function keepHer(): void {
     if (host.card().k === 'incoming') host.keep();
     at(KEEP_MS, keepHer);
+  }
+
+  /** G4b ends with nothing kept: the reading stops, its card goes, and on to G5. */
+  function skipRead(): void {
+    if (lens !== 'G4b') return;
+    host.unread?.();
+    if (lens === 'G4b') go('G5');
   }
 
   /** He hears, at home: 0, 1, 2, then 1 held. */
@@ -556,6 +579,10 @@ export function createTour(host: TourHost): Tour {
       case 'G1':
         if (press === 'tap') startGlasses();
         return true;
+      case 'G4b':
+        // A swipe skips the reading; a tap does nothing here.
+        if (press === 'up' || press === 'down') skipRead();
+        return true;
       case 'G2':
         if (press === 'tap' && now() - beganAt >= HELLO.second) go('G3');
         return true;
@@ -640,6 +667,8 @@ export function createTour(host: TourHost): Tour {
     if (lens === 'off' || !glasses) return;
     if (c.k === 'error' && ON_AFTER[lens] !== undefined) return gotAway(c.kind === 'off' || c.kind === 'offline' || c.kind === 'busy' || c.kind === 'resting');
     switch (lens) {
+      case 'G4b':
+        return readStep(c);
       case 'G5':
         if (c.k === 'draft') return go('G6');
         return promptStep(c);
@@ -709,6 +738,32 @@ export function createTour(host: TourHost): Tour {
     else if (c.k === 'notfound') say(CORNER.notFound);
   }
 
+  /** G4b: each word read is heard; read to the end he is pleased, missed he says so; once the lens is given back, G5. */
+  function readStep(c: Card): void {
+    if (c.k === 'dark') return go('G5');
+    if (c.k !== 'reading') return;
+    if (c.state === 'reading') {
+      if (c.read > 0) heardAt = now();
+      if (misses > 0 && box !== null && box.lines === CORNER.readMissed && c.read === 0) {
+        // The second try has begun: he asks again, and listens.
+        say(CORNER.read);
+        hearing();
+      }
+      return;
+    }
+    if (c.state === 'done') {
+      clear();
+      say(CORNER.readGot);
+      passes(F.sent, POSE_MS, 0, F.sent[1]);
+      return;
+    }
+    // Missed: the second try begins by itself, and the step's help still runs from its start.
+    still();
+    misses++;
+    say(misses === 1 ? CORNER.readMissed : CORNER.readNever);
+    frames(F.lost, POSE_MS);
+  }
+
   /** G12: a whisper (or an answer) is the step; once it has gone, the bye. */
   function lastStep(c: Card): void {
     if (c.k === 'whisper' || (c.k === 'answer' && (c.source !== null || c.done === true))) {
@@ -760,6 +815,8 @@ export function createTour(host: TourHost): Tour {
       return;
     }
     switch (lens) {
+      case 'G4b':
+        return skipRead();
       case 'G3':
       case 'G6':
       case 'G8b':

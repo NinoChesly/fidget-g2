@@ -290,6 +290,7 @@ export function createStage(deps: {
       ...(b.chat === undefined ? {} : { chat: b.chat }),
       ...(b.above === undefined ? {} : { above: b.above }),
       ...(b.stamp === undefined ? {} : { stamp: b.stamp }),
+      ...(b.read === undefined ? {} : { read: b.read }),
       ...(b.whole === true ? { whole: true as const } : {}),
       ...(b.lead === undefined ? {} : { lead: b.lead }),
       ...(bars === undefined ? {} : { bars }),

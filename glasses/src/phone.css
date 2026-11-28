@@ -480,6 +480,24 @@ body {
   line-height: 28px;
 }
 
+/* While he reads, the words still to read are quiet, and each word read stands in ink on the yellow, as it brightens on the lens. */
+.fp-read span {
+  color: var(--quiet);
+  border-radius: 4px;
+  transition: color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.fp-read span.fp-read-done {
+  color: var(--ink);
+  background: var(--yellow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-read span {
+    transition: none;
+  }
+}
+
 [data-section='voice'] .fp-button {
   margin-top: 12px;
 }

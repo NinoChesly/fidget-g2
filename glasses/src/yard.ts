@@ -357,6 +357,8 @@ export const TOUR_FRAMES = {
   point: [s('point', 0, SPOT.point), s('point', 1, SPOT.point)],
   /** G6 and G8b (during the window) and G11: back home, facing away until he lands. */
   hopHome: [s('bound', 0, SPOT.point, away), s('bound', 1, 393, { ...away, ...low }), s('bound', 2, 441, away), s('bound', 0, 441, away), s('bound', 1, 488, { ...away, ...low }), s('bound', 2, 536, away)],
+  /** G4b: the reading was not heard. */
+  lost: [p('lost', 0), p('lost', 1)],
   /** G7: the message went. */
   sent: [p('done', 1), p('done', 2)],
   /** G12: the whisper, frames 0 then 1, once. */

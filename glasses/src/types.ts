@@ -40,6 +40,7 @@ export interface Screen {
   above?: Above;    // their message, which the words answer: a dim card above the words, in the chat cards' family
   whole?: true;     // it comes whole with a page of its own (a new message laid out as the reply look): no light-up steps, its hint from the start
   stamp?: Line;     // a line right under their card while the words are empty: a new message's time
+  read?: number;    // the reading for his voice: this many characters of the words, from their start, stand bright over the rest
 }
 
 // text: their newest message; more: the earlier ones it answers too, oldest first (one line each, the newest three at most);
@@ -110,7 +111,10 @@ export type Card =
   | { k: 'error'; kind: ErrorKind; retryIn?: number; starting?: true }
   // The tour's own card on the shared page: a prompt where the wearer's words will land, a hint alone, or the home card as
   // the tour shows it (lead: its state line). whispers: a whisper may take its place, as on a dark lens.
-  | { k: 'tour'; title: string; titleLevel: Level; words: string; wordsLevel: Level; hint: string; lead?: string; whispers?: true };
+  | { k: 'tour'; title: string; titleLevel: Level; words: string; wordsLevel: Level; hint: string; lead?: string; whispers?: true }
+  // He reads the ready text out loud so Fidget learns his voice: read, how many of its words he has read so far; done, he read it
+  // to the end; missed, it was not heard. skip: in the tour, where a swipe skips the step; again: a tap tries once more.
+  | { k: 'reading'; read: number; state: 'reading' | 'done' | 'missed'; skip?: true; again?: true };
 
 export type Input =
   | { t: 'tap' } | { t: 'double' } | { t: 'up' } | { t: 'down' }

@@ -177,7 +177,7 @@ describe('Settings as rows', () => {
     expect(row.closest('h2')).not.toBeNull();
     expect(row.getAttribute('aria-expanded')).toBe('false');
     expect(texts(voice)).toEqual(['Your voice']);
-    page.voice({ state: 'learning', heard: 0 });
+    page.voice({ state: 'learning', read: 0 });
     expect(row.getAttribute('aria-expanded')).toBe('true');
     expect(texts(voice)).toContain('Read this out loud:');
   });

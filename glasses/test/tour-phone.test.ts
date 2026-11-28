@@ -73,6 +73,7 @@ describe('the copy', () => {
       P4: { line: 'How should I listen?', quiet: 'I answer what I know, whoever asks. Only your voice can write a message.', action: 'Next' },
       P5: { line: "Put your glasses on. I'll show you the rest there.", action: 'Start on the glasses' },
       G3: { line: 'Tap your temple to wake me.', action: 'Tap for me' },
+      G4b: { line: 'Read this out loud, so I know your voice.', quiet: 'It is on your glasses too.', field: 'The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.', action: 'Skip' },
       G5: { line: 'Say it out loud.', field: "Tell Mia I'm ten minutes late.", action: 'Say it for me' },
       G6: { line: 'Tap your temple to send.', quiet: 'Only your voice writes, and only you can send.', action: 'Tap for me' },
       G8: { line: 'Mia wrote back. Answer her out loud.', action: 'Answer for me', second: 'Swipe for me' },

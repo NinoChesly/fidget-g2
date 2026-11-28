@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { LINES, NAMED, RUN_ON, THINKING, WORLD_LINES } from './lines.ts';
 import { BENCH_VOICES, PEOPLE_VOICES } from './voices-data.ts';
+import { READ_TEXT } from '../shared/src/reading.ts';
 
 /** The voice every line is spoken in, and the model that speaks it. */
 export const VOICE = { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica' };
@@ -26,7 +27,7 @@ export const KNOWS: readonly { id: string; voice: keyof typeof VOICES; say: stri
   { id: 'knows-leo-birthday', voice: 'leo', say: "Don't forget, my birthday's the fourteenth of December." },
   { id: 'knows-when', voice: 'wearer', say: "When's Leo's birthday again?" },
   // the `table` script: the wearer reading the phone page's text, to teach his voice
-  { id: 'table-wearer-read', voice: 'wearer', say: 'The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.' },
+  { id: 'table-wearer-read', voice: 'wearer', say: READ_TEXT },
 ];
 export const MODEL = 'eleven_v4';
 const SAMPLE_RATE = 16_000;

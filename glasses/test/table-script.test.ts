@@ -4,6 +4,7 @@
 // and what it needs of the app: a voice taught from a recording, a recording played untagged, a wait for a held voice.
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { READ_TEXT } from '@fidget/shared';
 import { clipOf, runScript, SCRIPTS, type ScriptHost, type Step } from '../src/script';
 import type { Card } from '../src/types';
 import { fakeClock } from './fake-clock';
@@ -12,7 +13,8 @@ describe('the script table', () => {
   const steps = SCRIPTS.table;
   it('teaches his voice from a recording of the phone page\'s own text, then plays Monday untagged, ending on Leo known and one voice held', () => {
     const page = readFileSync(new URL('../src/phone.ts', import.meta.url), 'utf8');
-    const read = /const VOICE_READ = '([^']+)'/.exec(page)![1];
+    expect(page).toContain('const VOICE_READ = READ_TEXT;');
+    const read = READ_TEXT;
     const teach = steps[0] as Extract<Step, { teach: string }>;
     expect(teach.teach).toBe('table-wearer-read');
     expect(teach.says?.words).toBe(read);
@@ -22,7 +24,7 @@ describe('the script table', () => {
     expect(steps.filter((s) => 'knows' in s || 'held' in s)).toEqual([{ knows: 'Leo' }, { held: 1 }]);
     expect(steps.some((s) => 'until' in s || 'tap' in s)).toBe(false);
     const make = readFileSync(new URL('../../bench/make-fixtures.ts', import.meta.url), 'utf8');
-    expect(make).toContain(`{ id: 'table-wearer-read', voice: 'wearer', say: '${read}' }`);
+    expect(make).toContain("{ id: 'table-wearer-read', voice: 'wearer', say: READ_TEXT }");
   });
 
   it('a teach step teaches from its recording; a speak step can be untagged; a held step waits for a voice held unnamed', async () => {

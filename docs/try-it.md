@@ -31,7 +31,7 @@ It keeps running there. In a second terminal:
 npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 ```
 
-The simulator shows the lens, and the phone page beside it. The first time, Fidget shows you around: about a minute and a half, first on the phone, then on the lens, with a button on the phone for every step, so no microphone is needed. Skip leaves it, and "Show me around again" at the foot of the phone page plays it again.
+The simulator shows the lens, and the phone page beside it. The first time, Fidget shows you around: about a minute and a half, first on the phone, then on the lens, with a button on the phone for every step, so no microphone is needed. Right after you wake him he asks you to read a short text out loud so he knows your voice, on the lens and the phone, its words lighting up as you read; Skip passes it, and so does waiting. Skip leaves it, and "Show me around again" at the foot of the phone page plays it again.
 
 ## The sample inbox
 
@@ -80,7 +80,7 @@ An answer, a message you opened from it, or a new message stays long enough to r
 
 In the simulator a click is a tap, and up and down are the two swipes; in the browser, see [In your browser](#in-your-browser). A send on the sample inbox goes nowhere.
 
-Every script, and what each plays, is in [`glasses/e2e/README.md`](../glasses/e2e/README.md#the-scripts): `tour`, `tour-phone` and `tour-idle` (the tour), `shots`, `twenty`, `voice`, `incoming`, `today`, `anything`, `voices`, `promises`, `reply`, `arrives`, `away`, `remembers`, `knows`, `table` and `gallery`.
+Every script, and what each plays, is in [`glasses/e2e/README.md`](../glasses/e2e/README.md#the-scripts): `tour`, `tour-phone` and `tour-idle` (the tour), `shots`, `twenty`, `voice`, `incoming`, `today`, `anything`, `voices`, `promises`, `reply`, `arrives`, `away`, `remembers`, `knows`, `table`, `teach` and `gallery`.
 
 To talk instead of type, the simulator passes your computer's microphone to the app. Said aloud while he listens all the time, a question he can answer comes back as a whisper, and a line about your messages as the full card. `--list-audio-input-devices` lists the microphones it can use, and `--aid <device>` picks one:
 

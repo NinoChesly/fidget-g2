@@ -27,17 +27,26 @@ if (gallery !== null && gallery !== '') {
   page.lensSlot.append(lens.el);
   wireInput(page, document, (input) => bridge.input(input));
   const status = micStatus();
+  // A browser that refuses its microphone, or has none to give, ends a reading for his voice: the tour's step skips itself.
+  let refused = false;
+  const onRefused: (() => void)[] = [];
   const mic = createMic({
     open: () => browserCapture(),
     feed: (frame) => bridge.audio(frame),
     onState: (state) => {
       page.mic(state);
       status.mic(state);
+      if (state !== 'refused' && state !== 'unsupported') return;
+      refused = true;
+      for (const fn of onRefused) fn();
     },
   });
   page.talk.addEventListener('click', () => void mic.toggle());
   addEventListener('pagehide', () => mic.stop());
-  start({ bridge: async () => bridge, url, phone: page.phone, tour: page.tour, tryNote: TRY_NOTE, statusNote: status.note, voiceNote: COPY.voiceNote, caption: (c) => page.caption(c) });
+  start({
+    bridge: async () => bridge, url, phone: page.phone, tour: page.tour, tryNote: TRY_NOTE, statusNote: status.note, voiceNote: COPY.voiceNote,
+    caption: (c) => page.caption(c), readNote: COPY.readNote, mic: { refused: () => refused, onRefused: (fn) => void onRefused.push(fn) },
+  });
   // The phone page is up once start() returns: a line from the address waits in its field, never sent by itself.
   const say = params.get('say')?.trim() ?? '';
   const field = page.phone.querySelector<HTMLInputElement>('[data-section="try"] .fp-field');

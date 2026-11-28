@@ -56,13 +56,13 @@ function cardLine(card: Card): string {
     'looking' in card && card.looking !== undefined ? ' looking' : '',
   ].join('');
   if ('leaving' in card && card.leaving === true) return `fidget:card ${card.k} leaving`;
-  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper' || card.k === 'pledge' || card.k === 'due') return `fidget:card ${card.k} ${card.state}${flags}`;
+  if (card.k === 'draft' || card.k === 'home' || card.k === 'whisper' || card.k === 'pledge' || card.k === 'due' || card.k === 'reading') return `fidget:card ${card.k} ${card.state}${flags}`;
   if (card.k === 'today') return `fidget:card today ${card.i}`;
   return `fidget:card ${card.k}${flags}`;
 }
 
 // The phone page's tab where a script's results land, for the scripts whose results are on the phone page.
-const SCRIPT_TABS: Record<string, PhoneTab> = { today: 'today', promises: 'today', voices: 'today', remembers: 'memory', knows: 'memory', table: 'memory' };
+const SCRIPT_TABS: Record<string, PhoneTab> = { today: 'today', promises: 'today', voices: 'today', remembers: 'memory', knows: 'memory', table: 'memory', teach: 'settings' };
 
 /** The scripts named in the address (?script=tour,twenty), or none. */
 function scriptNames(): string[] {
@@ -141,6 +141,8 @@ export interface AppHost {
   tryNote?: TryNote;           // the line under "Try it", where the host words it its own way
   statusNote?: StatusNote;     // the status on Fidget's card, where the host words it its own way
   voiceNote?: string;          // the line under "Teach him my voice", where the host words it its own way
+  readNote?: string;           // the tour's line while he reads for his voice, where the host words it its own way
+  mic?: { refused(): boolean; onRefused(fn: () => void): void };   // a host whose microphone can be refused (the browser): a reading then ends
   caption?: (c: Caption) => void;   // what a script plays now, where the host can show it; nowhere on the glasses' own phone page
 }
 
@@ -186,13 +188,15 @@ async function run(app: AppHost): Promise<void> {
   const glass = mirroring(await app.bridge(), live);
   let lensUp = false;
   let hearing: Hearing | null = null;
+  let reading = false;   // he reads for his voice: the microphone is on for it, held or not
+  const hear = (): void => { if (hearing !== null) ears.want({ ...hearing, ready: hearing.ready && lensUp, reading }); };
   const bridge: Bridge = {
     ...glass,
     async page(page) {
       await glass.page(page);
       if (lensUp) return;
       lensUp = true;
-      if (hearing !== null) ears.want(hearing);
+      hear();
     },
   };
 
@@ -281,7 +285,7 @@ async function run(app: AppHost): Promise<void> {
     },
     hear(h) {
       hearing = h;
-      ears.want({ ...h, ready: h.ready && lensUp });
+      hear();
     },
     store: { get: bridge.get, set: bridge.set },
     clock,
@@ -334,6 +338,10 @@ async function run(app: AppHost): Promise<void> {
     phone: (view) => (view === null ? tourPhone.hide() : tourPhone.show(view)),
     lensCard: (what) => lensCard.show(what, ctl.at().listen),
     reached: (where) => console.log(`fidget:tour ${where}`),
+    // G4b: twice at most, and only while no voice is kept and the microphone was not refused.
+    read: () => app.mic?.refused() !== true && taught.clip() === null && taught.teach({ tries: 2, tour: true }),
+    unread: () => taught.stop(),
+    ...(app.readNote === undefined ? {} : { readNote: app.readNote }),
   });
   tour = touring;
 
@@ -345,7 +353,7 @@ async function run(app: AppHost): Promise<void> {
     catchUp(clock, windowOpen, () => {
       for (const input of foreground(raw)) {
         if (scripted && SCRIPTED.has(input.t)) continue;
-        if (!touring.input(input)) ctl.input(input);
+        if (!touring.input(input) && !taught.input(input)) ctl.input(input);
       }
     });
   });
@@ -355,8 +363,20 @@ async function run(app: AppHost): Promise<void> {
     keeps: !scripted,
     show: (view) => phone.voice(view),
     told: (pcm) => void session?.send(pcm === null ? { t: 'clip' } : { t: 'clip', pcm }),
+    send: (msg) => session?.send(msg) ?? false,
+    out: (pcm) => session?.audio(pcm, 'self'),
+    // The reading's card through the controller, as the tour's are; given back, the lens goes dark if the card still stands.
+    lens(card) {
+      if (card !== null) ctl.put(card);
+      else if (ctl.card().k === 'reading') ctl.put({ k: 'dark' });
+    },
+    mic(on) {
+      reading = on;
+      hear();
+    },
   });
   voice = taught;
+  app.mic?.onRefused(() => taught.stop());   // a refused microphone ends a reading: in the tour, the step skips itself
   let remembered: MemoryView | null = null;   // what the phone page was last told of his notes and the voices he knows
   const notes = createMemory({
     store: { get: bridge.get, set: bridge.set },
@@ -394,6 +414,7 @@ async function run(app: AppHost): Promise<void> {
     onEvent(e) {
       clock.poke();
       if (e.t === 'ready') ready = true;
+      if (taught.event(e)) return;   // how far his reading has come is the reading's alone
       notes.event(e);
       if (!touring.event(e)) ctl.event(e);
     },
@@ -402,6 +423,7 @@ async function run(app: AppHost): Promise<void> {
       ctl.link(up);
     },
     clip: taught.clip,
+    reading: taught.reading,
   });
 
   // The splash on every start, then the tour as fidget.tour says; a script plays the tour from its first screen when it
@@ -424,7 +446,8 @@ async function run(app: AppHost): Promise<void> {
     async speak(id, who = 'self') {
       const res = await fetch(`/fixtures/${encodeURIComponent(id)}.wav`);
       if (!res.ok) throw new Error(`fidget:script no fixture ${id}`);
-      await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => ears.frame(frame, who === 'untagged' ? 'unknown' : who), clock);
+      // While he reads for his voice the recording is the reading's, as the microphone's frames are.
+      await speak(pcmOf(new Uint8Array(await res.arrayBuffer())), (frame) => { if (!taught.frame(frame)) ears.frame(frame, who === 'untagged' ? 'unknown' : who); }, clock);
     },
     async teach(id) {
       const res = await fetch(`/fixtures/${encodeURIComponent(id)}.wav`);
@@ -448,6 +471,7 @@ async function run(app: AppHost): Promise<void> {
     record: () => ctl.at().record,
     setRecord: ctl.setRecord,
     fresh: () => touring.start('fresh'),
+    read: () => taught.teach(),
   };
   await playScripts(names, host, clock, (line) => console.log(line), undefined, zone);
 }

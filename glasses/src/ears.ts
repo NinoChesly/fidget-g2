@@ -17,6 +17,7 @@ export interface Hearing {
   worn: boolean;
   ready: boolean;
   voices: 'all' | 'mine';   // the whole conversation, or only the wearer's voice
+  reading?: boolean;        // he reads for his voice: the microphone is on with no hold, and off the record too, as he asked
 }
 
 export const CHUNK_BYTES = 3200;     // 100 ms
@@ -108,7 +109,8 @@ export function createEars(deps: {
   }
 
   function apply(state: Hearing): void {
-    const allowed = state.front && state.worn && state.ready && !state.record;
+    const reading = state.reading === true;
+    const allowed = state.front && state.worn && state.ready && (!state.record || reading);
     const holdMode = state.listen === 'hold';
 
     if (!allowed || !holdMode || state.held) {
@@ -124,7 +126,7 @@ export function createEars(deps: {
     }
 
     last = { ...state };
-    const should = allowed && (!holdMode || state.held || cancelTail !== null);
+    const should = allowed && (reading || !holdMode || state.held || cancelTail !== null);
     if (should === on) return;
     if (!should) drop();
     switchMic(should);

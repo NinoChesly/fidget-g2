@@ -178,7 +178,11 @@ const TIME = { room: 27, slack: 6 };
 // Their message above a draft that answers it: a card of the chat look under the title, two lines at most, the words 6 px
 // under it. Their card gives way first: words that need all four rows leave it one line. The words and the lines under
 // them then end where they end on any draft (the last row of words by y 198, the line under them by y 228), clear of Fidget.
-const THEIRS = { id: 8, name: 'theirs', lines: 2, several: 3 };   // several: the most messages it shows, one line each
+const THEIRS = { id: 8, name: 'theirs', lines: 2, several: 3 };
+// The reading for his voice: the words read so far, bright, in a box laid exactly over the words box and broken where its
+// lines break, so each word read lights up in place with one text write. The lens draws a box's text over the boxes under it,
+// as the stacked lines under the words already stand over one another.
+const READ = { id: 9, name: 'read', level: 4 as Level };   // several: the most messages it shows, one line each
 // The tour's speech box: lens text in a box of the cards' family, the calmer of the two beside a bright card, on top of all.
 // gap: a line under the words that stands on the box's rows ends this far before the box's left edge.
 const SAY = { id: 12, name: 'say', border: 6, rank: 3.9, gap: 8 };
@@ -397,6 +401,20 @@ function layShared(screen: Screen, measure: Measure, clear?: Place): Text[] {
     ];
   }
   const lines = rowsOf(WORDS_LINES);
+  if (screen.read !== undefined) {
+    // Only what the words box shows can be lit: none of it before the words come on.
+    const full = screen.words.full;
+    const lit = full.slice(0, Math.min(screen.read, screen.words.text.length));
+    return [
+      title,
+      right,
+      wordsBox(shownWords(measure, screen.words.text, full, WIDE.cut, WORDS_LINES), screen.words.level),
+      { ...wordsBox(lit === '' ? '' : shownWords(measure, lit, full, WIDE.cut, WORDS_LINES), READ.level), id: READ.id, name: READ.name },
+      line(ID.under, 'under', lines, screen.under),
+      line(ID.step, 'step', lines + 1, screen.step),
+      hint,
+    ];
+  }
   return [
     title,
     right,
@@ -461,7 +479,10 @@ function lay(given: Screen, measure: Measure, look: TourLook | null, places: Rec
     });
   }
   const boxes = JSON.stringify([...texts].sort((a, b) => a.id - b.id).map(({ id, x, y, w, h, border }) => [id, x, y, w, h, border ?? null]));
-  const layout = (screen.chat === undefined && screen.above === undefined && box === null ? 'shared' : boxes) + (look === null ? '' : ' tour');
+  // The shared page keeps one layout whatever its lines say; a page with other boxes (their message, the tour's box, the reading's
+  // bright words) is a layout of its own, so going to it or from it writes a page with exactly its boxes.
+  const plain = screen.chat === undefined && screen.above === undefined && box === null && screen.read === undefined;
+  const layout = (plain ? 'shared' : boxes) + (look === null ? '' : ' tour');
   const { fidget } = screen;
   const mark = screen.title.mark;
   const yardKey = (f: YardFrame | null) => (f === null ? 'yard empty' : `yard ${f.who} ${f.frame} ${f.dim} ${f.x} ${f.feet} ${f.faces}`);

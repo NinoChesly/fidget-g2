@@ -55,6 +55,7 @@ export function openSession(deps: {
   onEvent: (e: ServerEvent) => void;
   onLink: (up: boolean) => void;
   clip?: () => string | null;   // the wearer's taught voice, as base64: every new socket is given it right after its hello
+  reading?: () => boolean;      // he reads for his voice: a new socket is told so after its hello, so his reading is never a line
 }): Session {
   let live: WebSocketLike | null = null;      // open, and the one whose events count
   let opening: WebSocketLike | null = null;   // connecting: a reconnect, or the new socket of a renew
@@ -132,6 +133,7 @@ export function openSession(deps: {
     ws.send(JSON.stringify(helloMessage(carry)));
     const clip = deps.clip?.() ?? null;
     if (clip !== null) ws.send(JSON.stringify({ t: 'clip', pcm: clip } satisfies ClientMessage));
+    if (deps.reading?.() === true) ws.send(JSON.stringify({ t: 'read', on: true } satisfies ClientMessage));
     link(true);
     missed = 0;
     ping();

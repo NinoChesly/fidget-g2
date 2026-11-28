@@ -62,7 +62,7 @@ npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 
 There a click is a tap, and up and down are the two swipes.
 
-The first time, Fidget shows you around: about a minute and a half, no microphone needed. Then, on the phone page's Home tab, type a line under "Try it" and press "Say it", or tap one of the examples under it:
+The first time, Fidget shows you around: about a minute and a half, no microphone needed. On the lens he asks once to hear you read a short text, so he knows your voice: its words light up as you read, and Skip passes it. Then, on the phone page's Home tab, type a line under "Try it" and press "Say it", or tap one of the examples under it:
 
 - `Tell Mia I'm ten minutes late.`, then `Make it twenty minutes.`, then `Go ahead.` (or tap to send, swipe to drop).
 - `Reply to Jonas.` He finds the answer in Leo's chat on Discord.

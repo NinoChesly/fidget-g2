@@ -1,7 +1,8 @@
 // What the phone says during the tour, in Fidget's voice: the onboarding design's two tables, word for word.
+import { READ_TEXT } from '@fidget/shared';
 
-// P0: the splash. P1b: a new message that comes with its reply ready, between the message he writes and the question he answers. P3b: the promise he keeps, between the whisper and how he listens. G12w: G12 once the whisper is up. watch: G2, G4, G7 and G11, where the phone shows the lens and Fidget's line and has no button.
-export type TourScreen = 'P0' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5' | 'G3' | 'G5' | 'G6' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G12' | 'G12w' | 'G14' | 'watch';
+// P0: the splash. P1b: a new message that comes with its reply ready, between the message he writes and the question he answers. P3b: the promise he keeps, between the whisper and how he listens. G4b: he reads the ready text so Fidget knows his voice, between waking him and his first line. G12w: G12 once the whisper is up. watch: G2, G4, G7 and G11, where the phone shows the lens and Fidget's line and has no button.
+export type TourScreen = 'P0' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5' | 'G3' | 'G4b' | 'G5' | 'G6' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G12' | 'G12w' | 'G14' | 'watch';
 
 // line: the screen's line. quiet: the quiet line under it. field: the sentence to say, shown in curly quotes in its soft field.
 // action: the yellow button. second: the text button under it.
@@ -15,6 +16,7 @@ export const PHONE: Record<Exclude<TourScreen, 'watch'>, { line: string; quiet?:
   P4: { line: 'How should I listen?', quiet: 'I answer what I know, whoever asks. Only your voice can write a message.', action: 'Next' },
   P5: { line: "Put your glasses on. I'll show you the rest there.", action: 'Start on the glasses' },
   G3: { line: 'Tap your temple to wake me.', action: 'Tap for me' },
+  G4b: { line: 'Read this out loud, so I know your voice.', quiet: 'It is on your glasses too.', field: READ_TEXT, action: 'Skip' },
   G5: { line: 'Say it out loud.', field: "Tell Mia I'm ten minutes late.", action: 'Say it for me' },
   G6: { line: 'Tap your temple to send.', quiet: 'Only your voice writes, and only you can send.', action: 'Tap for me' },
   G8: { line: 'Mia wrote back. Answer her out loud.', action: 'Answer for me', second: 'Swipe for me' },
@@ -81,6 +83,11 @@ export const CORNER = {
   ready: two('Ready when you are.', 'Tap your temple.'),
   shyTap: two("Shy? I'll tap for you", 'this time.'),
   awake: by(two("A tap shows who's", 'waiting. Or just talk.'), two('A tap wakes me,', 'any time, anywhere.')),
+  read: two('Read it to me,', 'so I know your voice.'),
+  readGot: two("That's you.", "Let's go on."),
+  readMissed: two('Hm, I missed that.', 'Once more?'),
+  readNever: two('Never mind.', "Let's go on."),
+  shyRead: two("Shy? Let's do it", 'another time.'),
   tell: by(two('Say it out loud.', "I'll write it for Mia."), two('Hold your temple and', 'say it out loud.')),
   shySay: two("Shy? This time I'll", 'say it for you.'),
   question: two("Oops, that's a question.", 'Now the line on top.'),

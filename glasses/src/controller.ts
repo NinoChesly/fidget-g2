@@ -468,6 +468,7 @@ export function createController(deps: ControllerDeps): Controller {
     switch (c.k) {
       case 'dark':
       case 'tour':
+      case 'reading':
         return null;
       case 'catch': {
         if (held) return null;
@@ -935,6 +936,7 @@ export function createController(deps: ControllerDeps): Controller {
       case 'source':
       case 'due':
       case 'tour':
+      case 'reading':
       case 'offrecord':
       case 'whose':
         return false;
@@ -1384,7 +1386,7 @@ export function createController(deps: ControllerDeps): Controller {
         } else if (c.k === 'catch') {
           if (said === '') dark();   // nothing was heard, so there is nothing to cross out
           else show({ k: 'gone', text: said, why: 'scratched', person: c.person, ...(c.reply === undefined ? {} : endOf({ answers: c.reply.message, more: c.reply.more, tall: c.reply.tall })) });
-        } else if (c.k !== 'dark' && c.k !== 'offrecord' && c.k !== 'tour') {
+        } else if (c.k !== 'dark' && c.k !== 'offrecord' && c.k !== 'tour' && c.k !== 'reading') {
           dark();
         }
         return;
@@ -1724,6 +1726,7 @@ export function createController(deps: ControllerDeps): Controller {
         session.send({ t: 'closed' });
         return dark();
       case 'tour':
+      case 'reading':
         return;
       case 'whose':
         return pressWhose(c, p);

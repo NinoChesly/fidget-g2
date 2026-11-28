@@ -35,30 +35,38 @@ describe('Your voice', () => {
     expect(texts(voice(root))).toEqual([
       'Teach Fidget your voice. He learns it better each time you speak, and never takes you for someone else. When a line that would write, send, change or drop a message does not sound like you, the draft asks: Was that you?',
       'Teach him my voice',
-      'About eight seconds of reading out loud, with your glasses on.',
+      'About eight seconds of reading out loud, with your glasses on. The text is on the lens too.',
     ]);
     press(root, 'Teach him my voice');
     expect(block.teach).toHaveBeenCalledTimes(1);
   });
 
-  it('while he learns: the lines to read, how far he is, and Stop', () => {
+  it('while he learns: the lines to read, each word read marked as he reads it, and Stop', () => {
     const { root, page, block } = mount();
-    page.voice({ state: 'learning', heard: 0 });
+    page.voice({ state: 'learning', read: 0 });
     expect(texts(voice(root))).toEqual([
       'Read this out loud:',
       'The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.',
       'Start when you are ready.',
       'Stop',
     ]);
-    page.voice({ state: 'learning', heard: 3_400 });
-    expect(texts(voice(root))).toContain('Listening… 3 of 8 seconds');
+    const marked = () => [...voice(root).querySelectorAll('.fp-read .fp-read-done')].map((s) => s.textContent).join(' ');
+    expect(marked()).toBe('');
+    page.voice({ state: 'learning', read: 9 });
+    expect(marked()).toBe('The north wind and the sun were arguing which');
+    expect(texts(voice(root))).not.toContain('Start when you are ready.');
+    page.voice({ state: 'learning', read: 23 });
+    expect(marked()).toBe('The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.');
+    page.voice({ state: 'kept', read: 0 });
+    expect(marked()).toBe('');
+    page.voice({ state: 'learning', read: 0 });
     press(root, 'Stop');
     expect(block.stop).toHaveBeenCalledTimes(1);
   });
 
   it('kept: he knows it, a tap says yes, a voice like his can pass, and Forget my voice', () => {
     const { root, page, block } = mount();
-    page.voice({ state: 'kept', heard: 0 });
+    page.voice({ state: 'kept', read: 0 });
     expect(texts(voice(root))).toEqual([
       'He knows your voice.',
       'When a line does not sound like you, the draft asks: Was that you? A tap says yes. A voice like yours can still pass.',
@@ -71,27 +79,33 @@ describe('Your voice', () => {
 
   it('kept for as long as Fidget runs, where the phone will not store it, says so', () => {
     const { root, page } = mount();
-    page.voice({ state: 'memory', heard: 0 });
+    page.voice({ state: 'memory', read: 0 });
     expect(texts(voice(root))).toContain('This phone would not keep it, so he forgets it when Fidget closes.');
   });
 
-  it('too little heard says what to try', () => {
-    const { root, page } = mount();
-    page.voice({ state: 'quiet', heard: 0 });
-    expect(texts(voice(root))).toContain('I heard too little. Is he listening? Try again somewhere quiet.');
-    expect(texts(voice(root))).toContain('Teach him my voice');
+  it('missed: it says so, what to try, and offers one more try', () => {
+    const { root, page, block } = mount();
+    page.voice({ state: 'missed', read: 0 });
+    expect(texts(voice(root))).toEqual([
+      'I missed that. Once more?',
+      'I heard too little. Is he listening? Try again somewhere quiet.',
+      'Try again',
+      'About eight seconds of reading out loud, with your glasses on. The text is on the lens too.',
+    ]);
+    press(root, 'Try again');
+    expect(block.teach).toHaveBeenCalledTimes(1);
   });
 
   it('what he hears and keeps says where the clip is and where a line goes, only while he knows the voice', () => {
     const { root, page } = mount();
     const before = texts(keeps(root));
-    page.voice({ state: 'kept', heard: 0 });
+    page.voice({ state: 'kept', read: 0 });
     expect(texts(keeps(root))).toEqual([
       ...before,
       "Your voice clip stays on this phone, and Fidget's server holds it in memory only, while you talk. From it he keeps a print of your voice, numbers only, until you forget your voice.",
       'Each line he hears goes once more, with your clip, to the speech service, to check it sounds like you.',
     ]);
-    page.voice({ state: 'none', heard: 0 });
+    page.voice({ state: 'none', read: 0 });
     expect(texts(keeps(root))).toEqual(before);
   });
 
@@ -108,7 +122,7 @@ describe('Your voice', () => {
   it('never names a provider or a model, never says AI, has no em dash', () => {
     const { root, page } = mount();
     const seen = new Set<string>();
-    for (const view of [{ state: 'none', heard: 0 }, { state: 'learning', heard: 0 }, { state: 'learning', heard: 5_000 }, { state: 'kept', heard: 0 }, { state: 'memory', heard: 0 }, { state: 'quiet', heard: 0 }] as VoiceView[]) {
+    for (const view of [{ state: 'none', read: 0 }, { state: 'learning', read: 0 }, { state: 'learning', read: 13 }, { state: 'kept', read: 0 }, { state: 'memory', read: 0 }, { state: 'missed', read: 0 }] as VoiceView[]) {
       page.voice(view);
       for (const t of [...texts(voice(root)), ...texts(keeps(root))]) seen.add(t);
     }

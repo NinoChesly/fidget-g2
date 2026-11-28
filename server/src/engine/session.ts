@@ -11,6 +11,7 @@ import { keyterms, openScribe, type Connect, type SttOptions } from '../stt/scri
 import { createWriter, type AnthropicLike } from '../writer/claude';
 import { readCarry, writeCarry, type Handover } from './carry';
 import { Ear } from './ear';
+import { Reading } from './reading';
 import { personFor, pledgeInMessage, type ReadMessage } from './keep';
 import { restAfter } from './stretch';
 import { Talk, type TalkLine, type Voice } from './talk';
@@ -285,6 +286,7 @@ export class Session {
   private readonly ears: Record<Voice, Ear>;
   private holdTail: unknown = null;                  // the hold just ended; its committed line is still coming
   private holdFinal = false;                         // a whole line was heard during the current hold
+  private reading: Reading | null = null;            // the wearer reads the ready text: every frame is the reading's alone
 
   // The check of whose voice a line is in, while the wearer has taught his voice: his clip and the last seconds of sound, in memory
   // only, never logged. It only ever adds a question: a line it doubts asks "Was that you?", and only his tap answers yes.
@@ -442,6 +444,11 @@ export class Session {
         this.noteCount = m.id === undefined ? 0 : Math.max(0, this.noteCount - 1);
         void this.memory?.forget(m.id).catch(() => {});
         return;
+      case 'read':
+        // A reading has a speech to text of its own; another on, or the end, closes the one before.
+        this.reading?.close();
+        this.reading = m.on ? new Reading((heard) => this.ear('self', heard), (words) => this.emit({ t: 'read', words })) : null;
+        return;
       case 'remember':
         this.remembering = m.on && this.memory !== null;
         if (!m.on) this.dropNotes();
@@ -472,7 +479,14 @@ export class Session {
 
   /** Audio from the glasses, in the voice the last `voice` named: that voice's first frame opens its speech to text, the rest stream into it. */
   onAudio(pcm: Uint8Array): void {
-    if (this.closed || !this.turnDeps || this.stopped || this.offRecord) return;
+    if (this.closed || !this.turnDeps || this.stopped) return;
+    // While he reads for his voice, the frames are the reading's alone, held or not, on the record or off: he asked for it.
+    if (this.reading !== null) {
+      this.reading.audio(pcm);
+      if (this.mode === 'sample') this.heardAudio(pcm.length);
+      return;
+    }
+    if (this.offRecord) return;
     const who = this.voice;
     if (!this.hears(who)) return;
     if (this.listen === 'hold' && !this.holding) return;
@@ -499,6 +513,8 @@ export class Session {
     this.live?.close();   // live-answers
     this.arrivals.clear();
     this.closeEars();
+    this.reading?.close();
+    this.reading = null;
     this.talk.clear();
     this.open = [];
     this.forgetBefore();
@@ -1248,8 +1264,11 @@ export class Session {
     this.holdTail = null;
   }
 
-  /** One voice's speech to text. Only the wearer's failing to open is shown as an error. */
-  private ear(who: Voice): Ear {
+  /**
+   * One voice's speech to text. Only the wearer's failing to open is shown as an error. With `reading`, the reading's: what it
+   * hears goes there, and its close ends no line.
+   */
+  private ear(who: Voice, reading?: (text: string, final: boolean) => void): Ear {
     return new Ear({
       open: (on) => openScribe(
         { ...this.deps.stt, ...(who === 'other' ? { silenceSecs: Math.max(this.deps.stt.silenceSecs, OTHER_SILENCE_SECS) } : {}), key: this.deps.sttKey, keyterms: keyterms(this.turnDeps?.names ?? []) },
@@ -1262,9 +1281,12 @@ export class Session {
       now: () => this.deps.now().getTime(),
       timer: (fn, ms) => this.timer(fn, ms),
       untimer: (h) => this.untimer(h),
-      heard: (text, final, reading) => { this.heard(text, final, who, reading).catch(() => {}); },
+      heard: (text, final, turn) => {
+        if (reading) reading(text, final);
+        else this.heard(text, final, who, turn).catch(() => {});
+      },
       failed: () => { if (who === 'self') this.emit({ t: 'error', kind: 'speech' }); },
-      closed: () => this.earClosed(who),
+      closed: () => { if (!reading) this.earClosed(who); },
       counted: () => { this.calls += 1; },             // the speech-to-text connect is an outbound call too
       resting: () => this.atRest(),
     });

@@ -564,7 +564,7 @@ describe('SCRIPTS', () => {
   });
 
   const steps = (steps: Step[]) => steps.flatMap((s) => ('step' in s ? [s.step] : []));
-  const GLASSES = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12', 'G14', 'off'];
+  const GLASSES = ['G1', 'G2', 'G3', 'G4', 'G4b', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12', 'G14', 'off'];
 
   it('tour walks the phone with its buttons, then every glasses step by gesture and typed line', () => {
     const t = SCRIPTS.tour;

@@ -8,6 +8,7 @@ export interface TourView {
   listen: 'always' | 'hold'; voices: 'all' | 'mine';     // the choices: P4 shows them, and some lines follow them
   says: [string, string] | null;                          // on a watch screen: the two lines Fidget is saying on the lens
   done?: boolean;                                         // the tour is over and the lens is dark: no glasses tag and no End tour
+  note?: string;                                          // G4b's quiet line where the host words it its own way (the browser's microphone)
 }
 export interface TourPhoneActions {
   act(): void;       // the yellow button
@@ -29,6 +30,7 @@ export function copyFor(view: TourView): TourCopy {
   if (hold) copy.line = hold;
   if (hold && view.screen === 'G12w') delete copy.quiet;   // a held question is answered in the full card: no whisper to keep or hush
   if (view.screen === 'P4') copy.quiet = view.listen === 'hold' ? P4_QUIET.hold : P4_QUIET[view.voices];
+  if (view.screen === 'G4b' && view.note !== undefined) copy.quiet = view.note;
   return copy;
 }
 

@@ -2,11 +2,10 @@
 // can be watched and filmed without anyone talking. Only the script's own input acts in this
 // mode, and only a tap written into a script ever starts a send.
 
-import type { Bubble, Person, Pledge, Source } from '@fidget/shared';
+import { READ_TEXT, READ_WORDS, type Bubble, type Person, type Pledge, type Source } from '@fidget/shared';
 import { LINES, type Line } from '../../bench/lines';
 import type { Clock } from './clock';
 import { FOR_ME } from './tour-copy';
-import { CLIP_BYTES } from './voice';
 import type { Arrive, Card, Input, TrailEntry, Used } from './types';
 
 export type Step =
@@ -26,7 +25,8 @@ export type Step =
   | { travel: { day: Weekday; time: string } }                             // the clock, the server's too, moves on to the next such day and time in the wearer's zone
   // The lens stays dark until he has learned this from the talk, or the script fails (after 45 s, or after ms): knows, a voice by
   // this name; noted, this many notes kept; held, this many voices he heard and holds unnamed.
-  | { knows: string; ms?: number } | { noted: number; ms?: number } | { held: number; ms?: number };
+  | { knows: string; ms?: number } | { noted: number; ms?: number } | { held: number; ms?: number }
+  | { read: true };                                                        // a reading for his voice begins, as from the phone's button
 
 /** A recording's words, and whose voice it is as someone watching can tell (never a name nobody said yet). */
 export interface Said { who: string; words: string }
@@ -51,6 +51,7 @@ export interface ScriptHost {
   tour?(): { lens: string; phone: string | null };   // where the tour is; only a script with a tour can wait for its steps
   press?(button: 'act' | 'second' | 'end'): void;   // a button of the tour's phone screens, pressed
   later?(ms: number): void;            // the clock moves on; only a script with a controller can
+  read?(): boolean;                    // a reading for his voice begins, as from the phone's button; only a script with the voice can
 }
 
 /** What a run of several scripts also needs: whether the server is ready, and the record. */
@@ -178,9 +179,8 @@ const knows: Step[] = [
 // his voice taught from a recording of him reading the phone page's text, then Monday at dinner from `knows`, every line untagged in
 // the one stream, as a microphone gives it. Leo's introduction and the table's line are clearly not his, so they are learned as other
 // voices: Leo by name under Voices he knows, the table's line under Who said it?. Nothing lights, and what the lines do is as ever.
-const READ_WORDS = 'The north wind and the sun were arguing which of them was stronger, when a traveller came along, wrapped in a warm cloak.';
 const table: Step[] = [
-  { teach: 'table-wearer-read', says: { who: 'You, teaching him your voice', words: READ_WORDS } }, { rest: 3000 },
+  { teach: 'table-wearer-read', says: { who: 'You, teaching him your voice', words: READ_TEXT } }, { rest: 3000 },
   { speak: 'knows-come-in', who: 'untagged', says: { who: 'You', words: "Come in, come in, dinner's almost ready." } }, { dark: 1500 },
   { speak: 'knows-leo-hi', who: 'untagged', says: { who: 'A new voice', words: "Hi, I'm Leo. It's so nice to finally meet you." } }, { dark: 1500 },
   { speak: 'knows-table-smells', who: 'untagged', says: { who: 'Another new voice', words: 'This smells amazing, what are we having?' } }, { dark: 1500 },
@@ -685,6 +685,20 @@ function whose(): Step[] {
   ];
 }
 
+/** The reading for his voice: the text with its words brightening as they are read, in the tour and from the phone; then heard, and not. */
+function teaching(): Step[] {
+  const reading = (read: number, skip = false): Card => ({ k: 'reading', read, state: 'reading', ...(skip ? { skip: true as const } : {}) });
+  return [
+    ...[0, 3, 7, 9, 13, 16, 18, 22].flatMap((read): Step[] => [{ show: reading(read, true) }, { rest: 900 }]),
+    { show: { k: 'reading', read: READ_WORDS.length, state: 'done' } }, { rest: 3000 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+    { show: reading(0) }, { rest: 2000 }, { show: reading(9) }, { rest: 2000 },
+    { show: { k: 'reading', read: 0, state: 'missed', again: true } }, { rest: 3500 },
+    { show: { k: 'reading', read: 0, state: 'missed' } }, { rest: 2500 },
+    { show: { k: 'dark' } }, { rest: 1500 },
+  ];
+}
+
 /** He remembers: an answer from a note he kept, about someone and about nobody, with when it was heard under it. */
 function remembering(): Step[] {
   const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'gallery-leo', others: 0 };
@@ -710,7 +724,7 @@ function knowing(): Step[] {
 }
 
 /** Parts of the gallery played alone (?gallery=<name>), to look at one build's cards without the rest. */
-export const GALLERY_PARTS: Record<string, () => Step[]> = { reads, whose, remembers: remembering, knows: knowing };
+export const GALLERY_PARTS: Record<string, () => Step[]> = { reads, whose, remembers: remembering, knows: knowing, teach: teaching };
 
 // The tour, from the first phone screen to the dark lens. The phone part can only be walked with the phone's buttons;
 // on the glasses `tour` does every step as a wearer would, by gesture and typed line (the last one overheard, so it is
@@ -721,9 +735,11 @@ const at = (step: string): Step => ({ step });
 const press = (button: 'act' | 'second' | 'end' = 'act'): Step => ({ phone: button });
 const READ_MS = 1800;   // a phone screen, read before its button
 const phonePart: Step[] = ['P0', 'P1', 'P1b', 'P2', 'P3', 'P3b', 'P4'].flatMap((p): Step[] => [at(p), { rest: READ_MS }, press()]);
+// G4b, the reading for his voice, needs a voice: `tour` swipes it away and `tour-phone` presses Skip; `tour-idle` lets its help skip it.
 const tourWalk: Step[] = [
   ...phonePart, at('P5'), { rest: READ_MS },
-  at('G1'), { rest: 1500 }, { tap: true }, at('G2'), at('G3'), { rest: 5000 }, { tap: true }, at('G4'), at('G5'), { rest: 2500 },
+  at('G1'), { rest: 1500 }, { tap: true }, at('G2'), at('G3'), { rest: 5000 }, { tap: true }, at('G4'), at('G4b'), { rest: 2500 }, { swipe: true },
+  at('G5'), { rest: 2500 },
   { say: "Tell Mia I'm ten minutes late." }, at('G6'), { until: 'draft' }, { rest: 2500 }, { tap: true }, { until: 'sent' }, at('G7'),
   at('G8'), { rest: 3000 }, { say: FOR_ME.G8 }, at('G8b'), { until: 'draft' }, { rest: 2000 }, { tap: true }, { until: 'sent' },
   at('G9'), { rest: 2500 }, { say: 'What did Sophia say about the venue?' }, at('G10'), { rest: 3000 }, { tap: true }, at('G11'), { rest: 3000 }, { tap: true },
@@ -731,13 +747,18 @@ const tourWalk: Step[] = [
 ];
 const tourPhone: Step[] = [
   ...phonePart, at('P5'), at('G1'), { rest: READ_MS }, press(),
-  at('G2'), at('G3'), { rest: 5000 }, press(), at('G4'), at('G5'), { rest: 2500 }, press(), at('G6'), { rest: 3000 }, press(), at('G7'),
+  at('G2'), at('G3'), { rest: 5000 }, press(), at('G4'), at('G4b'), { rest: 2500 }, press(), at('G5'), { rest: 2500 }, press(), at('G6'), { rest: 3000 }, press(), at('G7'),
   at('G8'), { rest: 3000 }, press(), at('G8b'), { rest: 3000 }, press(), at('G9'), { rest: 2500 }, press(), at('G10'), { rest: 3000 }, press(),
   at('G11'), at('G12'), { rest: 2500 }, press(), { until: 'whisper' }, at('G14'), at('off'), { rest: 1500 }, press(),
 ];
 const tourIdle: Step[] = [
   ...phonePart, at('P5'), at('G1'), { rest: READ_MS }, press(),
-  ...['G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12'].map(at), { until: 'whisper' }, at('G14'), at('off'),
+  ...['G2', 'G3', 'G4', 'G4b', 'G5', 'G6', 'G7', 'G8', 'G8b', 'G9', 'G10', 'G11', 'G12'].map(at), { until: 'whisper' }, at('G14'), at('off'),
+];
+
+// He reads the ready text from the phone's button, in the wearer's voice, and the lens says it knows his voice.
+const teach: Step[] = [
+  { read: true }, { rest: 1000 }, { speak: 'table-wearer-read', says: { who: 'You', words: READ_TEXT } }, { until: 'reading', ms: 15_000 }, { rest: 3000 },
 ];
 
 export const SCRIPTS: Record<string, Step[]> = {
@@ -764,6 +785,7 @@ export const SCRIPTS: Record<string, Step[]> = {
   remembers,
   knows,
   table,
+  teach,
   gallery: gallery(),
 };
 
@@ -798,6 +820,7 @@ function counts(k: Card['k'], c: ScriptHost, before: Card): boolean {
   if (card.k === 'home') return (card.state === 'done' || card.state === 'none') && c.settled();
   if (card.k === 'whisper' || card.k === 'pledge') return card.state === 'whole' && c.settled();
   if (card.k === 'due') return card.state === 'up' && c.settled();
+  if (card.k === 'reading') return card.state === 'done' && c.settled();   // the reading heard to the end
   return true;
 }
 
@@ -901,6 +924,8 @@ export async function runScript(steps: Step[], c: ScriptHost, clock: Clock, log:
       const notes = c.notes;
       if (notes === undefined) ok = false;
       else ok = await darkUntil(clock, c, () => notes() >= step.noted, step.ms ?? LEARNED_MS);
+    } else if ('read' in step) {
+      ok = c.read?.() ?? false;
     } else if ('rest' in step) {
       await pause(clock, step.rest);
     }
@@ -940,6 +965,8 @@ export async function playScripts(names: string[], c: ScriptsHost, clock: Clock,
 // ---- a spoken sentence
 
 /** The samples of a WAV: its data chunk, found by walking the chunks (macOS's say writes JUNK and FLLR ones); otherwise all after a 44-byte header. */
+const CLIP_BYTES = 8 * 32_000;   // a teach step's clip: eight seconds of 16 kHz 16-bit mono at most
+
 /** A recording's sound as the clip a teach step gives the session: its first eight seconds at most, as base64. */
 export function clipOf(pcm: Uint8Array): string {
   const kept = pcm.subarray(0, Math.min(pcm.length, CLIP_BYTES) & ~1);

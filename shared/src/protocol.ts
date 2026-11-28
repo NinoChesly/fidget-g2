@@ -27,6 +27,9 @@ export type ClientMessage =
   // The wearer's own voice, taught on the phone: 16 kHz 16-bit mono sound, 3 to 12 seconds, as base64, given to each session as it
   // starts and held in its memory only, for the check of whose voice a line is in. With no sound, the session forgets it.
   | { t: 'clip'; pcm?: string }
+  // He reads the ready text out loud so Fidget learns his voice (on), and has stopped (off). Meanwhile the audio frames are the
+  // reading's alone: the session's speech to text hears them, and it judges, notes and writes nothing of them, only `read`.
+  | { t: 'read'; on: boolean }
   | { t: 'mine'; id: string; yes: boolean }        // the wearer's answer to `whose`: a tap (yes), a swipe or its time running out (no)
   | { t: 'forget'; id?: string }                   // forget one note, by its id, or with none every note
   | { t: 'remember'; on: boolean }                 // whether he writes notes from the talk
@@ -138,6 +141,8 @@ export type ServerEvent =
   // the voices he knows and those he holds unnamed, after a ready of a session that keeps notes and on every change; on: whether he
   // learns and knows voices; learned: the name of a voice he just learned
   | { t: 'prints'; on: boolean; known: KnownVoice[]; heard: HeardVoice[]; learned?: string }
+  // how many of the ready text's words the reading has come to so far, from its start (see reading.ts); on every change
+  | { t: 'read'; words: number }
   | { t: 'pong' };                                 // the answer to the app's ping
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;
@@ -376,6 +381,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'remember':
       return typeof f.on === 'boolean' ? { t: 'remember', on: f.on } : null;
+    case 'read':
+      return typeof f.on === 'boolean' ? { t: 'read', on: f.on } : null;
     case 'name': {
       const name = nameOf(f.name);
       return name === null ? null : { t: 'name', name };
