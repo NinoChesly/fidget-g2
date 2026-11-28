@@ -4,7 +4,7 @@
 /** A time as said: in days at an hour, a weekday (the coming one, today counting, or next week's), later today, in minutes, or a clock hour. */
 export type Due =
   | { days: number; hour: number }
-  | { weekday: number; hour: number; next?: true }    // 1 Monday ... 7 Sunday; next: the one in next week (weeks start on Monday)
+  | { weekday: number; hour: number; next?: true }    // 1 Monday ... 7 Sunday, today counting (an hour from now once its hour has passed); next: the one in next week (weeks start on Monday)
   | { today: number }                                 // a part of today at this hour; an hour from now once it has passed
   | { inMinutes: number }
   | { clock: number };                                // an hour said with no am or pm: the next time it comes round, morning or evening
@@ -52,7 +52,9 @@ export function dueAt(due: Due, said: number, zone: string): number {
   }
   let ahead = (due.weekday - w.wd + 7) % 7;
   if (due.next) ahead = 7 - (w.wd - 1) + (due.weekday - 1);   // the day of next week
-  return at(w, ahead, due.hour, zone);
+  const t = at(w, ahead, due.hour, zone);
+  // A weekday that is today, said once its hour has passed, is a part of today that has passed: an hour from now.
+  return ahead === 0 && t <= said ? said + 60 * 60_000 : t;
 }
 
 /** Whether a due time the server gave is right to the hour: within an hour of the one worked out here. */

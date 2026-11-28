@@ -13,7 +13,7 @@ describe('when a spoken time falls', () => {
     expect(iso(dueAt({ today: 13 }, SAID, ZONE))).toBe('2026-11-25T13:05:00.000Z');                  // this afternoon, past: in an hour
     expect(iso(dueAt({ inMinutes: 60 }, SAID, ZONE))).toBe('2026-11-25T13:05:00.000Z');
     expect(iso(dueAt({ weekday: 5, hour: 9 }, SAID, ZONE))).toBe('2026-11-27T07:00:00.000Z');        // by Friday
-    expect(iso(dueAt({ weekday: 3, hour: 9 }, SAID, ZONE))).toBe('2026-11-25T07:00:00.000Z');        // a weekday that is today
+    expect(iso(dueAt({ weekday: 3, hour: 9 }, SAID, ZONE))).toBe('2026-11-25T13:05:00.000Z');        // a weekday that is today, its morning past: in an hour
     expect(iso(dueAt({ weekday: 5, hour: 9, next: true }, SAID, ZONE))).toBe('2026-12-04T07:00:00.000Z');   // next Friday
     expect(iso(dueAt({ weekday: 1, hour: 9, next: true }, SAID, ZONE))).toBe('2026-11-30T07:00:00.000Z');   // next week
     expect(iso(dueAt({ clock: 8 }, SAID, ZONE))).toBe('2026-11-25T18:00:00.000Z');                   // at 8: the evening

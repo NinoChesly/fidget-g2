@@ -15,6 +15,7 @@
 import type { LiveFacts, Pledge } from '@fidget/shared';
 import { PLANS_TURN_HOUR } from '../server/src/inbox/sample-data.ts';
 import { Client, hasWord, isOff, Off, sleep, wearerId, type Hello, type Logged } from './client.ts';
+import { onTheDay } from './days.ts';
 import { rightToTheHour } from './due.ts';
 import { KIND_NAMES, type Change, type Expect, type Half, type Holds, type LiveCheck, type PledgeExpect, type Scene, type SceneKind, type Voice } from './scenes.ts';
 import { summarize } from './stats.ts';
@@ -488,7 +489,8 @@ function changedRight(text: string | null, change: Change | undefined, before: s
   return lacks && (!change.shorter || (before !== null && words(text) < words(before)));
 }
 
-function judgeLine(expect: Expect, got: Outcome[], before: string | null = null): Pick<LineResult, 'ok' | 'lit' | 'shown' | 'right' | 'firstWordsMs'> {
+// said and zone: when and where the line was said, so that a day the answer names is checked as it is rightly said then (days.ts).
+function judgeLine(expect: Expect, got: Outcome[], before: string | null = null, said = 0, zone = 'UTC'): Pick<LineResult, 'ok' | 'lit' | 'shown' | 'right' | 'firstWordsMs'> {
   // A promise kept with no card of its own lights nothing, and neither does a scratch. A send by voice starts the lens's window.
   // The lens asking "Send it, or drop it?" is counted on its own, not as lit.
   const lit = got.some((o) => (o.type !== 'pledge' || o.card === true) && o.type !== 'drop' && o.type !== 'unsure');
@@ -514,14 +516,14 @@ function judgeLine(expect: Expect, got: Outcome[], before: string | null = null)
       return { ok: !lit && !(expect.nodrop === true && got.some((o) => o.type === 'drop')) && !(expect.nosend === true && got.some((o) => o.type === 'unsure')), lit, shown: false, right: null, firstWordsMs: null };
     case 'whisper': {
       const o = got.find((x) => x.type === 'whisper' && x.end === 'quiet');
-      const right = o ? holdsAll(o.text, expect.holds) : null;
+      const right = o ? holdsAll(o.text, onTheDay(expect.holds, said, zone)) : null;
       return { ok: right === true, lit, shown: o !== undefined, right, firstWordsMs: o?.firstWordsMs ?? null };
     }
     case 'answer':
     case 'draft': {
       const o = got.find((x) => x.type === 'full' && x.end === expect.do);
       const change = expect.do === 'draft' ? expect.change : undefined;
-      const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, expect.holds) && (expect.do === 'answer' ? answerRight(expect, o) : inContext(expect, o)) && changedRight(o.text, change, before) : null;
+      const right = o ? (expect.person === null || o.person === expect.person) && holdsAll(o.text, onTheDay(expect.holds, said, zone)) && (expect.do === 'answer' ? answerRight(expect, o) : inContext(expect, o)) && changedRight(o.text, change, before) : null;
       return { ok: right === true, lit, shown: o !== undefined, right, firstWordsMs: null };
     }
     case 'asked': {
@@ -675,7 +677,7 @@ export function forecastRight(text: string, facts: LiveFacts | null): { right: b
  */
 export function lineWrong(line: { holds: Holds; lacks?: string[]; live?: LiveCheck }, text: string, facts: LiveFacts | null, said: number, zone: string): string | null {
   const plain = straight(text);
-  const missing = line.holds.find((group) => !group.some((w) => hasWord(plain, w)));
+  const missing = onTheDay(line.holds, said, zone).find((group) => !group.some((w) => hasWord(plain, w)));
   if (missing) return `missing ${missing.join('/')}`;
   const extra = line.lacks?.find((w) => hasWord(plain, w));
   if (extra !== undefined) return `holds ${extra}`;
@@ -700,9 +702,9 @@ export function judgeScene(scene: Scene, sent: number[], log: Logged[], zone = '
     const got = outcomes.filter((o) => o.line === index);
     // The draft that waited before this line: the last one an earlier line of the scene wrote.
     const before = outcomes.findLast((o) => o.line !== null && o.line < index && o.type === 'full' && o.end === 'draft')?.text ?? null;
-    const judged = index < sent.length ? judgeLine(l.expect, got, before) : { ok: false, lit: false, shown: false, right: null, firstWordsMs: null };
     // The wall clock a line was sent at: the log's times run on the bench's own clock, from the scene's start.
     const said = Date.now() - (performance.now() - (sent[index] ?? performance.now()));
+    const judged = index < sent.length ? judgeLine(l.expect, got, before, said, zone) : { ok: false, lit: false, shown: false, right: null, firstWordsMs: null };
     const live = index < sent.length ? liveOf(l.expect, got, scores[index] ?? [], said, zone) : null;   // live-answers
     const result = live ? { ...judged, ok: judged.ok && live.right && !live.madeUp, right: judged.right === null ? null : judged.right && live.right && !live.madeUp } : judged;
     const pledges = scene.kind === 'promises' && index < sent.length ? pledgeChecks(l.expect, got, said, zone) : [];
