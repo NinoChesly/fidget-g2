@@ -1502,10 +1502,11 @@ describe('a promise', () => {
     await new Turn(owed.deps, start({ voice: 'other', around: () => around({ spokeAgoMs: 1000 }) })).final("I'll pay you back tomorrow.");
     expect(owed.events.at(-1)).toMatchObject({ t: 'pledge', pledge: { text: 'They pay you back tomorrow.', mine: false, name: null, person: null, due: '2026-11-25T09:00:00+02:00' } });
     expect(owed.writer.jobs[0]).toMatchObject({ voice: 'other' });
-    // The writer said it is the wearer's own: another voice cannot give the wearer a promise to keep. The words out are closed.
+    expect(kinds(owed.events)).toEqual(['pledging', 'words', 'pledge']);   // its words come whole, once, right before it
+    // The writer said it is the wearer's own: another voice cannot give the wearer a promise to keep. Nothing of it was out.
     const wrong = keepRig({ judge: { for_fidget: 0.1, verb: 'none', person: 'none', pledge: 0.9, same_talk: 0.9 }, writes: [write('They pay you back tomorrow.', 'none', 'none', 'them')] });
     await new Turn(wrong.deps, start({ voice: 'other', around: () => around({ spokeAgoMs: 1000 }) })).final("I'll pay you back tomorrow.");
-    expect(kinds(wrong.events)).toEqual(['pledging', 'words', 'words', 'dismiss']);
+    expect(wrong.events).toEqual([]);
   });
 
   it('the wearer telling of someone\'s promise: owed to the wearer, by that person', async () => {
