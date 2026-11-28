@@ -14,3 +14,17 @@ describe('the reading step on the wide page', () => {
     expect(css.replace(WIDE, '')).not.toMatch(/\[data-screen='G4b'\] \.tp-field/);
   });
 });
+
+const rule = (selector: string): string => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim() === selector)?.[2] ?? '';
+
+describe('the tour in the phone frame, on a window shorter than a screen of it', () => {
+  it('keeps the screen\'s buttons in view at the frame\'s foot, on the page\'s own ground, and the rest scrolls under them', () => {
+    const foot = rule('.w-tour .tp-foot');
+    expect(foot).toMatch(/position:\s*sticky;/);
+    expect(foot).toMatch(/bottom:\s*0;/);
+    expect(foot).toMatch(/background:\s*var\(--ground, #ffffff\);/);
+    // the space under the buttons moves from the page to the foot, so it is kept when the foot stands at the frame's edge
+    expect(foot).toMatch(/padding:\s*8px 0 calc\(24px \+ env\(safe-area-inset-bottom\)\);/);
+    expect(rule('.w-tour .tp-page')).toMatch(/padding-bottom:\s*0;/);
+  });
+});

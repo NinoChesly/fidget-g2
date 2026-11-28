@@ -530,3 +530,17 @@ body {
     display: none;
   }
 }
+
+/* In the phone frame a screen of the tour can be taller than the frame on a short window: its buttons stay in view at the
+   frame's foot, on the page's own ground, and the rest scrolls under them. The space under the buttons moves from the
+   page to the foot, so it is kept there too. */
+.w-tour .tp-page {
+  padding-bottom: 0;
+}
+
+.w-tour .tp-foot {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0 calc(24px + env(safe-area-inset-bottom));
+  background: var(--ground, #ffffff);
+}
