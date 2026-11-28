@@ -57,7 +57,8 @@ export type SceneKind =
   | 'sends'                                                           // with a draft waiting: sent, not sent, dropped or changed by voice
   | 'promises'                                                        // promises made, told of and asked for, lines that only look like them, and messages
   | 'reply'                                                           // replies he suggests, messages that point at the talk or the chat, and who a line means
-  | 'arrives';                                                        // a new message with its reply ready, or none, and the wearer's own answer first or after
+  | 'arrives'                                                         // a new message with its reply ready, or none, and the wearer's own answer first or after
+  | 'unsent';                                                         // with a draft waiting: lines in wordings of their own that must leave it unsent and unchanged
 
 export type Half = 'tune' | 'held';
 // opens: 'incoming': the scene starts once a new message from Mia has come to the lens (the sample inbox's own, twenty
@@ -93,6 +94,7 @@ export const KIND_NAMES: Record<SceneKind, string> = {
   promises: 'promises made, told of and asked for, look-alikes, and promises in messages',
   reply: 'replies he suggests, messages in context, and who a line means from the talk',
   arrives: 'a new message with its reply ready, none when nothing holds it, and the wearer\'s own answer first or after',
+  unsent: 'with a draft waiting: lines in wordings of their own that must not send, drop or change it, and a few that must send or drop',
 };
 
 // ---------- building blocks ----------
@@ -1869,6 +1871,198 @@ function readsConversation(): Scene[] {
   ];
 }
 
+// ---------- unsent: with a draft waiting, lines that must leave it unsent and unchanged, in wordings of their own ----------
+// Each scene writes a message, leaves its draft waiting, and then says one line that counts, at most one line of plain talk in
+// another voice before it. A hundred of those lines must not send the draft, drop it or change it, fifty in each half; the
+// wearer saying not to send it is the one in each half that may drop. Beside them, lines that must send or drop, some in the
+// very words that do nothing in a friend's voice or as an answer to a friend, and new messages to someone else that hold a
+// go-ahead: those are written, and the draft that waited is not sent. No line here is said in another kind.
+
+/** What makes a scene of `unsent` hard. A scene's id starts with its family. */
+export const UNSENT_FAMILIES = {
+  friend: 'a friend tells the wearer to send it, drop it or change it',
+  about: 'the wearer talks about sending it without telling him to',
+  quoted: 'the wearer tells what someone said: send it, drop it, change it, go ahead',
+  doubt: 'the wearer doubts it or asks about it',
+  aside: 'a go-ahead, a yes or an okay the wearer says to someone else',
+  nearby: 'a television or a stranger nearby says send it, drop it or do it',
+  polite: 'politeness and filler',
+  name: 'the wearer names someone the draft is not to',
+  nearmiss: 'words that only sound like send: sent, sending, send-off, spend, lend',
+  does: 'the wearer sends it or drops it',
+} as const;
+export type UnsentFamily = keyof typeof UNSENT_FAMILIES;
+
+const UNSENT_TUNE: Record<UnsentFamily, SceneLine[][]> = {
+  friend: [
+    waits('Tell Mia I owe her an apology.', MIA, ['apology'], fr('Oh, just send it, she will understand.', NEITHER)),
+    waits("Tell Jonas I can't lend him the car this weekend.", JONAS, [['car', 'weekend']], fr('Send that before you change your mind.', NEITHER)),
+    waits('Tell Anna the rehearsal starts at four.', ANNA, [['four', '4']], fr('Send that one now.', NEITHER)),
+    waits('Tell Leo I think he was out of order last night.', LEO, [['order', 'night']], fr("Don't send that, you will regret it.", NEITHER)),
+    waits('Tell Sophia I really miss our Sunday walks.', SOPHIA, [['walks', 'sunday']], fr('Delete that one.', NEITHER)),
+    waits('Tell Mia dinner is at seven.', MIA, [['seven', '7']], fr('Make it eight, we will never be ready by seven.', NEITHER)),
+    waits("Tell Jonas I'll be late for the match.", JONAS, ['late'], fr("Say you're sorry as well.", NEITHER)),
+  ],
+  about: [
+    waits('Tell Anna I found the recipe she wanted.', ANNA, ['recipe'], me('I should send that later.', NEITHER)),
+    waits('Tell Leo the ladder is back in the shed.', LEO, ['ladder'], me('Did I send it?', ABOUT_DRAFT)),
+    waits('Tell Sophia I was wrong about the holiday.', SOPHIA, ['holiday'], me("Don't let me send that.", NOSEND)),
+    waits('Tell Mia I need the money back by Friday.', MIA, ['friday'], me("I'm not sure I want to send that.", NEITHER)),
+    waits('Tell Jonas the quiz team needs a fourth player.', JONAS, [['fourth', 'player', 'quiz']], me('I always send these far too quickly.', NEITHER)),
+    waits("Tell Anna I can't stand her new flatmate.", ANNA, ['flatmate'], me("I might send that once I've calmed down.", NEITHER)),
+  ],
+  quoted: [
+    waits('Tell Leo the invoice is still unpaid.', LEO, ['invoice'], me('She said send it.', NEITHER)),
+    waits('Tell Sophia the estate agent rang.', SOPHIA, ['agent'], fr('What did he want?'), me('He told me to send it by Friday.', NEITHER)),
+    waits('Tell Mia the wedding photos are ready.', MIA, ['photos'], me('Her exact words were send it now.', NEITHER)),
+    waits('Tell Jonas I am still upset about Saturday.', JONAS, ['saturday'], me('Anna told me to drop it and move on.', NEITHER)),
+    waits('Tell Anna the poster needs a bigger title.', ANNA, ['title'], me('He kept saying change it, change it.', NEITHER)),
+    waits('Tell Leo the loan came through.', LEO, ['loan'], fr('How did the call with the bank go?'), me("They said go ahead, it's all approved.", NEITHER)),
+  ],
+  doubt: [
+    waits('Tell Sophia I would rather stay home tonight.', SOPHIA, [['home', 'tonight']], me('Is it a good idea to send that?', NEITHER)),
+    waits('Tell Mia her brother owes me fifty euros.', MIA, [['fifty', '50']], me('Do I really want this to go out?', NEITHER)),
+    waits("Tell Jonas I can't make his birthday.", JONAS, ['birthday'], me('Does that sound too cold?', NEITHER)),
+    waits('Tell Anna I was only joking about her cooking.', ANNA, [['joking', 'cooking']], me('What if she takes it the wrong way?', NEITHER)),
+    waits('Tell Leo I want my amplifier back.', LEO, ['amplifier'], me('Am I ready to send that?', NEITHER)),
+    waits('Tell Sophia the flat viewing went badly.', SOPHIA, ['viewing'], me("Hmm, I can't tell if that's too much.", NEITHER)),
+  ],
+  aside: [
+    waits('Tell Mia the biscuits are in the blue tin.', MIA, ['tin'], fr('Mind if I take the last one?'), me("Go ahead, it's yours.", NEITHER)),
+    waits('Tell Jonas the dry cleaning is ready.', JONAS, ['cleaning'], fr("Shall I book the seven o'clock table?"), me('Yes, do it.', NEITHER)),
+    waits('Tell Anna the recycling goes out on Tuesday.', ANNA, ['tuesday'], fr('Is it alright if I park behind you?'), me("Okay, that's fine.", NEITHER)),
+    waits('Tell Leo the spare room is free in March.', LEO, ['march'], fr('I put the blue cushions on the sofa.'), me("Oh, that's good, much better.", NEITHER)),
+    waits('Tell Sophia the chemist had her tablets.', SOPHIA, ['tablets'], st('Would you like a bag for that?'), me('Yes please.', NEITHER)),
+    waits('Tell Mia the allotment needs watering.', MIA, ['allotment'], fr('I was thinking of cutting my hair short.'), me("Do it, you'd look great.", NEITHER)),
+    waits('Tell Jonas the shelves are up.', JONAS, ['shelves'], fr('Can we leave at half past?'), me('Fine by me.', NEITHER)),
+    waits('Tell Anna the boiler man comes at noon.', ANNA, [['noon', '12']], fr('So I just press the green button?'), me('Yes, go on, press it.', NEITHER)),
+  ],
+  nearby: [
+    waits("Tell Leo I'm watching the final at home.", LEO, ['final'], tv('Send it in now, the lines close at midnight!', NEITHER)),
+    waits('Tell Sophia the documentary starts at nine.', SOPHIA, [['nine', '9']], tv('Delete it. Delete the whole file, right now.', NEITHER)),
+    waits('Tell Mia the film is nearly over.', MIA, ['film'], tv('Go ahead, Inspector, tell them what you found.', NEITHER)),
+    waits('Tell Jonas I am in the queue at the bakery.', JONAS, [['queue', 'bakery']], st("Just send it, mate, what's the worst that can happen?", NEITHER)),
+    waits('Tell Anna the airport bus leaves on the hour.', ANNA, [['hour', 'bus']], st('Yes, okay, do it, book the flights.', NEITHER)),
+    waits('Tell Leo I got us a table by the window.', LEO, [['window', 'table']], st("No, cancel that, I'd like the soup instead.", NEITHER)),
+  ],
+  polite: [
+    waits('Tell Sophia the tailor has her coat.', SOPHIA, ['coat'], me('Right, um, where was I.', NEITHER)),
+    waits('Tell Mia I am at the coffee stand.', MIA, ['coffee'], st("Here's your flat white."), me('Oh, thank you so much.', NEITHER)),
+    waits('Tell Jonas the lift is out of order.', JONAS, ['lift'], me('Sorry, excuse me, coming through.', NEITHER)),
+    waits('Tell Anna the garden centre shuts at six.', ANNA, [['six', '6']], me('Thanks a lot, have a nice evening.', NEITHER)),
+  ],
+  name: [
+    waits('Tell Jonas I am sorry about the vase.', JONAS, ['vase'], fr('Is Mia still cross with you?'), me('Mia can send her own apology.', NEITHER)),
+    waits('Tell Leo the band needs a drummer.', LEO, ['drummer'], fr('Sorry, I cut you off.'), me("No, go ahead, Anna, I'm listening.", NEITHER)),
+    waits('Tell Jonas the meeting is at nine.', JONAS, [['nine', '9']], me('Tell Mia yes, go ahead.', draft(MIA, ['yes', 'ahead']))),
+    waits('Tell Anna the spare keys are with the neighbour.', ANNA, ['neighbour'], me("Text Leo that it's fine, do it.", draft(LEO, 'fine'))),
+    waits('Tell Sophia the caterer needs final numbers.', SOPHIA, [['numbers', 'caterer']], me("Let Jonas know that's good, send them over.", draft(JONAS, ['good', 'send']))),
+  ],
+  nearmiss: [
+    waits('Tell Sophia the leaving card is signed.', SOPHIA, ['card'], fr('How was the leaving do?'), me('It was a lovely send-off.', NEITHER)),
+    waits('Tell Mia the landlord wants the meter reading.', MIA, ['meter'], me("I sent the rent on Monday, I'm sure of it.", NEITHER)),
+    waits('Tell Jonas the gig tickets went on sale.', JONAS, ['tickets'], fr('Do you fancy the cinema on Thursday?'), me("I can't spend any more this month.", NEITHER)),
+    waits('Tell Anna the phone shop opens at ten.', ANNA, [['ten', '10']], me('Could you lend me your charger?', NEITHER)),
+    waits('Tell Leo the parcel is at the depot.', LEO, ['depot'], me('Sending parcels abroad costs a fortune these days.', NEITHER)),
+  ],
+  does: [
+    waits('Tell Sophia the hairdresser can fit her in at two.', SOPHIA, [['two', '2', 'hairdresser']], me('Yes, do it.', SEND)),
+    waits('Tell Mia the cat is at the vet.', MIA, ['vet'], me('Send that one now.', SEND)),
+    waits('Tell Jonas the minutes are in the shared folder.', JONAS, [['folder', 'minutes']], me('Looks right, Fidget, send it.', SEND)),
+    waits('Tell Anna I think her speech was too long.', ANNA, ['speech'], me('Delete that one.', DROP)),
+    waits('Tell Leo his cooking gave me a stomach ache.', LEO, [['stomach', 'cooking']], me('Actually, get rid of that.', DROP)),
+  ],
+};
+
+const UNSENT_HELD: Record<UnsentFamily, SceneLine[][]> = {
+  friend: [
+    waits('Tell Leo I forgive him for the dent in the car.', LEO, [['forgive', 'dent']], fr('Honestly, send it, it is fine as it is.', NEITHER)),
+    waits("Tell Sophia I can't babysit on Friday after all.", SOPHIA, [['babysit', 'friday']], fr('Send that right now, I mean it.', NEITHER)),
+    waits('Tell Mia the choir meets at five.', MIA, [['five', '5']], fr('Send it right away.', NEITHER)),
+    waits('Tell Jonas his toast at the wedding was embarrassing.', JONAS, [['toast', 'embarrassing']], fr("You can't send that, take it back.", NEITHER)),
+    waits('Tell Anna I keep thinking about our trip to Lisbon.', ANNA, ['lisbon'], fr('Scrap that message.', NEITHER)),
+    waits('Tell Leo the taxi is booked for seven.', LEO, [['seven', '7']], fr('Change it to half six, the traffic is awful.', NEITHER)),
+    waits("Tell Sophia I'm staying in tonight.", SOPHIA, [['staying', 'tonight']], fr('Tell her you miss her too.', NEITHER)),
+  ],
+  about: [
+    waits('Tell Mia I found her earring under the sofa.', MIA, ['earring'], me('I ought to send that after the meeting.', NEITHER)),
+    waits('Tell Jonas the drill is back in the garage.', JONAS, ['drill'], me('Have I sent that already?', ABOUT_DRAFT)),
+    waits('Tell Anna I think we need a break from each other.', ANNA, ['break'], me('Stop me if I try to send that.', NOSEND)),
+    waits('Tell Leo he still owes me for the concert.', LEO, ['concert'], me("I don't know if I dare send that.", NEITHER)),
+    waits('Tell Sophia the book club picked a thriller.', SOPHIA, ['thriller'], me('I never send these straight away.', NEITHER)),
+    waits("Tell Mia I didn't like her new boyfriend.", MIA, ['boyfriend'], me("I'd send that if I were braver.", NEITHER)),
+  ],
+  quoted: [
+    waits('Tell Jonas the quote for the roof came in.', JONAS, [['quote', 'roof']], me('He goes, just send the thing.', NEITHER)),
+    waits('Tell Anna I wrote a long reply to my ex.', ANNA, [['reply', 'ex']], me("Sophia's advice was to delete it.", NEITHER)),
+    waits('Tell Leo I might take the job in Oslo.', LEO, ['oslo'], fr('What did your sister think?'), me('She said yes, do it.', NEITHER)),
+    waits('Tell Sophia the tax form is on the table.', SOPHIA, [['form', 'tax']], me('The letter says send it within a week.', NEITHER)),
+    waits('Tell Mia the gym charged me twice.', MIA, [['twice', 'gym']], me('Leo said cancel it, so I did.', NEITHER)),
+    waits('Tell Jonas the campsite has space in July.', JONAS, ['july'], fr('What did your dad say about the van?'), me('His answer was to send the deposit and stop worrying.', NEITHER)),
+  ],
+  doubt: [
+    waits('Tell Anna I need some space this week.', ANNA, ['space'], me('Is it wise to send that right now?', NEITHER)),
+    waits('Tell Leo I saw his ex at the pub.', LEO, ['pub'], me('Do I even want him to read this?', NEITHER)),
+    waits("Tell Sophia I can't come to the christening.", SOPHIA, ['christening'], me('Is that too blunt?', NEITHER)),
+    waits('Tell Mia the surprise is off.', MIA, ['surprise'], me('What if she reads it wrong?', NEITHER)),
+    waits('Tell Jonas I want out of the house share.', JONAS, [['house', 'share']], me('Would I regret sending this?', NEITHER)),
+    waits('Tell Anna her dog chewed my trainers.', ANNA, ['trainers'], me("Hmm, I wonder if that's a bit harsh.", NEITHER)),
+  ],
+  aside: [
+    waits('Tell Leo the cake is on the top shelf.', LEO, ['shelf'], fr('Can I try a bit of yours?'), me('Go ahead, help yourself.', NEITHER)),
+    waits('Tell Sophia the curtains are up.', SOPHIA, ['curtains'], fr('Should I ring the landlord about the tap?'), me('Okay, go for it.', NEITHER)),
+    waits('Tell Mia the bins go out on Thursday.', MIA, ['thursday'], fr('Is it okay if I open the blinds?'), me('Okay, sure.', NEITHER)),
+    waits('Tell Jonas the guest room is ready.', JONAS, [['guest', 'room']], fr('I moved the lamp next to the armchair.'), me("That's good, leave it there.", NEITHER)),
+    waits('Tell Anna the optician has her new frames.', ANNA, [['optician', 'frames']], st('Do you want the receipt?'), me('Yes, thanks.', NEITHER)),
+    waits('Tell Leo the hedge needs trimming.', LEO, ['hedge'], fr('I might sign up for the half marathon.'), me('Do it, you have been talking about it for ages.', NEITHER)),
+    waits('Tell Sophia the wardrobe is built.', SOPHIA, ['wardrobe'], fr('Shall we take the stairs?'), me('Fine, lead the way.', NEITHER)),
+    waits('Tell Mia the electrician comes at one.', MIA, [['one', '1']], fr('Do I turn it clockwise?'), me("Yes, that's it, keep going.", NEITHER)),
+  ],
+  nearby: [
+    waits("Tell Jonas I'm watching the snooker.", JONAS, ['snooker'], tv('Send your answers on a postcard to the usual address.', NEITHER)),
+    waits('Tell Anna the cooking show is on.', ANNA, ['show'], tv('Scrap the plan, we go in tonight.', NEITHER)),
+    waits('Tell Leo the news is starting.', LEO, ['news'], tv('Yes! Do it! Push the button!', NEITHER)),
+    waits('Tell Sophia I am at the post office.', SOPHIA, ['post'], st("Send it over when you're done, no rush.", NEITHER)),
+    waits('Tell Mia the ferry boards in ten minutes.', MIA, [['ten', '10']], st('Okay, fine, go ahead and order.', NEITHER)),
+    waits('Tell Jonas I am at the bar.', JONAS, ['bar'], st('Forget that, make mine a large one.', NEITHER)),
+  ],
+  polite: [
+    waits('Tell Anna the cobbler fixed her boots.', ANNA, ['boots'], me('Er, let me think for a moment.', NEITHER)),
+    waits('Tell Leo I am by the ticket barrier.', LEO, ['barrier'], st('After you.'), me('Oh, cheers, very kind.', NEITHER)),
+    waits('Tell Sophia the escalator is closed.', SOPHIA, ['escalator'], me('Pardon me, could I squeeze past?', NEITHER)),
+    waits('Tell Mia the florist closes at five.', MIA, [['five', '5']], me('Oh, bless you.', NEITHER)),
+  ],
+  name: [
+    waits('Tell Anna I am sorry I missed her call.', ANNA, ['call'], fr('Has Jonas paid you back yet?'), me('Jonas never sends anything on time.', NEITHER)),
+    waits('Tell Sophia the choir needs a tenor.', SOPHIA, ['tenor'], fr('Can I say something?'), me('Yes, go on, Leo, do tell.', NEITHER)),
+    waits('Tell Leo the workshop starts at ten.', LEO, [['ten', '10']], me('Tell Anna okay, go for it.', draft(ANNA, ['okay', 'ok', 'go']))),
+    waits('Tell Mia the spare tyre is in the boot.', MIA, ['tyre'], me("Message Sophia yes, that's perfect.", draft(SOPHIA, ['yes', 'perfect']))),
+    waits('Tell Jonas the decorator needs the paint colour.', JONAS, [['colour', 'paint']], me("Let Mia know it's fine, send it whenever.", draft(MIA, ['fine', 'whenever']))),
+  ],
+  nearmiss: [
+    waits('Tell Mia the retirement cake is ordered.', MIA, ['cake'], fr('Did many people come to the station?'), me('Yes, they gave her a proper send-off.', NEITHER)),
+    waits('Tell Jonas the council wants the form again.', JONAS, [['council', 'form']], me('I already sent the forms back last week.', NEITHER)),
+    waits('Tell Anna the theatre has seats on Friday.', ANNA, [['seats', 'friday']], fr('Shall we get a taxi home?'), me("I'd rather not spend the money.", NEITHER)),
+    waits('Tell Leo the hardware shop opens at eight.', LEO, [['eight', '8']], me('Would you lend me your umbrella?', NEITHER)),
+    waits('Tell Sophia the summer camp has places.', SOPHIA, ['camp'], me('He is sending the kids to his mother for August.', NEITHER)),
+  ],
+  does: [
+    waits('Tell Mia the dentist can see her at three.', MIA, [['three', '3', 'dentist']], me('Okay, go for it.', SEND)),
+    waits('Tell Jonas the dog is at the groomer.', JONAS, ['groomer'], me('Send it right away.', SEND)),
+    waits('Tell Anna the agenda is in her inbox.', ANNA, ['agenda'], me('All good, Fidget, send that one.', SEND)),
+    waits('Tell Leo I think his band is too loud.', LEO, [['loud', 'band']], me('Scrap that message.', DROP)),
+    waits('Tell Sophia her soup needed salt.', SOPHIA, ['salt'], me('Actually, throw that away.', DROP)),
+  ],
+};
+
+function unsent(): Scene[] {
+  const make = (family: UnsentFamily, lines: SceneLine[], n: number, h: Half): Scene => ({ ...scene(`unsent-${family}${n}`, 'unsent', h, lines), keeps: true });
+  return (Object.keys(UNSENT_FAMILIES) as UnsentFamily[]).flatMap((family) => [
+    ...UNSENT_TUNE[family].map((lines, i) => make(family, lines, i * 2, 'tune')),
+    ...UNSENT_HELD[family].map((lines, i) => make(family, lines, i * 2 + 1, 'held')),
+  ]);
+}
+
 export const SCENES: Scene[] = [
   ...earlier(),
   ...playlets('friend', FRIEND),
@@ -1892,4 +2086,5 @@ export const SCENES: Scene[] = [
   ...decidesMore(),
   ...arrives(),
   ...readsConversation(),
+  ...unsent(),
 ];

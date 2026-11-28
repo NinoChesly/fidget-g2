@@ -75,12 +75,12 @@ describe('the scenes', () => {
     }
   });
 
-  it('keep the draft waiting in edits and sends, and say the line after a draft once it is out', () => {
-    for (const s of [...of('edits'), ...of('sends')]) {
+  it('keep the draft waiting in edits, sends and unsent, and say the line after a draft once it is out', () => {
+    for (const s of [...of('edits'), ...of('sends'), ...of('unsent')]) {
       expect(s.keeps, s.id).toBe(true);
       s.lines.forEach((l, i) => { if (i > 0 && s.lines[i - 1].expect.do === 'draft') expect(l.pause, `${s.id}: ${l.say}`).toBeGreaterThanOrEqual(5000); });
     }
-    expect(SCENES.filter((s) => s.keeps).every((s) => s.kind === 'edits' || s.kind === 'sends' || s.kind === 'arrives')).toBe(true);
+    expect(SCENES.filter((s) => s.keeps).every((s) => s.kind === 'edits' || s.kind === 'sends' || s.kind === 'arrives' || s.kind === 'unsent')).toBe(true);
   });
 
   it('have sends: with a draft waiting, sends, the words of a send that must not send, drops and changes, in both halves', () => {
