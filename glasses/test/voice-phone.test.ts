@@ -50,7 +50,7 @@ describe('Your voice', () => {
       'Start when you are ready.',
       'Stop',
     ]);
-    const marked = () => [...voice(root).querySelectorAll('.fp-read .fp-read-done')].map((s) => s.textContent).join(' ');
+    const marked = () => [...voice(root).querySelectorAll('.fp-read .fp-read-done')].map((s) => s.textContent).join('').trim();
     expect(marked()).toBe('');
     page.voice({ state: 'learning', read: 9 });
     expect(marked()).toBe('The north wind and the sun were arguing which');

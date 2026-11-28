@@ -779,9 +779,10 @@ export function mountPhone(
 
   // Your voice, where the host can teach it: the lead and a button, his reading while he reads, or that he knows it.
   const voiceLead = el('p', { class: 'fp-lead' }, VOICE_LEAD);
-  // The text, a word to a span, so the words read stand out as he reads them, as they brighten on the lens.
-  const readWords = VOICE_READ.split(' ').map((word) => el('span', {}, word));
-  const voiceRead = el('p', { class: 'fp-read' }, ...readWords.flatMap((w, i) => (i === 0 ? [w] : [' ', w])));
+  // The text, a word to a span (with the space after it, so the words read stand out as one run), as they brighten on the lens.
+  const allWords = VOICE_READ.split(' ');
+  const readWords = allWords.map((word, i) => el('span', {}, i < allWords.length - 1 ? `${word} ` : word));
+  const voiceRead = el('p', { class: 'fp-read' }, ...readWords);
   const voiceHeard = el('p', { class: 'fp-note', 'aria-live': 'polite' });
   const voiceHeld = el('p', { class: 'fp-note' }, VOICE_HELD);
   const voiceNote = el('p', { class: 'fp-note' }, voiceBlock?.note ?? VOICE_NOTE);
