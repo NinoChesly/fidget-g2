@@ -356,7 +356,7 @@ describe('createRenderer', () => {
     const said = 'Sophia said the venue is the old boathouse by the lake, with the doors open at seven.';
     await renderer.show(screen({
       title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, right: { text: 'Slack', level: 1 },
-      words: { text: said, full: said, level: 4, pace: 22 }, under: { text: 'Sophia, on Monday.', level: 2 }, hint: 'tap: open it',
+      words: { text: said, full: said, level: 4, pace: 22 }, under: { text: 'Sophia, on Monday.', level: 2 }, hint: 'tap: the message',
       fidget: { pose: 'back', frame: 0, dim: 0 },
     }));
     r.clear();
@@ -372,7 +372,7 @@ describe('createRenderer', () => {
     const renderer = createRenderer(r.bridge, art, measure);
     await renderer.show(screen({
       title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, words: { text: 'At the gate.', full: 'At the gate.', level: 4, pace: 0 },
-      under: { text: 'Sophia, on Friday.', level: 2 }, hint: 'tap: open it',
+      under: { text: 'Sophia, on Friday.', level: 2 }, hint: 'tap: the message',
     }));
     r.clear();
     await renderer.show(screen({
@@ -700,7 +700,7 @@ describe('a turn from one card to the next', () => {
   const foundIt = (): Screen => screen({
     title: { text: '      Found it', level: 4, mark: 'bulb', markLevel: 4 }, right: { text: 'Slack', level: 1 },
     words: { text: said, full: said, level: 4, pace: 0 }, under: { text: 'Sophia, on Monday at 14:05.', level: 2 },
-    hint: 'tap: open it  ·  up: another chat', fidget: { pose: 'idea', frame: 0, dim: 0 },
+    hint: 'tap: the message  ·  up: another chat', fidget: { pose: 'idea', frame: 0, dim: 0 },
   });
   const listening = (): Screen => screen({
     title: { text: 'Listening', level: 4, mark: null, markLevel: 4 }, right: { text: '', level: 0 }, words: heard,
@@ -1141,7 +1141,7 @@ describe('a card that is leaving', () => {
   it('says tap: keep it first, and dims the rest after it, Fidget last', async () => {
     const r = recorder();
     const renderer = createRenderer(r.bridge, art, measure);
-    await renderer.show(screen({ hint: 'tap: open it' }));
+    await renderer.show(screen({ hint: 'tap: the message' }));
     r.clear();
     await renderer.show(screen({
       hint: 'tap: keep it', leaving: true, title: { text: '      Message', level: 3, mark: 'bubble', markLevel: 4 },

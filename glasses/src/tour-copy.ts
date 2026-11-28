@@ -130,7 +130,7 @@ export const PROMPT = {
   waiting: 'tap: start here',
   temple: 'tap your temple',
   home: 'Fidget',
-  homeHint: 'up: today  ·  tap: close',
+  homeHint: 'tap: close  ·  up: today',
   listening: 'Listening.',
   holding: 'Hold to talk.',
 } as const;

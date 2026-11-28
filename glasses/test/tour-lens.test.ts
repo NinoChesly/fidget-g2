@@ -44,7 +44,7 @@ describe('the lens card on the phone', () => {
     expect(sampleCard('P1', NOW, 'always')).toEqual({ k: 'draft', id: 'sample', person: { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 }, text: 'Running ten minutes late, sorry!', state: 'waiting' });
     expect(sampleCard('P2', NOW, 'always')).toMatchObject({ k: 'answer', person: { name: 'Sophia Lind', network: 'telegram' }, text: 'The old boathouse on Rantatie, doors at seven.' });
     expect(sampleCard('P3', NOW, 'always')).toEqual({ k: 'whisper', asked: 'How far away is the moon?', text: 'About 384,000 km.', state: 'whole' });
-    expect(sampleCard('P4', NOW, 'always')).toMatchObject({ k: 'tour', title: 'Fidget', lead: 'Listening.', hint: 'up: today  ·  tap: close' });
+    expect(sampleCard('P4', NOW, 'always')).toMatchObject({ k: 'tour', title: 'Fidget', lead: 'Listening.', hint: 'tap: close  ·  up: today' });
     expect(sampleCard('P4', NOW, 'hold')).toMatchObject({ lead: 'Hold to talk.' });
   });
 

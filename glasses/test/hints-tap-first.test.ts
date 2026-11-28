@@ -27,8 +27,8 @@ describe('a hint says the tap first', () => {
     ['Today, the oldest', { k: 'today', entry, i: 1, n: 3 }, AT, 'tap: close  ·  down: newer'],
     ['Today, the only one', { k: 'today', entry, i: 1, n: 1 }, AT, 'tap: close  ·  down: back'],
     ['Today, empty', { k: 'today', entry: null, i: 0, n: 0 }, AT, 'tap: close'],
-    ['an answer with a message to open', answer(0), AT, 'tap: open it'],
-    ['an answer with another chat to go to', answer(1), AT, 'tap: open it  ·  up: another chat'],
+    ['an answer with a message to open', answer(0), AT, 'tap: the message'],
+    ['an answer with another chat to go to', answer(1), AT, 'tap: the message  ·  up: another chat'],
     ['off the record', { k: 'offrecord' }, AT, 'tap: listen again'],
   ];
 

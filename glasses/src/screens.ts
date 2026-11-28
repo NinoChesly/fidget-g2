@@ -439,7 +439,7 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         ...base,
         right: net(card.person),
         under: line(said === '' ? `${name}.` : `${name}, ${said}.`, 2),
-        hint: card.person.others > 0 ? `tap: open it${DOT}up: another chat` : 'tap: open it',
+        hint: card.person.others > 0 ? `tap: the message${DOT}up: another chat` : 'tap: the message',
       };
     }
     case 'incoming':

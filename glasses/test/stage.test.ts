@@ -116,7 +116,7 @@ function stand(card: Card): Screen {
         right: { text: NET, level: 1 },
         words: { text: card.text, full: card.text, level: 4, pace: 22 },
         under: { text: card.source ? 'Ada, today at 14:05.' : '', level: 2 },
-        hint: card.source ? 'tap: open it' : '',
+        hint: card.source ? 'tap: the message' : '',
       };
     case 'source':
       return {
@@ -379,7 +379,7 @@ describe('a cut', () => {
     clock.advance(339);
     expect(shown.at(-1)?.s.hint).toBe('');
     clock.advance(1);
-    expect(shown.at(-1)?.s.hint).toBe('tap: open it');
+    expect(shown.at(-1)?.s.hint).toBe('tap: the message');
     for (const { s } of shown) expect(s.words.text).toBe('At the north gate.');
     expect(stage.settled()).toBe(true);
   });
@@ -775,7 +775,7 @@ describe('a card that is leaving', () => {
     expect(shown).toHaveLength(1);
     stage.set(answer);
     expect(shown.at(-1)?.s.fidget).toEqual({ pose: 'lost', frame: 1, dim: 0 });
-    expect(shown.at(-1)?.s.hint).toBe('tap: open it');
+    expect(shown.at(-1)?.s.hint).toBe('tap: the message');
     expect(stage.settled()).toBe(true);
   });
 
