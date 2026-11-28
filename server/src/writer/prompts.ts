@@ -287,8 +287,9 @@ const LIVE_ANSWERS = [
 ].join(' ');
 
 // A question about the wearer's own things that was read as a general one: this writer has none of them in front of it, and hands the
-// question back to be answered from the inbox, instead of saying it cannot see them.
-const HANDS_BACK = 'You do read the wearer\'s messages, keep what they promise and remember what is said around them, in other answers than this one. When what they ask is about those (whether they are missing or forgetting something, who is waiting on them, what someone wrote or told them, what they promised or planned), reply with exactly: Mine. Never say that you cannot see their messages, notifications, reminders, plans or notes.';
+// question back to be answered from the inbox, instead of saying it cannot see them. Only a question: a remark that tells him
+// something is answered here as ever, and so stays a line he may note.
+const HANDS_BACK = 'You do read the wearer\'s messages, keep what they promise and remember what is said around them, in other answers than this one. When they ask a question whose answer only those hold (whether they are missing or forgetting something, who is waiting on them, what someone wrote or told them, what they promised or planned), reply with exactly: Mine. A remark that tells you something, such as a fact about someone or a plan of their own, asks for nothing of those: answer it as any other line. Never say that you cannot see their messages, notifications, reminders, plans or notes.';
 
 const CHAT_SYSTEM = [
   'You are Fidget, the voice assistant on the wearer\'s smart glasses. They asked you a question aloud that is not about their messages. Your answer is shown on a small lens.',

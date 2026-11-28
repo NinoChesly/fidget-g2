@@ -38,6 +38,10 @@ describe('the writer of general answers', () => {
     const s = systemFor('chat');
     expect(s).toContain('reply with exactly: Mine.');
     expect(s).toContain('Never say that you cannot see');
+    // Only a question is handed back. A remark that tells him something (a fact about someone, a plan) asks for nothing the inbox
+    // holds: handed back, it was answered from the inbox and so never noted (the judges' step with Anna's new flat).
+    expect(s).toContain('When they ask a question whose answer only those hold');
+    expect(s).toContain('A remark that tells you something, such as a fact about someone or a plan of their own, asks for nothing of those: answer it as any other line.');
     expect(systemFor('whisper')).not.toContain('Mine.');
   });
 
