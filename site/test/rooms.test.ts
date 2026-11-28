@@ -41,7 +41,7 @@ describe('the film across the cut', () => {
     const frame = doc.querySelector('.white [data-film-frame]');
     expect(frame).not.toBeNull();
     expect(frame?.querySelector('.film-poster')).not.toBeNull();
-    expect(frame?.querySelector('button.film-play')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Play the film , 2:42');
+    expect(frame?.querySelector('button.film-play')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Play the film , 2:55');
     expect(read('src/main.ts')).toContain("frame?.addEventListener('click'");
   });
 

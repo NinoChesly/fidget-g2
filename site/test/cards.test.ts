@@ -35,17 +35,20 @@ describe("the site's lens cards", () => {
     expect(shown(card).title.text).toContain('Mia');
   });
 
-  it('answers from a note of two evenings ago, with when he heard it under it and no network', () => {
+  it('answers from a note of two evenings ago, with who said it and when under it and no network', () => {
     const card = last(cards.remember);
     expect(card.k).toBe('answer');
     if (card.k !== 'answer') return;
-    expect(card.text).toBe('14 December.');
+    expect(card.text).toBe('Monday, 14 December.');
+    expect(card.by).toBe('Leo');
     expect(card.source).toBeNull();
     expect(new Date(card.heard ?? 0).getTime()).toBe(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2, 19, 20).getTime());
     const s = shown(card);
     expect(s.right.text).toBe('');
-    expect(s.words.full).toBe('14 December.');
-    expect(JSON.stringify(s)).toContain('you heard it');
+    expect(s.words.full).toBe('Monday, 14 December.');
+    // He knew the voice it was said in: the line under the answer names Leo, as the film's last card does.
+    expect(JSON.stringify(s)).toContain('Leo said it');
+    expect(JSON.stringify(s)).not.toContain('you heard it');
   });
 
   it("answers where Jonas said to meet from his own Telegram message, as the sample inbox has it", () => {
