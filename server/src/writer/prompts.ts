@@ -368,7 +368,7 @@ const OTHER_VOICE = [
 // the talk. Asked by the code only where the judge is less sure the line is in the wearer's conversation.
 const TIED = [
   'Keep it only when it is tied to the talk: it answers or carries on what was said just before (the thing promised, or what it is about, was spoken of in the lines above, by the wearer or by this voice);',
-  'it is plainly about something of the wearer\'s that the talk shows; or the talk shows the wearer is the one spoken to.',
+  'it is plainly about something of the wearer\'s that the talk shows; or the talk shows the wearer is the one spoken to, as when the wearer has just greeted this voice or thanked it.',
   'A promise out of nowhere, after lines that have nothing to do with it, is said to somebody else: reply exactly Skip., however much it says "you".',
 ].join(' ');
 

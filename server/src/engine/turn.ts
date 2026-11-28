@@ -751,7 +751,7 @@ export class Turn {
     this.openReply = noul(answers.open_reply) ?? 0;
     const scores: Scores = {
       named: noul(answers.named), for_fidget: noul(answers.for_fidget), answerable: noul(answers.answerable),
-      same_talk: noul(answers.same_talk), follows: noul(answers.follows),
+      same_talk: noul(answers.same_talk), follows: noul(answers.follows), pledge: noul(answers.pledge),
     };
     // live-answers, for the bench only (SCORES): what a writer is given of the here and now. With the weather still out, that is
     // told once a writer has it (weatherIn).

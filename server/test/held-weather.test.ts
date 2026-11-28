@@ -50,7 +50,7 @@ function rig(opts: RigOptions) {
 const start = (over: Partial<TurnStart> = {}): TurnStart => ({ held: true, lens: null, ...over });
 const RAIN = 'Will it rain tomorrow?';
 const WORLD = { for_fidget: 0.1, verb: 'none' as const, person: 'none', about: 'world' as const, answerable: 0.9 };
-const SCORED = { named: 0.1, for_fidget: 0.1, answerable: 0.9, same_talk: null, follows: null };
+const SCORED = { named: 0.1, for_fidget: 0.1, answerable: 0.9, same_talk: null, follows: null, pledge: 0.1 };
 
 describe('a typed or held line while the session\'s first weather is still out', () => {
   it('its judge is asked at once, with what he knows by then: nothing waits for the weather', async () => {
@@ -146,7 +146,7 @@ describe('the scores told for a typed line (for the bench), which hold what its 
   it('a line that reaches no such writer tells them once, with no live facts', async () => {
     const r = rig({ judge: { for_fidget: 0.97, verb: 'tell', person: 's_mia' }, writes: [{ words: ["I'm ten minutes late."] }] });
     await new Turn(r.deps, start()).final("Tell Mia I'm ten minutes late.");
-    expect(r.scores).toEqual([{ named: 0.1, for_fidget: 0.97, answerable: 0.1, same_talk: null, follows: null }]);
+    expect(r.scores).toEqual([{ named: 0.1, for_fidget: 0.97, answerable: 0.1, same_talk: null, follows: null, pledge: 0.1 }]);
   });
 
   it('with the weather in when it was judged: once, with the facts the writer is given; with no place, once with none', async () => {

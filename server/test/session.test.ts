@@ -640,11 +640,11 @@ describe('a session', () => {
     const s = await sample({ ...MIA_TELL, scores: true });
     await s.session.onText(say('Tell Mia I am ten minutes late.'));
     const d1 = drafts(s.events)[0];
-    expect(s.events.filter((e) => e.t === 'judged')).toEqual([{ t: 'judged', named: 0.1, for_fidget: 0.97, answerable: 0.1, same_talk: null, follows: null }]);
+    expect(s.events.filter((e) => e.t === 'judged')).toEqual([{ t: 'judged', named: 0.1, for_fidget: 0.97, answerable: 0.1, same_talk: null, follows: null, pledge: 0.1 }]);
     const mark = s.events.length;
     s.script.judge = { for_fidget: 0.2, verb: 'tell', person: 's_leo', named: 0.3 };
     await s.session.heard('Leo, pass me that salt please.', true);
-    expect(s.events.slice(mark)).toEqual([{ t: 'judged', named: 0.3, for_fidget: 0.2, answerable: 0.1, same_talk: null, follows: null }]);
+    expect(s.events.slice(mark)).toEqual([{ t: 'judged', named: 0.3, for_fidget: 0.2, answerable: 0.1, same_talk: null, follows: null, pledge: 0.1 }]);
     await s.session.onText(send(d1.id));
     expect(kinds(s.events.slice(mark + 1))).toEqual(['sending', 'sent']);
   });

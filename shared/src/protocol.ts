@@ -126,7 +126,7 @@ export type ServerEvent =
   // the judge's scores for a line judged whole (his name, a request about messages, a question about the world, the same talk, a follow-up),
   // null when not asked; only when the server's SCORES is 1, for the bench. live: the rough place and every temperature and sky the
   // writer was given (live-answers), so the bench can check a live answer and that nothing in it was made up
-  | { t: 'judged'; named: number | null; for_fidget: number | null; answerable: number | null; same_talk: number | null; follows: number | null; live?: LiveFacts }
+  | { t: 'judged'; named: number | null; for_fidget: number | null; answerable: number | null; same_talk: number | null; follows: number | null; pledge?: number | null; live?: LiveFacts }
   // open a new session; this one is near its limits. carry: what the next session needs to follow on, opaque to the app,
   // which keeps it in memory only and gives it back once, in the hello of the session it opens in answer
   | { t: 'renew'; carry?: string }

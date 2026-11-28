@@ -847,7 +847,7 @@ describe('a question about anything', () => {
     const { deps, events } = rig({ judge: { ...worldJudge(), named: 0.4, answerable: 0.2 } });
     const scores: unknown[] = [];
     await new Turn({ ...deps, judged: (p) => scores.push(p) }, start()).final('Fidget is a funny name for an assistant.');
-    expect(scores).toEqual([{ named: 0.4, for_fidget: 0.3, answerable: 0.2, same_talk: null, follows: null }]);
+    expect(scores).toEqual([{ named: 0.4, for_fidget: 0.3, answerable: 0.2, same_talk: null, follows: null, pledge: 0.1 }]);
     expect(events).toEqual([]);
   });
 

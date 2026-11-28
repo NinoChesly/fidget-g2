@@ -724,6 +724,8 @@ describe('a promise in another voice: the writer says whether it was said to the
     expect(u).toContain(RULE);
     for (const part of [
       TIE, 'it answers or carries on what was said just before', 'something of the wearer\'s that the talk shows', 'the talk shows the wearer is the one spoken to',
+      // A greeting shows it too: after the wearer's "Good morning!" its writer kept a friend's promise in only half its tries.
+      'as when the wearer has just greeted this voice or thanked it.',
       'A promise out of nowhere', 'however much it says "you"', 'reply exactly Skip.',
     ]) expect(u).toContain(part);
     expect(userFor({ ...HEARD, tie: true, voice: 'wearer' }, 'UTC')).not.toContain(TIE);
