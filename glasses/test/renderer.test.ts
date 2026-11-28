@@ -1674,10 +1674,13 @@ describe('the stage and the renderer together', () => {
       r.clear();
       await set({ k: 'answer', person: null, text: SAID, source: null, done: true });
       await settle(3000);
-      // The bulb lands in the room the title made right after it, before the line under the words goes.
-      expect(names()).toEqual(['title', 'mark', 'under']);
+      // The bulb lands in the room the title made right after it, before the line under the words goes; last, the answer's
+      // hint that a tap keeps it.
+      expect(names()).toEqual(['title', 'mark', 'under', 'hint']);
       expect(r.calls[0]).toMatchObject({ text: '      Fidget', level: 4 });
       expect(r.calls[2]).toMatchObject({ text: '' });
+      expect(r.calls[3]).toMatchObject({ c: 'text', name: 'hint' });
+      expect((r.calls[3] as { text: string }).text.trim()).toBe('tap: keep it');
     });
 
     it('hushed, writes the quiet line and nothing else', async () => {

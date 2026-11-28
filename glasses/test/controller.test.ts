@@ -2826,7 +2826,7 @@ describe('an answer that is not about one chat', () => {
     expect(h.card().k).toBe('catch');
   });
 
-  it('stays for the time to read once shown whole, dims, a tap keeps it, and a tap or a swipe closes it', async () => {
+  it('stays for the time to read once shown whole, dims, a tap keeps it, and a swipe closes it', async () => {
     const h = await ready();
     world(h);
     h.c.event({ t: 'answer', text: WORLD, person: null, source: null });
@@ -2835,7 +2835,7 @@ describe('an answer that is not about one chat', () => {
     expect(h.card()).toMatchObject({ k: 'answer', done: true, leaving: true });
     h.c.input({ t: 'tap' });
     expect(h.card()).toEqual({ k: 'answer', person: null, text: WORLD, source: null, done: true });
-    for (const t of ['tap', 'up', 'down'] as const) {
+    for (const t of ['up', 'down'] as const) {
       const g = await ready();
       world(g);
       g.c.event({ t: 'answer', text: WORLD, person: null, source: null });
@@ -2843,6 +2843,39 @@ describe('an answer that is not about one chat', () => {
       expect(g.card().k).toBe('dark');
       expect(g.written).toEqual([]);
     }
+  });
+
+  it('a tap keeps it from the moment the lens has shown it whole, for its time to read again, and how long it stays untouched is the same', async () => {
+    const WHOLE = 6000 + 60 * WORLD.length;
+    const h = await ready();
+    world(h);
+    h.c.event({ t: 'answer', text: WORLD, person: null, source: null });
+    // before the lens has shown it whole no time runs, and a tap neither closes it nor starts its time
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: WORLD, source: null, done: true });
+    h.clock.advance(60_000);
+    expect(h.card().k).toBe('answer');
+    h.c.shown();
+    h.clock.advance(3000);
+    h.c.input({ t: 'tap' });
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: WORLD, source: null, done: true });
+    // its time to read began again at the tap: it dims two seconds before that time is over, and then goes
+    h.clock.advance(WHOLE - 2000 - 1);
+    expect(h.card()).toEqual({ k: 'answer', person: null, text: WORLD, source: null, done: true });
+    h.clock.advance(1);
+    expect(h.card()).toMatchObject({ k: 'answer', leaving: true });
+    h.clock.advance(2000);
+    expect(h.card().k).toBe('dark');
+    expect(h.written).toEqual([]);
+    // untouched, it stays as long as it did: whole for its time to read less two seconds, then two seconds leaving
+    const g = await ready();
+    world(g);
+    g.c.event({ t: 'answer', text: WORLD, person: null, source: null });
+    g.c.shown();
+    g.clock.advance(WHOLE - 2000 - 1);
+    expect(g.card()).toEqual({ k: 'answer', person: null, text: WORLD, source: null, done: true });
+    g.clock.advance(2001);
+    expect(g.card().k).toBe('dark');
   });
 
   it('ends its line when closed while it is still being written', async () => {

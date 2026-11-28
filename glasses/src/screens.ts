@@ -47,6 +47,7 @@ const FROM_ROOM = 360;          // the line that says where a draft's facts came
 const WROTE_FLASH = 2000;       // the line naming who wrote while a draft waits draws the eye once, this long, when it comes
 const TALL = 3;                 // the lines a new message's card gives its message, which a reply typed under it keeps
 const HUSHED = 'quiet for five minutes';                 // a whisper swiped away
+const KEEP_HINT = 'tap: keep it';                        // a tap keeps the card up for its time to read again
 const FORGOTTEN = 'forgotten';                           // a promise swiped away
 
 /** What a card says, before it is laid out as lines. Lines left out are empty. */
@@ -414,7 +415,9 @@ function copyFor(card: Exclude<Card, { k: 'dark' }>, at: At): Copy {
         under: line(card.certain ? 'It did not go. Say it again.' : 'It may have gone. Check the chat.', 4), hint: 'swipe: close', ...answering(card.answers, card.more, card.tall), step: fromLine(card.uses),
       };
     case 'answer': {
-      const base = { title: 'Found it', mark: 'bulb' as const, words: card.text, wordsLevel: 4 as const, pace: TYPED };
+      const found = { title: 'Found it', mark: 'bulb' as const, words: card.text, wordsLevel: 4 as const, pace: TYPED };
+      // With no message a tap could open, a tap keeps it: the hint says so from the moment the answer is whole.
+      const base = card.source === null && card.done === true ? { ...found, hint: KEEP_HINT } : found;
       // From a note he kept: no network, since it was found in no chat; when it was heard stands under it, as a message's sender
       // and time do.
       if (card.heard !== undefined) {
@@ -558,7 +561,7 @@ function leaving(s: Screen): Screen {
     words: down(s.words),
     under: down(s.under),
     step: down(s.step),
-    hint: 'tap: keep it',
+    hint: KEEP_HINT,
     fidget: s.fidget && { ...s.fidget, dim: 1 },
     ...(chat === undefined ? {} : { chat }),
     ...(s.lead === undefined ? {} : { lead: down(s.lead) }),

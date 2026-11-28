@@ -787,24 +787,30 @@ describe('Fidget reads the conversation: the looks', () => {
 describe('an answer that is not about one chat', () => {
   const WORLD = 'Water boils at 100 degrees at sea level.';
 
-  it('is titled Fidget with the lightbulb, with no network, no under line and no hint, and its words typed', () => {
-    for (const card of [
-      { k: 'answer', person: null, text: WORLD, source: null },
-      { k: 'answer', person: null, text: WORLD, source: null, done: true },
-    ] as Card[]) {
+  it('is titled Fidget with the lightbulb, with no network and no under line, its words typed, and once it is whole the hint that a tap keeps it', () => {
+    for (const [card, hint] of [
+      [{ k: 'answer', person: null, text: WORLD, source: null }, ''],
+      [{ k: 'answer', person: null, text: WORLD, source: null, done: true }, 'tap: keep it'],
+    ] as [Card, string][]) {
       const s = screen(card);
-      expect([s.title.text, s.title.mark, s.right.text, s.under.text, s.hint]).toEqual([`${M}Fidget`, 'bulb', '', '', '']);
+      expect([s.title.text, s.title.mark, s.right.text, s.under.text, s.hint]).toEqual([`${M}Fidget`, 'bulb', '', '', hint]);
       expect(s.words).toEqual({ text: WORLD, full: WORLD, level: 4, pace: 22 });
     }
+  });
+
+  it('says a tap keeps it on every whole answer with no message to open, and leaves an answer with one its own hint', () => {
+    const heard = screen({ k: 'answer', person: null, text: WORLD, source: null, done: true, heard: '2026-11-24T14:05:00Z' });
+    expect([heard.hint, heard.leaving]).toEqual(['tap: keep it', undefined]);
+    expect(screen({ k: 'answer', person: mia, text: WORLD, source: null }).hint).toBe('');
   });
 
   it('shows the words of an answer about the whole inbox the same way until its person is known', () => {
     expect(screen({ k: 'answer', person: null, text: 'Mia wrote', source: null }).title.text).toBe(`${M}Fidget`);
   });
 
-  it('shows a person with no source as found, with the network and no hint', () => {
+  it('shows a person with no source as found, with the network and the hint that a tap keeps it', () => {
     const s = screen({ k: 'answer', person: mia, text: WORLD, source: null, done: true });
-    expect([s.title.text, s.right.text, s.under.text, s.hint]).toEqual([`${M}Found it`, 'Telegram', '', '']);
+    expect([s.title.text, s.right.text, s.under.text, s.hint]).toEqual([`${M}Found it`, 'Telegram', '', 'tap: keep it']);
   });
 
   it('dims when it is leaving, and a tap keeps it', () => {
