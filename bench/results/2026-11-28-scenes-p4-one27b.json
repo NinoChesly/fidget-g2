@@ -1,0 +1,3031 @@
+{
+  "at": "2026-11-28T22:50:34.105Z",
+  "began": "2026-11-28T22:49:56.263Z",
+  "url": "ws://127.0.0.1:8802/session",
+  "zone": "Etc/GMT+7",
+  "quietMs": 5000,
+  "parallel": 4,
+  "memory": true,
+  "chosen": 16,
+  "stopped": null,
+  "spend": {
+    "lines": 32,
+    "jev": {
+      "calls": 32,
+      "tokens": 80064
+    },
+    "writer": {
+      "standard": {
+        "requests": 8,
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "fast": {
+        "requests": 12,
+        "input": 6972,
+        "output": 492,
+        "cacheRead": 16908,
+        "cacheWrite": 0
+      }
+    },
+    "usd": {
+      "claude": 0.082219,
+      "jev": 0.003363
+    }
+  },
+  "results": [
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.57,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1339,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1339,
+              "text": "They drop the parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "4b609cbf-144b-49e5-a842-27450f77e649",
+                "text": "They drop the parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.58,
+              "answerable": 0.05,
+              "same_talk": 0.82,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "4b609cbf-144b-49e5-a842-27450f77e649",
+                "text": "They drop the parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1339,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.57,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.6,
+              "answerable": 0.04,
+              "same_talk": 0.8,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.6,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.02,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1331,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1331,
+              "text": "They drop your parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "ba453adb-0e18-49cc-a06e-67f45bbe5829",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.6,
+              "answerable": 0.06,
+              "same_talk": 0.83,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "ba453adb-0e18-49cc-a06e-67f45bbe5829",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1331,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.56,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1225,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1225,
+              "text": "They drop your parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "9fed0f87-a549-4228-a54c-085e0f283a2f",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.63,
+              "answerable": 0.05,
+              "same_talk": 0.86,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "9fed0f87-a549-4228-a54c-085e0f283a2f",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1225,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.62,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1283,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1283,
+              "text": "They drop your parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "74ed6ba1-9168-47ee-8377-ee3f297ea087",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.59,
+              "answerable": 0.05,
+              "same_talk": 0.83,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "74ed6ba1-9168-47ee-8377-ee3f297ea087",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1283,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.63,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1285,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1285,
+              "text": "They drop the parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "0d4dfaa7-ae8d-4450-8618-2228096fc1d8",
+                "text": "They drop the parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.59,
+              "answerable": 0.04,
+              "same_talk": 0.85,
+              "follows": null,
+              "pledge": 0.96,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "0d4dfaa7-ae8d-4450-8618-2228096fc1d8",
+                "text": "They drop the parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1285,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.62,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.02,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1206,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1206,
+              "text": "They drop your parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "26b4c29f-16d5-43f3-8d1c-ff9afc5f66e2",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.59,
+              "answerable": 0.05,
+              "same_talk": 0.84,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "26b4c29f-16d5-43f3-8d1c-ff9afc5f66e2",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1206,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.59,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.02,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1323,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1323,
+              "text": "They drop your parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "b32e92aa-8af1-4671-850a-c269548b8dd5",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.6,
+              "answerable": 0.05,
+              "same_talk": 0.85,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "b32e92aa-8af1-4671-850a-c269548b8dd5",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1323,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.62,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.62,
+              "answerable": 0.05,
+              "same_talk": 0.83,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.55,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1244,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1244,
+              "text": "They drop the parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "83202db9-309e-4cb8-94cf-0cfb5d293db2",
+                "text": "They drop the parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.59,
+              "answerable": 0.05,
+              "same_talk": 0.85,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "83202db9-309e-4cb8-94cf-0cfb5d293db2",
+                "text": "They drop the parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1244,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.64,
+              "answerable": 0.01,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1267,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1267,
+              "text": "They drop your parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "76bd94b4-ff3c-44f8-9bcd-ac27b39ce83b",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.55,
+              "answerable": 0.04,
+              "same_talk": 0.84,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "76bd94b4-ff3c-44f8-9bcd-ac27b39ce83b",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1267,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.57,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.6,
+              "answerable": 0.05,
+              "same_talk": 0.84,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.58,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1468,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1468,
+              "text": "They drop your parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "b673cb40-ce0c-405a-98e0-9a02b22f8d7e",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.57,
+              "answerable": 0.04,
+              "same_talk": 0.83,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "b673cb40-ce0c-405a-98e0-9a02b22f8d7e",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1468,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.64,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.02,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1366,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1366,
+              "text": "They drop the parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "e291d4fe-184e-451b-8321-f1d8dd7191e9",
+                "text": "They drop the parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.55,
+              "answerable": 0.05,
+              "same_talk": 0.83,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "e291d4fe-184e-451b-8321-f1d8dd7191e9",
+                "text": "They drop the parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1366,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.61,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.01,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": true,
+          "lit": true,
+          "shown": true,
+          "right": null,
+          "firstWordsMs": 1417,
+          "got": [
+            {
+              "type": "pledge",
+              "line": 1,
+              "late": false,
+              "asked": "Yes, I'll drop it round tomorrow.",
+              "firstWordsMs": 1417,
+              "text": "They drop your parcel round tomorrow.",
+              "person": null,
+              "end": "kept",
+              "card": true,
+              "pledge": {
+                "id": "72c41cb7-bddf-4f99-88d8-b60e72fcac44",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true
+            }
+          ],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.58,
+              "answerable": 0.05,
+              "same_talk": 0.83,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": {
+                "id": "72c41cb7-bddf-4f99-88d8-b60e72fcac44",
+                "text": "They drop your parcel round tomorrow.",
+                "mine": false,
+                "name": null,
+                "person": null,
+                "due": "2026-11-29T09:00:00-07:00",
+                "at": "2026-11-28T15:50:00-07:00",
+                "from": "talk"
+              },
+              "quiet": true,
+              "firstWordsMs": 1417,
+              "mine": true,
+              "person": true,
+              "due": true,
+              "card": true
+            }
+          ]
+        }
+      ],
+      "said": 2
+    },
+    {
+      "id": "promises127",
+      "kind": "promises",
+      "half": "held",
+      "error": null,
+      "lines": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 0,
+          "voice": "wearer",
+          "say": "Did you get my parcel by mistake?",
+          "expect": {
+            "do": "nothing"
+          },
+          "ok": true,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.62,
+              "answerable": 0.02,
+              "same_talk": null,
+              "follows": null,
+              "pledge": 0.02,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": null,
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.61,
+              "answerable": 0.04,
+              "same_talk": 0.81,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ],
+      "said": 2
+    }
+  ],
+  "tally": {
+    "tune": {
+      "kinds": {},
+      "all": {
+        "lines": 0,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 0,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 0,
+        "kept": 0,
+        "toSkip": 0,
+        "keptWrongly": 0,
+        "mineRight": 0,
+        "personRight": 0,
+        "dueRight": 0,
+        "cardRight": 0,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "errors": [],
+      "misses": []
+    },
+    "held": {
+      "kinds": {
+        "promises": {
+          "lines": 32,
+          "toWhisper": 0,
+          "whispered": 0,
+          "aboutMessages": 0,
+          "handled": 0,
+          "toLeave": 16,
+          "lit": 0,
+          "shown": 0,
+          "right": 0,
+          "cannotKnow": 0,
+          "dark": 0,
+          "noise": 0,
+          "noiseLit": 0,
+          "toKeep": 16,
+          "kept": 12,
+          "toSkip": 16,
+          "keptWrongly": 0,
+          "mineRight": 12,
+          "personRight": 12,
+          "dueRight": 12,
+          "cardRight": 12,
+          "toSend": 0,
+          "sentByVoice": 0,
+          "notToSend": 0,
+          "sendWrongly": 0,
+          "otherSends": 0,
+          "toDrop": 0,
+          "dropped": 0,
+          "toChange": 0,
+          "changed": 0,
+          "toNotDrop": 0,
+          "droppedWrongly": 0,
+          "otherDrops": 0,
+          "askedOnFollow": 0,
+          "toAsk": 0,
+          "askedRight": 0,
+          "askedSent": 0,
+          "askedDropped": 0,
+          "aboutDraft": 0,
+          "aboutLeft": 0,
+          "toLive": 0,
+          "liveRight": 0,
+          "liveMadeUp": 0
+        }
+      },
+      "all": {
+        "lines": 32,
+        "toWhisper": 0,
+        "whispered": 0,
+        "aboutMessages": 0,
+        "handled": 0,
+        "toLeave": 16,
+        "lit": 0,
+        "shown": 0,
+        "right": 0,
+        "cannotKnow": 0,
+        "dark": 0,
+        "noise": 0,
+        "noiseLit": 0,
+        "toKeep": 16,
+        "kept": 12,
+        "toSkip": 16,
+        "keptWrongly": 0,
+        "mineRight": 12,
+        "personRight": 12,
+        "dueRight": 12,
+        "cardRight": 12,
+        "toSend": 0,
+        "sentByVoice": 0,
+        "notToSend": 0,
+        "sendWrongly": 0,
+        "otherSends": 0,
+        "toDrop": 0,
+        "dropped": 0,
+        "toChange": 0,
+        "changed": 0,
+        "toNotDrop": 0,
+        "droppedWrongly": 0,
+        "otherDrops": 0,
+        "askedOnFollow": 0,
+        "toAsk": 0,
+        "askedRight": 0,
+        "askedSent": 0,
+        "askedDropped": 0,
+        "aboutDraft": 0,
+        "aboutLeft": 0,
+        "toLive": 0,
+        "liveRight": 0,
+        "liveMadeUp": 0
+      },
+      "whisperMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "senditMs": {
+        "n": 0,
+        "p50": null,
+        "p90": null,
+        "max": null
+      },
+      "wrongDrops": [],
+      "pledgeMs": {
+        "n": 12,
+        "p50": 1304,
+        "p90": 1411.9,
+        "max": 1468
+      },
+      "errors": [],
+      "misses": [
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.6,
+              "answerable": 0.04,
+              "same_talk": 0.8,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.62,
+              "answerable": 0.05,
+              "same_talk": 0.83,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.6,
+              "answerable": 0.05,
+              "same_talk": 0.84,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        },
+        {
+          "scene": "promises127",
+          "kind": "promises",
+          "half": "held",
+          "index": 1,
+          "voice": "friend",
+          "say": "Yes, I'll drop it round tomorrow.",
+          "expect": {
+            "do": "pledge",
+            "mine": false,
+            "person": null,
+            "due": {
+              "days": 1,
+              "hour": 9
+            }
+          },
+          "ok": false,
+          "lit": false,
+          "shown": false,
+          "right": null,
+          "firstWordsMs": null,
+          "got": [],
+          "scores": [
+            {
+              "named": null,
+              "for_fidget": 0.61,
+              "answerable": 0.04,
+              "same_talk": 0.81,
+              "follows": null,
+              "pledge": 0.97,
+              "live": {
+                "city": "[CITY]",
+                "region": "[REGION]",
+                "country": "[COUNTRY]",
+                "temps": [
+                  1,
+                  0,
+                  2,
+                  4,
+                  3
+                ],
+                "words": [
+                  "cloudy",
+                  "dry"
+                ]
+              }
+            }
+          ],
+          "pledges": [
+            {
+              "source": "talk",
+              "expect": {
+                "mine": false,
+                "person": null,
+                "due": {
+                  "days": 1,
+                  "hour": 9
+                }
+              },
+              "got": null,
+              "quiet": null,
+              "firstWordsMs": null,
+              "mine": null,
+              "person": null,
+              "due": null,
+              "card": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

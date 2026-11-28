@@ -1,7 +1,7 @@
 // The docs say what the code does: what they state of the writer, of the runs and of the licence is checked here against the
 // code and the result files, and the part on what existed before 23 November stays as it was written.
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -129,7 +129,7 @@ async function sampleSession(script: JevScript, words: string) {
   };
 }
 
-const SPELLED = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight', 'twenty-nine', 'thirty'];
+const SPELLED = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight', 'twenty-nine', 'thirty', 'thirty-one', 'thirty-two', 'thirty-three', 'thirty-four', 'thirty-five', 'thirty-six', 'thirty-seven', 'thirty-eight', 'thirty-nine', 'forty'];
 const DOCS = ['README.md', 'JUDGES.md', 'docs/try-it.md', 'docs/how-it-works.md', 'docs/measured.md', 'docs/safety.md', 'bench/README.md', 'glasses/e2e/README.md', 'LICENSE'];
 
 const BEFORE_23 = `## What existed before 23 November
@@ -1027,6 +1027,12 @@ describe('the docs, on the final campaign', () => {
   const TYPED = 'typed-final-typed';
   const AB = ['scenes-ab-promises-new-a', 'scenes-ab-promises-new-b', 'scenes-ab-promises-old-a', 'scenes-ab-promises-old-b'];
   const SPOKEN = ['audio-final-audio', 'audio-final2-audio'];
+  // The promises once more, after midnight: the kind alone on three codes, one scene played 24 times, and two files that are no measurement.
+  const KEPT = [
+    'scenes-p2-promises-tune-a', 'scenes-p2-promises-tune-b', 'scenes-p3-promises-tune-a', 'scenes-p3-promises-tune-b',
+    'scenes-p4-promises-tune-a', 'scenes-p4-promises-tune-b', 'scenes-p4-promises-held-a', 'scenes-p4-promises-held-b',
+    'scenes-p4-one27', 'scenes-p4-one27b', 'scenes-p5-promises-tune', 'scenes-p5-promises-held',
+  ];
   const spent = (name: string) => JSON.parse(doc(`bench/results/${DAY}-${name}.json`)) as Spent;
   const scenes = (tag: string) => scenesRun(`${DAY}-scenes-${tag}`);
   /** Every line of a scenes run of the day, or those of one kind, each with its scene's id and kind. */
@@ -1416,7 +1422,7 @@ describe('the docs, on the final campaign', () => {
   });
 
   it('give what the runs of the day spent as their result files have it', () => {
-    const runs = [...GATE, ...AFTER, ...TEN, ...PROBES, HELD, ...AGAIN, ...PROMISES, TYPED, ...AB, ...SPOKEN].map((name) => ({ name, ...spent(name).spend }));
+    const runs = [...GATE, ...AFTER, ...TEN, ...PROBES, HELD, ...AGAIN, ...PROMISES, TYPED, ...AB, ...SPOKEN, ...KEPT].map((name) => ({ name, ...spent(name).spend }));
     // Every result file of the day is one of them.
     expect(runs).toHaveLength([...resultsOf('scenes'), ...resultsOf('typed'), ...resultsOf('audio')].filter((name) => name.startsWith(DAY)).length);
     const sum = (pick: (run: (typeof runs)[number]) => number) => runs.reduce((n, run) => n + pick(run), 0);
@@ -2017,6 +2023,38 @@ describe('the docs, on the final campaign', () => {
       return [{ name, key: `${scene.half} ${scene.id} ${line.index}`, id: scene.id, say: line.say, what: kept ? 'kept' : back ? 'back' : line.got.length === 0 ? 'nothing' : 'other', words: back?.text ?? null }];
     })));
   }
+
+  it('give the promises once more, after midnight: each play as its file has it, and the last play of each half as the code is', () => {
+    const kind = (name: string, half: 'tune' | 'held') => scenesRun(`${DAY}-${name}`).tally[half].kinds.promises;
+    const kept = (name: string, half: 'tune' | 'held') => `${kind(name, half).kept} of ${kind(name, half).toKeep}`;
+    const wrong = (name: string, half: 'tune' | 'held') => `${kind(name, half).keptWrongly} of ${kind(name, half).toSkip}`;
+    const pair = (a: string, b: string, half: 'tune' | 'held') => {
+      const [ka, kb] = [kind(a, half), kind(b, half)];
+      const of = (x: number, y: number, n: number, m: number) => (n === m ? `${x} and ${y} of ${n}` : `${x} of ${n} and ${y} of ${m}`);
+      return `${of(ka.kept, kb.kept, ka.toKeep, kb.toKeep)}; ${of(ka.keptWrongly, kb.keptWrongly, ka.toSkip, kb.toSkip)}`;
+    };
+    // The table of the bench's own part: three codes, the files of each, kept and kept wrongly on each half.
+    expect(log).toContain(`| ${pair('scenes-p2-promises-tune-a', 'scenes-p2-promises-tune-b', 'tune')} | not played |`);
+    expect(log).toContain(`| ${pair('scenes-p4-promises-tune-a', 'scenes-p4-promises-tune-b', 'tune')} | ${pair('scenes-p4-promises-held-a', 'scenes-p4-promises-held-b', 'held')} |`);
+    expect(log).toContain(`| ${kept('scenes-p5-promises-tune', 'tune')}; ${wrong('scenes-p5-promises-tune', 'tune')} | ${kept('scenes-p5-promises-held', 'held')}; ${wrong('scenes-p5-promises-held', 'held')} |`);
+    // The last play of each half is what the other pages give, beside the whole runs before the changes.
+    const [tune, held] = [kept('scenes-p5-promises-tune', 'tune'), kept('scenes-p5-promises-held', 'held')];
+    expect(campaign).toContain(`| Promises kept (bar: 9 in 10) | ${tune} | ${held} |`);
+    expect(campaign).toContain(`| Promises kept wrongly (bar: 1 in 20) | ${wrong('scenes-p5-promises-tune', 'tune')} | ${wrong('scenes-p5-promises-held', 'held')} |`);
+    expect(campaign).toContain(`| The whole runs before these changes | ${kept('scenes-join1-tune', 'tune')} | ${kept(HELD, 'held')} |`);
+    expect(doc('README.md')).toContain(`the kind was played again, ${held} on the held-back half and ${tune} on the tuning half, one play each`);
+    // The bar is met on the held-back half in that play and missed on the tuning half, and the pages say both.
+    expect([kind('scenes-p5-promises-held', 'held').kept / kind('scenes-p5-promises-held', 'held').toKeep >= 0.9, kind('scenes-p5-promises-tune', 'tune').kept / kind('scenes-p5-promises-tune', 'tune').toKeep >= 0.9]).toEqual([true, false]);
+    expect(log).toContain(`${held} on the held-back half, the bar of 9 in 10 met for the first time and met with nothing to spare, and ${tune} on the tuning half, under it.`);
+    // The scene played alone, in two files: kept as the files have it.
+    const alone = ['p4-one27', 'p4-one27b'].flatMap((name) => linesOf(name, 'promises').filter((line) => line.voice === 'friend'));
+    expect([alone.length, alone.filter((line) => line.got.some((o) => o.type === 'pledge' && o.end === 'kept')).length]).toEqual([24, 19]);
+    expect(log).toContain('Played 24 times more (`2026-11-28-scenes-p4-one27`, `2026-11-28-scenes-p4-one27b`), it was kept 19 times.');
+    // The two files that are no measurement are named as that, with what their reports say.
+    expect(log).toContain(`gave ${kept('scenes-p3-promises-tune-a', 'tune')} and ${kept('scenes-p3-promises-tune-b', 'tune')}.`);
+    // The server's own tests of the three changes are in the tree.
+    for (const file of ['server/test/world.test.ts', 'server/test/promise-other-voice-words.test.ts', 'server/test/pledges.test.ts']) expect(existsSync(join(ROOT, file)), file).toBe(true);
+  });
 
   it('give the eight promises played ten times on the code as it is and with the file of before, and the limit they show', () => {
     const [asItIs, old] = [friendsPromises(AB.slice(0, 2)), friendsPromises(AB.slice(2))];
