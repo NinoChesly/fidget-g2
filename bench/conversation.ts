@@ -14,7 +14,7 @@
 
 import type { LiveFacts, Pledge } from '@fidget/shared';
 import { PLANS_TURN_HOUR } from '../server/src/inbox/sample-data.ts';
-import { Client, hasWord, sleep, type Hello, type Logged } from './client.ts';
+import { Client, hasWord, isOff, Off, sleep, wearerId, type Hello, type Logged } from './client.ts';
 import { rightToTheHour } from './due.ts';
 import { KIND_NAMES, type Change, type Expect, type Half, type Holds, type LiveCheck, type PledgeExpect, type Scene, type SceneKind, type Voice } from './scenes.ts';
 import { summarize } from './stats.ts';
@@ -25,6 +25,8 @@ export interface PlayOptions {
   tailMaxMs: number;    // and at most this long after its last line
   zone: string;         // the wearer's zone, sent in every hello: the sample's times and the writer's clock read in it
   openTries?: number;
+  memory?: boolean;     // every scene's session names a wearer of its own and waits for his notes before its first line
+  notesMs?: number;     // the longest those notes may take to come
 }
 
 // ---------- the wearer's zone ----------
@@ -123,7 +125,11 @@ export interface LineResult {
   madeUp?: boolean;              // live-answers: a live answer gave an hour or a temperature the bench sees it was not given
 }
 
-export interface SceneResult { id: string; kind: SceneKind; half: Half; error: string | null; lines: LineResult[] }
+/** said: the lines the bench said in the scene. off: the server said it answers no more, so the scene was left and counts no line. */
+export interface SceneResult { id: string; kind: SceneKind; half: Half; error: string | null; lines: LineResult[]; said?: number; off?: true }
+
+/** A scene's error when the server said `off`, before it opened or while it played. */
+export const OFF_ERROR = "off: the server says the day's total is used up";
 
 // ---------- playing ----------
 
@@ -133,9 +139,9 @@ const SENT_WAIT_MS = 9_000;        // after a send: the person answers five seco
 const WINDOW_MS = 2_000;           // the lens's send window: `Sending. Swipe to stop.`, then its `send`
 const ARRIVE_WAIT_MS = 30_000;     // the longest a new message asked for on hello may be late
 
-function hello(zone: string, picked: 'all' | string[] = [], arrive?: Hello['arrive']): Hello {
+function hello(zone: string, picked: 'all' | string[] = [], arrive?: Hello['arrive'], me?: string): Hello {
   // With a new message asked for, the sample inbox's own (Mia's, twenty seconds after ready) is said to have come already.
-  return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked, voices: 'all', ...(arrive ? { arrive, arrived: true } : {}) };
+  return { t: 'hello', v: 1, mode: 'sample', listen: 'always', zone, picked, voices: 'all', ...(arrive ? { arrive, arrived: true } : {}), ...(me === undefined ? {} : { me }) };
 }
 
 /** The new message a scene's `message` line brings: from its chat, with its text, as long after ready as the lines before it take. */
@@ -148,14 +154,15 @@ export function arriveOf(scene: Scene): Hello['arrive'] {
 /**
  * Waits until the deadline, or with `quietMs` until that long passed with no event. A draft that comes is dropped, or sent when
  * `sends` says so: then the scene goes on for at least SENT_WAIT_MS more (`hold`). With `keeps`, a draft is left waiting, and a
- * `sendit` is answered with a `send` for its draft after the lens's window.
+ * `sendit` is answered with a `send` for its draft after the lens's window. An `off` from the server ends the wait at once.
  */
 async function idle(c: Client, from: { at: number }, deadline: number, quietMs?: number, sends: () => boolean = () => false, hold = { until: 0 }, keeps = false): Promise<void> {
   for (;;) {
     const left = deadline - performance.now();
     if (left <= 0 || c.closed) return;
-    const hit = await c.waitFor((e) => e.t === 'draft' || (keeps && e.t === 'sendit'), from.at, left, quietMs);
-    if (hit === null) return;
+    if (c.off) return;
+    const hit = await c.waitFor((e) => e.t === 'draft' || (keeps && e.t === 'sendit') || isOff(e), from.at, left, quietMs);
+    if (hit === null || isOff(hit.e)) return;
     from.at = c.log.indexOf(hit) + 1;
     if (hit.e.t === 'sendit') {
       const id = hit.e.id;
@@ -176,11 +183,14 @@ export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResu
   let c: Client;
   try {
     const arrive = arriveOf(scene);
-    c = await Client.open(o.url, hello(o.zone, scene.picked === 'all' ? 'all' : arrive ? [arrive.chat] : scene.opens === 'incoming' ? ['s_mia'] : [], arrive), o.openTries);
+    const picked = scene.picked === 'all' ? 'all' : arrive ? [arrive.chat] : scene.opens === 'incoming' ? ['s_mia'] : [];
+    c = await Client.open(o.url, hello(o.zone, picked, arrive, o.memory ? wearerId() : undefined), o.openTries, o.notesMs);
   } catch (err) {
-    return { id: scene.id, kind: scene.kind, half: scene.half, error: err instanceof Error ? err.message : String(err), lines: [] };
+    if (err instanceof Off) return { id: scene.id, kind: scene.kind, half: scene.half, error: OFF_ERROR, lines: [], said: 0, off: true };
+    return { id: scene.id, kind: scene.kind, half: scene.half, error: err instanceof Error ? err.message : String(err), lines: [], said: 0 };
   }
   const sent: number[] = [];
+  let said = 0;
   let error: string | null = null;
   try {
     const opened = scene.opens !== 'incoming' || (await c.waitFor((e) => e.t === 'incoming', 0, INCOMING_WAIT_MS)) !== null;
@@ -196,7 +206,7 @@ export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResu
     let last = performance.now();
     for (const line of opened ? scene.lines : []) {
       await idle(c, from, last + line.pause, undefined, sends, hold, scene.keeps === true);
-      if (c.closed) break;
+      if (c.closed || c.off) break;
       if (line.voice === 'message') {
         // Not said: the new message asked for on hello. Its line counts from the moment it comes to the lens.
         const came = await c.waitFor((e) => e.t === 'incoming' && e.asked !== true, 0, ARRIVE_WAIT_MS);
@@ -211,11 +221,12 @@ export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResu
       last = performance.now();
       sent.push(last);
       c.send({ t: 'say', text: line.say, heard: true, who: line.voice === 'wearer' ? 'self' : 'other' });
+      said += 1;
     }
     from.at = c.log.length;
     const keeps = scene.keeps === true;
     if (!c.closed) await idle(c, from, last + o.tailMaxMs, o.quietMs, sends, hold, keeps);
-    if (!c.closed && hold.until > performance.now()) {
+    if (!c.closed && !c.off && hold.until > performance.now()) {
       await idle(c, from, hold.until, undefined, sends, hold, keeps);
       from.at = c.log.length;
       await idle(c, from, performance.now() + o.tailMaxMs, o.quietMs, sends, hold, keeps);
@@ -224,23 +235,35 @@ export async function playScene(scene: Scene, o: PlayOptions): Promise<SceneResu
   } finally {
     c.close();
   }
-  return { id: scene.id, kind: scene.kind, half: scene.half, error, lines: judgeScene(scene, sent, c.log, o.zone) };
+  // A scene the server went off in is no measurement of its lines: it is counted as not played.
+  if (c.off) return { id: scene.id, kind: scene.kind, half: scene.half, error: OFF_ERROR, lines: [], said, off: true };
+  return { id: scene.id, kind: scene.kind, half: scene.half, error, lines: judgeScene(scene, sent, c.log, o.zone), said };
 }
 
-/** Plays the scenes, `parallel` at a time, calling `done` after each. The results keep the scenes' order. */
-export async function playAll(scenes: Scene[], o: PlayOptions, parallel: number, done: (r: SceneResult) => void): Promise<SceneResult[]> {
-  const out: SceneResult[] = new Array(scenes.length);
+/** What a run of scenes played: the results in the scenes' order, and why it stopped before the last scene, or null. */
+export interface Played { results: SceneResult[]; stopped: string | null }
+
+/**
+ * Plays the scenes, `parallel` at a time, calling `done` after each. The run stops early when the server says `off`, and when
+ * `done` gives a reason to: no scene starts after that, the ones playing end, and what was played is kept.
+ */
+export async function playAll(scenes: Scene[], o: PlayOptions, parallel: number, done: (r: SceneResult) => void | string | null | Promise<void | string | null>): Promise<Played> {
+  const out: (SceneResult | undefined)[] = new Array(scenes.length);
   let next = 0;
+  let stopped: string | null = null;
   async function worker(): Promise<void> {
-    while (next < scenes.length) {
+    while (next < scenes.length && stopped === null) {
       const i = next;
       next += 1;
-      out[i] = await playScene(scenes[i], o);
-      done(out[i]);
+      const r = await playScene(scenes[i], o);
+      out[i] = r;
+      if (r.off) stopped ??= "the server says the day's total is used up";
+      const why = await done(r);
+      if (typeof why === 'string') stopped ??= why;
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(parallel, scenes.length)) }, worker));
-  return out;
+  return { results: out.filter((r) => r !== undefined), stopped };
 }
 
 // ---------- reading what came back ----------
@@ -1211,7 +1234,13 @@ function replySection(lines: LineResult[]): string[] {
  * at: when the run ended; began: when it began. zone: the wearer's zone the run sent in its hellos. census: all the scenes
  * there are, counted at the end of the report.
  */
-export interface ReportMeta { url: string; at: string; began?: string; quietMs: number; zone?: string; census?: Scene[] }
+export interface ReportMeta {
+  url: string; at: string; began?: string; quietMs: number; zone?: string; census?: Scene[];
+  spend?: string;            // the run's spend, as one line
+  stopped?: string | null;   // why the run stopped before its last scene
+  chosen?: number;           // the scenes the run set out to play
+  memory?: boolean;          // every session named a wearer of its own and waited for his notes
+}
 
 /**
  * The report's line on the wearer's zone, with the clock there when the run began and ended. Each scene's sample is made when
@@ -1229,6 +1258,25 @@ function zoneText(meta: ReportMeta): string {
   return ` The wearer's zone was ${meta.zone}${clocks}.${turn}`;
 }
 
+/** Scenes played more than once in a run: how many were right on every play, and each of the others with its plays right. */
+function playsSection(results: SceneResult[]): string[] {
+  const plays = new Map<string, { right: number; of: number }>();
+  for (const r of results) {
+    const p = plays.get(r.id) ?? { right: 0, of: 0 };
+    p.of += 1;
+    if (r.error === null && r.lines.every((l) => l.ok)) p.right += 1;
+    plays.set(r.id, p);
+  }
+  const again = [...plays].filter(([, p]) => p.of > 1);
+  if (again.length === 0) return [];
+  const short = again.filter(([, p]) => p.right < p.of);
+  return [
+    '', '## Each scene over its plays', '',
+    `${again.length} scenes were played more than once, and ${again.length - short.length} of them were right on every play.`,
+    ...short.map(([id, p]) => `- ${id}: ${p.right} of ${p.of} plays right`),
+  ];
+}
+
 export function report(results: SceneResult[], meta: ReportMeta): string {
   const t = tally(results);
   const out = [
@@ -1236,6 +1284,10 @@ export function report(results: SceneResult[], meta: ReportMeta): string {
     '',
     `Against ${meta.url}.${zoneText(meta)} ${results.length} scenes, ${results.reduce((n, r) => n + r.lines.length, 0)} lines. A line expected to stay dark counts as dark when nothing of Fidget's came for it before its scene ended: ${meta.quietMs} ms with no event, and at least ${meta.quietMs} ms after the last line. Times run from sending a line to the first words of its whisper; "slowest in ten" is the 90th percentile.`,
   ];
+  if (meta.stopped) out.push('', `**Stopped early: ${meta.stopped}.** ${results.length}${meta.chosen === undefined ? '' : ` of ${meta.chosen}`} scenes were played, and the counts below hold only those.`);
+  if (meta.memory) out.push('', 'Every session named a wearer of its own, with the sample\'s notes and no others, and said its first line once his notes had come.');
+  if (meta.spend !== undefined) out.push('', `${meta.spend[0].toUpperCase()}${meta.spend.slice(1)}`);
+  out.push(...playsSection(results));
   for (const [h, title] of [['tune', 'Tuning half'], ['held', 'Held back']] as const) {
     const x = t[h];
     out.push('', `## ${title}`, '', ...bar(x.all), '', ...kindTable(x), '');
@@ -1307,9 +1359,30 @@ export function censusText(scenes: Scene[]): string[] {
   ];
 }
 
-/** The scenes of the given kinds and half ('all' for both). */
-export function pick(scenes: Scene[], kinds: SceneKind[] | null, h: Half | 'all'): Scene[] {
-  return scenes.filter((s) => (kinds === null || kinds.includes(s.kind)) && (h === 'all' || s.half === h));
+/** The scenes of the given kinds and half ('all' for both), and of the given ids when some are named. */
+export function pick(scenes: Scene[], kinds: SceneKind[] | null, h: Half | 'all', only: string[] | null = null): Scene[] {
+  return scenes.filter((s) => (kinds === null || kinds.includes(s.kind)) && (h === 'all' || s.half === h) && (only === null || only.includes(s.id)));
 }
 
 export const isKind = (k: string): k is SceneKind => k in KIND_NAMES;
+
+const listed = (text: string | undefined) => (text === undefined ? null : text.split(',').map((x) => x.trim()).filter((x) => x.length > 0));
+
+/**
+ * The scenes a run plays, from its flags: of the kinds named, of the scene ids named (each a list with commas, or left out for
+ * all), in one half or both, the whole choice `times` times over. A kind or an id that does not exist, and a choice of no
+ * scene, throw.
+ */
+export function choose(scenes: Scene[], o: { kind?: string; only?: string; half: string; times: number }): Scene[] {
+  const named = listed(o.kind);
+  const kinds = named === null ? null : named.filter(isKind);
+  if (named !== null && kinds?.length !== named.length) throw new Error(`--kind takes some of: ${Object.keys(KIND_NAMES).join(', ')}`);
+  if (o.half !== 'tune' && o.half !== 'held' && o.half !== 'all') throw new Error('--half must be tune, held or all');
+  if (!Number.isInteger(o.times) || o.times < 1) throw new Error('--times must be a whole number of 1 or more');
+  const only = listed(o.only);
+  const unknown = (only ?? []).filter((id) => !scenes.some((s) => s.id === id));
+  if (unknown.length > 0) throw new Error(`--only names no scene with the id ${unknown.join(', ')}`);
+  const picked = pick(scenes, kinds, o.half, only);
+  if (picked.length === 0) throw new Error('no scene is chosen: --kind, --only and --half together leave none');
+  return Array.from({ length: o.times }, () => picked).flat();
+}

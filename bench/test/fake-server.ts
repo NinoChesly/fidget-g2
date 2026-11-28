@@ -1,5 +1,6 @@
 // A small WebSocket server for the bench's tests: it speaks Fidget's wire (text frames of JSON) on a free local port,
-// answers hello with ready, and hands every message to the test's script, which sends events back.
+// answers hello with ready, and hands every message to the test's script, which sends events back. Started with
+// `greets: false`, it leaves the answer to a hello to the script.
 
 import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
@@ -63,15 +64,17 @@ export class FakeServer {
 
   private readonly http: Server;
   private readonly script: Script;
+  private readonly greets: boolean;
 
-  private constructor(http: Server, script: Script) {
+  private constructor(http: Server, script: Script, greets: boolean) {
     this.http = http;
     this.script = script;
+    this.greets = greets;
   }
 
-  static async start(script: Script): Promise<FakeServer> {
+  static async start(script: Script, o: { greets?: false } = {}): Promise<FakeServer> {
     const http = createServer((_req, res) => res.writeHead(426).end());
-    const server = new FakeServer(http, script);
+    const server = new FakeServer(http, script, o.greets !== false);
     http.on('upgrade', (req, socket: Socket) => server.accept(String(req.headers['sec-websocket-key'] ?? ''), socket));
     await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
     return server;
@@ -112,7 +115,7 @@ export class FakeServer {
         if (op !== 0x1) continue;
         const m = JSON.parse(body.toString('utf8')) as ClientMessage;
         this.received.push(m);
-        if (m.t === 'hello') reply({ t: 'ready', v: 1, mode: m.mode, listen: m.listen, voices: m.voices ?? 'all' });
+        if (m.t === 'hello' && this.greets) reply({ t: 'ready', v: 1, mode: m.mode, listen: m.listen, voices: m.voices ?? 'all' });
         this.script(m, reply);
       }
     });

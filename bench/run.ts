@@ -2,8 +2,16 @@
 //
 //   npm run bench -w bench -- [--typed] [--audio] [--url ws://127.0.0.1:8787/session] [--repeat 3] [--tag name] [--zone Etc/GMT+7]
 //   npm run bench -w bench -- --account --lines <file.json>     (the key comes from CHESLY_API_KEY)
-//   npm run bench -w bench -- --scenes [--kind friend,tv] [--half tune|held|all] [--parallel 1] [--quiet 5000] [--url ...] [--tag name] [--zone ...]
+//   npm run bench -w bench -- --scenes [--kind friend,tv] [--only A0,tv3] [--times 3] [--half tune|held|all] [--parallel 1] [--quiet 5000] [--url ...] [--tag name] [--zone ...]
 //   npm run bench -w bench -- --census     (what scenes.ts holds, per kind and half, as the end of every scenes report prints it)
+//   every run takes: [--memory] [--ledger <file.json>] [--cap-claude-usd 40] [--cap-jev-usd 5]
+//
+// Spend: every run reads the server's meter (GET /usage, on a server started with USAGE=1) before and after, prints what the run
+// cost and writes it into its result file; a server with no meter gives "spend: not metered". --ledger keeps every run's spend in
+// one file, and the caps hold the ledger's total: no run starts at a cap, and a run stops, with what it has, on reaching one
+// (see spend.ts; `node bench/ledger.ts --ledger <file>` prints the total and what is left). A run also stops at once, with
+// what it has, when the server says the day's total is used up.
+// Memory: with --memory every session names a wearer of its own, as the phone does, and says its first line once his notes came.
 //
 // Zone: the wearer's zone every hello sends, in which the sample inbox's times and plans and the writer's clock are read. By
 // default a zone where it is mid-afternoon now, so runs at any hour compare; the report and the result file say which.
@@ -28,10 +36,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { LiveFacts, Person, ServerEvent } from '@fidget/shared';
-import { Client, sleep, type Hello, type Logged } from './client.ts';
+import { Client, Off, sleep, wearerId, type Hello, type Logged } from './client.ts';
 import { ABOUT_FIDGET, CANNOT_KNOW, LINES, NAMED, NOT_FOR_FIDGET, RUN_ON, THINKING, TYPED_LINES, WORLD_LINES, WORLD_UNNAMED, type Line, type RunOn } from './lines.ts';
-import { censusText, clockIn, isKind, lineWrong, liveFactsOf, pick, playAll, report, tally, zoneOf, type PlayOptions } from './conversation.ts';
-import { KIND_NAMES, SCENES } from './scenes.ts';
+import { censusText, choose, clockIn, lineWrong, liveFactsOf, playAll, report, tally, zoneOf, type PlayOptions } from './conversation.ts';
+import { SCENES } from './scenes.ts';
+import { openMeter, spendLine, type Caps, type Meter, type Spend } from './spend.ts';
 import { summarize } from './stats.ts';
 
 const HERE = import.meta.dirname;
@@ -145,10 +154,50 @@ function rms(frame: Uint8Array): number {
   return Math.sqrt(sum / (frame.length / 2));
 }
 
+// ---------- what a run counts, and when it stops ----------
+
+/** The run ends here, with what it has; the message says why. */
+class Stop extends Error {}
+
+/** What every run of this process shares: whether sessions keep notes, the lines said so far, and the meter of the run under way. */
+const run = { memory: false, said: 0, meter: null as Meter | null };
+
+/** After every line: stops the run when the server went off in the line's session, or when a cap is reached. */
+async function lineDone(off: boolean): Promise<void> {
+  if (off) throw new Off();
+  const why = (await run.meter?.check(run.said)) ?? null;
+  if (why !== null) throw new Stop(why);
+}
+
+/** Runs a part of a run unless the run has stopped; a stop inside it is kept in `state`, and the parts after it are left out. */
+async function part(state: { stopped: string | null }, fn: () => Promise<void>): Promise<void> {
+  if (state.stopped !== null) return;
+  try {
+    await fn();
+  } catch (err) {
+    if (!(err instanceof Off) && !(err instanceof Stop)) throw err;
+    state.stopped = err.message;
+    process.stdout.write('\n');
+  }
+}
+
+/** The run's spend at its end, into the ledger and onto the screen. A ledger that cannot be written is said, and the run's results are still kept. */
+async function spent(meter: Meter, stopped: string | null): Promise<Spend | null> {
+  let spend: Spend | null = null;
+  try {
+    spend = await meter.end(run.said, stopped);
+  } catch (err) {
+    console.error(`bench: the spend was not kept: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (stopped !== null) console.log(`Stopped early: ${stopped}.`);
+  console.log(spendLine(spend));
+  return spend;
+}
+
 // ---------- one line ----------
 
 function sampleHello(listen: Hello['listen'], zone: string): Hello {
-  return { t: 'hello', v: 1, mode: 'sample', listen, zone };
+  return { t: 'hello', v: 1, mode: 'sample', listen, zone, ...(run.memory ? { me: wearerId() } : {}) };
 }
 
 function firstAfter(c: Client, from: number, t: ServerEvent['t'], extra: (e: ServerEvent) => boolean = () => true): Logged | null {
@@ -169,6 +218,7 @@ async function runTyped(url: string, hello: Hello, line: Line, repeat: number): 
     const t0 = performance.now();
     const said = Date.now();
     c.send({ t: 'say', text: line.say });
+    run.said += 1;
     const end = await c.waitFor((e) => ENDS.has(e.t), 0, LINE_TIMEOUT_MS);
     return {
       id: line.id,
@@ -195,6 +245,7 @@ async function stream(c: Client, id: string): Promise<{ start: number; tEnd: num
   const voiced = frames(readPcm(join(HERE, 'fixtures', `${id}.wav`)));
   const lastVoiced = lastVoicedFrame(voiced);
   const all = [...voiced, ...Array.from({ length: SILENCE_FRAMES }, () => new Uint8Array(FRAME_BYTES))];
+  run.said += 1;
   const start = performance.now();
   let tEnd = start;
   for (let i = 0; i < all.length && !c.closed; i += 1) {
@@ -266,6 +317,7 @@ async function runThinking(url: string, zone: string): Promise<{ caught: number;
     try {
       await stream(c, line.id);
       await c.waitFor((e) => ENDS.has(e.t), 0, LINE_TIMEOUT_MS, QUIET_MS);
+      await lineDone(c.off);
       if (firstAfter(c, 0, 'catch')) caughtLines.push(line.say);
       scores.push({ say: line.say, named: namedAfter(c, 0) });
     } finally {
@@ -311,7 +363,9 @@ async function runNotForFidget(url: string, zone: string, lines: string[]): Prom
       }
       const from = c.log.length;
       c.send({ t: 'say', text: say, heard: true });
+      run.said += 1;
       await c.waitFor((e) => ENDS.has(e.t), from, LINE_TIMEOUT_MS, QUIET_MS);
+      await lineDone(c.off);
       if (firstAfter(c, from, 'catch')) caughtLines.push(say);
       if (c.log.slice(from).some((l) => LIT.has(l.e.t))) litLines.push(say);
       scores.push({ say, named: namedAfter(c, from) });
@@ -392,28 +446,33 @@ function resultBase(name: Mode | 'scenes', tag: string | undefined): string {
   return file;
 }
 
+/** What every run takes for its spend: the ledger file and the caps, from the flags. */
+interface Budget { ledger: string | undefined; caps: Caps }
+
 /** Plays the scenes of a conversation and writes the raw results and the report next to each other. */
-async function runScenes(url: string, repeat: number, tag: string | undefined, o: { kinds: string | undefined; half: string; parallel: string; quiet: string; zone: string }): Promise<void> {
-  const named = o.kinds === undefined ? null : o.kinds.split(',').map((k) => k.trim());
-  const kinds = named === null ? null : named.filter(isKind);
-  if (named !== null && kinds?.length !== named.length) throw new Error(`--kind takes some of: ${Object.keys(KIND_NAMES).join(', ')}`);
-  if (o.half !== 'tune' && o.half !== 'held' && o.half !== 'all') throw new Error('--half must be tune, held or all');
+async function runScenes(url: string, tag: string | undefined, budget: Budget, o: { kinds: string | undefined; only: string | undefined; times: number; half: string; parallel: string; quiet: string; zone: string }): Promise<void> {
   const parallel = Number(o.parallel);
   const quietMs = Number(o.quiet);
   if (!Number.isInteger(parallel) || parallel < 1) throw new Error('--parallel must be a whole number of 1 or more');
   if (!Number.isInteger(quietMs) || quietMs < 500) throw new Error('--quiet must be a whole number of ms, 500 or more');
-  const picked = pick(SCENES, kinds, o.half);
-  const scenes = Array.from({ length: repeat }, () => picked).flat();
+  const scenes = choose(SCENES, { ...(o.kinds === undefined ? {} : { kind: o.kinds }), ...(o.only === undefined ? {} : { only: o.only }), half: o.half, times: o.times });
   const lines = scenes.reduce((n, s) => n + s.lines.length, 0);
-  console.log(`\nscenes against ${url}: ${scenes.length} scenes, ${lines} lines, ${parallel} at a time, quiet after ${quietMs} ms, ${zoneLine(o.zone)}`);
-  const options: PlayOptions = { url, quietMs, tailMaxMs: SCENE_TAIL_MAX_MS, zone: o.zone };
+  const meter = await openMeter({ url, mode: 'scenes', tag: tag ?? null, caps: budget.caps, ...(budget.ledger === undefined ? {} : { ledger: budget.ledger }) });
+  console.log(`\nscenes against ${url}: ${scenes.length} scenes, ${lines} lines, ${parallel} at a time, quiet after ${quietMs} ms, ${zoneLine(o.zone)}${run.memory ? ', every session with a wearer of its own and his notes' : ''}`);
+  const options: PlayOptions = { url, quietMs, tailMaxMs: SCENE_TAIL_MAX_MS, zone: o.zone, memory: run.memory };
   const began = new Date().toISOString();
-  const results = await playAll(scenes, options, parallel, (r) => process.stdout.write(r.error ? 'e' : r.lines.every((l) => l.ok) ? '.' : 'x'));
+  const { results, stopped } = await playAll(scenes, options, parallel, (r) => {
+    process.stdout.write(r.error ? 'e' : r.lines.every((l) => l.ok) ? '.' : 'x');
+    run.said += r.said ?? 0;
+    return meter.check(run.said);
+  });
   process.stdout.write('\n');
+  const spend = await spent(meter, stopped);
   const at = new Date().toISOString();
-  const text = report(results, { url, at, began, quietMs, zone: o.zone, census: SCENES });
+  const text = report(results, { url, at, began, quietMs, zone: o.zone, census: SCENES, spend: spendLine(spend), stopped, chosen: scenes.length, memory: run.memory });
   const base = resultBase('scenes', tag);
-  writeFileSync(`${base}.json`, `${JSON.stringify({ at, began, url, zone: o.zone, quietMs, parallel, results, tally: tally(results) }, null, 2)}\n`);
+  const result = { at, began, url, zone: o.zone, quietMs, parallel, memory: run.memory, chosen: scenes.length, stopped, spend: spend ?? 'not metered', results, tally: tally(results) };
+  writeFileSync(`${base}.json`, `${JSON.stringify(result, null, 2)}\n`);
   writeFileSync(`${base}.md`, text);
   console.log(text);
   console.log(`Wrote ${base}.json and ${base}.md`);
@@ -449,6 +508,12 @@ async function main(): Promise<void> {
       quiet: { type: 'string', default: String(SCENE_QUIET_MS) },
       zone: { type: 'string' },
       census: { type: 'boolean', default: false },
+      only: { type: 'string' },
+      times: { type: 'string' },
+      memory: { type: 'boolean', default: false },
+      ledger: { type: 'string' },
+      'cap-claude-usd': { type: 'string' },
+      'cap-jev-usd': { type: 'string' },
     },
   });
   if (values.census) {
@@ -458,6 +523,17 @@ async function main(): Promise<void> {
   const repeat = Number(values.repeat);
   if (!Number.isInteger(repeat) || repeat < 1) throw new Error('--repeat must be a whole number of 1 or more');
   const url = values.url;
+  const cap = (name: 'cap-claude-usd' | 'cap-jev-usd'): number | null => {
+    const given = values[name];
+    if (given === undefined) return null;
+    const n = Number(given);
+    if (given.trim() === '' || !Number.isFinite(n) || n <= 0) throw new Error(`--${name} takes an amount in USD above 0`);
+    return n;
+  };
+  const budget: Budget = { ledger: values.ledger, caps: { claude: cap('cap-claude-usd'), jev: cap('cap-jev-usd') } };
+  const metered = (mode: string) => openMeter({ url, mode, tag: values.tag ?? null, caps: budget.caps, ...(budget.ledger === undefined ? {} : { ledger: budget.ledger }) });
+  run.memory = values.memory;
+  if (!values.scenes && (values.only !== undefined || values.times !== undefined)) throw new Error('--only and --times go with --scenes');
 
   if (values.account) {
     // The owner's own account: typed lines only, nothing written into the repository, no text printed.
@@ -468,14 +544,29 @@ async function main(): Promise<void> {
     const zone = zoneOf(values.zone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'), new Date());
     const hello: Hello = { t: 'hello', v: 1, mode: 'account', cheslyKey: key, listen: 'hold', zone };
     const runs: LineRun[] = [];
-    for (let r = 1; r <= repeat; r += 1) for (const line of lines) runs.push(await runTyped(url, hello, line, r));
+    const meter = (run.meter = await metered('account'));
+    const state = { stopped: null as string | null };
+    await part(state, async () => {
+      for (let r = 1; r <= repeat; r += 1) {
+        for (const line of lines) {
+          const one = await runTyped(url, hello, line, r);
+          runs.push(one);
+          await lineDone(one.why === 'error off');
+        }
+      }
+    });
     console.log(table('typed', runs));
     printTotals('typed', totals(runs));
+    await spent(meter, state.stopped);
     return;
   }
 
   const zone = zoneOf(values.zone, new Date());
-  if (values.scenes) return runScenes(url, repeat, values.tag, { kinds: values.kind, half: values.half, parallel: values.parallel, quiet: values.quiet, zone });
+  if (values.scenes) {
+    if (values.times !== undefined && values.repeat !== '1') throw new Error('--times and --repeat mean the same for scenes: give one');
+    const times = values.times === undefined ? repeat : Number(values.times);
+    return runScenes(url, values.tag, budget, { kinds: values.kind, only: values.only, times, half: values.half, parallel: values.parallel, quiet: values.quiet, zone });
+  }
 
   const modes: Mode[] = [];
   if (values.typed || !values.audio) modes.push('typed');
@@ -483,16 +574,22 @@ async function main(): Promise<void> {
 
   for (const mode of modes) {
     const lines = mode === 'typed' ? [...LINES, ...TYPED_LINES, ...WORLD_LINES] : [...LINES, ...NAMED];
-    console.log(`\n${mode} bench against ${url}, ${lines.length} lines, ${repeat} repeat(s), ${zoneLine(zone)}`);
+    const meter = (run.meter = await metered(mode));
+    run.said = 0;
+    const state = { stopped: null as string | null };
+    console.log(`\n${mode} bench against ${url}, ${lines.length} lines, ${repeat} repeat(s), ${zoneLine(zone)}${run.memory ? ', every session with a wearer of its own and his notes' : ''}`);
     const runs: LineRun[] = [];
-    for (let r = 1; r <= repeat; r += 1) {
-      for (const line of lines) {
-        const run = mode === 'typed' ? await runTyped(url, sampleHello('hold', zone), line, r) : await runAudio(url, zone, line, r);
-        runs.push(run);
-        process.stdout.write(run.right ? '.' : 'x');
+    await part(state, async () => {
+      for (let r = 1; r <= repeat; r += 1) {
+        for (const line of lines) {
+          const one = mode === 'typed' ? await runTyped(url, sampleHello('hold', zone), line, r) : await runAudio(url, zone, line, r);
+          runs.push(one);
+          process.stdout.write(one.right ? '.' : 'x');
+          await lineDone(one.why === 'error off');
+        }
       }
-    }
-    process.stdout.write('\n');
+      process.stdout.write('\n');
+    });
     console.log(table(mode, runs));
     const t = totals(runs);
     printTotals(mode, t);
@@ -502,46 +599,56 @@ async function main(): Promise<void> {
     let aboutFidget: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
     let cannotKnow: Awaited<ReturnType<typeof runNotForFidget>> | null = null;
     if (mode === 'typed') {
-      notForFidget = await runNotForFidget(url, zone, NOT_FOR_FIDGET);
-      console.log(`Not for Fidget: ${notForFidget.caught} of ${notForFidget.of} lines caught (should be 0).`);
-      worldUnnamed = await runNotForFidget(url, zone, WORLD_UNNAMED);
-      console.log(`The world with no name: ${worldUnnamed.caught} of ${worldUnnamed.of} lines caught (should be 0).`);
-      aboutFidget = await runNotForFidget(url, zone, ABOUT_FIDGET);
-      console.log(`About Fidget, not to him: ${aboutFidget.caught} of ${aboutFidget.of} lines caught (should be 0).`);
-      cannotKnow = await runNotForFidget(url, zone, CANNOT_KNOW);
-      console.log(`He cannot know, said near him: ${cannotKnow.lit} of ${cannotKnow.of} lines lit the lens, caught or whispered (should be 0).`);
+      await part(state, async () => {
+        notForFidget = await runNotForFidget(url, zone, NOT_FOR_FIDGET);
+        console.log(`Not for Fidget: ${notForFidget.caught} of ${notForFidget.of} lines caught (should be 0).`);
+        worldUnnamed = await runNotForFidget(url, zone, WORLD_UNNAMED);
+        console.log(`The world with no name: ${worldUnnamed.caught} of ${worldUnnamed.of} lines caught (should be 0).`);
+        aboutFidget = await runNotForFidget(url, zone, ABOUT_FIDGET);
+        console.log(`About Fidget, not to him: ${aboutFidget.caught} of ${aboutFidget.of} lines caught (should be 0).`);
+        cannotKnow = await runNotForFidget(url, zone, CANNOT_KNOW);
+        console.log(`He cannot know, said near him: ${cannotKnow.lit} of ${cannotKnow.of} lines lit the lens, caught or whispered (should be 0).`);
+      });
     }
 
     let runOn: { runs: RunOnRun[]; early: number; fromQuestion: { firstWords: ReturnType<typeof summarize>; done: ReturnType<typeof summarize> } } | null = null;
     let thinking: Awaited<ReturnType<typeof runThinking>> | null = null;
-    if (mode === 'audio') {
+    if (mode === 'audio' && state.stopped === null) {
       console.log(`\nRun on: ${RUN_ON.length} questions the speaker keeps talking after`);
       const onRuns: RunOnRun[] = [];
-      for (let r = 1; r <= repeat; r += 1) {
-        for (const line of RUN_ON) {
-          const run = await runRunOn(url, zone, line, r);
-          onRuns.push(run);
-          process.stdout.write(run.right ? '.' : 'x');
+      await part(state, async () => {
+        for (let r = 1; r <= repeat; r += 1) {
+          for (const line of RUN_ON) {
+            const one = await runRunOn(url, zone, line, r);
+            onRuns.push(one);
+            process.stdout.write(one.right ? '.' : 'x');
+            await lineDone(one.why === 'error off');
+          }
         }
-      }
-      process.stdout.write('\n');
+        process.stdout.write('\n');
+      });
       console.log(runOnTable(onRuns));
-      runOn = {
+      const on = {
         runs: onRuns,
         early: onRuns.filter((r) => r.early).length,
         fromQuestion: { firstWords: summarize(present(onRuns.map((r) => r.fromQuestion.firstWords))), done: summarize(present(onRuns.map((r) => r.fromQuestion.done))) },
       };
-      console.log(`\n${onRuns.filter((r) => r.right).length} of ${onRuns.length} right, ${runOn.early} caught before the pause.`);
-      console.log(`From the end of the question: first word median ${fmt(runOn.fromQuestion.firstWords.p50)} ms, slowest in ten ${fmt(runOn.fromQuestion.firstWords.p90)} ms.`);
-      console.log(`\nThinking aloud: ${THINKING.length} lines`);
-      thinking = await runThinking(url, zone);
-      console.log(`Thinking aloud: ${thinking.caught} of ${thinking.of} lines caught (should be 0).`);
+      runOn = on;
+      console.log(`\n${onRuns.filter((r) => r.right).length} of ${onRuns.length} right, ${on.early} caught before the pause.`);
+      console.log(`From the end of the question: first word median ${fmt(on.fromQuestion.firstWords.p50)} ms, slowest in ten ${fmt(on.fromQuestion.firstWords.p90)} ms.`);
+      await part(state, async () => {
+        console.log(`\nThinking aloud: ${THINKING.length} lines`);
+        thinking = await runThinking(url, zone);
+        console.log(`Thinking aloud: ${thinking.caught} of ${thinking.of} lines caught (should be 0).`);
+      });
     }
 
+    const spend = await spent(meter, state.stopped);
     const file = `${resultBase(mode, values.tag)}.json`;
-    const result = { at: new Date().toISOString(), url, zone, mode, repeat, tag: values.tag ?? null, totals: t, notForFidget, worldUnnamed, aboutFidget, cannotKnow, runOn, thinking, runs };
+    const result = { at: new Date().toISOString(), url, zone, mode, repeat, tag: values.tag ?? null, memory: run.memory, stopped: state.stopped, spend: spend ?? 'not metered', totals: t, notForFidget, worldUnnamed, aboutFidget, cannotKnow, runOn, thinking, runs };
     writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
     console.log(`Wrote ${file}`);
+    if (state.stopped !== null) break;
   }
 }
 
