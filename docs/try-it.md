@@ -11,7 +11,7 @@ https://fidget.chesly.app/app/ is the same app as on the glasses, in a plain bro
 - Type a line under "Try it", on the phone page's Home tab, and press "Say it". Every example under [The sample inbox](#the-sample-inbox) works here as in the simulator.
 - "Talk to him" asks for the browser's microphone, and he listens until you click it again ("Stop listening"). Nothing is heard before that click, and typing works without it. While the page is hidden behind another tab, he does not listen.
 - What the app keeps on the phone stays in the browser's own storage.
-- A scene plays by itself with `?script=` and its name, as in the simulator: https://fidget.chesly.app/app/?script=arrives. The two whose lines are spoken from recordings (`voice` and `anything`) play only from `npm run dev:web -w @fidget/glasses`.
+- A scene plays by itself with `?script=` and its name, as in the simulator: https://fidget.chesly.app/app/?script=arrives. Scripts that speak recordings (`voice`, `anything`, `knows`, `table` and `teach`) play here too.
 - `?tab=` and a tab's name (`home`, `today`, `memory` or `settings`) opens the phone page on that tab: https://fidget.chesly.app/app/?tab=memory.
 
 ## In Even's simulator
@@ -31,16 +31,16 @@ It keeps running there. In a second terminal:
 npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 ```
 
-The simulator shows the lens, and the phone page beside it. The first time, Fidget shows you around: about a minute and a half, first on the phone, then on the lens, with a button on the phone for every step, so no microphone is needed. Right after you wake him he asks you to read a short text out loud so he knows your voice, on the lens and the phone, its words lighting up as you read; Skip passes it, and so does waiting. Skip leaves it, and "Show me around again" at the foot of the phone page plays it again.
+The simulator shows the lens, and the phone page beside it. The first time, Fidget shows you around: about a minute and a half, first on the phone, then on the lens, with a button on the phone for every step, so no microphone is needed. Right after you wake him he asks you to read a short text out loud so he knows your voice, on the lens and the phone, its words lighting up as you read; Skip passes it, and so does waiting. Skip leaves it, and "Show me around again", under Help on the phone page's Settings tab, plays it again.
 
 ## The sample inbox
 
-The same in the browser and in the simulator. After the tour the phone page says who is in the sample inbox: Mia, Anna, Sophia, Jonas, Leo and Sofia. Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
+The same in the browser and in the simulator. The sample inbox has Mia, Anna, Sophia, Jonas, Leo and Sofia (the phone page's Settings tab lists them under "Your messages"). Type a sentence in "Try it" and press "Say it", or tap one of the examples under it. A typed line is spoken to Fidget, so he always answers it in the full card. Some to start with:
 
 - `Tell Mia I'm ten minutes late.` Then tap to send it, or swipe to drop it.
 - `Reply to Mia.` He reads her chat and the talk he has followed, and suggests the reply, with the messages it answers above it. When neither gives the answer, he does not guess: her message comes up, and what you say next becomes the draft to her.
 - `Reply to Jonas.` Jonas asks whether Leo's game night is still on. Fidget looks in Leo's chat on Discord and suggests the answer, with where it came from under it.
-- `When is Leo's birthday?` He answers from a note he kept this week, with "you heard it" and when under it: on the sample inbox he starts with a few sample notes, listed on the phone page's Memory tab, under "What he remembers". `What do I know about Leo?` gives what he has on Leo in brief, and `Tell Mia what I'm getting Leo.` writes her the board game from another note.
+- `When is Leo's birthday?` He answers "Monday, 14 December." from a note he kept this week, with who said it and when under it, as in "└ Leo said it on Thursday at 19:20" (the day is the one two days before you opened the demo): on the sample inbox he starts with a few sample notes, listed on the phone page's Memory tab, under "What he remembers". `What do I know about Leo?` gives what he has on Leo in brief, and `Tell Mia what I'm getting Leo.` writes her the board game from another note.
 - `Tell Mia when Sophia's train gets in.` He looks in Sophia's messages for the time.
 - `Make it twenty minutes.` With a draft up, a change said out loud writes it again for the same person. Then tell him to send it in any words (`Go ahead.`, `Yep, off it goes.`), with the same two seconds to stop it as a tap, or take it back in any words (`Nah, leave it.`).
 - `Send it to Anna instead.` With a draft up, he writes the same words to Anna as a new draft for a tap. Nothing is sent by it.
@@ -99,7 +99,7 @@ Fidget sends only to chats you already have. With your own messages, the example
 
 ## Run your own server
 
-This is the second way, for changing the server. It is a Cloudflare Worker. Running it on your own computer needs no Cloudflare account, but it needs three keys: Anthropic, TypeSafe (Jev) and ElevenLabs (speech to text).
+This is the second way, for changing the server. It is a Cloudflare Worker. Running it on your own computer needs three keys: Anthropic, TypeSafe (Jev) and ElevenLabs (speech to text). His notes need a Cloudflare account besides: the models that write and find them run on Workers AI, which has no local stand-in, so under `wrangler dev` those calls go to Cloudflare's network (the `AI` binding in `server/wrangler.jsonc` is marked `"remote": true`).
 
 1. Copy `server/.dev.vars.example` to `server/.dev.vars` and fill in the three keys. Git ignores `.dev.vars`, so the keys stay on your computer.
 2. Start it, in a terminal of its own:
