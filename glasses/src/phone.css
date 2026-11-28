@@ -536,6 +536,15 @@ body {
   margin-top: 16px;
 }
 
+/* A field under a line of text stands a little apart from it, and from what follows. */
+.fp-note + .fp-row {
+  margin: 12px 0;
+}
+
+.fp-pledge-what + .fp-row {
+  margin-top: 8px;
+}
+
 /* Today: newest first, the time in its own column, what was said quiet and what came back in ink. */
 
 .fp-trail {
