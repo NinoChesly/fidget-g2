@@ -35,7 +35,7 @@ describe('who said a sample note', () => {
     const { events, emit } = recorder();
     const writer = scriptedWriter([{ words: ['Monday, 14 December.'], steps: [{ head: ['from', '1'] }] }]);
     const deps: TurnDeps = {
-      inbox: recordingInbox(() => NOW, { scan: {} }), jev: scriptedJev({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_leo' }, scan: {} }),
+      inbox: recordingInbox(() => NOW, {}), jev: scriptedJev({ judge: { for_fidget: 0.97, verb: 'ask', person: 's_leo' }, scan: {} }),
       writer, emit, now: () => NOW, zone: ZONE, names: NAMES, newId,
     };
     const start: TurnStart = { held: true, lens: null, notes: () => Promise.resolve([note]), wearer: () => null };
