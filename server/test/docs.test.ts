@@ -354,6 +354,11 @@ describe('the docs', () => {
       [last.sendWrongly, last.notToSend, 'sends started by a line that must not send'],
     ]) expect(site, String(what)).toContain(`<div class="figure"><dt><span>${n}</span> of ${all}</dt><dd>${what}</dd></div>`);
     expect(site.match(/<div class="figure">/g)).toHaveLength(4);
+    // The site's row on the lens: the first word's medians of the final run, a whisper, a typed line and a spoken one, lie between one second and two and a half.
+    const medians = [run.tally.held.whisperMs.p50, lineBench('2026-11-28-typed-final-typed').totals.firstWords.p50, lineBench('2026-11-28-audio-final2-audio').totals.firstWords.p50];
+    for (const median of medians) expect(median >= 1_000 && median < 2_500, String(median)).toBe(true);
+    expect(site).toContain('<span class="fact">first word in a second or two</span>');
+    for (const path of ['README.md', 'JUDGES.md', 'site/index.html']) expect(doc(path), path).not.toMatch(/first word in about a second/);
     expect(table).toContain('Every run, every miss, and how to run the bench yourself: [docs/measured.md](docs/measured.md) and [bench/README.md](bench/README.md).');
   });
 
