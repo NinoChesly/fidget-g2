@@ -1123,6 +1123,8 @@ export class Turn {
   /**
    * A promise heard: written down by the writer, which may still say Skip., and kept. Overheard, its events are exactly
    * `pledging`, its `words`, then `pledge`; asked for, the same in his card; hushed, only the `pledge`, with no card of its own.
+   * In another voice its words are never out while it is written: they come whole, the promise's own, right before the `pledge`,
+   * so a line its writer garbles, or one that is no promise after all, puts nothing on the lens.
    * While promises are open, whether it is one of them again is the judge's reading, asked beside the writer, and its words wait
    * for it (againWords). One said again shows nothing when overheard; asked for, held or by his name, his card answers with the open
    * promise it repeats: its own words, then that promise, which keeps its id. null: the line was spoken to him and the writer said
@@ -1134,7 +1136,8 @@ export class Turn {
     this.keeping = this.caught || !quiet ? 'card' : around.hushed ? 'silent' : 'quiet';
     const open = this.deps.pledges?.() ?? [];
     const again = againOf(this.deps, open, { from: 'talk', wearer: this.voice === 'self', said: this.asked });
-    const words = this.againWords(open.length > 0, again);
+    const heard = this.voice !== 'self';
+    const words = this.againWords(open.length > 0, again, heard);
     try {
       const result = await this.deps.writer.write({
         kind: 'pledge', said: this.asked, voice: this.voice === 'self' ? 'wearer' : 'other', from: 'talk', to: null,
@@ -1156,7 +1159,7 @@ export class Turn {
       const made = named !== null && meant !== null && this.voice === 'self' ? await this.withPerson(named, meant, read) : named;
       this.check();
       if (!made || (made.again && this.keeping !== 'card')) return this.notForFidget();
-      words.out(made.again ? made.pledge.text : null);   // words that waited come out whole, right before the promise
+      words.out(made.again || heard ? made.pledge.text : null);   // words that waited come out whole, right before the promise
       this.emit({ t: 'pledge', pledge: made.pledge, quiet: this.keeping !== 'card' });
       return { kind: 'pledge' };
     } finally {
@@ -1182,10 +1185,11 @@ export class Turn {
    * wait for the judge's reading, at most AGAIN_WAIT_MS. Read as none of the open promises, they go out, and the rest as they come;
    * read as one of them, they wait for out(), which the promise kept calls, so a double overheard shows nothing; out(text) puts
    * those words in place of the newest. A reading that fails, or comes later, lets them go. With no open promise there is nothing
-   * to wait for. stop() ends it: nothing more goes out.
+   * to wait for. held: a promise in another voice, whose words wait for out() whatever the reading: nothing of it is out before it
+   * is made. stop() ends it: nothing more goes out.
    */
-  private againWords(open: boolean, again: Again): { say: (soFar: string) => void; out: (text?: string | null) => void; stop: () => void } {
-    let state: 'out' | 'wait' | 'back' | 'stopped' = open ? 'wait' : 'out';
+  private againWords(open: boolean, again: Again, held = false): { say: (soFar: string) => void; out: (text?: string | null) => void; stop: () => void } {
+    let state: 'out' | 'wait' | 'back' | 'stopped' = held ? 'back' : open ? 'wait' : 'out';
     let newest: string | null = null;
     let stopWait: (() => void) | null = null;
     const out = (text: string | null = null) => {
