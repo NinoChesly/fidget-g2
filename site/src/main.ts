@@ -1,7 +1,8 @@
 // The page's behaviour: the bar's line once the page scrolls; the hero held while the white room rises over it, stepping
 // back as it is covered; lines that rise into place once; the film, made only when it is asked for and played in its own
-// frame; and the lens: its code loads after the first paint, the hero's lens loops until it is covered, one lens is held
-// beside the statements on a wide screen (or each statement types its own card), and the close draws Fidget's start.
+// frame, its poster standing until its first picture and the way into the demo offered on its last; and the lens: its
+// code loads after the first paint, the hero's lens loops until it is covered and rests while the film plays, one lens
+// is held beside the statements on a wide screen (or each statement types its own card), and the close draws Fidget's start.
 
 import './style.css';
 
@@ -41,7 +42,11 @@ function covered(): number {
 
 let heroLens: { pause(on: boolean): void } | null = null;
 let heroCovered = false;
+let filmPlaying = false;
 let frameDue = false;
+
+/** The hero's lens rests while the white room covers it or the film plays, and goes on from its card when neither does. */
+const restHero = (): void => heroLens?.pause(heroCovered || filmPlaying);
 
 function onFrame(): void {
   frameDue = false;
@@ -52,7 +57,7 @@ function onFrame(): void {
   const now = p >= 0.999;
   if (now !== heroCovered) {
     heroCovered = now;
-    heroLens?.pause(now);
+    restHero();
   }
 }
 
@@ -105,7 +110,31 @@ function playFilm(): void {
     video.playsInline = true;
     video.preload = 'auto';
     video.setAttribute('aria-label', 'The film');
+    // the poster on the page stands in the video until its first picture is there, however slow the line
+    const poster = frame.querySelector<HTMLImageElement>('.film-poster');
+    if (poster !== null) video.poster = poster.currentSrc || poster.src;
+    // on its last frame, the way into the demo; gone again as soon as the film moves
+    const next = document.createElement('a');
+    next.className = 'pill film-next';
+    next.href = '/app/';
+    next.textContent = 'Try it live';
+    next.hidden = true;
+    const playing = (on: boolean): void => {
+      filmPlaying = on;
+      restHero();
+    };
+    video.addEventListener('play', () => {
+      next.hidden = true;
+      playing(true);
+    });
+    video.addEventListener('seeking', () => (next.hidden = true));
+    video.addEventListener('pause', () => playing(false));
+    video.addEventListener('ended', () => {
+      next.hidden = false;
+      playing(false);
+    });
     frame.append(video);
+    frame.append(next);
     frame.classList.add('playing');
     video.focus({ preventScroll: true });
     void video.play().catch(() => undefined);
@@ -154,7 +183,7 @@ async function lenses(): Promise<void> {
     else {
       lens.play(cards.loop, true);
       heroLens = lens;
-      if (heroCovered) lens.pause(true);
+      restHero();
     }
   }
 

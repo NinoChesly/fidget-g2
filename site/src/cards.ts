@@ -64,14 +64,14 @@ export function cardsAt(now: Date): Record<'hero' | 'moon' | 'ready' | 'find' | 
   ];
 
   // Something Leo said at a table two evenings ago, in a voice he knows, kept as a note: asked now, he answers from it and says
-  // who said it and when (the film's last card).
+  // who said it and when (the film's last card). The answer comes whole, as the app sends it, so Fidget rests on it.
   const leo: Person = { name: 'Leo Salminen', network: 'discord', chat: 'site-leo', others: 0 };
   const heardAt = new Date(now);
   heardAt.setDate(heardAt.getDate() - 2);
   heardAt.setHours(19, 20, 0, 0);
   const remember: Beat[] = [
     { card: { k: 'catch', kind: 'ask', heard: "When's Leo's birthday again?", person: leo, step: 'reading' }, ms: 2000 },
-    { card: { k: 'answer', person: leo, text: 'Monday, 14 December.', source: null, heard: heardAt.toISOString(), by: 'Leo' }, ms: 0 },
+    { card: { k: 'answer', person: leo, text: 'Monday, 14 December.', source: null, heard: heardAt.toISOString(), by: 'Leo', done: true }, ms: 0 },
   ];
 
   // A promise heard in the talk, written down, and when it comes back.
