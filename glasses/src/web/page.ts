@@ -30,10 +30,9 @@ export const COPY = {
   answer: 'Type your answer in Try it while the message is up.',
   sayReady: 'Your line is ready. Press Say it.',
   failed: 'That scene did not play through, so reload the page to play it again.',
-  refused: 'The browser did not allow the microphone. You can still type in Try it.',
-  unsupported: 'This browser cannot share its microphone here. You can still type in Try it.',
+  refused: 'The browser did not allow the microphone. In the tour the yellow button says each line for you. After it, you can type in Try it.',
+  unsupported: 'This browser cannot share its microphone here. In the tour the yellow button says each line for you. After it, you can type in Try it.',
   voiceNote: 'In a browser every voice counts as yours until you teach him yours. Click Talk to him, then read the text out loud. It is on the lens too.',
-  readNote: 'Click Talk to him, then read it out loud.',
 } as const;
 
 /** The line under "Try it" in the browser: its own microphone button, or Hold to talk; never a temple. */

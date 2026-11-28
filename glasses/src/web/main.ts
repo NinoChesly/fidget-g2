@@ -35,14 +35,17 @@ if (gallery !== null && gallery !== '') {
   hinted = (hint) => page.answering(asksAnswer(hint) && !params.has('script') && page.tour.querySelector('.tp') === null);
   const status = micStatus();
   // A browser that refuses its microphone, or has none to give, ends a reading for his voice: the tour's step skips itself.
+  // The tour's step for his voice turns the microphone on from its own button, and is told each time it goes on or off.
   let refused = false;
   const onRefused: (() => void)[] = [];
+  const onMic: (() => void)[] = [];
   const mic = createMic({
     open: () => browserCapture(),
     feed: (frame) => bridge.audio(frame),
     onState: (state) => {
       page.mic(state);
       status.mic(state);
+      for (const fn of onMic) fn();
       if (state !== 'refused' && state !== 'unsupported') return;
       refused = true;
       for (const fn of onRefused) fn();
@@ -53,7 +56,13 @@ if (gallery !== null && gallery !== '') {
   start({
     ...(say === '' ? {} : { noTour: true }),
     bridge: async () => bridge, url, phone: page.phone, tour: page.tour, tryNote: TRY_NOTE, statusNote: status.note, voiceNote: COPY.voiceNote,
-    caption: (c) => page.caption(c), readNote: COPY.readNote, mic: { refused: () => refused, onRefused: (fn) => void onRefused.push(fn) },
+    caption: (c) => page.caption(c),
+    mic: {
+      refused: () => refused, onRefused: (fn) => void onRefused.push(fn),
+      on: () => mic.state() === 'on',
+      turnOn: () => { if (mic.state() !== 'on' && mic.state() !== 'starting') void mic.toggle(); },
+      onChange: (fn) => void onMic.push(fn),
+    },
   });
   // The phone page is up once start() returns: the line waits in its field with the focus on Say it, and the page says so
   // until the line is said or the field changes.

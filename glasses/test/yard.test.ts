@@ -325,11 +325,11 @@ describe('the yard', () => {
 });
 
 describe('the tour frames', () => {
-  it('name every frame the steps use, about 35 of them', () => {
+  it('name every frame the steps use, about 45 of them', () => {
     const all = Object.values(TOUR_FRAMES).flat();
     const unique = new Set(all.map((f) => JSON.stringify(f)));
     expect(unique.size).toBeGreaterThanOrEqual(30);
-    expect(unique.size).toBeLessThanOrEqual(50);
+    expect(unique.size).toBeLessThanOrEqual(60);
     expect(TOUR_FRAMES.helloIn).toEqual([
       { who: 'bound', frame: 1, dim: 0, x: 600, feet: 262, faces: 'text' },
       { who: 'bound', frame: 2, dim: 0, x: 540, feet: 282, faces: 'text' },
@@ -340,6 +340,11 @@ describe('the tour frames', () => {
     expect(TOUR_FRAMES.hopOut.map((f) => f && f.x)).toEqual([536, 488, 441, 441, 393, 346]);
     expect(TOUR_FRAMES.hopOut.map((f) => f && f.feet)).toEqual([282, 285, 282, 282, 285, 282]);
     expect(TOUR_FRAMES.hopHome.map((f) => f && f.x)).toEqual([346, 393, 441, 441, 488, 536]);
+    // to a waiting draft's hint and back he takes shorter bounds, and stops right of the hint's end
+    expect(TOUR_FRAMES.hopOutDraft.map((f) => f && f.x)).toEqual([536, 498, 460, 460, 422, 384]);
+    expect(TOUR_FRAMES.hopOutDraft.map((f) => f && f.feet)).toEqual([282, 285, 282, 282, 285, 282]);
+    expect(TOUR_FRAMES.hopHomeDraft.map((f) => f && f.x)).toEqual([384, 422, 460, 460, 498, 536]);
+    expect(TOUR_FRAMES.pointDraft.map((f) => f && [f.who, f.x])).toEqual([['point', 384], ['point', 384]]);
     // he leaves in two bounds; a third, wholly past the edge, would only repeat the empty yard
     expect(TOUR_FRAMES.leave).toEqual([
       { who: 'bound', frame: 0, dim: 0, x: 440, feet: 282, faces: 'away' },

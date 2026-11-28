@@ -66,7 +66,7 @@ describe('the copy', () => {
     expect(PHONE).toEqual({
       P0: { line: 'Fidget', quiet: 'Your messages and the answers you need, on your glasses. You just talk.', action: 'Show me' },
       P1: { line: 'Say it, and I write it. You tap or tell me to send.', action: 'Next' },
-      P1b: { line: 'When someone writes, I have the reply ready.', quiet: 'One tap sends it. Nothing goes by itself.', action: 'Next' },
+      P1b: { line: 'When someone asks what I can answer, I have the reply ready.', quiet: 'One tap sends it. Nothing goes by itself.', action: 'Next' },
       P2: { line: 'Ask me what someone said.', action: 'Next' },
       P3: { line: 'I listen along and whisper what I know.', quiet: 'No name needed. Nothing is sent until you tap or say so.', action: 'Next' },
       P3b: { line: 'Promise something, and I keep it.', quiet: 'No button. I bring it back when it is due.', action: 'Next' },
@@ -82,7 +82,7 @@ describe('the copy', () => {
       G10: { line: 'Tap your temple to see her message.', action: 'Tap for me' },
       G12: { line: 'Ask anything out loud. No name needed.', field: 'How far away is the moon?', action: 'Ask it for me' },
       G12w: { line: 'I whisper what I know, whoever asks.', quiet: 'Tap to keep it. Swipe, and I stay quiet for five minutes.' },
-      G14: { line: "That's the tour. I'm on your glasses now.", quiet: 'You can see it again at the bottom of this page.', action: 'Done' },
+      G14: { line: "That's the tour. I'm on your glasses now.", quiet: 'See it again any time in Settings.', action: 'Done' },
     });
     expect(P4_QUIET).toEqual({
       all: 'I answer what I know, whoever asks. Only your voice can write a message.',
@@ -102,7 +102,7 @@ describe('the copy', () => {
       G9: 'What did Sophia say about the venue?',
       G12: 'How far away is the moon?',
     });
-    expect(CHROME).toEqual({ skip: 'Skip', end: 'End tour', glasses: 'ON YOUR GLASSES' });
+    expect(CHROME).toEqual({ skip: 'Skip', end: 'End tour', glasses: 'On your glasses' });
     // the lens's two boxes on sending, G6's and G8b's: a tap or the wearer's own "send it"
     expect(CORNER.promise).toEqual(['Only your voice writes,', 'and only you can send.']);
     expect(CORNER.same).toEqual(['Tap again, or just', 'tell me to send it.']);
@@ -176,12 +176,12 @@ describe('mountTourPhone', () => {
     });
   });
 
-  it('shows ON YOUR GLASSES and End tour, not the progress, during the glasses part', () => {
+  it('shows On your glasses and End tour, not the progress, during the glasses part', () => {
     const { tour } = setup();
     for (const screen of ALL.filter((s) => !s.startsWith('P'))) {
       tour.show(view(screen, { says: ['Sent. Mia’s quick.', 'Watch.'] }));
       expect(shown(q('[data-glasses]')), screen).toBe(true);
-      expect(q('[data-glasses]').textContent).toBe('ON YOUR GLASSES');
+      expect(q('[data-glasses]').textContent).toBe('On your glasses');
       expect(shown(q('[data-progress]')), screen).toBe(false);
       expect(q('[data-end]').textContent).toBe('End tour');
     }

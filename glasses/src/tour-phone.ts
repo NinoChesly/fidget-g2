@@ -1,5 +1,5 @@
 import './tour-phone.css';
-import { CHROME, HOLD_LINE, P4_CHOICES, P4_QUIET, PHONE, type TourScreen } from './tour-copy';
+import { CHROME, HOLD_LINE, P4_CHOICES, P4_QUIET, PAGE, PHONE, type TourScreen } from './tour-copy';
 
 export type { TourScreen } from './tour-copy';
 
@@ -8,7 +8,9 @@ export interface TourView {
   listen: 'always' | 'hold'; voices: 'all' | 'mine';     // the choices: P4 shows them, and some lines follow them
   says: [string, string] | null;                          // on a watch screen: the two lines Fidget is saying on the lens
   done?: boolean;                                         // the tour is over and the lens is dark: no glasses tag and no End tour
-  note?: string;                                          // G4b's quiet line where the host words it its own way (the browser's microphone)
+  // On a page with no glasses (a browser). micOff: G4b waits for his reading with the page's own microphone off. taught: a
+  // voice is taught. P5, G4b, and while none is taught P4 and G6, word themselves for it.
+  page?: { micOff: boolean; taught: boolean };
   read?: number;                                          // G4b: how many of the text's words he has read, marked in its field
 }
 export interface TourPhoneActions {
@@ -31,7 +33,17 @@ export function copyFor(view: TourView): TourCopy {
   if (hold) copy.line = hold;
   if (hold && view.screen === 'G12w') delete copy.quiet;   // a held question is answered in the full card: no whisper to keep or hush
   if (view.screen === 'P4') copy.quiet = view.listen === 'hold' ? P4_QUIET.hold : P4_QUIET[view.voices];
-  if (view.screen === 'G4b' && view.note !== undefined) copy.quiet = view.note;
+  if (view.page !== undefined) {
+    if (view.screen === 'P5') copy.quiet = PAGE.P5;
+    if (view.screen === 'G4b') {
+      // The lens is on the page, not on glasses, and the microphone is his to turn on: the yellow button does it, Skip under it.
+      delete copy.quiet;
+      if (view.page.micOff) Object.assign(copy, { action: PAGE.mic, second: CHROME.skip });
+    }
+    // Until a voice is taught the page takes every voice as his: the line promises only what holds whoever speaks.
+    if (!view.page.taught && view.screen === 'G6') copy.quiet = PAGE.G6;
+    if (!view.page.taught && view.screen === 'P4' && copy.quiet === P4_QUIET.all) copy.quiet = PAGE.P4;
+  }
   if (view.screen === 'G4b' && view.read !== undefined) copy.read = view.read;
   return copy;
 }

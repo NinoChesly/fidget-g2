@@ -124,8 +124,8 @@ describe('where the screen stands in the tour', () => {
 });
 
 describe('what the phone says on it', () => {
-  it('in his voice: the reply is ready when someone writes, one tap sends it, and nothing goes by itself', () => {
-    expect(PHONE.P1b).toEqual({ line: 'When someone writes, I have the reply ready.', quiet: 'One tap sends it. Nothing goes by itself.', action: 'Next' });
+  it('in his voice: the reply is ready when someone asks what he can answer, one tap sends it, and nothing goes by itself', () => {
+    expect(PHONE.P1b).toEqual({ line: 'When someone asks what I can answer, I have the reply ready.', quiet: 'One tap sends it. Nothing goes by itself.', action: 'Next' });
     // the same words however he listens
     for (const listen of ['always', 'hold'] as const)
       for (const voices of ['all', 'mine'] as const) expect(copyFor({ screen: 'P1b', listen, voices, says: null })).toEqual(PHONE.P1b);
@@ -138,7 +138,7 @@ describe('what the phone says on it', () => {
     phone.show({ screen: 'P1b', listen: 'always', voices: 'all', says: null });
     const q = (sel: string) => document.querySelector<HTMLElement>(sel)!;
     expect(q('[data-tour]').getAttribute('data-screen')).toBe('P1b');
-    expect(q('[data-line]').textContent).toBe('When someone writes, I have the reply ready.');
+    expect(q('[data-line]').textContent).toBe('When someone asks what I can answer, I have the reply ready.');
     expect([q('[data-quiet]').hidden, q('[data-quiet]').textContent]).toEqual([false, 'One tap sends it. Nothing goes by itself.']);
     expect([q('[data-act]').hidden, q('[data-act]').textContent]).toEqual([false, 'Next']);
     expect(q('[data-second]').hidden).toBe(true);
