@@ -118,7 +118,7 @@ describe('mountPhone', () => {
     const { root } = mount();
     const titles = (tab: string) => [...root.querySelectorAll(`[data-tab="${tab}"][role="tabpanel"] :is(h1, h2)`)].map((h) => h.textContent);
     expect(titles('home')).toEqual(['Fidget', 'Try it', 'Latest', 'Next promise']);
-    expect(titles('today')).toEqual(['Today', 'Promises', 'Today']);
+    expect(titles('today')).toEqual(['Today', 'Today', 'Promises']);
     expect(titles('settings')).toEqual(['Settings', 'Messages', 'Your messages', 'Who can reach your lens', 'Listening', 'Listening', 'Privacy', 'What Fidget hears and keeps', 'Help']);
     const settings = root.querySelector('.fp-settings') as HTMLElement;
     expect([...settings.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'))).toEqual(['messages', 'people', 'listening', 'keeps']);
@@ -289,9 +289,17 @@ describe('mountPhone', () => {
     const { root, actions, page } = mount();
     const messages = section(root, 'messages');
     page.update(base);
+    // The key and its button open from a row under the first lines.
     expect(visibleText(messages)).toEqual([
       'Fidget is using a sample inbox. Nothing you send here goes anywhere.',
       'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.',
+      'Paste a Chesly API key',
+    ]);
+    button(messages, 'Paste a Chesly API key').click();
+    expect(visibleText(messages)).toEqual([
+      'Fidget is using a sample inbox. Nothing you send here goes anywhere.',
+      'In it: Mia, Anna, Sophia, Jonas, Leo and Sofia.',
+      'Paste a Chesly API key',
       'Use my messages',
       'Make a key at web.chesly.app/api/keys. It needs a Chesly API plan.',
     ]);
@@ -649,7 +657,7 @@ describe('mountPhone', () => {
     page.update({ ...base, trail: TRAIL.slice(0, 3) });
     expect(turns()).toEqual(TRAIL.slice(0, 3).map((t) => t.text));
     expect(visibleText(today)).not.toContain('Show all 3');
-    expect(visibleText(today).at(-1)).toBe('Clear today');
+    expect(visibleText(today)[0]).toBe('Clear today');
     page.update({ ...base, trail: TRAIL });
     expect(turns()).toEqual(TRAIL.slice(0, 3).map((t) => t.text));
     const more = button(today, 'Show all 6');
@@ -716,12 +724,12 @@ describe('the Promises section', () => {
   const rows = (root: HTMLElement) =>
     [...section(root, 'promises').querySelectorAll<HTMLElement>('li')].filter(shown).map((li) => visibleText(li).filter((t) => t !== ''));
 
-  it('stands first on the Today tab, under its title and over today\'s trail, and says how it starts when nothing is kept', () => {
+  it('stands on the Today tab under today\'s trail, and says how it starts when nothing is kept', () => {
     const { root, page } = mount();
     const promises = section(root, 'promises');
     expect(promises.closest('[role="tabpanel"]')?.getAttribute('data-tab')).toBe('today');
-    expect(promises.previousElementSibling?.textContent).toBe('Today');
-    expect(promises.nextElementSibling?.getAttribute('data-section')).toBe('today');
+    expect(promises.previousElementSibling?.getAttribute('data-section')).toBe('today');
+    expect(promises.nextElementSibling).toBeNull();
     expect(promises.querySelector('h2')?.textContent).toBe('Promises');
     const empty = ['Nothing yet. Promise someone something out loud, and Fidget keeps it.'];
     expect(visibleText(promises)).toEqual(empty);

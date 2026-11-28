@@ -236,6 +236,106 @@ function textField(placeholder: string, type: 'text' | 'password', enterkeyhint:
   });
 }
 
+/**
+ * A row that opens to what it controls: a real button with aria-expanded and a chevron that turns, the region hidden
+ * until it is opened. `open` opens or closes it from the code.
+ */
+function disclosure(label: string, region: HTMLElement, id: string): { row: HTMLButtonElement; open(on: boolean): void } {
+  region.id = id;
+  region.hidden = true;
+  const row = el('button', { class: 'fp-disclose', type: 'button', 'aria-expanded': 'false', 'aria-controls': id }, label);
+  const open = (on: boolean): void => {
+    region.hidden = !on;
+    row.setAttribute('aria-expanded', String(on));
+  };
+  row.addEventListener('click', () => open(region.hidden !== false));
+  return { row, open };
+}
+
+/** The narrowest width that holds pills of these widths in two rows, in order, split where the longer row is shortest. */
+export function twoRows(widths: number[], gap: number): number {
+  const span = (from: number, to: number): number => widths.slice(from, to).reduce((sum, w) => sum + w, 0) + gap * Math.max(0, to - from - 1);
+  let best = span(0, widths.length);
+  for (let k = 1; k < widths.length; k += 1) best = Math.min(best, Math.max(span(0, k), span(k, widths.length)));
+  return Math.ceil(best) + 1;
+}
+
+/**
+ * The things to try: pills in two rows that scroll sideways together, as wide as it takes to split them evenly. The
+ * edge that cuts a row fades; a mouse wheel over them scrolls them sideways, a mouse drags them, and the left and right
+ * arrows go from pill to pill.
+ */
+function chipRows(chips: HTMLButtonElement[]): HTMLDivElement {
+  const rows = el('div', { class: 'fp-chip-rows' }, ...chips);
+  const scroller = el('div', { class: 'fp-chips fp-examples' }, rows);
+  const balance = (): void => {
+    const widths = chips.map((c) => c.offsetWidth);
+    if (widths.length < 2 || widths.some((w) => w === 0)) return;
+    rows.style.width = `${twoRows(widths, 8)}px`;
+  };
+  const edges = (): void => {
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    scroller.toggleAttribute('data-left', scroller.scrollLeft > 1);
+    scroller.toggleAttribute('data-right', max > 1 && scroller.scrollLeft < max - 1);
+  };
+  scroller.addEventListener('scroll', edges, { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    const watch = new ResizeObserver(() => {
+      balance();
+      edges();
+    });
+    watch.observe(scroller);
+    for (const c of chips) watch.observe(c);
+  }
+  // A wheel turned over the rows moves them sideways, until they can go no further that way; then the page scrolls.
+  scroller.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    const d = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+    if (max <= 0 || (d < 0 && scroller.scrollLeft <= 0) || (d > 0 && scroller.scrollLeft >= max - 1)) return;
+    e.preventDefault();
+    scroller.scrollLeft += d;
+  }, { passive: false });
+  // A mouse drags them; a drag is not a tap, so the pill under it says nothing.
+  let from: { x: number; left: number; id: number } | null = null;
+  let dragged = false;
+  scroller.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    from = { x: e.clientX, left: scroller.scrollLeft, id: e.pointerId };
+    dragged = false;
+  });
+  scroller.addEventListener('pointermove', (e) => {
+    if (from === null || e.pointerId !== from.id) return;
+    const dx = e.clientX - from.x;
+    if (!dragged && Math.abs(dx) < 5) return;
+    if (!dragged) scroller.setPointerCapture?.(e.pointerId);
+    dragged = true;
+    scroller.scrollLeft = from.left - dx;
+  });
+  const drop = (): void => {
+    from = null;
+    setTimeout(() => {
+      dragged = false;
+    }, 0);
+  };
+  scroller.addEventListener('pointerup', drop);
+  scroller.addEventListener('pointercancel', drop);
+  scroller.addEventListener('click', (e) => {
+    if (!dragged) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+  scroller.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const at = chips.indexOf(e.target as HTMLButtonElement);
+    const to = chips[at + (e.key === 'ArrowRight' ? 1 : -1)];
+    if (at < 0 || to === undefined) return;
+    e.preventDefault();
+    to.focus();
+  });
+  return scroller;
+}
+
 /** What the host drives: the state, Fidget's picture, the voice and the notes, and which tab is open. */
 export interface PhonePage {
   update(state: PhoneState): void; fidget(pose: PoseName, frame: number): void; voice(view: VoiceView): void; memory(view: MemoryView): void;
@@ -277,15 +377,11 @@ export function mountPhone(
   sayButton.addEventListener('click', sayIt);
   onEnter(sayField, sayIt);
   const chips = (lines: string[]): HTMLDivElement =>
-    el(
-      'div',
-      { class: 'fp-chips fp-examples' },
-      ...lines.map((line) => {
-        const chip = el('button', { class: 'fp-chip', type: 'button' }, line);
-        chip.addEventListener('click', () => actions.say(line));
-        return chip;
-      }),
-    );
+    chipRows(lines.map((line) => {
+      const chip = el('button', { class: 'fp-chip', type: 'button' }, line);
+      chip.addEventListener('click', () => actions.say(line));
+      return chip;
+    }));
   const sampleChips = chips(TRY_SAMPLE);
   const accountChips = chips(TRY_ACCOUNT);
   const playButton = el('button', { class: 'fp-button fp-play', type: 'button' }, PLAY);
@@ -346,16 +442,17 @@ export function mountPhone(
     keyLooksWrong = false;
     render();
   });
+  // The key and its button open from a row; a key that looks wrong or was refused opens it, to say so.
+  const keyRegion = el('div', { class: 'fp-key' }, keyField, keyButton, sampleAlert, el('p', { class: 'fp-note' }, 'Make a key at web.chesly.app/api/keys. It needs a Chesly API plan.'));
+  const keyOpen = disclosure('Paste a Chesly API key', keyRegion, 'fp-key');
   const sample = el(
     'div',
     { 'data-mode': 'sample' },
     el('p', { class: 'fp-lead' }, 'Fidget is using a sample inbox. Nothing you send here goes anywhere.'),
     scriptNote,
     el('p', { class: 'fp-people' }, SAMPLE_PEOPLE),
-    keyField,
-    keyButton,
-    sampleAlert,
-    el('p', { class: 'fp-note' }, 'Make a key at web.chesly.app/api/keys. It needs a Chesly API plan.'),
+    keyOpen.row,
+    keyRegion,
   );
 
   const accountLead = el('p', { class: 'fp-lead' }, 'Fidget is reading your own messages.');
@@ -364,7 +461,8 @@ export function mountPhone(
   backButton.addEventListener('click', () => actions.setKey(null));
   const account = el('div', { 'data-mode': 'account' }, accountLead, accountAlert, backButton);
 
-  const messages = el('section', { class: 'fp-section', 'data-section': 'messages' }, el('h2', {}, 'Your messages'), sample, account);
+  // The group's name already says Messages, so this title is left to a screen reader.
+  const messages = el('section', { class: 'fp-section', 'data-section': 'messages' }, el('h2', { class: 'fp-sr' }, 'Your messages'), sample, account);
 
   // Listening: a tap shows at once, and the next state from the app has the last word.
   const radio = (kind: 'fp-choice' | 'fp-option', label: string, chosen: () => boolean, choose: () => void): HTMLButtonElement => {
@@ -452,9 +550,10 @@ export function mountPhone(
     unfolded = !unfolded;
     renderTrail(state?.trail ?? []);
   });
-  const todayActions = el('div', { class: 'fp-today-actions' }, moreButton, clearButton);
+  const todayActions = el('div', { class: 'fp-today-actions' }, moreButton);
   let trailFor = '';
-  const today = el('section', { class: 'fp-section', 'data-section': 'today' }, el('h2', {}, 'Today'), nothingToday, turns, todayActions);
+  // The trail stands under the tab's own title, which says Today: its heading is for a screen reader, Clear today beside the title.
+  const today = el('section', { class: 'fp-section', 'data-section': 'today' }, el('div', { class: 'fp-today-head' }, el('h2', { class: 'fp-sr' }, 'Today'), clearButton), nothingToday, turns, todayActions);
 
   // Promises: what you owe, then what is owed to you. A row is made once per promise and kept, so a focused tick keeps its focus.
   const promisesTitle = el('h2', { tabindex: '-1' }, 'Promises');
@@ -684,12 +783,10 @@ export function mountPhone(
   teachButton.addEventListener('click', () => voiceBlock?.teach());
   stopButton.addEventListener('click', () => voiceBlock?.stop());
   forgetButton.addEventListener('click', () => voiceBlock?.forget());
-  const voiceSection = el(
-    'section',
-    { class: 'fp-section', 'data-section': 'voice' },
-    el('h2', {}, 'Your voice'),
-    voiceLead, voiceRead, voiceHeard, voiceHeld, teachButton, stopButton, forgetButton, voiceNote,
-  );
+  // Teaching it opens from its row; while he learns, or heard too little, the row stands open.
+  const voiceRegion = el('div', { class: 'fp-voice' }, voiceLead, voiceRead, voiceHeard, voiceHeld, teachButton, stopButton, forgetButton, voiceNote);
+  const voiceOpen = disclosure('Your voice', voiceRegion, 'fp-voice');
+  const voiceSection = el('section', { class: 'fp-section', 'data-section': 'voice' }, el('h2', {}, voiceOpen.row), voiceRegion);
   const voiceKeeps = VOICE_KEEPS.map((line) => el('li', { hidden: '' }, line));
   function showVoice(view: VoiceView): void {
     const knows = view.state === 'kept' || view.state === 'memory';
@@ -707,17 +804,13 @@ export function mountPhone(
     voiceNote.hidden = learning || view.state === 'kept';
     voiceHeld.hidden = !knows;
     for (const li of voiceKeeps) li.hidden = !knows;
+    if (learning || view.state === 'quiet') voiceOpen.open(true);
   }
   showVoice({ state: 'none', heard: 0 });
 
   // What Fidget hears and keeps: a row that opens to its lines.
-  const keepsList = el('ul', { class: 'fp-keeps', id: 'fp-keeps', hidden: '' }, hears, ...KEEPS.map((line) => el('li', {}, line)), ...(voiceBlock ? voiceKeeps : []));
-  const keepsOpen = el('button', { class: 'fp-disclose', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'fp-keeps' }, 'What Fidget hears and keeps');
-  keepsOpen.addEventListener('click', () => {
-    keepsList.hidden = !keepsList.hidden;
-    keepsOpen.setAttribute('aria-expanded', String(!keepsList.hidden));
-  });
-  const keeps = el('section', { class: 'fp-section', 'data-section': 'keeps' }, el('h2', {}, keepsOpen), keepsList);
+  const keepsList = el('ul', { class: 'fp-keeps' }, hears, ...KEEPS.map((line) => el('li', {}, line)), ...(voiceBlock ? voiceKeeps : []));
+  const keeps = el('section', { class: 'fp-section', 'data-section': 'keeps' }, el('h2', {}, disclosure('What Fidget hears and keeps', keepsList, 'fp-keeps').row), keepsList);
 
   // The tour, once more, for whoever wants to see it again.
   const againButton = el('button', { class: 'fp-text-button fp-again', type: 'button' }, 'Show me around again');
@@ -728,12 +821,21 @@ export function mountPhone(
   const latestBody = el('div', { class: 'fp-tile-body' });
   const latestSee = el('button', { class: 'fp-text-button fp-see', type: 'button' }, 'See today');
   latestSee.addEventListener('click', () => openTab('today'));
-  const latest = el('section', { class: 'fp-tile', 'data-section': 'latest' }, el('h2', {}, 'Latest'), latestBody, latestSee);
+  const latestTime = el('p', { class: 'fp-turn-time' });
+  const latest = el('section', { class: 'fp-tile', 'data-section': 'latest' }, el('div', { class: 'fp-tile-head' }, el('h2', {}, 'Latest'), latestTime), latestBody, latestSee);
   const nextTitle = el('h2', { tabindex: '-1' }, 'Next promise');
+  const nextTick = el('div', { class: 'fp-tile-tick' });   // the promise's tick, in the card's head
   const nextBody = el('div', { class: 'fp-tile-body' });
   const nextSee = el('button', { class: 'fp-text-button fp-see', type: 'button' }, 'See all');
   nextSee.addEventListener('click', () => openTab('today'));
-  const next = el('section', { class: 'fp-tile', 'data-section': 'next' }, nextTitle, nextBody, nextSee);
+  const next = el('section', { class: 'fp-tile', 'data-section': 'next' }, el('div', { class: 'fp-tile-head' }, nextTitle, nextTick), nextBody, nextSee);
+  // The whole small card opens its tab, as its link at the foot does; the tick on the promise only ticks.
+  for (const [tile, see] of [[latest, latestSee], [next, nextSee]] as const) {
+    tile.addEventListener('click', (e) => {
+      if (see.hidden || (e.target as Element).closest('button') !== null) return;
+      openTab('today');
+    });
+  }
   let latestFor: string | null = null;
   let nextFor: string | null = null;
   function renderGlance(): void {
@@ -742,11 +844,12 @@ export function mountPhone(
     if (latestKey !== latestFor) {
       latestFor = latestKey;
       latestSee.hidden = turn === undefined;
+      latestTime.replaceChildren(...(turn === undefined ? [] : [el('time', { datetime: turn.at }, clock(turn.at, zone))]));
+      latestTime.hidden = turn === undefined;
       latestBody.replaceChildren(
         ...(turn === undefined
           ? [el('p', { class: 'fp-empty' }, NOTHING_TODAY)]
           : [
-            el('p', { class: 'fp-turn-time' }, el('time', { datetime: turn.at }, clock(turn.at, zone))),
             ...(turn.said ? [el('p', { class: 'fp-turn-said' }, `“${turn.said}”`)] : []),
             el('p', { class: 'fp-turn-back' }, turn.text),
           ]),
@@ -757,17 +860,19 @@ export function mountPhone(
     const p = inOrder([...open, ...[...ticking.values()].filter((t) => !open.some((o) => o.id === t.id))])[0];
     const nextKey = p === undefined ? '' : JSON.stringify([p, ticking.has(p.id), pledgeLine(p, now(), zone)]);
     if (nextKey === nextFor) return;
-    const focused = nextBody.contains(document.activeElement);
+    const focused = nextTick.contains(document.activeElement);
     nextFor = nextKey;
     nextSee.hidden = p === undefined;
     if (p === undefined) {
       nextBody.replaceChildren(el('p', { class: 'fp-empty' }, NO_NEXT));
+      nextTick.replaceChildren();
       if (focused) nextTitle.focus();
       return;
     }
     const tick = el('button', { class: 'fp-tick', type: 'button', 'aria-pressed': String(ticking.has(p.id)), 'aria-label': `Done: ${p.text}` });
     tick.addEventListener('click', () => tickOff(p));
-    nextBody.replaceChildren(el('div', { class: 'fp-pledge' }, el('div', { class: 'fp-pledge-text' }, el('p', { class: 'fp-pledge-what' }, p.text), el('p', { class: 'fp-pledge-when' }, pledgeLine(p, now(), zone))), tick));
+    nextTick.replaceChildren(tick);
+    nextBody.replaceChildren(el('div', { class: 'fp-pledge-text' }, el('p', { class: 'fp-pledge-what' }, p.text), el('p', { class: 'fp-pledge-when' }, pledgeLine(p, now(), zone))));
     if (focused) tick.focus();
   }
 
@@ -792,7 +897,7 @@ export function mountPhone(
   const title = (tab: Exclude<PhoneTab, 'home'>): HTMLHeadingElement => el('h1', { class: 'fp-title' }, TITLES[tab]);
   const content: Record<PhoneTab, Node[]> = {
     home: [card, tryIt, el('div', { class: 'fp-glance' }, latest, next)],
-    today: [title('today'), promises, today],
+    today: [title('today'), today, promises],
     memory: [title('memory'), remembers, ...(memoryBlock?.voices ? [voicesSection] : [])],
     settings: [title('settings'), settings],
   };
@@ -893,6 +998,7 @@ export function mountPhone(
     account.hidden = !inAccount;
     sampleAlert.textContent = keyLooksWrong ? KEY_LOOKS_WRONG : problem;
     sampleAlert.hidden = !sampleAlert.textContent;
+    if (!sampleAlert.hidden) keyOpen.open(true);
     accountLead.hidden = problem !== '';
     accountAlert.textContent = problem;
     accountAlert.hidden = !problem;
@@ -941,7 +1047,8 @@ export function mountPhone(
     trailFor = key;
     nothingToday.hidden = trail.length > 0;
     turns.hidden = trail.length === 0;
-    todayActions.hidden = trail.length === 0;
+    todayActions.hidden = !folds;
+    clearButton.hidden = trail.length === 0;
     moreButton.hidden = !folds;
     moreButton.textContent = unfolded ? 'Show fewer' : `Show all ${trail.length}`;
     moreButton.setAttribute('aria-expanded', String(unfolded));

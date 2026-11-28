@@ -8,6 +8,13 @@ export function onItsTab<T extends Element | null>(part: T): T {
   return part;
 }
 
+/** Opens the tab that holds `part` and every row in it that opens, and gives the part back. */
+export function opened<T extends Element | null>(part: T): T {
+  onItsTab(part);
+  for (const row of part?.querySelectorAll<HTMLButtonElement>('.fp-disclose[aria-expanded="false"]') ?? []) row.click();
+  return part;
+}
+
 /** Opens the tab of What Fidget hears and keeps and its row, and gives the section back. */
 export function keepsOpen(root: HTMLElement): HTMLElement {
   const keeps = onItsTab(root.querySelector('[data-section="keeps"]') as HTMLElement);

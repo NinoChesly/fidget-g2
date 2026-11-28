@@ -128,10 +128,10 @@ describe('the tab bar', () => {
 });
 
 describe('what each tab holds', () => {
-  it('Home: Fidget, Try it and the two small cards; Today: promises over the trail; Memory: notes and voices; Settings: the groups', () => {
+  it('Home: Fidget, Try it and the two small cards; Today: the trail over the promises; Memory: notes and voices; Settings: the groups', () => {
     const { root } = mount();
     expect(sections(root, 'home')).toEqual(['fidget', 'try', 'latest', 'next']);
-    expect(sections(root, 'today')).toEqual(['promises', 'today']);
+    expect(sections(root, 'today')).toEqual(['today', 'promises']);
     expect(sections(root, 'memory')).toEqual(['notes', 'voices']);
     expect(sections(root, 'settings')).toEqual(['messages', 'people', 'listening', 'voice', 'keeps']);
     expect([...panel(root, 'settings').querySelectorAll('.fp-group-name')].map((g) => g.textContent)).toEqual(['You', 'Messages', 'Listening', 'Privacy', 'Help']);

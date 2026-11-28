@@ -221,6 +221,13 @@ body {
   box-shadow: 0 0 0 2px var(--ink);
 }
 
+/* While a field is typed in on a phone, the keyboard is up: the bar steps aside so it never sits over the field. */
+@media (max-width: 600px) {
+  .fp-app:has(input:focus) .fp-tabbar {
+    display: none;
+  }
+}
+
 /* Something new came on a tab while another was open: a small ink dot at the icon's corner. */
 .fp-dot {
   position: absolute;
@@ -361,13 +368,47 @@ body {
   padding: 12px;
 }
 
-/* A row that opens to its lines, with a chevron that turns as it opens. */
-[data-section='keeps'] {
+/* A row that opens to its lines, with a chevron that turns as it opens. What Fidget hears and keeps and Your voice are
+   such rows from edge to edge of their card; the Chesly key is one under the sample inbox's lines. */
+.fp-group-card > [data-section='keeps'],
+.fp-group-card > [data-section='voice'] {
   padding: 0;
 }
 
-[data-section='keeps'] h2 {
+[data-section='keeps'] h2,
+[data-section='voice'] h2 {
   margin: 0;
+}
+
+.fp-voice {
+  padding: 0 16px 16px;
+}
+
+.fp-voice > .fp-lead:first-child {
+  margin-top: 0;
+}
+
+.fp-group-card > [data-section='messages'] {
+  padding-bottom: 0;
+}
+
+[data-section='messages'] > [data-mode='account'] {
+  padding-bottom: 16px;
+}
+
+[data-mode='sample'] > .fp-disclose {
+  width: calc(100% + 32px);
+  margin: 16px -16px 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+}
+
+.fp-key {
+  padding-bottom: 16px;
+}
+
+.fp-key > .fp-field:first-child {
+  margin-top: 4px;
 }
 
 .fp-disclose {
@@ -385,8 +426,7 @@ body {
   font: inherit;
   font-size: 17px;
   line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 400;
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
@@ -626,7 +666,6 @@ body {
 
 .fp-examples {
   display: flex;
-  gap: 8px;
   margin: 16px -16px 0;
   padding: 2px 16px;
   overflow-x: auto;
@@ -634,6 +673,30 @@ body {
   scroll-padding-inline: 16px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Two rows that scroll together; the page's code sets their width so the pills split evenly between them. */
+.fp-chip-rows {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The edge that cuts the rows fades out, on the side where there is more. */
+.fp-examples[data-right] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+
+.fp-examples[data-left] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 48px);
+  mask-image: linear-gradient(to right, transparent, #000 48px);
+}
+
+.fp-examples[data-left][data-right] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
 }
 
 .fp-examples::-webkit-scrollbar {
@@ -884,6 +947,45 @@ body {
   margin-top: 2px;
 }
 
+/* Today's trail on its tab: Clear today stands beside the tab's title, the rows in a card under it. */
+.fp-panel {
+  position: relative;
+}
+
+.fp-today-head {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: 40px;
+}
+
+.fp-panel > [data-section='today'] {
+  padding: 4px 16px;
+}
+
+.fp-panel > [data-section='today'] > .fp-empty {
+  padding: 12px 0;
+}
+
+.fp-panel > [data-section='today'] .fp-trail {
+  border-top: 0;
+}
+
+.fp-panel > [data-section='today'] .fp-turn {
+  border-bottom: 0;
+}
+
+.fp-panel > [data-section='today'] .fp-turn + .fp-turn {
+  border-top: 1px solid var(--hairline);
+}
+
+.fp-panel > [data-section='today'] .fp-today-actions {
+  margin-top: 0;
+  border-top: 1px solid var(--hairline);
+}
+
 .fp-today-actions {
   display: flex;
   justify-content: space-between;
@@ -949,7 +1051,12 @@ body {
 
 /* The notes stand a little apart from the lines over them. */
 .fp-notes {
-  margin-top: 12px;
+  margin-top: 20px;
+}
+
+/* A voice he heard but cannot name: its line and the field to name it take the whole row. */
+.fp-pledge:not(:has(> button)) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* A note's row: its words, whom it is about and when, and Forget at the right. */
@@ -1099,14 +1206,28 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 14px 16px 0;
+  padding: 4px 16px 0;
+  cursor: pointer;
+}
+
+/* The card's head: its name, and at the right the time of the exchange or the promise's tick. */
+.fp-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
 }
 
 .fp-tile h2 {
-  margin-bottom: 6px;
+  margin: 0;
   color: var(--quiet);
   font-size: 13px;
   line-height: 18px;
+}
+
+.fp-tile-tick .fp-tick {
+  display: block;
 }
 
 .fp-tile h2:focus {
@@ -1116,7 +1237,7 @@ body {
 .fp-tile-body {
   flex: 1 1 auto;
   min-width: 0;
-  padding-bottom: 14px;
+  padding-bottom: 12px;
 }
 
 .fp-tile .fp-turn-time {
@@ -1124,32 +1245,24 @@ body {
   line-height: 18px;
 }
 
+/* Each card stays two lines: what was said and what came back, or the promise and who and when; longer ends in an
+   ellipsis, and the card never grows. */
 .fp-tile .fp-turn-said,
 .fp-tile .fp-turn-back,
-.fp-tile .fp-pledge-what {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-}
-
-.fp-tile .fp-turn-said {
-  -webkit-line-clamp: 1;
-}
-
-.fp-tile .fp-turn-back,
-.fp-tile .fp-pledge-what {
-  -webkit-line-clamp: 3;
-}
-
-.fp-tile .fp-pledge {
-  min-height: 0;
-  padding: 0;
-}
-
-.fp-tile .fp-pledge-when {
+.fp-tile .fp-pledge-what,
+.fp-tile .fp-pledge-when,
+.fp-tile .fp-empty {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.fp-tile .fp-turn-said + .fp-turn-back {
+  margin-top: 0;
+}
+
+.fp-tile .fp-empty {
+  white-space: normal;
 }
 
 /* See today, See all: at the card's foot, over a hairline. */
