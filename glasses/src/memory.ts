@@ -8,7 +8,7 @@ export const ME = 'fidget.me';
 export const NAME = 'fidget.name';
 const ID_BYTES = 18;   // 144 random bits, 24 characters of base64url
 
-/** The voices he knows, as the phone page shows them: off until the wearer turns them on; learned: the name of one just learned. */
+/** The voices he knows, as the phone page shows them: on until the wearer turns them off; learned: the name of one just learned. */
 export interface VoicesView { on: boolean; known: KnownVoice[]; heard: HeardVoice[]; learned: string | null }
 
 /**
@@ -51,7 +51,8 @@ const ID = /^[A-Za-z0-9_-]{22,64}$/;
 export function createMemory(deps: MemoryDeps): Memory {
   let me: string | null = null;
   let name = '';
-  const off: VoicesView = { on: false, known: [], heard: [], learned: null };
+  // Until the server says otherwise he learns voices: they are on until the wearer turns them off.
+  const unsaid: VoicesView = { on: true, known: [], heard: [], learned: null };
   let view: MemoryView = { notes: null, on: true, name: '' };   // voices: only once the server or the wearer says anything of them
   let blank = deps.blank === true;
 
@@ -95,7 +96,7 @@ export function createMemory(deps: MemoryDeps): Memory {
           blank = false;
           deps.send({ t: 'forget' });
           deps.send({ t: 'prints', on: true });
-          return show({ notes: [], on: e.on, name, voices: { ...(view.voices ?? off), on: true } });
+          return show({ notes: [], on: e.on, name, voices: { ...(view.voices ?? unsaid), on: true } });
         }
         show({ notes: e.notes, on: e.on, name });
       } else if (e.t === 'prints') {
@@ -117,12 +118,12 @@ export function createMemory(deps: MemoryDeps): Memory {
 
     voices(on) {
       deps.send({ t: 'prints', on });
-      show({ voices: { ...(view.voices ?? off), on, learned: null } });
+      show({ voices: { ...(view.voices ?? unsaid), on, learned: null } });
     },
 
     unvoice(id) {
       deps.send(id === undefined ? { t: 'unprint' } : { t: 'unprint', id });
-      const v = view.voices ?? off;
+      const v = view.voices ?? unsaid;
       show({ voices: { ...v, known: id === undefined ? [] : v.known.filter((k) => k.id !== id), heard: id === undefined ? [] : v.heard.filter((h) => h.id !== id), learned: null } });
     },
 

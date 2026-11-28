@@ -7,18 +7,21 @@ import { embed, restateNote, type AiLike, type Heard } from './notes';
 import type { NoteStore } from './store';
 import type { VoiceStore } from './voices';
 
-/** What a session is given of the voices: whether they are on, the phone's lists, and each voice's clip to match lines against. */
+/** One kept voice as a session matches lines against it: its print, and the seconds of sound it stands for. */
+export interface KeptVoice { id: string; name: string | null; print: Float32Array; secs: number }
+
+/** What a session is given of the voices: whether they are on, the phone's lists, and each voice to match lines against. */
 export interface Prints {
   on: boolean;
   known: KnownVoice[];
   heard: HeardVoice[];
-  clips: { id: string; name: string | null; clip: Uint8Array }[];   // the latest heard first
+  kept: KeptVoice[];   // the latest heard first
 }
 
 export function printsOf(voices: VoiceStore, now: number): Prints {
-  if (!voices.on) return { on: false, known: [], heard: [], clips: [] };
+  if (!voices.on) return { on: false, known: [], heard: [], kept: [] };
   const { known, heard } = voices.wire(now);
-  return { on: true, known, heard, clips: voices.all(now).map((v) => ({ id: v.id, name: v.name, clip: v.clip })) };
+  return { on: true, known, heard, kept: voices.all(now).map((v) => ({ id: v.id, name: v.name, print: v.print, secs: v.secs })) };
 }
 
 /**

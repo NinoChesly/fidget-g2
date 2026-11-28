@@ -123,6 +123,13 @@ This is the second way, for changing the server. It is a Cloudflare Worker. Runn
 
    It asks for a message to Mia on the sample inbox, sends the draft, and prints `PASS` once the sample inbox says it was sent. This makes one request to the writer and a few to Jev on your keys. `node scripts/smoke.mjs wss://fidget-g2.fidget-server.workers.dev/session` checks the hosted server the same way.
 
+### Voices he knows on your own server
+
+A dev server runs no container, so it needs no Docker: every voice is someone, and nothing else changes. To hear voices by print, give it an embedder, one of two ways:
+
+- **The container, as deployed.** With Docker running, from `server/`: `npx wrangler dev --enable-containers`. Wrangler builds `server/embedder/Dockerfile` the first time (it fetches the model, about 27 MB, and the packages) and starts a container on the first line in another voice.
+- **A plain local process, no Docker.** In a Python venv: `pip install sherpa-onnx==2.0.3 numpy==2.3.5`, fetch `3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx` from sherpa-onnx's release `speaker-recongition-models`, and run `MODEL=<that file> PORT=8793 python server/embedder/server.py`. Then start the server with `npx wrangler dev --var EMBED_URL:http://127.0.0.1:8793` from `server/`. The voices bench uses the same: `npm run voices -w bench -- --embed http://127.0.0.1:8793`.
+
 ### The app in a browser
 
 The server's Worker also serves static files: the app in a plain browser at `/app/`, and the site at `/` once it has been built. `/session` and `/health` always reach the Worker itself, and a path with no file is a plain 404. `npm run assets -w server` builds the app for the browser (`npm run build:web -w @fidget/glasses`, into `glasses/dist-web/`) and the site when there is one, and assembles both in `server/assets/`, which git ignores; `npm run dev -w server` and `npm run deploy -w server` run it first.
