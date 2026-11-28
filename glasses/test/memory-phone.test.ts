@@ -36,10 +36,7 @@ describe('What he remembers', () => {
     const panel = section(root).closest('[role="tabpanel"]') as HTMLElement;
     expect(panel.getAttribute('data-tab')).toBe('memory');
     expect([...panel.children].map((c) => c.getAttribute('data-section') ?? c.textContent)).toEqual(['Memory', 'notes']);
-    expect(texts(section(root), 'p')).toEqual([
-      'He writes down what is worth keeping from the conversations you are in, and uses it when it helps.',
-      'With the sample inbox he starts with a few sample notes from this week.',
-    ]);
+    expect(texts(section(root), 'p')).toEqual(['He writes down what is worth keeping from the conversations you are in, and uses it when it helps.']);
   });
 
   it('the notes newest first, under their day, each with whom it is about and when, and Forget', () => {
@@ -54,7 +51,12 @@ describe('What he remembers', () => {
     const forget = [...section(root).querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === "Forget: Leo's birthday is on Saturday.")!;
     forget.click();
     expect(block.forget).toHaveBeenCalledWith('b');
-    [...section(root).querySelectorAll('button')].find((b) => b.textContent === 'Forget everything')!.click();
+    // Forget everything asks once, in its own words, and forgets on the second tap
+    const all = [...section(root).querySelectorAll('button')].find((b) => b.textContent === 'Forget everything')!;
+    all.click();
+    expect(block.forget).toHaveBeenCalledTimes(1);
+    all.click();
+    expect(block.forget).toHaveBeenCalledTimes(2);
     expect(block.forget).toHaveBeenLastCalledWith();
   });
 

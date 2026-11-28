@@ -15,7 +15,8 @@ export interface PhoneState {
   pledges: Pledge[];     // the open promises, in the order they were made
 }
 export interface PhoneActions {
-  say(text: string, who?: 'self' | 'other', played?: boolean): void;   // with who: a line heard in that voice, as in a conversation; played: a line of Play a conversation
+  // with who: a line heard in that voice, as in a conversation; played: a line of Play a conversation; false when the link could not take the line
+  say(text: string, who?: 'self' | 'other', played?: boolean): boolean | void;
   setKey(key: string | null): void; setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void; setRecord(off: boolean): void;
   setPicked(picked: string[] | 'all'): void; clearTrail(): void;
   again(): void;   // Fidget shows the app again, from the glasses part
@@ -29,9 +30,9 @@ const STATUS: Record<PhoneStatus, string> = {
   offrecord: 'Off the record',
   offline: 'No connection',
   notsetup: 'Not set up. See Your messages.',
-  paused: 'The sample inbox is resting. Use your own key below.',
+  paused: 'The sample inbox is resting. Put your own key in Settings.',
   busy: 'Too many people here are trying Fidget. It tries again by itself.',
-  resting: 'Fidget is resting. Try again later.',
+  resting: 'Fidget is resting. It tries again in a few minutes.',
   nomic: 'No microphone. Type below.',
   nohear: 'Hearing is down for a moment. Type below.',
 };
@@ -97,10 +98,12 @@ export type TryNote = Partial<Record<'always' | 'hold', string>>;
  */
 export interface StatusNote { words?: (status: PhoneStatus) => string | undefined; watch?: (redraw: () => void) => void }
 const PLAYING = 'Playing…';
+const HELD_MS = 90_000;   // a typed line is held this long after it is said, to give it back when the link goes before anything came back
 
 const PICTURE = { w: 192, h: 64 };
 
-const REACH = 'Only their new messages light the lens. Messages from anyone else wait until you ask.';
+// The quiet line under the chips, following them: everyone, or the people picked.
+const REACH = { all: 'Every new message lights the lens.', picked: 'Only their new messages light the lens. Messages from anyone else wait until you ask.' } as const;
 // The quiet line under the listening choices, following them.
 const HEARS_NOTE = {
   all: 'Fidget answers what he knows, whoever asks. Only your voice can write a message.',
@@ -137,6 +140,9 @@ const NOTES_NONE = 'Nothing yet. Talk as you do, and he writes down what is wort
 const NOTES_OFF = 'He is not writing anything down. What he kept stays until you forget it.';
 const NOTES_SAMPLE = 'With the sample inbox he starts with a few sample notes from this week.';
 const NOTES_FOLDED = 8;   // the newest notes shown before the list folds
+const FORGET_ALL = 'Forget everything';
+const FORGET_ALL_ASK = 'Forget everything? Tap again';   // the button's words after one tap, until a second tap or the time is up
+const FORGET_ASK_MS = 4000;
 // Voices he knows: on until the wearer turns them off; the voices he knows, and those he heard and holds for a few days unnamed.
 export const VOICES_OFF = 'He can learn the voices of the people you talk with, from how they introduce themselves, and know them again. Then a note says who said it.';
 export const VOICES_ON = 'He learns the voices of the people you talk with, from how they introduce themselves, and knows them again. Then a note says who said it. Learning one and knowing it again lights nothing on the lens.';
@@ -168,6 +174,7 @@ const VOICE_KEEPS = [
 const NOTHING_TODAY = 'Nothing yet today.';
 const TODAY_FOLDED = 3;   // the newest exchanges shown before Today folds, so it never pushes the settings away
 const NO_PROMISES = 'Nothing yet. Promise someone something out loud, and Fidget keeps it.';
+const ALL_DONE = 'All done. Promise someone something out loud, and Fidget keeps it.';   // the list emptied by a tick
 const PROMISES_FOLDED = 5;   // the promises shown before the list folds
 const TICK_MS = 400;         // a ticked promise shows its tick this long before it leaves the list
 
@@ -373,11 +380,27 @@ export function mountPhone(
   // Try it
   const sayField = textField("Type what you'd say", 'text', 'send');
   const sayButton = el('button', { class: 'fp-button fp-primary', type: 'button' }, 'Say it');
+  // The typed line that was said last, until something comes back for it: the newest exchange as it was when it was said.
+  let held: { text: string; until: number; newest: string } | null = null;
+  const newestKey = (): string => JSON.stringify(state?.trail[0] ?? null);
   const sayIt = (): void => {
     const text = sayField.value.trim();
     if (!text) return;
-    actions.say(text);
+    // A line the link could not take stays in the field, to be said again.
+    if (actions.say(text) === false) return;
+    held = { text, until: now().getTime() + HELD_MS, newest: newestKey() };
     sayField.value = '';
+    // On a touch screen the keyboard drops, so the lens, the answer and the dots on the tabs are in view.
+    if (typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches) sayField.blur();
+  };
+  // When the link goes before anything came back for the line, the empty field gets it back.
+  const giveBack = (): void => {
+    if (held === null) return;
+    if (now().getTime() > held.until || newestKey() !== held.newest) held = null;
+    else if (state?.status === 'offline' && sayField.value === '') {
+      sayField.value = held.text;
+      held = null;
+    }
   };
   sayButton.addEventListener('click', sayIt);
   onEnter(sayField, sayIt);
@@ -449,7 +472,7 @@ export function mountPhone(
   });
   // The key and its button open from a row; a key that looks wrong or was refused opens it, to say so.
   const keyRegion = el('div', { class: 'fp-key' }, keyField, keyButton, sampleAlert, el('p', { class: 'fp-note' }, 'Make a key at web.chesly.app/api/keys. It needs a Chesly API plan.'));
-  const keyOpen = disclosure('Paste a Chesly API key', keyRegion, 'fp-key');
+  const keyOpen = disclosure('Use your own messages', keyRegion, 'fp-key');
   const sample = el(
     'div',
     { 'data-mode': 'sample' },
@@ -536,12 +559,13 @@ export function mountPhone(
   const pickChips = el('div', { class: 'fp-chips fp-picks', role: 'group', 'aria-labelledby': 'fp-people' }, everyoneChip);
   const personChips = new Map<string, HTMLButtonElement>();
   let chipsFor = '';
+  const reachNote = el('p', { class: 'fp-note' }, REACH.picked);
   const reach = el(
     'section',
     { class: 'fp-section', 'data-section': 'people' },
     el('h2', { id: 'fp-people' }, 'Who can reach your lens'),
     pickChips,
-    el('p', { class: 'fp-note' }, REACH),
+    reachNote,
   );
 
   // Today
@@ -578,6 +602,7 @@ export function mountPhone(
   const ticking = new Map<string, Pledge>();   // ticked, still showing the tick
   const ticked = new Set<string>();             // ticked and gone from the list, until the state agrees
   let shownOrder: string[] = [];
+  let allDone = false;   // the last open promise left the list by its tick
   const promises = el('section', { class: 'fp-section', 'data-section': 'promises' }, promisesTitle, noPromises, owe, owed, promisesMore);
 
   // What he remembers, where the host keeps notes: the newest first, by day, a note forgotten with its button, all with one more.
@@ -589,25 +614,38 @@ export function mountPhone(
   };
   nameButton.addEventListener('click', saveName);
   onEnter(nameField, saveName);
+  const notesTitle = el('h2', { tabindex: '-1' }, 'What he remembers');
   const notesState = el('p', { class: 'fp-note' }, NOTES_LEAD);
   const notesNone = el('p', { class: 'fp-empty' }, NOTES_NONE);
   const notesSample = el('p', { class: 'fp-note' }, NOTES_SAMPLE);
   const notesList = el('div', { class: 'fp-notes' });
   const notesMore = el('button', { class: 'fp-text-button', type: 'button', 'aria-expanded': 'false' });
   const switchButton = el('button', { class: 'fp-button', type: 'button' }, 'Stop remembering');
-  const forgetAll = el('button', { class: 'fp-text-button fp-clear', type: 'button' }, 'Forget everything');
+  const forgetAll = el('button', { class: 'fp-text-button fp-clear', type: 'button' }, FORGET_ALL);
   let memoryView: MemoryView = { notes: null, on: true, name: '' };
   let notesUnfolded = false;
+  let notesShown: string[] = [];   // the ids of the notes on the page, in order
   notesMore.addEventListener('click', () => {
     notesUnfolded = !notesUnfolded;
     showMemory(memoryView);
   });
   switchButton.addEventListener('click', () => memoryBlock?.remember(!memoryView.on));
-  forgetAll.addEventListener('click', () => memoryBlock?.forget());
+  // Forgetting everything takes two taps: one tap asks, in the button's own words, and a second within four seconds forgets.
+  let forgetAsked: ReturnType<typeof setTimeout> | null = null;
+  const forgetAsk = (on: boolean): void => {
+    if (forgetAsked !== null) clearTimeout(forgetAsked);
+    forgetAsked = on ? setTimeout(() => forgetAsk(false), FORGET_ASK_MS) : null;
+    forgetAll.textContent = on ? FORGET_ALL_ASK : FORGET_ALL;
+  };
+  forgetAll.addEventListener('click', () => {
+    if (forgetAsked === null) return forgetAsk(true);
+    forgetAsk(false);
+    memoryBlock?.forget();
+  });
   const remembers = el(
     'section',
     { class: 'fp-section', 'data-section': 'notes' },
-    el('h2', {}, 'What he remembers'),
+    notesTitle,
     notesState,
     notesSample,
     notesNone,
@@ -623,7 +661,10 @@ export function mountPhone(
     notesState.textContent = view.on ? NOTES_LEAD : NOTES_OFF;
     switchButton.textContent = view.on ? 'Stop remembering' : 'Start remembering';
     notesNone.hidden = notes.length > 0 || view.notes === null;
+    // The line about the sample notes stands only over notes: with none, it would say he starts with what is not there.
+    notesSample.hidden = state?.mode === 'account' || notes.length === 0;
     forgetAll.hidden = notes.length === 0;
+    if (notes.length === 0) forgetAsk(false);
     const folds = notes.length > NOTES_FOLDED;
     if (!folds) notesUnfolded = false;
     notesMore.hidden = !folds;
@@ -636,16 +677,25 @@ export function mountPhone(
       if (groups.at(-1)?.day !== day) groups.push({ day, notes: [] });
       groups.at(-1)!.notes.push(n);
     }
+    // A focused Forget keeps the focus when the list is drawn again: on its own note while that stays, else on the note
+    // that took its place, or the one before, or the title when none is left.
+    const focused = notesList.contains(document.activeElement) ? document.activeElement?.getAttribute('data-note') ?? null : null;
+    const focusedAt = focused === null ? -1 : notesShown.indexOf(focused);
+    notesShown = shown.map((n) => n.id);
     notesList.replaceChildren(...groups.map((g) => el(
       'div',
       { class: 'fp-pledge-group' },
       el('h3', {}, g.day),
       el('ul', { class: 'fp-pledges' }, ...g.notes.map((n) => {
-        const forget = el('button', { class: 'fp-text-button', type: 'button', 'aria-label': `Forget: ${n.text}` }, 'Forget');
+        const forget = el('button', { class: 'fp-text-button', type: 'button', 'aria-label': `Forget: ${n.text}`, 'data-note': n.id }, 'Forget');
         forget.addEventListener('click', () => memoryBlock?.forget(n.id));
         return el('li', { class: 'fp-pledge fp-note-row' }, el('div', { class: 'fp-pledge-text' }, el('p', { class: 'fp-pledge-what' }, n.text), el('p', { class: 'fp-pledge-when' }, noteLine(n, zone))), forget);
       })),
     )));
+    if (focused !== null) {
+      const forgets = [...notesList.querySelectorAll<HTMLButtonElement>('button[data-note]')];
+      (forgets.find((b) => b.getAttribute('data-note') === focused) ?? forgets[focusedAt] ?? forgets[focusedAt - 1] ?? notesTitle).focus();
+    }
   }
   // Voices he knows, where the host keeps them: the switch, each voice with Forget, each unnamed one with a field to name it.
   const voicesLead = el('p', { class: 'fp-note' }, VOICES_OFF);
@@ -716,6 +766,7 @@ export function mountPhone(
       const at = shownOrder.indexOf(p.id);
       ticking.delete(p.id);
       ticked.add(p.id);
+      allDone = true;
       renderPledges();
       if (!focused) return;
       // The focus goes on to the next promise, or the one before, or the title when none is left.
@@ -759,6 +810,8 @@ export function mountPhone(
     shownOrder = [...mine, ...theirs].map((p) => p.id);
     for (const id of [...rows.keys()]) if (!shownOrder.includes(id)) rows.delete(id);
     if (shownOrder.length === 0) promisesUnfolded = false;
+    else allDone = false;
+    noPromises.textContent = allDone ? ALL_DONE : NO_PROMISES;
     const folds = shownOrder.length > PROMISES_FOLDED;
     let i = 0;
     const show = (p: Pledge): HTMLLIElement => {
@@ -1014,7 +1067,7 @@ export function mountPhone(
     accountAlert.hidden = !problem;
 
     scriptNote.hidden = s?.scripted !== true;
-    notesSample.hidden = inAccount;
+    notesSample.hidden = inAccount || (memoryView.notes ?? []).length === 0;
     showListen();
     recordButton.textContent = s?.record ? 'Listen again' : 'Go off the record';
     recordButton.classList.toggle('fp-on', s?.record === true);
@@ -1047,6 +1100,7 @@ export function mountPhone(
     }
     for (const p of people) personChips.get(p.chat)?.setAttribute('aria-pressed', String(p.picked && !everyone));
     everyoneChip.setAttribute('aria-pressed', String(everyone));
+    reachNote.textContent = everyone ? REACH.all : REACH.picked;
   }
 
   function renderTrail(trail: TrailEntry[]): void {
@@ -1123,6 +1177,7 @@ export function mountPhone(
       voices = next.voices;
       people = next.people;
       everyone = next.everyone;
+      giveBack();
       render();
       spot('today', 'trail', next.trail.map((t) => ({ key: `t:${t.at}:${t.text}`, at: t.at })));
       spot('today', 'pledges', next.pledges.map((p) => ({ key: `p:${p.id}`, at: p.at })));
