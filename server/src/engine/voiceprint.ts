@@ -34,6 +34,13 @@ export const FOLD_BAR = 0.6;           // two voices of one conversation this cl
 export const GROW_BAR = 0.6;           // across days, a line this close, or closer, also joins that voice's print
 export const LINE_MIN_SECS = 1;        // a line with less sound than this is too short to tell
 export const PRINT_SECS_MAX = 12;      // the most seconds of sound one print stands for: past it, a new line still moves it
+// The wearer's own print, from the voice he taught (about 7.5 s of him reading) and grown from his lines. Measured on ten stock voices
+// reading the phone page's text: his own lines of 1.5 s or more scored 0.51 to 0.92 against it (median 0.72), other voices' 0.13 on
+// average and 0.53 at most (a lookalike). Below NOT_HIM_BAR none of his own lines fell, and 87 % of other voices' lines did (a
+// lookalike of his only 57 in 120: those stay his, the safe side); none reached his own bar (barFor of his print).
+export const NOT_HIM_BAR = 0.3;        // a line counted as his this far under his print is clearly someone else's, for learning only
+export const NOT_HIM_LINE_SECS = 1.5;  // when the line has this much sound or more
+export const NOT_HIM_PRINT_SECS = 6;   // and his print this much
 
 /** The bar a line must reach across days against a print of this many seconds of sound: 0.55 under 4.5 s, 0.6 under 7 s, 0.62 from there. */
 export function barFor(secs: number): number {
@@ -130,6 +137,16 @@ export function tell(print: Float32Array, secs: number, kept: Printed[], present
   // Near a voice but not clearly it (a thin print, or another voice as near): someone, and no voice is made of it.
   if (best.score >= Math.min(bar, JOIN_BAR + JOIN_GAP)) return { kind: 'unsure' };
   return { kind: 'new', print, secs };
+}
+
+/** A line in another voice that reaches the wearer's own bar against his print: it is his, the voice tag was wrong. */
+export function isWearer(print: Float32Array, wearer: Printed): boolean {
+  return cosine(print, wearer.print) >= barFor(wearer.secs);
+}
+
+/** A line counted as his that is clearly not his voice: far under his print, with enough sound, against a print of enough sound. */
+export function notWearer(print: Float32Array, secs: number, wearer: Printed): boolean {
+  return secs >= NOT_HIM_LINE_SECS && wearer.secs >= NOT_HIM_PRINT_SECS && cosine(print, wearer.print) < NOT_HIM_BAR;
 }
 
 /** The voices of the conversation one voice now takes in: the others it matches at FOLD_BAR or closer. */

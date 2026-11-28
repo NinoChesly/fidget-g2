@@ -20,6 +20,10 @@ export interface Memory {
   heardVoice?(id: string, line: string, at: number, print: { print: Float32Array; secs: number }): Promise<void>;
   again?(id: string, line: string, at: number, print?: { print: Float32Array; secs: number } | null): Promise<void>;
   fold?(into: string, from: string, print: { print: Float32Array; secs: number }): Promise<void>;   // one voice taken into another
+  // The wearer's own print: made from the clip he taught (by its hash), grown from his lines, forgotten with his voice.
+  teachWearer?(hash: string, print: Float32Array, secs: number): Promise<void>;
+  growWearer?(print: Float32Array, secs: number): Promise<void>;
+  forgetWearer?(): Promise<void>;
   whois?(id: string, name: string, people: string[]): Promise<void>;
   unprint?(id?: string): Promise<void>;
   restate?(text: string, name: string): Promise<string | null>;   // a promise's words with the name of the voice that made it

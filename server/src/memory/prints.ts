@@ -16,12 +16,13 @@ export interface Prints {
   known: KnownVoice[];
   heard: HeardVoice[];
   kept: KeptVoice[];   // the latest heard first
+  wearer?: { print: Float32Array; secs: number; hash: string } | null;   // the wearer's own print, when he taught his voice
 }
 
 export function printsOf(voices: VoiceStore, now: number): Prints {
   if (!voices.on) return { on: false, known: [], heard: [], kept: [] };
   const { known, heard } = voices.wire(now);
-  return { on: true, known, heard, kept: voices.all(now).map((v) => ({ id: v.id, name: v.name, print: v.print, secs: v.secs })) };
+  return { on: true, known, heard, kept: voices.all(now).map((v) => ({ id: v.id, name: v.name, print: v.print, secs: v.secs })), wearer: voices.wearer };
 }
 
 /**

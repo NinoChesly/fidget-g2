@@ -64,6 +64,19 @@ export class MemoryDO extends DurableObject<Env> {
     this.store.revoice(from, into, this.voices.get(into, Date.now())?.name ?? null);
   }
 
+  /** The wearer's own print, made from the clip he taught (known by its hash), grown from his lines, or forgotten with his voice. */
+  teachWearer(hash: string, print: Float32Array, secs: number): void {
+    this.voices.teachWearer(hash, print, secs);
+  }
+
+  growWearer(print: Float32Array, secs: number): void {
+    this.voices.growWearer(print, secs);
+  }
+
+  forgetWearer(): void {
+    this.voices.forgetWearer();
+  }
+
   /** The wearer's own name for a voice: it names it at once, and the notes said in it take the name. */
   async whois(id: string, name: string, people: string[]): Promise<void> {
     if (this.voices.on) await learnVoice(this.store, this.voices, this.env.AI, id, name, true, people, Date.now(), true);

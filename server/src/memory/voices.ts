@@ -70,6 +70,29 @@ export class VoiceStore {
     if (columns.has('clip')) sql.exec('DROP TABLE voices');
     sql.exec('CREATE TABLE IF NOT EXISTS voices (id TEXT PRIMARY KEY, name TEXT, about TEXT, print BLOB NOT NULL, secs REAL NOT NULL, at INTEGER NOT NULL, named INTEGER, seen INTEGER NOT NULL, hints TEXT NOT NULL, lines TEXT NOT NULL)');
     sql.exec('CREATE TABLE IF NOT EXISTS facts (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    // The wearer's own print: from the voice he taught (its clip known only by a hash of it, never kept), grown from his lines.
+    sql.exec('CREATE TABLE IF NOT EXISTS wearer (k INTEGER PRIMARY KEY CHECK (k = 1), print BLOB NOT NULL, secs REAL NOT NULL, clip TEXT NOT NULL)');
+  }
+
+  /** The wearer's own print, its seconds of sound, and the hash of the clip it was first made from; null when he taught none. */
+  get wearer(): { print: Float32Array; secs: number; hash: string } | null {
+    const r = this.sql.exec('SELECT print, secs, clip FROM wearer WHERE k = 1').toArray()[0];
+    const print = r === undefined ? null : printOf(r.print);
+    return print === null ? null : { print, secs: Number(r.secs) || 0, hash: String(r.clip) };
+  }
+
+  /** The wearer's print made from the clip he taught (by its hash), in place of any he had. */
+  teachWearer(hash: string, print: Float32Array, secs: number): void {
+    this.sql.exec('INSERT INTO wearer (k, print, secs, clip) VALUES (1, ?, ?, ?) ON CONFLICT (k) DO UPDATE SET print = excluded.print, secs = excluded.secs, clip = excluded.clip', blobOf(print), secs, hash);
+  }
+
+  /** The wearer's print with a line of his in it, as the session made it. */
+  growWearer(print: Float32Array, secs: number): void {
+    this.sql.exec('UPDATE wearer SET print = ?, secs = ? WHERE k = 1', blobOf(print), secs);
+  }
+
+  forgetWearer(): void {
+    this.sql.exec('DELETE FROM wearer');
   }
 
   /** Whether he learns and knows voices: on until the wearer turns it off. */

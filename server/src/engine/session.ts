@@ -19,7 +19,7 @@ import { VoiceCheck, type Sounds } from './voice';
 import { keyId, type Memory } from '../memory/memory';
 import type { Heard } from '../memory/notes';
 import type { KeptVoice, Prints } from '../memory/prints';
-import { foldsInto, joined, linePrint, tell, type Embed, type LinePrint } from './voiceprint';
+import { GROW_BAR, cosine, foldsInto, isWearer, joined, linePrint, notWearer, tell, type Embed, type LinePrint } from './voiceprint';
 import { FOLLOW_MS, HUSH_MS, WHISPER_GAP_MS } from './world';
 import { Live } from '../live/live';
 import type { Place } from '../live/place';
@@ -136,6 +136,8 @@ export const PRINT_WAIT_MS = 15_000;
 export const PRINT_LINES_MAX = 300;   // lines in another voice one session may match, at most
 
 type DraftEvent = Extract<ServerEvent, { t: 'draft' }>;
+/** Whose voice a held line turned out to be, for learning, naming and the note pass only: see Session.voiced. */
+type Told = NonNullable<Heard['voice']> | 'wearer' | undefined;
 /**
  * The draft that waits: its minute runs from `at`. shown: the draft event the lens was given for it, as it was last shown; read: when
  * the newest message of the chat its writer read was written, null when it read none; turn: the line that wrote it, for `other`;
@@ -307,7 +309,9 @@ export class Session {
   // The voices he knows, from the wearer's memory, while he has turned them on: each kept voice's clip in memory only, never logged.
   // Each line in another voice is matched against them in the background, and its notes say whose it was.
   private prints: Prints | null = null;
-  private readonly voiced = new Map<Heard, Promise<Heard['voice'] | undefined>>();   // the voice each held line in another voice is being matched to
+  // The voice each held line is being matched to: a voice of the memory's (for a line counted as his, a voice that is clearly not his),
+  // 'wearer' (a line counted as another voice's that is his), or undefined (as it was counted).
+  private readonly voiced = new Map<Heard, Promise<Told>>();
   private printLines = 0;
   private readonly present = new Set<string>();         // the voices heard in this conversation, which a line may join
   private readonly folded = new Map<string, string>();  // a voice taken into another in this conversation: its id, the other's
@@ -344,6 +348,7 @@ export class Session {
     // The wearer's clip comes as the session starts, beside the hello, and goes when he forgets his voice.
     if (m.t === 'clip') {
       this.voiceCheck.teach(m.pcm === undefined ? null : bytesOf(m.pcm));
+      this.learnWearer(m.pcm === undefined);
       return;
     }
     if (!this.inbox || this.stopped) return;
@@ -934,11 +939,12 @@ export class Session {
     if (heard && who === 'self') this.heardBy.set(turn, text.trim());
     const said = this.deps.now().getTime();
     this.recallFor(turn, text);
-    const voice = who === 'other' && heard && sound !== null ? this.matchVoice(text.trim(), sound, said) : null;
+    // Whose voice it is, in the background, for learning and notes only: what the line does is its turn's, and stays so.
+    const voice = !heard || sound === null ? null : who === 'other' ? this.matchVoice(text.trim(), sound, said) : this.matchMine(text.trim(), sound, said);
     if (sound !== null) this.listenFor(turn, who, text.trim(), sound, before);
     this.running.add(turn);
     const end = await turn.final(text);
-    if (voice !== null && end.kind === 'pledge') this.namePledge(turn, voice);
+    if (voice !== null && who === 'other' && end.kind === 'pledge') this.namePledge(turn, voice.then((v) => (v === 'wearer' ? undefined : v)));
     // A send waits while confirm still weighs another line said around it: that line may change the draft or write a message in its
     // place, and then nothing is sent.
     if (end.kind === 'sendit') await this.weighed(turn);
@@ -1351,6 +1357,7 @@ export class Session {
       }
       if (!had && now.on) this.deps.wakeEmbedder?.();
       this.prints = now;
+      if (!had) this.learnWearer();
       this.voiceCheck.keep(this.hearsPrints() && !this.offRecord);
       if (!now.on && !told) return;
       const fresh = had ? now.known.find((k) => !before.has(k.id)) : undefined;
@@ -1410,7 +1417,7 @@ export class Session {
    * a voice heard for the first time (held unnamed when the line has enough sound), or undefined for someone he could not tell. Never
    * off the record, while the session rests, or with voices off; never on the lens's path.
    */
-  private matchVoice(text: string, sound: Uint8Array, at: number): Promise<Heard['voice'] | undefined> | null {
+  private matchVoice(text: string, sound: Uint8Array, at: number): Promise<Told> | null {
     const memory = this.memory;
     const prints = this.prints;
     const embed = this.deps.embed;
@@ -1426,18 +1433,27 @@ export class Session {
    * One line's voice, told against the voices as they are now and applied at once, with nothing awaited in between: the next line is
    * told against what this one left. Its writes to the memory follow those of the lines before it.
    */
-  private settle(p: LinePrint, text: string, at: number, memory: Memory): Heard['voice'] | undefined {
+  private settle(p: LinePrint, text: string, at: number, memory: Memory): Told {
     const now = this.prints;
     if (this.closed || now === null || !this.printing() || this.offRecord) return undefined;
     // Too short, or no print: someone, and nothing is kept of it.
     if (p.kind !== 'print') return undefined;
-    const heard = tell(p.print, p.secs, now.kept, this.present);
+    // His own voice, taken for another by the tag: no voice is made of it, and no voice takes it.
+    if (now.wearer && isWearer(p.print, { id: 'wearer', print: now.wearer.print, secs: now.wearer.secs })) return 'wearer';
+    return this.settleOther(p.print, p.secs, text, at, memory);
+  }
+
+  /** A line in a voice not his, told against the voices of the memory and applied at once (see settle). */
+  private settleOther(print: Float32Array, secs: number, text: string, at: number, memory: Memory): Told {
+    const now = this.prints!;
+    const heard = tell(print, secs, now.kept, this.present);
     // Not clearly one voice: someone, and nothing is kept of it.
     if (heard.kind === 'unsure' || heard.kind === 'short' || heard.kind === 'none') return undefined;
-    const write = (w: () => Promise<void> | undefined) => { this.voiceWrites = this.voiceWrites.then(w).catch(() => {}); };
+    const write = (w: () => Promise<void> | undefined) => this.write(w);
     if (heard.kind === 'new') {
       if (!memory.heardVoice) return undefined;
-      const fresh = this.deps.newId();
+      // A voice's id is its own, never one of the session's: learning a voice changes no id the lens is given.
+      const fresh = crypto.randomUUID();
       this.present.add(fresh);
       this.prints = { ...now, kept: [{ id: fresh, name: null, print: heard.print, secs: heard.secs }, ...now.kept] };
       write(() => memory.heardVoice?.(fresh, text, at, { print: heard.print, secs: heard.secs }));
@@ -1467,6 +1483,66 @@ export class Session {
     return { id: kept.id, name: kept.name };
   }
 
+  /** A change to the voices, written to the memory after those before it. */
+  private write(w: () => Promise<void> | undefined): void {
+    this.voiceWrites = this.voiceWrites.then(w).catch(() => {});
+  }
+
+  /**
+   * A line counted as his, while he has a print: settled in the same chain as the other voices' lines. Surely him, it grows his print.
+   * Clearly not him (a browser, or the simulator, tags no voice), it is learned, named and noted as the line of another voice, by
+   * settleOther, and nothing else: its turn already ran as his, and who may write, change, send or drop is the same as without any
+   * print. With no print of his, no line of his is embedded.
+   */
+  private matchMine(text: string, sound: Uint8Array, at: number): Promise<Told> | null {
+    const memory = this.memory;
+    const embed = this.deps.embed;
+    if (memory === null || this.prints?.wearer == null || embed === undefined || !this.printing() || this.offRecord || this.atRest() || this.printLines >= PRINT_LINES_MAX) return null;
+    this.printLines += 1;
+    const printed = linePrint(sound, embed, (fn, ms) => this.timer(fn, ms), (h) => this.untimer(h));
+    const told = this.settling.then(() => printed).then((p): Told => {
+      const now = this.prints;
+      const wearer = now?.wearer;
+      if (this.closed || now == null || !wearer || !this.printing() || this.offRecord || p.kind !== 'print') return undefined;
+      if (cosine(p.print, wearer.print) >= GROW_BAR) {
+        const grown = joined(wearer.print, wearer.secs, p.print, p.secs);
+        this.prints = { ...now, wearer: { ...wearer, ...grown } };
+        this.write(() => memory.growWearer?.(grown.print, grown.secs));
+        return undefined;
+      }
+      if (notWearer(p.print, p.secs, { id: 'wearer', print: wearer.print, secs: wearer.secs })) return this.settleOther(p.print, p.secs, text, at, memory);
+      return undefined;
+    });
+    this.settling = told.catch(() => undefined);
+    return told.catch(() => undefined);
+  }
+
+  /**
+   * The wearer's print from the voice he taught: made when a session that knows voices is given a clip it has no print of (known by a
+   * hash of the clip, never by the clip), in the same chain as the lines; forgot: he forgot his voice, and the print goes too.
+   */
+  private learnWearer(forgot = false): void {
+    const memory = this.memory;
+    if (forgot && memory !== null) {
+      if (this.prints?.wearer) this.prints = { ...this.prints, wearer: null };
+      this.write(() => memory.forgetWearer?.());
+      return;
+    }
+    const clip = this.voiceCheck.wearer;
+    if (memory === null || this.prints === null || clip === null) return;
+    const embed = this.deps.embed;
+    if (embed === undefined || !this.printing() || !memory.teachWearer) return;
+    const hashed = crypto.subtle.digest('SHA-256', clip.slice().buffer as ArrayBuffer).then((d) => [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join(''));
+    const printed = hashed.then((hash) => (this.prints?.wearer?.hash === hash ? null : linePrint(clip, embed, (fn, ms) => this.timer(fn, ms), (h) => this.untimer(h)).then((p) => ({ hash, p }))));
+    this.settling = this.settling.then(() => printed).then((made) => {
+      const now = this.prints;
+      if (made === null || now === null || this.closed || this.voiceCheck.wearer !== clip || made.p.kind !== 'print') return;
+      const { print, secs } = made.p;
+      this.prints = { ...now, wearer: { print, secs, hash: made.hash } };
+      this.write(() => memory.teachWearer?.(made.hash, print, secs));
+    }).catch(() => undefined);
+  }
+
   /** A line's voice as the conversation knows it now: a voice taken into another is that other, by the name it has now. */
   private voiceNow(voice: NonNullable<Heard['voice']>): NonNullable<Heard['voice']> {
     let id = voice.id;
@@ -1479,7 +1555,7 @@ export class Session {
    * A line heard, or typed (the wearer's), once judged, is held for the next pass: never off the record, and not while notes are
    * off. A line that was a request to him (asked()) is not.
    */
-  private noteLine(who: Voice, text: string, at: number, voice: Promise<Heard['voice'] | undefined> | null = null): void {
+  private noteLine(who: Voice, text: string, at: number, voice: Promise<Told> | null = null): void {
     if (this.memory === null || !this.remembering || this.offRecord || text.trim() === '') return;
     const line: Heard = { who, text: text.trim(), at };
     this.toNote.push(line);
@@ -1517,8 +1593,11 @@ export class Session {
     // While he knows voices, each line in another voice waits for its voice (PRINT_WAIT_MS at most) and the pass is told whose it was.
     const noted = printing ? Promise.all(held.map(async (l) => {
       const v = voiced.get(l);
-      const voice = v === undefined ? undefined : await this.within(v, PRINT_WAIT_MS);
-      return voice ? { ...l, voice: this.voiceNow(voice) } : l;
+      const told = v === undefined ? undefined : await this.within(v, PRINT_WAIT_MS);
+      // A line counted as another voice's that is his is the wearer's line; one counted as his that is clearly someone else's is that
+      // voice's line. Only the pass is told so.
+      if (told === 'wearer') return { who: 'self' as const, text: l.text, at: l.at };
+      return told ? { ...l, who: 'other' as const, voice: this.voiceNow(told) } : l;
     })).then(async (lines) => {
       // What the lines' voices changed is in the memory before it writes their notes.
       await this.voiceWrites;
