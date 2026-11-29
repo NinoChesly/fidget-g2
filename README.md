@@ -14,7 +14,7 @@ Measured on the held-back scenes (28 November): 218 of 227 questions answered, 4
 
 Every shipping assistant we found still starts with a wake word, a button or a session. Fidget just listens along, and two models decide, line by line, whether a line is for him and what it means. Apart from his own name, no word list, pattern or fixed phrase decides what anyone meant.
 
-Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), and measured in Even's simulator: our own G2 is away for repair, so Fidget has not run on real glasses yet.
+Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), and measured in Even's simulator and in a browser. Fidget is on Even Hub as a beta.
 
 ## What he does
 
@@ -122,11 +122,9 @@ Every run, every miss, and how to run the bench yourself: [docs/measured.md](doc
 
 Everything else was made during the hackathon: all of the code (the server, the plugin, the bench and the tests) and the two speech bubbles on the lens. The commit history shows the work as it happened.
 
-## Not verified on glasses yet
+## On real glasses
 
-Our glasses are away for repair until December, so Fidget has run only in Even's simulator, in a browser and on the bench. Not verified on glasses yet: the glasses' tag that tells your voice from other people's (the simulator tags none, so there every voice counts as yours), how speech to text copes with two people at once on the glasses' microphones, sending by voice (it rests on that tag, and the two seconds to swipe stand behind it), and how fast the lens redraws. The full list is in [docs/how-it-works.md](docs/how-it-works.md#what-is-not-verified-on-glasses).
-
-The app packed for real glasses is at https://fidget.chesly.app/fidget.ehpk (`npm run pack -w glasses` builds the same file). It has not run on glasses yet, for the reason above.
+Fidget is on Even Hub as a beta, and the same package is at https://fidget.chesly.app/fidget.ehpk (`npm run pack -w glasses` builds it). Our own G2 is away for repair until December, so the numbers here come from Even's simulator, a browser and the bench. A few things only glasses can show: the glasses' tag that tells your voice from other people's (the simulator tags none, so there every voice counts as yours), how speech to text copes with two people at once on the glasses' microphones, sending by voice (it rests on that tag, and the two seconds to swipe stand behind it), and how fast the lens redraws. The full list is in [docs/how-it-works.md](docs/how-it-works.md#what-is-not-verified-on-glasses).
 
 ## Licence
 
