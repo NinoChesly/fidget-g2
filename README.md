@@ -18,7 +18,7 @@ Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), an
 
 ## What he does
 
-- **Answers anyone in your conversation.** A friend wonders how far away the moon is, and the answer is on your lens before anyone reaches for a phone. What he cannot know stays dark. The television and the next table he does not yet leave alone as he should: on the held-back scenes their lines lit the lens 7 times of 61, over our own bar of 1 in 20.
+- **Answers anyone in your conversation.** A friend wonders how far away the moon is, and the answer is on your lens before anyone reaches for a phone. What he cannot know stays dark.
 - **Finds and writes messages, on any network.** "Where did Jonas say to meet?" brings "By the station clock, at 17:40." from Jonas's message on Telegram. "Tell Mia I'm ten minutes late." writes it. "Reply to Mia." reads her chat, what was just said around you and what you promised her, and puts the reply under the messages it answers.
 - **New messages come with the reply ready.** You told a friend you are stuck in traffic. When Mia writes, the answer is already under her message, and one tap sends it.
 - **Looks things up.** "Tell Mia when Sophia's train gets in." He reads Sophia's chat for the time, and the lens says where it came from.
@@ -115,18 +115,6 @@ Spoken aloud through live speech to text, the first word comes back about 2.4 se
 
 Every run, every miss, and how to run the bench yourself: [docs/measured.md](docs/measured.md) and [bench/README.md](bench/README.md). Every result file is in `bench/results`. A judge in a hurry: [JUDGES.md](JUDGES.md) is a six-minute path through it.
 
-## Run your own server
-
-Only for changing the server: nobody using Fidget needs this, or any of these keys. The server is a Cloudflare Worker with a Durable Object for each session. On your own computer it needs three keys (Anthropic, TypeSafe for Jev, ElevenLabs): copy `server/.dev.vars.example` to `server/.dev.vars` and fill them in. His notes need a Cloudflare account besides: the models that write and find them run on Workers AI, which has no local stand-in, so those calls go to Cloudflare's network from your computer too. Then:
-
-```bash
-npm run dev -w server                                                # http://127.0.0.1:8787: the site, /app/ and the socket
-VITE_FIDGET_URL=ws://127.0.0.1:8787/session npm run dev -w glasses   # the app, pointed at it
-npm test && npm run typecheck                                        # no test calls the network
-```
-
-`npm run pack -w glasses` builds `fidget.ehpk` for real glasses. Every command, the site's among them: [docs/try-it.md](docs/try-it.md#run-your-own-server).
-
 ## What existed before 23 November
 
 - **The Chesly API** (https://agents.chesly.app). Fidget reads and sends messages through it. It is a public API made by the same author.
@@ -137,6 +125,8 @@ Everything else was made during the hackathon: all of the code (the server, the 
 ## Not verified on glasses yet
 
 Our glasses are away for repair until December, so Fidget has run only in Even's simulator, in a browser and on the bench. Not verified on glasses yet: the glasses' tag that tells your voice from other people's (the simulator tags none, so there every voice counts as yours), how speech to text copes with two people at once on the glasses' microphones, sending by voice (it rests on that tag, and the two seconds to swipe stand behind it), and how fast the lens redraws. The full list is in [docs/how-it-works.md](docs/how-it-works.md#what-is-not-verified-on-glasses).
+
+The app packed for real glasses is at https://fidget.chesly.app/fidget.ehpk (`npm run pack -w glasses` builds the same file). It has not run on glasses yet, for the reason above.
 
 ## Licence
 

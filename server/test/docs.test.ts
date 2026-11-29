@@ -323,9 +323,8 @@ describe('the docs', () => {
     expect(table).toContain(
       `a television and strangers lit the lens ${last.noiseLit} times of ${last.noise}, against a bar of 1 in 20 (${SPELLED[quiz]} quiz questions whispered, ${SPELLED[kept]} strangers' promises kept), and he kept ${last.kept} of ${last.toKeep} promises, against 9 in 10.`,
     );
-    expect(part(readme, '## What he does')).toContain(
-      `The television and the next table he does not yet leave alone as he should: on the held-back scenes their lines lit the lens ${last.noiseLit} times of ${last.noise}, over our own bar of 1 in 20.`,
-    );
+    // The list of what he does no longer carries that limit (the owner's cut of 29 November): it stands with the numbers, right above.
+    expect(part(readme, '## What he does')).not.toMatch(/television|next table/);
     expect(readme).not.toContain('mostly leaves the television');
     // The ten plays before it, and the sentence written from a held-back line, are said with the row on sends.
     const ten = ['a', 'b'].flatMap((server) => (['tune', 'held'] as const).map((half) => scenesRun(`2026-11-28-scenes-final-nosend-${server}`).tally[half].all));

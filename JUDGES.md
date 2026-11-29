@@ -15,6 +15,8 @@ and in a second terminal:
 
     npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 
+**On real G2**, if you have a pair: the packed app is at https://fidget.chesly.app/fidget.ehpk. Ours are away for repair, so it has not run on glasses yet; the two ways above are the ones we tested.
+
 Either way, the lens opens beside the phone page. The first time, a tour of about a minute and a half plays: press Skip, since this path walks through what the tour shows. "Show me around again" under Help on the phone page's Settings tab plays it later.
 
 ## 0:30 A new message, answered out loud

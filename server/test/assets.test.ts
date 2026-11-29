@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assemble, filesUnder, siteWorkspace, WORKER_PATHS } from '../scripts/assets';
+import { assemble, filesUnder, PACKAGE, siteWorkspace, WORKER_PATHS } from '../scripts/assets';
 
 vi.mock('../src/meter-do', () => ({ MeterDO: class {} }));
 vi.mock('../src/session-do', () => ({ SessionDO: class {} }));
@@ -36,6 +36,20 @@ afterEach(() => {
 const APP = { 'glasses/dist-web/index.html': '<app>', 'glasses/dist-web/assets/index-1.js': 'js', 'glasses/dist-web/assets/index-1.css': 'css' };
 
 describe('the assets folder', () => {
+  it('holds the app packed for real glasses at its root when it was packed, counted as neither the app nor the site', () => {
+    const packed = repo({ ...APP, 'site/dist/index.html': '<site>', [PACKAGE]: 'ehpk' });
+    const out = join(packed, 'out');
+    expect(assemble(packed, out)).toEqual({ app: 3, site: 1, pack: true });
+    expect(readFileSync(join(out, PACKAGE), 'utf8')).toBe('ehpk');
+    expect(PACKAGE).toBe('fidget.ehpk');
+    // Not packed: no such file, and an older one from a build before does not stay.
+    const bare = repo({ ...APP });
+    mkdirSync(join(bare, 'out'), { recursive: true });
+    writeFileSync(join(bare, 'out', PACKAGE), 'old');
+    expect(assemble(bare, join(bare, 'out'))).toEqual({ app: 3, site: 0 });
+    expect(filesUnder(join(bare, 'out'))).not.toContain(PACKAGE);
+  });
+
   it('holds the app under app/, and no site when none was built', () => {
     const root = repo(APP);
     const out = join(root, 'server', 'assets');
