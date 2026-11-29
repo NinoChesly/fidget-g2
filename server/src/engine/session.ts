@@ -995,6 +995,7 @@ export class Session {
       ...(this.deps.scores ? { judged: (scores) => this.emit({ t: 'judged', ...scores }) } : {}),
     }, {
       held, lens: this.lensPerson(), after, voice: who, around: () => this.around(turn), whisper: () => this.startWhisper(turn, who),
+      taught: () => this.voiceCheck.taught,
       cut: early ? (words, question) => this.cutAt(turn, words, question) : null,
       turnBar: this.deps.turnBar ?? 0.4,
       // A held line is the wearer's by his finger, and another voice's line can cause nothing only he may; so only these are checked.

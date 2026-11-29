@@ -40,6 +40,7 @@ export interface TurnDeps {
  * hold a complete question that has ended, with its words; the session then runs them as a line of their own.
  */
 export interface TurnStart {
+  taught?: () => boolean;          // whether the wearer has taught him their voice: asked to learn it once more, he says he knows it
   held: boolean;
   lens: InboxPerson | null;
   after?: string | null;
@@ -159,6 +160,8 @@ const WRITER_DAYS = 14;
 const WRITER_CHARS = 6_000;
 const DAY_MS = 86_400_000;
 const READ_WAIT_MS = 400;            // the longest a message to send waits for its chat to be read
+// What he says when asked to learn a voice he was taught already.
+export const TAUGHT = 'I know your voice already. Forget it on the phone to teach it again.';
 const AGAIN_WAIT_MS = 400;           // the longest a promise heard waits for the judge's reading of whether it is an open one again: from its first words, and once written
 const SUMMARY_READ = 12;
 const RECENT_OFFERED = 8;            // the recent chats offered for a name nobody is spelled close to: as many as the phone lists
@@ -1343,6 +1346,16 @@ export class Turn {
       : { kind, question: this.asked, now: this.deps.now().toISOString(), ...this.beforeJob(), ...this.skipJob(), ...this.talkJob(), ...live, ...noted });
     // The writer handed the question back: it is about the wearer's own messages, promises or plans, and is answered from the inbox.
     if (!result.ok && result.why === 'mine') return this.inbox();
+    // The wearer asked him to learn their voice: the lens begins the reading that teaches it. With a voice taught already, he says so.
+    if (!result.ok && result.why === 'teach') {
+      if (this.start.taught?.() !== true) {
+        this.emit({ t: 'teach' });
+        return NOTHING;
+      }
+      this.emit({ t: 'words', text: TAUGHT });
+      this.answer(TAUGHT, null, null, 'world', null);
+      return { kind: 'answer', person: null };
+    }
     if (!result.ok) return this.failed(result.why, null);
     this.answer(result.text, null, null, 'world', null);
     return { kind: 'answer', person: null };

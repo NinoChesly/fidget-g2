@@ -291,6 +291,10 @@ const LIVE_ANSWERS = [
 // something is answered here as ever, and so stays a line he may note.
 const HANDS_BACK = 'You do read the wearer\'s messages, keep what they promise and remember what is said around them, in other answers than this one. When they ask a question whose answer only those hold (whether they are missing or forgetting something, who is waiting on them, what someone wrote or told them, what they promised or planned), reply with exactly: Mine. A remark that tells you something, such as a fact about someone or a plan of their own, asks for nothing of those: answer it as any other line. Never say that you cannot see their messages, notifications, reminders, plans or notes.';
 
+// He learns voices: the wearer's own, from a short text they read to him, and those of people who say who they are. Asked by the
+// wearer to learn their voice, this writer has no reading to give: it says so with one word, and the lens begins the reading.
+const TEACHES = 'You do learn voices: the wearer\'s own, when they read you a short text, and those of people who say who they are. When the wearer asks you to learn, know or be taught their own voice, reply with exactly: Teach. Never say that you cannot learn voices.';
+
 const CHAT_SYSTEM = [
   'You are Fidget, the voice assistant on the wearer\'s smart glasses. They asked you a question aloud that is not about their messages. Your answer is shown on a small lens.',
   ANSWER_FIRST,
@@ -300,6 +304,7 @@ const CHAT_SYSTEM = [
   'When the data says the weather or where they are is not known, and they ask for it, say that you do not know it, in one short sentence.',
   'When the answer needs something else live that you do not have, such as news, prices or opening hours, or you cannot know it, say so in one short sentence.',
   HANDS_BACK,
+  TEACHES,
   NO_OFFERS,
   'No lists, no markdown and no emoji.',
   QUOTE_RULE,

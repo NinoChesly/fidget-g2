@@ -143,6 +143,8 @@ export type ServerEvent =
   | { t: 'prints'; on: boolean; known: KnownVoice[]; heard: HeardVoice[]; learned?: string }
   // how many of the ready text's words the reading has come to so far, from its start (see reading.ts); on every change
   | { t: 'read'; words: number }
+  // the wearer asked him, in their own words, to learn their voice: the lens begins the reading that teaches it
+  | { t: 'teach' }
   | { t: 'pong' };                                 // the answer to the app's ping
 
 const CHESLY_KEY = /^ck_live_\S{16,}$/;

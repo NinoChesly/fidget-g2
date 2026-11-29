@@ -419,6 +419,12 @@ async function run(app: AppHost): Promise<void> {
       clock.poke();
       if (e.t === 'ready') ready = true;
       if (taught.event(e)) return;   // how far his reading has come is the reading's alone
+      if (e.t === 'teach') {
+        // Asked out loud to learn the wearer's voice: the reading begins, as from the phone page, its card in the place of his own.
+        // With none to be had (one is under way, or a script plays) his card just goes.
+        if (!taught.teach()) ctl.put({ k: 'dark' });
+        return;
+      }
       notes.event(e);
       if (!touring.event(e)) ctl.event(e);
     },
