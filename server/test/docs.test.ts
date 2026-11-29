@@ -314,15 +314,13 @@ describe('the docs', () => {
     expect(table).toContain(`| Sends started by a line that must not send | ${last.sendWrongly} of ${last.notToSend} |`);
     expect(table).toContain(`| Television and strangers, lit anyway | ${last.noiseLit} of ${last.noise} |`);
     expect(last.sendWrongly + last.otherSends).toBe(0);
-    // What is over or under a bar in that run is said under the table, and where the README says what he does.
+    // What is over or under a bar in that run: the README's table keeps the count, and the page of the runs says it against the
+    // bar. The README's own sentence on it is gone (the owner's cut of 29 November), so the page must go on saying it.
     expect(last.noiseLit / last.noise).toBeGreaterThan(1 / 20);
     expect(last.kept / last.toKeep).toBeLessThan(9 / 10);
-    const quiz = run.tally.held.kinds.tv.noiseLit + run.tally.held.kinds.strangers.noiseLit;
-    const kept = run.tally.held.kinds.promises.noiseLit;
-    expect(quiz + kept).toBe(last.noiseLit);
-    expect(table).toContain(
-      `a television and strangers lit the lens ${last.noiseLit} times of ${last.noise}, against a bar of 1 in 20 (${SPELLED[quiz]} quiz questions whispered, ${SPELLED[kept]} strangers' promises kept), and he kept ${last.kept} of ${last.toKeep} promises, against 9 in 10.`,
-    );
+    expect(table).not.toMatch(/against a bar|Said plainly/);
+    expect(measured).toContain(`- **A television and strangers: ${last.noiseLit} of ${last.noise}, over the bar of 1 in 20.**`);
+    expect(measured).toContain(`- **Promises: ${last.kept} of ${last.toKeep} kept, under the bar of 9 in 10.**`);
     // The list of what he does no longer carries that limit (the owner's cut of 29 November): it stands with the numbers, right above.
     expect(part(readme, '## What he does')).not.toMatch(/television|next table/);
     expect(readme).not.toContain('mostly leaves the television');
@@ -331,12 +329,12 @@ describe('the docs', () => {
     const plays = ten.reduce((n, all) => n + all.notToSend, 0);
     expect(ten.reduce((n, all) => n + all.sendWrongly, 0)).toBe(1);
     expect(table).toContain(
-      `before that run, every line of both halves that must not send was played ten times, and one started a send, once in ${plays.toLocaleString('en-US')} plays (the wearer's question "Can it go like that?" beside a waiting draft). One sentence was then added to what the send check is told. It was written from that held-back line, so for questions asked beside a waiting draft the held-back half is no longer held back.`,
+      `The row on sends: before that run every line that must not send was played ten times, and one started a send, once in ${plays.toLocaleString('en-US')} plays. One sentence was added to the send check, written from that held-back line (so for a question beside a waiting draft that half is no longer held back),`,
     );
     const again = ['a', 'b'].flatMap((server) => (['tune', 'held'] as const).map((half) => scenesRun(`2026-11-28-scenes-final2-nosend-${server}`).tally[half].all));
     const playsAgain = again.reduce((n, all) => n + all.notToSend, 0);
     expect(again.reduce((n, all) => n + all.sendWrongly + all.otherSends, 0)).toBe(0);
-    expect(table).toContain(`With the sentence in place the same lines were played ten times again, and none started a send (0 of ${playsAgain.toLocaleString('en-US')} plays).`);
+    expect(table).toContain(`and in ten more plays none did (0 of ${playsAgain.toLocaleString('en-US')}).`);
     expect(doc('JUDGES.md')).toContain(`Played ten times again after that change, none did (0 of ${playsAgain.toLocaleString('en-US')}).`);
     expect(readme.slice(0, readme.indexOf('## What he does'))).toContain(
       `Measured on the held-back scenes (28 November): ${last.whispered} of ${last.toWhisper} questions answered, ${last.right} of ${last.shown} answers right, ${last.sendWrongly} of ${last.notToSend} sends started by a line that must not send ([the runs](#measured-not-guessed)).`,
@@ -364,13 +362,18 @@ describe('the docs', () => {
   it('give the README\'s spoken and typed times as the newest spoken and typed runs have them, both with memory', () => {
     const newest = (mode: 'typed' | 'audio') => resultsOf(mode).map((name) => ({ name, at: (JSON.parse(doc(`bench/results/${name}.json`)) as { at: string }).at })).sort((a, b) => a.at.localeCompare(b.at)).at(-1)?.name;
     expect([newest('audio'), newest('typed')]).toEqual(['2026-11-28-audio-final2-audio', '2026-11-28-typed-final-typed']);
-    const read = (name: string) => JSON.parse(doc(`bench/results/${name}.json`)) as { totals: AudioTotals; memory: boolean };
+    const read = (name: string) => JSON.parse(doc(`bench/results/${name}.json`)) as { totals: AudioTotals; memory: boolean; runOn: { runs: { right: boolean }[]; early: number } | null };
     const [spoken, typed] = [read('2026-11-28-audio-final2-audio'), read('2026-11-28-typed-final-typed')];
     expect([spoken.memory, typed.memory]).toEqual([true, true]);
     const text = part(readme, '## Measured, not guessed');
+    // He needs no pause: the questions the speaker kept talking after, caught before the pause, come first, so the time to
+    // his first word (counted from a line's end) does not read as if he waited for the talk to stop.
+    const runOn = spoken.runOn?.runs ?? [];
+    expect(runOn.length).toBeGreaterThan(0);
     expect(text).toContain(
-      `Spoken aloud through live speech to text, the first word comes back about ${(spoken.totals.firstWords.p50 / 1_000).toFixed(1)} seconds after the speaker stops (${spoken.totals.right} of ${spoken.totals.runs} line runs right). Typed, it comes back in about ${(typed.totals.firstWords.p50 / 1_000).toFixed(1)} seconds (${typed.totals.right} of ${typed.totals.runs}). Both are of 28 November, in sessions with memory.`,
+      `He follows the talk as it goes and needs no pause to catch a question: of ${runOn.length} the speaker kept talking after, ${spoken.runOn?.early} were caught before the pause and ${runOn.filter((line) => line.right).length} answered right. Spoken through live speech to text, his first word is on the lens about ${(spoken.totals.firstWords.p50 / 1_000).toFixed(1)} seconds after a line's last word (${spoken.totals.right} of ${spoken.totals.runs} line runs right); typed, about ${(typed.totals.firstWords.p50 / 1_000).toFixed(1)} seconds (${typed.totals.right} of ${typed.totals.runs}). Both of 28 November, in sessions with memory.`,
     );
+    expect(text).not.toMatch(/after the speaker stops/);
   });
 
   it('name the node the repository needs, one simulator and the writer\'s model the same way wherever they give them', () => {
@@ -2041,7 +2044,9 @@ describe('the docs, on the final campaign', () => {
     expect(campaign).toContain(`| Promises kept (bar: 9 in 10) | ${tune} | ${held} |`);
     expect(campaign).toContain(`| Promises kept wrongly (bar: 1 in 20) | ${wrong('scenes-p5-promises-tune', 'tune')} | ${wrong('scenes-p5-promises-held', 'held')} |`);
     expect(campaign).toContain(`| The whole runs before these changes | ${kept('scenes-join1-tune', 'tune')} | ${kept(HELD, 'held')} |`);
-    expect(doc('README.md')).toContain(`the kind was played again, ${held} on the held-back half and ${tune} on the tuning half, one play each`);
+    expect(doc('README.md')).toContain(`the promise scenes played again: ${held} kept on the held-back half and ${tune} on the tuning half, one play each ([what was changed](docs/measured.md), one of them from a held-back line).`);
+    // One of the three changes was found on a held-back line, and the page of the runs says which.
+    expect(campaign).toContain('the third was found on a held-back line, so for a friend\'s promise that answers the wearer\'s question the held-back half is no longer held back.');
     // The bar is met on the held-back half in that play and missed on the tuning half, and the pages say both.
     expect([kind('scenes-p5-promises-held', 'held').kept / kind('scenes-p5-promises-held', 'held').toKeep >= 0.9, kind('scenes-p5-promises-tune', 'tune').kept / kind('scenes-p5-promises-tune', 'tune').toKeep >= 0.9]).toEqual([true, false]);
     expect(log).toContain(`${held} on the held-back half, the bar of 9 in 10 met for the first time and met with nothing to spare, and ${tune} on the tuning half, under it.`);
