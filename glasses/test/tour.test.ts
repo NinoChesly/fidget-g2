@@ -1144,8 +1144,9 @@ describe('G13: his own messages, with a Chesly key pasted on the phone', () => {
     expect(w.hellos.length).toBe(before + 1);
     expect(w.hellos.at(-1)).toMatchObject({ mode: 'account', cheslyKey: KEY });
     expect(w.view()).toMatchObject({ screen: 'G13', key: { state: 'checking', problem: 'none' } });
-    // he holds the mark up and says nothing while it is tried; a tap or Skip passes nothing now
+    // he holds the mark up and says nothing while it is tried; a tap or Skip passes nothing now, and the hint has gone
     expect(w.box()).toBeNull();
+    expect(w.card()).toEqual(tourCard({}));
     expect(w.yard()).toEqual(TOUR_FRAMES.raise[1]);
     w.tap();
     w.tour.second();
@@ -1161,7 +1162,7 @@ describe('G13: his own messages, with a Chesly key pasted on the phone', () => {
     w.clock.advance(50);
     expect(w.lines()).toEqual(CORNER.keyIn);
     expect(w.view()).toMatchObject({ screen: 'G13', key: { state: 'in' } });
-    expect(w.card()).toEqual(tourCard({ hint: PROMPT.skip }));
+    expect(w.card()).toEqual(tourCard({}));   // nothing is left to pass: the hint has gone
     w.clock.advance(KEY_IN_MS);
     expect(w.step()).toBe('G14');
     w.clock.advance(500);

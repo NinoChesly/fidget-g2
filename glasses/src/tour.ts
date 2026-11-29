@@ -461,9 +461,9 @@ export function createTour(host: TourHost): Tour {
         // The tour was a sample inbox: here he pastes a Chesly key on the phone, for his own messages. A tap or a swipe
         // passes the step, and so does a long wait with nothing typed. Begun again (the app came back to the front), it
         // keeps a key that is being tried or has worked.
-        host.put(blank(PROMPT.skip));
         if (keyAt === 'in') return keyIn();
         if (keyAt === 'checking') return keyWaits();
+        host.put(blank(PROMPT.skip));
         say(CORNER.key);
         stand(F.raise[0]);
         passes(F.raise, POSE_MS, 0, F.raise[1]);
@@ -586,8 +586,9 @@ export function createTour(host: TourHost): Tour {
     tell();
   }
 
-  /** A key is being tried: with no answer in time, it counts as none. */
+  /** A key is being tried: with no answer in time, it counts as none. There is nothing to pass now, so the hint goes. */
   function keyWaits(): void {
+    host.put(blank());
     stand(F.raise[1]);
     at(KEY_CHECK_MS, () => keyOut('down', true));
   }
@@ -596,6 +597,7 @@ export function createTour(host: TourHost): Tour {
   function keyIn(): void {
     keyAt = 'in';
     own = true;
+    host.put(blank());
     say(CORNER.keyIn);
     stand(F.sent[0]);
     at(POSE_MS, () => stand(F.sent[1]));
@@ -611,7 +613,7 @@ export function createTour(host: TourHost): Tour {
     keyAt = 'idle';
     keyWrong = why;
     if (tried) host.key?.back();
-    if (host.card().k !== 'tour') host.put(blank(PROMPT.skip));
+    host.put(blank(PROMPT.skip));
     say(why === 'down' ? CORNER.keyDown : CORNER.keyNo);
     frames(F.lost, POSE_MS);
     waitForKey();
