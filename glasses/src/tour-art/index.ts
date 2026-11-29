@@ -2,7 +2,7 @@
 // The sprites are 192 x 80, facing the text, with no twig; their bottom row is the ground.
 const FILES = import.meta.glob<string>('./*.png', { query: '?inline', import: 'default', eager: true });
 
-export type SpriteName = 'stand' | 'bound' | 'point' | 'talk';
+export type SpriteName = 'stand' | 'bound' | 'point' | 'talk' | 'raise';
 
 function bytes(url: string): Uint8Array {
   const raw = atob(url.slice(url.indexOf(',') + 1));

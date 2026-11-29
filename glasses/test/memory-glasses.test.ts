@@ -1,6 +1,6 @@
 // Who the wearer is on the phone, and his notes as the server tells them.
 import { describe, expect, it } from 'vitest';
-import type { ClientMessage, Note } from '@fidget/shared';
+import type { ClientMessage, Note, ServerEvent } from '@fidget/shared';
 import { parseClientMessage } from '@fidget/shared';
 import { ME, NAME, createMemory, type MemoryView } from '../src/memory';
 
@@ -94,3 +94,22 @@ describe('a script that shows the notes', () => {
     expect(fresh.hello().me).toMatch(/^[A-Za-z0-9_-]{24}$/);
   });
 });
+
+describe('another inbox', () => {
+  it('shows nothing of the memory it had until the server tells the other one: the notes and the voices go', async () => {
+    const r = rig();
+    await r.m.start();
+    r.m.event({ t: 'notes', notes: [{ id: 'n1', at: '2026-11-25T10:00:00Z', about: 'Leo Salminen', mine: false, text: "Leo's birthday is on 14 December." }], on: true });
+    r.m.event({ t: 'prints', on: true, known: [{ id: 'v1', name: 'Leo', about: 'Leo Salminen', at: '2026-11-25T10:00:00Z' }], heard: [] } satisfies ServerEvent);
+    expect(r.last().notes?.length).toBe(1);
+    expect(r.last().voices?.known.length).toBe(1);
+    r.m.switched();
+    expect(r.last().notes).toBeNull();
+    expect(r.last().voices).toBeUndefined();
+    expect(r.sent).toEqual([]);   // nothing is forgotten on the server: the sample's memory is there for the sample inbox
+    // the other inbox's memory, once the server tells it
+    r.m.event({ t: 'notes', notes: [], on: true });
+    expect(r.last().notes).toEqual([]);
+  });
+});
+

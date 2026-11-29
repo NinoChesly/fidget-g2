@@ -311,3 +311,78 @@
     transform: none;
   }
 }
+
+/* G13: how a key is made, the field it goes in (the phone page's own field), and what was wrong with the last one. The
+   screen holds more than any other, so it stands closer together: everything is in view at once on a phone. */
+
+.tp[data-screen='G13'] .tp-middle {
+  padding: 16px 0 12px;
+}
+
+.tp[data-screen='G13'] .tp-line {
+  margin: 22px 0 0;
+  font-size: 24px;
+  line-height: 30px;
+}
+
+.tp-steps {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: tp-step;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.tp-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  counter-increment: tp-step;
+}
+
+.tp-steps li::before {
+  content: counter(tp-step);
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--tp-field);
+  color: var(--ink, #232323);
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tp-steps a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.tp .tp-key {
+  height: 50px;
+  margin-top: 16px;
+  border-radius: 14px;
+}
+
+.tp .tp-key:disabled {
+  color: var(--quiet, #7b7b7b);
+}
+
+.tp-alert {
+  margin-top: 10px;
+  color: var(--ink, #232323);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.tp-act:disabled {
+  color: var(--quiet, #7b7b7b);
+  cursor: default;
+}

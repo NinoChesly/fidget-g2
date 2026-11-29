@@ -10,7 +10,7 @@ export const YARD = { id: 23, name: 'yard', x: 288, y: 144, w: 288, h: 144 } as 
 // he points at a waiting draft's hint from, right of its end (the hint ends at lens x 329, and his pointing arm reaches 44 px
 // left of his middle)
 export const SPOT = { home: 536, hello: 440, point: 346, draft: 384, off: 600, feet: 282, hop: 262, low: 285 } as const;
-export type Sprite = 'stand' | 'bound' | 'point' | 'talk';
+export type Sprite = 'stand' | 'bound' | 'point' | 'talk' | 'raise';
 export interface YardFrame { who: PoseName | Sprite; frame: number; dim: Dim; x: number; feet: number; faces: 'text' | 'away' }
 export interface Yard {
   png(frame: YardFrame | null): Promise<Uint8Array>;     // the whole yard as a 288 x 144 8-bit greyscale PNG; null is the empty yard; made once, then kept
@@ -28,7 +28,7 @@ export const POSE_AT = { x: 376, y: 218, w: 192, h: 64 } as const;
 /** The lens's ladder of greys a sprite steps down when it dims (and then black). */
 export const LADDER = [255, 85, 34, 17] as const;
 
-const SPRITES: readonly string[] = ['stand', 'bound', 'point', 'talk'] satisfies Sprite[];
+const SPRITES: readonly string[] = ['stand', 'bound', 'point', 'talk', 'raise'] satisfies Sprite[];
 const isSprite = (who: string): who is Sprite => SPRITES.includes(who);
 
 // --- PNG ---------------------------------------------------------------------------------------
@@ -371,6 +371,8 @@ export const TOUR_FRAMES = {
   sent: [p('done', 1), p('done', 2)],
   /** G12: the whisper, frames 0 then 1, once. */
   idea: [p('idea', 0), p('idea', 1)],
+  /** G13: at home he holds the Chesly mark out, then lifts it (three passes, then held up). */
+  raise: [s('raise', 0, SPOT.home), s('raise', 1, SPOT.home)],
   /** G14: he waves, three passes. */
   bye: [p('wave', 0), p('wave', 1)],
   /** G14 at 3 s: he dims away, then the lens goes dark. */

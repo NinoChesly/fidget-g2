@@ -1,5 +1,6 @@
 import './phone.css';
 import { READ_TEXT, type Note, type Pledge } from '@fidget/shared';
+import { KEY_FIELD, KEY_LOOKS_WRONG, KEY_PROBLEM, KEY_USE, keyLooksRight } from './key';
 import type { MemoryView } from './memory';
 import type { Art, PoseName, TrailEntry } from './types';
 import type { VoiceView } from './voice';
@@ -37,9 +38,7 @@ const STATUS: Record<PhoneStatus, string> = {
   nohear: 'Hearing is down for a moment. Type below.',
 };
 
-const KEY_PROBLEM = { refused: 'That key was refused.', plan: 'That account has no API plan yet.' } as const;
 const NOT_SET_UP = { refused: 'Key refused. See Your messages.', plan: 'No API plan yet. See Your messages.' } as const;
-const KEY_LOOKS_WRONG = "That doesn't look like a Chesly key.";
 
 // What Fidget hears and keeps: only the first line follows how he listens and whose voices he hears.
 const HEARS = {
@@ -214,9 +213,7 @@ const NEW = 'New';                  // what a tab's dot says to a screen reader
 const FRESH_SLACK_MS = 120_000;     // an entry from this long before the page opened can still be new: clocks drift
 const NO_NEXT = 'No promises yet.';   // the small card of the next promise, when none is open
 
-export function keyLooksRight(key: string): boolean {
-  return /^ck_live_\S{16,}$/.test(key.trim());
-}
+export { keyLooksRight } from './key';
 
 type Attrs = Record<string, string>;
 
@@ -445,8 +442,8 @@ export function mountPhone(
   );
 
   // Your messages
-  const keyField = textField('Paste a Chesly API key', 'password', 'done');
-  const keyButton = el('button', { class: 'fp-button fp-primary', type: 'button' }, 'Use my messages');
+  const keyField = textField(KEY_FIELD, 'password', 'done');
+  const keyButton = el('button', { class: 'fp-button fp-primary', type: 'button' }, KEY_USE);
   const sampleAlert = el('p', { class: 'fp-alert', role: 'alert' });
   const scriptNote = el('p', { class: 'fp-note' }, SCRIPT_PLAYS);
   let keyLooksWrong = false;

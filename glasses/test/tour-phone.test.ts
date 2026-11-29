@@ -23,6 +23,8 @@ function setup() {
     end: vi.fn(),
     setListen: vi.fn(),
     setVoices: vi.fn(),
+    key: vi.fn(),
+    typing: vi.fn(),
   };
   const tour = mountTourPhone(root, lens, actions as unknown as TourPhoneActions);
   return { root, lens, actions, tour };
@@ -82,6 +84,7 @@ describe('the copy', () => {
       G10: { line: 'Tap your temple to see her message.', action: 'Tap for me' },
       G12: { line: 'Ask anything out loud. No name needed.', field: 'How far away is the moon?', action: 'Ask it for me' },
       G12w: { line: 'I whisper what I know, whoever asks.', quiet: 'Tap to keep it. Swipe, and I stay quiet for five minutes.' },
+      G13: { line: 'Now try it with your real messages.', action: 'Use my messages', second: 'Skip' },
       G14: { line: "That's the tour. I'm on your glasses now.", quiet: 'See it again any time in Settings.', action: 'Done' },
     });
     expect(P4_QUIET).toEqual({
@@ -399,3 +402,114 @@ describe('mountTourPhone', () => {
     expect(seen.size).toBeGreaterThan(SCREENS.length);
   });
 });
+
+describe('G13: the key for his own messages', () => {
+  const KEY = 'ck_live_0123456789abcdef';
+  const key = (state: 'idle' | 'checking' | 'in' = 'idle', problem: 'none' | 'refused' | 'plan' | 'down' = 'none') => view('G13', { key: { state, problem } });
+  const field = () => q<HTMLInputElement>('[data-tour] [data-key]');
+  const alert = () => document.querySelector<HTMLElement>('[data-tour] [data-alert]');
+
+  it('says what it is for, how a key is made in three steps with the page as a link, and has the field, the yellow button and Skip', () => {
+    const { tour } = setup();
+    tour.show(key());
+    expect(q('[data-line]').textContent).toBe('Now try it with your real messages.');
+    expect(shown(q('[data-quiet]'))).toBe(false);   // the three steps say the rest
+    const steps = [...document.querySelectorAll<HTMLElement>('[data-tour] [data-steps] li')];
+    expect(steps.map((li) => li.textContent)).toEqual(['Open web.chesly.app/api/keys', 'Make a key. It needs a Chesly API plan.', 'Paste it here.']);
+    const link = q<HTMLAnchorElement>('[data-tour] [data-steps] a');
+    expect([link.textContent, link.getAttribute('href'), link.target, link.rel]).toEqual(['web.chesly.app/api/keys', 'https://web.chesly.app/api/keys', '_blank', 'noopener']);
+    expect([field().type, field().placeholder, shown(field())]).toEqual(['password', 'Paste a Chesly API key', true]);
+    expect(shown(buttonNamed('Use my messages'))).toBe(true);
+    expect(shown(buttonNamed('Skip'))).toBe(true);
+    expect(shown(alert())).toBe(false);
+    expect(q('[data-end]').textContent).toBe(CHROME.end);
+  });
+
+  it('shows none of it on any other screen', () => {
+    const { tour } = setup();
+    for (const screen of ALL.filter((s) => s !== 'G13')) {
+      tour.show(view(screen, screen === 'watch' ? { says: ['a', 'b'] } : {}));
+      expect([screen, shown(document.querySelector('[data-tour] [data-steps]')), shown(field()), shown(alert())]).toEqual([screen, false, false, false]);
+    }
+  });
+
+  it('what does not look like a key is said so and tried nowhere; typing takes the line away and tells the tour he is at the field', () => {
+    const { tour, actions } = setup();
+    tour.show(key());
+    field().value = 'not a key';
+    buttonNamed('Use my messages').click();
+    expect(actions.key).not.toHaveBeenCalled();
+    expect(alert()?.textContent).toBe("That doesn't look like a Chesly key.");
+    expect(shown(alert())).toBe(true);
+    expect(field().value).toBe('not a key');
+    field().value = 'ck_';
+    field().dispatchEvent(new Event('input'));
+    expect(shown(alert())).toBe(false);
+    expect(actions.typing).toHaveBeenCalledTimes(1);
+  });
+
+  it('a key that looks like one goes to the tour, by the button or by Enter, and leaves the field at once', () => {
+    const { tour, actions } = setup();
+    tour.show(key());
+    field().value = `  ${KEY}  `;
+    buttonNamed('Use my messages').click();
+    expect(actions.key).toHaveBeenCalledWith(KEY);
+    expect(actions.act).not.toHaveBeenCalled();
+    expect(field().value).toBe('');
+    vi.advanceTimersByTime(500);
+    field().value = KEY;
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(actions.key).toHaveBeenCalledTimes(2);
+  });
+
+  it('while a key is tried the button says so and takes no press, the field is locked, and Skip is away', () => {
+    const { tour, actions } = setup();
+    tour.show(key('checking'));
+    const act = q<HTMLButtonElement>('[data-act]');
+    expect([act.textContent, act.disabled, field().disabled]).toEqual(['Checking…', true, true]);
+    expect(shown(q('[data-second]'))).toBe(false);
+    act.click();
+    expect(actions.key).not.toHaveBeenCalled();
+    // and on any other screen the button works again
+    vi.advanceTimersByTime(500);
+    tour.show(view('G14'));
+    expect(q<HTMLButtonElement>('[data-act]').disabled).toBe(false);
+  });
+
+  for (const [problem, words] of [['refused', 'That key was refused.'], ['plan', 'That account has no API plan yet.'], ['down', "Chesly isn't answering. Try again in a moment."]] as const) {
+    it(`says why a key did not work (${problem}), under the field, with the field and both buttons back`, () => {
+      const { tour } = setup();
+      tour.show(key('checking'));
+      tour.show(key('idle', problem));
+      expect(alert()?.textContent).toBe(words);
+      expect(alert()?.getAttribute('role')).toBe('alert');
+      expect([field().disabled, q<HTMLButtonElement>('[data-act]').disabled]).toEqual([false, false]);
+      expect(shown(buttonNamed('Use my messages'))).toBe(true);
+      expect(shown(buttonNamed('Skip'))).toBe(true);
+    });
+  }
+
+  it('once a key works, his line is the whole screen until the bye: no steps, no field and no button', () => {
+    const { tour } = setup();
+    tour.show(key('in'));
+    expect(q('[data-line]').textContent).toBe('Got it. These are your messages now.');
+    expect(copyFor(key('in'))).toEqual({ line: 'Got it. These are your messages now.' });
+    for (const sel of ['[data-steps]', '[data-key]', '[data-alert]', '[data-act]', '[data-second]', '[data-quiet]']) expect([sel, shown(document.querySelector(`[data-tour] ${sel}`))]).toEqual([sel, false]);
+  });
+
+  it('never keeps a key in the page: leaving the screen empties the field', () => {
+    const { tour } = setup();
+    tour.show(key());
+    field().value = KEY;
+    tour.show(view('G14'));
+    expect(field().value).toBe('');
+  });
+
+  it('Skip is the text button: it calls the tour\'s second action', () => {
+    const { tour, actions } = setup();
+    tour.show(key());
+    buttonNamed('Skip').click();
+    expect(actions.second).toHaveBeenCalledTimes(1);
+  });
+});
+

@@ -3993,3 +3993,57 @@ describe('a promise that is due', () => {
     expect(h.card().k).toBe('dark');
   });
 });
+
+describe('his own messages after the sample inbox', () => {
+  const KEY1 = 'ck_live_0123456789abcdef';
+  const sampleMia: Person = { name: 'Mia Korhonen', network: 'telegram', chat: 's_mia', others: 0 };   // as the sample inbox names its chats
+  const pledge = (id: string, text: string, person: Person | null) =>
+    ({ t: 'pledge', pledge: { id, text, mine: true, name: person?.name ?? null, person, due: null, at: '2026-11-24T12:00:00Z', from: 'talk' }, quiet: true }) as const;
+
+  it('a key connected from the sample inbox empties today\'s trail and drops the promises made to the sample\'s people; his own stay', async () => {
+    const h = await ready();
+    h.c.event(pledge('p1', 'Send Mia the photos.', sampleMia));
+    h.c.event(pledge('p2', 'Call the dentist.', null));
+    const real: Person = { name: 'Aino', network: 'whatsapp', chat: 'c_91', others: 0 };
+    h.c.event(pledge('p3', 'Send Aino the keys.', real));
+    expect(h.phone().pledges.map((p) => p.id)).toEqual(['p1', 'p2', 'p3']);
+    expect(h.phone().trail.length).toBe(3);
+    await h.c.setKey(KEY1);
+    expect(h.phone().trail).toEqual([]);
+    expect(h.store.get(`fidget.trail.${TODAY}`)).toBe('');
+    expect(h.phone().pledges.map((p) => p.id)).toEqual(['p2', 'p3']);
+    expect(JSON.parse(h.store.get('fidget.pledges') ?? '[]').map((p: { id: string }) => p.id)).toEqual(['p2', 'p3']);
+    // the server's memory of the open promises follows
+    expect(h.written.filter((m) => m.t === 'pledges').at(-1)).toMatchObject({ open: [{ id: 'p2' }, { id: 'p3' }] });
+  });
+
+  it('one key in place of another, or back to the sample inbox, drops nothing', async () => {
+    const h = await ready({ stored: { 'fidget.key': KEY1 } });
+    h.c.event(pledge('p1', 'Send Mia the photos.', sampleMia));
+    await h.c.setKey('ck_live_fedcba9876543210');
+    expect(h.phone().pledges.map((p) => p.id)).toEqual(['p1']);
+    expect(h.phone().trail.length).toBe(1);
+    await h.c.setKey(null);
+    expect(h.phone().pledges.map((p) => p.id)).toEqual(['p1']);
+    expect(h.phone().trail.length).toBe(1);
+  });
+
+  it('the tour\'s last step tries a key in one new session on his inbox, and takes one back in one on the tour\'s own', async () => {
+    const h = await ready();
+    h.c.tour(true);
+    const tours = h.c.hello();
+    expect(tours).toEqual({ mode: 'sample', listen: 'always', zone: 'Europe/Helsinki', arrived: true, suggest: false });
+    expect(h.c.keyed()).toBe(false);
+    const before = h.reconnects;
+    await h.c.tourKey(KEY1);
+    expect(h.reconnects).toBe(before + 1);
+    expect(h.c.hello()).toMatchObject({ mode: 'account', cheslyKey: KEY1 });
+    expect(h.c.keyed()).toBe(true);
+    await h.c.tourKey(null);
+    expect(h.reconnects).toBe(before + 2);
+    expect(h.c.hello()).toEqual(tours);
+    expect(h.c.keyed()).toBe(false);
+    expect(h.store.get('fidget.key')).toBe('');
+  });
+});
+

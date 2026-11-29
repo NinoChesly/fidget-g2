@@ -161,7 +161,7 @@ async function run(app: AppHost): Promise<void> {
   let controller: Controller | null = null;
   const actions = {
     say: (text: string, who?: 'self' | 'other', played?: boolean) => controller?.say(text, who, played),
-    setKey: (key: string | null) => void controller?.setKey(key),
+    setKey: (key: string | null) => changeInbox(key, false),
     setListen: (mode: 'always' | 'hold') => void controller?.setListen(mode),
     setVoices: (mode: 'all' | 'mine') => void controller?.setVoices(mode),
     donePledge: (id: string) => controller?.donePledge(id),
@@ -169,6 +169,13 @@ async function run(app: AppHost): Promise<void> {
     setPicked: (picked: string[] | 'all') => controller?.setPicked(picked),
     clearTrail: () => controller?.clearTrail(),
     again: () => tour?.again(),
+  };
+  // Another inbox: the notes and voices the page shows are the other inbox's, so they go until the server tells its own.
+  // inTour: the tour's last step tries the key, or takes back one that did not work.
+  const changeInbox = (key: string | null, inTour: boolean): void => {
+    if (controller === null) return;
+    memory?.switched();
+    void (inTour ? controller.tourKey(key) : controller.setKey(key));
   };
   // The wearer's voice, taught on the phone page once the bridge answers.
   let voice: Voice | null = null;
@@ -226,6 +233,8 @@ async function run(app: AppHost): Promise<void> {
     end: () => tour?.end(),
     setListen: (mode) => tour?.setListen(mode),
     setVoices: (mode) => tour?.setVoices(mode),
+    key: (key) => tour?.key(key),
+    typing: () => tour?.typing(),
   });
 
   const stage = createStage({
@@ -345,6 +354,8 @@ async function run(app: AppHost): Promise<void> {
     unread: () => taught.stop(),
     // The page's own microphone, and whether a voice is taught: until one is, the page takes every voice as his.
     ...(app.mic === undefined ? {} : { page: { micOn: app.mic.on, turnOn: app.mic.turnOn, taught: () => taught.clip() !== null } }),
+    // G13: his own messages, with a key pasted on the phone. A script plays on the sample inbox whatever key is kept: no such step.
+    ...(scripted ? {} : { key: { kept: ctl.keyed, use: (key: string) => changeInbox(key, true), back: () => changeInbox(null, true) } }),
   });
   tour = touring;
   app.mic?.onChange(() => touring.mic());

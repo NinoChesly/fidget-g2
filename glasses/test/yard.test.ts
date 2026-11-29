@@ -75,7 +75,7 @@ async function grey(png: Uint8Array) {
 }
 
 /** A sprite file's pixels, 192 x 80. */
-async function sprite(name: 'stand' | 'bound' | 'point' | 'talk', frame: number) {
+async function sprite(name: 'stand' | 'bound' | 'point' | 'talk' | 'raise', frame: number) {
   const d = await grey(tourArt.sprite(name, frame));
   expect([d.w, d.h]).toEqual([192, 80]);
   return d.grey;
@@ -352,11 +352,30 @@ describe('the tour frames', () => {
       null,
     ]);
     expect(TOUR_FRAMES.peek).toEqual([{ who: 'stand', frame: 0, dim: 1, x: 566, feet: 282, faces: 'text' }]);
+    // G13: he lifts the Chesly mark at home, in two frames
+    expect(TOUR_FRAMES.raise).toEqual([
+      { who: 'raise', frame: 0, dim: 0, x: 536, feet: 282, faces: 'text' },
+      { who: 'raise', frame: 1, dim: 0, x: 536, feet: 282, faces: 'text' },
+    ]);
+  });
+
+  it('draws the Chesly mark in his paws: a ring open to the right with a dot in it, lifted seven art cells between the two frames', async () => {
+    const box = async (frame: number) => {
+      const g = await sprite('raise', frame);
+      // the mark is the ink left of his body: columns 96 to 131 of the sprite
+      let top = 80, bottom = -1, left = 192, right = -1;
+      for (let y = 0; y < 80; y++) for (let x = 96; x < 132; x++) if (g[y * 192 + x] === 255 && y < 54) { top = Math.min(top, y); bottom = Math.max(bottom, y); left = Math.min(left, x); right = Math.max(right, x); }
+      return { top, bottom, left, right };
+    };
+    const low = await box(0), high = await box(1);
+    expect([low.top, high.top]).toEqual([26, 14]);
+    expect(high.top).toBeGreaterThanOrEqual(10);   // below the speech box in his corner, which ends 9 px into the sprite
+    for (const frame of [0, 1]) expect(new Set(await sprite('raise', frame))).toEqual(new Set([0, 17, 51, 255]));
   });
 
   it('keep his ink below the speech box in its corner (y 146 to 210, from x 315) in every frame shown under it', async () => {
     const under = [...TOUR_FRAMES.hopOut, ...TOUR_FRAMES.point, ...TOUR_FRAMES.hopHome, ...TOUR_FRAMES.idle, ...TOUR_FRAMES.hears,
-      ...TOUR_FRAMES.read, ...TOUR_FRAMES.sent, ...TOUR_FRAMES.idea, ...TOUR_FRAMES.bye, ...TOUR_FRAMES.woke];
+      ...TOUR_FRAMES.read, ...TOUR_FRAMES.sent, ...TOUR_FRAMES.idea, ...TOUR_FRAMES.bye, ...TOUR_FRAMES.woke, ...TOUR_FRAMES.raise, ...TOUR_FRAMES.lost];
     for (const f of under) {
       const pixels = await composeYard(art, f);
       for (let y = YARD.y; y <= 210; y++) {

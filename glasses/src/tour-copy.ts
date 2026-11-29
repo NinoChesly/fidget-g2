@@ -1,8 +1,9 @@
 // What the phone says during the tour, in Fidget's voice: the onboarding design's two tables, word for word.
 import { READ_TEXT } from '@fidget/shared';
+import { KEY_FIELD, KEY_LOOKS_WRONG, KEY_PROBLEM, KEY_USE } from './key';
 
-// P0: the splash. P1b: a new message that comes with its reply ready, between the message he writes and the question he answers. P3b: the promise he keeps, between the whisper and how he listens. G4b: he reads the ready text so Fidget knows his voice, between waking him and his first line. G12w: G12 once the whisper is up. watch: G2, G4, G7 and G11, where the phone shows the lens and Fidget's line and has no button.
-export type TourScreen = 'P0' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5' | 'G3' | 'G4b' | 'G5' | 'G6' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G12' | 'G12w' | 'G14' | 'watch';
+// P0: the splash. P1b: a new message that comes with its reply ready, between the message he writes and the question he answers. P3b: the promise he keeps, between the whisper and how he listens. G4b: he reads the ready text so Fidget knows his voice, between waking him and his first line. G12w: G12 once the whisper is up. G13: the tour was a sample inbox, and here he pastes a Chesly key for his own messages, or skips. watch: G2, G4, G7 and G11, where the phone shows the lens and Fidget's line and has no button.
+export type TourScreen = 'P0' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5' | 'G3' | 'G4b' | 'G5' | 'G6' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G12' | 'G12w' | 'G13' | 'G14' | 'watch';
 
 // line: the screen's line. quiet: the quiet line under it. field: the sentence to say, shown in curly quotes in its soft field.
 // action: the yellow button. second: the text button under it.
@@ -25,8 +26,20 @@ export const PHONE: Record<Exclude<TourScreen, 'watch'>, { line: string; quiet?:
   G10: { line: 'Tap your temple to see her message.', action: 'Tap for me' },
   G12: { line: 'Ask anything out loud. No name needed.', field: 'How far away is the moon?', action: 'Ask it for me' },
   G12w: { line: 'I whisper what I know, whoever asks.', quiet: 'Tap to keep it. Swipe, and I stay quiet for five minutes.' },
+  G13: { line: 'Now try it with your real messages.', action: KEY_USE, second: 'Skip' },
   G14: { line: "That's the tour. I'm on your glasses now.", quiet: 'See it again any time in Settings.', action: 'Done' },
 };
+
+// G13: how a key is made, in three steps under the line (the first ends in `site`, a link to `page`); the words in the empty field;
+// the yellow button while the key is tried; and what went wrong, under the field. A key that works needs no words: the tour goes on.
+export const KEY_STEP = {
+  steps: ['Open', 'Make a key. It needs a Chesly API plan.', 'Paste it here.'],
+  site: 'web.chesly.app/api/keys',
+  page: 'https://web.chesly.app/api/keys',
+  field: KEY_FIELD,
+  checking: 'Checking…',
+  problem: { looks: KEY_LOOKS_WRONG, ...KEY_PROBLEM, down: "Chesly isn't answering. Try again in a moment." },
+} as const;
 
 // P4's quiet line follows the choices: the whole conversation, only my voice, or hold to talk (which has no second choice).
 export const P4_QUIET = {
@@ -120,6 +133,11 @@ export const CORNER = {
   anything: by(two('Ask anything out loud.', 'No name needed.'), two('Hold your temple and', 'ask me anything.')),
   whisper: by(two('I whisper what I know,', 'and stay quiet otherwise.'), two('Hold, ask, and I', 'answer. Any time.')),
   friend: two('Like when a friend', 'asks it. Watch.'),
+  key: two('That was only a sample.', 'Now your real messages.'),
+  keyHow: two('Add your Chesly key', 'on the phone.'),
+  keyIn: two('Got it. These are', 'your messages now.'),
+  keyNo: two('That key did not work.', 'Try it again.'),
+  keyDown: two("Chesly isn't answering.", 'Try again in a moment.'),
   bye: by(two("That's it. Talk to me", "any time. I'm listening."), two("That's it. Hold your", 'temple any time.')),
 } as const;
 
@@ -129,6 +147,7 @@ export const PROMPT = {
   holdTitle: 'Hold and say it',
   waiting: 'tap: start here',
   temple: 'tap your temple',
+  skip: 'tap: skip',
   home: 'Fidget',
   homeHint: 'tap: close  ·  up: today',
   listening: 'Listening.',

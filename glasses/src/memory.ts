@@ -40,6 +40,7 @@ export interface Memory {
   voices(on: boolean): void;                    // learn and know voices, or not
   unvoice(id?: string): void;                   // forget one voice, or every voice
   whois(id: string, name: string): void;        // the wearer's name for a voice he heard
+  switched(): void;                             // another inbox, which has a memory of its own: what is shown goes until the server tells it
 }
 
 function base64url(bytes: Uint8Array): string {
@@ -131,6 +132,12 @@ export function createMemory(deps: MemoryDeps): Memory {
       const said = who.replace(/\s+/g, ' ').trim().slice(0, 60);
       if (said === '') return;
       deps.send({ t: 'whois', id, name: said });
+    },
+
+    switched() {
+      // The notes and the voices shown were the other inbox's memory: nothing is shown until the server tells this one's.
+      view = { notes: null, on: view.on, name: view.name };
+      deps.show(view);
     },
 
     setName(next) {

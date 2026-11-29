@@ -3,7 +3,8 @@ import type { ClientMessage, Person, ServerEvent, Source } from '@fidget/shared'
 import { createController, WINDOW_MS } from '../src/controller';
 import { CORNER, FOR_ME, FRIEND, PROMPT, STAGE } from '../src/tour-copy';
 import type { TourView } from '../src/tour-phone';
-import { AWAKE_MS, ASK_WAIT_MS, AWAY_MS, createTour, FADE_IN_MS, FRIEND_LEAD_MS, FRIEND_WAIT_MS, HELP_ACT_MS, HELP_MS, HELP_RETRY_MS, KEEP_MS, QUIET_MS, REPLY_WAIT_MS, sayBoxes, SENT_ON_MS, SOURCE_MS, type LensCard, type TourLook } from '../src/tour';
+import { AWAKE_MS, ASK_WAIT_MS, AWAY_MS, createTour, FADE_IN_MS, KEY_CHECK_MS, KEY_HOW_MS, KEY_IN_MS, KEY_WAIT_MS, FRIEND_LEAD_MS, FRIEND_WAIT_MS, HELP_ACT_MS, HELP_MS, HELP_RETRY_MS, KEEP_MS, QUIET_MS, REPLY_WAIT_MS, sayBoxes, SENT_ON_MS, SOURCE_MS, type LensCard, type TourLook } from '../src/tour';
+import { pretextMeasure } from '../src/renderer';
 import type { Card, Input } from '../src/types';
 import { SPOT, TOUR_FRAMES } from '../src/yard';
 import { fakeClock } from './fake-clock';
@@ -24,7 +25,9 @@ const SETTLE = 400;   // a step that waits for its card to be whole looks again 
 
 /** The app with a fake server behind its session, as app.ts puts it together: events and input reach the tour first. */
 // deaf: the server leaves every overheard line dark, as it now and then does.
-function world(opts: { stored?: Record<string, string>; replies?: boolean; whispers?: boolean; holdSplash?: boolean; deaf?: boolean } = {}) {
+// key: the host can take a Chesly key in the tour's last step, as the app does; refuses: what the server answers a session
+// opened with a key (silent: nothing at all).
+function world(opts: { stored?: Record<string, string>; replies?: boolean; whispers?: boolean; holdSplash?: boolean; deaf?: boolean; key?: boolean; refuses?: 'chesly_key' | 'chesly_plan' | 'chesly_down' | 'silent' } = {}) {
   const clock = fakeClock(0);
   const store = new Map(Object.entries(opts.stored ?? {}));
   const written: ClientMessage[] = [];
@@ -80,8 +83,13 @@ function world(opts: { stored?: Record<string, string>; replies?: boolean; whisp
         return true;
       },
       reconnect() {
-        hellos.push(ctl.hello());
-        later(50, [{ t: 'ready', v: 1, mode: ctl.hello().mode, listen: ctl.at().listen, voices: 'all' }]);
+        const hello = ctl.hello();
+        hellos.push(hello);
+        if (hello.mode === 'account' && w.refuses !== undefined) {
+          if (w.refuses !== 'silent') later(50, [{ t: 'error', kind: w.refuses }]);
+          return;
+        }
+        later(50, [{ t: 'ready', v: 1, mode: hello.mode, listen: ctl.at().listen, voices: 'all' }]);
       },
     },
     hear: () => undefined,
@@ -121,10 +129,11 @@ function world(opts: { stored?: Record<string, string>; replies?: boolean; whisp
     lensCard: (c) => cards.push(c),
     keep: () => void ctl.keep(),
     online: () => ctl.online(),
+    ...(opts.key ? { key: { kept: () => ctl.keyed(), use: (key: string) => void ctl.tourKey(key), back: () => void ctl.tourKey(null) } } : {}),
   });
 
   const w = {
-    clock, store, written, hellos, looks, views, cards, passed, ctl, tour, settled: true, up: true,
+    clock, store, written, hellos, looks, views, cards, passed, ctl, tour, settled: true, up: true, refuses: opts.refuses,
     splashOver: () => splashOver(),
     deliver(e: ServerEvent) {
       if (!tour.event(e)) ctl.event(e);
@@ -1054,3 +1063,200 @@ describe('the speech box', () => {
     expect(boxes.stage).toMatchObject({ x: 228, y: 110, h: 64 });
   });
 });
+
+describe('G13: his own messages, with a Chesly key pasted on the phone', () => {
+  const TOUR_HELLO = { mode: 'sample', listen: 'always', zone: 'UTC', arrived: true, suggest: false };
+  const POSE = 430;
+
+  /** G12's whisper has come and gone: where the tour goes next. */
+  async function past12(opts: Parameters<typeof world>[0] = {}): Promise<W> {
+    const w = await at('G12', opts);
+    w.ctl.say(FOR_ME.G12, 'self');
+    w.clock.advance(300 + 6000);
+    return w;
+  }
+
+  it('comes after G12 where the host can take a key and none is kept: he lifts the Chesly mark, says it in two lines, and the phone asks for the key', async () => {
+    const w = await past12({ key: true });
+    expect(w.step()).toBe('G13');
+    expect(w.card()).toEqual(tourCard({ hint: PROMPT.skip }));
+    expect(PROMPT.skip).toBe('tap: skip');
+    expect(w.lines()).toEqual(CORNER.key);
+    expect(w.yard()).toEqual(TOUR_FRAMES.raise[0]);
+    expect(w.view()).toMatchObject({ screen: 'G13', key: { state: 'idle', problem: 'none' } });
+    expect(w.cards.at(-1)).toBe('live');
+    w.clock.advance(POSE);
+    expect(w.yard()).toEqual(TOUR_FRAMES.raise[1]);
+    w.clock.advance(KEY_HOW_MS - POSE);
+    expect(w.lines()).toEqual(CORNER.keyHow);
+    // three passes, then he holds it up: no motion without an end
+    w.clock.advance(6 * POSE);
+    expect(w.yard()).toEqual(TOUR_FRAMES.raise[1]);
+    const looks = w.looks.length;
+    w.clock.advance(20_000);
+    expect(w.looks.length).toBe(looks);
+    // the session is still the tour's own, on the sample inbox
+    expect(w.hellos.at(-1)).toEqual(TOUR_HELLO);
+  });
+
+  it('is not there with a key kept already, nor where the host has none of this', async () => {
+    const kept = await past12({ key: true, stored: { 'fidget.key': KEY } });
+    expect(kept.step()).toBe('G14');
+    const none = await past12();
+    expect(none.step()).toBe('G14');
+  });
+
+  it('is passed by a tap, a swipe or the phone\'s Skip: the bye, with no key kept and the tour done', async () => {
+    for (const pass of [(w: W) => w.tap(), (w: W) => w.swipe(), (w: W) => w.tour.second()]) {
+      const w = await past12({ key: true });
+      pass(w);
+      expect(w.step()).toBe('G14');
+      w.clock.advance(500);
+      expect(w.lines()).toEqual(CORNER.bye.always);
+      w.clock.advance(4000);
+      expect(w.step()).toBe('off');
+      await flush();
+      expect(w.store.get('fidget.tour')).toBe('done');
+      expect(w.store.get('fidget.key') ?? '').toBe('');
+      expect(w.hellos.at(-1)).toMatchObject({ mode: 'sample' });
+      expect(w.hellos.at(-1)).not.toHaveProperty('cheslyKey');
+    }
+  });
+
+  it('waits a minute and a half with nothing typed, then says bye; typing begins the wait again', async () => {
+    const w = await past12({ key: true });
+    w.clock.advance(KEY_WAIT_MS - 1000);
+    expect(w.step()).toBe('G13');
+    w.tour.typing();
+    w.clock.advance(KEY_WAIT_MS - 1000);
+    expect(w.step()).toBe('G13');
+    w.clock.advance(1000);
+    expect(w.step()).toBe('G14');
+  });
+
+  it('tries a key that looks like one in one new session on his own inbox, and one that does not look like one not at all', async () => {
+    const w = await past12({ key: true });
+    const before = w.hellos.length;
+    w.tour.key('not a key');
+    expect(w.hellos.length).toBe(before);
+    expect(w.view()).toMatchObject({ key: { state: 'idle' } });
+    w.tour.key(`  ${KEY}\n`);
+    expect(w.hellos.length).toBe(before + 1);
+    expect(w.hellos.at(-1)).toMatchObject({ mode: 'account', cheslyKey: KEY });
+    expect(w.view()).toMatchObject({ screen: 'G13', key: { state: 'checking', problem: 'none' } });
+    // he holds the mark up and says nothing while it is tried; a tap or Skip passes nothing now
+    expect(w.box()).toBeNull();
+    expect(w.yard()).toEqual(TOUR_FRAMES.raise[1]);
+    w.tap();
+    w.tour.second();
+    w.tour.key(KEY);
+    expect(w.step()).toBe('G13');
+    expect(w.hellos.length).toBe(before + 1);
+  });
+
+  it('a key that works: his line, then the bye, and the tour ends on his own inbox with the key kept', async () => {
+    const w = await past12({ key: true });
+    const before = w.hellos.length;
+    w.tour.key(KEY);
+    w.clock.advance(50);
+    expect(w.lines()).toEqual(CORNER.keyIn);
+    expect(w.view()).toMatchObject({ screen: 'G13', key: { state: 'in' } });
+    expect(w.card()).toEqual(tourCard({ hint: PROMPT.skip }));
+    w.clock.advance(KEY_IN_MS);
+    expect(w.step()).toBe('G14');
+    w.clock.advance(500);
+    expect(w.lines()).toEqual(CORNER.bye.always);
+    w.clock.advance(4000);
+    expect(w.step()).toBe('off');
+    await flush();
+    expect(w.store.get('fidget.tour')).toBe('done');
+    expect(w.store.get('fidget.key')).toBe(KEY);
+    // one new session for the key, and none after it: the tour's end changes nothing of it
+    expect(w.hellos.length).toBe(before + 1);
+    expect(w.ctl.hello()).toMatchObject({ mode: 'account', cheslyKey: KEY });
+    expect(w.view()).toMatchObject({ screen: 'G14', done: true });
+  });
+
+  for (const [refuses, problem, lines] of [['chesly_key', 'refused', CORNER.keyNo], ['chesly_plan', 'plan', CORNER.keyNo], ['chesly_down', 'down', CORNER.keyDown]] as const) {
+    it(`a key the server answers with ${refuses}: his line, the phone says why, no error card, and the tour's sample session is back`, async () => {
+      const w = await past12({ key: true, refuses });
+      w.tour.key(KEY);
+      w.clock.advance(50);
+      expect(w.step()).toBe('G13');
+      expect(w.lines()).toEqual(lines);
+      expect(w.view()).toMatchObject({ screen: 'G13', key: { state: 'idle', problem } });
+      expect(w.card()).toEqual(tourCard({ hint: PROMPT.skip }));
+      expect(w.hellos.at(-1)).toEqual(TOUR_HELLO);
+      await flush();
+      expect(w.store.get('fidget.key')).toBe('');
+      expect(w.ctl.keyed()).toBe(false);
+      // at the field again, what was wrong is no longer said; and another key can be tried
+      w.tour.typing();
+      expect(w.view()).toMatchObject({ key: { state: 'idle', problem: 'none' } });
+      w.refuses = undefined;
+      w.tour.key(KEY);
+      w.clock.advance(50);
+      expect(w.lines()).toEqual(CORNER.keyIn);
+    });
+  }
+
+  it('a key that nothing answers in twelve seconds counts as not answered, and the step can still be passed', async () => {
+    const w = await past12({ key: true, refuses: 'silent' });
+    w.tour.key(KEY);
+    w.clock.advance(KEY_CHECK_MS - 100);
+    expect(w.view()).toMatchObject({ key: { state: 'checking' } });
+    w.clock.advance(100);
+    expect(w.lines()).toEqual(CORNER.keyDown);
+    expect(w.view()).toMatchObject({ key: { state: 'idle', problem: 'down' } });
+    expect(w.hellos.at(-1)).toEqual(TOUR_HELLO);
+    w.tap();
+    expect(w.step()).toBe('G14');
+  });
+
+  it('with the link down no key is tried: he says Chesly is not answering', async () => {
+    const w = await past12({ key: true });
+    const before = w.hellos.length;
+    w.ctl.link(false);
+    w.tour.key(KEY);
+    expect(w.hellos.length).toBe(before);
+    expect(w.lines()).toEqual(CORNER.keyDown);
+    expect(w.view()).toMatchObject({ key: { state: 'idle', problem: 'down' } });
+  });
+
+  it('a message from his own inbox that comes during the bye reaches the lens once the tour is over', async () => {
+    const w = await past12({ key: true });
+    w.tour.key(KEY);
+    w.clock.advance(50 + KEY_IN_MS);
+    expect(w.step()).toBe('G14');
+    const anna: Person = { name: 'Anna', network: 'whatsapp', chat: 'c_anna', others: 0 };
+    w.deliver({ t: 'incoming', person: anna, message: { from: 'Anna', mine: false, at: '2026-11-25T10:01:00Z', text: 'Are you coming?' }, gist: null });
+    expect(w.card().k).not.toBe('incoming');
+    w.clock.advance(4500);
+    expect(w.step()).toBe('off');
+    expect(w.passed).toContain('incoming');
+    expect(w.card()).toMatchObject({ k: 'incoming', person: anna });
+  });
+
+  it('the network failing in G12 leads straight to the bye: a key could not be tried', async () => {
+    const w = await at('G12', { key: true });
+    w.deliver({ t: 'error', kind: 'off' });
+    w.clock.advance(AWAY_MS);
+    expect(w.step()).toBe('G14');
+  });
+
+  it('shown again from Settings with no key kept, it is offered again; fidget.tour stays as it was', async () => {
+    const w = world({ key: true, stored: { 'fidget.tour': 'done' } });
+    await w.boot();
+    w.tour.again();
+    expect(w.step()).toBe('G2');
+  });
+
+  it('his lines fit the corner box as it is: by the lens\'s own measure none is wider than the widest line it already held (217 px)', () => {
+    const mine = [CORNER.key, CORNER.keyHow, CORNER.keyIn, CORNER.keyNo, CORNER.keyDown].flat();
+    const others = Object.entries(CORNER).filter(([name]) => !name.startsWith('key')).flatMap(([, v]) => (Array.isArray(v) ? [v] : Object.values(v))).flat() as string[];
+    const widest = Math.max(...others.map((l) => pretextMeasure.width(l)));
+    expect(widest).toBe(217);
+    expect(Math.max(...mine.map((l) => pretextMeasure.width(l)))).toBeLessThanOrEqual(widest);
+  });
+});
+

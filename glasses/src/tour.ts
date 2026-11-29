@@ -1,11 +1,12 @@
 // The tour: Fidget shows the app himself, first on the phone (P0 to P5), then on the glasses (G0 to G14), on the
-// sample inbox. Input and the server's events come here first; what the tour does not use goes on to the controller.
+// sample inbox. Its last step before the bye (G13) offers the wearer's own messages: a Chesly key pasted on the phone. Input and the server's events come here first; what the tour does not use goes on to the controller.
 // The cards the wearer meets are the app's own; the tour adds his speech box and the yard he moves in, and its own
 // cards for the prompts. A step that teaches a gesture waits for it, and after 15 s of waiting (with nothing heard
 // for 5) Fidget does it himself, as the phone's button would.
 
 import type { ServerEvent } from '@fidget/shared';
 import type { Clock } from './clock';
+import { keyLooksRight } from './key';
 import { CORNER, FOR_ME, FRIEND, PROMPT, STAGE } from './tour-copy';
 import type { TourView } from './tour-phone';
 import type { Card, Input, Level } from './types';
@@ -13,7 +14,7 @@ import { SPOT, TOUR_FRAMES, type YardFrame } from './yard';
 import type { Measure } from './renderer';
 
 export type PhoneStep = 'P0' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'P5';
-export type LensStep = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G4b' | 'G5' | 'G6' | 'G7' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G11' | 'G12' | 'G14' | 'off';
+export type LensStep = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G4b' | 'G5' | 'G6' | 'G7' | 'G8' | 'G8b' | 'G9' | 'G10' | 'G11' | 'G12' | 'G13' | 'G14' | 'off';
 export type Stored = '' | 'phone' | 'done' | 'skipped';
 /** What the phone's black card shows: the splash, a screen's sample card (never sent to the glasses), or the lens itself. */
 export type LensCard = 'splash' | 'P1' | 'P1b' | 'P2' | 'P3' | 'P3b' | 'P4' | 'live';
@@ -38,6 +39,10 @@ export const AWAKE_MS = 3_000;       // G4, before G5
 export const SENT_ON_MS = 2_000;     // G8b: the sent card, before G9
 export const FADE_IN_MS = 300;       // G1's fade, before G2
 export const HELP_RETRY_MS = 6_000;  // a line said for the wearer that nothing was heard of in this long is said again, typed
+export const KEY_HOW_MS = 3_200;     // G13: his first line, before he says where the key goes
+export const KEY_WAIT_MS = 90_000;   // G13: how long he waits for a key with nothing typed, before the bye
+export const KEY_CHECK_MS = 12_000;  // G13: how long a key's answer may take, before it counts as none
+export const KEY_IN_MS = 2_600;      // G13: his line once the key works, before the bye
 export const KEEP_MS = 6_000;        // G8: how often the server is told her card is still up (it counts it as up for at least 8 s)
 const ON_MS = 2_500;                 // a line that only tells ("Later, then. Let's go on."), before the next step
 const BOUND_MS = 170;                // a frame of a hop
@@ -103,6 +108,10 @@ export interface TourHost {
   // A page with no glasses (a browser): its own microphone, which he turns on himself, and whether a voice is taught, since
   // until one is the page takes every voice as his.
   page?: { micOn(): boolean; turnOn(): void; taught(): boolean };
+  // G13: the wearer's own messages. kept: a Chesly key is kept already. use: the tour's session on the sample inbox ends, and
+  // one opens on his own inbox with this key. back: that key is dropped, and the tour's session is back. A host without it has
+  // no such step (a script, which plays on the sample inbox whatever key is kept).
+  key?: { kept(): boolean; use(key: string): void; back(): void };
 }
 
 export interface Tour {
@@ -114,6 +123,8 @@ export interface Tour {
   stays(card: Card): boolean;                       // the controller keeps it past its own time
   act(): void; second(): void; end(): void;         // the phone's buttons
   mic(): void;                                      // the page's microphone went on or off
+  key(key: string): void;                           // G13: the key pasted on the phone, to be tried
+  typing(): void;                                   // G13: he is at the key's field: the wait begins again
   setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void;   // P4's choices
   step(): LensStep;
   phoneStep(): PhoneStep | null;
@@ -153,6 +164,10 @@ export function createTour(host: TourHost): Tour {
   let replied = false;           // G7: her reply has come
   let answered = false;          // G12: a whisper or an answer came
   let misses = 0;                // G4b: readings not heard
+  let keyAt: 'idle' | 'checking' | 'in' = 'idle';              // G13: nothing tried, a key being tried, a key that works
+  let keyWrong: 'none' | 'refused' | 'plan' | 'down' = 'none';  // G13: why the last key did not work, for the phone
+  let keyWait: (() => void) | null = null;                      // G13: the wait for a key, which typing begins again
+  let own = false;               // a key worked: the session is the wearer's own inbox, and what comes from it is his
   let phoneShown = '';
 
   const now = () => clock.now();
@@ -203,6 +218,8 @@ export function createTour(host: TourHost): Tour {
       }
       case 'G12':
         return { screen: answered ? 'G12w' : 'G12', ...choices, says: null };
+      case 'G13':
+        return { screen: 'G13', ...choices, says: null, key: { state: keyAt, problem: keyWrong } };
       case 'G14':
         return { screen: 'G14', ...choices, says: null };
       case 'off':
@@ -245,6 +262,8 @@ export function createTour(host: TourHost): Tour {
   function clear(): void {
     for (const cancel of beats) cancel();
     beats = [];
+    keyWait?.();
+    keyWait = null;
     still();
   }
 
@@ -303,6 +322,10 @@ export function createTour(host: TourHost): Tour {
     lens = step;
     host.reached?.(step);
     if (step === 'G12') answered = false;
+    if (step === 'G13') {
+      keyAt = 'idle';
+      keyWrong = 'none';
+    }
     host.reschedule();
     if (!paused) begin(step);
     tell();
@@ -427,12 +450,25 @@ export function createTour(host: TourHost): Tour {
               host.say(FRIEND.lead, 'self');
               at(FRIEND_LEAD_MS, () => {
                 host.say(FOR_ME.G12, 'other');
-                at(FRIEND_WAIT_MS, () => go('G14'));
+                at(FRIEND_WAIT_MS, () => go(closing()));
               });
             });
           };
           at(ASK_WAIT_MS, fire);
         }
+        return;
+      case 'G13':
+        // The tour was a sample inbox: here he pastes a Chesly key on the phone, for his own messages. A tap or a swipe
+        // passes the step, and so does a long wait with nothing typed. Begun again (the app came back to the front), it
+        // keeps a key that is being tried or has worked.
+        host.put(blank(PROMPT.skip));
+        if (keyAt === 'in') return keyIn();
+        if (keyAt === 'checking') return keyWaits();
+        say(CORNER.key);
+        stand(F.raise[0]);
+        passes(F.raise, POSE_MS, 0, F.raise[1]);
+        at(KEY_HOW_MS, () => say(CORNER.keyHow));
+        waitForKey();
         return;
       case 'G14': {
         const c = host.card();
@@ -518,6 +554,75 @@ export function createTour(host: TourHost): Tour {
     at(ON_MS, () => go('G9'));
   }
 
+  // ---- G13: his own messages
+
+  /** After G12: the step for his own messages, where the host can take a key, none is kept and the link is up; else the bye. */
+  const closing = (): LensStep => (host.key !== undefined && !host.key.kept() && host.online() ? 'G13' : 'G14');
+
+  /** The wait for a key: after it, with nothing typed, the bye. */
+  function waitForKey(): void {
+    keyWait?.();
+    keyWait = clock.after(KEY_WAIT_MS, () => {
+      keyWait = null;
+      if (lens === 'G13' && keyAt === 'idle') go('G14');
+    });
+  }
+
+  /**
+   * The key pasted on the phone is tried: the tour's session ends for one on his own inbox with it, and the server's ready
+   * or its refusal is the answer. He holds the mark up and waits, with nothing to say until it comes.
+   */
+  function useKey(text: string): void {
+    const key = text.trim();
+    if (lens !== 'G13' || keyAt !== 'idle' || host.key === undefined || !keyLooksRight(key)) return;
+    if (!host.online()) return keyOut('down', false);
+    clear();
+    keyAt = 'checking';
+    keyWrong = 'none';
+    held.clear();   // what the sample inbox sent during the tour was the sample's
+    box = null;
+    host.key.use(key);
+    keyWaits();
+    tell();
+  }
+
+  /** A key is being tried: with no answer in time, it counts as none. */
+  function keyWaits(): void {
+    stand(F.raise[1]);
+    at(KEY_CHECK_MS, () => keyOut('down', true));
+  }
+
+  /** The key works: from here the session is his own inbox. He says so, and the bye follows. */
+  function keyIn(): void {
+    keyAt = 'in';
+    own = true;
+    say(CORNER.keyIn);
+    stand(F.sent[0]);
+    at(POSE_MS, () => stand(F.sent[1]));
+    at(KEY_IN_MS, () => go('G14'));
+  }
+
+  /**
+   * The key did not work, or nothing answered: it is dropped and the tour's session on the sample inbox is back (tried:
+   * a session was opened with it), the phone says why, and he may try again or pass the step.
+   */
+  function keyOut(why: 'refused' | 'plan' | 'down', tried: boolean): void {
+    clear();
+    keyAt = 'idle';
+    keyWrong = why;
+    if (tried) host.key?.back();
+    if (host.card().k !== 'tour') host.put(blank(PROMPT.skip));
+    say(why === 'down' ? CORNER.keyDown : CORNER.keyNo);
+    frames(F.lost, POSE_MS);
+    waitForKey();
+    tell();
+  }
+
+  /** The step is passed: the bye, on the sample inbox. While a key is tried or has worked, there is nothing to pass. */
+  function skipKey(): void {
+    if (lens === 'G13' && keyAt === 'idle') go('G14');
+  }
+
   /** The end of G14: the box and Fidget have faded, and the lens is the app's again. */
   function finish(): void {
     clear();
@@ -527,6 +632,8 @@ export function createTour(host: TourHost): Tour {
     yard = null;
     host.look(null);
     host.touring(false);
+    // A key that worked made the session his own: a message that came from it during the bye goes on to the controller.
+    if (own) for (const e of held.values()) host.pass(e);
     held.clear();
     persist(net ? before : 'done');
     tell();
@@ -632,6 +739,9 @@ export function createTour(host: TourHost): Tour {
       case 'G11':
         if (press === 'tap') go('G12');
         return true;
+      case 'G13':
+        skipKey();
+        return true;
       default:
         return true;   // G0, G4, G7, G14
     }
@@ -656,6 +766,18 @@ export function createTour(host: TourHost): Tour {
   function event(e: ServerEvent): boolean {
     if (lens === 'off') return false;
     if (e.t === 'heard' || e.t === 'catch') heardAt = now();
+    // G13, a key being tried: the ready of a session on his own inbox is the answer, and so is its refusal, which the lens
+    // does not show as its error card: his own line says it, and the phone says why.
+    if (lens === 'G13' && keyAt === 'checking') {
+      if (e.t === 'ready' && e.mode === 'account') {
+        clear();
+        keyIn();
+        tell();
+      } else if (e.t === 'error' && (e.kind === 'chesly_key' || e.kind === 'chesly_plan' || e.kind === 'chesly_down')) {
+        keyOut(e.kind === 'chesly_key' ? 'refused' : e.kind === 'chesly_plan' ? 'plan' : 'down', true);
+        return true;
+      }
+    }
     // A message the wearer asked to answer is the answer to a line of his, not news: it goes where the line's events go.
     if (e.t === 'incoming' && e.asked === true) return !HEARS.has(lens);
     if (e.t === 'incoming') {
@@ -806,7 +928,7 @@ export function createTour(host: TourHost): Tour {
       return;
     }
     if (c.k === 'dark') {
-      if (answered) return go('G14');
+      if (answered) return go(closing());
       host.put(promptFor('G12'));
       say(boxFor('G12'));
       return;
@@ -818,7 +940,9 @@ export function createTour(host: TourHost): Tour {
   function gotAway(network: boolean): void {
     clear();
     say(CORNER.away);
-    const next = network ? 'G14' : ON_AFTER[lens] ?? 'G14';
+    // After G12 comes the step for his own messages, unless the network is why: a key could not be tried.
+    const on = ON_AFTER[lens] ?? 'G14';
+    const next = network ? 'G14' : on === 'G14' ? closing() : on;
     if (network) net = true;
     at(AWAY_MS, () => {
       if (host.card().k === 'error') host.put({ k: 'dark' });
@@ -873,7 +997,8 @@ export function createTour(host: TourHost): Tour {
 
   function second(): void {
     if (phoneAt !== null) return;
-    if (lens === 'G8') feed({ t: 'down' });
+    if (lens === 'G13') skipKey();
+    else if (lens === 'G8') feed({ t: 'down' });
     else if (micWanted()) skipRead();
   }
 
@@ -934,6 +1059,9 @@ export function createTour(host: TourHost): Tour {
       swiped = false;
       replied = false;
       answered = false;
+      keyAt = 'idle';
+      keyWrong = 'none';
+      own = false;
       lastIncoming = null;
       held.clear();
       box = null;
@@ -961,6 +1089,7 @@ export function createTour(host: TourHost): Tour {
       }
       again = true;
       net = false;
+      own = false;
       glasses = true;
       phoneAt = null;
       host.touring(true);
@@ -976,6 +1105,14 @@ export function createTour(host: TourHost): Tour {
     second,
     end,
     mic,
+    key: useKey,
+    typing() {
+      // He is at the key's field: the wait begins again, and what was wrong with the last key is no longer said.
+      if (lens !== 'G13' || keyAt !== 'idle') return;
+      keyWrong = 'none';
+      if (!paused) waitForKey();
+      tell();
+    },
     setListen(mode) {
       host.setListen(mode);
       tell();

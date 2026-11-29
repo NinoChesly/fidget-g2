@@ -1,5 +1,6 @@
 import './tour-phone.css';
-import { CHROME, HOLD_LINE, P4_CHOICES, P4_QUIET, PAGE, PHONE, type TourScreen } from './tour-copy';
+import { keyLooksRight } from './key';
+import { CHROME, CORNER, HOLD_LINE, KEY_STEP, P4_CHOICES, P4_QUIET, PAGE, PHONE, type TourScreen } from './tour-copy';
 
 export type { TourScreen } from './tour-copy';
 
@@ -12,12 +13,16 @@ export interface TourView {
   // voice is taught. P5, G4b, and while none is taught P4 and G6, word themselves for it.
   page?: { micOff: boolean; taught: boolean };
   read?: number;                                          // G4b: how many of the text's words he has read, marked in its field
+  // G13: nothing tried yet, a key being tried, or a key that works; and why the last one did not.
+  key?: { state: 'idle' | 'checking' | 'in'; problem: 'none' | 'refused' | 'plan' | 'down' };
 }
 export interface TourPhoneActions {
   act(): void;       // the yellow button
   second(): void;    // the text button under it (G8's "Swipe for me")
   end(): void;       // Skip, or End tour
   setListen(mode: 'always' | 'hold'): void; setVoices(mode: 'all' | 'mine'): void;   // P4
+  key?(key: string): void;   // G13: a key that looks like one, to be tried
+  typing?(): void;           // G13: he is at the key's field
 }
 
 export interface TourCopy { line: string; quiet?: string; field?: string; action?: string; second?: string; read?: number }
@@ -45,6 +50,11 @@ export function copyFor(view: TourView): TourCopy {
     if (!view.page.taught && view.screen === 'P4' && copy.quiet === P4_QUIET.all) copy.quiet = PAGE.P4;
   }
   if (view.screen === 'G4b' && view.read !== undefined) copy.read = view.read;
+  if (view.screen === 'G13' && view.key !== undefined) {
+    // While a key is tried the one button says so; once it works his line on the lens is the whole screen, until the bye.
+    if (view.key.state === 'in') return { line: CORNER.keyIn.join(' ') };
+    if (view.key.state === 'checking') Object.assign(copy, { action: KEY_STEP.checking, second: undefined });
+  }
   return copy;
 }
 
@@ -146,12 +156,53 @@ export function mountTourPhone(root: HTMLElement, lens: HTMLElement, actions: To
   const choices = el('div', { class: 'tp-choices', 'data-choices': '' }, listenGroup, voicesGroup);
   const quiet = el('p', { class: 'tp-quiet', 'data-quiet': '' });
   const field = el('p', { class: 'tp-field', 'data-field': '' });
-  const words = el('div', { class: 'tp-words' }, line, choices, quiet, field);
+  // G13: how a key is made (its first step a link to the page), the field it is pasted in, and what was wrong with the last one.
+  const [open, ...rest] = KEY_STEP.steps;
+  const steps = el(
+    'ol',
+    { class: 'tp-steps', 'data-steps': '' },
+    el('li', {}, el('span', {}, `${open} `, el('a', { href: KEY_STEP.page, target: '_blank', rel: 'noopener' }, KEY_STEP.site))),
+    ...rest.map((step) => el('li', {}, el('span', {}, step))),
+  );
+  const keyField = el('input', {
+    class: 'fp-field tp-key', type: 'password', placeholder: KEY_STEP.field, 'aria-label': KEY_STEP.field, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+    enterkeyhint: 'done', 'data-key': '',
+  });
+  const keyAlert = el('p', { class: 'tp-alert', role: 'alert', 'data-alert': '' });
+  let keyLooksWrong = false;
+  const useKey = (): void => {
+    const key = keyField.value.trim();
+    if (!keyLooksRight(key)) {
+      keyLooksWrong = true;
+      if (current) render(current);
+      return;
+    }
+    // As on the Settings tab, the field is emptied once its key is taken: a key never stays on the screen.
+    keyField.value = '';
+    keyField.blur();
+    keyLooksWrong = false;
+    actions.key?.(key);
+  };
+  keyField.addEventListener('input', () => {
+    if (!showing) return;
+    keyLooksWrong = false;
+    actions.typing?.();
+    if (current) render(current);
+  });
+  keyField.addEventListener('focus', () => {
+    if (showing) actions.typing?.();
+  });
+  keyField.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !showing || current?.screen !== 'G13' || keyField.disabled) return;
+    e.preventDefault();
+    useKey();
+  });
+  const words = el('div', { class: 'tp-words' }, line, choices, quiet, field, steps, keyField, keyAlert);
   const middle = el('div', { class: 'tp-middle' }, el('div', { class: 'tp-block' }, card, words));
 
   // The one yellow button, and at most one text button under it.
   const act = pressable(el('button', { class: 'tp-act', type: 'button', 'data-act': '' }));
-  act.addEventListener('click', press(() => actions.act()));
+  act.addEventListener('click', press(() => (current?.screen === 'G13' ? useKey() : actions.act())));
   const second = pressable(el('button', { class: 'tp-second', type: 'button', 'data-second': '' }));
   second.addEventListener('click', press(() => actions.second()));
   const foot = el('footer', { class: 'tp-foot' }, act, second);
@@ -207,6 +258,18 @@ export function mountTourPhone(root: HTMLElement, lens: HTMLElement, actions: To
     }
     setText(act, copy.action);
     setText(second, copy.second);
+    // G13: the steps, the field and what was wrong show while a key is asked for; a key being tried locks the field and the button.
+    const key = screen === 'G13' ? view.key ?? { state: 'idle' as const, problem: 'none' as const } : null;
+    const asking = key !== null && key.state !== 'in';
+    steps.hidden = !asking;
+    keyField.hidden = !asking;
+    keyField.disabled = key?.state === 'checking';
+    act.disabled = key?.state === 'checking';
+    if (key === null) {
+      keyField.value = '';
+      keyLooksWrong = false;
+    }
+    setText(keyAlert, key?.state !== 'idle' ? undefined : keyLooksWrong ? KEY_STEP.problem.looks : key.problem === 'none' ? undefined : KEY_STEP.problem[key.problem]);
     renderChoices();
   }
 

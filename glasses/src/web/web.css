@@ -531,6 +531,14 @@ body {
   }
 }
 
+/* The same for the step that asks for a Chesly key, on a short window: the big lens shows Fidget with the mark, so the
+   frame leaves its own small lens out and the key's field stands in view above the buttons. */
+@media (min-width: 901px) and (max-height: 859px) {
+  .w-tour [data-screen='G13'] .tp-card {
+    display: none;
+  }
+}
+
 /* In the phone frame a screen of the tour can be taller than the frame on a short window: its buttons stay in view at the
    frame's foot, on the page's own ground, and the rest scrolls under them. The space under the buttons moves from the
    page to the foot, so it is kept there too. */

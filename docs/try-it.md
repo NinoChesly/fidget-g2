@@ -93,7 +93,7 @@ The simulator tags no voice as someone else's, so there every voice counts as yo
 
 ## Your own messages
 
-Fidget reads and sends real messages through the Chesly API. Make a key at web.chesly.app/api/keys and paste it on the phone page's Settings tab, under "Your messages". The key needs a Chesly API plan. It stays on the phone and goes to the server with each session, which does not store it.
+Fidget reads and sends real messages through the Chesly API. Make a key at web.chesly.app/api/keys and paste it at the end of the tour, where Fidget asks for it, or on the phone page's Settings tab, under "Your messages". With a key in, the sample's examples, today's trail from the sample inbox and the sample notes are gone: the notes of your own inbox are a memory of their own. The key needs a Chesly API plan. It stays on the phone and goes to the server with each session, which does not store it.
 
 Fidget sends only to chats you already have. With your own messages, the examples under "Try it" are three that fit any inbox: "Who did I talk to last?", "What did I miss?" and "How far away is the moon?". A new message in any direct chat reaches the lens until you narrow it under "Who can reach your lens", on the Settings tab, which lists your eight most recent direct chats.
 

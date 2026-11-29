@@ -24,6 +24,7 @@ const HUSHED_MS = 1200;              // a hushed whisper's quiet line, before th
 const LAST_LINE_MS = 1200;           // a promise's last line (forgotten, done, later) stands this long before the lens goes dark
 const PLEDGES_MOST = 50;             // the open promises the phone keeps; the oldest with no time gives way
 const DUE_QUIET_MS = 2000;           // a promise that is due comes once the lens has been dark this long
+const SAMPLE_CHAT = 's_';            // the sample inbox's chats are named so; no chat of a real inbox is
 const PLAYED_MS = 15_000;            // a promise heard in the talk this long after a line of the played conversation came from it
 const START_QUIET_MS = 5000;         // and one that fell due while the app was closed, this long
 const HUSH_MS = 5 * 60_000;          // a hush lasts this long, and a new session is told again while it does
@@ -105,6 +106,10 @@ export interface Controller {
   shown(): void;                                     // the lens shows the card that is up whole: its time to read, or the window's two seconds, run from here
   put(card: Card): void;                             // the tour's own card on the lens, or the dark lens it wants
   tour(on: boolean): void;                           // the tour runs: the sample inbox and the whole conversation, nothing kept or counted; then back as the wearer chose
+  keyed(): boolean;                                  // a Chesly key is kept, whatever inbox the session is on now
+  // The tour's last step tries a key: the tour's own session ends for one on the wearer's inbox with it. null: it did not work,
+  // and the tour's session on the sample inbox is back.
+  tourKey(key: string | null): Promise<void>;
   reschedule(): void;                                // what the tour wants up has changed: the card's time runs again
   keep(): void;                                      // the tour still holds the card about someone up: the server keeps them on the lens
   online(): boolean;                                 // the link to the server is up
@@ -1844,9 +1849,22 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   async function setKey(next: string | null): Promise<void> {
+    const had = key !== '';
     key = (next ?? '').trim();
     // While a script plays the key is only kept for later: the session stays on the sample inbox.
     if (!keeps) return store.set('fidget.key', key);
+    // His own messages after the sample inbox: what he tried there was a trial, not his day. Today's trail goes, and so do
+    // the promises of a played conversation and those made to the sample's people. A promise he made to nobody the sample
+    // holds is his own, and stays.
+    if (!had && key !== '') {
+      trail = [];
+      if (trailDay !== '') void store.set(`fidget.trail.${trailDay}`, '');
+      const mine = real().filter((p) => p.person === null || !p.person.chat.startsWith(SAMPLE_CHAT));
+      if (mine.length !== pledges.length) {
+        pledges = mine;
+        pledgesChanged();
+      }
+    }
     mode = key ? 'account' : 'sample';
     keyProblem = 'none';
     notSetup = false;
@@ -1913,6 +1931,14 @@ export function createController(deps: ControllerDeps): Controller {
     return picked === null ? told : { ...told, picked };
   }
 
+  /** The tour's last step tries a key, or takes back one that did not work: one new session either way. */
+  function tourKey(next: string | null): Promise<void> {
+    touring = next === null;
+    darkAt = clock.now();
+    armDue();
+    return setKey(next);
+  }
+
   /** The tour begins or ends: the session reconnects when its hello is not the one it has. */
   function tour(on: boolean): void {
     if (on === touring) return;
@@ -1938,6 +1964,8 @@ export function createController(deps: ControllerDeps): Controller {
       return session.send(who === undefined ? { t: 'say', text } : { t: 'say', text, heard: true, who });
     },
     setKey,
+    keyed: () => key !== '',
+    tourKey,
     setListen,
     setVoices,
     donePledge,
