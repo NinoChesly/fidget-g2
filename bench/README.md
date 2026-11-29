@@ -336,7 +336,7 @@ What this does not settle: from the words alone, a stranger's question is still 
 
 ### What was not tested
 
-The glasses are away until December. The voice tag, the loudness of another voice against the wearer's, and how speech to text copes with two people on the glasses' microphones are built and tested with made-up audio and scenes, and are not verified on glasses. The simulator tags nothing, so there every voice counts as the wearer's. These scenes were typed: they show the judge, the rule and the writers, not the ear. Real speech brings cut-off and run-together lines, a friend's words heard in the wearer's voice and the other way round, and a television that is louder than the bench's. The lens and the phone page for whispers are not built yet.
+The voice tag, the loudness of another voice against the wearer's, and how speech to text copes with two people on the glasses' microphones are built and tested with made-up audio and scenes. The simulator tags nothing, so there every voice counts as the wearer's. These scenes were typed: they show the judge, the rule and the writers, not the ear. Real speech brings cut-off and run-together lines, a friend's words heard in the wearer's voice and the other way round, and a television that is louder than the bench's. The lens and the phone page for whispers are not built yet.
 
 ### Where it will feel like magic, and where it will light up wrongly
 

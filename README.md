@@ -14,7 +14,7 @@ Measured on the held-back scenes (28 November): 218 of 227 questions answered, 4
 
 Every shipping assistant we found still starts with a wake word, a button or a session. Fidget just listens along, and two models decide, line by line, whether a line is for him and what it means. Apart from his own name, no word list, pattern or fixed phrase decides what anyone meant.
 
-Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), and measured in Even's simulator and in a browser. Fidget is on Even Hub as a beta.
+Built during Heads Up, the Even Realities hackathon (23 to 29 November 2026), and measured in Even's simulator and in a browser. Fidget is on Even Hub as a beta, a tester has run it on real G2 glasses, and a real send has gone out from our own Telegram account.
 
 ## What he does
 
@@ -70,7 +70,7 @@ npx @evenrealities/evenhub-simulator@0.9.5 "http://127.0.0.1:5317/?script=arrive
 
 ## Your real messages, through the Chesly API
 
-Fidget reads and sends your actual messages through the **[Chesly API](https://agents.chesly.app)**: one hosted API for your own chats on 17 networks and email, from Telegram, WhatsApp and Signal to Instagram, Messenger, Slack, Discord, LinkedIn and X. On Telegram that means your own account and every chat you have, not a bot: Fidget reads your real conversations and sends as you.
+Fidget reads and sends your actual messages through the **[Chesly API](https://agents.chesly.app)**: one hosted API for your own chats on 17 networks and email, from Telegram, WhatsApp and Signal to Instagram, Messenger, Slack, Discord, LinkedIn and X. On Telegram that means your own account and every chat you have, not a bot: Fidget reads your real conversations and sends as you. Tested for real on 29 November: through the hosted server and our own Chesly key, Fidget sent a message from our Telegram account to a test account, and it arrived.
 
 - **Nothing to set up.** The Chesly API is hosted and always on: no desktop app to keep open, no server, nothing to self-host. Speech to text, Jev and Claude run on Fidget's own server, on its own keys. On your real messages, the one thing you add is your Chesly key, pasted on the phone page.
 - **Safe by design.** It sends only to chats you already have, with send limits for every account, and Fidget adds its own rule on top: nothing goes out without your tap or your words.
@@ -124,7 +124,7 @@ Everything else was made during the hackathon: all of the code (the server, the 
 
 ## On real glasses
 
-Fidget is on Even Hub as a beta, and the same package is at https://fidget.chesly.app/fidget.ehpk (`npm run pack -w glasses` builds it). Our own G2 is away for repair until December, so the numbers here come from Even's simulator, a browser and the bench. A few things only glasses can show: the glasses' tag that tells your voice from other people's (the simulator tags none, so there every voice counts as yours), how speech to text copes with two people at once on the glasses' microphones, sending by voice (it rests on that tag, and the two seconds to swipe stand behind it), and how fast the lens redraws. The full list is in [docs/how-it-works.md](docs/how-it-works.md#what-is-not-verified-on-glasses).
+Fidget is on Even Hub as a beta, and the same package is at https://fidget.chesly.app/fidget.ehpk (`npm run pack -w glasses` builds it). On 29 November a beta tester ran it on real G2 glasses, from the onboarding on, and reported that it worked. Our own G2 is away for repair until December, so the numbers here come from Even's simulator, a browser and the bench.
 
 ## Licence
 

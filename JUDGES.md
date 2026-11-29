@@ -15,7 +15,7 @@ and in a second terminal:
 
     npx @evenrealities/evenhub-simulator@0.9.5 http://127.0.0.1:5317
 
-**On real G2**, if you have a pair: the packed app is at https://fidget.chesly.app/fidget.ehpk. Ours are away for repair, so it has not run on glasses yet; the two ways above are the ones we tested.
+**On real G2**, if you have a pair: the packed app is at https://fidget.chesly.app/fidget.ehpk, and Fidget is on Even Hub as a beta. A beta tester ran it on real G2 on 29 November and reported that it worked; ours are away for repair, so the two ways above are the ones we measured.
 
 Either way, the lens opens beside the phone page. The first time, a tour of about a minute and a half plays: press Skip, since this path walks through what the tour shows. "Show me around again" under Help on the phone page's Settings tab plays it later.
 
@@ -63,7 +63,7 @@ A browser and the simulator tag no voice, so with your own microphone every voic
 - The tests: `npm test` and `npm run typecheck` (no test calls the network).
 - Your real messages: Fidget reads and sends through the [Chesly API](https://agents.chesly.app), hosted, on 17 networks and email; paste a Chesly key at the end of the tour, where Fidget asks for it, or on the phone page's Settings tab.
 - Known limits, said plainly:
-  - Fidget has run only in Even's simulator and in a browser; our G2 is away for repair. Neither tags a voice, so there every voice counts as yours.
+  - Fidget was measured in Even's simulator and in a browser (a beta tester has since run it on real G2; ours is away for repair). Neither tags a voice, so there every voice counts as yours.
   - A quiz question on the television or from the next table can still get whispered: on the held-back scenes their lines lit the lens 7 times of 61.
   - A question you talk on after without a pause can be caught a word early: one such line of the spoken bench was answered "not found" every time.
   - In a slow minute of the model, a spoken "Send it." can end in the lens asking instead; a click always sends.
