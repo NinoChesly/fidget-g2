@@ -1,6 +1,6 @@
 # Fidget in six minutes
 
-Fidget is a squirrel in the corner of the G2 lens with no wake word. He follows the conversation you are in, lights the lens only when he can help, and one tap sends what he wrote. No keys, no sign-in and no glasses: the app talks to Fidget's hosted server and starts on an invented sample inbox (Mia, Anna, Sophia, Jonas, Leo and Sofia). In the browser a click on the lens is a tap, and the buttons under it swipe; in the simulator a click is a tap, and up and down are the two swipes.
+Fidget is a squirrel in the corner of the G2 lens with no wake word. He follows the conversation you are in, lights the lens only when he can help, and a tap or your word sends what he wrote. No keys, no sign-in and no glasses: the app talks to Fidget's hosted server and starts on an invented sample inbox (Mia, Anna, Sophia, Jonas, Leo and Sofia). In the browser a click on the lens is a tap, and the buttons under it swipe; in the simulator a click is a tap, and up and down are the two swipes.
 
 ## 0:00 Start
 

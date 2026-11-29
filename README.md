@@ -1,6 +1,6 @@
 # Fidget for G2
 
-**No wake word. You just talk. One tap sends.**
+**No wake word. You just talk: he reads, writes and sends.**
 
 - Watch the film (2:55): https://fidget.chesly.app/#film
 - Try it now in your browser, no install: https://fidget.chesly.app/app/

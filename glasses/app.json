@@ -7,7 +7,7 @@
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "supported_languages": ["en"],
-  "tagline": "No wake word. You just talk. One tap sends.",
+  "tagline": "No wake word. You just talk: he reads, writes and sends.",
   "description": "A pixel squirrel in the corner of your lens who needs no wake word. He follows the conversation you are in and lights the lens only when he can help: your messages, or a question he knows the answer to, whoever asked it. A new message comes with its reply ready, written from what you just said. Only your voice writes, and only you can send.",
   "author": "Chesly",
   "permissions": [
