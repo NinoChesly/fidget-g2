@@ -7,7 +7,7 @@ import { fakeAi, memorySql } from './memory-fakes';
 
 const NOW = Date.parse('2026-11-30T17:05:00Z');
 const PEOPLE = ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin'];
-const CTX = { name: 'Nino', people: PEOPLE, now: NOW, zone: 'Europe/Helsinki' };
+const CTX = { name: 'Robin', people: PEOPLE, now: NOW, zone: 'Europe/Helsinki' };
 let n = 0;
 const newId = () => `n${(n += 1)}`;
 const unnamed = (id: string) => ({ id, name: null });
@@ -97,7 +97,7 @@ describe('a pass with voices', () => {
   it('a note from a voice he could not tell says nothing of who said it; an introduction of a known name or of the wearer names nothing', async () => {
     const s = new NoteStore(memorySql());
     const ai = fakeAi([
-      { voices: [{ voice: 'Voice 2', name: 'Mia', how: 'own' }, { voice: 'The wearer', name: 'Nino', how: 'own' }] },
+      { voices: [{ voice: 'Voice 2', name: 'Mia', how: 'own' }, { voice: 'The wearer', name: 'Robin', how: 'own' }] },
       { notes: [{ about: 'none', note: 'Someone is allergic to nuts.', by: 'someone else' }] },
     ]);
     const named: string[] = [];

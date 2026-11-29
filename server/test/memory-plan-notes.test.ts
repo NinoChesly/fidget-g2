@@ -8,7 +8,7 @@ import { fakeAi, memorySql } from './memory-fakes';
 
 const NOW = Date.parse('2026-11-27T12:05:00Z');
 const PEOPLE = ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin'];
-const CTX = { name: 'Nino', people: PEOPLE, now: NOW, zone: 'Europe/Helsinki' };
+const CTX = { name: 'Robin', people: PEOPLE, now: NOW, zone: 'Europe/Helsinki' };
 const PROMISE = "I promise I'll send Anna the recipe tomorrow morning.";
 const said = (text: string): Heard[] => [{ who: 'self', text, at: NOW - 1000 }];
 let n = 0;

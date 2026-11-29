@@ -6,7 +6,7 @@ import { bag, fakeAi, memorySql } from './memory-fakes';
 
 const NOW = Date.parse('2026-11-27T12:05:00Z');
 const PEOPLE = ['Mia Korhonen', 'Anna Virtanen', 'Sophia Lind', 'Jonas Berg', 'Leo Salminen', 'Sofia Marin'];
-const CTX = { name: 'Nino', people: PEOPLE, now: NOW, zone: 'Europe/Helsinki' };
+const CTX = { name: 'Robin', people: PEOPLE, now: NOW, zone: 'Europe/Helsinki' };
 const vec = (t: string) => Float32Array.from(bag(t));
 const heard = (lines: [('self' | 'other'), string][]): Heard[] => lines.map(([who, text], i) => ({ who, text, at: NOW - (lines.length - i) * 1000 }));
 let n = 0;
@@ -39,8 +39,8 @@ describe('NoteStore', () => {
     s.on = false;
     expect(s.on).toBe(false);
     expect(s.name).toBeNull();
-    s.name = ' Nino ';
-    expect(s.name).toBe('Nino');
+    s.name = ' Robin ';
+    expect(s.name).toBe('Robin');
     s.name = '';
     expect(s.name).toBeNull();
   });
@@ -108,7 +108,7 @@ describe('writeNotes: a pass', () => {
     const ask = ai.calls.find((c) => c.model === NOTE_MODEL)!;
     const messages = ask.input.messages as { role: string; content: string }[];
     expect(messages[0]).toEqual({ role: 'system', content: NOTE_SYSTEM });
-    expect(messages[1].content).toContain('The wearer is «Nino».');
+    expect(messages[1].content).toContain('The wearer is «Robin».');
     expect(messages[1].content).toContain("The wearer: «Leo's birthday is on Saturday, I should get him a board game.»");
     expect(messages[1].content).toContain('Someone else: «Nice, he loves those.»');
     expect(messages[1].content).toContain('It is now Friday, 27 November 2026 at 14:05.');

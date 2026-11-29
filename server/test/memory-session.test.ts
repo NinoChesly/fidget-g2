@@ -52,10 +52,10 @@ const kinds = (events: ServerEvent[]) => events.map((e) => e.t);
 
 describe('who the wearer is', () => {
   it('the hello\'s secret id opens his memory, and his notes go to the phone right after ready', async () => {
-    const s = await start({ notes: [LEO], name: 'Nino' });
+    const s = await start({ notes: [LEO], name: 'Robin' });
     expect(s.log.ids).toEqual([ME]);
     expect(kinds(s.events).slice(0, 2)).toEqual(['ready', 'notes']);
-    expect(s.events[1]).toEqual({ t: 'notes', notes: [LEO], on: true, name: 'Nino' });
+    expect(s.events[1]).toEqual({ t: 'notes', notes: [LEO], on: true, name: 'Robin' });
   });
 
   it('on an account the key gives the id, the same on every device, and never the key itself', async () => {
@@ -84,13 +84,13 @@ describe('who the wearer is', () => {
   });
 
   it('the hello\'s name is the wearer\'s, and kept with his notes when it is new; the phone may change it', async () => {
-    const s = await start({ hello: hello({ name: 'Nino' }), name: 'N' });
-    expect(s.log.names).toEqual(['Nino']);
-    await s.session.onText('{"t":"name","name":"Nino K"}');
-    expect(s.log.names).toEqual(['Nino', 'Nino K']);
+    const s = await start({ hello: hello({ name: 'Robin' }), name: 'N' });
+    expect(s.log.names).toEqual(['Robin']);
+    await s.session.onText('{"t":"name","name":"Robin K"}');
+    expect(s.log.names).toEqual(['Robin', 'Robin K']);
     await s.say('Leo is moving to Tampere.');
     await s.clock.advance(NOTE_PAUSE_MS);
-    expect(s.log.passes[0].ctx.name).toBe('Nino K');
+    expect(s.log.passes[0].ctx.name).toBe('Robin K');
   });
 });
 

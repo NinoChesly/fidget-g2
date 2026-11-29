@@ -50,16 +50,16 @@ describe('the wearer\'s secret id', () => {
 
 describe('the wearer\'s name', () => {
   it('his own, or else the Even account\'s; the hello carries it, and he can change it', async () => {
-    const r = rig({ account: '  Nino  ' });
+    const r = rig({ account: '  Robin  ' });
     await r.m.start();
-    expect(r.m.hello()).toMatchObject({ name: 'Nino' });
-    r.m.setName('Nino K');
-    expect(r.store.get(NAME)).toBe('Nino K');
-    expect(r.sent).toEqual([{ t: 'name', name: 'Nino K' }]);
-    expect(r.m.hello()).toMatchObject({ name: 'Nino K' });
-    const own = rig({ stored: { [NAME]: 'N.' }, account: 'Nino' });
+    expect(r.m.hello()).toMatchObject({ name: 'Robin' });
+    r.m.setName('Robin K');
+    expect(r.store.get(NAME)).toBe('Robin K');
+    expect(r.sent).toEqual([{ t: 'name', name: 'Robin K' }]);
+    expect(r.m.hello()).toMatchObject({ name: 'Robin K' });
+    const own = rig({ stored: { [NAME]: 'R.' }, account: 'Robin' });
     await own.m.start();
-    expect(own.m.hello()).toMatchObject({ name: 'N.' });
+    expect(own.m.hello()).toMatchObject({ name: 'R.' });
   });
 });
 
@@ -68,8 +68,8 @@ describe('the notes on the phone', () => {
     const r = rig();
     await r.m.start();
     expect(r.last().notes).toBeNull();
-    r.m.event({ t: 'notes', notes: [LEO], on: true, name: 'Nino' });
-    expect(r.last()).toEqual({ notes: [LEO], on: true, name: 'Nino' });
+    r.m.event({ t: 'notes', notes: [LEO], on: true, name: 'Robin' });
+    expect(r.last()).toEqual({ notes: [LEO], on: true, name: 'Robin' });
     r.m.event({ t: 'noted', note: GAME });
     expect(r.last().notes).toEqual([GAME, LEO]);
     r.m.forget('n1');

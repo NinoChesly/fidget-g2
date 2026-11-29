@@ -41,7 +41,7 @@ describe('What he remembers', () => {
 
   it('the notes newest first, under their day, each with whom it is about and when, and Forget', () => {
     const { root, page, block } = mount();
-    page.memory({ notes: NOTES, on: true, name: 'Nino' });
+    page.memory({ notes: NOTES, on: true, name: 'Robin' });
     expect(texts(section(root), 'h3')).toEqual(['Today', 'Yesterday', 'Friday 20 November']);
     expect(texts(section(root), 'li p')).toEqual([
       'You will get Leo a board game.', 'You · 11:30',
@@ -85,16 +85,16 @@ describe('What he remembers', () => {
 
   it('what he calls you: shown as kept, saved with Save', () => {
     const { root, page, block } = mount();
-    page.memory({ notes: [], on: true, name: 'Nino' });
+    page.memory({ notes: [], on: true, name: 'Robin' });
     // The field is in Settings, under You.
     const field = onItsTab(root.querySelector<HTMLInputElement>('input[placeholder="What he calls you"]')!);
     expect(field.closest('[role="tabpanel"]')?.getAttribute('data-tab')).toBe('settings');
     expect(field.closest('.fp-group')?.querySelector('.fp-group-name')?.textContent).toBe('You');
     expect(section(root).querySelector('input')).toBeNull();
-    expect(field.value).toBe('Nino');
-    field.value = 'Nino K';
+    expect(field.value).toBe('Robin');
+    field.value = 'Robin K';
     [...(field.parentElement as HTMLElement).querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click();
-    expect(block.name).toHaveBeenCalledWith('Nino K');
+    expect(block.name).toHaveBeenCalledWith('Robin K');
   });
 
   it('on your own messages the line on sample notes goes', () => {
@@ -109,7 +109,7 @@ describe('What he remembers', () => {
 
   it('names no provider or model, never says AI, has no em dash', () => {
     const { root, page } = mount();
-    for (const view of [{ notes: null, on: true, name: '' }, { notes: [], on: true, name: '' }, { notes: [], on: false, name: '' }, { notes: NOTES, on: true, name: 'Nino' }]) {
+    for (const view of [{ notes: null, on: true, name: '' }, { notes: [], on: true, name: '' }, { notes: [], on: false, name: '' }, { notes: NOTES, on: true, name: 'Robin' }]) {
       page.memory(view);
       for (const t of texts(section(root))) expect(t.match(BANNED)?.[0] ?? null, t).toBeNull();
     }
